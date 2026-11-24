@@ -229,6 +229,9 @@ importers:
       jose:
         specifier: ^6.2.17
         version: 6.2.17
+      minisearch:
+        specifier: ^7.2.0
+        version: 7.2.0
       node-html-markdown:
         specifier: ^2.0.0
         version: 2.0.0
@@ -7745,6 +7748,9 @@ packages:
 
   minimist@1.2.8:
     resolution: {integrity: sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==}
+
+  minisearch@7.2.0:
+    resolution: {integrity: sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==}
 
   modern-screenshot@4.7.0:
     resolution: {integrity: sha512-9YxN+ddPSMMlhylOv25VHzXrl9u67QRxoh7+SEewGtgUw7t6hHTrjptSDJUSne9oG4Xk/h2cwG15nIt4Hc9ujg==}
@@ -16948,6 +16954,8 @@ snapshots:
       brace-expansion: 5.1.2
 
   minimist@1.2.8: {}
+
+  minisearch@7.2.0: {}
 
   modern-screenshot@4.7.0: {}
 

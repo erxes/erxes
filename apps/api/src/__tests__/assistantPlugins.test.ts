@@ -83,8 +83,8 @@ describe('assistant plugin contributions', () => {
     const found = request ? lastToolResult(request) : '';
 
     expect(found).toContain('hr:leave.balances');
-    expect(found).toContain('/v1/leave/balances');
     expect(found).toContain('employee');
+    expect(found).not.toContain('"properties"');
     expect(hr.calls.slice(before)).toEqual([
       {
         procedure: 'leave.balances',
@@ -140,7 +140,7 @@ describe('assistant plugin contributions', () => {
 
     const found = lastToolResult(model.chats().at(-2) ?? { model: '', messages: [] }) ?? '';
 
-    expect(found).toContain('"procedure":"hr:leave.balances.export","method"');
+    expect(found).toContain('"procedure":"hr:leave.balances.export","summary"');
     expect(found).toContain('"procedure":"hr:leave.balances","allowed":false');
     expect(model.lastToolResult()).toContain('FORBIDDEN');
     expect(hr.calls.length).toBe(before);

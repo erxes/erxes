@@ -97,7 +97,7 @@ describe('assistant tools', () => {
     expect(model.lastToolResult()).toContain('"procedure":"audit.list","allowed":false');
 
     await ask('Find audit');
-    expect(model.lastToolResult()).toContain('"procedure":"audit.list","method"');
+    expect(model.lastToolResult()).toContain('"procedure":"audit.list","summary"');
   });
 
   it('finds a procedure by the plural the member uses, like companies', async () => {
