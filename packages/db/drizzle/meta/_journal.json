@@ -1016,6 +1016,13 @@
       "when": 1795764520940,
       "tag": "0144_identities_and_server_license",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1795803411719,
+      "tag": "0145_erxes_ai_provider",
+      "breakpoints": true
     }
   ]
 }

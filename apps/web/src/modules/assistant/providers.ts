@@ -7,4 +7,5 @@ export const PROVIDER_LABELS: Record<AssistantProvider, string> = {
   kimi: 'Kimi Moonshot API',
   'kimi-code': 'Kimi For Coding',
   grok: 'Grok',
+  erxes: 'erxes AI',
 };

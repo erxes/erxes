@@ -7,6 +7,7 @@ export const ASSISTANT_PROVIDERS = [
   'kimi',
   'kimi-code',
   'grok',
+  'erxes',
 ] as const;
 
 export const ASSISTANT_THINKING_LEVELS = [

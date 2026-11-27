@@ -1,4 +1,4 @@
-import type { Api, Model } from '@earendil-works/pi-ai';
+import type { Api, Model, OpenAICompletionsCompat } from '@earendil-works/pi-ai';
 import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
@@ -13,7 +13,10 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import { MODEL_PROVIDERS } from '@erxes/integrations/server';
 import { listModelsDevModels } from './modelsDev';
 
-export const providerLabel = (provider: AssistantProvider) => MODEL_PROVIDERS[provider].name;
+const ERXES_AI = 'erxes AI';
+
+export const providerLabel = (provider: AssistantProvider) =>
+  provider === 'erxes' ? ERXES_AI : MODEL_PROVIDERS[provider].name;
 
 export const DEFAULT_MODELS: Record<AssistantProvider, string> = {
   openai: 'gpt-5.6-luna',
@@ -22,6 +25,7 @@ export const DEFAULT_MODELS: Record<AssistantProvider, string> = {
   kimi: 'kimi-k3',
   'kimi-code': 'kimi-for-coding',
   grok: 'grok-4.5',
+  erxes: 'anthropic/claude-sonnet-5.5',
 };
 
 interface Endpoint {
@@ -42,6 +46,7 @@ const BASES = {
   kimi: () => ({ known: moonshotaiProvider().getModels(), api: openAICompletionsApi() }),
   'kimi-code': () => ({ known: kimiCodingProvider().getModels(), api: openAICompletionsApi() }),
   grok: () => ({ known: xaiProvider().getModels(), api: openAIResponsesApi() }),
+  erxes: () => ({ known: openrouterChats(), api: openAICompletionsApi() }),
 } satisfies Record<AssistantProvider, unknown>;
 
 /**
@@ -70,12 +75,28 @@ const modelsOf = <TApi extends Api>(
   return [...known, ...described].map((model) => ({ ...model, provider, baseUrl }));
 };
 
+const openRouterCompat = (id: string): OpenAICompletionsCompat => ({
+  thinkingFormat: 'openrouter',
+  supportsDeveloperRole: /^(anthropic|openai)\//.test(id),
+  sendSessionAffinityHeaders: true,
+  sessionAffinityFormat: 'openrouter',
+  ...(id.startsWith('anthropic/') && { cacheControlFormat: 'anthropic' }),
+});
+
+const catalogOf = (endpoint: Endpoint) =>
+  endpoint.provider === 'erxes'
+    ? modelsOf(endpoint, openrouterChats()).map((model) => ({
+        ...model,
+        compat: { ...model.compat, ...openRouterCompat(model.id) },
+      }))
+    : modelsOf(endpoint, BASES[endpoint.provider]().known);
+
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */
 export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
   const models = createModels();
 
   for (const key of keys) {
-    const { known, api } = BASES[key.provider]();
+    const { api } = BASES[key.provider]();
     const name = providerLabel(key.provider);
 
     models.setProvider(
@@ -84,7 +105,7 @@ export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
         name,
         baseUrl: key.baseUrl,
         auth: { apiKey: { name, resolve: async () => ({ auth: { apiKey: key.apiKey } }) } },
-        models: modelsOf(key, known),
+        models: catalogOf(key),
         api,
       }),
     );
@@ -95,7 +116,7 @@ export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
 
 /** One model at the connection's address, for a request outside a conversation. */
 export const modelOf = (endpoint: Endpoint, id: string) =>
-  modelsOf(endpoint, BASES[endpoint.provider]().known).find((model) => model.id === id);
+  catalogOf(endpoint).find((model) => model.id === id);
 
 const MESSAGE_LIMIT = 200;
 
@@ -127,4 +148,6 @@ export const unreadableKey = (provider: AssistantProvider) =>
   `The ${providerLabel(provider)} key can't be decrypted on this server (its encryption key changed). Connect it again in Settings › Integrations.`;
 
 export const rejectedKey = (provider: AssistantProvider) =>
-  `${providerLabel(provider)} rejected the connected API key (401). Update it in Settings › Integrations.`;
+  provider === 'erxes'
+    ? `${ERXES_AI} did not accept this workspace (401).`
+    : `${providerLabel(provider)} rejected the connected API key (401). Update it in Settings › Integrations.`;
