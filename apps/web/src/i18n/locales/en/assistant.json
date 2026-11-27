@@ -31,6 +31,10 @@
   "reload": "Reload conversation",
   "retry": "Try again",
   "failed": "The reply stopped",
+  "credits": {
+    "out": "Out of AI credits",
+    "buy": "Buy credits"
+  },
   "gone": "This conversation was deleted.",
   "close-tab-short": "Close tab",
   "working": "Working on it…",

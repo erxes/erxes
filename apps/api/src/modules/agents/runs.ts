@@ -7,7 +7,7 @@ import {
   type SubmissionRecord,
   ToolTask,
 } from '@earendil-works/pi-durable';
-import { AGENT_CALLS_MAX, AGENT_RUNS_MAX, AgentCall } from '@erxes/core-contract';
+import { AGENT_CALLS_MAX, AGENT_RUNS_MAX, AgentCall, outOfAiCredits } from '@erxes/core-contract';
 import { z } from 'zod';
 import { jsonOf } from '~/modules/apiTools/results';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
@@ -187,6 +187,11 @@ const PROVIDER_FAILURES: [RegExp, string][] = [
 /** Why a run ended without an answer, for an admin: a provider's refusal by its cause. */
 export const runFailureText = (reason: string, detail: unknown) => {
   const said = sanitizeProviderMessage(detail, '');
+  const credits = typeof detail === 'string' ? outOfAiCredits(detail) : null;
+
+  if (reason === 'model_error' && credits) {
+    return `Out of AI credits.${credits.buyUrl ? ` Buy credits at ${credits.buyUrl}` : ''}`;
+  }
 
   if (reason === 'model_error') {
     const [, known] = PROVIDER_FAILURES.find(([pattern]) => pattern.test(said)) ?? [];
