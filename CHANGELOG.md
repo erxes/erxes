@@ -1,4 +1,6 @@
+# Changelog
 
+## [3.4.34](https://github.com/erxes/erxes/compare/3.4.33...3.4.34) (2026-11-28)
 
 ## [3.4.33](https://github.com/erxes/erxes/compare/3.4.32...3.4.33) (2026-11-27)
 
@@ -98,7 +100,7 @@
 
 * **frontline:** print form submissions from the inbox message menu ([d774380](https://github.com/erxes/erxes/commit/d77438049e06d0ddfb89d34e63c09d471f84fc4a))
 
-# Changelog
+
 
 ## [3.4.24](https://github.com/erxes/erxes/compare/3.4.23...3.4.24) (2026-11-19)
 
