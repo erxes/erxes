@@ -189,6 +189,8 @@ export * from './activities';
 
 export * from './agents';
 
+export * from './aiCredits';
+
 export * from './assistant';
 
 export * from './assistantParts';

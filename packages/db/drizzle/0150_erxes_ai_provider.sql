@@ -1,0 +1,4 @@
+ALTER TABLE "core_assistant_settings" DROP CONSTRAINT "core_assistant_settings_default_provider_check";--> statement-breakpoint
+ALTER TABLE "core_agents" DROP CONSTRAINT "core_agents_provider_check";--> statement-breakpoint
+ALTER TABLE "core_assistant_settings" ADD CONSTRAINT "core_assistant_settings_default_provider_check" CHECK ("core_assistant_settings"."default_provider" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok', 'erxes'));--> statement-breakpoint
+ALTER TABLE "core_agents" ADD CONSTRAINT "core_agents_provider_check" CHECK ("core_agents"."provider" IS NULL OR "core_agents"."provider" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok', 'erxes'));

@@ -34,6 +34,16 @@ const NON_CHAT_MODELS: RegExp[] = [
 
 const KIMI_FAMILY = /^kimi-k(\d+)(?:\.(\d+))?(?=-|$)/;
 
+const OPENROUTER: CatalogRules = {
+  deny: [...NON_CHAT_MODELS, /:batch$/],
+  families: [
+    /^anthropic\/claude-(?:fable|opus|sonnet)-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
+    /^openai\/gpt-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
+    /^google\/gemini-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
+  ],
+  notRecommended: [/:free$/, /preview/, /-pro(-|:|$)/],
+};
+
 const RULES: Record<AssistantProvider, CatalogRules> = {
   openai: {
     deny: [
@@ -58,15 +68,8 @@ const RULES: Record<AssistantProvider, CatalogRules> = {
     families: [/^claude-(?:fable|opus|sonnet|haiku)-(\d+)(?:-(\d)(?=-|$))?/],
     notRecommended: [],
   },
-  openrouter: {
-    deny: [...NON_CHAT_MODELS, /:batch$/],
-    families: [
-      /^anthropic\/claude-(?:fable|opus|sonnet)-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
-      /^openai\/gpt-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
-      /^google\/gemini-(\d+)(?:\.(\d+))?(?=[-:]|$)/,
-    ],
-    notRecommended: [/:free$/, /preview/, /-pro(-|:|$)/],
-  },
+  openrouter: OPENROUTER,
+  erxes: OPENROUTER,
   grok: {
     deny: NON_CHAT_MODELS,
     families: [/^grok-(\d+)(?:[.-](\d)(?=-|$))?(?=-|$)/],
