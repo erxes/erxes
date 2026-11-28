@@ -28,9 +28,9 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     const depot = await owner.units.create({ kind: 'branch', name: 'Depot', memberIds: [bold.id] });
 
     expect(depot.memberIds).toEqual([bold.id]);
-    expect((await owner.users.list({ canSignIn: false })).data.map((user) => user.id)).toEqual([
-      bold.id,
-    ]);
+    expect(
+      (await owner.users.list({ canSignIn: false, kind: 'member' })).data.map((user) => user.id),
+    ).toEqual([bold.id]);
 
     // An email doesn't let them in: no password, and sign-in and resets skip them.
     const saraa = await owner.users.add({ fullName: 'Saraa', email: 'Saraa@acme.mn' });

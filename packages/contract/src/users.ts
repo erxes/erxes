@@ -1,4 +1,4 @@
-import { USER_STATUSES } from '@erxes/core-db/enums';
+import { USER_KINDS, USER_STATUSES } from '@erxes/core-db/enums';
 import { users } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -217,6 +217,7 @@ export const usersContract = {
         permission: PermissionAction.optional(),
         /** `false`: only the members who don't sign in. */
         canSignIn: QueryBoolean.optional(),
+        kind: z.enum(USER_KINDS).optional(),
         ids: IdList.optional(),
         /** The team members list's filter bar: JSON of a condition group on `subject.<field>` paths (role, status, dates…). */
         filter: z.string().max(20_000).optional(),

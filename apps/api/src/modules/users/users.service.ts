@@ -24,6 +24,8 @@ import { asPlugin } from './withoutSignIn.service';
 
 type Status = UserRow['status'];
 
+type Kind = UserRow['kind'];
+
 /** Every word in the email, a name, the username, the employee id or the code. */
 export const userSearch = (search: string) =>
   matchEveryWord(search, (pattern) =>
@@ -46,6 +48,7 @@ export const listUsers = async (
     role?: string;
     permission?: string;
     canSignIn?: boolean;
+    kind?: Kind;
     ids?: string[];
     filter?: string;
   },
@@ -55,6 +58,10 @@ export const listUsers = async (
   if (query.canSignIn !== undefined) {
     filters.push(eq(users.canSignIn, query.canSignIn));
   }
+
+  const kind = query.kind ?? (caller().type === 'plugin' ? 'member' : undefined);
+
+  if (kind) filters.push(eq(users.kind, kind));
 
   if (query.status) {
     filters.push(eq(users.status, query.status));
