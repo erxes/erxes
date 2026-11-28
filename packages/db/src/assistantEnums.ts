@@ -99,3 +99,13 @@ export const ASSISTANT_AVATAR_EXPRESSIONS = [
   'bored',
   'sleepy',
 ] as const;
+
+export const ASSISTANT_WORK_STATUSES = [
+  'working',
+  'needs_you',
+  'blocked',
+  'done',
+  'stopped',
+] as const;
+
+export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;

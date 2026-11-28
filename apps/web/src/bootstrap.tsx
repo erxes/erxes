@@ -8,6 +8,7 @@ import {
   setPluginRuntime,
   setRecordPage,
   setReceiptPrintSettings,
+  setRecordAgentWork,
   setRecordTimeline,
   setTransferButtons,
 } from 'erxes-ui';
@@ -26,6 +27,8 @@ setFileStorage(coreFileStorage);
 
 // Plugin UIs show core's timeline for their own records; it loads the first time one shows.
 setRecordTimeline(lazyNamed(() => import('./modules/activity/SharedTimeline'), 'SharedTimeline'));
+
+setRecordAgentWork(lazyNamed(() => import('./modules/assistant/works/AgentWork'), 'AgentWork'));
 
 // A plugin record's own page draws like a customer's; it loads the first time a plugin page
 // shows it.

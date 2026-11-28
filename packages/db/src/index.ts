@@ -24,6 +24,7 @@ export {
   assistantReferences,
   assistantSettings,
   assistantThreads,
+  assistantWorks,
   apiKeys,
   orgUnitMembers,
   orgUnitTypes,

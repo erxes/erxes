@@ -18,6 +18,7 @@ export const EventNotify = z.object({
   priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
   /** The same in the reader's language: becomes the notification's `data.text`. */
   text: NotificationText.optional(),
+  assigns: z.literal(true).optional(),
 });
 
 export const EventInput = createUpdateSchema(events, {

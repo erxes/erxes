@@ -332,6 +332,9 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `printElement(element, { page })` Prints one element of the page, with the page's own styles.
 - `printHtml(html)` Prints a whole HTML page through the browser's print dialog.
 - `readImage(value)` The address to show a stored file at.
+- `RecordAgentWork` The org assistant's steps, question and result on a plugin record.
+- `type RecordAgentWorkProps { type, id }` Which record `RecordAgentWork` shows: its timeline type and id.
+- `setRecordAgentWork` Registers core's agent panel; web calls it at startup and plugins don't.
 - `SexCode` A person's sex as an ISO/IEC 5218 code.
 - `stored({ key, schema, initial, session })` An atom kept in browser storage under `key`.
 - `storedFamily({ key })` One stored atom per id (a table, a user, a list), under `<key>:<id>`.

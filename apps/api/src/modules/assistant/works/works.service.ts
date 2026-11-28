@@ -1,0 +1,194 @@
+import type { AssistantWork } from '@erxes/core-contract';
+import type { z } from 'zod';
+import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
+import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
+import { and, desc, eq, inArray } from 'drizzle-orm';
+import { can } from '~/http/access';
+import { fail, notAllowed, notFound } from '~/http/errors';
+import { recordRef } from '~/modules/activities/noteMentions';
+import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
+import { enqueueJob } from '~/modules/jobs/jobs';
+import { notify } from '~/modules/notifications/notifications.service';
+import { WORK_QUEUE } from '../names';
+import type { TurnPayload } from './turnPayload';
+
+export type WorkRow = typeof assistantWorks.$inferSelect;
+
+const ofRecord = (recordType: string, recordId: string) =>
+  and(eq(assistantWorks.recordType, recordType), eq(assistantWorks.recordId, recordId));
+
+const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
+  enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
+
+/** The org assistant was assigned a record: its work and chat begin, unless one is open. */
+export const startWork = async (
+  tx: Db,
+  orgId: string,
+  work: { recordType: string; recordId: string; askedBy: string; agentId: string; title: string },
+) => {
+  const [open] = await tx
+    .select({ id: assistantWorks.id })
+    .from(assistantWorks)
+    .where(
+      and(
+        ofRecord(work.recordType, work.recordId),
+        inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
+      ),
+    );
+
+  if (open) return;
+
+  const threadId = newId();
+  const id = newId();
+  const { link } = await recordRef(tx, work.recordType, work.recordId);
+
+  await tx
+    .insert(assistantThreads)
+    .values({ id: threadId, userId: work.askedBy, actsAs: work.agentId, title: work.title });
+  await tx.insert(assistantWorks).values({ ...work, id, threadId, link });
+  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
+};
+
+const titles = {
+  needs_you: 'The org assistant needs you',
+  done: 'The org assistant finished',
+  blocked: 'The org assistant is blocked',
+} as const;
+
+/** Whoever assigned it hears when it needs someone, finishes or is blocked. */
+export const announce = async (tx: Db, work: WorkRow, status: keyof typeof titles) => {
+  const record = await recordRef(tx, work.recordType, work.recordId);
+  const where = record.label ? ` on ${record.label}` : '';
+
+  await notify(tx, {
+    userIds: [work.askedBy],
+    kind: 'core.assistant.work',
+    title: `${titles[status]}${where}`,
+    body: status === 'needs_you' ? (work.question?.text ?? undefined) : (work.result ?? undefined),
+    link: record.link,
+    entityType: work.recordType,
+    entityId: work.recordId,
+    dedupeKey: `work:${work.id}:${status}:${work.updatedAt.getTime()}`,
+    data: { record: record.label ?? null, context: record.label ? status : undefined },
+  });
+};
+
+const viewOf = (work: WorkRow): z.input<typeof AssistantWork> => {
+  const me = caller('user');
+  const permission = work.question?.permission;
+  const hidden = work.visibleWith ? !work.visibleWith.every((action) => can(me, action)) : false;
+
+  return {
+    id: work.id,
+    recordType: work.recordType,
+    recordId: work.recordId,
+    status: work.status,
+    steps: work.steps,
+    question: work.question,
+    canAnswer: work.status === 'needs_you' && (!permission || can(me, permission)),
+    result: hidden ? null : work.result,
+    hidden,
+    denied: work.denied,
+    agentId: work.agentId,
+    askedBy: work.askedBy,
+    answeredBy: work.answeredBy,
+    threadId: work.askedBy === me.userId ? work.threadId : null,
+    updatedAt: work.updatedAt,
+  };
+};
+
+export const getWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
+  await assertTimelineAccess(tx, record.recordType, record.recordId);
+
+  const [work] = await tx
+    .select()
+    .from(assistantWorks)
+    .where(ofRecord(record.recordType, record.recordId))
+    .orderBy(desc(assistantWorks.createdAt))
+    .limit(1);
+
+  return work ? viewOf(work) : null;
+};
+
+export const workTarget = async (tx: Db, id: string) => {
+  const [work] = await tx
+    .select({ targetType: assistantWorks.recordType, targetId: assistantWorks.recordId })
+    .from(assistantWorks)
+    .where(eq(assistantWorks.id, id));
+
+  if (!work) throw notFound('Work');
+
+  return work;
+};
+
+/** Someone allowed to picks an option; the next turn runs with their rights. */
+export const answerWork = async (tx: Db, orgId: string, id: string, option: string) => {
+  const me = caller('user');
+
+  const [work] = await tx
+    .select()
+    .from(assistantWorks)
+    .where(eq(assistantWorks.id, id))
+    .for('update');
+
+  if (!work) throw notFound('Work');
+
+  await assertTimelineAccess(tx, work.recordType, work.recordId);
+
+  const { question } = work;
+
+  if (work.status !== 'needs_you' || !question)
+    throw fail('NOT_ALLOWED', 'The org assistant is not waiting for an answer');
+
+  if (!question.options.includes(option)) {
+    const message = `Pick one of: ${question.options.join(', ')}`;
+
+    throw fail('INVALID_INPUT', message, { issues: [{ path: ['option'], message }] });
+  }
+
+  if (question.permission && !can(me, question.permission)) throw notAllowed(question.permission);
+
+  const [who] = await tx
+    .select({ name: users.fullName })
+    .from(users)
+    .where(eq(users.id, me.userId));
+
+  const [row] = await tx
+    .update(assistantWorks)
+    .set({ status: 'working', question: null, answeredBy: me.userId, updatedAt: new Date() })
+    .where(eq(assistantWorks.id, id))
+    .returning();
+
+  await queueTurn(tx, orgId, {
+    workId: id,
+    memberId: me.userId,
+    input: `${who?.name ?? 'A teammate'} answered "${question.text}": ${option}`,
+  });
+
+  if (!row) throw notFound('Work');
+
+  return viewOf(row);
+};
+
+/** Unassigned, or stopped by hand: its open work ends; a running turn's result is dropped. */
+export const stopWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
+  const who = caller();
+
+  if (who.type === 'plugin' && !record.recordType.startsWith(`${who.plugin}.`))
+    throw fail('NOT_ALLOWED', 'A plugin stops work on its own record types only');
+
+  if (who.type === 'user') await assertTimelineAccess(tx, record.recordType, record.recordId);
+
+  const stopped = await tx
+    .update(assistantWorks)
+    .set({ status: 'stopped', question: null, updatedAt: new Date() })
+    .where(
+      and(
+        ofRecord(record.recordType, record.recordId),
+        inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN]),
+      ),
+    )
+    .returning({ id: assistantWorks.id });
+
+  return { stopped: stopped.length > 0 };
+};

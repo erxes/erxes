@@ -1,4 +1,4 @@
-import { needs } from './policyRules';
+import { MEMBER, needs } from './policyRules';
 
 /** The assistant's part of the access map (`ACCESS` in `./policies`). */
 export const ASSISTANT_ACCESS = {
@@ -17,4 +17,7 @@ export const ASSISTANT_ACCESS = {
   'assistant.updateSettings': needs('assistant.manage'),
   'assistant.appearance': needs('assistant.chat'),
   'assistant.updateAppearance': needs('assistant.chat'),
+  'assistantWorks.get': MEMBER,
+  'assistantWorks.answer': MEMBER,
+  'assistantWorks.stop': { member: 'any', plugin: 'installed' },
 } as const;

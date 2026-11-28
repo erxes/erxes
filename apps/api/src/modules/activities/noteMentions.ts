@@ -22,7 +22,7 @@ const contactLabel = async (client: Db, targetType: ActivityTarget, targetId: st
   return row?.name ?? undefined;
 };
 
-const recordRef = async (client: Db, targetType: string, targetId: string) => {
+export const recordRef = async (client: Db, targetType: string, targetId: string) => {
   const id = encodeURIComponent(targetId);
 
   if (isCoreTarget(targetType))
@@ -38,7 +38,7 @@ const recordRef = async (client: Db, targetType: string, targetId: string) => {
 
 const snippet = (body: string) => (body.length > 140 ? `${body.slice(0, 140)}…` : body);
 
-const agentAmong = async (client: Db, ids: string[]) => {
+export const agentAmong = async (client: Db, ids: string[]) => {
   if (!ids.length) return undefined;
 
   const [row] = await client
