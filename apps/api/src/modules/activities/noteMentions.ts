@@ -50,6 +50,12 @@ const agentAmong = async (client: Db, ids: string[]) => {
   return row?.id;
 };
 
+const contextOf = (answered: boolean, label?: string) => {
+  if (answered) return label ? 'answered' : 'assistant';
+
+  return label ? 'on' : undefined;
+};
+
 /** Mentioned members hear about it (people already mentioned before an edit don't, again). */
 export const notifyMentions = async (
   tx: Db,
@@ -72,19 +78,20 @@ export const notifyMentions = async (
 
   const record = await recordRef(tx, note.targetType, note.targetId);
   const where = record.label ? ` on ${record.label}` : '';
-  const me = caller('user');
+  const answered = caller('user').assistant === 'org';
+  const context = contextOf(answered, record.label);
 
   await notify(tx, {
     userIds: recipients,
     kind: 'core.note.mentioned',
-    title:
-      me.assistant === 'org'
-        ? `The org assistant answered you${where}`
-        : `You were mentioned in a note${where}`,
+    title: answered
+      ? `The org assistant answered you${where}`
+      : `You were mentioned in a note${where}`,
     body: snippet(note.body),
     link: record.link,
     entityType: note.targetType,
     entityId: note.targetId,
     dedupeKey: `note:${note.id}:${recipients.join(',')}`,
+    data: { record: record.label ?? null, context },
   });
 };

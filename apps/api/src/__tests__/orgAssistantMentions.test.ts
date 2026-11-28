@@ -65,6 +65,7 @@ describe('mentioning the org assistant in a note', { timeout: 120_000 }, () => {
 
     expect(data[0]).toMatchObject({
       title: 'The org assistant answered you on Bold',
+      data: { record: 'Bold', context: 'answered' },
       body: 'Bold has two open deals.',
       link: `/contacts/customers/${customer.id}`,
     });
@@ -89,6 +90,7 @@ describe('mentioning the org assistant in a note', { timeout: 120_000 }, () => {
 
     expect(data[0]).toMatchObject({
       title: 'You were mentioned in a note on Employee',
+      data: { record: 'Employee', context: 'on' },
       link: '/hr/employees/emp-7',
     });
   });
