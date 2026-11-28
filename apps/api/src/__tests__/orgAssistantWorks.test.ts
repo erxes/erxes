@@ -142,6 +142,13 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     await settle();
 
     expect(await workOn(t.owner(), 'emp-4')).toMatchObject({ status: 'stopped' });
+
+    await assign('emp-5', [t.ids.owner]);
+    await settle();
+
+    expect(await t.owner().notifications.list({ kind: 'hr.employee.assigned' })).toMatchObject({
+      data: [],
+    });
   });
 
   it('is blocked, saying who lacks what, when its role can’t see the record', async () => {

@@ -147,6 +147,7 @@ export const notificationsConsumer: EventConsumer = {
     }
 
     const request = EventNotify.parse(event.notify);
+    const actor = actorUserOf(event);
 
     const agent =
       request.assigns && event.entityType && event.entityId
@@ -154,11 +155,13 @@ export const notificationsConsumer: EventConsumer = {
             tx,
             event.orgId,
             { recordType: event.entityType, recordId: event.entityId },
-            { userIds: request.userIds, by: actorUserOf(event), title: request.title },
+            { userIds: request.userIds, by: actor, title: request.title },
           )
         : undefined;
 
-    const userIds = request.userIds.filter((id) => id !== agent);
+    const userIds = request.userIds.filter(
+      (id) => id !== agent && !(request.assigns && id === actor),
+    );
 
     if (!userIds.length) return;
 
