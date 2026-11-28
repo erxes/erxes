@@ -64,7 +64,7 @@ export const assistantWorksContract = {
       path: '/assistant/works/stop',
       summary: 'Stop the org assistant on a record',
       description:
-        'Stops its open work on the record. Members who see the record; a plugin on its own record types, when it unassigns the org assistant',
+        'Stops its open work on the record. Members who see the record. Assigning the record to someone else stops it too',
     })
     .input(RecordRef)
     .output(z.object({ stopped: z.boolean() })),

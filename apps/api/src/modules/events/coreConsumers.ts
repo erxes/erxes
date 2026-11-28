@@ -10,9 +10,8 @@ import {
   runAs,
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { agentAmong } from '~/modules/activities/noteMentions';
 import { pluginTimeline } from '~/modules/activities/timelineAccess';
-import { startWork } from '~/modules/assistant/works/works.service';
+import { followAssignment } from '~/modules/assistant/works/works.service';
 import { notify } from '~/modules/notifications/notifications.service';
 import type { EventConsumer } from './consumers';
 
@@ -148,17 +147,16 @@ export const notificationsConsumer: EventConsumer = {
     }
 
     const request = EventNotify.parse(event.notify);
-    const agent = request.assigns ? await agentAmong(tx, request.userIds) : undefined;
-    const askedBy = actorUserOf(event);
 
-    if (agent && askedBy && event.entityType && event.entityId)
-      await startWork(tx, event.orgId, {
-        recordType: event.entityType,
-        recordId: event.entityId,
-        askedBy,
-        agentId: agent,
-        title: request.title,
-      });
+    const agent =
+      request.assigns && event.entityType && event.entityId
+        ? await followAssignment(
+            tx,
+            event.orgId,
+            { recordType: event.entityType, recordId: event.entityId },
+            { userIds: request.userIds, by: actorUserOf(event), title: request.title },
+          )
+        : undefined;
 
     const userIds = request.userIds.filter((id) => id !== agent);
 

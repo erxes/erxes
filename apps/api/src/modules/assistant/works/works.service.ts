@@ -5,7 +5,7 @@ import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
-import { recordRef } from '~/modules/activities/noteMentions';
+import { agentAmong, recordRef } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -21,7 +21,7 @@ const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
   enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
 
 /** The org assistant was assigned a record: its work and chat begin, unless one is open. */
-export const startWork = async (
+const startWork = async (
   tx: Db,
   orgId: string,
   work: { recordType: string; recordId: string; askedBy: string; agentId: string; title: string },
@@ -170,15 +170,7 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
   return viewOf(row);
 };
 
-/** Unassigned, or stopped by hand: its open work ends; a running turn's result is dropped. */
-export const stopWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
-  const who = caller();
-
-  if (who.type === 'plugin' && !record.recordType.startsWith(`${who.plugin}.`))
-    throw fail('NOT_ALLOWED', 'A plugin stops work on its own record types only');
-
-  if (who.type === 'user') await assertTimelineAccess(tx, record.recordType, record.recordId);
-
+const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   const stopped = await tx
     .update(assistantWorks)
     .set({ status: 'stopped', question: null, updatedAt: new Date() })
@@ -191,4 +183,30 @@ export const stopWork = async (tx: Db, record: { recordType: string; recordId: s
     .returning({ id: assistantWorks.id });
 
   return { stopped: stopped.length > 0 };
+};
+
+export const stopWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
+  await assertTimelineAccess(tx, record.recordType, record.recordId);
+
+  return closeWork(tx, record);
+};
+
+export const followAssignment = async (
+  tx: Db,
+  orgId: string,
+  record: { recordType: string; recordId: string },
+  assigned: { userIds: string[]; by?: string; title: string },
+) => {
+  const agentId = await agentAmong(tx, assigned.userIds);
+
+  if (!agentId) {
+    await closeWork(tx, record);
+
+    return undefined;
+  }
+
+  if (assigned.by)
+    await startWork(tx, orgId, { ...record, askedBy: assigned.by, agentId, title: assigned.title });
+
+  return agentId;
 };

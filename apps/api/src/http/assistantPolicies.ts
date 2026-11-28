@@ -19,5 +19,5 @@ export const ASSISTANT_ACCESS = {
   'assistant.updateAppearance': needs('assistant.chat'),
   'assistantWorks.get': MEMBER,
   'assistantWorks.answer': MEMBER,
-  'assistantWorks.stop': { member: 'any', plugin: 'installed' },
+  'assistantWorks.stop': MEMBER,
 } as const;

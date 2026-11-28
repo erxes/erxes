@@ -64,7 +64,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
   afterAll(() => model.close());
 
-  const assign = async (recordId: string) =>
+  const assign = async (recordId: string, to?: string[]) =>
     t.hr().events.publish({
       events: [
         {
@@ -73,7 +73,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
           entityId: recordId,
           actorUserId: t.ids.owner,
           notify: {
-            userIds: [await agentIdOf(t.owner())],
+            userIds: to ?? [await agentIdOf(t.owner())],
             title: 'Onboard Bat',
             assigns: true,
           },
@@ -121,7 +121,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     ]);
   });
 
-  it('keeps one open work per record and stops when unassigned', async () => {
+  it('keeps one open work per record, and stops when it is unassigned or someone else gets it', async () => {
     model.script(plan);
 
     await assign('emp-2');
@@ -131,10 +131,17 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
     expect(await workOn(t.owner(), 'emp-2')).toMatchObject({ status: 'needs_you' });
 
-    await expect(
-      t.hr().assistantWorks.stop({ recordType: 'hr.employee', recordId: 'emp-2' }),
-    ).resolves.toEqual({ stopped: true });
+    await assign('emp-2', []);
+    await settle();
+
     expect(await workOn(t.owner(), 'emp-2')).toMatchObject({ status: 'stopped', question: null });
+
+    await assign('emp-4');
+    await settle();
+    await assign('emp-4', [t.ids.member]);
+    await settle();
+
+    expect(await workOn(t.owner(), 'emp-4')).toMatchObject({ status: 'stopped' });
   });
 
   it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
