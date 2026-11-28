@@ -5,7 +5,7 @@ import {
   hook,
   section,
 } from '@earendil-works/pi-durable';
-import { assistantThreads, enterScope, withOrg } from '@erxes/core-db';
+import { assistantThreads, type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
@@ -17,6 +17,10 @@ import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
+import { orgAssistantCaller } from './orgAssistant';
+
+type Member = Extract<Caller, { type: 'user' }>;
+
 import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
@@ -24,11 +28,10 @@ import { loadSkill, skillsFor } from './skills/skills';
 import { createArtifact } from './tools/createArtifact';
 import { uiProblem } from './ui';
 
-/** The member whose thread this is; the assistant acts as them. */
-const threadOwner = async ({ orgId, key }: AgentScope) => {
+const threadOf = async ({ orgId, key }: AgentScope) => {
   const [thread] = await withOrg(orgId, (tx) =>
     tx
-      .select({ userId: assistantThreads.userId })
+      .select({ userId: assistantThreads.userId, actsAs: assistantThreads.actsAs })
       .from(assistantThreads)
       .where(eq(assistantThreads.id, key))
       .limit(1),
@@ -36,11 +39,27 @@ const threadOwner = async ({ orgId, key }: AgentScope) => {
 
   if (!thread) throw notFound('Thread');
 
+  return thread;
+};
+
+const callerOf = async (
+  orgId: string,
+  thread: { userId: string; actsAs: string | null },
+): Promise<Member | null> => {
+  if (thread.actsAs) return orgAssistantCaller(orgId, thread.actsAs, thread.userId);
+
   const member = await memberOf(orgId, thread.userId);
+
+  return member && { ...member, assistant: 'personal' };
+};
+
+const threadCaller = async (scope: AgentScope) => {
+  const thread = await threadOf(scope);
+  const member = await callerOf(scope.orgId, thread);
 
   if (!member) throw fail('UNAUTHORIZED', 'The member who started this chat is no longer active');
 
-  return member;
+  return { thread, member };
 };
 
 const UI_CHECK = '[UI check]';
@@ -77,7 +96,7 @@ const fixInterface: OnYield = async (answer, api, context) => {
 export const assistantAgent: Agent = {
   name: ASSISTANT_AGENT,
   setup: async (scope) => {
-    const member = await threadOwner(scope);
+    const { thread, member } = await threadCaller(scope);
 
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
@@ -87,7 +106,7 @@ export const assistantAgent: Agent = {
         const skills = skillsFor(plugins);
 
         const tools: ToolScope = {
-          caller: () => memberOf(scope.orgId, member.userId),
+          caller: () => callerOf(scope.orgId, thread),
           orgId: scope.orgId,
           unattended: true,
           plugins,

@@ -47,7 +47,19 @@ export const usable = (integration: Listing): SQL | undefined => {
 
   if (who.type !== 'user') return isNull(ownerColumn);
 
+  if (who.assistant === 'personal') return own(who.userId);
+
+  if (who.assistant === 'org') return manages(integration) ? isNull(ownerColumn) : sql`false`;
+
   return manages(integration) ? pickable() : own(who.userId);
+};
+
+export const assistantMayUse = (ownerId: string | null) => {
+  const who = caller();
+
+  if (who.type !== 'user' || !who.assistant) return true;
+
+  return who.assistant === 'org' ? ownerId === null : ownerId === who.userId;
 };
 
 /** The owner a new connection gets: the member for a personal one, none for the organisation's. */

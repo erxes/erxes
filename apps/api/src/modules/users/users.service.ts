@@ -134,6 +134,10 @@ const checkUserChange = async (
     throw fail('OWN_ROLE', 'You cannot change your own role');
   }
 
+  if (change.role === 'owner' && target.kind === 'agent') {
+    throw fail('NOT_ALLOWED', 'The org assistant can’t be an owner');
+  }
+
   // Only owners grant or remove owner rights.
   if ((change.role === 'owner' || target.role === 'owner') && me.role !== 'owner') {
     throw fail('OWNER_ONLY', 'Only an owner can change owner rights');

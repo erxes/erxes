@@ -1,8 +1,10 @@
-import { assistantThreads, caller, newId, withOrg } from '@erxes/core-db';
+import { assistantThreads, caller, enterScope, newId, withOrg } from '@erxes/core-db';
 import { z } from 'zod';
+import { fail } from '~/http/errors';
 import { agentNamed, askAgent } from '~/modules/agents/host';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from '~/modules/assistant/names';
 import { modelKey } from '~/modules/assistant/connections.service';
+import { orgAssistantCaller, orgAssistantId } from '~/modules/assistant/orgAssistant';
 import { type CoreAction, parseInput } from './context';
 
 const AskInput = z.object({ prompt: z.string().trim().min(1).max(4000) });
@@ -15,7 +17,7 @@ export const ASSISTANT_ACTIONS: CoreAction[] = [
     type: 'core.assistant.ask',
     label: 'Ask the assistant',
     description:
-      'The assistant does a task, such as a report, as the member who turned the automation on; the chat is kept in their assistant',
+      'The org assistant does a task, such as a report, within its role and the role of the member who turned the automation on; the chat is kept in their assistant',
     subject: null,
     fields: [
       {
@@ -35,18 +37,28 @@ export const ASSISTANT_ACTIONS: CoreAction[] = [
     call: async (ctx) => {
       const { prompt } = parseInput(ctx, AskInput);
 
-      const { thread, key } = await withOrg(ctx.orgId, async (tx) => {
-        const usable = await modelKey(tx);
+      const { userId } = caller('user');
+
+      const thread = await withOrg(ctx.orgId, async (tx) => {
+        const actsAs = await orgAssistantId(tx);
 
         const [row] = await tx
           .insert(assistantThreads)
-          .values({ id: newId(), userId: caller('user').userId, title: ctx.automation.name })
-          .returning({ id: assistantThreads.id });
+          .values({ id: newId(), userId, actsAs, title: ctx.automation.name })
+          .returning({ id: assistantThreads.id, actsAs: assistantThreads.actsAs });
 
-        if (!row) throw new Error('The new thread was not returned');
+        if (!row?.actsAs) throw new Error('The new thread was not returned');
 
-        return { thread: row, key: usable };
+        return { id: row.id, actsAs: row.actsAs };
       });
+
+      const assistant = await orgAssistantCaller(ctx.orgId, thread.actsAs, userId);
+
+      if (!assistant) throw fail('UNAUTHORIZED', 'The org assistant or its member is not active');
+
+      const key = await enterScope(assistant, ctx.orgId, () =>
+        withOrg(ctx.orgId, (tx) => modelKey(tx)),
+      );
 
       const reply = await askAgent(
         agentNamed(ASSISTANT_AGENT),

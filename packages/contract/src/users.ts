@@ -49,6 +49,7 @@ export const User = createSelectSchema(users, {
   avatarUrl: true,
   role: true,
   status: true,
+  kind: true,
   firstName: true,
   middleName: true,
   lastName: true,

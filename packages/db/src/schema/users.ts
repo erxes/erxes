@@ -1,4 +1,4 @@
-import { type NOTIFICATION_DELIVERIES, USER_STATUSES } from '../enums';
+import { type NOTIFICATION_DELIVERIES, USER_KINDS, USER_STATUSES } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -84,6 +84,7 @@ export const users = pgTable(
     /** The member's role (`core_roles.key` in the organisation): owner, admin, member or a custom one. */
     role: text().default('member').notNull(),
     status: text({ enum: USER_STATUSES }).default('invited').notNull(),
+    kind: text({ enum: USER_KINDS }).default('member').notNull(),
     /** Set by the sign-in slice; never returned by the API. */
     passwordHash: text(),
     /**
@@ -123,6 +124,14 @@ export const users = pgTable(
     index('core_users_email_idx').on(sql`lower(${table.email})`),
     uniqueIndex('core_users_org_email_key').on(table.orgId, sql`lower(${table.email})`),
     index('core_users_org_status_idx').on(table.orgId, table.status),
+    uniqueIndex('core_users_org_agent_key')
+      .on(table.orgId)
+      .where(sql`${table.kind} = 'agent'`),
+    check('core_users_kind_check', inList(table.kind, USER_KINDS)),
+    check(
+      'core_users_agent_check',
+      sql`${table.kind} = 'member' OR (NOT ${table.canSignIn} AND ${table.role} <> 'owner')`,
+    ),
     // Keyset paging, newest first.
     index('core_users_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
     index('core_users_totp_secret_idx')

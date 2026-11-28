@@ -13,6 +13,7 @@ import { rescheduleBroadcasts } from '~/modules/broadcasts/schedules.service';
 import { carryRampDay } from '~/modules/email/ramp';
 import { installPluginsForNewOrganization } from '~/modules/plugins/plugins.service';
 import { seedRoles } from '~/modules/roles/roles.service';
+import { insertOrgAssistant } from '~/modules/assistant/orgAssistant';
 
 const SUBDOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -86,6 +87,7 @@ export const insertOrganization = async (tx: Db, input: NewOrganization) => {
       .returning(),
   );
 
+  await insertOrgAssistant(tx, organization.id);
   await installPluginsForNewOrganization(tx, organization.id);
 
   return { organization, owner };

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { chat, resultsOf, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
@@ -132,9 +133,25 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth().at(-1)).toBe(`Bearer ${MEMBER_TOKEN}`);
   });
 
-  it('opens it on the organisation’s GitHub for an owner with no own connection', async () => {
+  it('keeps the organisation’s GitHub out of an owner’s personal assistant', async () => {
+    const opened = issueAuth().length;
+
     await ask(t.owner(), callThen(CREATE));
 
+    expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+    expect(issueAuth()).toHaveLength(opened);
+  });
+
+  it('opens it on the organisation’s GitHub when the org assistant does the task', async () => {
+    const { data } = await t.owner().users.list({ limit: 100 });
+    const agent = data.find((user) => user.kind === 'agent');
+
+    await t.owner().users.update({ id: agent?.id ?? '', role: 'admin' });
+    model.script(callThen(CREATE));
+
+    const { run } = await askThroughAutomation(t.owner(), 'Restock', 'Open a Restock issue');
+
+    expect(run.status).toBe('succeeded');
     expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
   });
 
