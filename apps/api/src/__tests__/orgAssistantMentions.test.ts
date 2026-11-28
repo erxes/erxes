@@ -56,10 +56,15 @@ describe('mentioning the org assistant in a note', { timeout: 120_000 }, () => {
       note: { body: 'Bold has two open deals.', mentions: [t.ids.owner], waiting: false },
     });
     expect(notes.find((entry) => entry.id === asked.id)?.note?.waiting).toBe(false);
+    expect(
+      (await notesOn(t.member(), customer.id)).find((entry) => entry.note?.replyTo === asked.id)
+        ?.note,
+    ).toMatchObject({ body: 'Bold has two open deals.', hidden: false });
 
     const { data } = await t.owner().notifications.list({ kind: 'core.note.mentioned' });
 
     expect(data[0]).toMatchObject({
+      title: 'The org assistant answered you on Bold',
       body: 'Bold has two open deals.',
       link: `/contacts/customers/${customer.id}`,
     });
@@ -82,7 +87,10 @@ describe('mentioning the org assistant in a note', { timeout: 120_000 }, () => {
 
     const { data } = await t.member().notifications.list({ kind: 'core.note.mentioned' });
 
-    expect(data[0]).toMatchObject({ link: '/hr/employees/emp-7' });
+    expect(data[0]).toMatchObject({
+      title: 'You were mentioned in a note on Employee',
+      link: '/hr/employees/emp-7',
+    });
   });
 
   it('says in its answer that its role can’t see the record', async () => {
@@ -110,6 +118,45 @@ describe('mentioning the org assistant in a note', { timeout: 120_000 }, () => {
       (entry) => entry.note?.replyTo === asked.id,
     );
 
-    expect(reply?.note?.body).toBe("The org assistant's role doesn't allow contacts.view");
+    expect(reply?.note).toMatchObject({
+      body: "The org assistant's role doesn't allow contacts.view",
+      denied: { permission: 'contacts.view', lacking: 'agent' },
+    });
+  });
+
+  it('hides its answer from teammates whose role doesn’t cover what it could use', async () => {
+    model.script(() => ({ text: 'Secret paid 9,000,000 last year.' }));
+
+    const agentId = await agentIdOf(t.owner());
+
+    await t.owner().users.update({ id: agentId, role: 'admin' });
+
+    const customer = await t.owner().customers.create({ firstName: 'Secret' });
+
+    const asked = await t.owner().activities.addNote({
+      targetType: 'customer',
+      targetId: customer.id,
+      body: '@Org assistant what did they pay?',
+      mentions: [agentId],
+    });
+
+    await settle();
+
+    const answerOf = async (api: CoreClient) =>
+      (await notesOn(api, customer.id)).find((entry) => entry.note?.replyTo === asked.id)?.note;
+
+    expect(await answerOf(t.owner())).toMatchObject({
+      body: 'Secret paid 9,000,000 last year.',
+      hidden: false,
+    });
+    expect(await answerOf(t.member())).toMatchObject({ body: '', hidden: true });
+
+    const found = await t.member().activities.list({
+      targetType: 'customer',
+      targetId: customer.id,
+      q: '9,000,000',
+    });
+
+    expect(found.data).toEqual([]);
   });
 });

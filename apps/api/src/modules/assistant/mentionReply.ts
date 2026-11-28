@@ -2,6 +2,7 @@ import { activities, type Db, enterScope, notes, users, withOrg } from '@erxes/c
 import { ORPCError } from '@orpc/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { insertNote } from '~/modules/activities/activities.service';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
@@ -35,33 +36,38 @@ const unanswered = async (tx: Db, noteId: string) => {
 };
 
 const task = (note: Asked) =>
-  `A teammate mentioned you in a note on the ${note.targetType} ${note.targetId}. Your answer is posted under their note, on the same timeline, for everyone who sees that record. Answer in plain text: no interface blocks, forms or questions, nobody answers back. Look the record up first when the note is about it.\n\n${note.body}`;
+  `A teammate mentioned you in a note on the ${note.targetType} ${note.targetId}. Your answer is posted under their note, on the same timeline. Answer in plain text: no interface blocks, forms or questions, nobody answers back. Look the record up first when the note is about it.\n\n${note.body}`;
 
-const reply = (tx: Db, orgId: string, note: Asked, askerId: string, body: string) =>
+type Reply = Pick<Parameters<typeof insertNote>[1], 'body' | 'visibleWith' | 'denied'>;
+
+const reply = (tx: Db, orgId: string, note: Asked, askerId: string, answer: Reply) =>
   enterScope(
     { type: 'user', userId: note.agentId, role: 'member', permissions: [], assistant: 'org' },
     orgId,
     () =>
       insertNote(tx, {
+        ...answer,
         targetType: note.targetType,
         targetId: note.targetId,
-        body,
         mentions: [askerId],
         fileIds: [],
         replyTo: note.id,
       }),
   );
 
-const answer = (orgId: string, askerId: string, note: Asked) =>
+const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
+
+const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
   askOrgAssistant(orgId, askerId, {
     title: note.body.slice(0, 80),
     content: task(note),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: note.body }] },
     check: (tx) => assertTimelineAccess(tx, note.targetType, note.targetId),
   }).then(
-    (done) => done.answer,
+    (done) => ({ body: done.answer, visibleWith: [...done.permissions] }),
     (error: unknown) => {
-      if (error instanceof ORPCError) return error.message;
+      if (error instanceof ORPCError)
+        return { body: error.message, denied: Denied.safeParse(error.data).data };
 
       throw error;
     },
@@ -77,20 +83,16 @@ export const mentionReplyJob = defineJob({
 
     if (!note) return;
 
-    const body = await answer(orgId, payload.askerId, note);
+    const answered = await answer(orgId, payload.askerId, note);
 
-    await withOrg(orgId, (tx) => reply(tx, orgId, note, payload.askerId, body));
+    await withOrg(orgId, (tx) => reply(tx, orgId, note, payload.askerId, answered));
   },
   async onDead({ orgId, payload }, _error, tx) {
     const note = await unanswered(tx, payload.noteId);
 
     if (note)
-      await reply(
-        tx,
-        orgId,
-        note,
-        payload.askerId,
-        "I couldn't answer this time. Mention me in a new note to try again.",
-      );
+      await reply(tx, orgId, note, payload.askerId, {
+        body: "I couldn't answer this time. Mention me in a new note to try again.",
+      });
   },
 });

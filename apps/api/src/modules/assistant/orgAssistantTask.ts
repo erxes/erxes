@@ -44,5 +44,5 @@ export const askOrgAssistant = async (
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
   );
 
-  return { answer: reply.answer, threadId };
+  return { answer: reply.answer, threadId, permissions: assistant.permissions };
 };

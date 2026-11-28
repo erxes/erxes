@@ -1,5 +1,5 @@
 {
-  "id": "1b2d62cb-c07e-4b3c-9bea-2af38a51c6d2",
+  "id": "932d5e87-ed3f-439a-aed6-6c817f5edd91",
   "prevId": "723b2d4f-af53-4600-8465-8d928281fd00",
   "version": "7",
   "dialect": "postgresql",
@@ -3622,6 +3622,18 @@
         "reply_to": {
           "name": "reply_to",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visible_with": {
+          "name": "visible_with",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "denied": {
+          "name": "denied",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

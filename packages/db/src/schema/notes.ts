@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { foreignKey, index, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { orgIdColumn, pgTable } from '../table';
 import { createdAt } from './common';
 import { organizations } from './organizations';
@@ -35,6 +35,8 @@ export const notes = pgTable(
     /** Last reworded. */
     editedAt: timestamptz(),
     replyTo: text(),
+    visibleWith: text().array(),
+    denied: jsonb().$type<{ permission: string; lacking: 'member' | 'agent' }>(),
   },
   (table) => [
     foreignKey({
