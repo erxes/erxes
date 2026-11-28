@@ -8,6 +8,7 @@ SELECT set_config('app.system', 'on', true);
 --> statement-breakpoint
 INSERT INTO core_users (id, org_id, full_name, first_name, can_sign_in, role, status, kind)
 SELECT substr(md5(random()::text || o.id || 'agent'), 1, 17), o.id, 'Org assistant', 'Org assistant', false, 'member', 'active', 'agent'
-FROM core_organizations o;
+FROM core_organizations o
+WHERE EXISTS (SELECT 1 FROM core_roles r WHERE r.org_id = o.id AND r.key = 'member');
 --> statement-breakpoint
 SELECT set_config('app.system', '', true);
