@@ -34,8 +34,15 @@ export const notes = pgTable(
     pinnedAt: timestamptz(),
     /** Last reworded. */
     editedAt: timestamptz(),
+    replyTo: text(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.replyTo],
+      foreignColumns: [table.id],
+      name: 'core_notes_reply_to_fkey',
+    }).onDelete('set null'),
+    index('core_notes_reply_to_idx').on(table.orgId, table.replyTo),
     foreignKey({
       columns: [table.id],
       foreignColumns: [activities.id],

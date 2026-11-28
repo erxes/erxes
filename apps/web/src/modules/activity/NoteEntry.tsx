@@ -1,6 +1,7 @@
 import type { Activity, Note } from '@erxes/core-contract';
 import {
   IconDots,
+  IconLoader2,
   IconPaperclip,
   IconPencil,
   IconPin,
@@ -212,7 +213,7 @@ export const NoteItem = ({
   withDate,
 }: {
   activity: Activity;
-  note: Note;
+  note: NonNullable<Activity['note']>;
   lookups: Lookups;
   actor: string;
   /** The author's name, and where the note is when it is on another record. */
@@ -262,6 +263,12 @@ export const NoteItem = ({
             onEditDone={() => setEditing(false)}
           />
         </div>
+        {note.waiting && !editing && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
+            {t('assistant-working', 'Org assistant is working…')}
+          </p>
+        )}
         {!editing && (
           <div
             className={cn(

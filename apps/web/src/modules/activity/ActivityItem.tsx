@@ -243,6 +243,7 @@ export const ActivityItem = ({
   /** The record whose timeline this is; entries of related records say whose they are. */
   pageTarget: { type: string; id: string };
 }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
   const actorLabel = useActorLabel();
 
   const actor =
@@ -285,6 +286,7 @@ export const ActivityItem = ({
             ) : (
               <Skeleton className="h-3.5 w-24" />
             )}
+            {activity.actorKind === 'agent' && <Badge variant="info">{t('agent', 'Agent')}</Badge>}
             {onRelated}
           </>
         }

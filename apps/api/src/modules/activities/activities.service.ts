@@ -10,6 +10,7 @@ import {
   notes,
   noteVersions,
   reactions,
+  requestOrgId,
   users,
 } from '@erxes/core-db';
 import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
@@ -19,9 +20,11 @@ import { unique } from '~/lib/contacts';
 import { assertMembers } from '~/lib/guards';
 import { lockRows } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
+import { MENTION_QUEUE } from '~/modules/assistant/names';
 import { publishCoreEvents } from '~/modules/events/events.service';
+import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
-import { assertTimelineAccess, isCoreTarget } from './timelineAccess';
+import { assertTimelineAccess, isCoreTarget, pluginTimeline } from './timelineAccess';
 
 /** Emoji → the members who reacted, first reaction first. */
 const reactionsColumn = sql<Record<string, string[]>>`coalesce((
@@ -36,6 +39,15 @@ const reactionsColumn = sql<Record<string, string[]>>`coalesce((
   ) r
 ), '{}'::json)`;
 
+const waitingColumn = sql<boolean>`case when ${notes.id} is null then null else (
+  ${activities.occurredAt} > now() - interval '15 minutes'
+  and exists (
+    select 1 from ${users} agent
+    where agent.id = any(${notes.mentions}) and agent.kind = 'agent' and agent.status = 'active'
+  )
+  and not exists (select 1 from ${notes} reply where reply.reply_to = ${notes.id})
+) end`;
+
 /**
  * Timeline entries as the API answers them: the row, its author's name and
  * picture, its note (null for other entries) and its reactions.
@@ -46,12 +58,15 @@ export const selectEntries = (client: Db) =>
       ...getTableColumns(activities),
       actorName: sql<string | null>`coalesce(nullif(${users.fullName}, ''), ${users.email})`,
       actorAvatarUrl: users.avatarUrl,
+      actorKind: users.kind,
       note: {
         body: notes.body,
         mentions: notes.mentions,
         fileIds: notes.fileIds,
         pinnedAt: notes.pinnedAt,
         editedAt: notes.editedAt,
+        replyTo: notes.replyTo,
+        waiting: waitingColumn,
       },
       reactions: reactionsColumn,
     })
@@ -84,11 +99,14 @@ export const removeActivities = async (client: Db, targetType: ActivityTarget, i
   await client.delete(activities).where(targetsOf(targetType, ids));
 };
 
-/** Where a record lives in erxes (plugin records: their plugin opens them). */
-const recordLink = (targetType: string, targetId: string) =>
-  isCoreTarget(targetType)
-    ? `/contacts/${targetType === 'customer' ? 'customers' : 'companies'}/${encodeURIComponent(targetId)}`
-    : undefined;
+const recordLink = async (client: Db, targetType: string, targetId: string) => {
+  const id = encodeURIComponent(targetId);
+
+  if (isCoreTarget(targetType))
+    return `/contacts/${targetType === 'customer' ? 'customers' : 'companies'}/${id}`;
+
+  return (await pluginTimeline(client, targetType))?.link?.replace('{id}', id);
+};
 
 const snippet = (body: string) => (body.length > 140 ? `${body.slice(0, 140)}…` : body);
 
@@ -110,13 +128,35 @@ const checkFiles = async (client: Db, fileIds: string[]) => {
   return wanted;
 };
 
+const agentAmong = async (client: Db, ids: string[]) => {
+  if (!ids.length) return undefined;
+
+  const [row] = await client
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
+    .limit(1);
+
+  return row?.id;
+};
+
 /** Mentioned members hear about it (people already mentioned before an edit don't, again). */
 const notifyMentions = async (
   tx: Db,
   note: { id: string; targetType: string; targetId: string; body: string },
   userIds: string[],
 ) => {
-  const recipients = userIds.filter((id) => id !== caller('user').userId);
+  const agent = await agentAmong(tx, userIds);
+  const recipients = userIds.filter((id) => id !== caller('user').userId && id !== agent);
+
+  if (agent) {
+    await enqueueJob(tx, {
+      orgId: requestOrgId(),
+      queue: MENTION_QUEUE,
+      payload: { noteId: note.id, askerId: caller('user').userId },
+      dedupeKey: `${MENTION_QUEUE}:${note.id}`,
+    });
+  }
 
   if (!recipients.length) return;
 
@@ -125,7 +165,7 @@ const notifyMentions = async (
     kind: 'core.note.mentioned',
     title: 'You were mentioned in a note',
     body: snippet(note.body),
-    link: recordLink(note.targetType, note.targetId),
+    link: await recordLink(tx, note.targetType, note.targetId),
     entityType: note.targetType,
     entityId: note.targetId,
     dedupeKey: `note:${note.id}:${recipients.join(',')}`,
@@ -186,7 +226,24 @@ export const addNote = async (
 
   await assertMembers(client, mentions);
 
-  const fileIds = await checkFiles(client, input.fileIds);
+  return insertNote(client, {
+    ...input,
+    mentions,
+    fileIds: await checkFiles(client, input.fileIds),
+  });
+};
+
+export const insertNote = async (
+  client: Db,
+  input: {
+    targetType: string;
+    targetId: string;
+    body: string;
+    mentions: string[];
+    fileIds: string[];
+    replyTo?: string;
+  },
+) => {
   const id = newId();
 
   await client.insert(activities).values({
@@ -197,8 +254,14 @@ export const addNote = async (
     type: `${input.targetType}.note`,
     ...actorOf(caller('user')),
   });
-  await client.insert(notes).values({ id, body: input.body, mentions, fileIds });
-  await notifyMentions(client, { ...input, id }, mentions);
+  await client.insert(notes).values({
+    id,
+    body: input.body,
+    mentions: input.mentions,
+    fileIds: input.fileIds,
+    replyTo: input.replyTo,
+  });
+  await notifyMentions(client, { ...input, id }, input.mentions);
 
   if (isCoreTarget(input.targetType))
     await publishCoreEvents(client, {

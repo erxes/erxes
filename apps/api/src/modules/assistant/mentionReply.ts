@@ -1,0 +1,96 @@
+import { activities, type Db, enterScope, notes, users, withOrg } from '@erxes/core-db';
+import { ORPCError } from '@orpc/server';
+import { and, eq, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
+import { insertNote } from '~/modules/activities/activities.service';
+import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
+import { defineJob } from '~/modules/jobs/jobs';
+import { MEMBER_ENTRY, MENTION_QUEUE } from './names';
+import { askOrgAssistant } from './orgAssistantTask';
+
+const Payload = z.object({ noteId: z.string(), askerId: z.string() });
+
+type Asked = NonNullable<Awaited<ReturnType<typeof unanswered>>>;
+
+const unanswered = async (tx: Db, noteId: string) => {
+  const replies = alias(notes, 'replies');
+
+  const [row] = await tx
+    .select({
+      id: notes.id,
+      body: notes.body,
+      targetType: activities.targetType,
+      targetId: activities.targetId,
+      agentId: users.id,
+    })
+    .from(notes)
+    .innerJoin(activities, eq(activities.id, notes.id))
+    .innerJoin(users, and(eq(users.kind, 'agent'), eq(users.status, 'active')))
+    .leftJoin(replies, eq(replies.replyTo, notes.id))
+    .where(and(eq(notes.id, noteId), isNull(replies.id)))
+    .limit(1);
+
+  return row;
+};
+
+const task = (note: Asked) =>
+  `A teammate mentioned you in a note on the ${note.targetType} ${note.targetId}. Your answer is posted under their note, on the same timeline, for everyone who sees that record. Answer in plain text: no interface blocks, forms or questions, nobody answers back. Look the record up first when the note is about it.\n\n${note.body}`;
+
+const reply = (tx: Db, orgId: string, note: Asked, askerId: string, body: string) =>
+  enterScope(
+    { type: 'user', userId: note.agentId, role: 'member', permissions: [], assistant: 'org' },
+    orgId,
+    () =>
+      insertNote(tx, {
+        targetType: note.targetType,
+        targetId: note.targetId,
+        body,
+        mentions: [askerId],
+        fileIds: [],
+        replyTo: note.id,
+      }),
+  );
+
+const answer = (orgId: string, askerId: string, note: Asked) =>
+  askOrgAssistant(orgId, askerId, {
+    title: note.body.slice(0, 80),
+    content: task(note),
+    entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: note.body }] },
+    check: (tx) => assertTimelineAccess(tx, note.targetType, note.targetId),
+  }).then(
+    (done) => done.answer,
+    (error: unknown) => {
+      if (error instanceof ORPCError) return error.message;
+
+      throw error;
+    },
+  );
+
+export const mentionReplyJob = defineJob({
+  queue: MENTION_QUEUE,
+  payload: Payload,
+  retry: { attempts: 1 },
+  timeoutSeconds: 600,
+  async handle({ orgId, payload }) {
+    const note = await withOrg(orgId, (tx) => unanswered(tx, payload.noteId));
+
+    if (!note) return;
+
+    const body = await answer(orgId, payload.askerId, note);
+
+    await withOrg(orgId, (tx) => reply(tx, orgId, note, payload.askerId, body));
+  },
+  async onDead({ orgId, payload }, _error, tx) {
+    const note = await unanswered(tx, payload.noteId);
+
+    if (note)
+      await reply(
+        tx,
+        orgId,
+        note,
+        payload.askerId,
+        "I couldn't answer this time. Mention me in a new note to try again.",
+      );
+  },
+});
