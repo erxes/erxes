@@ -74,8 +74,9 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
           actorUserId: t.ids.owner,
           notify: {
             userIds: to ?? [await agentIdOf(t.owner())],
-            title: 'Onboard Bat',
+            title: 'Onboard Bat is assigned to you',
             assigns: true,
+            recordName: 'Onboard Bat',
           },
         },
       ],
@@ -116,8 +117,8 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
 
     expect(data.map((notification) => notification.title)).toEqual([
-      'The org assistant finished on Employee',
-      'The org assistant needs you on Employee',
+      'The org assistant finished on Onboard Bat',
+      'The org assistant needs you on Onboard Bat',
     ]);
   });
 

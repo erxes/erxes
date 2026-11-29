@@ -13,7 +13,7 @@ import { announce, type WorkRow } from './works.service';
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
 const firstTurn = (work: WorkRow) =>
-  `You were assigned the ${work.recordType} ${work.recordId}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick steps off as you go. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you finish, reply with a short summary of what you did.`;
+  `You were assigned the ${work.recordType} ${work.recordId}${work.recordName ? ` "${work.recordName}"` : ''}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick steps off as you go. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you finish, reply with a short summary of what you did.`;
 
 type Outcome =
   | { answer: string; permissions: readonly string[] }

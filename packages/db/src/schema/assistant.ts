@@ -152,6 +152,7 @@ export const assistantWorks = pgTable(
     recordType: text().notNull(),
     recordId: text().notNull(),
     link: text(),
+    recordName: text(),
     askedBy: text().notNull(),
     agentId: text().notNull(),
     threadId: text().notNull(),

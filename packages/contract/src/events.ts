@@ -20,6 +20,7 @@ export const EventNotify = z
     /** The same in the reader's language: becomes the notification's `data.text`. */
     text: NotificationText.optional(),
     assigns: z.literal(true).optional(),
+    recordName: z.string().trim().min(1).max(200).optional(),
   })
   .refine((notify) => notify.userIds.length > 0 || notify.assigns, {
     message: 'Name at least one member, or set assigns for a record that nobody owns now',

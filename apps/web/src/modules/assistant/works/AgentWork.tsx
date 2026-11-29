@@ -53,6 +53,10 @@ const Steps = ({ steps }: { steps: AssistantWork['steps'] }) => (
 
 const Question = ({ work }: { work: AssistantWork }) => {
   const client = useQueryClient();
+  const catalog = useQuery(orpc.roles.permissions.queryOptions());
+
+  const labelOf = (action: string) =>
+    catalog.data?.data.find((entry) => entry.action === action)?.label ?? action;
 
   const answer = useMutation(
     orpc.assistantWorks.answer.mutationOptions({
@@ -81,7 +85,7 @@ const Question = ({ work }: { work: AssistantWork }) => {
       {!work.canAnswer && work.question.permission && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <IconLock aria-hidden className="size-3" />
-          {work.question.permission}
+          {labelOf(work.question.permission)}
         </p>
       )}
       {answer.isError && <p className="text-xs text-destructive-text">{messageOf(answer.error)}</p>}

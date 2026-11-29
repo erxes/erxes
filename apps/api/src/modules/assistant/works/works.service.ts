@@ -24,7 +24,14 @@ const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
 const startWork = async (
   tx: Db,
   orgId: string,
-  work: { recordType: string; recordId: string; askedBy: string; agentId: string; title: string },
+  work: {
+    recordType: string;
+    recordId: string;
+    recordName?: string;
+    askedBy: string;
+    agentId: string;
+    title: string;
+  },
 ) => {
   const [open] = await tx
     .select({ id: assistantWorks.id })
@@ -40,12 +47,16 @@ const startWork = async (
 
   const threadId = newId();
   const id = newId();
+  const { title, ...row } = work;
   const { link } = await recordRef(tx, work.recordType, work.recordId);
 
-  await tx
-    .insert(assistantThreads)
-    .values({ id: threadId, userId: work.askedBy, actsAs: work.agentId, title: work.title });
-  await tx.insert(assistantWorks).values({ ...work, id, threadId, link });
+  await tx.insert(assistantThreads).values({
+    id: threadId,
+    userId: work.askedBy,
+    actsAs: work.agentId,
+    title: work.recordName ?? title,
+  });
+  await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
   await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
 };
 
@@ -58,7 +69,8 @@ const titles = {
 /** Whoever assigned it hears when it needs someone, finishes or is blocked. */
 export const announce = async (tx: Db, work: WorkRow, status: keyof typeof titles) => {
   const record = await recordRef(tx, work.recordType, work.recordId);
-  const where = record.label ? ` on ${record.label}` : '';
+  const name = work.recordName ?? record.label;
+  const where = name ? ` on ${name}` : '';
 
   await notify(tx, {
     userIds: [work.askedBy],
@@ -69,7 +81,7 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
     entityType: work.recordType,
     entityId: work.recordId,
     dedupeKey: `work:${work.id}:${status}:${work.updatedAt.getTime()}`,
-    data: { record: record.label ?? null, context: record.label ? status : undefined },
+    data: { record: name ?? null, context: name ? status : undefined },
   });
 };
 
@@ -195,7 +207,7 @@ export const followAssignment = async (
   tx: Db,
   orgId: string,
   record: { recordType: string; recordId: string },
-  assigned: { userIds: string[]; by?: string; title: string },
+  assigned: { userIds: string[]; by?: string; title: string; recordName?: string },
 ) => {
   const agentId = await agentAmong(tx, assigned.userIds);
 
@@ -206,7 +218,13 @@ export const followAssignment = async (
   }
 
   if (assigned.by)
-    await startWork(tx, orgId, { ...record, askedBy: assigned.by, agentId, title: assigned.title });
+    await startWork(tx, orgId, {
+      ...record,
+      recordName: assigned.recordName,
+      askedBy: assigned.by,
+      agentId,
+      title: assigned.title,
+    });
 
   return agentId;
 };

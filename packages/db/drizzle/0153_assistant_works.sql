@@ -4,6 +4,7 @@ CREATE TABLE "core_assistant_works" (
 	"record_type" text NOT NULL,
 	"record_id" text NOT NULL,
 	"link" text,
+	"record_name" text,
 	"asked_by" text NOT NULL,
 	"agent_id" text NOT NULL,
 	"thread_id" text NOT NULL,

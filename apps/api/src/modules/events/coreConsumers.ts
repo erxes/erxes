@@ -155,7 +155,12 @@ export const notificationsConsumer: EventConsumer = {
             tx,
             event.orgId,
             { recordType: event.entityType, recordId: event.entityId },
-            { userIds: request.userIds, by: actor, title: request.title },
+            {
+              userIds: request.userIds,
+              by: actor,
+              title: request.title,
+              recordName: request.recordName,
+            },
           )
         : undefined;
 
