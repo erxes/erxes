@@ -1,4 +1,5 @@
 import { MAINTENANCE } from '~/lib/maintenance';
+import { mentionReplyJob } from '~/modules/assistant/mentionReply';
 import { auditStreamJob, auditStreamsSchedule } from '~/modules/audit/streamDelivery';
 import { pollSchedule } from '~/modules/integrations/polls';
 import { APP_WIDE_JOBS } from '~/modules/integrations/appWideEvents';
@@ -33,6 +34,7 @@ export const JOBS = [
   advanceJob,
   callJob,
   slowCallJob,
+  mentionReplyJob,
   fireJob,
   emailJob,
   rampSchedule,
