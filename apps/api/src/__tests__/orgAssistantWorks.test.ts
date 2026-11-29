@@ -68,14 +68,14 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
   afterAll(() => model.close());
 
-  const assign = async (recordId: string, to?: string[]) =>
+  const assign = async (recordId: string, to?: string[], by: string | null = t.ids.owner) =>
     t.hr().events.publish({
       events: [
         {
           type: 'hr.employee.assigned',
           entityType: 'hr.employee',
           entityId: recordId,
-          actorUserId: t.ids.owner,
+          actorUserId: by ?? undefined,
           notify: {
             userIds: to ?? [await agentIdOf(t.owner())],
             title: 'Onboard Bat is assigned to you',
@@ -88,9 +88,15 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
   it('works it, asks the team, and goes on with whoever may answer', async () => {
     model.script(plan);
+    await t.owner().users.update({ id: t.ids.owner, fullName: 'Oyun Bat' });
+    await t.owner().users.update({ id: await agentIdOf(t.owner()), role: 'admin' });
 
     await assign('emp-1');
     await settle();
+
+    expect(userTextOf(model.chats().find((chat) => userTextOf(chat).includes('emp-1')))).toContain(
+      'You were assigned the hr.employee emp-1 "Onboard Bat"',
+    );
 
     expect(await workOn(t.owner(), 'emp-1')).toMatchObject({
       status: 'needs_you',
@@ -103,8 +109,20 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     });
 
     const seenByMember = await workOn(t.member(), 'emp-1');
+    const asked = await workOn(t.owner(), 'emp-1');
 
-    expect(seenByMember?.canAnswer).toBe(false);
+    const thread = (await t.owner().assistant.threads({})).data.find(
+      (row) => row.id === asked?.threadId,
+    );
+
+    expect(thread).toMatchObject({ title: 'Onboard Bat' });
+    expect(seenByMember).toMatchObject({ canAnswer: false, threadId: null });
+    await expect(
+      t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Later' }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT', message: 'Pick one of: Close, Keep' });
+    await expect(
+      t.owner().assistantWorks.answer({ id: 'no-such-work', option: 'Close' }),
+    ).rejects.toMatchObject({ status: 404 });
     await expect(
       t.member().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' }),
     ).rejects.toMatchObject({ status: 403 });
@@ -112,17 +130,32 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     await t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' });
     await settle();
 
+    expect(userTextOf(model.chats().at(-1))).toBe('Oyun Bat answered "Close the task?": Close');
     expect(await workOn(t.owner(), 'emp-1')).toMatchObject({
       status: 'done',
       result: 'Closed the task.',
       question: null,
+      canAnswer: false,
+      hidden: false,
     });
+    expect(await workOn(t.member(), 'emp-1')).toMatchObject({ result: null, hidden: true });
+    await expect(
+      t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 
     const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
 
-    expect(data.map((notification) => notification.title)).toEqual([
-      'The org assistant finished on Onboard Bat',
-      'The org assistant needs you on Onboard Bat',
+    expect(data).toMatchObject([
+      {
+        title: 'The org assistant finished on Onboard Bat',
+        body: 'Closed the task.',
+        data: { record: 'Onboard Bat', context: 'done' },
+      },
+      {
+        title: 'The org assistant needs you on Onboard Bat',
+        body: 'Close the task?',
+        data: { record: 'Onboard Bat', context: 'needs_you' },
+      },
     ]);
   });
 
@@ -154,6 +187,34 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     expect(await t.owner().notifications.list({ kind: 'hr.employee.assigned' })).toMatchObject({
       data: [],
     });
+  });
+
+  it('stops when asked, and says whether there was work to stop', async () => {
+    model.script(plan);
+
+    await assign('emp-6');
+    await settle();
+
+    expect(
+      await t.member().assistantWorks.stop({ recordType: 'hr.employee', recordId: 'emp-6' }),
+    ).toEqual({ stopped: true });
+    expect(await workOn(t.owner(), 'emp-6')).toMatchObject({ status: 'stopped' });
+    expect(
+      await t.member().assistantWorks.stop({ recordType: 'hr.employee', recordId: 'emp-6' }),
+    ).toEqual({ stopped: false });
+  });
+
+  it('starts no work when no member assigned it, and still tells the other assignees', async () => {
+    const told = async () =>
+      (await t.member().notifications.list({ kind: 'hr.employee.assigned' })).data.length;
+
+    const before = await told();
+
+    await assign('emp-7', [await agentIdOf(t.owner()), t.ids.member], null);
+    await settle();
+
+    expect(await workOn(t.owner(), 'emp-7')).toBeNull();
+    expect(await told()).toBe(before + 1);
   });
 
   it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
