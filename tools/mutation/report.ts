@@ -186,7 +186,8 @@ const prComment = async (mutants: Mutant[], untestedFiles: string[], tests: Map<
 
 const plan = plannedFiles(env('PLAN'));
 const out = env('MERGED_OUT');
-const previous: unknown = out && existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
+const reusable = env('MODE') !== 'pr' && out && existsSync(out);
+const previous: unknown = reusable ? JSON.parse(readFileSync(out, 'utf8')) : null;
 
 const {
   merged,
