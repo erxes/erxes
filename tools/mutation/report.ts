@@ -28,9 +28,11 @@ import {
   type Mutant,
   mutantsOf,
   plannedFiles,
+  plannedLines,
   tally,
   type Test,
   testsOf,
+  withinLines,
   withoutUnsure,
 } from './results.ts';
 
@@ -184,7 +186,8 @@ const prComment = async (mutants: Mutant[], untestedFiles: string[], tests: Map<
 
 const plan = plannedFiles(env('PLAN'));
 const out = env('MERGED_OUT');
-const previous: unknown = out && existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
+const reusable = env('MODE') !== 'pr' && out && existsSync(out);
+const previous: unknown = reusable ? JSON.parse(readFileSync(out, 'utf8')) : null;
 
 const {
   merged,
@@ -197,8 +200,9 @@ if (out) {
   writeFileSync(out, JSON.stringify(withoutUnsure(merged)));
 }
 
-const mutants = mutantsOf(merged);
-const tests = testsOf(merged);
+const touched = withinLines(merged, plannedLines(env('PLAN')));
+const mutants = mutantsOf(touched);
+const tests = testsOf(touched);
 const { brokenSetup, setupBroke } = tally(mutants);
 
 if (env('GITHUB_STEP_SUMMARY')) appendFileSync(env('GITHUB_STEP_SUMMARY'), `${summary(mutants)}\n`);

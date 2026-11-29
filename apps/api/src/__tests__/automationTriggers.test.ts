@@ -103,7 +103,12 @@ describe(
 
     it('runs around a company’s date field, days before it, and sets a field', async () => {
       const owner = t.owner();
-      const inThree = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+
+      await owner.organizations.update({ timezone: 'Asia/Ulaanbaatar' });
+
+      const inThree = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ulaanbaatar' }).format(
+        new Date(Date.now() + 3 * 86_400_000),
+      );
 
       await owner.dataFields.create({
         recordType: 'core.company',
