@@ -50,6 +50,14 @@ export const firstWords: Titles = (prompt) =>
 const titleOf = (request: ChatRequest, titles: Titles) =>
   titles(textOf(request.messages.findLast((message) => message.role === 'user')?.content ?? null));
 
+export const userTextOf = (request: ChatRequest | undefined) => {
+  const content = request?.messages.findLast((row) => row.role === 'user')?.content;
+
+  return typeof content === 'string'
+    ? content
+    : (content ?? []).map((part) => part.text ?? '').join('\n');
+};
+
 export const lastToolResult = (request: ChatRequest) => {
   const last = request.messages.at(-1);
 

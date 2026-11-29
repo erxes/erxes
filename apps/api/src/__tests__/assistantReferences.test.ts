@@ -4,13 +4,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { chat, userPartsOf } from './assistantChat';
 import { useTestDatabase } from './db';
-import {
-  type ChatRequest,
-  connectProvider,
-  fakeModel,
-  lastToolResult,
-  type Script,
-} from './fakeModel';
+import { connectProvider, fakeModel, lastToolResult, type Script, userTextOf } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0004';
@@ -42,14 +36,6 @@ const mentions = (...items: Record<string, unknown>[]) => ({
 });
 
 const page = (data: Record<string, unknown>) => ({ type: 'data-page', data });
-
-const userTextOf = (request: ChatRequest | undefined) => {
-  const content = request?.messages.findLast((row) => row.role === 'user')?.content;
-
-  return typeof content === 'string'
-    ? content
-    : (content ?? []).map((part) => part.text ?? '').join('\n');
-};
 
 describe('assistant references, mentions and page context', () => {
   useTestDatabase();
