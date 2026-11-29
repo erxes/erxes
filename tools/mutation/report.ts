@@ -28,9 +28,11 @@ import {
   type Mutant,
   mutantsOf,
   plannedFiles,
+  plannedLines,
   tally,
   type Test,
   testsOf,
+  withinLines,
   withoutUnsure,
 } from './results.ts';
 
@@ -197,8 +199,9 @@ if (out) {
   writeFileSync(out, JSON.stringify(withoutUnsure(merged)));
 }
 
-const mutants = mutantsOf(merged);
-const tests = testsOf(merged);
+const touched = withinLines(merged, plannedLines(env('PLAN')));
+const mutants = mutantsOf(touched);
+const tests = testsOf(touched);
 const { brokenSetup, setupBroke } = tally(mutants);
 
 if (env('GITHUB_STEP_SUMMARY')) appendFileSync(env('GITHUB_STEP_SUMMARY'), `${summary(mutants)}\n`);
