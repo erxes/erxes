@@ -1,3 +1,4 @@
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import type { ErrorMap } from '@orpc/contract';
 import { z } from 'zod';
 import { InvalidInput } from './common';
@@ -14,7 +15,12 @@ const Permissions = z.object({ permissions: z.array(z.string()) });
 export const ERRORS = {
   // Who may call (http/access.ts) and the organisation's standing.
   UNAUTHORIZED: { status: 401 },
-  NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }).optional() },
+  NOT_ALLOWED: {
+    status: 403,
+    data: z
+      .object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING).optional() })
+      .optional(),
+  },
   // An API key's rules refuse the call; `rule` names the one that decided.
   KEY_NOT_ALLOWED: { status: 403, data: z.object({ rule: z.string() }) },
   PLUGIN_ONLY: { status: 403 },

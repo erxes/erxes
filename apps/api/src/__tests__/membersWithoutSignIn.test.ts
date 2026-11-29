@@ -28,9 +28,9 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     const depot = await owner.units.create({ kind: 'branch', name: 'Depot', memberIds: [bold.id] });
 
     expect(depot.memberIds).toEqual([bold.id]);
-    expect((await owner.users.list({ canSignIn: false })).data.map((user) => user.id)).toEqual([
-      bold.id,
-    ]);
+    expect(
+      (await owner.users.list({ canSignIn: false, kind: 'member' })).data.map((user) => user.id),
+    ).toEqual([bold.id]);
 
     // An email doesn't let them in: no password, and sign-in and resets skip them.
     const saraa = await owner.users.add({ fullName: 'Saraa', email: 'Saraa@acme.mn' });
@@ -101,5 +101,14 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     await expect(hr.users.allowSignIn({ id: worker.id, email: 'g@acme.mn' })).rejects.toMatchObject(
       { status: 403 },
     );
+
+    // Nor the org assistant, which doesn't sign in either.
+    const [agent] = (await t.owner().users.list({ kind: 'agent' })).data;
+    const refused = { status: 403, message: 'Plugins change only the members who don’t sign in' };
+
+    await expect(
+      hr.users.update({ id: agent?.id ?? '', fullName: 'Taken over' }),
+    ).rejects.toMatchObject(refused);
+    await expect(hr.users.disable({ id: agent?.id ?? '' })).rejects.toMatchObject(refused);
   });
 });

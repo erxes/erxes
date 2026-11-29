@@ -56,6 +56,8 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
 
   if (target.canSignIn) return target;
 
+  if (target.kind === 'agent') throw fail('NOT_ALLOWED', 'The org assistant never signs in');
+
   if (!address) throw fail('EMAIL_REQUIRED', 'Give them an email to be invited at');
 
   const row = oneRow(
@@ -133,7 +135,7 @@ export const asPlugin = async <T>(id: string, fn: (target: UserRow) => Promise<T
 
   const target = await findUser(tx, id, true);
 
-  if (target.canSignIn) {
+  if (target.canSignIn || target.kind === 'agent') {
     throw fail('NOT_ALLOWED', 'Plugins change only the members who don’t sign in');
   }
 

@@ -173,6 +173,25 @@ const mayCall = (member: Member, entry: Entry) => {
   );
 };
 
+const forbidden = (member: Member, entry: PluginProcedure) => {
+  const [permission = entry.plugin] = entry.permissions;
+
+  if (!member.onBehalfOf) {
+    return refusal('FORBIDDEN', `Your access does not include this ${entry.plugin} route`);
+  }
+
+  const agentAllows = member.onBehalfOf.agentAllows;
+  const agentCan = entry.permissions.some((action) => agentAllows.includes(action));
+
+  return refusal(
+    'FORBIDDEN',
+    agentCan
+      ? `You don't have ${permission}, so the org assistant can't do it for you`
+      : `The org assistant's role doesn't allow ${permission}`,
+    { permission, lacking: agentCan ? 'member' : 'agent' },
+  );
+};
+
 export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
   const tokens = tokensOf(query);
   const member = await scope.caller();
@@ -253,9 +272,7 @@ export const callProcedure = async (
   if (!member) return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
 
   // Core checks its own procedures when they run; a plugin's routes are checked here.
-  if (isPluginEntry(entry) && !mayCall(member, entry)) {
-    return refusal('FORBIDDEN', `Your access does not include this ${entry.plugin} route`);
-  }
+  if (isPluginEntry(entry) && !mayCall(member, entry)) return forbidden(member, entry);
 
   const { portal } = scope;
 

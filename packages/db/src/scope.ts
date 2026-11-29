@@ -43,6 +43,12 @@ export type Caller =
       key?: KeyRules;
       /** Set for erxes support on a visit: an owner, minus what would outlast the visit. */
       support?: true;
+      assistant?: 'personal' | 'org';
+      onBehalfOf?: {
+        userId: string;
+        agentAllows: readonly string[];
+        memberAllows: readonly string[];
+      };
     }
   | { type: 'plugin'; plugin: string; scopes: readonly string[] }
   | {

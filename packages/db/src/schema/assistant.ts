@@ -18,6 +18,7 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
+import { users } from './users';
 
 export const assistantThreads = pgTable(
   'assistant_threads',
@@ -25,12 +26,18 @@ export const assistantThreads = pgTable(
     id: text().primaryKey(),
     orgId: orgIdColumn(),
     userId: text().notNull(),
+    actsAs: text(),
     title: text(),
     pinned: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.actsAs],
+      foreignColumns: [users.id],
+      name: 'core_assistant_threads_acts_as_fkey',
+    }),
     index('core_assistant_threads_user_updated_idx').on(
       table.orgId,
       table.userId,

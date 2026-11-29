@@ -29,7 +29,7 @@ describe('roles and permissions', () => {
       ['owner', false, 1],
       ['admin', false, 1],
       // The disabled member isn't counted.
-      ['member', true, 1],
+      ['member', true, 2],
     ]);
 
     const member = (await t.member().auth.me({})).permissions;
@@ -56,6 +56,7 @@ describe('roles and permissions', () => {
     // No contacts.create…
     await expect(t.member().customers.create({ firstName: 'Can not' })).rejects.toMatchObject({
       status: 403,
+      message: "Your role doesn't allow this",
       data: { permission: 'contacts.create' },
     });
 

@@ -79,11 +79,17 @@ describe('team members (/core/v1/users)', () => {
   it('lists, searches and pages team members of the caller organisation only', async () => {
     await owner.users.invite({ email: 'dorj@acme.mn', fullName: 'Dorj' });
 
-    const first = await owner.users.list({ limit: 2 });
-    const next = await owner.users.list({ limit: 2, cursor: first.pageInfo.endCursor ?? '' });
+    const first = await owner.users.list({ limit: 2, kind: 'member' });
+
+    const next = await owner.users.list({
+      limit: 2,
+      kind: 'member',
+      cursor: first.pageInfo.endCursor ?? '',
+    });
 
     const back = await owner.users.list({
       limit: 2,
+      kind: 'member',
       direction: 'backward',
       cursor: next.pageInfo.startCursor ?? '',
     });
@@ -96,7 +102,7 @@ describe('team members (/core/v1/users)', () => {
     expect(back.data).toEqual(first.data);
     expect(back.pageInfo).toMatchObject({ hasNextPage: true, hasPreviousPage: false });
     expect(emails(await owner.users.list({ search: 'dorj' }))).toEqual(['dorj@acme.mn']);
-    expect(emails(await other.users.list({}))).toEqual(['owner@globex.mn']);
+    expect(emails(await other.users.list({ kind: 'member' }))).toEqual(['owner@globex.mn']);
   });
 
   /** The owner's list under the filter bar's `rules`, all of them. */
