@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { callsTo, chat, resultsOf, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { inSteps, lastToolResult, systemOf } from './fakeModel';
 import { type HrAssistant, hrAssistant, SKILL_TEXT } from './pluginRest';
@@ -263,4 +264,42 @@ describe('assistant plugin contributions', () => {
     expect(model.lastToolResult()).not.toContain('portal-ticket-0001');
     expect(hr.calls.length).toBe(before);
   });
+
+  it('tells the org assistant whether its role or the member’s lacks a plugin route', async () => {
+    const balances = inSteps(
+      { tool: 'callApi', input: { procedure: 'hr:leave.balances', input: {} } },
+      { text: 'Done.' },
+    );
+
+    const before = hr.calls.length;
+    const { data } = await t.owner().users.list({ kind: 'agent' });
+    const agentId = data[0]?.id ?? '';
+
+    model.script(balances);
+    await askThroughAutomation(t.owner(), 'Balances by owner', 'Leave balances please');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"The org assistant's role doesn't allow hr.leave.view","permission":"hr.leave.view","lacking":"agent"`,
+    );
+
+    const viewer = await t.owner().roles.create({
+      name: 'Leave viewer',
+      permissions: ['hr.leave.view'],
+    });
+
+    const automator = await t.owner().roles.create({
+      name: 'Automator',
+      permissions: ['automations.view', 'automations.manage'],
+    });
+
+    await t.owner().users.update({ id: agentId, role: viewer.key });
+    await t.owner().users.update({ id: t.ids.member, role: automator.key });
+    model.script(balances);
+    await askThroughAutomation(t.member(), 'Balances by member', 'Leave balances please');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"You don't have hr.leave.view, so the org assistant can't do it for you","permission":"hr.leave.view","lacking":"member"`,
+    );
+    expect(hr.calls.length).toBe(before);
+  }, 120_000);
 });

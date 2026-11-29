@@ -34,7 +34,11 @@ const MERGE_FILLED = CUSTOMER_MERGE_FIELDS.filter(
  */
 const moveAccounts = async (tx: Db, otherIds: string[], keepId: string) => {
   const others = await tx
-    .select({ id: customerAccounts.id, portalId: customerAccounts.portalId })
+    .select({
+      id: customerAccounts.id,
+      portalId: customerAccounts.portalId,
+      passwordHash: customerAccounts.passwordHash,
+    })
     .from(customerAccounts)
     .where(inArray(customerAccounts.customerId, otherIds))
     .orderBy(asc(customerAccounts.createdAt), asc(customerAccounts.id));
@@ -55,6 +59,15 @@ const moveAccounts = async (tx: Db, otherIds: string[], keepId: string) => {
         .where(eq(customerAccounts.id, other.id));
 
       return;
+    }
+
+    if (other.passwordHash) {
+      await tx
+        .update(customerAccounts)
+        .set({
+          passwordHash: sql`coalesce(${customerAccounts.passwordHash}, ${other.passwordHash})`,
+        })
+        .where(eq(customerAccounts.id, kept.id));
     }
 
     await tx

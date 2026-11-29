@@ -18,6 +18,7 @@ import {
   type SignInRequest,
 } from './customerAuth.service';
 import { signInMethods } from './customerMethods';
+import { resetPassword, signInWithPassword } from './customerPasswords';
 import { confirmSignUp, sendSignUpCode, signUpFields } from './customerSignUp';
 import { signInWithSocial } from './customerSocial';
 import { portalOfCall } from './portalCalls';
@@ -50,6 +51,12 @@ export const customerAuthRouter = {
   ),
   signIn: unscoped.customerAuth.signIn.handler(async ({ input, context }) =>
     signInWithCode(input, await signInRequest(context)),
+  ),
+  signInWithPassword: unscoped.customerAuth.signInWithPassword.handler(async ({ input, context }) =>
+    signInWithPassword(input, await signInRequest(context)),
+  ),
+  resetPassword: unscoped.customerAuth.resetPassword.handler(async ({ input, context }) =>
+    resetPassword(input, await signInRequest(context)),
   ),
   refresh: unscoped.customerAuth.refresh.handler(async ({ input, context }) =>
     refreshTokens(input, await signInRequest(context)),

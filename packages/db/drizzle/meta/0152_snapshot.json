@@ -1,6 +1,6 @@
 {
-  "id": "932d5e87-ed3f-439a-aed6-6c817f5edd91",
-  "prevId": "723b2d4f-af53-4600-8465-8d928281fd00",
+  "id": "9b16cead-21e1-45f3-a9af-0f1458552381",
+  "prevId": "33450632-c893-4a44-85c0-c334a8ef98a3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3618,63 +3618,10 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "reply_to": {
-          "name": "reply_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "visible_with": {
-          "name": "visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "denied": {
-          "name": "denied",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {
-        "core_notes_reply_to_idx": {
-          "name": "core_notes_reply_to_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "reply_to",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
-        "core_notes_reply_to_fkey": {
-          "name": "core_notes_reply_to_fkey",
-          "tableFrom": "core_notes",
-          "tableTo": "core_notes",
-          "columnsFrom": [
-            "reply_to"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "core_notes_id_fkey": {
           "name": "core_notes_id_fkey",
           "tableFrom": "core_notes",
@@ -9263,6 +9210,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9445,6 +9398,12 @@
         "sign_up": {
           "name": "sign_up",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -10186,6 +10145,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "password_sign_in": {
+          "name": "password_sign_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "phone_connection_id": {
           "name": "phone_connection_id",

@@ -101,5 +101,14 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     await expect(hr.users.allowSignIn({ id: worker.id, email: 'g@acme.mn' })).rejects.toMatchObject(
       { status: 403 },
     );
+
+    // Nor the org assistant, which doesn't sign in either.
+    const [agent] = (await t.owner().users.list({ kind: 'agent' })).data;
+    const refused = { status: 403, message: 'Plugins change only the members who don’t sign in' };
+
+    await expect(
+      hr.users.update({ id: agent?.id ?? '', fullName: 'Taken over' }),
+    ).rejects.toMatchObject(refused);
+    await expect(hr.users.disable({ id: agent?.id ?? '' })).rejects.toMatchObject(refused);
   });
 });
