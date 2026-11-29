@@ -1,8 +1,9 @@
 import { IconHierarchy2 } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { lazyPanelView } from '~/modules/side-panel/lazyPanelView';
 import type { IRecordSidePanelTab } from '~/modules/side-panel/recordSidePanelTypes';
-import { useFields } from '../dataQueries';
+import { recordTypesQuery, useFields } from '../dataQueries';
 
 const FIELDS_TAB = 'fields';
 
@@ -19,7 +20,13 @@ const DataValuesPanel = lazyPanelView(
 export const useDataValuesTab = (contentType: string, recordId: string): IRecordSidePanelTab[] => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const recordType = contentType.replace(':', '.');
-  const { fields } = useFields(recordType);
+
+  const extendable = useQuery({
+    ...recordTypesQuery(),
+    select: (page) => page.data.some((type) => type.type === recordType),
+  }).data;
+
+  const { fields } = useFields(extendable ? recordType : null);
 
   if (!fields.length) return [];
 
