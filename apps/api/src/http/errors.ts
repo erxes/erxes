@@ -32,18 +32,19 @@ const lackingSide = (permission: string) => {
   return who.onBehalfOf.agentAllows.includes(permission) ? 'member' : 'agent';
 };
 
-export const notAllowed = (permission: string, message = "Your role doesn't allow this") => {
-  const lacking = lackingSide(permission);
+export const lackingMessage = (permission: string, lacking: 'member' | 'agent') =>
+  lacking === 'agent'
+    ? `The agent's access doesn't allow ${permission}`
+    : `You don't have ${permission}, so the agent can't do it for you`;
 
+export const notAllowed = (
+  permission: string,
+  message = "Your role doesn't allow this",
+  lacking: 'member' | 'agent' | undefined = lackingSide(permission),
+) => {
   if (!lacking) return fail('NOT_ALLOWED', message, { permission });
 
-  return fail(
-    'NOT_ALLOWED',
-    lacking === 'agent'
-      ? `The org assistant's role doesn't allow ${permission}`
-      : `You don't have ${permission}, so the org assistant can't do it for you`,
-    { permission, lacking },
-  );
+  return fail('NOT_ALLOWED', lackingMessage(permission, lacking), { permission, lacking });
 };
 
 export const inputIssues = ({ issues }: Pick<ValidationError, 'issues'>) => ({

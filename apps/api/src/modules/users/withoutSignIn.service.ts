@@ -56,7 +56,8 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
 
   if (target.canSignIn) return target;
 
-  if (target.kind === 'agent') throw fail('NOT_ALLOWED', 'The org assistant never signs in');
+  if (target.kind === 'agent')
+    throw fail('NOT_ALLOWED', `${target.fullName ?? 'The agent'} is an agent: it never signs in`);
 
   if (!address) throw fail('EMAIL_REQUIRED', 'Give them an email to be invited at');
 

@@ -77,6 +77,7 @@ const AgentForm = ({
     model: null,
     portalId,
     web: false,
+    inTeam: false,
   });
 
   const [access, setAccess] = useState<KeyDraft>(() => ({
@@ -89,6 +90,7 @@ const AgentForm = ({
     orpc.agents.create.mutationOptions({
       onSuccess: (agent) => {
         void client.invalidateQueries({ queryKey: orpc.agents.list.key() });
+        void client.invalidateQueries({ queryKey: orpc.users.key() });
         void navigate(paths.settings.agentOf(agent.id));
       },
       onError: (failure) =>
@@ -100,7 +102,7 @@ const AgentForm = ({
     }),
   );
 
-  const { areas, pluginAccess, actions } = keyRules(access);
+  const { areas, pluginAccess, actions, integrations } = keyRules(access);
   const ready = draft.name.trim() && draft.instructions.trim();
 
   return (
@@ -114,7 +116,7 @@ const AgentForm = ({
             create.mutate({
               ...draft,
               template: template.id,
-              access: { areas, pluginAccess, actions },
+              access: { areas, pluginAccess, actions, integrations },
             })
           }
         >

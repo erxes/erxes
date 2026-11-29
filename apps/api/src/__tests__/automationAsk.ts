@@ -1,12 +1,19 @@
 import { settle } from './settle';
 import type { CoreClient } from './support';
 
-export const askThroughAutomation = async (api: CoreClient, name: string, prompt: string) => {
+export const askThroughAutomation = async (
+  api: CoreClient,
+  agentId: string,
+  name: string,
+  prompt: string,
+) => {
   const { id } = await api.automations.create({
     name,
     definition: {
       trigger: { kind: 'manual' },
-      steps: [{ id: 'ask', type: 'action', action: 'core.assistant.ask', input: { prompt } }],
+      steps: [
+        { id: 'ask', type: 'action', action: 'core.assistant.ask', input: { agentId, prompt } },
+      ],
     },
   });
 

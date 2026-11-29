@@ -21,6 +21,7 @@ export interface KeyRules {
   plugins: ApiKeyPlugins;
   /** Where it uses only some actions, by area or plugin name. */
   actions: ApiKeyActions;
+  integrations: readonly string[];
   rows: RowLimits;
 }
 

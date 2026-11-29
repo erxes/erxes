@@ -42,9 +42,9 @@ export const assistantWorksContract = {
     .route({
       method: 'GET',
       path: '/assistant/works',
-      summary: 'What the org assistant does on a record',
+      summary: 'What an agent does on a record',
       description:
-        'The latest work of the org assistant on a record it was assigned, or null. The caller must see the record',
+        'The latest work of an agent on a record it was assigned, or null. The caller must see the record',
     })
     .input(RecordRef)
     .output(AssistantWork.nullable()),
@@ -52,7 +52,7 @@ export const assistantWorksContract = {
     .route({
       method: 'POST',
       path: '/assistant/works/{id}/answer',
-      summary: 'Answer the org assistant',
+      summary: 'Answer an agent',
       description:
         "Pick one of the options of its question. Members whose role allows the question's permission answer; the work goes on with their rights",
     })
@@ -62,7 +62,7 @@ export const assistantWorksContract = {
     .route({
       method: 'POST',
       path: '/assistant/works/stop',
-      summary: 'Stop the org assistant on a record',
+      summary: 'Stop an agent on a record',
       description:
         'Stops its open work on the record. Members who see the record. Assigning the record to someone else stops it too',
     })

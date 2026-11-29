@@ -2,6 +2,8 @@ import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
 import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
+import { lackingMessage } from '~/http/errors';
+import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { decidePluginKey } from '~/http/keyRules';
 import { coreRouter } from '~/router';
 import { type ApiProcedure, apiCatalog, needsPerson } from './catalog';
@@ -153,7 +155,7 @@ const withheld = (scope: ToolScope, entry: Entry) =>
  * checks the rest.
  */
 const mayCall = (member: Member, entry: Entry) => {
-  if (isAppEntry(entry)) return !member.key;
+  if (isAppEntry(entry)) return !member.key || member.key.integrations.includes(entry.integration);
 
   if (!isPluginEntry(entry)) {
     return member.key
@@ -183,13 +185,35 @@ const forbidden = (member: Member, entry: PluginProcedure) => {
   const agentAllows = member.onBehalfOf.agentAllows;
   const agentCan = entry.permissions.some((action) => agentAllows.includes(action));
 
-  return refusal(
-    'FORBIDDEN',
-    agentCan
-      ? `You don't have ${permission}, so the org assistant can't do it for you`
-      : `The org assistant's role doesn't allow ${permission}`,
-    { permission, lacking: agentCan ? 'member' : 'agent' },
+  const lacking = agentCan ? 'member' : 'agent';
+
+  return refusal('FORBIDDEN', lackingMessage(permission, lacking), { permission, lacking });
+};
+
+const appOf = (name: string) =>
+  INTEGRATIONS.find(
+    (integration) =>
+      integration.keys &&
+      integration.actions?.some((action) => `${integration.key}.${action.key}` === name),
   );
+
+const appForbidden = (member: Member, name: string) => {
+  const app = appOf(name);
+
+  if (!app || !member.onBehalfOf) return undefined;
+
+  const opened = member.key?.integrations.includes(app.key) ?? false;
+
+  if (opened && member.onBehalfOf.memberAllows.includes(app.permission)) return undefined;
+
+  const { permission } = app;
+
+  return opened
+    ? refusal('FORBIDDEN', lackingMessage(permission, 'member'), { permission, lacking: 'member' })
+    : refusal('FORBIDDEN', `The agent's access doesn't open ${app.name}`, {
+        permission,
+        lacking: 'agent',
+      });
 };
 
 export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
@@ -252,7 +276,14 @@ export const callProcedure = async (
 ) => {
   const entry = await findEntry(scope, name);
 
-  if (!entry) return refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}; use searchApi`);
+  if (!entry) {
+    const member = await scope.caller();
+
+    return (
+      (member && appForbidden(member, name)) ??
+      refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}; use searchApi`)
+    );
+  }
 
   if (withheld(scope, entry)) {
     return refusal(

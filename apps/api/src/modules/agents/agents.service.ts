@@ -8,9 +8,10 @@ import {
   newId,
   portals,
   requestOrgId,
+  users,
   withOrg,
 } from '@erxes/core-db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
@@ -20,6 +21,7 @@ import { chosenModel } from '~/modules/assistant/connections.service';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
+import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
 import { agentNamed, removeAgent as removeConversation } from './host';
 
@@ -31,18 +33,56 @@ export const notifyRun = (orgId: string, type: string, payload: Record<string, u
     log.warn({ err: error, type }, 'agents: could not publish a run event'),
   );
 
+const withTeam = (client: Db) =>
+  client
+    .select({
+      ...getTableColumns(agents),
+      inTeam: sql<boolean>`coalesce(${users.status} = 'active', false)`,
+    })
+    .from(agents)
+    .leftJoin(users, eq(users.id, agents.userId));
+
 export const listAgents = async (client: Db) => ({
-  data: await wholeList((limit) =>
-    client.select().from(agents).orderBy(desc(agents.createdAt)).limit(limit),
-  ),
+  data: await wholeList((limit) => withTeam(client).orderBy(desc(agents.createdAt)).limit(limit)),
 });
 
 export const agentOrThrow = async (client: Db, id: string) => {
-  const [row] = await client.select().from(agents).where(eq(agents.id, id)).limit(1);
+  const [row] = await withTeam(client).where(eq(agents.id, id)).limit(1);
 
   if (!row) throw notFound('Agent');
 
   return row;
+};
+
+const nameOf = (name: string) => ({ ...splitFullName(name), fullName: name });
+
+const placeInTeam = async (
+  client: Db,
+  agent: { id: string; name: string; userId: string | null },
+  inTeam: boolean,
+) => {
+  if (agent.userId) {
+    await client
+      .update(users)
+      .set({ status: inTeam ? 'active' : 'disabled', updatedAt: sql`now()` })
+      .where(eq(users.id, agent.userId));
+
+    return;
+  }
+
+  if (!inTeam) return;
+
+  const userId = newId();
+
+  await client.insert(users).values({
+    id: userId,
+    ...nameOf(agent.name),
+    canSignIn: false,
+    role: 'member',
+    status: 'active',
+    kind: 'agent',
+  });
+  await client.update(agents).set({ userId }).where(eq(agents.id, agent.id));
 };
 
 /** A provider it runs on is connected in Integrations, and a portal it serves is the organisation's. */
@@ -110,6 +150,8 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
   const agent = oneRow(row ? [row] : []);
 
+  await placeInTeam(client, agent, input.inTeam);
+
   await recordAudit(client, {
     action: 'agent.created',
     targetType: 'agent',
@@ -117,40 +159,53 @@ export const createAgent = async (client: Db, input: NewAgent) => {
     targetLabel: agent.name,
   });
 
-  return agent;
+  return agentOrThrow(client, agent.id);
 };
 
 export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
   const before = await agentOrThrow(client, id);
+  const { inTeam, ...settings } = input;
 
-  await checkSettings(client, input);
+  await checkSettings(client, settings);
 
   const [row] = await client
     .update(agents)
-    .set({ ...input, updatedAt: sql`now()` })
+    .set({ ...settings, updatedAt: sql`now()` })
     .where(eq(agents.id, id))
     .returning();
 
-  if (input.name && input.name !== before.name) {
+  const agent = oneRow(row ? [row] : []);
+
+  if (settings.name && settings.name !== before.name) {
     await client
       .update(apiKeys)
-      .set({ name: `Agent: ${input.name}` })
+      .set({ name: `Agent: ${settings.name}` })
       .where(eq(apiKeys.id, before.keyId));
+
+    if (before.userId)
+      await client
+        .update(users)
+        .set({ ...nameOf(settings.name), updatedAt: sql`now()` })
+        .where(eq(users.id, before.userId));
   }
+
+  if (inTeam !== undefined) await placeInTeam(client, agent, inTeam);
 
   await recordAudit(client, {
     action: 'agent.updated',
     targetType: 'agent',
     targetId: id,
-    targetLabel: row?.name ?? before.name,
+    targetLabel: agent.name,
   });
 
-  return oneRow(row ? [row] : []);
+  return agentOrThrow(client, id);
 };
 
 /** Deletes the agent with its key and conversations' records; its stored chats stay until they expire. */
 export const removeAgent = async (client: Db, id: string) => {
   const row = await agentOrThrow(client, id);
+
+  await placeInTeam(client, row, false);
 
   await client.delete(apiKeys).where(eq(apiKeys.id, row.keyId));
 

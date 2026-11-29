@@ -7,6 +7,7 @@ import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
 
@@ -142,17 +143,37 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth()).toHaveLength(opened);
   });
 
-  it('opens it on the organisation’s GitHub when the org assistant does the task', async () => {
-    const { data } = await t.owner().users.list({ limit: 100 });
-    const agent = data.find((user) => user.kind === 'agent');
+  it('opens it on the organisation’s GitHub when the agent’s key opens GitHub', async () => {
+    const agent = await teamAgent(t.owner(), 'Restocker', {
+      areas: { contacts: 'read' },
+      integrations: ['github'],
+    });
 
-    await t.owner().users.update({ id: agent?.id ?? '', role: 'admin' });
     model.script(callThen(CREATE));
 
-    const { run } = await askThroughAutomation(t.owner(), 'Restock', 'Open a Restock issue');
+    const { run } = await askThroughAutomation(
+      t.owner(),
+      agent.userId,
+      'Restock',
+      'Open a Restock issue',
+    );
 
     expect(run.status).toBe('succeeded');
+    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
     expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
+  });
+
+  it('refuses an agent whose key doesn’t open GitHub, and calls nothing', async () => {
+    const agent = await teamAgent(t.owner(), 'No apps');
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain("The agent's access doesn't open GitHub");
+    expect(model.lastToolResult()).toContain('"lacking":"agent"');
+    expect(issueAuth()).toHaveLength(opened);
   });
 
   it('keeps an app the member has no connection to out of reach', async () => {
@@ -162,5 +183,31 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     );
 
     expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+  });
+
+  it('refuses the agent for a member who can’t manage GitHub, though its key opens it', async () => {
+    const agent = await teamAgent(t.owner(), 'Issue opener', {
+      areas: { contacts: 'read' },
+      integrations: ['github'],
+    });
+
+    const role = await t.owner().roles.create({
+      name: 'Automations, no apps',
+      permissions: ['automations.view', 'automations.manage', 'contacts.view'],
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: role.key });
+
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.member(), agent.userId, 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain(
+      "You don't have integrations.manage, so the agent can't do it for you",
+    );
+    expect(model.lastToolResult()).toContain('"lacking":"member"');
+    expect(issueAuth()).toHaveLength(opened);
   });
 });

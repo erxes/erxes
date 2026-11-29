@@ -1,10 +1,44 @@
 import type { User, RoleKey } from '@erxes/core-contract';
+import { IconKey } from '@tabler/icons-react';
 import { EntityPicker, PanelFieldTrigger, PopoverScoped, RecordTableInlineCell } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { paths } from '~/lib/paths';
+import { useTeamAgent } from '../../agents/useTeamAgent';
 import { TEAM_MEMBERS_HOTKEY_SCOPE } from '../constants';
 import { useRoles } from '../../roles/useRoles';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
+
+const AgentAccessValue = ({ userId, panel }: { userId: string; panel: boolean }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const agent = useTeamAgent(userId);
+
+  const label = (
+    <span className="flex items-center gap-1 font-medium">
+      <IconKey aria-hidden className="size-3.5 text-muted-foreground" />
+      {t('agent-access', 'API key')}
+    </span>
+  );
+
+  const value = agent ? (
+    <Link
+      to={paths.settings.agentOf(agent.id)}
+      className="hover:underline"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {label}
+    </Link>
+  ) : (
+    label
+  );
+
+  return panel ? (
+    <span className="flex h-8 items-center px-2 text-sm">{value}</span>
+  ) : (
+    <RecordTableInlineCell>{value}</RecordTableInlineCell>
+  );
+};
 
 /**
  * The member's role, picked in place: owners pick any role, admins admin or member. `panel`
@@ -17,6 +51,8 @@ export const TeamMemberRoleSelect = ({ user, panel = false }: { user: User; pane
   const permissions = useMemberPermissions(user);
   const { roles, roleName } = useRoles();
   const value = <span className="font-medium">{roleName(user.role)}</span>;
+
+  if (user.kind === 'agent') return <AgentAccessValue userId={user.id} panel={panel} />;
 
   if (!permissions?.canChangeRole) {
     return panel ? (

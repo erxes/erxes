@@ -1,5 +1,5 @@
 import type { AssistantWork } from '@erxes/core-contract';
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { memberQueries, messageOf, orpc } from '@erxes/core-contract/client';
 import {
   IconCircle,
   IconCircleCheck,
@@ -10,12 +10,12 @@ import {
   IconShieldCog,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, PanelSection, type RecordAgentWorkProps } from 'erxes-ui';
+import { Badge, Button, PanelSection, type RecordAgentWorkProps, useMembersById } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { liveOptions } from '~/lib/live';
 import { paths } from '~/lib/paths';
-import { useCan } from '~/modules/auth/session';
+import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
 
 type T = (key: string, fallback: string) => string;
 
@@ -94,7 +94,7 @@ const Question = ({ work }: { work: AssistantWork }) => {
 };
 
 const Outcome = ({ work, t }: { work: AssistantWork; t: T }) => {
-  const manager = useCan()('team.manage');
+  const agent = useTeamAgent(work.agentId);
 
   if (work.hidden)
     return (
@@ -107,16 +107,16 @@ const Outcome = ({ work, t }: { work: AssistantWork; t: T }) => {
   return (
     <>
       {work.result && <p className="text-sm whitespace-pre-wrap break-words">{work.result}</p>}
-      {work.denied?.lacking === 'agent' && manager && (
+      {work.denied?.lacking === 'agent' && agent && (
         <Button
           variant="outline"
           size="sm"
           className="self-start"
           nativeButton={false}
-          render={<Link to={paths.settings.teamMember(work.agentId)} />}
+          render={<Link to={paths.settings.agentOf(agent.id)} />}
         >
           <IconShieldCog />
-          {t('open-role', 'Open its role')}
+          {t('open-access', 'Open its access')}
         </Button>
       )}
     </>
@@ -176,10 +176,13 @@ export const AgentWork = ({ type, id }: RecordAgentWorkProps) => {
     }),
   );
 
+  const agentId = work.data?.agentId;
+  const agent = useMembersById([agentId], memberQueries).get(agentId ?? '');
+
   if (!work.data) return null;
 
   return (
-    <PanelSection title={t('title', 'Org assistant')} nested>
+    <PanelSection title={agent?.fullName ?? t('title', 'Agent')} nested>
       <div className="flex flex-col gap-2">
         <StateBadge work={work.data} t={t} />
         {work.data.steps.length > 0 && <Steps steps={work.data.steps} />}

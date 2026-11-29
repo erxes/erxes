@@ -163,7 +163,16 @@ export const refuseKeyCall = async (keyId: string, path: string, decision: KeyDe
 const checkKey = async (member: Member, key: KeyRules, path: string) => {
   const decision = decideKeyCall({ ...member, key }, path);
 
-  if (!decision.allowed) throw await refuseKeyCall(key.id, path, decision);
+  if (decision.allowed) return;
+
+  const rule = memberRuleOf(path);
+
+  if (!member.onBehalfOf || !rule || rule === 'any')
+    throw await refuseKeyCall(key.id, path, decision);
+
+  await recordKeyDenial(key.id, path, decision);
+
+  throw notAllowed(rule, undefined, decision.rule.startsWith('permission:') ? undefined : 'agent');
 };
 
 /** An HTTP route outside oRPC that serves what `path` serves: a key meets the same rules. */

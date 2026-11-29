@@ -5,6 +5,7 @@ import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0041';
 
@@ -15,13 +16,16 @@ const callThen =
       ? { tool: 'callApi', input: { procedure, input: {} } }
       : { text: 'Done.' };
 
-const agentOf = async (api: CoreClient) => {
-  const { data } = await api.users.list({ limit: 100 });
+const agentsOf = async (api: CoreClient) => {
+  const { data } = await api.users.list({ kind: 'agent', limit: 100 });
 
-  return data.filter((user) => user.kind === 'agent');
+  return data;
 };
 
-describe('the org assistant', { timeout: 120_000 }, () => {
+const memberOf = async (api: CoreClient, id: string) =>
+  (await agentsOf(api)).find((user) => user.id === id);
+
+describe('an agent in the team', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -35,69 +39,90 @@ describe('the org assistant', { timeout: 120_000 }, () => {
 
   afterAll(() => model.close());
 
-  it('is one team member per organisation that never signs in or becomes an owner', async () => {
-    const [agent, ...more] = await agentOf(t.owner());
+  it('joins only when an admin puts it there, and never signs in or becomes an owner', async () => {
+    expect(await agentsOf(t.owner())).toEqual([]);
+    expect(await agentsOf(t.other())).toEqual([]);
 
-    expect(more).toEqual([]);
-    expect(agent).toMatchObject({
-      fullName: 'Org assistant',
-      canSignIn: false,
-      role: 'member',
-      status: 'active',
-    });
-    expect(await agentOf(t.other())).toHaveLength(1);
+    const { id, userId } = await teamAgent(t.owner(), 'Scout');
 
-    const id = agent?.id ?? '';
+    expect(await agentsOf(t.owner())).toMatchObject([
+      { id: userId, fullName: 'Scout', canSignIn: false, status: 'active' },
+    ]);
+    expect(await agentsOf(t.other())).toEqual([]);
 
     await expect(
-      t.owner().users.allowSignIn({ id, email: 'assistant@acme.mn' }),
+      t.owner().users.allowSignIn({ id: userId, email: 'scout@acme.mn' }),
     ).rejects.toMatchObject({ status: 403 });
-    await expect(t.owner().users.update({ id, role: 'owner' })).rejects.toMatchObject({
+    await expect(t.owner().users.update({ id: userId, role: 'owner' })).rejects.toMatchObject({
       status: 403,
     });
+
+    await t.owner().agents.update({ id, name: 'Scout Bot' });
+
+    expect(await memberOf(t.owner(), userId)).toMatchObject({ fullName: 'Scout Bot' });
+
+    await expect(t.owner().agents.update({ id, inTeam: false })).resolves.toMatchObject({
+      inTeam: false,
+    });
+    expect(await memberOf(t.owner(), userId)).toMatchObject({ status: 'disabled' });
+
+    await t.owner().agents.update({ id, inTeam: true });
+
+    expect(await memberOf(t.owner(), userId)).toMatchObject({ status: 'active' });
+
+    await t.owner().agents.remove({ id });
+
+    expect(await memberOf(t.owner(), userId)).toMatchObject({ status: 'disabled' });
   });
 
-  it('runs an automation’s task in a chat of whoever turned it on, acting as itself', async () => {
+  it('runs an automation’s task in a chat of whoever turned it on, as the agent it names', async () => {
     model.script(() => ({ text: 'Nothing new.' }));
 
-    const { run, steps } = await askThroughAutomation(t.owner(), 'Daily check', 'Anything new?');
+    await teamAgent(t.owner(), 'First');
+    const second = await teamAgent(t.owner(), 'Second');
+
+    const { run, steps } = await askThroughAutomation(
+      t.owner(),
+      second.userId,
+      'Daily check',
+      'Anything new?',
+    );
 
     const { threadId } = z
       .object({ threadId: z.string() })
       .parse(steps.find((step) => step.stepId === 'ask')?.output);
 
-    const [agent] = await agentOf(t.owner());
-
     expect(run.status).toBe('succeeded');
     await expect(t.owner().assistant.thread({ id: threadId })).resolves.toMatchObject({
-      actsAs: agent?.id,
+      actsAs: second.userId,
     });
   });
 
-  it('says its own role is missing a permission the member has', async () => {
-    model.script(callThen('audit.list'));
+  it('says its key doesn’t open what the member may do', async () => {
+    const agent = await teamAgent(t.owner(), 'Products only', { areas: { products: 'read' } });
 
-    await askThroughAutomation(t.owner(), 'Audit check', 'List the audit log');
+    model.script(callThen('customers.list'));
 
-    expect(model.lastToolResult()).toContain("The org assistant's role doesn't allow audit.view");
+    await askThroughAutomation(t.owner(), agent.userId, 'Customers check', 'List customers');
+
+    expect(model.lastToolResult()).toContain("The agent's access doesn't allow contacts.view");
   });
 
-  it('says the member is missing a permission its role has', async () => {
-    const [agent] = await agentOf(t.owner());
+  it('says the member is missing what its key opens', async () => {
+    const agent = await teamAgent(t.owner(), 'Contacts reader');
 
     const role = await t.owner().roles.create({
       name: 'Automations only',
       permissions: ['automations.view', 'automations.manage'],
     });
 
-    await t.owner().users.update({ id: agent?.id ?? '', role: 'admin' });
     await t.owner().users.update({ id: t.ids.member, role: role.key });
-    model.script(callThen('audit.list'));
+    model.script(callThen('customers.list'));
 
-    await askThroughAutomation(t.member(), 'Audit by member', 'List the audit log');
+    await askThroughAutomation(t.member(), agent.userId, 'Customers by member', 'List customers');
 
     expect(model.lastToolResult()).toContain(
-      "You don't have audit.view, so the org assistant can't do it for you",
+      "You don't have contacts.view, so the agent can't do it for you",
     );
   });
 });

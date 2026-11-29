@@ -73,7 +73,11 @@ const portalOf = async (client: Db, id: string | null) => {
 /** Whether the key opens an area or a plugin: an agent whose key opens none calls no API. */
 const keyOpens = async (client: Db, keyId: string) => {
   const [key] = await client
-    .select({ areas: apiKeys.areas, pluginAccess: apiKeys.pluginAccess })
+    .select({
+      areas: apiKeys.areas,
+      pluginAccess: apiKeys.pluginAccess,
+      integrations: apiKeys.integrations,
+    })
     .from(apiKeys)
     .where(eq(apiKeys.id, keyId))
     .limit(1);

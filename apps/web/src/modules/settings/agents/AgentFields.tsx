@@ -1,6 +1,6 @@
 import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconWorld } from '@tabler/icons-react';
+import { IconUsersGroup, IconWorld } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Form, Input, Select, Switch, Textarea } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -153,6 +153,18 @@ export const AgentFields = ({
             {t('web-label', 'Search the web and read pages')}
           </span>
           <Switch checked={draft.web} onCheckedChange={(web) => onChange({ ...draft, web })} />
+        </label>
+      </Form.Section>
+      <Form.Section title={t('team', 'Team')}>
+        <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+          <span className="flex items-center gap-2">
+            <IconUsersGroup className="size-4 text-muted-foreground" />
+            {t('in-team', 'In Team: takes assignments and @mentions')}
+          </span>
+          <Switch
+            checked={draft.inTeam}
+            onCheckedChange={(inTeam) => onChange({ ...draft, inTeam })}
+          />
         </label>
       </Form.Section>
     </div>

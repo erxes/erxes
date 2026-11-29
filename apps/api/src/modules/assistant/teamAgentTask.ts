@@ -4,12 +4,13 @@ import { fail } from '~/http/errors';
 import { agentNamed, askAgent } from '~/modules/agents/host';
 import { modelKey } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
-import { orgAssistantCaller, orgAssistantId } from './orgAssistant';
+import { agentCaller, teamAgentOf } from './teamAgent';
 
-export const askOrgAssistant = async (
+export const askTeamAgent = async (
   orgId: string,
   memberId: string,
   task: {
+    agentId: string;
     title: string;
     content: string;
     entry: InputSubmissionDraft['entry'];
@@ -17,16 +18,20 @@ export const askOrgAssistant = async (
     threadId?: string;
   },
 ) => {
-  const agentId = await withOrg(orgId, (tx) => orgAssistantId(tx));
-  const assistant = await orgAssistantCaller(orgId, agentId, memberId);
+  const assistant = await agentCaller(orgId, task.agentId, memberId);
 
-  if (!assistant) throw fail('UNAUTHORIZED', 'The org assistant or its member is not active');
+  if (!assistant) throw fail('UNAUTHORIZED', 'The agent or its member is not active');
 
   const key = await enterScope(assistant, orgId, () =>
     withOrg(orgId, async (tx) => {
       await task.check?.(tx);
 
-      return modelKey(tx);
+      const found = await teamAgentOf(tx, task.agentId);
+
+      return modelKey(tx, {
+        provider: found?.agent.provider ?? undefined,
+        model: found?.agent.model ?? undefined,
+      });
     }),
   );
 
@@ -36,7 +41,7 @@ export const askOrgAssistant = async (
     await withOrg(orgId, (tx) =>
       tx
         .insert(assistantThreads)
-        .values({ id: threadId, userId: memberId, actsAs: agentId, title: task.title }),
+        .values({ id: threadId, userId: memberId, actsAs: task.agentId, title: task.title }),
     );
 
   const reply = await askAgent(

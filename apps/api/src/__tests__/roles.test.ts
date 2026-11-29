@@ -29,7 +29,7 @@ describe('roles and permissions', () => {
       ['owner', false, 1],
       ['admin', false, 1],
       // The disabled member isn't counted.
-      ['member', true, 2],
+      ['member', true, 1],
     ]);
 
     const member = (await t.member().auth.me({})).permissions;
