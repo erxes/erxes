@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { follow, userPartsOf } from './assistantChat';
 import { useTestDatabase } from './db';
 import {
   type ChatRequest,
   connectProvider,
   fakeModel,
   inSteps,
+  lastToolResult,
   type Script,
   userTextOf,
 } from './fakeModel';
@@ -25,28 +27,34 @@ const workOn = (api: CoreClient, recordId: string) =>
 
 const answered = (request: ChatRequest) => userTextOf(request).includes(' answered "');
 
-const plan: Script = (request) =>
-  answered(request)
-    ? { text: 'Closed the task.' }
-    : inSteps(
-        {
-          tool: 'reportSteps',
-          input: {
-            steps: [
-              { title: 'Read the task', done: true },
-              { title: 'Close it', done: false },
-            ],
+const closed: Script = () => ({ text: 'Closed the task.' });
+
+const asking =
+  (permission?: string, onAnswer = closed): Script =>
+  (request) =>
+    answered(request)
+      ? onAnswer(request)
+      : inSteps(
+          {
+            tool: 'reportSteps',
+            input: {
+              steps: [
+                { title: 'Read the task', done: true },
+                { title: 'Close it', done: false },
+              ],
+            },
           },
-        },
-        {
-          tool: 'askTeam',
-          input: {
-            text: 'Close the task?',
-            options: ['Close', 'Keep'],
-            permission: 'automations.manage',
+          {
+            tool: 'askTeam',
+            input: {
+              text: 'Close the task?',
+              options: ['Close', 'Keep'],
+              permission,
+            },
           },
-        },
-      )(request);
+        )(request);
+
+const plan = asking('automations.manage');
 
 describe('assigning a record to the org assistant', { timeout: 120_000 }, () => {
   useTestDatabase();
@@ -86,17 +94,23 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       ],
     });
 
+  const toldMember = async () =>
+    (await t.member().notifications.list({ kind: 'hr.employee.assigned' })).data.length;
+
   it('works it, asks the team, and goes on with whoever may answer', async () => {
     model.script(plan);
     await t.owner().users.update({ id: t.ids.owner, fullName: 'Oyun Bat' });
     await t.owner().users.update({ id: await agentIdOf(t.owner()), role: 'admin' });
 
+    const before = model.chats().length;
+
     await assign('emp-1');
     await settle();
 
-    expect(userTextOf(model.chats().find((chat) => userTextOf(chat).includes('emp-1')))).toContain(
-      'You were assigned the hr.employee emp-1 "Onboard Bat"',
-    );
+    const turn = model.chats().slice(before);
+
+    expect(turn).toHaveLength(2);
+    expect(userTextOf(turn[0])).toContain('You were assigned the hr.employee emp-1 "Onboard Bat"');
 
     expect(await workOn(t.owner(), 'emp-1')).toMatchObject({
       status: 'needs_you',
@@ -119,7 +133,11 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     expect(seenByMember).toMatchObject({ canAnswer: false, threadId: null });
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Later' }),
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT', message: 'Pick one of: Close, Keep' });
+    ).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'Pick one of: Close, Keep',
+      data: { issues: [{ path: ['option'] }] },
+    });
     await expect(
       t.owner().assistantWorks.answer({ id: 'no-such-work', option: 'Close' }),
     ).rejects.toMatchObject({ status: 404 });
@@ -139,6 +157,10 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       hidden: false,
     });
     expect(await workOn(t.member(), 'emp-1')).toMatchObject({ result: null, hidden: true });
+    expect(userPartsOf(await follow(t.owner(), asked?.threadId ?? ''))).toEqual([
+      [{ type: 'text', text: userTextOf(turn[0]) }],
+      [{ type: 'text', text: 'Oyun Bat answered "Close the task?": Close' }],
+    ]);
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
@@ -164,10 +186,14 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
     await assign('emp-2');
     await settle();
-    await assign('emp-2');
+
+    const told = await toldMember();
+
+    await assign('emp-2', [await agentIdOf(t.owner()), t.ids.member]);
     await settle();
 
     expect(await workOn(t.owner(), 'emp-2')).toMatchObject({ status: 'needs_you' });
+    expect(await toldMember()).toBe(told + 1);
 
     await assign('emp-2', []);
     await settle();
@@ -189,6 +215,36 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     });
   });
 
+  it('goes on with the rights of whoever answered, not of who assigned it', async () => {
+    model.script(
+      asking(undefined, (request) =>
+        lastToolResult(request) === null
+          ? { tool: 'callApi', input: { procedure: 'audit.list', input: {} } }
+          : closed(request),
+      ),
+    );
+    await t.owner().users.update({ id: await agentIdOf(t.owner()), role: 'admin' });
+
+    await assign('emp-8');
+    await settle();
+
+    const work = await workOn(t.member(), 'emp-8');
+
+    expect(work).toMatchObject({ status: 'needs_you', canAnswer: true });
+
+    await t.member().assistantWorks.answer({ id: work?.id ?? '', option: 'Close' });
+    await settle();
+
+    expect(userTextOf(model.chats().at(-1))).toBe('A teammate answered "Close the task?": Close');
+    expect(model.lastToolResult()).toContain('audit.view');
+    expect(await workOn(t.member(), 'emp-8')).toMatchObject({
+      status: 'done',
+      answeredBy: t.ids.member,
+      result: 'Closed the task.',
+      hidden: false,
+    });
+  });
+
   it('stops when asked, and says whether there was work to stop', async () => {
     model.script(plan);
 
@@ -205,16 +261,28 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
   });
 
   it('starts no work when no member assigned it, and still tells the other assignees', async () => {
-    const told = async () =>
-      (await t.member().notifications.list({ kind: 'hr.employee.assigned' })).data.length;
-
-    const before = await told();
+    const told = await toldMember();
 
     await assign('emp-7', [await agentIdOf(t.owner()), t.ids.member], null);
     await settle();
 
     expect(await workOn(t.owner(), 'emp-7')).toBeNull();
-    expect(await told()).toBe(before + 1);
+    expect(await toldMember()).toBe(told + 1);
+  });
+
+  it('asks no question that needs a permission no role has', async () => {
+    model.script(
+      inSteps({
+        tool: 'askTeam',
+        input: { text: 'Close the task?', options: ['Close', 'Keep'], permission: 'no.such.right' },
+      }),
+    );
+
+    await assign('emp-9');
+    await settle();
+
+    expect(model.lastToolResult()).toContain('There is no permission "no.such.right"');
+    expect(await workOn(t.owner(), 'emp-9')).toMatchObject({ status: 'done', question: null });
   });
 
   it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
@@ -241,6 +309,13 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       status: 'blocked',
       result: "The org assistant's role doesn't allow hr.employee.view",
       denied: { permission: 'hr.employee.view', lacking: 'agent' },
+    });
+
+    const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
+
+    expect(data[0]).toMatchObject({
+      title: 'The org assistant is blocked on Onboard Bat',
+      body: "The org assistant's role doesn't allow hr.employee.view",
     });
   });
 });
