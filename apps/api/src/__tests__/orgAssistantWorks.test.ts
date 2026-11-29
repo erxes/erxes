@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useTestDatabase } from './db';
-import { type ChatRequest, connectProvider, fakeModel, inSteps, type Script } from './fakeModel';
+import {
+  type ChatRequest,
+  connectProvider,
+  fakeModel,
+  inSteps,
+  type Script,
+  userTextOf,
+} from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 
@@ -16,10 +23,7 @@ const agentIdOf = async (api: CoreClient) => {
 const workOn = (api: CoreClient, recordId: string) =>
   api.assistantWorks.get({ recordType: 'hr.employee', recordId });
 
-const answered = (request: ChatRequest) =>
-  JSON.stringify(request.messages.filter((message) => message.role === 'user').at(-1)).includes(
-    'answered',
-  );
+const answered = (request: ChatRequest) => userTextOf(request).includes(' answered "');
 
 const plan: Script = (request) =>
   answered(request)

@@ -1,5 +1,5 @@
 {
-  "id": "723b2d4f-af53-4600-8465-8d928281fd00",
+  "id": "33450632-c893-4a44-85c0-c334a8ef98a3",
   "prevId": "0a468409-dbe9-499f-b275-0f6d7abd2483",
   "version": "7",
   "dialect": "postgresql",
@@ -1989,13 +1989,6 @@
           "notNull": true,
           "default": "'invited'"
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'member'"
-        },
         "password_hash": {
           "name": "password_hash",
           "type": "text",
@@ -2138,22 +2131,6 @@
           "method": "btree",
           "with": {}
         },
-        "core_users_org_agent_key": {
-          "name": "core_users_org_agent_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"core_users\".\"kind\" = 'agent'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "core_users_org_created_idx": {
           "name": "core_users_org_created_idx",
           "columns": [
@@ -2274,14 +2251,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "core_users_kind_check": {
-          "name": "core_users_kind_check",
-          "value": "\"core_users\".\"kind\" IN ('member', 'agent')"
-        },
-        "core_users_agent_check": {
-          "name": "core_users_agent_check",
-          "value": "\"core_users\".\"kind\" = 'member' OR (NOT \"core_users\".\"can_sign_in\" AND \"core_users\".\"role\" <> 'owner')"
-        },
         "core_users_status_check": {
           "name": "core_users_status_check",
           "value": "\"core_users\".\"status\" IN ('invited', 'active', 'disabled')"
@@ -9210,6 +9179,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9392,6 +9367,12 @@
         "sign_up": {
           "name": "sign_up",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -10133,6 +10114,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "password_sign_in": {
+          "name": "password_sign_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "phone_connection_id": {
           "name": "phone_connection_id",
@@ -10942,12 +10930,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "acts_as": {
-          "name": "acts_as",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "title": {
           "name": "title",
           "type": "text",
@@ -11012,19 +10994,6 @@
         }
       },
       "foreignKeys": {
-        "core_assistant_threads_acts_as_fkey": {
-          "name": "core_assistant_threads_acts_as_fkey",
-          "tableFrom": "core_assistant_threads",
-          "tableTo": "core_users",
-          "columnsFrom": [
-            "acts_as"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "core_assistant_threads_org_id_fkey": {
           "name": "core_assistant_threads_org_id_fkey",
           "tableFrom": "core_assistant_threads",
