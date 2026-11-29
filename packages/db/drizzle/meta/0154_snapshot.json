@@ -1,6 +1,6 @@
 {
-  "id": "d4f41cb7-189f-4048-a140-85e6276bc4ce",
-  "prevId": "1a0780b9-d9b2-4cfa-ae60-c5c5d2f207e0",
+  "id": "7d185265-5a42-4b09-ae1d-1bb66db590a4",
+  "prevId": "c6a8299f-181c-4ced-9251-a84e5ee6ada4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2134,6 +2134,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_users_org_agent_key": {
+          "name": "core_users_org_agent_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"core_users\".\"kind\" = 'agent'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9247,6 +9263,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9429,6 +9451,12 @@
         "sign_up": {
           "name": "sign_up",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -10170,6 +10198,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "password_sign_in": {
+          "name": "password_sign_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "phone_connection_id": {
           "name": "phone_connection_id",
@@ -13395,12 +13430,6 @@
           "notNull": true,
           "default": false
         },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -13443,21 +13472,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "core_agents_user_id_key": {
-          "name": "core_agents_user_id_key",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -13493,19 +13507,6 @@
           "tableTo": "core_portals",
           "columnsFrom": [
             "portal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "core_agents_user_id_fkey": {
-          "name": "core_agents_user_id_fkey",
-          "tableFrom": "core_agents",
-          "tableTo": "core_users",
-          "columnsFrom": [
-            "user_id"
           ],
           "columnsTo": [
             "id"

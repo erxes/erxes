@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
+import { chat, userMessage } from './assistantChat';
 import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
@@ -124,5 +125,38 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     expect(model.lastToolResult()).toContain(
       "You don't have contacts.view, so the agent can't do it for you",
     );
+  });
+
+  it('stops working, in new tasks and in its chats, once it is turned off in Team', async () => {
+    model.script(() => ({ text: 'Nothing new.' }));
+
+    const agent = await teamAgent(t.owner(), 'Leaver');
+
+    const { steps } = await askThroughAutomation(
+      t.owner(),
+      agent.userId,
+      'Before',
+      'Anything new?',
+    );
+
+    const { threadId } = z
+      .object({ threadId: z.string() })
+      .parse(steps.find((step) => step.stepId === 'ask')?.output);
+
+    await t.owner().users.disable({ id: agent.userId });
+    model.script(callThen('users.list'));
+
+    await chat(t.owner(), {
+      threadId,
+      message: userMessage('Who is on the team?'),
+      model: 'kimi-k3',
+    });
+
+    expect(model.lastToolResult()).toContain('no longer active');
+
+    const { run } = await askThroughAutomation(t.owner(), agent.userId, 'After', 'Anything new?');
+
+    expect(run.status).toBe('failed');
+    expect(run.error).toContain('The agent or its member is not active');
   });
 });

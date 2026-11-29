@@ -52,6 +52,8 @@ const CUSTOMER_CODE_PATHS = [
   '/core/v1/portal/auth/sign-up/confirm',
   '/core/v1/portal/auth/code',
   '/core/v1/portal/auth/sign-in',
+  '/core/v1/portal/auth/sign-in/password',
+  '/core/v1/portal/auth/password/reset',
   '/core/v1/portal/me/logins',
   '/core/v1/portal/me/logins/confirm',
 ];

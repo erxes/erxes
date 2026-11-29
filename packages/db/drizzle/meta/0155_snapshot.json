@@ -1,6 +1,6 @@
 {
-  "id": "3e1f4e79-fe7e-4ed1-a555-5ba728c64543",
-  "prevId": "d4f41cb7-189f-4048-a140-85e6276bc4ce",
+  "id": "468fac03-deb6-482f-a577-c8a0c337dbad",
+  "prevId": "7d185265-5a42-4b09-ae1d-1bb66db590a4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9247,6 +9247,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9429,6 +9435,12 @@
         "sign_up": {
           "name": "sign_up",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -10170,6 +10182,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "password_sign_in": {
+          "name": "password_sign_in",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "phone_connection_id": {
           "name": "phone_connection_id",
@@ -14211,13 +14230,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "integrations": {
-          "name": "integrations",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "own_records": {
           "name": "own_records",
           "type": "boolean",
@@ -14348,10 +14360,6 @@
         "core_api_keys_plugin_access_check": {
           "name": "core_api_keys_plugin_access_check",
           "value": "\"core_api_keys\".\"kind\" = 'regular' OR \"core_api_keys\".\"plugin_access\" = '{}'::jsonb"
-        },
-        "core_api_keys_integrations_check": {
-          "name": "core_api_keys_integrations_check",
-          "value": "\"core_api_keys\".\"kind\" = 'regular' OR \"core_api_keys\".\"integrations\" = '{}'::text[]"
         }
       },
       "isRLSEnabled": false

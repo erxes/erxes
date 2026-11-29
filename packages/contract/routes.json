@@ -2102,6 +2102,26 @@
         }
       }
     },
+    "signInWithPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/auth/sign-in/password"
+        }
+      }
+    },
+    "resetPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/auth/password/reset"
+        }
+      }
+    },
     "refresh": {
       "~orpc": {
         "errorMap": {},

@@ -14,6 +14,10 @@ import {
   SignedIn,
   SignUpForm,
 } from './customerAuthShapes';
+import { ERRORS } from './errors';
+import { NewPassword } from './values';
+
+const { INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS } = ERRORS;
 
 export {
   CodeReply,
@@ -55,7 +59,6 @@ export const customerAuthContract = {
         /** The nonce the app gave Google or Apple, when it gave one. */
         nonce: z.string().min(1).max(200).optional(),
         ...SignUpForm,
-        firstName: SignUpForm.firstName.optional(),
       }),
     )
     .output(SignedIn),
@@ -75,9 +78,15 @@ export const customerAuthContract = {
       successStatus: 202,
       summary: 'Sign up on a portal',
       description:
-        'Make an account on the portal: checks the form and sends a code to confirm the address (or, with `reply`, has the customer text it). An address with an account gets a code too, which signs it in. 400 INVALID_FIELD, 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 400 SIGN_IN_UNAVAILABLE, 403 ORIGIN_NOT_ALLOWED, 429 TOO_MANY_CODES',
+        'Make an account on the portal: checks the form and sends a code to confirm the address (or, with `reply`, has the customer text it). An address with an account gets a code too, which signs it in. With `password`, on a portal with passwords on, confirming sets the password. 400 INVALID_FIELD, 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 400 SIGN_IN_UNAVAILABLE, 403 ORIGIN_NOT_ALLOWED, 429 TOO_MANY_CODES',
     })
-    .input(addressWith({ method: PhoneMethod.optional(), ...SignUpForm }))
+    .input(
+      addressWith({
+        method: PhoneMethod.optional(),
+        ...SignUpForm,
+        password: NewPassword.optional(),
+      }),
+    )
     .output(CodeSent),
   confirmSignUp: base
     .route({
@@ -109,6 +118,27 @@ export const customerAuthContract = {
         'Sign in to an account on the portal with the code and get its tokens. 400 INVALID_CODE (wrong, used, expired or 5 tries), 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 403 ORIGIN_NOT_ALLOWED, 404 NO_ACCOUNT (a texted code proved a phone with no account), 409 CODE_PENDING (not texted yet)',
     })
     .input(addressWith({ code: Code }))
+    .output(SignedIn),
+  signInWithPassword: base
+    .errors({ INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS })
+    .route({
+      method: 'POST',
+      path: '/portal/auth/sign-in/password',
+      summary: 'Sign in with a password',
+      description:
+        'Sign in to an account on the portal with its password and get its tokens, on a portal with passwords on: 10 tries per address in 15 minutes. 400 SIGN_IN_UNAVAILABLE (passwords are off), 400 UNKNOWN_PORTAL, 401 INVALID_CREDENTIALS (no account, no password or a wrong one), 401 UNAUTHORIZED, 403 ORIGIN_NOT_ALLOWED, 429 TOO_MANY_ATTEMPTS',
+    })
+    .input(addressWith({ password: z.string().min(1).max(200) }))
+    .output(SignedIn),
+  resetPassword: base
+    .route({
+      method: 'POST',
+      path: '/portal/auth/password/reset',
+      summary: 'Reset a password',
+      description:
+        "Set the account's password with a sign-in code (`POST /portal/auth/code`), sign its sessions out and sign in. 400 INVALID_CODE, 400 SIGN_IN_UNAVAILABLE (passwords are off), 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 403 ORIGIN_NOT_ALLOWED, 404 NO_ACCOUNT (a texted code proved a phone with no account), 409 CODE_PENDING (not texted yet)",
+    })
+    .input(addressWith({ code: Code, password: NewPassword }))
     .output(SignedIn),
   refresh: base
     .route({
