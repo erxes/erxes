@@ -745,6 +745,12 @@
           "limit_reached": "Today’s email limit is reached",
           "events_refused": "Bounces are not being counted",
           "resumed": "Email sending was resumed"
+        },
+        "assistant": {
+          "work": "The org assistant has an update",
+          "work_needs_you": "The org assistant needs you on {{record}}",
+          "work_done": "The org assistant finished {{record}}",
+          "work_blocked": "The org assistant is blocked on {{record}}"
         }
       }
     },
@@ -905,5 +911,18 @@
     "reload-hint": "Try again keeps what you typed elsewhere. Reload starts over and clears unsaved changes.",
     "updated-title": "erxes was updated",
     "updated-hint": "Reload to load the new version."
+  },
+  "assistant-work": {
+    "title": "Org assistant",
+    "working": "Working",
+    "needs-you": "Needs you",
+    "cant-approve": "You can’t approve",
+    "blocked": "Agent blocked",
+    "done": "Done",
+    "stopped": "Stopped",
+    "answer-hidden": "Hidden: it used access your role doesn’t have",
+    "open-role": "Open its role",
+    "open-chat": "Chat",
+    "stop": "Stop"
   }
 }

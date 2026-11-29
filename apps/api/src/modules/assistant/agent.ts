@@ -5,7 +5,7 @@ import {
   hook,
   section,
 } from '@earendil-works/pi-durable';
-import { assistantThreads, type Caller, enterScope, withOrg } from '@erxes/core-db';
+import { assistantThreads, assistantWorks, type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
@@ -26,13 +26,20 @@ import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { loadSkill, skillsFor } from './skills/skills';
 import { createArtifact } from './tools/createArtifact';
+import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
 
 const threadOf = async ({ orgId, key }: AgentScope) => {
   const [thread] = await withOrg(orgId, (tx) =>
     tx
-      .select({ userId: assistantThreads.userId, actsAs: assistantThreads.actsAs })
+      .select({
+        userId: assistantThreads.userId,
+        actsAs: assistantThreads.actsAs,
+        workId: assistantWorks.id,
+        worker: assistantWorks.answeredBy,
+      })
       .from(assistantThreads)
+      .leftJoin(assistantWorks, eq(assistantWorks.threadId, assistantThreads.id))
       .where(eq(assistantThreads.id, key))
       .limit(1),
   );
@@ -44,9 +51,10 @@ const threadOf = async ({ orgId, key }: AgentScope) => {
 
 const callerOf = async (
   orgId: string,
-  thread: { userId: string; actsAs: string | null },
+  thread: { userId: string; actsAs: string | null; worker: string | null },
 ): Promise<Member | null> => {
-  if (thread.actsAs) return orgAssistantCaller(orgId, thread.actsAs, thread.userId);
+  if (thread.actsAs)
+    return orgAssistantCaller(orgId, thread.actsAs, thread.worker ?? thread.userId);
 
   const member = await memberOf(orgId, thread.userId);
 
@@ -106,7 +114,7 @@ export const assistantAgent: Agent = {
         const skills = skillsFor(plugins);
 
         const tools: ToolScope = {
-          caller: () => callerOf(scope.orgId, thread),
+          caller: async () => callerOf(scope.orgId, await threadOf(scope)),
           orgId: scope.orgId,
           unattended: true,
           plugins,
@@ -120,6 +128,7 @@ export const assistantAgent: Agent = {
           name: 'assistant',
           tools: [
             ...apiTools(tools),
+            ...(thread.workId ? workTools(scope.orgId, thread.workId) : []),
             createArtifact,
             ...webTools,
             loadSkill(skills),

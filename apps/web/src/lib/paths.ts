@@ -21,6 +21,7 @@ export const paths = {
   app: (path: string) => `/${path}`,
   notifications: '/notifications',
   assistant: '/assistant',
+  assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
   contacts: {
     customers: '/contacts/customers',

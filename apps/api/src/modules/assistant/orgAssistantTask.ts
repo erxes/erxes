@@ -14,6 +14,7 @@ export const askOrgAssistant = async (
     content: string;
     entry: InputSubmissionDraft['entry'];
     check?: (tx: Db) => Promise<unknown>;
+    threadId?: string;
   },
 ) => {
   const agentId = await withOrg(orgId, (tx) => orgAssistantId(tx));
@@ -29,13 +30,14 @@ export const askOrgAssistant = async (
     }),
   );
 
-  const threadId = newId();
+  const threadId = task.threadId ?? newId();
 
-  await withOrg(orgId, (tx) =>
-    tx
-      .insert(assistantThreads)
-      .values({ id: threadId, userId: memberId, actsAs: agentId, title: task.title }),
-  );
+  if (!task.threadId)
+    await withOrg(orgId, (tx) =>
+      tx
+        .insert(assistantThreads)
+        .values({ id: threadId, userId: memberId, actsAs: agentId, title: task.title }),
+    );
 
   const reply = await askAgent(
     agentNamed(ASSISTANT_AGENT),
