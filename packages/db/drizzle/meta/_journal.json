@@ -1062,8 +1062,15 @@
     {
       "idx": 151,
       "version": "7",
-      "when": 1795898131361,
-      "tag": "0151_org_assistant",
+      "when": 1795944714679,
+      "tag": "0151_customer_passwords",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1795961220146,
+      "tag": "0152_org_assistant",
       "breakpoints": true
     }
   ]
