@@ -114,7 +114,7 @@ export const assistantAgent: Agent = {
         const skills = skillsFor(plugins);
 
         const tools: ToolScope = {
-          caller: () => callerOf(scope.orgId, thread),
+          caller: async () => callerOf(scope.orgId, await threadOf(scope)),
           orgId: scope.orgId,
           unattended: true,
           plugins,
