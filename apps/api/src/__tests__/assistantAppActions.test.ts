@@ -171,7 +171,9 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
 
     await askThroughAutomation(t.owner(), agent.userId, 'Restock', 'Open a Restock issue');
 
-    expect(model.lastToolResult()).toContain("The agent's access doesn't open GitHub");
+    expect(model.lastToolResult()).toContain(
+      `"code":"FORBIDDEN","message":"The agent's access doesn't open GitHub"`,
+    );
     expect(model.lastToolResult()).toContain('"lacking":"agent"');
     expect(issueAuth()).toHaveLength(opened);
   });
@@ -205,9 +207,83 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     await askThroughAutomation(t.member(), agent.userId, 'Restock', 'Open a Restock issue');
 
     expect(model.lastToolResult()).toContain(
-      "You don't have integrations.manage, so the agent can't do it for you",
+      `"code":"FORBIDDEN","message":"You don't have integrations.manage, so the agent can't do it for you"`,
     );
     expect(model.lastToolResult()).toContain('"lacking":"member"');
     expect(issueAuth()).toHaveLength(opened);
+  });
+
+  it('finds no action, rather than a missing right, for an app the organisation hasn’t connected', async () => {
+    const agent = await teamAgent(t.owner(), 'Messenger', {
+      areas: { contacts: 'read' },
+      integrations: ['telegram'],
+    });
+
+    model.script(
+      callThen({ procedure: 'telegram.send_message', input: { chatId: '1', text: 'hi' } }),
+    );
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Ping', 'Send hi on Telegram');
+
+    expect(model.lastToolResult()).toContain(
+      `"code":"UNKNOWN_PROCEDURE","message":"No procedure is named telegram.send_message; use searchApi"`,
+    );
+  });
+
+  it('gives an agent only the apps its maker may manage, and drops one once they no longer may', async () => {
+    const maker = await t.owner().roles.create({
+      name: 'Agent maker',
+      permissions: ['assistant.manage', 'contacts.view', 'integrations.manage'],
+    });
+
+    const noApps = await t.owner().roles.create({
+      name: 'Agent maker, no apps',
+      permissions: ['assistant.manage', 'contacts.view'],
+    });
+
+    const make = (name: string, integrations: string[]) =>
+      t.member().agents.create({
+        name,
+        instructions: `You are ${name}.`,
+        access: { areas: { contacts: 'read' }, integrations },
+        inTeam: true,
+      });
+
+    await t.owner().users.update({ id: t.ids.member, role: noApps.key });
+
+    await expect(make('Too far', ['github'])).rejects.toMatchObject({
+      code: 'BEYOND_OWN_PERMISSIONS',
+      message: "You can't give GitHub: your role doesn't allow it",
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: maker.key });
+
+    await expect(make('Unknown app', ['nope'])).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'No app is named nope',
+    });
+
+    const agent = await make('Member made', ['github']);
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    const { run } = await askThroughAutomation(
+      t.owner(),
+      agent.userId ?? '',
+      'Restock',
+      'Open a Restock issue',
+    );
+
+    expect(run.status).toBe('succeeded');
+    expect(issueAuth()).toHaveLength(opened + 1);
+
+    await t.owner().users.update({ id: t.ids.member, role: noApps.key });
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.owner(), agent.userId ?? '', 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain("The agent's access doesn't open GitHub");
+    expect(issueAuth()).toHaveLength(opened + 1);
   });
 });

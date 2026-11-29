@@ -60,7 +60,11 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
 
     await t.owner().agents.update({ id, name: 'Scout Bot' });
 
-    expect(await memberOf(t.owner(), userId)).toMatchObject({ fullName: 'Scout Bot' });
+    expect(await memberOf(t.owner(), userId)).toMatchObject({
+      fullName: 'Scout Bot',
+      status: 'active',
+    });
+    expect((await t.owner().agents.get({ id })).key).toMatchObject({ name: 'Agent: Scout Bot' });
 
     await expect(t.owner().agents.update({ id, inTeam: false })).resolves.toMatchObject({
       inTeam: false,
@@ -107,6 +111,17 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     await askThroughAutomation(t.owner(), agent.userId, 'Customers check', 'List customers');
 
     expect(model.lastToolResult()).toContain("The agent's access doesn't allow contacts.view");
+  });
+
+  it('says its key doesn’t open an area that needs no role permission', async () => {
+    const agent = await teamAgent(t.owner(), 'Contacts only');
+
+    model.script(callThen('products.list'));
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Products check', 'List products');
+
+    expect(model.lastToolResult()).toContain("This key doesn't open Products");
+    expect(model.lastToolResult()).not.toContain('"lacking"');
   });
 
   it('says the member is missing what its key opens', async () => {
@@ -158,5 +173,56 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
 
     expect(run.status).toBe('failed');
     expect(run.error).toContain('The agent or its member is not active');
+  });
+
+  it('keeps working inside erxes when its key only takes calls from one address', async () => {
+    model.script(() => ({ text: 'Still on duty.' }));
+
+    const agent = await teamAgent(t.owner(), 'Fenced');
+    const { keyId } = await t.owner().agents.get({ id: agent.id });
+
+    await t.owner().apiKeys.update({
+      id: keyId,
+      name: 'Agent: Fenced',
+      kind: 'regular',
+      areas: { contacts: 'read' },
+      allowedIps: ['203.0.113.7'],
+    });
+
+    const { run } = await askThroughAutomation(t.owner(), agent.userId, 'Fenced', 'Anything new?');
+
+    expect(run.status).toBe('succeeded');
+  });
+
+  it('runs on the model its agent names, not the organisation’s default', async () => {
+    model.script(() => ({ text: 'On the night model.' }));
+
+    const agent = await t.owner().agents.create({
+      name: 'Night shift',
+      instructions: 'You are Night shift.',
+      access: { areas: { contacts: 'read' } },
+      inTeam: true,
+      provider: 'kimi',
+      model: 'kimi-k3.1-pro',
+    });
+
+    const before = model.chats().length;
+
+    const { run } = await askThroughAutomation(
+      t.owner(),
+      agent.userId ?? '',
+      'Night check',
+      'Anything new?',
+    );
+
+    expect(run.status).toBe('succeeded');
+    expect(
+      new Set(
+        model
+          .chats()
+          .slice(before)
+          .map((request) => request.model),
+      ),
+    ).toEqual(new Set(['kimi-k3.1-pro']));
   });
 });
