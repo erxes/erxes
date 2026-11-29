@@ -1058,6 +1058,13 @@
       "when": 1795889027929,
       "tag": "0150_erxes_ai_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1795944714679,
+      "tag": "0151_customer_passwords",
+      "breakpoints": true
     }
   ]
 }

@@ -75,7 +75,7 @@ export type CustomerField = z.infer<typeof CustomerField>;
 
 /** A new customer's sign-up form: their name, and the fields customers may fill. */
 export const SignUpForm = {
-  firstName: z.string().trim().min(1).max(100),
+  firstName: z.string().trim().min(1).max(100).optional(),
   lastName: z.string().trim().max(100).optional(),
   /** `YYYY-MM-DD` */
   birthDate: z
