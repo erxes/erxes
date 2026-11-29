@@ -9,18 +9,14 @@ import {
   inSteps,
   lastToolResult,
   type Script,
+  systemOf,
   userTextOf,
 } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0043';
-
-const agentIdOf = async (api: CoreClient) => {
-  const { data } = await api.users.list({ kind: 'agent', limit: 10 });
-
-  return data[0]?.id ?? '';
-};
 
 const workOn = (api: CoreClient, recordId: string) =>
   api.assistantWorks.get({ recordType: 'hr.employee', recordId });
@@ -56,11 +52,12 @@ const asking =
 
 const plan = asking('automations.manage');
 
-describe('assigning a record to the org assistant', { timeout: 120_000 }, () => {
+describe('assigning a record to an agent in the team', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
   let model: Awaited<ReturnType<typeof fakeModel>>;
+  let agent: Awaited<ReturnType<typeof teamAgent>>;
 
   beforeAll(async () => {
     model = await fakeModel(KEY);
@@ -71,6 +68,9 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       version: '1',
       scopes: ['activities:write', 'events:write'],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
+    });
+    agent = await teamAgent(t.owner(), 'Onboarder', {
+      areas: { contacts: 'read', automations: 'read' },
     });
   });
 
@@ -85,7 +85,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
           entityId: recordId,
           actorUserId: by ?? undefined,
           notify: {
-            userIds: to ?? [await agentIdOf(t.owner())],
+            userIds: to ?? [agent.userId],
             title: 'Onboard Bat is assigned to you',
             assigns: true,
             recordName: 'Onboard Bat',
@@ -100,7 +100,6 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
   it('works it, asks the team, and goes on with whoever may answer', async () => {
     model.script(plan);
     await t.owner().users.update({ id: t.ids.owner, fullName: 'Oyun Bat' });
-    await t.owner().users.update({ id: await agentIdOf(t.owner()), role: 'admin' });
 
     const before = model.chats().length;
 
@@ -129,7 +128,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       (row) => row.id === asked?.threadId,
     );
 
-    expect(thread).toMatchObject({ title: 'Onboard Bat' });
+    expect(thread).toMatchObject({ title: 'Onboard Bat', actsAs: agent.userId });
     expect(seenByMember).toMatchObject({ canAnswer: false, threadId: null });
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Later' }),
@@ -163,20 +162,23 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     ]);
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      message: 'Onboarder is not waiting for an answer',
+    });
 
     const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
 
     expect(data).toMatchObject([
       {
-        title: 'The org assistant finished on Onboard Bat',
+        title: 'Onboarder finished on Onboard Bat',
         body: 'Closed the task.',
-        data: { record: 'Onboard Bat', context: 'done' },
+        data: { record: 'Onboard Bat', context: 'done', agent: 'Onboarder' },
       },
       {
-        title: 'The org assistant needs you on Onboard Bat',
+        title: 'Onboarder needs you on Onboard Bat',
         body: 'Close the task?',
-        data: { record: 'Onboard Bat', context: 'needs_you' },
+        data: { record: 'Onboard Bat', context: 'needs_you', agent: 'Onboarder' },
       },
     ]);
   });
@@ -189,7 +191,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
 
     const told = await toldMember();
 
-    await assign('emp-2', [await agentIdOf(t.owner()), t.ids.member]);
+    await assign('emp-2', [agent.userId, t.ids.member]);
     await settle();
 
     expect(await workOn(t.owner(), 'emp-2')).toMatchObject({ status: 'needs_you' });
@@ -219,11 +221,10 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     model.script(
       asking(undefined, (request) =>
         lastToolResult(request) === null
-          ? { tool: 'callApi', input: { procedure: 'audit.list', input: {} } }
+          ? { tool: 'callApi', input: { procedure: 'automations.list', input: {} } }
           : closed(request),
       ),
     );
-    await t.owner().users.update({ id: await agentIdOf(t.owner()), role: 'admin' });
 
     await assign('emp-8');
     await settle();
@@ -236,7 +237,9 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     await settle();
 
     expect(userTextOf(model.chats().at(-1))).toBe('A teammate answered "Close the task?": Close');
-    expect(model.lastToolResult()).toContain('audit.view');
+    expect(model.lastToolResult()).toContain(
+      "You don't have automations.view, so the agent can't do it for you",
+    );
     expect(await workOn(t.member(), 'emp-8')).toMatchObject({
       status: 'done',
       answeredBy: t.ids.member,
@@ -263,7 +266,7 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
   it('starts no work when no member assigned it, and still tells the other assignees', async () => {
     const told = await toldMember();
 
-    await assign('emp-7', [await agentIdOf(t.owner()), t.ids.member], null);
+    await assign('emp-7', [agent.userId, t.ids.member], null);
     await settle();
 
     expect(await workOn(t.owner(), 'emp-7')).toBeNull();
@@ -285,14 +288,44 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
     expect(await workOn(t.owner(), 'emp-9')).toMatchObject({ status: 'done', question: null });
   });
 
-  it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
-    const agentId = await agentIdOf(t.owner());
+  it('runs as the agent it was assigned to, with that agent’s instructions', async () => {
+    model.script(() => ({ text: 'Welcomed Bat.' }));
 
-    const role = await t.owner().roles.create({
-      name: 'Nothing on HR',
-      permissions: ['automations.view'],
+    const greeter = await teamAgent(
+      t.owner(),
+      'Greeter',
+      undefined,
+      'Always welcome new hires by their first name.',
+    );
+
+    await assign('emp-10', [greeter.userId]);
+    await settle();
+
+    const work = await workOn(t.owner(), 'emp-10');
+
+    expect(work).toMatchObject({ status: 'done', agentId: greeter.userId });
+    await expect(t.owner().assistant.thread({ id: work?.threadId ?? '' })).resolves.toMatchObject({
+      actsAs: greeter.userId,
     });
 
+    const system = systemOf(model.chats().at(-1) ?? { model: '', messages: [] });
+
+    expect(system).toContain('You are Greeter');
+    expect(system).toContain('Always welcome new hires by their first name.');
+    expect(system).not.toContain('You are Onboarder');
+  });
+
+  it('starts no work for an agent taken off the team', async () => {
+    const away = await teamAgent(t.owner(), 'Away');
+
+    await t.owner().agents.update({ id: away.id, inTeam: false });
+    await assign('emp-11', [away.userId]);
+    await settle();
+
+    expect(await workOn(t.owner(), 'emp-11')).toBeNull();
+  });
+
+  it('is blocked, saying who lacks what, when its key can’t see the record', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '1',
@@ -300,22 +333,21 @@ describe('assigning a record to the org assistant', { timeout: 120_000 }, () => 
       timelines: [{ type: 'hr.employee', label: 'Employee', permission: 'hr.employee.view' }],
       permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
     });
-    await t.owner().users.update({ id: agentId, role: role.key });
 
     await assign('emp-3');
     await settle();
 
     expect(await workOn(t.owner(), 'emp-3')).toMatchObject({
       status: 'blocked',
-      result: "The org assistant's role doesn't allow hr.employee.view",
+      result: "The agent's access doesn't allow hr.employee.view",
       denied: { permission: 'hr.employee.view', lacking: 'agent' },
     });
 
     const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
 
     expect(data[0]).toMatchObject({
-      title: 'The org assistant is blocked on Onboard Bat',
-      body: "The org assistant's role doesn't allow hr.employee.view",
+      title: 'Onboarder is blocked on Onboard Bat',
+      body: "The agent's access doesn't allow hr.employee.view",
     });
   });
 });

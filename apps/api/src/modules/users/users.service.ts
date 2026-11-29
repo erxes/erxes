@@ -142,7 +142,10 @@ const checkUserChange = async (
   }
 
   if (change.role === 'owner' && target.kind === 'agent') {
-    throw fail('NOT_ALLOWED', 'The org assistant can’t be an owner');
+    throw fail(
+      'NOT_ALLOWED',
+      `${target.fullName ?? 'The agent'} is an agent: it can’t be an owner`,
+    );
   }
 
   // Only owners grant or remove owner rights.

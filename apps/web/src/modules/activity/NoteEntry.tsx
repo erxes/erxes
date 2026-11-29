@@ -20,6 +20,7 @@ import type { Lookups } from '~/components/ChangeList';
 import { UserAvatar } from '~/components/UserAvatar';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
+import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
 import { NoteComposer } from './NoteComposer';
 import { When } from './timelineTime';
 import { NoteHistory, Reactions } from './TimelineExtras';
@@ -214,19 +215,19 @@ const AssistantStatus = ({
   note: NonNullable<Activity['note']>;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'activity' });
-  const manager = useCan()('team.manage');
+  const agent = useTeamAgent(activity.actorId ?? '');
 
-  if (note.denied?.lacking === 'agent' && activity.actorId && manager)
+  if (note.denied?.lacking === 'agent' && agent)
     return (
       <Button
         variant="outline"
         size="sm"
         className="mt-1.5"
         nativeButton={false}
-        render={<Link to={paths.settings.teamMember(activity.actorId)} />}
+        render={<Link to={paths.settings.agentOf(agent.id)} />}
       >
         <IconShieldCog />
-        {t('open-role', 'Open its role')}
+        {t('open-access', 'Open its access')}
       </Button>
     );
 
@@ -235,7 +236,7 @@ const AssistantStatus = ({
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
       <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
-      {t('assistant-working', 'Org assistant is working…')}
+      {t('assistant-working', 'The agent is working…')}
     </p>
   );
 };

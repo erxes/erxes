@@ -736,8 +736,8 @@
         "note": {
           "mentioned": "You were mentioned in a note",
           "mentioned_on": "You were mentioned in a note on {{record}}",
-          "mentioned_answered": "The org assistant answered you on {{record}}",
-          "mentioned_assistant": "The org assistant answered you"
+          "mentioned_answered": "{{agent}} answered you on {{record}}",
+          "mentioned_assistant": "{{agent}} answered you"
         },
         "email": {
           "halted": "Email sending is halted",
@@ -747,10 +747,10 @@
           "resumed": "Email sending was resumed"
         },
         "assistant": {
-          "work": "The org assistant has an update",
-          "work_needs_you": "The org assistant needs you on {{record}}",
-          "work_done": "The org assistant finished {{record}}",
-          "work_blocked": "The org assistant is blocked on {{record}}"
+          "work": "{{agent}} has an update",
+          "work_needs_you": "{{agent}} needs you on {{record}}",
+          "work_done": "{{agent}} finished {{record}}",
+          "work_blocked": "{{agent}} is blocked on {{record}}"
         }
       }
     },
@@ -913,7 +913,7 @@
     "updated-hint": "Reload to load the new version."
   },
   "assistant-work": {
-    "title": "Org assistant",
+    "title": "Agent",
     "working": "Working",
     "needs-you": "Needs you",
     "cant-approve": "You can’t approve",
@@ -921,7 +921,7 @@
     "done": "Done",
     "stopped": "Stopped",
     "answer-hidden": "Hidden: it used access your role doesn’t have",
-    "open-role": "Open its role",
+    "open-access": "Open its access",
     "open-chat": "Chat",
     "stop": "Stop"
   }

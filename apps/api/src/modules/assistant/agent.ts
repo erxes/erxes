@@ -17,7 +17,7 @@ import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
-import { orgAssistantCaller } from './orgAssistant';
+import { agentCaller, teamAgentOf } from './teamAgent';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
@@ -53,13 +53,15 @@ const callerOf = async (
   orgId: string,
   thread: { userId: string; actsAs: string | null; worker: string | null },
 ): Promise<Member | null> => {
-  if (thread.actsAs)
-    return orgAssistantCaller(orgId, thread.actsAs, thread.worker ?? thread.userId);
+  if (thread.actsAs) return agentCaller(orgId, thread.actsAs, thread.worker ?? thread.userId);
 
   const member = await memberOf(orgId, thread.userId);
 
   return member && { ...member, assistant: 'personal' };
 };
+
+const agentInstructions = ({ name, instructions }: { name: string; instructions: string }) =>
+  `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`;
 
 const threadCaller = async (scope: AgentScope) => {
   const thread = await threadOf(scope);
@@ -112,6 +114,7 @@ export const assistantAgent: Agent = {
         const plugins = await installedPlugins(tx);
         const connected = await connectedProviders(tx);
         const skills = skillsFor(plugins);
+        const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
 
         const tools: ToolScope = {
           caller: async () => callerOf(scope.orgId, await threadOf(scope)),
@@ -136,6 +139,7 @@ export const assistantAgent: Agent = {
           ],
           sections: [
             section('erxes', () => instructionsFor(new Date(), skills, codeMode), { tag: false }),
+            ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
           ],
           hooks: [hook(GenerationTask, { onYield: fixInterface })],
         });

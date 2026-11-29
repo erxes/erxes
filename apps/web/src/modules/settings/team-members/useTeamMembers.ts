@@ -192,7 +192,7 @@ export const permissionsFor = (
   return {
     canEdit: self || manager,
     canEditEmail: !agent && (self || (manager && ownerRights)),
-    canChangeRole: manager && !self && ownerRights,
+    canChangeRole: manager && !self && ownerRights && !agent,
     canToggle: manager && !self && ownerRights,
     canSetPassword: manager && !self && ownerRights && user.canSignIn,
     /** Owners always sign in. */

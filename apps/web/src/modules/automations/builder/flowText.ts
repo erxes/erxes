@@ -273,7 +273,7 @@ const actionDetail = (
     }
 
     // Saved by id; its name lives in the plugin.
-    if (field.type === 'plugin_record') return [];
+    if (field.type === 'plugin_record' || field.type === 'team_agent') return [];
 
     const named = namedValue(field.type, value, context);
 

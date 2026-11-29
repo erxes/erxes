@@ -1,10 +1,13 @@
 import { caller } from '@erxes/core-db';
 import { z } from 'zod';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
-import { askOrgAssistant } from '~/modules/assistant/orgAssistantTask';
+import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { type CoreAction, parseInput } from './context';
 
-const AskInput = z.object({ prompt: z.string().trim().min(1).max(4000) });
+const AskInput = z.object({
+  agentId: z.string().min(1),
+  prompt: z.string().trim().min(1).max(4000),
+});
 
 const unattended = (automation: string, prompt: string) =>
   `The automation "${automation}" sent this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up, and deliver what it asks for.\n\n${prompt}`;
@@ -12,11 +15,12 @@ const unattended = (automation: string, prompt: string) =>
 export const ASSISTANT_ACTIONS: CoreAction[] = [
   {
     type: 'core.assistant.ask',
-    label: 'Ask the assistant',
+    label: 'Ask an agent',
     description:
-      'The org assistant does a task, such as a report, within its role and the role of the member who turned the automation on; the chat is kept in their assistant',
+      'An agent on the team does a task, such as a report, within its access and the role of the member who turned the automation on; the chat is kept in their assistant',
     subject: null,
     fields: [
+      { key: 'agentId', label: 'Agent', type: 'team_agent', required: true },
       {
         key: 'prompt',
         label: 'Task',
@@ -32,9 +36,10 @@ export const ASSISTANT_ACTIONS: CoreAction[] = [
     ],
     slow: true,
     call: async (ctx) => {
-      const { prompt } = parseInput(ctx, AskInput);
+      const { agentId, prompt } = parseInput(ctx, AskInput);
 
-      const { answer, threadId } = await askOrgAssistant(ctx.orgId, caller('user').userId, {
+      const { answer, threadId } = await askTeamAgent(ctx.orgId, caller('user').userId, {
+        agentId,
         title: ctx.automation.name,
         content: unattended(ctx.automation.name, prompt),
         entry: {

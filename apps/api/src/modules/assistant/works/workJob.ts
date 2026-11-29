@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
-import { askOrgAssistant } from '../orgAssistantTask';
+import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
 import { announce, type WorkRow } from './works.service';
 
@@ -20,7 +20,8 @@ type Outcome =
   | { error: ORPCError<string, unknown> };
 
 const turn = (orgId: string, memberId: string, work: WorkRow, input?: string): Promise<Outcome> =>
-  askOrgAssistant(orgId, memberId, {
+  askTeamAgent(orgId, memberId, {
+    agentId: work.agentId,
     title: work.recordId,
     threadId: work.threadId,
     content: input ?? firstTurn(work),

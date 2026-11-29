@@ -10,6 +10,7 @@ import {
   ApiKeyActions,
   ApiKeyArea,
   ApiKeyAreas,
+  ApiKeyIntegrations,
   ApiKeyKind,
   ApiKeyPlugins,
 } from './values';
@@ -21,6 +22,7 @@ export const ApiKey = createSelectSchema(apiKeys, {
   areas: ApiKeyAreas,
   pluginAccess: ApiKeyPlugins,
   actions: ApiKeyActions,
+  integrations: ApiKeyIntegrations,
   expiresAt: isoDate,
   lastUsedAt: isoDate,
   createdAt: isoDate,
@@ -34,6 +36,7 @@ export const ApiKey = createSelectSchema(apiKeys, {
     areas: true,
     pluginAccess: true,
     actions: true,
+    integrations: true,
     ownRecords: true,
     unitIds: true,
     tagIds: true,
@@ -74,6 +77,8 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
      * for writing when one of its calls writes; the plugin opens for writing.
      */
     actions: ApiKeyActions.default({}),
+    /** Regular keys: the apps whose organisation connections it uses, each one the maker manages. */
+    integrations: ApiKeyIntegrations.default([]),
     /** Regular keys: only contacts the maker owns. */
     ownRecords: z.boolean().default(false),
     /** Regular keys: only contacts owned by members of these units or units under them. */

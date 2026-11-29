@@ -8,13 +8,13 @@ import { insertNote } from '~/modules/activities/activities.service';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, MENTION_QUEUE } from './names';
-import { askOrgAssistant } from './orgAssistantTask';
+import { askTeamAgent } from './teamAgentTask';
 
-const Payload = z.object({ noteId: z.string(), askerId: z.string() });
+const Payload = z.object({ noteId: z.string(), askerId: z.string(), agentId: z.string() });
 
 type Asked = NonNullable<Awaited<ReturnType<typeof unanswered>>>;
 
-const unanswered = async (tx: Db, noteId: string) => {
+const unanswered = async (tx: Db, noteId: string, agentId: string) => {
   const replies = alias(notes, 'replies');
 
   const [row] = await tx
@@ -27,7 +27,10 @@ const unanswered = async (tx: Db, noteId: string) => {
     })
     .from(notes)
     .innerJoin(activities, eq(activities.id, notes.id))
-    .innerJoin(users, and(eq(users.kind, 'agent'), eq(users.status, 'active')))
+    .innerJoin(
+      users,
+      and(eq(users.id, agentId), eq(users.kind, 'agent'), eq(users.status, 'active')),
+    )
     .leftJoin(replies, eq(replies.replyTo, notes.id))
     .where(and(eq(notes.id, noteId), isNull(replies.id)))
     .limit(1);
@@ -58,7 +61,8 @@ const reply = (tx: Db, orgId: string, note: Asked, askerId: string, answer: Repl
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
 const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
-  askOrgAssistant(orgId, askerId, {
+  askTeamAgent(orgId, askerId, {
+    agentId: note.agentId,
     title: note.body.slice(0, 80),
     content: task(note),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: note.body }] },
@@ -79,7 +83,7 @@ export const mentionReplyJob = defineJob({
   retry: { attempts: 1 },
   timeoutSeconds: 600,
   async handle({ orgId, payload }) {
-    const note = await withOrg(orgId, (tx) => unanswered(tx, payload.noteId));
+    const note = await withOrg(orgId, (tx) => unanswered(tx, payload.noteId, payload.agentId));
 
     if (!note) return;
 
@@ -88,7 +92,7 @@ export const mentionReplyJob = defineJob({
     await withOrg(orgId, (tx) => reply(tx, orgId, note, payload.askerId, answered));
   },
   async onDead({ orgId, payload }, _error, tx) {
-    const note = await unanswered(tx, payload.noteId);
+    const note = await unanswered(tx, payload.noteId, payload.agentId);
 
     if (note)
       await reply(tx, orgId, note, payload.askerId, {

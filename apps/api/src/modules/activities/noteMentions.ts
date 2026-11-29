@@ -50,6 +50,16 @@ export const agentAmong = async (client: Db, ids: string[]) => {
   return row?.id;
 };
 
+export const nameOfAgent = async (client: Db, id: string) => {
+  const [row] = await client
+    .select({ name: users.fullName })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+
+  return row?.name ?? 'The agent';
+};
+
 const contextOf = (answered: boolean, label?: string) => {
   if (answered) return label ? 'answered' : 'assistant';
 
@@ -69,7 +79,7 @@ export const notifyMentions = async (
     await enqueueJob(tx, {
       orgId: requestOrgId(),
       queue: MENTION_QUEUE,
-      payload: { noteId: note.id, askerId: caller('user').userId },
+      payload: { noteId: note.id, askerId: caller('user').userId, agentId: agent },
       dedupeKey: `${MENTION_QUEUE}:${note.id}`,
     });
   }
@@ -80,18 +90,17 @@ export const notifyMentions = async (
   const where = record.label ? ` on ${record.label}` : '';
   const answered = caller('user').assistant === 'org';
   const context = contextOf(answered, record.label);
+  const agentName = answered ? await nameOfAgent(tx, caller('user').userId) : null;
 
   await notify(tx, {
     userIds: recipients,
     kind: 'core.note.mentioned',
-    title: answered
-      ? `The org assistant answered you${where}`
-      : `You were mentioned in a note${where}`,
+    title: agentName ? `${agentName} answered you${where}` : `You were mentioned in a note${where}`,
     body: snippet(note.body),
     link: record.link,
     entityType: note.targetType,
     entityId: note.targetId,
     dedupeKey: `note:${note.id}:${recipients.join(',')}`,
-    data: { record: record.label ?? null, context },
+    data: { record: record.label ?? null, context, ...(agentName ? { agent: agentName } : {}) },
   });
 };

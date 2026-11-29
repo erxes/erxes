@@ -5,7 +5,7 @@ import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
-import { agentAmong, recordRef } from '~/modules/activities/noteMentions';
+import { agentAmong, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -20,7 +20,7 @@ const ofRecord = (recordType: string, recordId: string) =>
 const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
   enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
 
-/** The org assistant was assigned a record: its work and chat begin, unless one is open. */
+/** An agent was assigned a record: its work and chat begin, unless one is open. */
 const startWork = async (
   tx: Db,
   orgId: string,
@@ -61,9 +61,9 @@ const startWork = async (
 };
 
 const titles = {
-  needs_you: 'The org assistant needs you',
-  done: 'The org assistant finished',
-  blocked: 'The org assistant is blocked',
+  needs_you: 'needs you',
+  done: 'finished',
+  blocked: 'is blocked',
 } as const;
 
 /** Whoever assigned it hears when it needs someone, finishes or is blocked. */
@@ -71,17 +71,18 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
   const record = await recordRef(tx, work.recordType, work.recordId);
   const name = work.recordName ?? record.label;
   const where = name ? ` on ${name}` : '';
+  const agent = await nameOfAgent(tx, work.agentId);
 
   await notify(tx, {
     userIds: [work.askedBy],
     kind: 'core.assistant.work',
-    title: `${titles[status]}${where}`,
+    title: `${agent} ${titles[status]}${where}`,
     body: status === 'needs_you' ? (work.question?.text ?? undefined) : (work.result ?? undefined),
     link: record.link,
     entityType: work.recordType,
     entityId: work.recordId,
     dedupeKey: `work:${work.id}:${status}:${work.updatedAt.getTime()}`,
-    data: { record: name ?? null, context: name ? status : undefined },
+    data: { record: name ?? null, context: name ? status : undefined, agent },
   });
 };
 
@@ -150,7 +151,10 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
   const { question } = work;
 
   if (work.status !== 'needs_you' || !question)
-    throw fail('NOT_ALLOWED', 'The org assistant is not waiting for an answer');
+    throw fail(
+      'NOT_ALLOWED',
+      `${await nameOfAgent(tx, work.agentId)} is not waiting for an answer`,
+    );
 
   if (!question.options.includes(option)) {
     const message = `Pick one of: ${question.options.join(', ')}`;

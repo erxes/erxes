@@ -13,6 +13,7 @@ import {
   LeadStageSelect,
   LookupMultiSelect,
   OptionSelect,
+  TeamAgentSelect,
 } from './actionFieldSelects';
 import { FromAddressField } from './FromAddressField';
 import { PluginRecordSelect } from './recordSelects';
@@ -219,6 +220,8 @@ export const ActionFieldInput = (props: ActionInputProps) => {
       return <OptionSelect {...props} />;
     case 'connection':
       return <ConnectionSelect {...props} />;
+    case 'team_agent':
+      return <TeamAgentSelect {...props} />;
     case 'members':
     case 'tags':
       return <LookupMultiSelect {...props} />;
