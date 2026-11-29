@@ -103,6 +103,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
       model: input.model,
       keyId: apiKey.id,
       portalId: input.portalId,
+      web: input.web,
       createdBy: me.userId,
     })
     .returning();
