@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
+import { chat, userMessage } from './assistantChat';
 import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
@@ -99,5 +100,33 @@ describe('the org assistant', { timeout: 120_000 }, () => {
     expect(model.lastToolResult()).toContain(
       "You don't have audit.view, so the org assistant can't do it for you",
     );
+  });
+
+  it('stops working, in new tasks and in its chats, once it is turned off in Team', async () => {
+    model.script(() => ({ text: 'Nothing new.' }));
+
+    const { steps } = await askThroughAutomation(t.owner(), 'Before', 'Anything new?');
+
+    const { threadId } = z
+      .object({ threadId: z.string() })
+      .parse(steps.find((step) => step.stepId === 'ask')?.output);
+
+    const [agent] = await agentOf(t.owner());
+
+    await t.owner().users.disable({ id: agent?.id ?? '' });
+    model.script(callThen('users.list'));
+
+    await chat(t.owner(), {
+      threadId,
+      message: userMessage('Who is on the team?'),
+      model: 'kimi-k3',
+    });
+
+    expect(model.lastToolResult()).toContain('no longer active');
+
+    const { run } = await askThroughAutomation(t.owner(), 'After', 'Anything new?');
+
+    expect(run.status).toBe('failed');
+    expect(run.error).toContain('The org assistant is turned off in Team');
   });
 });
