@@ -24,7 +24,7 @@ export type CustomerAddressKind = (typeof CUSTOMER_ADDRESS_KINDS)[number];
 
 /** A sign-up form, checked when sent: the customer's name and the fields customers may fill. */
 export interface CustomerSignUpData {
-  firstName: string;
+  firstName?: string;
   lastName?: string | null;
   /** `YYYY-MM-DD` */
   birthDate?: string | null;
@@ -43,6 +43,7 @@ export const customerAccounts = pgTable(
     orgId: orgIdColumn(),
     portalId: text().notNull(),
     customerId: text().notNull(),
+    passwordHash: text(),
     createdAt: createdAt(),
     lastSignedInAt: timestamptz(),
   },
@@ -133,6 +134,7 @@ export const customerCodes = pgTable(
     accountId: text(),
     /** `sign_up`: what the sign-up form sent, saved on the customer once the code is confirmed. */
     signUp: jsonb().$type<CustomerSignUpData>(),
+    passwordHash: text(),
     codeHash: text().notNull(),
     /** The phone-reply service's session the customer texts the code to (verify.mn). */
     replySessionId: text(),

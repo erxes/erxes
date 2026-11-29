@@ -11,6 +11,8 @@ export const CUSTOMER_ACCESS = {
   'customerAuth.confirmSignUp': PUBLIC,
   'customerAuth.sendCode': PUBLIC,
   'customerAuth.signIn': PUBLIC,
+  'customerAuth.signInWithPassword': PUBLIC,
+  'customerAuth.resetPassword': PUBLIC,
   'customerAuth.refresh': PUBLIC,
   'customerAuth.signOut': PUBLIC,
 
