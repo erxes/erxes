@@ -175,7 +175,7 @@ export const AgentWork = ({ type, id }: RecordAgentWorkProps) => {
   if (!work.data) return null;
 
   return (
-    <PanelSection title={t('title', 'Org assistant')}>
+    <PanelSection title={t('title', 'Org assistant')} nested>
       <div className="flex flex-col gap-2">
         <StateBadge work={work.data} t={t} />
         {work.data.steps.length > 0 && <Steps steps={work.data.steps} />}
