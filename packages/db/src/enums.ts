@@ -341,6 +341,8 @@ export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
  */
 export const PLUGIN_SCOPES = [
   'activities:write',
+  /** Run its agents (`manifest.agents`) on the organisation's AI provider and API keys. */
+  'agents:run',
   'customers:read',
   'customers:write',
   'audit:write',

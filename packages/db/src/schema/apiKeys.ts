@@ -4,6 +4,7 @@ import { boolean, check, foreignKey, index, jsonb, text, timestamp } from 'drizz
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt } from './common';
 import { organizations } from './organizations';
+import { plugins } from './plugins';
 import { users } from './users';
 
 const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
@@ -63,6 +64,8 @@ export const apiKeys = pgTable(
       .notNull(),
     /** The maker's permissions when it was made. */
     permissions: text().array(),
+    /** The plugin whose agents act by it; null for a person's key. */
+    plugin: text(),
     /** Null: it works until it is revoked. */
     expiresAt: timestamptz(),
     /** Updated at most once a minute. */
@@ -94,6 +97,11 @@ export const apiKeys = pgTable(
       columns: [table.userId],
       foreignColumns: [users.id],
       name: 'core_api_keys_user_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.plugin],
+      foreignColumns: [plugins.name],
+      name: 'core_api_keys_plugin_fkey',
     }).onDelete('cascade'),
   ],
 );

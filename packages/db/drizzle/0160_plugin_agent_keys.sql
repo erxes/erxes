@@ -1,0 +1,2 @@
+ALTER TABLE "core_api_keys" ADD COLUMN "plugin" text;--> statement-breakpoint
+ALTER TABLE "core_api_keys" ADD CONSTRAINT "core_api_keys_plugin_fkey" FOREIGN KEY ("plugin") REFERENCES "public"."core_plugins"("name") ON DELETE cascade ON UPDATE no action;
