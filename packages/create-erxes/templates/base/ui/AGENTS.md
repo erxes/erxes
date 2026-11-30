@@ -68,7 +68,7 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   plugin sidebar's `footer`; a plugin with several pages lists them in its own
   settings. Core's settings show one link per plugin, to its first page. Fields members
   add to a record type (Data Extensions) are its `dataFields` (`type: '__id__.item'`, or a
-  list of the plugin's types with `typeOf(id)` naming the one each record's values are on,
+  list of the plugin's types with `typeOf` taking a record's id and naming the one its values are on,
   `values(id)` of the record's `custom_fields` by field id, `save(id, patch)`, and
   `limits` for groups shown on some records only, with what each record is in): core keeps the
   fields (`dataFields.list`, `dataFieldGroups.list`) and draws them under their groups in
