@@ -1682,6 +1682,7 @@
   "agents": {
     "team": "Баг",
     "in-team": "Багт: даалгавар болон @дурдалтыг хүлээн авна",
-    "in-team-badge": "Багт"
+    "in-team-badge": "Багт",
+    "runs-on-erxes-unavailable": "erxes AI одоогоор ажиллахгүй байна."
   }
 }

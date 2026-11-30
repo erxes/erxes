@@ -13,6 +13,7 @@ import { Button, buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AssistantAvatar } from './AssistantAvatar';
+import { useErxesAiOnly } from './providers';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 
@@ -42,12 +43,15 @@ const ABOUT_RECORD: Record<AssistantRecordType, Suggestion[]> = {
 export const KeyNotice = () => {
   const { t } = useTranslation('assistant');
   const canManage = useCan()('assistant.manage');
+  const erxesAiOnly = useErxesAiOnly();
 
   return (
     <div className="flex items-start gap-3 rounded-lg border bg-muted p-3 text-left text-sm">
       <IconKey aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="flex flex-col gap-2">
-        {canManage ? (
+        {erxesAiOnly ? (
+          <p>{t('erxes-ai-unavailable', 'erxes AI is not available right now')}</p>
+        ) : canManage ? (
           <>
             <p>
               {t(
