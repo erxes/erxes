@@ -1,7 +1,8 @@
 import { createComponentImplementation } from '@erxes/assistant-catalog/react';
 import { BadgeApi, StatApi, TableApi } from '@erxes/assistant-catalog';
 import { REFERENCE_PATTERN } from '@erxes/core-contract';
-import { Badge as UiBadge, cn, Table as UiTable } from 'erxes-ui';
+import { Badge as UiBadge, cn } from 'erxes-ui';
+import { ReplyTable } from '../../Markdown';
 import { ReferenceChip, TableChips } from '../../RecordChip';
 import { numbered } from './children';
 
@@ -65,40 +66,40 @@ export const CellText = ({ text }: { text: string }) =>
   );
 
 export const Table = createComponentImplementation(TableApi, ({ props }) => (
-  <div className="min-w-0 overflow-x-auto rounded-md border">
-    <UiTable>
-      <UiTable.Header>
-        <UiTable.Row>
-          {numbered(props.columns).map(({ item: column, at }) => (
-            <UiTable.Head key={at} className={column.align === 'end' ? 'text-right' : undefined}>
-              {column.label}
-            </UiTable.Head>
-          ))}
-        </UiTable.Row>
-      </UiTable.Header>
-      <UiTable.Body>
-        <TableChips>
-          {numbered(props.rows).map(({ item: row, at: line }) => (
-            <UiTable.Row key={line}>
-              {numbered(props.columns).map(({ item: column, at }) => (
-                <UiTable.Cell
-                  key={at}
-                  className={column.align === 'end' ? 'text-right' : undefined}
-                >
-                  <div
-                    className={cn(
-                      'px-2 py-1.5 whitespace-normal',
-                      column.align === 'end' && 'tabular-nums',
-                    )}
-                  >
-                    <CellText text={row[at] ?? ''} />
-                  </div>
-                </UiTable.Cell>
-              ))}
-            </UiTable.Row>
-          ))}
-        </TableChips>
-      </UiTable.Body>
-    </UiTable>
-  </div>
+  <ReplyTable>
+    <thead className="bg-muted/80">
+      <tr>
+        {numbered(props.columns).map(({ item: column, at }) => (
+          <th
+            key={at}
+            className={cn(
+              'px-2 py-1.5 text-left text-xs font-semibold',
+              column.align === 'end' && 'text-right',
+            )}
+          >
+            {column.label}
+          </th>
+        ))}
+      </tr>
+    </thead>
+    <tbody className="divide-y divide-border">
+      <TableChips>
+        {numbered(props.rows).map(({ item: row, at: line }) => (
+          <tr key={line}>
+            {numbered(props.columns).map(({ item: column, at }) => (
+              <td
+                key={at}
+                className={cn(
+                  'px-2 py-1.5 align-top text-sm',
+                  column.align === 'end' && 'text-right tabular-nums',
+                )}
+              >
+                <CellText text={row[at] ?? ''} />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </TableChips>
+    </tbody>
+  </ReplyTable>
 ));
