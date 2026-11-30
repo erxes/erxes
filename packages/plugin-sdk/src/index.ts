@@ -184,6 +184,21 @@
  *     category: 'social', permission: 'frontline.integration.manage' }],
  *   await core.reportIntegration(orgId, 'facebook', 'connected', pages.length);  // or 'off', 'attention', 'not-set-up'
  *
+ * Agents (scope `agents:run`): declare each kind in the manifest and core runs it on its agent
+ * engine with the organisation's AI provider. Core asks `<api.url>/agents/<key>/setup` what each
+ * conversation runs with whenever a server opens it; `keyId` is a key a member made for the plugin
+ * (`apiKeys.create` with `plugin`), null for none. Answers come back as `core.plugin_agent.*` events:
+ *
+ *   agents: [{ key: 'helper', name: 'Helper', summary: 'Answers questions about tickets' }],
+ *   subscriptions: ['core.plugin_agent.*'],
+ *   app.post('/api/agents/:key/setup', express.text({ type: '*\/*' }), async (req, res) => {
+ *     const asked = await verifyCoreAgentSetup(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     const answer: PluginAgentSetupAnswer = { instructions: await instructionsOf(asked.orgId, asked.instance) };
+ *     res.json(answer);                  // also provider, model, keyId, web, portalId, customerId
+ *   });
+ *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
+ *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text });
+ *
  * A timeline whose records not every member may read declares `recordAccess: true`; core asks the
  * plugin before a member reads or notes on one, and anything but `{ allowed: true }` within 5 s is no:
  *
