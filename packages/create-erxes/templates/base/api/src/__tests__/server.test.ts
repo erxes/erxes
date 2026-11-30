@@ -61,6 +61,24 @@ describe('server', () => {
     expect(response.status).toBe(401);
   });
 
+  it("refuses an agent setup and an event without core's token", async () => {
+    const setup = { orgId: 'o1', key: 'helper', instance: 'i1', conversation: 'c1' };
+    const event = { id: 'e1', type: 'core.plugin_agent.finished' };
+
+    for (const [path, body] of [
+      ['/api/agents/helper/setup', setup],
+      ['/api/events', event],
+    ] as const) {
+      const response = await fetch(`${base}${path}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer forged' },
+        body: JSON.stringify(body),
+      });
+
+      expect(response.status).toBe(401);
+    }
+  });
+
   it('keeps credentials out of its request logs', async () => {
     const lines: string[] = [];
     const log = pino({ ...loggerOptions, level: 'info' }, { write: (line) => lines.push(line) });
