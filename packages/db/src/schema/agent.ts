@@ -16,15 +16,15 @@ import { inList, orgIdColumn, pgTable } from '../table';
 import { organizations } from './organizations';
 
 /**
- * pi-durable's storage, as `@gscode1/pi-durable-postgres` (patched in `patches/`) reads and writes
- * it. One storage per agent conversation, keyed `<agent>:<conversation>` such as
+ * pi-durable's storage, as core's own `Storage` (apps/api/src/modules/agents/durable) reads and
+ * writes it. One storage per agent conversation, keyed `<agent>:<conversation>` such as
  * `assistant:<threadId>`. Every transaction sets `pi.storage_key` and `app.org_id` locally
  * (apps/api/src/modules/agents/storage.ts), so the key and the organisation fill themselves in and
  * row level security shows a storage only its own rows. Ids are pi's, counted per storage, so every
- * key leads with `storage_key`. Records are JSON text, parsed by the adapter.
+ * key leads with `storage_key`. Records are JSON text, parsed by that storage.
  */
 
-/** The records a storage keeps, as the Postgres adapter names them. */
+/** The records a storage keeps, in pi's one id space. */
 const AGENT_RECORD_TYPES = ['conversation', 'entry', 'task', 'submission', 'document'] as const;
 
 const AGENT_TASK_STATUSES = [

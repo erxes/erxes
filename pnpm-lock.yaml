@@ -12,7 +12,6 @@ overrides:
 
 patchedDependencies:
   '@dnd-kit/core@6.3.1': 57e725ee7fe228f95ddf7b673d1811e48ab674a728664295b4cf36a37f454afb
-  '@gscode1/pi-durable-postgres@0.3.0': 68629a4c418644df8875a8a48a0843968c515fefb9bb450a5583d2bea1a72f43
   drizzle-zod@0.8.3: 632f36b7ae2dc518abf61204f9f5142852c5e03df8f873e55b8c3121260a27ca
 
 importers:
@@ -127,9 +126,6 @@ importers:
       '@extractus/article-extractor':
         specifier: ^9.0.1
         version: 9.0.1
-      '@gscode1/pi-durable-postgres':
-        specifier: 0.3.0
-        version: 0.3.0(patch_hash=68629a4c418644df8875a8a48a0843968c515fefb9bb450a5583d2bea1a72f43)(@earendil-works/chord@1.5.2(esbuild@0.28.2)(react@19.3.1))(@earendil-works/pi-durable@1.5.2(@aws-sdk/credential-provider-node@3.972.96)(@smithy/signature-v4@5.7.5)(esbuild@0.28.2)(react@19.3.1)(undici@8.12.3)(zod@4.6.7))
       '@jitl/quickjs-wasmfile-release-sync':
         specifier: ^0.32.0
         version: 0.32.0
@@ -1926,13 +1922,6 @@ packages:
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
     engines: {node: '>=6'}
     hasBin: true
-
-  '@gscode1/pi-durable-postgres@0.3.0':
-    resolution: {integrity: sha512-80vXWPoiSQZIgAy1prqIsNWF5epaGmenzr8U/PTDkEp1uxMOcbaDv5Fq0cTxX99w8ryYAX18lpp/PJPjzZht2A==}
-    engines: {node: '>=22.19.0'}
-    peerDependencies:
-      '@earendil-works/chord': 1.5.2
-      '@earendil-works/pi-durable': 1.5.2
 
   '@handlewithcare/prosemirror-inputrules@0.1.4':
     resolution: {integrity: sha512-GMqlBeG2MKM+tXEFd2N+wIv5z4VvJTg8JtfJUrdjvFq2W6v+AW8oTgiWyFw8L3iEQwvtQcVJxU873iB0LXUNNw==}
@@ -11123,15 +11112,6 @@ snapshots:
       long: 5.3.2
       protobufjs: 7.6.6
       yargs: 17.7.3
-
-  '@gscode1/pi-durable-postgres@0.3.0(patch_hash=68629a4c418644df8875a8a48a0843968c515fefb9bb450a5583d2bea1a72f43)(@earendil-works/chord@1.5.2(esbuild@0.28.2)(react@19.3.1))(@earendil-works/pi-durable@1.5.2(@aws-sdk/credential-provider-node@3.972.96)(@smithy/signature-v4@5.7.5)(esbuild@0.28.2)(react@19.3.1)(undici@8.12.3)(zod@4.6.7))':
-    dependencies:
-      '@earendil-works/chord': 1.5.2(esbuild@0.28.2)(react@19.3.1)(ws@8.21.3)
-      '@earendil-works/pi-durable': 1.5.2(@aws-sdk/credential-provider-node@3.972.96)(@smithy/signature-v4@5.7.5)(esbuild@0.28.2)(react@19.3.1)(undici@8.12.3)(zod@4.6.7)
-      '@types/pg': 8.23.1
-      pg: 8.23.1
-    transitivePeerDependencies:
-      - pg-native
 
   '@handlewithcare/prosemirror-inputrules@0.1.4(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)':
     dependencies:
