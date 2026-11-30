@@ -113,8 +113,17 @@ export type TDataValue =
  * answers.
  */
 export type TRecordDataFields = {
-  /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `operation.task`. */
-  type: string;
+  /**
+   * The record type the fields are defined on, `<plugin>.<type>`, e.g. `operation.task`. Or a
+   * list of them when each record keeps its values on one, as an application of each kind has
+   * its kind's questions (`mto.hotel`, `mto.driver`): `typeOf` says which.
+   */
+  type: string | string[];
+  /**
+   * Which of the listed `type`s a record's values are on, as query options; needed with a list,
+   * and only then. The Fields tab shows nothing for a type the list lacks.
+   */
+  typeOf?: (contentId: string) => UseQueryOptions<string>;
   /** The record's values by field id, as query options; core refetches them after a save. */
   values: (contentId: string) => UseQueryOptions<Record<string, TDataValue>>;
   /** Saves a patch of values by field id; `null` clears one. */

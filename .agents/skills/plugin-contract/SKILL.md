@@ -153,7 +153,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      expanded page (where the plugin renders erxes-ui's `RecordPage`), `contacts(id)` for
      relation tabs and `activity` for core's timeline
      (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A type's `dataFields`
-     (`TRecordDataFields`: `type` as `<name>.<thing>`, `values(id)` query options of the record's
+     (`TRecordDataFields`: `type` as `<name>.<thing>`, or a list of them with `typeOf(id)` query
+     options of the one a record's values are on, `values(id)` query options of the record's
      `custom_fields` by field id, `save(id, patch)`, and `limits` with `appliesTo(id)`) let
      members edit its Data Extensions fields: core keeps their definitions (`dataFields.list`,
      `dataFieldGroups.list`; Settings › Data model at `/settings/data-model/fields/<plugin>.<type>`),

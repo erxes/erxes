@@ -71,6 +71,11 @@ const deal = {
   detailPath: (id: string) => `/sales/deals/${id}`,
 };
 
+const requestKinds = new Map([
+  ['r1', 'tasks.bug'],
+  ['r2', 'tasks.idea'],
+]);
+
 /** The `./config` each plugin remote exposes. */
 export const CONFIGS: Record<string, unknown> = {
   'tasks_ui/config': {
@@ -94,6 +99,28 @@ export const CONFIGS: Record<string, unknown> = {
           type: 'tasks.task',
           values: (id: string) => ({
             queryKey: ['task-fields', id],
+            queryFn: async () => ({}),
+          }),
+          save: async () => undefined,
+        },
+      },
+      {
+        contentType: 'tasks:request',
+        title: 'Request',
+        icon: Icon,
+        Title: Name,
+        Detail,
+        detailPath: (id: string) => `/tasks/requests/${id}`,
+        // Each request keeps its values on its kind's fields: r1 a bug, r2 an idea, r3 a kind
+        // the plugin doesn't list.
+        dataFields: {
+          type: ['tasks.bug', 'tasks.idea'],
+          typeOf: (id: string) => ({
+            queryKey: ['request-kind', id],
+            queryFn: async () => requestKinds.get(id) ?? 'tasks.chore',
+          }),
+          values: (id: string) => ({
+            queryKey: ['request-fields', id],
             queryFn: async () => ({}),
           }),
           save: async () => undefined,
