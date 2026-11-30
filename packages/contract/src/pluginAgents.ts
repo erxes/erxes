@@ -1,0 +1,151 @@
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import {
+  AGENT_RUNS_MAX,
+  AgentAnswer,
+  AgentConversationKey,
+  AgentRun,
+  AgentSettings,
+} from './agents';
+import { Id } from './common';
+import { COMMON_ERRORS, ERRORS } from './errors';
+import { IntegrationKey, PluginName } from './values';
+
+/** An agent's key in its plugin's manifest (`helper`), with an integration key's slug. */
+export const PluginAgentKey = IntegrationKey;
+
+/**
+ * A kind of agent a plugin runs on core's engine (`helper`). Core asks the plugin for each
+ * conversation's setup at `<api.url>/agents/<key>/setup`; running one needs the `agents:run` scope.
+ */
+export const PluginAgent = z.object({
+  key: PluginAgentKey,
+  name: z.string().trim().min(1).max(80),
+  /** One line on what it does, shown to the owner who approves `agents:run`. */
+  summary: z.string().trim().min(1).max(300),
+});
+
+/** The manifest's `agents`, each key once, at most 20. */
+export const PluginAgents = z
+  .array(PluginAgent)
+  .max(20)
+  .refine((list) => new Set(list.map((agent) => agent.key)).size === list.length, 'each key once');
+
+/**
+ * One conversation of a plugin's agent: the agent's `key`, the plugin's id for one configured
+ * agent (`instance`, such as a row id) and its key for one chat (`conversation`).
+ */
+export const PluginAgentConversation = z.object({
+  key: PluginAgentKey,
+  instance: AgentConversationKey,
+  conversation: AgentConversationKey,
+});
+
+export type PluginAgentConversation = z.infer<typeof PluginAgentConversation>;
+
+/** What core POSTs to `<api.url>/agents/<key>/setup` when a server opens a conversation. */
+export const PluginAgentSetupRequest = PluginAgentConversation.extend({ orgId: Id });
+
+export type PluginAgentSetupRequest = z.infer<typeof PluginAgentSetupRequest>;
+
+/**
+ * The plugin's answer to a setup request: what the run needs. Null provider and model: the
+ * organisation's default. `keyId`: an API key made for this plugin (`apiKeys.create` with
+ * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
+ * `portalId` gives it the portal's guest routes, and `customerId` that customer's own.
+ */
+export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
+  .extend({
+    provider: AgentSettings.shape.provider.default(null),
+    model: AgentSettings.shape.model.default(null),
+    web: AgentSettings.shape.web.default(false),
+    keyId: Id.nullable().default(null),
+    portalId: AgentSettings.shape.portalId.default(null),
+    customerId: Id.nullable().default(null),
+  })
+  .refine((setup) => setup.customerId === null || setup.portalId !== null, {
+    message: 'a customer goes with a portal',
+    path: ['customerId'],
+  });
+
+export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
+
+/** The conversation a plugin agent's run event is about; only `plugin` receives it. */
+const PluginAgentRunEvent = PluginAgentConversation.extend({ plugin: PluginName });
+
+/** `core.plugin_agent.finished`: the run's answer. */
+export const PluginAgentFinished = AgentAnswer.extend(PluginAgentRunEvent.shape);
+
+/** `core.plugin_agent.failed`: why a run started with `pluginSubmit` gave no answer. */
+export const PluginAgentFailed = PluginAgentRunEvent.extend({ reason: z.string() });
+
+/** `core.plugin_agent.handed_off`: the agent gave the conversation to a person, after `finished`. */
+export const PluginAgentHandedOff = PluginAgentRunEvent.extend({ reason: z.string() });
+
+const Text = z.string().trim().min(1).max(20_000);
+
+const PATH = '/plugin-agents/{key}/{instance}/{conversation}';
+
+const { AGENT_RUN_FAILED, ASSISTANT_BUSY, ASSISTANT_KEY_UNREADABLE, ASSISTANT_NO_CONNECTION } =
+  ERRORS;
+
+const base = oc.errors(COMMON_ERRORS);
+
+const running = base.errors({
+  AGENT_RUN_FAILED,
+  ASSISTANT_BUSY,
+  ASSISTANT_KEY_UNREADABLE,
+  ASSISTANT_NO_CONNECTION,
+});
+
+const SETUP_FAILS =
+  "502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
+
+/**
+ * A plugin runs its own agents (the manifest's `agents`, scope `agents:run`) in `agentsContract`.
+ * 404 for an agent key the manifest doesn't declare.
+ */
+export const pluginAgentsContract = {
+  pluginSubmit: running
+    .route({
+      method: 'POST',
+      path: `${PATH}/messages`,
+      summary: "Send a message to the plugin's agent",
+      description: `Start a run in one conversation of the plugin's own agent and return at once. Core asks the plugin's setup route for what it runs with, and sends core.plugin_agent.finished or core.plugin_agent.failed to this plugin, then core.plugin_agent.handed_off when the agent gives the conversation to a person. requestId makes a retry land once. ${SETUP_FAILS}`,
+    })
+    .input(
+      PluginAgentConversation.extend({
+        text: Text,
+        requestId: z.string().min(1).max(128).optional(),
+      }),
+    )
+    .output(z.object({ ok: z.literal(true) })),
+  pluginAsk: running
+    .route({
+      method: 'POST',
+      path: `${PATH}/ask`,
+      summary: "Ask the plugin's agent and wait",
+      description: `Send a message into one conversation of the plugin's own agent and wait for the answer, with the model that gave it and why it handed off. ${SETUP_FAILS}; also when the run ends without an answer`,
+    })
+    .input(PluginAgentConversation.extend({ text: Text }))
+    .output(AgentAnswer.extend({ model: z.string(), handedOff: z.string().nullable() })),
+  pluginRuns: base
+    .route({
+      method: 'GET',
+      path: `${PATH}/runs`,
+      summary: "List the plugin agent's runs",
+      description: `The latest runs of one conversation of the plugin's own agent, newest first, each with its model and its searchApi and callApi calls. At most ${AGENT_RUNS_MAX}`,
+    })
+    .input(PluginAgentConversation)
+    .output(z.object({ data: z.array(AgentRun).max(AGENT_RUNS_MAX) })),
+  pluginRestart: base
+    .route({
+      method: 'POST',
+      path: `${PATH}/restart`,
+      summary: "Restart the plugin agent's conversation",
+      description:
+        'Forget what the agent said in one conversation, so its next message starts afresh',
+    })
+    .input(PluginAgentConversation)
+    .output(z.object({ ok: z.literal(true) })),
+};
