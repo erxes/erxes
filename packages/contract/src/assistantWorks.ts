@@ -18,7 +18,9 @@ export const AssistantWork = z.object({
   recordType: z.string(),
   recordId: z.string(),
   status: z.enum(ASSISTANT_WORK_STATUSES),
-  steps: z.array(z.object({ title: z.string(), done: z.boolean() })),
+  steps: z.array(
+    z.object({ title: z.string(), done: z.boolean(), skipped: z.boolean().optional() }),
+  ),
   question: AssistantWorkQuestion.nullable(),
   canAnswer: z.boolean(),
   result: z.string().nullable(),

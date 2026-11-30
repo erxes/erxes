@@ -15,7 +15,9 @@ import {
 import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
-import { bounded, describeError, type IssuedReference, refusal } from './results';
+import { bounded, Denial, describeError, type IssuedReference, refusal } from './results';
+
+export type { Denial } from './results';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
@@ -33,6 +35,7 @@ export interface ToolScope {
   apps?: true;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
+  refused?: (denial: Denial) => void;
   /**
    * An agent serving a portal's visitors: the guest routes of the plugins on the portal run with
    * the headers `credentials` gives (a portal token). When the conversation is with a customer
@@ -223,9 +226,10 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
   if (!member) return { procedures: [] };
 
   const found = (await entriesOf(scope))
-    .filter((entry) => !withheld(scope, entry) && mayCall(member, entry))
+    .filter((entry) => !withheld(scope, entry))
     .map((procedure) => ({
       procedure,
+      allowed: mayCall(member, procedure),
       score: scoreOf(procedure, tokens),
       named: coversName(procedure, tokens),
     }))
@@ -234,11 +238,13 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
       (a, b) =>
         Number(b.named) - Number(a.named) ||
         b.score - a.score ||
+        Number(b.allowed) - Number(a.allowed) ||
         a.procedure.name.localeCompare(b.procedure.name),
     )
     .slice(0, limit)
-    .map(({ procedure }) => ({
+    .map(({ procedure, allowed }) => ({
       procedure: procedure.name,
+      ...(!allowed && { allowed: false }),
       method: procedure.method,
       path: procedure.path,
       summary: procedure.summary,
@@ -267,6 +273,14 @@ const runCore = async (scope: ToolScope, name: string, input: Record<string, unk
 
 /** What `callProcedure` lets through: anything, or only procedures that change nothing. */
 export type CallKind = 'any' | 'read';
+
+const heard = <R extends object>(scope: ToolScope, result: R) => {
+  const denial = Denial.safeParse(result).data;
+
+  if (denial) scope.refused?.(denial);
+
+  return result;
+};
 
 export const callProcedure = async (
   scope: ToolScope,
@@ -303,7 +317,8 @@ export const callProcedure = async (
   if (!member) return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
 
   // Core checks its own procedures when they run; a plugin's routes are checked here.
-  if (isPluginEntry(entry) && !mayCall(member, entry)) return forbidden(member, entry);
+  if (isPluginEntry(entry) && !mayCall(member, entry))
+    return heard(scope, forbidden(member, entry));
 
   const { portal } = scope;
 
@@ -321,5 +336,7 @@ export const callProcedure = async (
 
   const result = await enterScope(member, scope.orgId, run);
 
-  return result.ok ? { ...result, changed: entry.changes } : result;
+  if (!result.ok) return heard(scope, result);
+
+  return { ...result, changed: entry.changes };
 };

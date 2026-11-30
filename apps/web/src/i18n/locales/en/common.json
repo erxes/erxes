@@ -750,6 +750,7 @@
           "work": "{{agent}} has an update",
           "work_needs_you": "{{agent}} needs you on {{record}}",
           "work_done": "{{agent}} finished {{record}}",
+          "work_partial": "{{agent}} finished part of {{record}}",
           "work_blocked": "{{agent}} is blocked on {{record}}"
         }
       }
@@ -917,12 +918,17 @@
     "working": "Working",
     "needs-you": "Needs you",
     "cant-approve": "You can’t approve",
-    "blocked": "Agent blocked",
+    "blocked": "Couldn’t finish",
     "done": "Done",
+    "partial": "Partly done",
     "stopped": "Stopped",
     "answer-hidden": "Hidden: it used access your role doesn’t have",
     "open-access": "Open its access",
     "open-chat": "Chat",
-    "stop": "Stop"
+    "stop": "Stop",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "show-more": "Show more",
+    "show-less": "Show less"
   }
 }

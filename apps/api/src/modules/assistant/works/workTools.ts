@@ -1,8 +1,10 @@
 import { AssistantWorkQuestion } from '@erxes/core-contract';
 import { assistantWorks, withOrg } from '@erxes/core-db';
+import { ASSISTANT_WORK_OUTCOMES } from '@erxes/core-db/assistantEnums';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
+import type { Denial } from '~/modules/apiTools/calls';
 import { permissionCatalog } from '~/modules/roles/roles.service';
 import { announce } from './works.service';
 
@@ -11,7 +13,11 @@ const Steps = z.object({
     .array(
       z.object({
         title: z.string().trim().min(1).max(120).describe('A short step, such as "Read the logs"'),
-        done: z.boolean(),
+        done: z.boolean().describe('True only when a tool result showed it happened'),
+        skipped: z
+          .boolean()
+          .optional()
+          .describe('True when the step was left undone: not needed, or it could not be done'),
       }),
     )
     .min(1)
@@ -30,11 +36,34 @@ const Question = AssistantWorkQuestion.extend({
     ),
 });
 
+const Finish = z.object({
+  outcome: z
+    .enum(ASSISTANT_WORK_OUTCOMES)
+    .describe(
+      'done: everything the record asks for happened and tool results showed it. partly: some of it is left. not_done: nothing of what it asks for happened, such as when your access does not reach it',
+    ),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2000)
+    .describe(
+      'What happened and what is left, in a few short lines. Only what tool results showed',
+    ),
+});
+
+const STATUS_OF = { done: 'done', partly: 'partial', not_done: 'blocked' } as const;
+
 const working = (workId: string) =>
   and(eq(assistantWorks.id, workId), eq(assistantWorks.status, 'working'));
 
-/** The tools a turn on an assigned record gets: its plan, and a question for the team. */
-export const workTools = (orgId: string, workId: string) => [
+/** The tools a turn on an assigned record gets: its plan, a question for the team, its outcome. */
+interface Turn {
+  lastDenial: () => Denial | undefined;
+  permissions: () => Promise<readonly string[]>;
+}
+
+export const workTools = (orgId: string, workId: string, turn: Turn) => [
   agentTool({
     name: 'reportSteps',
     description:
@@ -73,5 +102,30 @@ export const workTools = (orgId: string, workId: string) => [
 
         return { asked: true, next: 'End your turn now; the answer comes as the next message.' };
       }),
+  }),
+  agentTool({
+    name: 'finishWork',
+    description:
+      'End your work on the assigned record and say how it went. A search that finds nothing proves nothing when your access may not reach those records. Your turn ends here.',
+    input: Finish,
+    terminate: true,
+    execute: async ({ outcome, summary }) => {
+      const visibleWith = [...(await turn.permissions())];
+
+      await withOrg(orgId, (tx) =>
+        tx
+          .update(assistantWorks)
+          .set({
+            status: STATUS_OF[outcome],
+            result: summary,
+            denied: outcome === 'done' ? null : (turn.lastDenial() ?? null),
+            visibleWith,
+            updatedAt: new Date(),
+          })
+          .where(working(workId)),
+      );
+
+      return { finished: outcome };
+    },
   }),
 ];

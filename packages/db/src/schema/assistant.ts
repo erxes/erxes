@@ -158,7 +158,7 @@ export const assistantWorks = pgTable(
     threadId: text().notNull(),
     status: text({ enum: ASSISTANT_WORK_STATUSES }).default('working').notNull(),
     steps: jsonb()
-      .$type<{ title: string; done: boolean }[]>()
+      .$type<{ title: string; done: boolean; skipped?: boolean }[]>()
       .default(sql`'[]'::jsonb`)
       .notNull(),
     question: jsonb().$type<{ text: string; options: string[]; permission?: string }>(),

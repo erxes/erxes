@@ -786,6 +786,7 @@
           "work": "{{agent}}-аас мэдээ ирлээ",
           "work_needs_you": "{{agent}}-д {{record}} дээр таны хариу хэрэгтэй",
           "work_done": "{{agent}} {{record}}-г дуусгалаа",
+          "work_partial": "{{agent}} {{record}}-г хэсэгчлэн дуусгалаа",
           "work_blocked": "{{agent}} {{record}} дээр саатлаа"
         }
       }
@@ -1018,12 +1019,17 @@
     "working": "Ажиллаж байна",
     "needs-you": "Таны хариу хэрэгтэй",
     "cant-approve": "Та зөвшөөрөх эрхгүй",
-    "blocked": "Туслах саатсан",
+    "blocked": "Дуусгаж чадсангүй",
     "done": "Дууссан",
+    "partial": "Хэсэгчлэн дууссан",
     "stopped": "Зогсоосон",
     "answer-hidden": "Нуугдсан: таны эрхэд байхгүй хандалт ашигласан",
     "open-access": "Хандалтыг нь нээх",
     "open-chat": "Чат",
-    "stop": "Зогсоох"
+    "stop": "Зогсоох",
+    "steps_one": "{{count}} алхам",
+    "steps_other": "{{count}} алхам",
+    "show-more": "Цааш үзэх",
+    "show-less": "Хураах"
   }
 }
