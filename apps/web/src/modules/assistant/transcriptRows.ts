@@ -1,4 +1,4 @@
-import { AssistantArtifact, type AssistantMessagePart } from '@erxes/core-contract';
+import { AssistantArtifact, type AssistantMessagePart, outOfAiCredits } from '@erxes/core-contract';
 import { z } from 'zod';
 import { withoutUi } from './ui/blocks';
 
@@ -91,6 +91,18 @@ const failureText = ({ reason, detail }: RunFailure) =>
   reason === 'turn_limit'
     ? `Stopped after ${detail ?? 'too many turns'}, the most one reply may take. Send a message to go on.`
     : (detail ?? reason);
+
+export type TranscriptFailure =
+  | { kind: 'credits'; buyUrl: string | null }
+  | { kind: 'error'; message: string };
+
+const failureOf = (failure: RunFailure): TranscriptFailure => {
+  const credits = failure.reason === 'model_error' ? outOfAiCredits(failure.detail ?? '') : null;
+
+  return credits
+    ? { kind: 'credits', ...credits }
+    : { kind: 'error', message: failureText(failure) };
+};
 
 type StepStatus = 'running' | 'done' | 'failed';
 
@@ -375,7 +387,7 @@ export const transcriptOf = (view: ViewLike) => {
     messages,
     running,
     changed: changedRecords(last),
-    failure: failure && failure.reason !== 'aborted' ? failureText(failure) : null,
+    failure: failure && failure.reason !== 'aborted' ? failureOf(failure) : null,
   };
 };
 

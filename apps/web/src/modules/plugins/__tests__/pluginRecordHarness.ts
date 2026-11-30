@@ -175,7 +175,7 @@ const QueryState = ({ children }: { children?: ReactNode }) => {
   return createElement(NuqsAdapter, props);
 };
 
-/** A plugin's list: it opens a draft deal in a stage, and a contract on a tab. */
+/** A plugin's list: it opens a draft deal in a stage, a contract on a tab, and saved deals. */
 const DealsList = () => {
   const { open, openNew } = useOpenRecord();
 
@@ -194,6 +194,17 @@ const DealsList = () => {
           onClick: () => open({ contentType: 'sales:contract', contentId: 'k1', tab }),
         },
         `Contract on ${tab}`,
+      ),
+    ),
+    ...['d1', 'd2'].map((id) =>
+      createElement(
+        'button',
+        {
+          key: id,
+          type: 'button',
+          onClick: () => open({ contentType: 'sales:deal', contentId: id }),
+        },
+        `Open ${id}`,
       ),
     ),
   ];

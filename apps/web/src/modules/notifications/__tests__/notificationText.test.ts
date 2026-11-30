@@ -133,6 +133,23 @@ describe('a notification in the member’s language', () => {
     });
   });
 
+  it('names the record a mention is on, in the member’s language', async () => {
+    const mention = {
+      ...confirmed,
+      source: 'core',
+      kind: 'core.note.mentioned',
+      title: 'You were mentioned in a note on Bold Bat',
+      body: '@Mia call Bold',
+      data: { record: 'Bold Bat', context: 'on' },
+    };
+
+    expect(await read(mention)).toBe('You were mentioned in a note on Bold Bat | @Mia call Bold');
+
+    await inMongolian(async () => {
+      expect(await read(mention)).toBe('Bold Bat дээрх тэмдэглэлд таныг дурдсан | @Mia call Bold');
+    });
+  });
+
   it('shows a plugin’s notification as sent when it carries no text to translate', async () => {
     await inMongolian(async () => {
       expect(await read({ ...confirmed, data: {} })).toBe('As sent | As sent too');

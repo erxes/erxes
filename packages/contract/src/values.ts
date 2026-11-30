@@ -85,6 +85,9 @@ export const ApiKeyPlugins = z.record(PluginName, ApiKeyAccess);
 
 export type ApiKeyPlugins = z.infer<typeof ApiKeyPlugins>;
 
+/** The apps whose organisation connections a regular key uses, by integration key (`github`). */
+export const ApiKeyIntegrations = z.array(z.string().min(1).max(100)).max(50);
+
 /**
  * Where a key does only some things: in an area, the API calls it may make
  * (`{ contacts: ['customers.create'] }` adds customers and does nothing else with contacts); in a

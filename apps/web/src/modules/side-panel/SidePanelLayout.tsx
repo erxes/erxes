@@ -25,6 +25,7 @@ import { SidePanelRecordStack } from './SidePanelRecordStack';
 import { NEW_RECORD_ID, SIDE_PANEL_ROOT_PATH } from './sidePanelPaths';
 import {
   recordOpenModeState,
+  type ISidePanelOpen,
   sidePanelSessionState,
   sidePanelWidthState,
   useSidePanel,
@@ -223,7 +224,7 @@ const SidePanelRoute = () => {
 };
 
 // The last top-level open `useOpenFullPage` has dealt with.
-const handledOpenSessionState = atom(0);
+const handledOpenSessionState = atom<ISidePanelOpen | null>(null);
 
 /**
  * With records set to open full screen, a record just opened from a list or board goes on to
@@ -231,28 +232,39 @@ const handledOpenSessionState = atom(0);
  * panel from their page, drafts and types without a page stay in the panel. True while it is
  * about to go, so the panel doesn't flash first.
  */
-const useOpenFullPage = (recordPage: string | null, loading: boolean, tab: string) => {
+const useOpenFullPage = (
+  path: string | null,
+  recordPage: string | null,
+  loading: boolean,
+  tab: string,
+) => {
   const openMode = useAtomValue(recordOpenModeState);
   const session = useAtomValue(sidePanelSessionState);
   const handled = useAtomValue(handledOpenSessionState);
   const setHandled = useSetAtom(handledOpenSessionState);
   const { openPage } = useRecordPageNavigation();
-  const fresh = session !== handled;
+  const open = session === handled ? null : session;
+  // The router moves the URL after the open is set, so wait until the panel shows what it opened.
+  const fresh = open?.path === path;
+  // The panel went somewhere else first, as when a back or a later open won: the open is over.
+  const superseded = open !== null && path !== open.path && path !== open.from;
 
   useLayoutEffect(() => {
+    if (superseded) setHandled(open);
+
     if (!fresh) return;
 
     if (openMode === 'page' && recordPage) openPage(recordPage, tab, { replace: true });
 
     // A plugin's record waits for its plugin to tell whether it has a page.
-    if (openMode !== 'page' || recordPage || !loading) setHandled(session);
-  }, [fresh, openMode, recordPage, loading, openPage, tab, session, setHandled]);
+    if (openMode !== 'page' || recordPage || !loading) setHandled(open);
+  }, [fresh, superseded, openMode, recordPage, loading, openPage, tab, open, setHandled]);
 
   return fresh && openMode === 'page' && (Boolean(recordPage) || loading);
 };
 
 const SidePanelColumn = () => {
-  const { open, record, tab } = useSidePanel();
+  const { open, path, record, tab } = useSidePanel();
   const [width, setWidth] = useAtom(sidePanelWidthState);
   const [expanded] = useQueryState('panelExpanded', parseAsBoolean);
   const { pathname } = useLocation();
@@ -261,7 +273,7 @@ const SidePanelColumn = () => {
 
   // Saved records expand into their own pages.
   const recordPage = record ? recordPagePath(type, record, pathname) : null;
-  const openingPage = useOpenFullPage(recordPage, loading, tab);
+  const openingPage = useOpenFullPage(path, recordPage, loading, tab);
 
   return (
     <>

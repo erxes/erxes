@@ -1,5 +1,5 @@
 {
-  "id": "8a62850e-6578-41c9-b14e-9a4c85c491a1",
+  "id": "0a468409-dbe9-499f-b275-0f6d7abd2483",
   "prevId": "23be9733-ad4b-4613-935a-f40de1f00ad2",
   "version": "7",
   "dialect": "postgresql",
@@ -10879,7 +10879,7 @@
       "checkConstraints": {
         "core_assistant_settings_default_provider_check": {
           "name": "core_assistant_settings_default_provider_check",
-          "value": "\"core_assistant_settings\".\"default_provider\" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok')"
+          "value": "\"core_assistant_settings\".\"default_provider\" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok', 'erxes')"
         },
         "core_assistant_settings_default_model_check": {
           "name": "core_assistant_settings_default_model_check",
@@ -12597,13 +12597,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "connected": {
-          "name": "connected",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "connected_by": {
           "name": "connected_by",
           "type": "text",
@@ -13143,7 +13136,7 @@
         },
         "core_agents_provider_check": {
           "name": "core_agents_provider_check",
-          "value": "\"core_agents\".\"provider\" IS NULL OR \"core_agents\".\"provider\" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok')"
+          "value": "\"core_agents\".\"provider\" IS NULL OR \"core_agents\".\"provider\" IN ('openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok', 'erxes')"
         }
       },
       "isRLSEnabled": false

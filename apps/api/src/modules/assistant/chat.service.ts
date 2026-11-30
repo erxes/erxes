@@ -18,7 +18,7 @@ import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { modelKey } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
-import { modelOf } from './providers';
+import { modelOf, sanitizeProviderMessage } from './providers';
 import { findThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -68,6 +68,19 @@ const titleThread = async (
     },
     { apiKey: key.apiKey, maxTokens: 64, signal: AbortSignal.timeout(30_000) },
   );
+
+  if (answer.stopReason === 'error') {
+    log.warn(
+      {
+        threadId,
+        provider: key.provider,
+        reason: sanitizeProviderMessage(answer.errorMessage, key.apiKey),
+      },
+      'assistant: no title for the thread',
+    );
+
+    return;
+  }
 
   const title = cleanTitle(
     answer.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(''),

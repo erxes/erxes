@@ -111,7 +111,13 @@ export interface StoredPluginManifest {
     onInstall?: boolean;
     retry?: { attempts: number; delay: number; maxDelay: number };
   }[];
-  timelines?: { type: string; label: string; permission?: string; recordAccess?: boolean }[];
+  timelines?: {
+    type: string;
+    label: string;
+    permission?: string;
+    recordAccess?: boolean;
+    link?: string;
+  }[];
   /**
    * Its record types Data Extensions may add fields to, with the permissions over their
    * records, and the view (and its columns) their own fields are read from.

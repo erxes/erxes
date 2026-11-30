@@ -6,6 +6,7 @@ import { useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0031';
 
@@ -16,11 +17,13 @@ describe('automation: ask the assistant', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
   let model: Awaited<ReturnType<typeof fakeModel>>;
+  let agentId = '';
 
   beforeAll(async () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
+    agentId = (await teamAgent(t.owner(), 'Reporter')).userId;
   });
 
   afterAll(() => model.close());
@@ -31,7 +34,12 @@ describe('automation: ask the assistant', { timeout: 120_000 }, () => {
       definition: {
         trigger: { kind: 'manual' },
         steps: [
-          { id: 'ask', type: 'action', action: 'core.assistant.ask', input: { prompt: TASK } },
+          {
+            id: 'ask',
+            type: 'action',
+            action: 'core.assistant.ask',
+            input: { agentId, prompt: TASK },
+          },
           {
             id: 'tell',
             type: 'action',

@@ -67,6 +67,7 @@ export const Portal = createSelectSchema(portals, {
   androidPackages: true,
   emailSignIn: true,
   phoneSignIn: true,
+  passwordSignIn: true,
   /** A verify.mn connection: customers may text the code. Null: off. */
   phoneConnectionId: true,
   /** Core texts phone codes, through `smsConnectionId`. */
@@ -154,6 +155,7 @@ const PortalFields = createUpdateSchema(portals, {
   androidPackages: true,
   emailSignIn: true,
   phoneSignIn: true,
+  passwordSignIn: true,
   phoneConnectionId: true,
   phoneTexts: true,
   smsConnectionId: true,

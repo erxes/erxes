@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { workspaceUsage } from '~/modules/saas/workspace';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 describe('team members who do not sign in', { timeout: 120_000 }, () => {
   useTestDatabase();
@@ -101,5 +102,13 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     await expect(hr.users.allowSignIn({ id: worker.id, email: 'g@acme.mn' })).rejects.toMatchObject(
       { status: 403 },
     );
+
+    const agent = await teamAgent(t.owner(), 'Scout');
+    const refused = { status: 403, message: 'Plugins change only the members who don’t sign in' };
+
+    await expect(
+      hr.users.update({ id: agent.userId, fullName: 'Taken over' }),
+    ).rejects.toMatchObject(refused);
+    await expect(hr.users.disable({ id: agent.userId })).rejects.toMatchObject(refused);
   });
 });

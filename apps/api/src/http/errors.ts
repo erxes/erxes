@@ -24,8 +24,28 @@ export const fail = <C extends ErrorCode>(
 
 export const notFound = (what: string) => fail('NOT_FOUND', `${what} not found`);
 
-export const notAllowed = (permission: string, message = "Your role doesn't allow this") =>
-  fail('NOT_ALLOWED', message, { permission });
+const lackingSide = (permission: string) => {
+  const who = caller();
+
+  if (who.type !== 'user' || !who.onBehalfOf) return undefined;
+
+  return who.onBehalfOf.agentAllows.includes(permission) ? 'member' : 'agent';
+};
+
+export const lackingMessage = (permission: string, lacking: 'member' | 'agent') =>
+  lacking === 'agent'
+    ? `The agent's access doesn't allow ${permission}`
+    : `You don't have ${permission}, so the agent can't do it for you`;
+
+export const notAllowed = (
+  permission: string,
+  message = "Your role doesn't allow this",
+  lacking: 'member' | 'agent' | undefined = lackingSide(permission),
+) => {
+  if (!lacking) return fail('NOT_ALLOWED', message, { permission });
+
+  return fail('NOT_ALLOWED', lackingMessage(permission, lacking), { permission, lacking });
+};
 
 export const inputIssues = ({ issues }: Pick<ValidationError, 'issues'>) => ({
   issues: issues.map((issue) => ({

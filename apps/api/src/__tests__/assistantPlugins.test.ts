@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { callsTo, chat, resultsOf, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { inSteps, lastToolResult, systemOf } from './fakeModel';
 import { type HrAssistant, hrAssistant, SKILL_TEXT } from './pluginRest';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0010';
 
@@ -263,4 +265,40 @@ describe('assistant plugin contributions', () => {
     expect(model.lastToolResult()).not.toContain('portal-ticket-0001');
     expect(hr.calls.length).toBe(before);
   });
+
+  it('tells an agent whether its key or the member’s role lacks a plugin route', async () => {
+    const balances = inSteps(
+      { tool: 'callApi', input: { procedure: 'hr:leave.balances', input: {} } },
+      { text: 'Done.' },
+    );
+
+    const before = hr.calls.length;
+    const blind = await teamAgent(t.owner(), 'Contacts only');
+
+    model.script(balances);
+    await askThroughAutomation(t.owner(), blind.userId, 'Balances by owner', 'Leave balances');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"The agent's access doesn't allow hr.leave.view","permission":"hr.leave.view","lacking":"agent"`,
+    );
+
+    const reader = await teamAgent(t.owner(), 'Leave reader', {
+      areas: {},
+      pluginAccess: { hr: 'read' },
+    });
+
+    const automator = await t.owner().roles.create({
+      name: 'Automator',
+      permissions: ['automations.view', 'automations.manage'],
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: automator.key });
+    model.script(balances);
+    await askThroughAutomation(t.member(), reader.userId, 'Balances by member', 'Leave balances');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"You don't have hr.leave.view, so the agent can't do it for you","permission":"hr.leave.view","lacking":"member"`,
+    );
+    expect(hr.calls.length).toBe(before);
+  }, 120_000);
 });

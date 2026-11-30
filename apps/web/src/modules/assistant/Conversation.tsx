@@ -1,13 +1,15 @@
-import { IconAlertTriangle } from '@tabler/icons-react';
-import { Alert, Button, cn, Spinner } from 'erxes-ui';
+import { IconAlertTriangle, IconCoins } from '@tabler/icons-react';
+import { Alert, Button, buttonVariants, cn, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
+import { usePlan } from '~/modules/saas/usePlan';
 import type { AssistantTab } from './assistantState';
 import { Composer } from './Composer';
 import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
 import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
+import type { TranscriptFailure } from './transcriptRows';
 import type { AssistantTabs } from './useAssistantTabs';
 import { useConversation } from './useConversation';
 
@@ -35,6 +37,38 @@ const ChatFailure = ({
     </Alert>
   );
 };
+
+const OutOfCredits = ({ buyUrl }: { buyUrl: string | null }) => {
+  const { t } = useTranslation('assistant');
+  const plan = usePlan();
+  const href = buyUrl ?? plan.data?.manageUrl;
+
+  return (
+    <Alert variant="warning">
+      <IconCoins />
+      <Alert.Title>{t('credits.out', 'Out of AI credits')}</Alert.Title>
+      {href && (
+        <Alert.Description>
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ size: 'sm' }), 'mt-1 self-start')}
+          >
+            {t('credits.buy', 'Buy credits')}
+          </a>
+        </Alert.Description>
+      )}
+    </Alert>
+  );
+};
+
+const RunFailure = ({ failure }: { failure: TranscriptFailure }) =>
+  failure.kind === 'credits' ? (
+    <OutOfCredits buyUrl={failure.buyUrl} />
+  ) : (
+    <ChatFailure message={failure.message} />
+  );
 
 const SendFailure = ({ error, onRetry }: { error: Error; onRetry: () => void }) => {
   const { t } = useTranslation('assistant');
@@ -69,7 +103,7 @@ const TranscriptFooter = ({ view }: { view: ReturnType<typeof useConversation> }
       {view.busy && transcript.messages.at(-1)?.role !== 'assistant' && (
         <WorkingRow label={t('working', 'Working on it…')} />
       )}
-      {transcript.failure && <ChatFailure message={transcript.failure} />}
+      {transcript.failure && <RunFailure failure={transcript.failure} />}
       {view.sendError && <SendFailure error={view.sendError} onRetry={view.retry} />}
       {watch.error && (
         <ChatFailure

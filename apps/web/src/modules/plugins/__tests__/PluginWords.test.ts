@@ -267,6 +267,7 @@ describe('a plugin’s timeline entry in Mongolian', () => {
     occurredAt: '2026-11-18T08:00:00.000Z',
     actorName: null,
     actorAvatarUrl: null,
+    actorKind: null,
     note: null,
     reactions: {},
   };

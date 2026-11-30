@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, primaryKey, text } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { ASSISTANT_PROVIDERS } from '../assistantEnums';
 import { AGENT_TEMPLATES } from '../enums';
 import { inList, orgIdColumn, pgTable } from '../table';
@@ -7,6 +15,7 @@ import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { portals } from './portals';
+import { users } from './users';
 
 /**
  * Agents an admin made (Settings › AI agents), such as a shop's sales bot. One runs by the rules
@@ -28,12 +37,14 @@ export const agents = pgTable(
     keyId: text().notNull(),
     portalId: text(),
     web: boolean().notNull().default(false),
+    userId: text(),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     index('core_agents_org_idx').on(table.orgId, table.createdAt.desc()),
+    uniqueIndex('core_agents_user_id_key').on(table.userId),
     check(
       'core_agents_template_check',
       sql`${table.template} IS NULL OR ${inList(table.template, AGENT_TEMPLATES)}`,
@@ -56,6 +67,11 @@ export const agents = pgTable(
       columns: [table.portalId],
       foreignColumns: [portals.id],
       name: 'core_agents_portal_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: 'core_agents_user_id_fkey',
     }).onDelete('set null'),
   ],
 );

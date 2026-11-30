@@ -375,6 +375,38 @@
       }
     }
   },
+  "assistantWorks": {
+    "get": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/works"
+        }
+      }
+    },
+    "answer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/answer"
+        }
+      }
+    },
+    "stop": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/stop"
+        }
+      }
+    }
+  },
   "apiKeys": {
     "list": {
       "~orpc": {
@@ -2067,6 +2099,26 @@
         "route": {
           "method": "POST",
           "path": "/portal/auth/sign-in"
+        }
+      }
+    },
+    "signInWithPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/auth/sign-in/password"
+        }
+      }
+    },
+    "resetPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/auth/password/reset"
         }
       }
     },

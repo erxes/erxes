@@ -1,0 +1,2 @@
+ALTER TABLE "core_api_keys" ADD COLUMN "integrations" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_api_keys" ADD CONSTRAINT "core_api_keys_integrations_check" CHECK ("core_api_keys"."kind" = 'regular' OR "core_api_keys"."integrations" = '{}'::text[]);

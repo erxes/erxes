@@ -28,7 +28,7 @@ export type Reply =
   | { text: string; delayMs?: number; reasoning?: string }
   | { tool: string; input: Record<string, unknown>; reasoning?: string }
   /** The provider refuses the request, as with no credit left (402). */
-  | { status: number; error: string };
+  | { status: number; error: string; details?: Record<string, string> };
 
 export type Script = (request: ChatRequest) => Reply;
 
@@ -49,6 +49,14 @@ export const firstWords: Titles = (prompt) =>
 
 const titleOf = (request: ChatRequest, titles: Titles) =>
   titles(textOf(request.messages.findLast((message) => message.role === 'user')?.content ?? null));
+
+export const userTextOf = (request: ChatRequest | undefined) => {
+  const content = request?.messages.findLast((row) => row.role === 'user')?.content;
+
+  return typeof content === 'string'
+    ? content
+    : (content ?? []).map((part) => part.text ?? '').join('\n');
+};
 
 export const lastToolResult = (request: ChatRequest) => {
   const last = request.messages.at(-1);
@@ -184,7 +192,7 @@ export const fakeModel = async (apiKey: string, port = 0) => {
       if ('status' in reply) {
         res
           .writeHead(reply.status, { 'content-type': 'application/json' })
-          .end(JSON.stringify({ error: { message: reply.error } }));
+          .end(JSON.stringify({ error: { message: reply.error, ...reply.details } }));
       } else if (request.stream) void streamReply(res, reply, requests.length);
       else jsonReply(res, reply);
     });

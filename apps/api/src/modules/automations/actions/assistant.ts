@@ -1,11 +1,13 @@
-import { assistantThreads, caller, newId, withOrg } from '@erxes/core-db';
+import { caller } from '@erxes/core-db';
 import { z } from 'zod';
-import { agentNamed, askAgent } from '~/modules/agents/host';
-import { ASSISTANT_AGENT, MEMBER_ENTRY } from '~/modules/assistant/names';
-import { modelKey } from '~/modules/assistant/connections.service';
+import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { type CoreAction, parseInput } from './context';
 
-const AskInput = z.object({ prompt: z.string().trim().min(1).max(4000) });
+const AskInput = z.object({
+  agentId: z.string().min(1),
+  prompt: z.string().trim().min(1).max(4000),
+});
 
 const unattended = (automation: string, prompt: string) =>
   `The automation "${automation}" sent this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up, and deliver what it asks for.\n\n${prompt}`;
@@ -13,11 +15,12 @@ const unattended = (automation: string, prompt: string) =>
 export const ASSISTANT_ACTIONS: CoreAction[] = [
   {
     type: 'core.assistant.ask',
-    label: 'Ask the assistant',
+    label: 'Ask an agent',
     description:
-      'The assistant does a task, such as a report, as the member who turned the automation on; the chat is kept in their assistant',
+      'An agent on the team does a task, such as a report, within its access and the role of the member who turned the automation on; the chat is kept in their assistant',
     subject: null,
     fields: [
+      { key: 'agentId', label: 'Agent', type: 'team_agent', required: true },
       {
         key: 'prompt',
         label: 'Task',
@@ -33,43 +36,22 @@ export const ASSISTANT_ACTIONS: CoreAction[] = [
     ],
     slow: true,
     call: async (ctx) => {
-      const { prompt } = parseInput(ctx, AskInput);
+      const { agentId, prompt } = parseInput(ctx, AskInput);
 
-      const { thread, key } = await withOrg(ctx.orgId, async (tx) => {
-        const usable = await modelKey(tx);
-
-        const [row] = await tx
-          .insert(assistantThreads)
-          .values({ id: newId(), userId: caller('user').userId, title: ctx.automation.name })
-          .returning({ id: assistantThreads.id });
-
-        if (!row) throw new Error('The new thread was not returned');
-
-        return { thread: row, key: usable };
+      const { answer, threadId } = await askTeamAgent(ctx.orgId, caller('user').userId, {
+        agentId,
+        title: ctx.automation.name,
+        content: unattended(ctx.automation.name, prompt),
+        entry: {
+          kind: MEMBER_ENTRY,
+          data: [
+            { type: 'data-automation', data: ctx.automation },
+            { type: 'text', text: prompt },
+          ],
+        },
       });
 
-      const reply = await askAgent(
-        agentNamed(ASSISTANT_AGENT),
-        { orgId: ctx.orgId, key: thread.id },
-        {
-          type: 'input',
-          content: unattended(ctx.automation.name, prompt),
-          entry: {
-            kind: MEMBER_ENTRY,
-            data: [
-              { type: 'data-automation', data: ctx.automation },
-              { type: 'text', text: prompt },
-            ],
-          },
-        },
-        { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
-      );
-
-      return {
-        answer: reply.answer,
-        link: `/assistant?thread=${thread.id}`,
-        threadId: thread.id,
-      };
+      return { answer, link: `/assistant?thread=${threadId}`, threadId };
     },
   },
 ];

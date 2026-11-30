@@ -1055,8 +1055,57 @@
     {
       "idx": 150,
       "version": "7",
-      "when": 1795857468259,
-      "tag": "0150_data_plugins_connected",
+      "when": 1795889027929,
+      "tag": "0150_erxes_ai_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1795944714679,
+      "tag": "0151_customer_passwords",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1795961220146,
+      "tag": "0152_org_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1795964898213,
+      "tag": "0153_note_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1795966973962,
+      "tag": "0154_assistant_works",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1795970478664,
+      "tag": "0155_agents_in_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1795970487372,
+      "tag": "0156_api_key_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796009915606,
+      "tag": "0157_data_plugins_connected",
       "breakpoints": true
     }
   ]

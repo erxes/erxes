@@ -228,6 +228,7 @@
       "keep-never": "Цуцлах хүртэл (өөрчлөхгүй)",
       "ips-hint": "Хоосон бол ямар ч хаягаас. Хаяг бүрийн дараа Enter дарна.",
       "plugins-title": "Плагин",
+      "apps-title": "Апп",
       "level-off": "Хаалттай",
       "level-write": "Унших, бичих",
       "level-choose": "Сонгох",
@@ -654,6 +655,9 @@
     "email-sign-in": "Имэйл",
     "phone-sign-in": "Утас",
     "phone-codes": "Утасны код",
+    "passwords": "Нууц үг",
+    "passwords-description": "Харилцагч бүртгүүлэхдээ нууц үг тохируулж, түүгээрээ нэвтэрнэ. Мартсан нууц үгээ кодоор сэргээнэ.",
+    "password-sign-in": "Нууц үгээр нэвтрэх",
     "social": "Google, Apple, Facebook",
     "social-description": "Порталын товч үйлчилгээний өөрийн SDK-аас токен авч, erxes шалгана. Анх нэвтрэхэд ижил имэйлтэй бүртгэлд нэгдэнэ, эсвэл шинээр үүснэ.",
     "save": "Хадгалах",
@@ -1490,6 +1494,7 @@
     "employeeId": "Ажилтны дугаар",
     "work-started-date": "Ажил эхэлсэн огноо",
     "invitation-status": "Урилгын төлөв",
+    "agent-access": "API түлхүүр",
     "status": "Төлөв",
     "role": "Үүрэг",
     "actions": "Үйлдэл",
@@ -1673,5 +1678,10 @@
     "main-currency-required": "Үндсэн валют сонгоно уу",
     "rate-currency-required": "Ханшийн валют сонгоно уу",
     "rate-positive": "Ханш 0-ээс их байх ёстой"
+  },
+  "agents": {
+    "team": "Баг",
+    "in-team": "Багт: даалгавар болон @дурдалтыг хүлээн авна",
+    "in-team-badge": "Багт"
   }
 }

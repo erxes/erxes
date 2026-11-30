@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { chat, resultsOf, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
 
@@ -132,10 +134,48 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth().at(-1)).toBe(`Bearer ${MEMBER_TOKEN}`);
   });
 
-  it('opens it on the organisation’s GitHub for an owner with no own connection', async () => {
+  it('keeps the organisation’s GitHub out of an owner’s personal assistant', async () => {
+    const opened = issueAuth().length;
+
     await ask(t.owner(), callThen(CREATE));
 
+    expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+    expect(issueAuth()).toHaveLength(opened);
+  });
+
+  it('opens it on the organisation’s GitHub when the agent’s key opens GitHub', async () => {
+    const agent = await teamAgent(t.owner(), 'Restocker', {
+      areas: { contacts: 'read' },
+      integrations: ['github'],
+    });
+
+    model.script(callThen(CREATE));
+
+    const { run } = await askThroughAutomation(
+      t.owner(),
+      agent.userId,
+      'Restock',
+      'Open a Restock issue',
+    );
+
+    expect(run.status).toBe('succeeded');
+    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
     expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
+  });
+
+  it('refuses an agent whose key doesn’t open GitHub, and calls nothing', async () => {
+    const agent = await teamAgent(t.owner(), 'No apps');
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain(
+      `"code":"FORBIDDEN","message":"The agent's access doesn't open GitHub"`,
+    );
+    expect(model.lastToolResult()).toContain('"lacking":"agent"');
+    expect(issueAuth()).toHaveLength(opened);
   });
 
   it('keeps an app the member has no connection to out of reach', async () => {
@@ -145,5 +185,105 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     );
 
     expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+  });
+
+  it('refuses the agent for a member who can’t manage GitHub, though its key opens it', async () => {
+    const agent = await teamAgent(t.owner(), 'Issue opener', {
+      areas: { contacts: 'read' },
+      integrations: ['github'],
+    });
+
+    const role = await t.owner().roles.create({
+      name: 'Automations, no apps',
+      permissions: ['automations.view', 'automations.manage', 'contacts.view'],
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: role.key });
+
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.member(), agent.userId, 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain(
+      `"code":"FORBIDDEN","message":"You don't have integrations.manage, so the agent can't do it for you"`,
+    );
+    expect(model.lastToolResult()).toContain('"lacking":"member"');
+    expect(issueAuth()).toHaveLength(opened);
+  });
+
+  it('finds no action, rather than a missing right, for an app the organisation hasn’t connected', async () => {
+    const agent = await teamAgent(t.owner(), 'Messenger', {
+      areas: { contacts: 'read' },
+      integrations: ['telegram'],
+    });
+
+    model.script(
+      callThen({ procedure: 'telegram.send_message', input: { chatId: '1', text: 'hi' } }),
+    );
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Ping', 'Send hi on Telegram');
+
+    expect(model.lastToolResult()).toContain(
+      `"code":"UNKNOWN_PROCEDURE","message":"No procedure is named telegram.send_message; use searchApi"`,
+    );
+  });
+
+  it('gives an agent only the apps its maker may manage, and drops one once they no longer may', async () => {
+    const maker = await t.owner().roles.create({
+      name: 'Agent maker',
+      permissions: ['assistant.manage', 'contacts.view', 'integrations.manage'],
+    });
+
+    const noApps = await t.owner().roles.create({
+      name: 'Agent maker, no apps',
+      permissions: ['assistant.manage', 'contacts.view'],
+    });
+
+    const make = (name: string, integrations: string[]) =>
+      t.member().agents.create({
+        name,
+        instructions: `You are ${name}.`,
+        access: { areas: { contacts: 'read' }, integrations },
+        inTeam: true,
+      });
+
+    await t.owner().users.update({ id: t.ids.member, role: noApps.key });
+
+    await expect(make('Too far', ['github'])).rejects.toMatchObject({
+      code: 'BEYOND_OWN_PERMISSIONS',
+      message: "You can't give GitHub: your role doesn't allow it",
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: maker.key });
+
+    await expect(make('Unknown app', ['nope'])).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'No app is named nope',
+    });
+
+    const agent = await make('Member made', ['github']);
+    const opened = issueAuth().length;
+
+    model.script(callThen(CREATE));
+
+    const { run } = await askThroughAutomation(
+      t.owner(),
+      agent.userId ?? '',
+      'Restock',
+      'Open a Restock issue',
+    );
+
+    expect(run.status).toBe('succeeded');
+    expect(issueAuth()).toHaveLength(opened + 1);
+
+    await t.owner().users.update({ id: t.ids.member, role: noApps.key });
+    model.script(callThen(CREATE));
+
+    await askThroughAutomation(t.owner(), agent.userId ?? '', 'Restock', 'Open a Restock issue');
+
+    expect(model.lastToolResult()).toContain("The agent's access doesn't open GitHub");
+    expect(issueAuth()).toHaveLength(opened + 1);
   });
 });

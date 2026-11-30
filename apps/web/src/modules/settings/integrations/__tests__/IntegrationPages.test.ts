@@ -66,7 +66,10 @@ describe('one integration’s page', () => {
   });
 
   it('opens an integration its plugin draws nothing for with core’s header alone', async () => {
-    const container = await renderSettings('/settings/integrations/chat.line', 'Connected');
+    const container = await renderSettings(
+      '/settings/integrations/chat.line',
+      'LINE messages in your inbox.',
+    );
 
     expect(container.querySelector('h1')?.textContent).toBe('LINE');
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(0);
