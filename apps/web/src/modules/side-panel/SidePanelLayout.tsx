@@ -242,17 +242,22 @@ const useOpenFullPage = (
   const handled = useAtomValue(handledOpenSessionState);
   const setHandled = useSetAtom(handledOpenSessionState);
   const { openPage } = useRecordPageNavigation();
+  const waiting = session.count !== handled;
   // The router moves the URL after the open counts, so wait until the panel shows what it opened.
-  const fresh = session.count !== handled && session.path === path;
+  const fresh = waiting && session.path === path;
+  // The panel went somewhere else first, as when a back or a later open won: the open is over.
+  const superseded = waiting && path !== session.path && path !== session.from;
 
   useLayoutEffect(() => {
+    if (superseded) setHandled(session.count);
+
     if (!fresh) return;
 
     if (openMode === 'page' && recordPage) openPage(recordPage, tab, { replace: true });
 
     // A plugin's record waits for its plugin to tell whether it has a page.
     if (openMode !== 'page' || recordPage || !loading) setHandled(session.count);
-  }, [fresh, openMode, recordPage, loading, openPage, tab, session.count, setHandled]);
+  }, [fresh, superseded, openMode, recordPage, loading, openPage, tab, session.count, setHandled]);
 
   return fresh && openMode === 'page' && (Boolean(recordPage) || loading);
 };

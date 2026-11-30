@@ -48,11 +48,20 @@ export const recordOpenModeState = stored({
 });
 
 /**
- * The last top-level open: how many there have been, and the panel path it opened. Records
- * opened from inside one (stacked) leave it as is. The count changes before the router moves
- * the URL, so `path` tells when the open has landed.
+ * The last top-level open: how many there have been, the panel path it opened and the one it
+ * left. Records opened from inside one (stacked) leave it as is. The count changes before the
+ * router moves the URL, so `path` tells when the open has landed and `from` when it has not yet.
  */
-export const sidePanelSessionState = atom({ count: 0, path: '' });
+export const sidePanelSessionState = atom<{ count: number; path: string; from: string | null }>({
+  count: 0,
+  path: '',
+  from: null,
+});
+
+/** The session after a top-level open from `from` (null: no panel) to `path`. */
+const nextSession =
+  (path: string, from: string | null) =>
+  ({ count }: { count: number }) => ({ count: count + 1, path, from });
 
 /** What a draft starts with, from its opener (a contact's lead stage, a plugin's stage). */
 type DraftDefaults = Record<string, unknown>;
@@ -140,7 +149,7 @@ export const useSidePanel = () => {
   // table cells that only open records skip rendering when the panel changes.
   const openPath = (nextPath: string, options?: IOpenRecordOptions) =>
     openPathIn(latest.current, nextPath, options, () =>
-      setSession((session) => ({ count: session.count + 1, path: nextPath })),
+      setSession(nextSession(nextPath, latest.current.path)),
     );
 
   /** Opens a record; a repeated top-level draft starts a fresh session. */
@@ -155,7 +164,7 @@ export const useSidePanel = () => {
     }
 
     if (!options?.stack && !options?.replace) {
-      setSession((session) => ({ count: session.count + 1, path: nextPath }));
+      setSession(nextSession(nextPath, now.path));
       now.navigate(nextPath, [], false, '');
     }
   };
