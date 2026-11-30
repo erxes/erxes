@@ -297,7 +297,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TPluginIntegration { key, icon, tabs }` The icon and tabs of a plugin integration in Settings › Integrations.
 - `type TPluginSettingsPage { path, label, icon }` A plugin's settings page; core's settings link the first one.
 - `type TRecordContacts { customerIds, companyIds }` The customers and companies a record is about.
-- `type TRecordDataFields { type, typeOf, values, save, limits, … }` A plugin record type's Data Extensions fields, edited in core.
+- `type TRecordDataFields { type, values, save, limits, appliesTo }` A plugin record type's Data Extensions fields, edited in core.
 - `type TRecordDraftProps { defaults, onCreated, onCancel }` Props of a plugin record type's `New` slot, the draft form.
 - `type TRecordSection { contentType, title, icon, component }` A plugin's section on a customer's or company's detail in core's panel.
 - `type TRecordSectionProps { contentType, contentId }` What a record section is given: the customer or company it shows on.

@@ -60,12 +60,7 @@ export const CONFIGS: Record<string, unknown> = {
         detailPath: (id: string) => `/tms/bookings/${id}`,
         Title: Page,
         Detail: Page,
-        // A booking keeps its values on its kind's fields: the link leads to the first kind's.
-        dataFields: {
-          ...dataFields('tms.booking'),
-          type: ['tms.booking', 'tms.tour'],
-          typeOf: () => ({ queryKey: ['booking-kind'], queryFn: async () => 'tms.booking' }),
-        },
+        dataFields: dataFields('tms.booking'),
       },
     ],
   },
