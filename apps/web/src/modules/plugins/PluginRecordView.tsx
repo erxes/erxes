@@ -107,7 +107,7 @@ const useRecordTabs = (
             value: FIELDS_TAB,
             label: t('fields', 'Fields'),
             icon: IconHierarchy2,
-            content: <PluginRecordFields fields={dataFields} contentId={record.contentId} />,
+            content: <PluginRecordFields type={dataFields} contentId={record.contentId} />,
           },
         ]
       : dataTabs),

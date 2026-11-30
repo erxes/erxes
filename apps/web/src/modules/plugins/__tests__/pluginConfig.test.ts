@@ -122,28 +122,6 @@ it.each([
 });
 
 describe('a plugin’s record types', () => {
-  // Each room keeps its values on its kind's fields.
-  const kinds = { type: ['pms.suite', 'pms.dorm'], typeOf: () => ({ queryKey: ['room-kind'] }) };
-
-  it('keeps fields on a list of the plugin’s types with what picks one per record', async () => {
-    const rooms = { ...room, dataFields: { ...room.dataFields, ...kinds } };
-
-    expect(await parseRecords([rooms])).toEqual([rooms]);
-  });
-
-  it.each([
-    ['a list of types without typeOf', { ...kinds, typeOf: undefined }],
-    ['typeOf with one type', { typeOf: kinds.typeOf }],
-    ['an empty list of types', { ...kinds, type: [] }],
-    ['a type named twice', { ...kinds, type: ['pms.suite', 'pms.suite'] }],
-    ['another plugin’s type in the list', { ...kinds, type: ['pms.suite', 'hr.dorm'] }],
-    ['a typeOf that is no function', { ...kinds, typeOf: 'room-kind' }],
-  ])('leaves out fields with %s', async (_case, fields) => {
-    expect(
-      await parseRecords([{ ...room, dataFields: { ...room.dataFields, ...fields } }]),
-    ).toEqual([]);
-  });
-
   it.each([
     ['a type with a second colon', { contentType: 'pms:room:extra' }],
     ['another plugin’s type', { contentType: 'hr:room' }],

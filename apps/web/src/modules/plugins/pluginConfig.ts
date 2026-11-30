@@ -138,49 +138,6 @@ const samplePath = (detailPath: (id: string) => unknown) => {
   }
 };
 
-/** Data Extensions fields on the plugin's own record types (`<name>.<thing>`), one or a list. */
-const dataFieldsSchema = (name: string) => {
-  const ownType = PluginRecordType.refine(
-    (type) => type.startsWith(`${name.toLowerCase()}.`),
-    `does not start with "${name}."`,
-  );
-
-  return z
-    .object({
-      type: z.union([
-        ownType,
-        z
-          .array(ownType)
-          .min(1)
-          .refine((types) => new Set(types).size === types.length, 'names a type twice'),
-      ]),
-      typeOf: z.custom<NonNullable<TRecordDataFields['typeOf']>>(isFunction).optional(),
-      values: z.custom<TRecordDataFields['values']>(isFunction),
-      save: z.custom<TRecordDataFields['save']>(isFunction),
-      limits: z
-        .array(
-          z.object({
-            key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/),
-            label: z.string().min(1),
-            options: z.custom<TFieldGroupLimit['options']>(
-              (value) => typeof value === 'object' && value !== null,
-            ),
-          }),
-        )
-        .max(5)
-        .optional(),
-      appliesTo: z.custom<NonNullable<TRecordDataFields['appliesTo']>>(isFunction).optional(),
-    })
-    .refine((value) => !value.limits?.length || value.appliesTo, {
-      path: ['appliesTo'],
-      error: 'needed with limits',
-    })
-    .refine((value) => Array.isArray(value.type) === Boolean(value.typeOf), {
-      path: ['typeOf'],
-      error: 'needed with a list of types, and only then',
-    });
-};
-
 /** A record type is the plugin's own (`<name>:<thing>`) and its page is under one of its apps'. */
 const recordTypeSchema = (name: string, bases: string[]) =>
   z.object({
@@ -211,7 +168,33 @@ const recordTypeSchema = (name: string, bases: string[]) =>
       )
       .optional(),
     activity: z.string().min(1).optional(),
-    dataFields: dataFieldsSchema(name).optional(),
+    dataFields: z
+      .object({
+        type: PluginRecordType.refine(
+          (type) => type.startsWith(`${name.toLowerCase()}.`),
+          `does not start with "${name}."`,
+        ),
+        values: z.custom<TRecordDataFields['values']>(isFunction),
+        save: z.custom<TRecordDataFields['save']>(isFunction),
+        limits: z
+          .array(
+            z.object({
+              key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/),
+              label: z.string().min(1),
+              options: z.custom<TFieldGroupLimit['options']>(
+                (value) => typeof value === 'object' && value !== null,
+              ),
+            }),
+          )
+          .max(5)
+          .optional(),
+        appliesTo: z.custom<NonNullable<TRecordDataFields['appliesTo']>>(isFunction).optional(),
+      })
+      .refine((value) => !value.limits?.length || value.appliesTo, {
+        path: ['appliesTo'],
+        error: 'needed with limits',
+      })
+      .optional(),
   }) satisfies z.ZodType<TPanelRecordType>;
 
 /** The entries of a list that parse; a broken one is logged and left out. */
