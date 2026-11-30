@@ -9,7 +9,7 @@ import { assertMembers } from '~/lib/guards';
 import { keysetPage } from '~/lib/keyset';
 import { visibleEntries } from '~/modules/dataExtensions/valueHistory';
 import { installedPlugins } from '~/modules/plugins/installedPlugin';
-import { entryById, selectEntries, viewerSees } from './activities.service';
+import { entryById, selectEntries } from './activities.service';
 import { assertTimelineAccess } from './timelineAccess';
 
 /** What any list of timeline entries filters on. */
@@ -79,7 +79,7 @@ const timelineFilters = (client: Db, query: TimelineFilters) => {
     text
       ? or(
           ilike(activities.summary, text),
-          notesWhere(client, and(ilike(notes.body, text), viewerSees())),
+          notesWhere(client, ilike(notes.body, text)),
           sql`${activities.data} ->> 'outcome' ilike ${text}`,
         )
       : undefined,

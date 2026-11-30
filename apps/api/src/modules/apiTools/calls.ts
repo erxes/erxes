@@ -2,8 +2,6 @@ import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
 import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
-import { lackingMessage } from '~/http/errors';
-import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { decidePluginKey } from '~/http/keyRules';
 import { coreRouter } from '~/router';
 import { type ApiProcedure, apiCatalog, needsPerson } from './catalog';
@@ -15,9 +13,7 @@ import {
 import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
-import { bounded, Denial, describeError, type IssuedReference, refusal } from './results';
-
-export type { Denial } from './results';
+import { bounded, describeError, type IssuedReference, refusal } from './results';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
@@ -35,7 +31,6 @@ export interface ToolScope {
   apps?: true;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
-  refused?: (denial: Denial) => void;
   /**
    * An agent serving a portal's visitors: the guest routes of the plugins on the portal run with
    * the headers `credentials` gives (a portal token). When the conversation is with a customer
@@ -158,7 +153,7 @@ const withheld = (scope: ToolScope, entry: Entry) =>
  * checks the rest.
  */
 const mayCall = (member: Member, entry: Entry) => {
-  if (isAppEntry(entry)) return !member.key || member.key.integrations.includes(entry.integration);
+  if (isAppEntry(entry)) return !member.key;
 
   if (!isPluginEntry(entry)) {
     return member.key
@@ -178,47 +173,6 @@ const mayCall = (member: Member, entry: Entry) => {
   );
 };
 
-const forbidden = (member: Member, entry: PluginProcedure) => {
-  const [permission = entry.plugin] = entry.permissions;
-
-  if (!member.onBehalfOf) {
-    return refusal('FORBIDDEN', `Your access does not include this ${entry.plugin} route`);
-  }
-
-  const agentAllows = member.onBehalfOf.agentAllows;
-  const agentCan = entry.permissions.some((action) => agentAllows.includes(action));
-
-  const lacking = agentCan ? 'member' : 'agent';
-
-  return refusal('FORBIDDEN', lackingMessage(permission, lacking), { permission, lacking });
-};
-
-const appOf = (name: string) =>
-  INTEGRATIONS.find(
-    (integration) =>
-      integration.keys &&
-      integration.actions?.some((action) => `${integration.key}.${action.key}` === name),
-  );
-
-const appForbidden = (member: Member, name: string) => {
-  const app = appOf(name);
-
-  if (!app || !member.onBehalfOf) return undefined;
-
-  const opened = member.key?.integrations.includes(app.key) ?? false;
-
-  if (opened && member.onBehalfOf.memberAllows.includes(app.permission)) return undefined;
-
-  const { permission } = app;
-
-  return opened
-    ? refusal('FORBIDDEN', lackingMessage(permission, 'member'), { permission, lacking: 'member' })
-    : refusal('FORBIDDEN', `The agent's access doesn't open ${app.name}`, {
-        permission,
-        lacking: 'agent',
-      });
-};
-
 export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
   const tokens = tokensOf(query);
   const member = await scope.caller();
@@ -226,10 +180,9 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
   if (!member) return { procedures: [] };
 
   const found = (await entriesOf(scope))
-    .filter((entry) => !withheld(scope, entry))
+    .filter((entry) => !withheld(scope, entry) && mayCall(member, entry))
     .map((procedure) => ({
       procedure,
-      allowed: mayCall(member, procedure),
       score: scoreOf(procedure, tokens),
       named: coversName(procedure, tokens),
     }))
@@ -238,13 +191,11 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
       (a, b) =>
         Number(b.named) - Number(a.named) ||
         b.score - a.score ||
-        Number(b.allowed) - Number(a.allowed) ||
         a.procedure.name.localeCompare(b.procedure.name),
     )
     .slice(0, limit)
-    .map(({ procedure, allowed }) => ({
+    .map(({ procedure }) => ({
       procedure: procedure.name,
-      ...(!allowed && { allowed: false }),
       method: procedure.method,
       path: procedure.path,
       summary: procedure.summary,
@@ -274,14 +225,6 @@ const runCore = async (scope: ToolScope, name: string, input: Record<string, unk
 /** What `callProcedure` lets through: anything, or only procedures that change nothing. */
 export type CallKind = 'any' | 'read';
 
-const heard = <R extends object>(scope: ToolScope, result: R) => {
-  const denial = Denial.safeParse(result).data;
-
-  if (denial) scope.refused?.(denial);
-
-  return result;
-};
-
 export const callProcedure = async (
   scope: ToolScope,
   name: string,
@@ -290,14 +233,7 @@ export const callProcedure = async (
 ) => {
   const entry = await findEntry(scope, name);
 
-  if (!entry) {
-    const member = await scope.caller();
-
-    return (
-      (member && appForbidden(member, name)) ??
-      refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}; use searchApi`)
-    );
-  }
+  if (!entry) return refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}; use searchApi`);
 
   if (withheld(scope, entry)) {
     return refusal(
@@ -317,8 +253,9 @@ export const callProcedure = async (
   if (!member) return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
 
   // Core checks its own procedures when they run; a plugin's routes are checked here.
-  if (isPluginEntry(entry) && !mayCall(member, entry))
-    return heard(scope, forbidden(member, entry));
+  if (isPluginEntry(entry) && !mayCall(member, entry)) {
+    return refusal('FORBIDDEN', `Your access does not include this ${entry.plugin} route`);
+  }
 
   const { portal } = scope;
 
@@ -336,7 +273,5 @@ export const callProcedure = async (
 
   const result = await enterScope(member, scope.orgId, run);
 
-  if (!result.ok) return heard(scope, result);
-
-  return { ...result, changed: entry.changes };
+  return result.ok ? { ...result, changed: entry.changes } : result;
 };

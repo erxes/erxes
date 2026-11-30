@@ -1,10 +1,4 @@
-import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { ORPCError, ValidationError } from '@orpc/server';
-import { z } from 'zod';
-
-export const Denial = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
-
-export type Denial = z.infer<typeof Denial>;
 
 const MAX_RESULT_CHARS = 40_000;
 
@@ -39,7 +33,6 @@ export const describeError = (error: unknown) => {
   return refusal(typeof code === 'string' ? code : 'ERROR', error.message, {
     status: error.status,
     ...(issues ? { issues } : {}),
-    ...Denial.safeParse(error.data).data,
   });
 };
 

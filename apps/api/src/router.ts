@@ -1,7 +1,6 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
 import { agentsRouter } from '~/modules/agents/agents.router';
 import { assistantRouter } from '~/modules/assistant/assistant.router';
-import { assistantWorksRouter } from '~/modules/assistant/works/works.router';
 import { apiKeysRouter } from '~/modules/apiKeys/apiKeys.router';
 import { auditRouter } from '~/modules/audit/audit.router';
 import { emailsRouter } from '~/modules/email/emails.router';
@@ -75,7 +74,6 @@ export const coreRouter = unscoped.router({
   activities: activitiesRouter,
   agents: agentsRouter,
   assistant: assistantRouter,
-  assistantWorks: assistantWorksRouter,
   audit: auditRouter,
   emails: emailsRouter,
   emailTemplates: emailTemplatesRouter,

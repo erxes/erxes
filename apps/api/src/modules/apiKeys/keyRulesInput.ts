@@ -15,7 +15,6 @@ import { inArray } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
 import { AREA_PERMISSIONS, areaCalls, callPermission, kindOf } from '~/http/keyRules';
-import { INTEGRATIONS } from '../integrations/registry';
 import { installedPlugin } from '../plugins/installedPlugin';
 
 type Member = Extract<Caller, { type: 'user' }>;
@@ -25,14 +24,13 @@ export type KeyRulesInput = Omit<ApiKeyRules, 'name' | 'lifetimeDays'>;
 const invalid = (field: string, message: string) =>
   fail('INVALID_INPUT', message, { issues: [{ path: [field], message }] });
 
-type Opens = Pick<ApiKeyRules, 'areas' | 'pluginAccess' | 'integrations'>;
+export const opensSomething = ({
+  areas,
+  pluginAccess,
+}: Pick<ApiKeyRules, 'areas' | 'pluginAccess'>) =>
+  API_KEY_AREAS.some((area) => areas[area]) || Object.keys(pluginAccess).length > 0;
 
-export const opensSomething = ({ areas, pluginAccess, integrations }: Opens) =>
-  API_KEY_AREAS.some((area) => areas[area]) ||
-  Object.keys(pluginAccess).length > 0 ||
-  integrations.length > 0;
-
-export const mustOpenSomething = (rules: Opens) => {
+export const mustOpenSomething = (rules: Pick<ApiKeyRules, 'areas' | 'pluginAccess'>) => {
   if (!opensSomething(rules)) throw invalid('areas', 'Choose at least one area');
 };
 
@@ -147,20 +145,6 @@ const pluginActionsOf = async (client: Db, me: Member, input: KeyRulesInput) => 
   return { own, actions };
 };
 
-const checkIntegrations = (me: Member, input: KeyRulesInput) => {
-  if (input.integrations.length && input.kind !== 'regular') {
-    throw invalid('integrations', 'Only regular keys use apps');
-  }
-
-  for (const key of input.integrations) {
-    const integration = INTEGRATIONS.find((candidate) => candidate.key === key);
-
-    if (!integration?.keys) throw invalid('integrations', `No app is named ${key}`);
-
-    if (!can(me, integration.permission)) throw beyond(integration.name, [integration.permission]);
-  }
-};
-
 /**
  * Refuses rules the maker can't give: a management key from anyone but an owner or admin,
  * an area of the other kind, an area or plugin the maker's role lacks, limits on a management
@@ -177,8 +161,6 @@ const checkKeyRules = async (client: Db, me: Member, input: KeyRulesInput) => {
   if (plugins.length && input.kind !== 'regular') {
     throw invalid('pluginAccess', 'Only regular keys call plugins');
   }
-
-  checkIntegrations(me, input);
 
   for (const area of opened) {
     const { label } = API_KEY_AREA_INFO[area];
@@ -220,13 +202,6 @@ const checkKeyRules = async (client: Db, me: Member, input: KeyRulesInput) => {
     );
   }
 
-  if (limited && input.integrations.length) {
-    throw invalid(
-      'integrations',
-      "Apps don't follow contact limits: a limited key opens contacts and products only",
-    );
-  }
-
   if (limited && plugins.length) {
     throw invalid(
       'pluginAccess',
@@ -255,7 +230,6 @@ export const keyRuleColumns = async (client: Db, me: Member, given: KeyRulesInpu
     areas: input.areas,
     pluginAccess: input.pluginAccess,
     actions: { ...input.areaActions, ...plugins.actions },
-    integrations: [...new Set(input.integrations)],
     ownRecords: input.ownRecords,
     unitIds: [...new Set(input.unitIds)],
     tagIds: [...new Set(input.tagIds)],

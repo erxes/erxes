@@ -27,7 +27,6 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   activities: 'contacts',
   agents: null,
   assistant: null,
-  assistantWorks: null,
   apiKeys: 'keys',
   automations: 'automations',
   // The organisation's bank accounts and money: members only.

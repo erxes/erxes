@@ -14,7 +14,7 @@ export const apiTools = (scope: ToolScope) => [
   agentTool({
     name: 'searchApi',
     description:
-      'Find the erxes API procedures for a task, including those of installed plugins. Search with plain words (e.g. "customers by email", "create tag"). Returns each procedure with its method, summary, description (its rules and errors) and input JSON schema. One marked allowed: false exists, but your access does not reach it: its records are hidden from you, so say so instead of working around it.',
+      'Find the erxes API procedures you can call for a task, including those of installed plugins. Search with plain words (e.g. "customers by email", "create tag"). Returns each procedure with its method, summary, description (its rules and errors) and input JSON schema.',
     input: z.object({
       query: z.string().trim().min(1).max(200),
       limit: z.int().min(1).max(SEARCH_MAX).optional(),
