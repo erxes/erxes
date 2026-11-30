@@ -1,21 +1,9 @@
 import { holdsMany } from '@erxes/core-contract/dataExtensionValues';
-import {
-  contactSearchQueries,
-  memberQueries,
-  orpc,
-  productSearchQueries,
-} from '@erxes/core-contract/client';
-import { skipToken, useQuery } from '@tanstack/react-query';
-import {
-  LookupPicker,
-  MultipleSelector,
-  Select,
-  useContactOptions,
-  useMemberOptions,
-  useProductOptions,
-} from 'erxes-ui';
+import { memberQueries } from '@erxes/core-contract/client';
+import { LookupPicker, MultipleSelector, Select, useMemberOptions } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { stringsOf, textOfValue, type ValueInputProps } from './inputProps';
+import { idsOf, useRelationOptions } from './relationOptions';
 
 const NONE = '__none';
 
@@ -66,10 +54,6 @@ export const MultiSelectValueInput = ({
   );
 };
 
-/** Ids a value holds: one, or a list of them. */
-const idsOf = (value: ValueInputProps['value']) =>
-  typeof value === 'string' ? [value] : stringsOf(value);
-
 /** One id, or several when `many`; an empty pick clears it. */
 const pickedValue = (ids: string[], many: boolean) => (many ? ids : (ids[0] ?? null));
 
@@ -89,57 +73,6 @@ export const MemberValueInput = ({ field, value, onChange, disabled }: ValueInpu
       onValueChange={(next) => onChange(pickedValue(next, many))}
     />
   );
-};
-
-/** A custom object's records as options: the first 100, and the picked ones. */
-const useCustomRecordOptions = (objectKey: string | null, picked: string[]) => {
-  const first = useQuery(
-    orpc.dataRecords.list.queryOptions({
-      input: objectKey ? { objectKey, limit: 100 } : skipToken,
-      staleTime: 30_000,
-    }),
-  );
-
-  const byIds = useQuery(
-    orpc.dataRecords.list.queryOptions({
-      input:
-        objectKey && picked.length ? { objectKey, ids: picked.join(','), limit: 100 } : skipToken,
-      staleTime: 30_000,
-    }),
-  );
-
-  const rows = [...(byIds.data?.data ?? []), ...(first.data?.data ?? [])];
-
-  const options = new Map(
-    rows.map((row) => [row.id, { value: row.id, label: row.label ?? row.id }]),
-  );
-
-  return {
-    options: [...options.values()],
-    loading: first.isPending && objectKey !== null,
-    error: first.error ?? byIds.error,
-  };
-};
-
-/** The options a relation picks from, by the record type it links to. */
-const useRelationOptions = (target: string, picked: string[]) => {
-  const [owner, type = ''] = target.split('.');
-
-  const contactType =
-    target === 'core.customer' ? 'customer' : target === 'core.company' ? 'company' : null;
-
-  const contacts = useContactOptions(contactSearchQueries, contactType, picked);
-  const products = useProductOptions(productSearchQueries, target === 'core.product', picked);
-  const members = useMemberOptions(memberQueries, target === 'core.member', picked);
-  const custom = useCustomRecordOptions(owner === 'custom' ? type : null, picked);
-
-  if (contactType) return contacts;
-
-  if (target === 'core.product') return products;
-
-  if (target === 'core.member') return members;
-
-  return owner === 'custom' ? custom : null;
 };
 
 /** Links to records of the relation's target type: one, or several on its "many" side. */
