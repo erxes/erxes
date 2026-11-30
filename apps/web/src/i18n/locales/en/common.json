@@ -735,10 +735,7 @@
           "password_set": "An admin changed your password"
         },
         "note": {
-          "mentioned": "You were mentioned in a note",
-          "mentioned_on": "You were mentioned in a note on {{record}}",
-          "mentioned_answered": "{{agent}} answered you on {{record}}",
-          "mentioned_assistant": "{{agent}} answered you"
+          "mentioned": "You were mentioned in a note"
         },
         "email": {
           "halted": "Email sending is halted",
@@ -746,13 +743,6 @@
           "limit_reached": "Today’s email limit is reached",
           "events_refused": "Bounces are not being counted",
           "resumed": "Email sending was resumed"
-        },
-        "assistant": {
-          "work": "{{agent}} has an update",
-          "work_needs_you": "{{agent}} needs you on {{record}}",
-          "work_done": "{{agent}} finished {{record}}",
-          "work_partial": "{{agent}} finished part of {{record}}",
-          "work_blocked": "{{agent}} is blocked on {{record}}"
         }
       }
     },
@@ -913,23 +903,5 @@
     "reload-hint": "Try again keeps what you typed elsewhere. Reload starts over and clears unsaved changes.",
     "updated-title": "erxes was updated",
     "updated-hint": "Reload to load the new version."
-  },
-  "assistant-work": {
-    "title": "Agent",
-    "working": "Working",
-    "needs-you": "Needs you",
-    "cant-approve": "You can’t approve",
-    "blocked": "Couldn’t finish",
-    "done": "Done",
-    "partial": "Partly done",
-    "stopped": "Stopped",
-    "answer-hidden": "Hidden: it used access your role doesn’t have",
-    "open-access": "Open its access",
-    "open-chat": "Chat",
-    "stop": "Stop",
-    "steps_one": "{{count}} step",
-    "steps_other": "{{count}} steps",
-    "show-more": "Show more",
-    "show-less": "Show less"
   }
 }

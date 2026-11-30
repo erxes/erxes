@@ -228,7 +228,6 @@
       "keep-never": "Only when revoked (no change)",
       "ips-hint": "Leave empty for any address. Press Enter after each one.",
       "plugins-title": "Plugins",
-      "apps-title": "Apps",
       "level-off": "Off",
       "level-write": "Read & write",
       "level-choose": "Choose",
@@ -1445,7 +1444,6 @@
     "employeeId": "Employee ID",
     "work-started-date": "Work started date",
     "invitation-status": "Invitation status",
-    "agent-access": "API key",
     "status": "Status",
     "role": "Role",
     "actions": "Actions",
@@ -1638,10 +1636,5 @@
     "main-currency-required": "Main currency is required",
     "rate-currency-required": "Rate currency is required",
     "rate-positive": "Rate must be greater than 0"
-  },
-  "agents": {
-    "team": "Team",
-    "in-team": "In Team: takes assignments and @mentions",
-    "in-team-badge": "In Team"
   }
 }

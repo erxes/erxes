@@ -96,8 +96,6 @@ const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
   <RecordTableInlineCell>
     {user.status === 'disabled' ? (
       <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
-    ) : user.kind === 'agent' ? (
-      <Badge variant="info">{t('agent', 'Agent')}</Badge>
     ) : !user.canSignIn ? (
       <Badge variant="muted">{t('no-sign-in', 'No sign-in')}</Badge>
     ) : (

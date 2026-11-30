@@ -1,5 +1,5 @@
 import type { ActionField, ActionInfo } from '@erxes/core-contract';
-import { memberQueries, messageOf, orpc } from '@erxes/core-contract/client';
+import { memberQueries, messageOf } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import {
   ConnectionPicker,
@@ -192,41 +192,6 @@ export const OptionSelect = ({ field, value, onChange, disabled }: ActionInputPr
         {(field.options ?? []).map((option) => (
           <Select.Item key={option.value} value={option.value}>
             {option.label}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select>
-  );
-};
-
-export const TeamAgentSelect = ({ value, onChange, disabled }: ActionInputProps) => {
-  const { t } = useTranslation('automations');
-
-  const agents = useQuery(
-    orpc.users.list.queryOptions({ input: { kind: 'agent', status: 'active', limit: 100 } }),
-  );
-
-  const list = agents.data?.data ?? [];
-
-  if (agents.isSuccess && !list.length)
-    return (
-      <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-        {t('no-team-agents', 'No agent is in the team yet.')}{' '}
-        <Link to={paths.settings.agents} className="text-primary-text hover:underline">
-          {t('add-team-agent', 'Add one in Agents')}
-        </Link>
-      </p>
-    );
-
-  return (
-    <Select value={textOf(value)} disabled={disabled} onValueChange={onChange}>
-      <Select.Trigger>
-        <Select.Value placeholder={t('choose-agent', 'Choose an agent')} />
-      </Select.Trigger>
-      <Select.Content>
-        {list.map((agent) => (
-          <Select.Item key={agent.id} value={agent.id}>
-            {agent.fullName ?? agent.id}
           </Select.Item>
         ))}
       </Select.Content>

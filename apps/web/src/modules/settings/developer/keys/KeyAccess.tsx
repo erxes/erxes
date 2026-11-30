@@ -9,7 +9,6 @@ import { ChoiceboxGroup, Form } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import { AreaRow, PluginRows } from './AccessRows';
-import { AppRows } from './AppRows';
 import {
   areasOf,
   isLimited,
@@ -136,7 +135,6 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
           <AreaRow key={area} area={area} draft={draft} onChange={setRows} />
         ))}
         <PluginRows draft={draft} onChange={setRows} />
-        <AppRows draft={draft} onChange={onChange} />
       </div>
     </Form.Section>
   );

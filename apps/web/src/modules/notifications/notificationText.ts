@@ -22,10 +22,7 @@ export const useNotificationText = () => {
         i18n.exists(`notifications.bodies.${notification.kind}`, { ns: 'common' });
 
       return {
-        title: t(`kinds.${notification.kind}`, {
-          ...notification.data,
-          defaultValue: notification.title,
-        }),
+        title: t(`kinds.${notification.kind}`, notification.title),
         body: translated
           ? t(`bodies.${notification.kind}`, {
               ...notification.data,

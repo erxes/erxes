@@ -42,7 +42,7 @@ const ReplyTd = ({ children, ...props }: React.JSX.IntrinsicElements['td'] & Ext
   );
 };
 
-export const ReplyTable = ({ children }: React.JSX.IntrinsicElements['table'] & ExtraProps) => (
+const ReplyTable = ({ children }: React.JSX.IntrinsicElements['table'] & ExtraProps) => (
   <div className="overflow-x-auto rounded-md border">
     <table className="w-full divide-y divide-border">{children}</table>
   </div>
