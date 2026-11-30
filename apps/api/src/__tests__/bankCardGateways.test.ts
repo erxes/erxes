@@ -104,6 +104,12 @@ describe('Golomt driver', () => {
       paymentId: 'inv1',
     });
     expect(await check({ status: 'PENDING', amount: '1500' })).toEqual(UNPAID);
+    // a numeric success code reads as '000'
+    expect(await check({ status: 'SENT', errorCode: 0, amount: '1500' })).toEqual({
+      paid: true,
+      paidAmount: 150_000,
+      paymentId: 'inv1',
+    });
     // a declined card is SENT too, with a non-000 errorCode
     expect(
       await check({
