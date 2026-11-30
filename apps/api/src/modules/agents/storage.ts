@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import { getPool, newId, schema } from '@erxes/core-db';
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
@@ -39,9 +39,10 @@ type Isolation = 'read committed' | 'repeatable read';
  * One storage's transactions on core's pool. Every transaction sets `app.org_id` and
  * `pi.storage_key` locally, so row level security keeps it to that storage, as `withOrg` does for a
  * request. The storage has a lease in its metadata row: opening takes it, a timer renews it while
- * the storage is open, and every write transaction first extends it while this storage holds it,
- * holding the row until commit, and fails when it ran out or another server holds it, so a server
- * that lost it can't write. Operations run one at a time in admission order.
+ * the storage is open, and every write transaction first extends it where this storage still owns
+ * it, holding the row until commit. Another server takes the lease only once it ran out, and then
+ * this one's next write fails, so two servers never both write one storage. Operations run one at
+ * a time in admission order.
  */
 class AgentDatabase implements StorageDatabase {
   private tail: Promise<unknown> = Promise.resolve();
@@ -75,13 +76,7 @@ class AgentDatabase implements StorageDatabase {
     const held = await tx
       .update(metadata)
       .set({ leaseUntil: LEASE_UNTIL })
-      .where(
-        and(
-          eq(metadata.singleton, 1),
-          eq(metadata.leaseOwner, this.owner),
-          gt(metadata.leaseUntil, sql`now()`),
-        ),
-      )
+      .where(and(eq(metadata.singleton, 1), eq(metadata.leaseOwner, this.owner)))
       .returning({ singleton: metadata.singleton });
 
     if (held.length === 0) {
