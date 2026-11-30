@@ -231,13 +231,19 @@ const handledOpenSessionState = atom(0);
  * panel from their page, drafts and types without a page stay in the panel. True while it is
  * about to go, so the panel doesn't flash first.
  */
-const useOpenFullPage = (recordPage: string | null, loading: boolean, tab: string) => {
+const useOpenFullPage = (
+  path: string | null,
+  recordPage: string | null,
+  loading: boolean,
+  tab: string,
+) => {
   const openMode = useAtomValue(recordOpenModeState);
   const session = useAtomValue(sidePanelSessionState);
   const handled = useAtomValue(handledOpenSessionState);
   const setHandled = useSetAtom(handledOpenSessionState);
   const { openPage } = useRecordPageNavigation();
-  const fresh = session !== handled;
+  // The router moves the URL after the open counts, so wait until the panel shows what it opened.
+  const fresh = session.count !== handled && session.path === path;
 
   useLayoutEffect(() => {
     if (!fresh) return;
@@ -245,14 +251,14 @@ const useOpenFullPage = (recordPage: string | null, loading: boolean, tab: strin
     if (openMode === 'page' && recordPage) openPage(recordPage, tab, { replace: true });
 
     // A plugin's record waits for its plugin to tell whether it has a page.
-    if (openMode !== 'page' || recordPage || !loading) setHandled(session);
-  }, [fresh, openMode, recordPage, loading, openPage, tab, session, setHandled]);
+    if (openMode !== 'page' || recordPage || !loading) setHandled(session.count);
+  }, [fresh, openMode, recordPage, loading, openPage, tab, session.count, setHandled]);
 
   return fresh && openMode === 'page' && (Boolean(recordPage) || loading);
 };
 
 const SidePanelColumn = () => {
-  const { open, record, tab } = useSidePanel();
+  const { open, path, record, tab } = useSidePanel();
   const [width, setWidth] = useAtom(sidePanelWidthState);
   const [expanded] = useQueryState('panelExpanded', parseAsBoolean);
   const { pathname } = useLocation();
@@ -261,7 +267,7 @@ const SidePanelColumn = () => {
 
   // Saved records expand into their own pages.
   const recordPage = record ? recordPagePath(type, record, pathname) : null;
-  const openingPage = useOpenFullPage(recordPage, loading, tab);
+  const openingPage = useOpenFullPage(path, recordPage, loading, tab);
 
   return (
     <>

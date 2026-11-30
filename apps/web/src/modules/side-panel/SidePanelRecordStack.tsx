@@ -52,7 +52,7 @@ export const SidePanelRecordStack = ({
 }) => {
   const storedHistory = useAtomValue(sidePanelHistoryState);
   const history = providedHistory ?? storedHistory;
-  const session = useAtomValue(sidePanelSessionState);
+  const session = useAtomValue(sidePanelSessionState).count;
   const [stack, setStack] = useState(() => ({ path, session, paths: [...history, path] }));
 
   // History and the router can notify separately. Do not prune mounted views

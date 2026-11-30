@@ -47,8 +47,12 @@ export const recordOpenModeState = stored({
   initial: 'panel',
 });
 
-// Counts top-level opens; records opened from inside one (stacked) leave it as is.
-export const sidePanelSessionState = atom(0);
+/**
+ * The last top-level open: how many there have been, and the panel path it opened. Records
+ * opened from inside one (stacked) leave it as is. The count changes before the router moves
+ * the URL, so `path` tells when the open has landed.
+ */
+export const sidePanelSessionState = atom({ count: 0, path: '' });
 
 /** What a draft starts with, from its opener (a contact's lead stage, a plugin's stage). */
 type DraftDefaults = Record<string, unknown>;
@@ -135,7 +139,9 @@ export const useSidePanel = () => {
   // The open actions read the route at call time, so they keep one identity and the
   // table cells that only open records skip rendering when the panel changes.
   const openPath = (nextPath: string, options?: IOpenRecordOptions) =>
-    openPathIn(latest.current, nextPath, options, () => setSession((session) => session + 1));
+    openPathIn(latest.current, nextPath, options, () =>
+      setSession((session) => ({ count: session.count + 1, path: nextPath })),
+    );
 
   /** Opens a record; a repeated top-level draft starts a fresh session. */
   const openRecord = (entity: TRelationEntity, options?: IOpenRecordOptions) => {
@@ -149,7 +155,7 @@ export const useSidePanel = () => {
     }
 
     if (!options?.stack && !options?.replace) {
-      setSession((session) => session + 1);
+      setSession((session) => ({ count: session.count + 1, path: nextPath }));
       now.navigate(nextPath, [], false, '');
     }
   };
