@@ -125,7 +125,7 @@ describe('assistant plugin contributions', () => {
     expect(searched(1).slice(0, 2)).toEqual(['hr:leave.balances', 'hr:leave.balances.export']);
   });
 
-  it("hides a route from a member whose role lacks the permission the plugin's document names", async () => {
+  it("marks a route a member's role lacks the permission for as not allowed, and refuses it", async () => {
     model.script(
       inSteps(
         { tool: 'searchApi', input: { query: 'leave balances' } },
@@ -138,10 +138,10 @@ describe('assistant plugin contributions', () => {
 
     await ask('Leave balances please', t.member());
 
-    const found = searched();
+    const found = lastToolResult(model.chats().at(-2) ?? { model: '', messages: [] }) ?? '';
 
-    expect(found).toContain('hr:leave.balances.export');
-    expect(found).not.toContain('hr:leave.balances');
+    expect(found).toContain('"procedure":"hr:leave.balances.export","method"');
+    expect(found).toContain('"procedure":"hr:leave.balances","allowed":false');
     expect(model.lastToolResult()).toContain('FORBIDDEN');
     expect(hr.calls.length).toBe(before);
   });
