@@ -20,6 +20,9 @@ export const PERMISSIONS = {
   manage: '__id__.item.manage',
 } as const;
 
+/** The agents it runs on core's engine (`modules/helper`): core asks `/api/agents/<key>/setup`. */
+export const AGENTS = { helper: 'helper' } as const;
+
 /**
  * What the plugin adds to core, sent on every start. Every permission,
  * event and kind it names starts with `__id__.`; job names are its own.
@@ -35,7 +38,17 @@ export const manifest = {
     url: `${config.publicUrl}/api`,
     docs: [{ audience: 'member', path: '/openapi/member.json' }],
   },
-  scopes: [],
+  // Running the helper spends the organisation's AI provider, so the owner approves it.
+  scopes: ['agents:run'],
+  agents: [
+    {
+      key: AGENTS.helper,
+      name: '__title__ helper',
+      summary: 'Answers questions about an item',
+    },
+  ],
+  // Runs started with `agents.pluginSubmit` end at `/api/events` (`onAgentEvent`).
+  subscriptions: ['core.plugin_agent.*'],
   permissions: [
     { action: PERMISSIONS.view, label: 'View items', group: '__title__' },
     { action: PERMISSIONS.manage, label: 'Create and change items', group: '__title__' },
