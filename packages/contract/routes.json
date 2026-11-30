@@ -221,6 +221,46 @@
           "path": "/agents/{id}/conversations/{key}/messages"
         }
       }
+    },
+    "pluginSubmit": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugin-agents/{key}/{instance}/{conversation}/messages"
+        }
+      }
+    },
+    "pluginAsk": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugin-agents/{key}/{instance}/{conversation}/ask"
+        }
+      }
+    },
+    "pluginRuns": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/plugin-agents/{key}/{instance}/{conversation}/runs"
+        }
+      }
+    },
+    "pluginRestart": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugin-agents/{key}/{instance}/{conversation}/restart"
+        }
+      }
     }
   },
   "assistant": {
