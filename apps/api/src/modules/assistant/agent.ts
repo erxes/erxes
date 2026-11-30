@@ -11,7 +11,7 @@ import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
 import { apiTools, runCode } from '~/modules/apiTools/agentTools';
-import type { ToolScope } from '~/modules/apiTools/calls';
+import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
@@ -116,6 +116,8 @@ export const assistantAgent: Agent = {
         const skills = skillsFor(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
 
+        let lastDenial: Denial | undefined;
+
         const tools: ToolScope = {
           caller: async () => callerOf(scope.orgId, await threadOf(scope)),
           orgId: scope.orgId,
@@ -123,6 +125,9 @@ export const assistantAgent: Agent = {
           plugins,
           apps: true,
           references: referencesIn(scope.orgId, scope.key),
+          refused: (denial) => {
+            lastDenial = denial;
+          },
         };
 
         const keys = connected.flatMap(({ key }) => (key ? [key] : []));
@@ -131,7 +136,12 @@ export const assistantAgent: Agent = {
           name: 'assistant',
           tools: [
             ...apiTools(tools),
-            ...(thread.workId ? workTools(scope.orgId, thread.workId) : []),
+            ...(thread.workId
+              ? workTools(scope.orgId, thread.workId, {
+                  lastDenial: () => lastDenial,
+                  permissions: async () => (await tools.caller())?.permissions ?? [],
+                })
+              : []),
             createArtifact,
             ...webTools,
             loadSkill(skills),

@@ -86,7 +86,7 @@ describe('assistant tools', () => {
     expect(model.lastToolResult()).toContain('"DENIED"');
   });
 
-  it("refuses what the member's role can't do, and doesn't offer it", async () => {
+  it("refuses what the member's role can't do, and offers it marked not allowed", async () => {
     model.script(callThen('audit.list', {}));
     await ask('Show the audit log', t.member());
 
@@ -94,10 +94,10 @@ describe('assistant tools', () => {
 
     model.script(searchThen);
     await ask('Find audit', t.member());
-    expect(model.lastToolResult()).not.toContain('audit.list');
+    expect(model.lastToolResult()).toContain('"procedure":"audit.list","allowed":false');
 
     await ask('Find audit');
-    expect(model.lastToolResult()).toContain('audit.list');
+    expect(model.lastToolResult()).toContain('"procedure":"audit.list","method"');
   });
 
   it('finds a procedure by the plural the member uses, like companies', async () => {

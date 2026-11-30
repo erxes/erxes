@@ -63,6 +63,76 @@
   }
 }
 
+@property --agent-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@utility agent-glow {
+  position: relative;
+  animation: agent-glow-pulse 2.4s ease-in-out infinite;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--agent-glow-angle),
+      transparent 0deg,
+      var(--color-primary) 70deg,
+      transparent 140deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: agent-glow-spin 3s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    &::before {
+      animation: none;
+    }
+  }
+}
+
+@keyframes agent-glow-spin {
+  to {
+    --agent-glow-angle: 360deg;
+  }
+}
+
+@keyframes agent-glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 24px -6px color-mix(in oklab, var(--color-primary) 60%, transparent);
+  }
+}
+
+@utility progress-sheen {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-primary) 30%, transparent) 20%,
+    var(--color-primary) 50%,
+    color-mix(in oklab, var(--color-primary) 30%, transparent) 80%
+  );
+  background-size: 250% 100%;
+  box-shadow: 0 0 8px color-mix(in oklab, var(--color-primary) 60%, transparent);
+  animation: shimmer-text 1.6s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* The broadcast email editor (maily) in dark mode: its palette mapped to the app's. Selectors
    outrank maily's own `:root` and `[data-mly-editor-root]`, which load later. */
 :root.dark {

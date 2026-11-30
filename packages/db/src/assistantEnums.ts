@@ -105,7 +105,10 @@ export const ASSISTANT_WORK_STATUSES = [
   'needs_you',
   'blocked',
   'done',
+  'partial',
   'stopped',
 ] as const;
+
+export const ASSISTANT_WORK_OUTCOMES = ['done', 'partly', 'not_done'] as const;
 
 export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;

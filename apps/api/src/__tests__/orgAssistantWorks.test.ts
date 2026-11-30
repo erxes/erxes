@@ -23,7 +23,14 @@ const workOn = (api: CoreClient, recordId: string) =>
 
 const answered = (request: ChatRequest) => userTextOf(request).includes(' answered "');
 
-const closed: Script = () => ({ text: 'Closed the task.' });
+const finish =
+  (outcome: 'done' | 'partly' | 'not_done', summary: string): Script =>
+  () => ({
+    tool: 'finishWork',
+    input: { outcome, summary },
+  });
+
+const closed = finish('done', 'Closed the task.');
 
 const asking =
   (permission?: string, onAnswer = closed): Script =>
@@ -222,7 +229,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       asking(undefined, (request) =>
         lastToolResult(request) === null
           ? { tool: 'callApi', input: { procedure: 'automations.list', input: {} } }
-          : closed(request),
+          : finish('not_done', 'You may not see automations.')(request),
       ),
     );
 
@@ -241,10 +248,10 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       "You don't have automations.view, so the agent can't do it for you",
     );
     expect(await workOn(t.member(), 'emp-8')).toMatchObject({
-      status: 'done',
+      status: 'blocked',
       answeredBy: t.ids.member,
-      result: 'Closed the task.',
-      hidden: false,
+      result: 'You may not see automations.',
+      denied: { permission: 'automations.view', lacking: 'member' },
     });
   });
 
@@ -285,11 +292,11 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     await settle();
 
     expect(model.lastToolResult()).toContain('There is no permission "no.such.right"');
-    expect(await workOn(t.owner(), 'emp-9')).toMatchObject({ status: 'done', question: null });
+    expect(await workOn(t.owner(), 'emp-9')).toMatchObject({ status: 'partial', question: null });
   });
 
   it('runs as the agent it was assigned to, with that agent’s instructions', async () => {
-    model.script(() => ({ text: 'Welcomed Bat.' }));
+    model.script(finish('done', 'Welcomed Bat.'));
 
     const greeter = await teamAgent(
       t.owner(),

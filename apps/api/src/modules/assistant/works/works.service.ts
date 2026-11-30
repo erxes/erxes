@@ -63,6 +63,7 @@ const startWork = async (
 const titles = {
   needs_you: 'needs you',
   done: 'finished',
+  partial: 'finished part of it',
   blocked: 'is blocked',
 } as const;
 

@@ -13,7 +13,7 @@ import { announce, type WorkRow } from './works.service';
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
 
 const firstTurn = (work: WorkRow) =>
-  `You were assigned the ${work.recordType} ${work.recordId}${work.recordName ? ` "${work.recordName}"` : ''}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick steps off as you go. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you finish, reply with a short summary of what you did.`;
+  `You were assigned the ${work.recordType} ${work.recordId}${work.recordName ? ` "${work.recordName}"` : ''}${work.link ? ` (${work.link})` : ''}. Work it through: look it up first. Show your plan with reportSteps and tick a step off only when a tool result showed it happened. When a step needs a person's decision or approval, call askTeam with 2 to 4 short options, and the permission a person needs to approve when only some roles may make that change; your turn then ends. When you can go no further, call finishWork and say honestly whether it is done, partly done or not done.`;
 
 type Outcome =
   | { answer: string; permissions: readonly string[] }
@@ -46,28 +46,39 @@ const workOf = async (tx: Db, id: string) => {
   return work;
 };
 
-/** A turn ended: it asked (needs_you, set by askTeam), finished, or was refused. */
+const FINISHED = ['done', 'partial', 'blocked'] as const;
+
+const finished = (status: string): status is (typeof FINISHED)[number] =>
+  FINISHED.some((each) => each === status);
+
+const unsaid = (outcome: Outcome) =>
+  'error' in outcome
+    ? {
+        status: 'blocked' as const,
+        result: outcome.error.message,
+        denied: Denied.safeParse(outcome.error.data).data ?? null,
+      }
+    : { status: 'partial' as const, result: outcome.answer, visibleWith: [...outcome.permissions] };
+
+/**
+ * A turn ended: it asked (needs_you, set by askTeam), said how it went (finishWork), stopped
+ * talking without saying (partial: nothing proves it's done), or was refused.
+ */
 const settle = async (tx: Db, id: string, outcome: Outcome) => {
   const work = await workOf(tx, id);
 
-  if (work?.status !== 'working') return;
+  if (!work) return;
 
-  const change =
-    'error' in outcome
-      ? {
-          status: 'blocked' as const,
-          result: outcome.error.message,
-          denied: Denied.safeParse(outcome.error.data).data ?? null,
-        }
-      : { status: 'done' as const, result: outcome.answer, visibleWith: [...outcome.permissions] };
+  const [row] =
+    work.status === 'working'
+      ? await tx
+          .update(assistantWorks)
+          .set({ ...unsaid(outcome), updatedAt: new Date() })
+          .where(eq(assistantWorks.id, id))
+          .returning()
+      : [work];
 
-  const [row] = await tx
-    .update(assistantWorks)
-    .set({ ...change, updatedAt: new Date() })
-    .where(eq(assistantWorks.id, id))
-    .returning();
-
-  if (row) await announce(tx, row, row.status === 'done' ? 'done' : 'blocked');
+  if (row && finished(row.status)) await announce(tx, row, row.status);
 };
 
 export const workTurnJob = defineJob({
