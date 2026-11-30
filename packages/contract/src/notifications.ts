@@ -98,7 +98,6 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.user.role_changed',
   'core.user.password_set',
   'core.note.mentioned',
-  'core.assistant.work',
   'core.automation.message',
   'core.automation.failed',
   'core.security.mass_deletion',

@@ -40,7 +40,7 @@ export const AssistantThread = createSelectSchema(assistantThreads, {
   id: Id,
   createdAt: isoDate,
   updatedAt: isoDate,
-}).pick({ id: true, title: true, actsAs: true, pinned: true, createdAt: true, updatedAt: true });
+}).pick({ id: true, title: true, pinned: true, createdAt: true, updatedAt: true });
 
 export type AssistantThread = z.infer<typeof AssistantThread>;
 

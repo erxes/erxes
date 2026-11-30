@@ -7,14 +7,7 @@ import { AssistantModelId } from './assistant';
 import { ApiKey } from './apiKeys';
 import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import {
-  ApiKeyActions,
-  ApiKeyAreas,
-  ApiKeyIntegrations,
-  ApiKeyPlugins,
-  AssistantProvider,
-  PluginName,
-} from './values';
+import { ApiKeyActions, ApiKeyAreas, ApiKeyPlugins, AssistantProvider, PluginName } from './values';
 
 /** The template an agent started from; each fills in instructions and access. */
 export const AgentTemplate = z.enum(AGENT_TEMPLATES);
@@ -27,9 +20,7 @@ export const Agent = createSelectSchema(agents, {
   provider: AssistantProvider.nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
-})
-  .omit({ orgId: true })
-  .extend({ inTeam: z.boolean() });
+}).omit({ orgId: true });
 
 export type Agent = z.infer<typeof Agent>;
 
@@ -154,7 +145,6 @@ export const AgentSettings = z.object({
    */
   portalId: Id.nullable(),
   web: z.boolean(),
-  inTeam: z.boolean(),
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
@@ -164,7 +154,6 @@ const AgentAccess = z.object({
   areas: ApiKeyAreas,
   pluginAccess: ApiKeyPlugins.default({}),
   actions: ApiKeyActions.default({}),
-  integrations: ApiKeyIntegrations.default([]),
 });
 
 /** A new agent: its settings, the template it came from and what it may do. */
@@ -173,7 +162,6 @@ export const NewAgent = AgentSettings.extend({
   model: AgentSettings.shape.model.default(null),
   portalId: AgentSettings.shape.portalId.default(null),
   web: AgentSettings.shape.web.default(false),
-  inTeam: AgentSettings.shape.inTeam.default(false),
   template: AgentTemplate.nullable().default(null),
   access: AgentAccess,
 });
@@ -249,8 +237,7 @@ export const agentsContract = {
       method: 'PATCH',
       path: '/agents/{id}',
       summary: 'Change an agent',
-      description:
-        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there',
+      description: 'Change its name, instructions, model or the portal whose customers it serves',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),

@@ -67,8 +67,7 @@ export type AutomationFieldPath = z.infer<typeof AutomationFieldPath>;
  * `recipients` (`subject` = the record's own email, or addresses),
  * `plugin_record` (one of the plugin's own records of `recordType`, by id),
  * `connection` (one of the action's integration's active connections, by id, from `options`;
- * empty: the default one), `team_agent` (an agent on the team, by its member id). Only core's
- * integration actions take a `connection`.
+ * empty: the default one). Only core's integration actions take a `connection`.
  */
 export const ActionField = z
   .object({

@@ -375,38 +375,6 @@
       }
     }
   },
-  "assistantWorks": {
-    "get": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/assistant/works"
-        }
-      }
-    },
-    "answer": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/assistant/works/{id}/answer"
-        }
-      }
-    },
-    "stop": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/assistant/works/stop"
-        }
-      }
-    }
-  },
   "apiKeys": {
     "list": {
       "~orpc": {

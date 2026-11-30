@@ -1,4 +1,4 @@
-import { PERMISSION_LACKING, TIMELINE_KINDS, USER_KINDS } from '@erxes/core-db/enums';
+import { TIMELINE_KINDS } from '@erxes/core-db/enums';
 import { activities, notes, noteVersions } from '@erxes/core-db/schema';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -39,7 +39,6 @@ export const Note = createSelectSchema(notes, { pinnedAt: isoDate, editedAt: iso
   pinnedAt: true,
   /** Last reworded; earlier wordings are in `noteVersions`. */
   editedAt: true,
-  replyTo: true,
 });
 
 export type Note = z.infer<typeof Note>;
@@ -86,13 +85,8 @@ export const Activity = createSelectSchema(activities, {
     /** A team member's name and picture, selected with the entry so the timeline reads at once. */
     actorName: z.string().nullable(),
     actorAvatarUrl: z.string().nullable(),
-    actorKind: z.enum(USER_KINDS).nullable(),
     /** Notes (`<target>.note`) only. */
-    note: Note.extend({
-      waiting: z.boolean(),
-      hidden: z.boolean(),
-      denied: z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) }).nullable(),
-    }).nullable(),
+    note: Note.nullable(),
     /** Emoji → the members who reacted, first reaction first. */
     reactions: z.record(z.string(), z.array(z.string())),
   });

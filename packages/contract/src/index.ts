@@ -1,7 +1,6 @@
 import { activitiesContract } from './activities';
 import { agentsContract } from './agents';
 import { assistantContract } from './assistant';
-import { assistantWorksContract } from './assistantWorks';
 import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
 import { broadcastsContract } from './broadcasts';
@@ -62,7 +61,6 @@ export type CoreContract = {
   activities: typeof activitiesContract;
   agents: typeof agentsContract;
   assistant: typeof assistantContract;
-  assistantWorks: typeof assistantWorksContract;
   apiKeys: typeof apiKeysContract;
   automations: typeof automationsContract;
   audit: typeof auditContract;
@@ -128,7 +126,6 @@ export const coreContract: CoreContract = {
   activities: activitiesContract,
   agents: agentsContract,
   assistant: assistantContract,
-  assistantWorks: assistantWorksContract,
   apiKeys: apiKeysContract,
   automations: automationsContract,
   audit: auditContract,
@@ -198,8 +195,6 @@ export * from './aiCredits';
 export * from './assistant';
 
 export * from './assistantParts';
-
-export * from './assistantWorks';
 
 export * from './activityEntries';
 

@@ -10,22 +10,15 @@ import { AppLink, DedupeKey, EntityType, EventType } from './platform';
 import { NotificationText } from './pluginTranslations';
 
 /** What a published event asks core to notify (as `POST /notifications`). */
-export const EventNotify = z
-  .object({
-    userIds: z.array(Id).max(500),
-    title: z.string().trim().min(1).max(200),
-    body: z.string().trim().max(2000).optional(),
-    link: AppLink.optional(),
-    priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
-    /** The same in the reader's language: becomes the notification's `data.text`. */
-    text: NotificationText.optional(),
-    assigns: z.literal(true).optional(),
-    recordName: z.string().trim().min(1).max(200).optional(),
-  })
-  .refine((notify) => notify.userIds.length > 0 || notify.assigns, {
-    message: 'Name at least one member, or set assigns for a record that nobody owns now',
-    path: ['userIds'],
-  });
+export const EventNotify = z.object({
+  userIds: z.array(Id).min(1).max(500),
+  title: z.string().trim().min(1).max(200),
+  body: z.string().trim().max(2000).optional(),
+  link: AppLink.optional(),
+  priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
+  /** The same in the reader's language: becomes the notification's `data.text`. */
+  text: NotificationText.optional(),
+});
 
 export const EventInput = createUpdateSchema(events, {
   type: () => EventType,
