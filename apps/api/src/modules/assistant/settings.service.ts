@@ -4,16 +4,19 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import { sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { connectedProviders } from './connectedProviders';
+import { offers } from './providers';
 
 type SettingsChange = InferContractRouterInputs<typeof coreContract>['assistant']['updateSettings'];
 
+/** The organisation's settings; a default on a provider this deployment doesn't offer counts as none. */
 export const getSettings = async (client: Db) => {
   const [row] = await client.select().from(assistantSettings).limit(1);
+  const offered = row?.defaultProvider && offers(row.defaultProvider) ? row : null;
 
   return {
     codeMode: row?.codeMode ?? false,
-    defaultProvider: row?.defaultProvider ?? null,
-    defaultModel: row?.defaultModel ?? null,
+    defaultProvider: offered?.defaultProvider ?? null,
+    defaultModel: offered?.defaultModel ?? null,
   };
 };
 

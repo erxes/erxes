@@ -2,6 +2,7 @@ import { DecisionProvider } from '@erxes/core-contract';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Badge, Button, cn, ConnectionPicker, Input, Select, useItemKeys } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useErxesAiOnly } from '~/modules/assistant/providers';
 import { useIntegrations } from '~/modules/settings/integrations/catalog';
 import {
   IntegrationMark,
@@ -30,10 +31,15 @@ const PROVIDER_NAMES: Record<DecideProps['step']['provider'], string> = {
 
 const Providers = ({ step, disabled, onChange }: DecideProps) => {
   const { integrations } = useIntegrations();
+  const erxesAiOnly = useErxesAiOnly();
+
+  const offered = DecisionProvider.options.filter(
+    (provider) => !erxesAiOnly || provider !== 'openai',
+  );
 
   return (
     <div className="grid grid-cols-2 gap-2">
-      {DecisionProvider.options.map((provider) => {
+      {offered.map((provider) => {
         const integration = integrations.find((item) => item.key === provider);
         const picked = step.provider === provider;
 

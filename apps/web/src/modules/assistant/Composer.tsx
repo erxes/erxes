@@ -14,6 +14,7 @@ import { AttachButton, AttachmentTray, PickButton, PickHint } from './ComposerAt
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
+import { useErxesAiOnly } from './providers';
 import { useAttachments } from './useAttachments';
 import { useComposerMentions } from './useComposerMentions';
 import type { ModelRunState } from './useModelRun';
@@ -23,10 +24,13 @@ export type ComposerBlock = 'no-key' | null;
 
 const usePlaceholder = (block: ComposerBlock) => {
   const { t } = useTranslation('assistant');
+  const erxesAiOnly = useErxesAiOnly();
 
   switch (block) {
     case 'no-key':
-      return t('composer.no-provider', 'Connect an AI provider to start');
+      return erxesAiOnly
+        ? t('erxes-ai-unavailable', 'erxes AI is not available right now')
+        : t('composer.no-provider', 'Connect an AI provider to start');
     case null:
       return t('composer.placeholder', 'Ask anything, @ to mention a record');
   }

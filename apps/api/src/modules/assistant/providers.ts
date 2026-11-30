@@ -9,11 +9,29 @@ import { moonshotaiProvider } from '@earendil-works/pi-ai/providers/moonshotai';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { xaiProvider } from '@earendil-works/pi-ai/providers/xai';
-import type { AssistantProvider } from '@erxes/core-contract';
+import { AssistantProvider } from '@erxes/core-contract';
 import { MODEL_PROVIDERS } from '@erxes/integrations/server';
+import type { z } from 'zod';
+import { config } from '~/config';
 import { listModelsDevModels } from './modelsDev';
 
 const ERXES_AI = 'erxes AI';
+
+/** The providers an organisation connects with its own key. */
+export const KeyedProvider = AssistantProvider.exclude(['erxes']);
+
+export type KeyedProvider = z.infer<typeof KeyedProvider>;
+
+/**
+ * The AI providers this deployment offers: on SaaS only erxes AI, whose credits erxes sells;
+ * self-hosted, the organisation's own keys.
+ */
+const offeredProviders = (): readonly AssistantProvider[] =>
+  config.saas.enabled ? ['erxes'] : KeyedProvider.options;
+
+/** This deployment offers the provider: the one rule every AI list, pick, default and run asks. */
+export const offers = (provider: string) =>
+  offeredProviders().some((offered) => offered === provider);
 
 export const providerLabel = (provider: AssistantProvider) =>
   provider === 'erxes' ? ERXES_AI : MODEL_PROVIDERS[provider].name;
@@ -143,6 +161,11 @@ export const providerErrorMessage = (body: unknown): unknown => {
 
   return 'message' in body ? body.message : undefined;
 };
+
+export const noConnection = () =>
+  offers('erxes')
+    ? `${ERXES_AI} is not set up on this server`
+    : 'Connect an AI provider in Settings › Integrations › AI Provider to use the assistant';
 
 export const unreadableKey = (provider: AssistantProvider) =>
   `The ${providerLabel(provider)} key can't be decrypted on this server (its encryption key changed). Connect it again in Settings › Integrations.`;
