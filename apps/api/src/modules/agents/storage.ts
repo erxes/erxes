@@ -6,6 +6,7 @@ import {
   PostgresStorage,
 } from '@gscode1/pi-durable-postgres/core';
 import type { PoolClient, QueryResultRow } from 'pg';
+import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 
 /** How long a storage stays this server's after its last renewal; past it another server may take it. */
@@ -20,6 +21,15 @@ const SERVER = `${hostname()}:${process.pid}`;
 
 /** Another API server runs the storage now. */
 export class StorageBusy extends Error {}
+
+/** Rethrows `StorageBusy` as ASSISTANT_BUSY, for a request; anything else as it is. */
+export const busy = (error: unknown) => {
+  if (error instanceof StorageBusy) {
+    throw fail('ASSISTANT_BUSY', 'Another server runs this conversation; try again shortly');
+  }
+
+  throw error;
+};
 
 // pi's ids are int8 and it wants numbers: core's pool already parses int8 as a number (client.ts).
 const executorOver = (client: PoolClient, assertActive: () => void): PostgresExecutor => {

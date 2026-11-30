@@ -18,7 +18,7 @@ import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
-import { type Agent, type AgentScope, madeAgentId } from './agent';
+import { type Agent, type AgentScope, madeAgentId, pluginAgentOf } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { handOffOf, modelOf, replyOf, runFailureText } from './runs';
 import { openAgentStorage, StorageBusy } from './storage';
@@ -50,11 +50,26 @@ export const registerMadeAgents = (make: (id: string) => Agent) => {
   madeAgents = make;
 };
 
-/** A registered agent, or one an admin made (`agent.<id>`), whose setup reads its row. */
+let pluginAgents: ((plugin: string, key: string) => Agent) | undefined;
+
+/** How plugins' agents (`plugin.<plugin>.<key>`) run; the app sets it once at start. */
+export const registerPluginAgents = (make: (plugin: string, key: string) => Agent) => {
+  pluginAgents = make;
+};
+
+/**
+ * A registered agent, one an admin made (`agent.<id>`), whose setup reads its row, or a plugin's
+ * (`plugin.<plugin>.<key>`), whose setup asks the plugin.
+ */
 export const agentByName = (name: string) => {
   const id = madeAgentId(name);
+  const plugin = pluginAgentOf(name);
 
-  return agents.get(name) ?? (id === null ? undefined : madeAgents?.(id));
+  if (agents.has(name)) return agents.get(name);
+
+  if (id !== null) return madeAgents?.(id);
+
+  return plugin ? pluginAgents?.(plugin.plugin, plugin.key) : undefined;
 };
 
 export const agentNamed = (name: string) => {

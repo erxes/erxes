@@ -1,8 +1,6 @@
-import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { fail } from '~/http/errors';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { scoped, unscoped } from '~/orpc';
 import {
@@ -26,16 +24,8 @@ import {
   startRun,
   storageKeyOf,
 } from './host';
-import { conversationRuns, runFailureText } from './runs';
-import { StorageBusy } from './storage';
-
-const busy = (error: unknown) => {
-  if (error instanceof StorageBusy) {
-    throw fail('ASSISTANT_BUSY', 'Another server runs this conversation; try again shortly');
-  }
-
-  throw error;
-};
+import { conversationRuns, whenUnanswered } from './runs';
+import { busy } from './storage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
@@ -61,13 +51,7 @@ const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) =
   const failed = (reason: string) =>
     notifyRun(orgId, 'core.agent.failed', { agentId: id, plugin: chat.plugin, key, reason });
 
-  void submission.wait(BACKGROUND_CONTEXT).then(
-    (settled) =>
-      settled.status === 'done'
-        ? undefined
-        : failed(runFailureText(settled.reason, settled.detail)),
-    (error: unknown) => failed(error instanceof Error ? error.message : 'failed'),
-  );
+  whenUnanswered(submission, failed);
 
   return { ok: true as const };
 };

@@ -12,7 +12,8 @@ import { requestContext } from '~/http/requestContext';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
-import { registerAgent, registerMadeAgents } from '~/modules/agents/host';
+import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/host';
+import { pluginAgent } from '~/modules/agents/pluginAgent';
 import { assistantAgent } from '~/modules/assistant/agent';
 import { madeAgent } from '~/modules/agents/madeAgent';
 import { answerError, fail } from '~/http/errors';
@@ -117,12 +118,18 @@ const requestLogger = (log: Logger) =>
     }),
   });
 
+/** The agents this server runs: the assistant, those admins make and plugins' own. */
+const registerAgents = () => {
+  registerAgent(assistantAgent);
+  registerMadeAgents(madeAgent);
+  registerPluginAgents(pluginAgent);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
 
-  registerAgent(assistantAgent);
-  registerMadeAgents(madeAgent);
+  registerAgents();
 
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
