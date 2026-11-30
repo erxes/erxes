@@ -1,10 +1,13 @@
 import {
+  type PluginAgentSetupRequest,
   type PluginJobDelivery,
   type PluginTransferRequest,
   type RecordAccessCheck,
 } from '@erxes/core-contract';
 import {
+  type PluginAgentSetupAnswer,
   type PublicCall,
+  verifyCoreAgentSetup,
   verifyCoreAccessCheck,
   verifyCoreEvent,
   verifyCoreJob,
@@ -24,10 +27,11 @@ interface Answer {
 /**
  * A plugin's API that verifies each delivery like a plugin would and records
  * it: events at `/events`, jobs at `/jobs/<name>`, record access checks at
- * `/timelines/access`, transfer requests at `/transfer/<kind>`, public calls at `/public/*`.
- * A job answers with the next status in `jobAnswers`, then 204; a check allows the records in
- * `readable`; a transfer request gets what `answers.transfer` returns. `subjects` names each
- * event's customer or company.
+ * `/timelines/access`, transfer requests at `/transfer/<kind>`, public calls at `/public/*`,
+ * agent setups at `/agents/<key>/setup`. A job answers with the next status in `jobAnswers`,
+ * then 204; a check allows the records in `readable`; a transfer request gets what
+ * `answers.transfer` returns, an agent setup what `answers.agentSetup` returns (a number is
+ * the status alone). `subjects` names each event's customer or company.
  */
 export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const received: { type: string; payload: Record<string, unknown> }[] = [];
@@ -40,8 +44,14 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const rejected: string[] = [];
   const transfers: (PluginTransferRequest & { path: string; idempotencyKey: unknown })[] = [];
 
-  const answers: { transfer: (request: PluginTransferRequest) => unknown } = {
+  const agentSetups: (PluginAgentSetupRequest & { path: string })[] = [];
+
+  const answers: {
+    transfer: (request: PluginTransferRequest) => unknown;
+    agentSetup: (request: PluginAgentSetupRequest) => PluginAgentSetupAnswer | number;
+  } = {
     transfer: () => ({}),
+    agentSetup: () => ({ instructions: 'You help.' }),
   };
 
   const publicCalls: (PublicCall & {
@@ -107,6 +117,21 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
         return { status: 200, body: JSON.stringify(answers.transfer(request)) };
       }
 
+      if (path.startsWith('/agents/')) {
+        const request = await verifyCoreAgentSetup(headers.authorization, raw, {
+          coreUrl,
+          plugin,
+        });
+
+        agentSetups.push({ ...request, path });
+
+        const answer = answers.agentSetup(request);
+
+        return typeof answer === 'number'
+          ? { status: answer }
+          : { status: 200, body: JSON.stringify(answer) };
+      }
+
       if (path.startsWith('/jobs/')) {
         jobRequests.push({ authorization: headers.authorization, raw });
 
@@ -165,7 +190,8 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     rejected,
     publicCalls,
     transfers,
-    /** Set `answers.transfer` to answer transfer requests. */
+    agentSetups,
+    /** Set `answers.transfer` and `answers.agentSetup` to answer those requests. */
     answers,
     close: () => {
       server.closeAllConnections();
