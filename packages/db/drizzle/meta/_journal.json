@@ -1051,6 +1051,13 @@
       "when": 1795844298678,
       "tag": "0149_drop_properties",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1795857468259,
+      "tag": "0150_data_plugins_connected",
+      "breakpoints": true
     }
   ]
 }

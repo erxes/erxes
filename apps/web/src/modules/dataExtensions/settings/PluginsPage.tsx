@@ -122,7 +122,7 @@ export const PluginsPage = () => {
           <p className="text-sm text-muted-foreground">
             {t(
               'intro',
-              'Connect a plugin to add fields to its records and use its own fields in formulas and rollups. Disconnecting needs its fields archived first.',
+              'An installed plugin is connected: members add fields to its records and use its own fields in formulas and rollups. Disconnecting needs its fields archived first.',
             )}
           </p>
           <QueryState

@@ -237,7 +237,7 @@
     "field-count_one": "{{count}} field added",
     "field-count_other": "{{count}} fields added",
     "fields": "Fields",
-    "intro": "Connect a plugin to add fields to its records and use its own fields in formulas and rollups. Disconnecting needs its fields archived first.",
+    "intro": "An installed plugin is connected: members add fields to its records and use its own fields in formulas and rollups. Disconnecting needs its fields archived first.",
     "not-connected": "Not connected",
     "own-fields_one": "{{count}} own field for formulas",
     "own-fields_other": "{{count}} own fields for formulas",

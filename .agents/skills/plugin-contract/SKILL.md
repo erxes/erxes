@@ -111,7 +111,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `INVALID_FILTER`. The path shape, the view's columns and the measures are the contract;
    - Data Extensions objects (`apps/api/src/modules/dataExtensions/nativeSources.ts`,
      `apps/api/src/modules/dataExtensions/pluginValues.service.ts`): the manifest's `objects` are
-     record types members add fields to once the plugin is connected. Each names a view its role
+     record types members add fields to wherever the plugin is installed (an owner may disconnect
+     it in Settings › Data model › Connected plugins). Each names a view its role
      owns and grants to `erxes_core_reader`, with `id`, a column per own field and
      `custom_fields jsonb`, where the plugin keeps the added fields' values by field id
      (a relation's target id, or ids for a many-to-many). The plugin checks a patch with
