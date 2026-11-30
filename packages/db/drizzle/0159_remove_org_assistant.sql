@@ -3,7 +3,7 @@ DROP TABLE "core_assistant_works" CASCADE;--> statement-breakpoint
 DROP FUNCTION core_assistant_works_live();--> statement-breakpoint
 SELECT set_config('app.system', 'on', true);
 --> statement-breakpoint
-DELETE FROM core_notes WHERE reply_to IS NOT NULL;
+DELETE FROM core_activities WHERE id IN (SELECT id FROM core_notes WHERE reply_to IS NOT NULL);
 --> statement-breakpoint
 DELETE FROM core_assistant_threads WHERE acts_as IS NOT NULL;
 --> statement-breakpoint
