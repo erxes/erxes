@@ -1,19 +1,19 @@
 import type { AppliesTo, DataExtensionField, DataExtensionValues } from '@erxes/core-contract';
 import { type UseQueryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ScrollArea, type TDataValue } from 'erxes-ui';
+import { ScrollArea, type TDataValue, type TRecordDataFields } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { QueryState } from '~/components/QueryState';
 import { useFields } from '~/modules/dataExtensions/dataQueries';
 import { RecordFields } from '~/modules/dataExtensions/values/RecordFields';
-import type { PluginDataFieldsType } from './pluginDataFields';
+import type { PluginDataFields } from './pluginDataFields';
 
-/** What the record is in, read before its groups show. */
-const WithAppliesTo = ({
+/** What `options` reads, before `children` show: the record's type, or what it is in. */
+const Loaded = <T,>({
   options,
   children,
 }: {
-  options: UseQueryOptions<AppliesTo>;
-  children: (appliesTo: AppliesTo) => ReactNode;
+  options: UseQueryOptions<T>;
+  children: (data: T) => ReactNode;
 }) => {
   const query = useQuery(options);
 
@@ -35,27 +35,24 @@ const byId = (fields: DataExtensionField[], changes: DataExtensionValues) =>
     ),
   );
 
-/**
- * A plugin record's Data Extensions fields, as its Fields tab: core's editors on the values the
- * plugin keeps in its records' `custom_fields`. A change goes to the plugin's `save` (which
- * checks it with `dataValues.check`), then its values are read again. A type with `limits`
- * shows only the groups that apply to the record.
- */
-export const PluginRecordFields = ({
+/** The record's fields of one record type, with its values. */
+const TypeFields = ({
   type,
+  dataFields,
   contentId,
 }: {
-  type: PluginDataFieldsType;
+  type: string;
+  dataFields: TRecordDataFields;
   contentId: string;
 }) => {
   const client = useQueryClient();
-  const { values, save, appliesTo } = type.dataFields;
+  const { values, save, appliesTo } = dataFields;
   const query = useQuery(values(contentId));
-  const { fields } = useFields(type.type);
+  const { fields } = useFields(type);
 
   const fieldsOf = (data: Record<string, TDataValue>, record?: AppliesTo) => (
     <RecordFields
-      recordType={type.type}
+      recordType={type}
       values={byKey(fields, data)}
       appliesTo={record}
       save={async (changes) => {
@@ -66,19 +63,47 @@ export const PluginRecordFields = ({
   );
 
   return (
+    <QueryState query={query}>
+      {(data) =>
+        appliesTo ? (
+          <Loaded options={appliesTo(contentId)}>{(record) => fieldsOf(data, record)}</Loaded>
+        ) : (
+          fieldsOf(data)
+        )
+      }
+    </QueryState>
+  );
+};
+
+/**
+ * A plugin record's Data Extensions fields, as its Fields tab: core's editors on the values the
+ * plugin keeps in its records' `custom_fields`. A change goes to the plugin's `save` (which
+ * checks it with `dataValues.check`), then its values are read again. A type with `limits`
+ * shows only the groups that apply to the record. With a list of types, the record's own
+ * (`typeOf`) gives the fields, and a type the list lacks shows none.
+ */
+export const PluginRecordFields = ({
+  fields,
+  contentId,
+}: {
+  fields: PluginDataFields;
+  contentId: string;
+}) => {
+  const { types, dataFields } = fields;
+
+  const fieldsOf = (type: string) =>
+    types.some((entry) => entry === type) && (
+      <TypeFields key={type} type={type} dataFields={dataFields} contentId={contentId} />
+    );
+
+  return (
     <ScrollArea className="flex-1 min-h-0" fitWidth>
       <div className="p-3">
-        <QueryState query={query}>
-          {(data) =>
-            appliesTo ? (
-              <WithAppliesTo options={appliesTo(contentId)}>
-                {(record) => fieldsOf(data, record)}
-              </WithAppliesTo>
-            ) : (
-              fieldsOf(data)
-            )
-          }
-        </QueryState>
+        {dataFields.typeOf ? (
+          <Loaded options={dataFields.typeOf(contentId)}>{fieldsOf}</Loaded>
+        ) : (
+          fieldsOf(types[0])
+        )}
       </div>
     </ScrollArea>
   );
