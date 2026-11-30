@@ -43,6 +43,15 @@ describe('tenant isolation (database)', () => {
     expect((await runtimeRole()).bypassesRls).toBe(false);
   });
 
+  it('lets the runtime role become the system role and an API key with row limits', async () => {
+    const { rows } = await rootDb().execute<{ system: boolean; keyed: boolean }>(
+      sql`select pg_has_role(${TEST_RUNTIME_ROLE}, 'erxes_core_system', 'SET') as system,
+        pg_has_role(${TEST_RUNTIME_ROLE}, 'erxes_core_keyed', 'SET') as keyed`,
+    );
+
+    expect(rows[0]).toEqual({ system: true, keyed: true });
+  });
+
   it('serves email lookups from their index under row level security', async () => {
     // lower, LIKE and ILIKE are LEAKPROOF, so their conditions may run before the policies.
     expect(await blockedIndexFunctions()).toEqual([]);
