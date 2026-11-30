@@ -226,10 +226,6 @@ export const CONDITION_OPERATORS = [
 
 export const USER_STATUSES = ['invited', 'active', 'disabled'] as const;
 
-export const USER_KINDS = ['member', 'agent'] as const;
-
-export const PERMISSION_LACKING = ['member', 'agent'] as const;
-
 /** The built-in roles every organisation has. */
 export const USER_ROLES = ['owner', 'admin', 'member'] as const;
 

@@ -44,10 +44,6 @@ export const apiKeys = pgTable(
     pluginAccess: jsonb().$type<ApiKeyPlugins>().default({}).notNull(),
     /** Where the key uses only some actions, by area or plugin name. */
     actions: jsonb().$type<ApiKeyActions>().default({}).notNull(),
-    integrations: text()
-      .array()
-      .default(sql`'{}'::text[]`)
-      .notNull(),
     /** Only contacts the maker owns. */
     ownRecords: boolean().default(false).notNull(),
     /** Only contacts owned by members of these branches or departments, or units under them. */
@@ -88,10 +84,6 @@ export const apiKeys = pgTable(
     check(
       'core_api_keys_plugin_access_check',
       sql`${table.kind} = 'regular' OR ${table.pluginAccess} = '{}'::jsonb`,
-    ),
-    check(
-      'core_api_keys_integrations_check',
-      sql`${table.kind} = 'regular' OR ${table.integrations} = '{}'::text[]`,
     ),
     foreignKey({
       columns: [table.orgId],

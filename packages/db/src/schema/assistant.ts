@@ -4,17 +4,13 @@ import {
   ASSISTANT_AVATAR_EXPRESSIONS,
   ASSISTANT_PROVIDERS,
   ASSISTANT_RECORD_TYPES,
-  ASSISTANT_WORK_OPEN,
-  ASSISTANT_WORK_STATUSES,
 } from '../assistantEnums';
-import type { PERMISSION_LACKING } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
   foreignKey,
   index,
-  jsonb,
   primaryKey,
   text,
   uniqueIndex,
@@ -22,9 +18,6 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
-import { users } from './users';
-
-type PermissionLacking = (typeof PERMISSION_LACKING)[number];
 
 export const assistantThreads = pgTable(
   'assistant_threads',
@@ -32,18 +25,12 @@ export const assistantThreads = pgTable(
     id: text().primaryKey(),
     orgId: orgIdColumn(),
     userId: text().notNull(),
-    actsAs: text(),
     title: text(),
     pinned: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
-    foreignKey({
-      columns: [table.actsAs],
-      foreignColumns: [users.id],
-      name: 'core_assistant_threads_acts_as_fkey',
-    }),
     index('core_assistant_threads_user_updated_idx').on(
       table.orgId,
       table.userId,
@@ -140,66 +127,6 @@ export const assistantAppearances = pgTable(
       columns: [table.orgId],
       foreignColumns: [organizations.id],
       name: 'core_assistant_appearances_org_id_fkey',
-    }).onDelete('cascade'),
-  ],
-);
-
-export const assistantWorks = pgTable(
-  'assistant_works',
-  {
-    id: text().primaryKey(),
-    orgId: orgIdColumn(),
-    recordType: text().notNull(),
-    recordId: text().notNull(),
-    link: text(),
-    recordName: text(),
-    askedBy: text().notNull(),
-    agentId: text().notNull(),
-    threadId: text().notNull(),
-    status: text({ enum: ASSISTANT_WORK_STATUSES }).default('working').notNull(),
-    steps: jsonb()
-      .$type<{ title: string; done: boolean; skipped?: boolean }[]>()
-      .default(sql`'[]'::jsonb`)
-      .notNull(),
-    question: jsonb().$type<{ text: string; options: string[]; permission?: string }>(),
-    answeredBy: text(),
-    result: text(),
-    visibleWith: text().array(),
-    denied: jsonb().$type<{ permission: string; lacking: PermissionLacking }>(),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    uniqueIndex('core_assistant_works_open_key')
-      .on(table.orgId, table.recordType, table.recordId)
-      .where(inList(table.status, ASSISTANT_WORK_OPEN)),
-    index('core_assistant_works_record_idx').on(
-      table.orgId,
-      table.recordType,
-      table.recordId,
-      table.createdAt.desc(),
-    ),
-    index('core_assistant_works_thread_idx').on(table.orgId, table.threadId),
-    check('core_assistant_works_status_check', inList(table.status, ASSISTANT_WORK_STATUSES)),
-    foreignKey({
-      columns: [table.threadId],
-      foreignColumns: [assistantThreads.id],
-      name: 'core_assistant_works_thread_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.askedBy],
-      foreignColumns: [users.id],
-      name: 'core_assistant_works_asked_by_fkey',
-    }),
-    foreignKey({
-      columns: [table.agentId],
-      foreignColumns: [users.id],
-      name: 'core_assistant_works_agent_id_fkey',
-    }),
-    foreignKey({
-      columns: [table.orgId],
-      foreignColumns: [organizations.id],
-      name: 'core_assistant_works_org_id_fkey',
     }).onDelete('cascade'),
   ],
 );
