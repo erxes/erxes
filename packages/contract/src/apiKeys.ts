@@ -12,6 +12,7 @@ import {
   ApiKeyAreas,
   ApiKeyKind,
   ApiKeyPlugins,
+  PluginName,
 } from './values';
 
 export const ApiKey = createSelectSchema(apiKeys, {
@@ -42,6 +43,8 @@ export const ApiKey = createSelectSchema(apiKeys, {
     lastUsedAt: true,
     createdAt: true,
     updatedAt: true,
+    /** The plugin whose agents act by it; null for a person's key. */
+    plugin: true,
   })
   .extend({
     /** The member who made it. */
@@ -88,6 +91,14 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
 
 export type ApiKeyRules = z.infer<typeof ApiKeyRules>;
 
+/**
+ * A new key. `plugin`: an installed plugin that declares agents, whose agents act by it; such a
+ * key stays off the key list, as made agents' keys do.
+ */
+export const NewApiKey = ApiKeyRules.extend({ plugin: PluginName.optional() });
+
+export type NewApiKey = z.infer<typeof NewApiKey>;
+
 export const KeyDecision = z.object({
   allowed: z.boolean(),
   /** The rule that decided: `area:contacts:read`, `kind:management`, `ip`, `expired`, `rows`, … */
@@ -110,7 +121,8 @@ const KeyCall = z.object({
   permission: z.string().nullable(),
 });
 
-const { BEYOND_OWN_PERMISSIONS, LIMIT_EXCEEDED, SESSION_REQUIRED, OWNER_ONLY } = ERRORS;
+const { BEYOND_OWN_PERMISSIONS, LIMIT_EXCEEDED, SESSION_REQUIRED, OWNER_ONLY, PLUGIN_NOT_FOUND } =
+  ERRORS;
 
 const base = oc.errors({
   ...COMMON_ERRORS,
@@ -137,15 +149,16 @@ export const apiKeysContract = {
     })
     .output(listOf(ApiKey)),
   create: base
+    .errors({ PLUGIN_NOT_FOUND })
     .route({
       method: 'POST',
       path: '/api-keys',
       successStatus: 201,
       summary: 'Create an API key',
       description:
-        'A new key; the key is returned once here. 403 OWNER_ONLY: a management key needs an owner or admin. 403 BEYOND_OWN_PERMISSIONS: an area your role lacks. 400 LIMIT_EXCEEDED past 20 keys',
+        "A new key; the key is returned once here. With plugin, the key is that plugin's agents' to act by. 403 OWNER_ONLY: a management key needs an owner or admin. 403 BEYOND_OWN_PERMISSIONS: an area your role lacks. 400 LIMIT_EXCEEDED past 20 keys. 404 PLUGIN_NOT_FOUND: plugin isn't installed here or declares no agents",
     })
-    .input(ApiKeyRules)
+    .input(NewApiKey)
     .output(z.object({ apiKey: ApiKey, key: z.string() })),
   update: base
     .route({

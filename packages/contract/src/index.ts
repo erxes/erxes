@@ -1,5 +1,6 @@
 import { activitiesContract } from './activities';
 import { agentsContract } from './agents';
+import { pluginAgentsContract } from './pluginAgents';
 import { assistantContract } from './assistant';
 import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
@@ -59,7 +60,7 @@ import { licenseContract } from './license';
 /** The whole core API's type, each module by name, so its declaration stays small. */
 export type CoreContract = {
   activities: typeof activitiesContract;
-  agents: typeof agentsContract;
+  agents: typeof agentsContract & typeof pluginAgentsContract;
   assistant: typeof assistantContract;
   apiKeys: typeof apiKeysContract;
   automations: typeof automationsContract;
@@ -124,7 +125,7 @@ export type CoreContract = {
 /** The whole core API. Core implements it; plugins call it with a typed client. */
 export const coreContract: CoreContract = {
   activities: activitiesContract,
-  agents: agentsContract,
+  agents: { ...agentsContract, ...pluginAgentsContract },
   assistant: assistantContract,
   apiKeys: apiKeysContract,
   automations: automationsContract,
@@ -295,6 +296,8 @@ export * from './connectionUse';
 export * from './integrations';
 
 export * from './pluginIntegrations';
+
+export * from './pluginAgents';
 
 export * from './githubApp';
 
