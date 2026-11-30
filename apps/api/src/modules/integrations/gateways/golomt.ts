@@ -30,6 +30,7 @@ const InvoiceAnswer = z.object({
 const InquiryAnswer = z.object({
   status: z.string().nullish(),
   amount: Amount.nullish(),
+  errorCode: z.string().nullish(),
   errorDesc: z.string().nullish(),
 });
 
@@ -117,7 +118,9 @@ export const golomt = defineIntegration({
         'an unreadable inquiry',
       );
 
-      const paid = answer.status === 'SENT';
+      // SENT only means the card payment was attempted; a declined card is
+      // also SENT, with errorCode other than '000'.
+      const paid = answer.status === 'SENT' && answer.errorCode === '000';
       const paidAmount = paid ? (answer.amount ? fromTugrug(answer.amount) : amount) : 0;
 
       return {

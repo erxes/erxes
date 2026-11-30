@@ -196,7 +196,7 @@ describe('Mongolian gateways', () => {
   it('Golomt opens its card page, which returns the payer through core, and checks by inquiry', async () => {
     const gateway = fakeGateway([
       ['/api/invoice', { invoice: 'G-INV', socialDeeplink: 'socialpay://g' }],
-      ['/api/inquiry', { status: 'SENT', amount: '1500' }],
+      ['/api/inquiry', { status: 'SENT', errorCode: '000', amount: '1500' }],
     ]);
 
     const { payments, client } = openGateway(
