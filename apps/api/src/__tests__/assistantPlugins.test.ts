@@ -201,7 +201,7 @@ describe('assistant plugin contributions', () => {
     expect(hr.calls.length).toBe(before);
   });
 
-  it("hides a route from an agent whose key's actions leave out the permission it names", async () => {
+  it("marks a route an agent's key leaves the permission out of as not allowed, and refuses it", async () => {
     const agent = await t.owner().agents.create({
       name: 'Approver',
       instructions: AGENT_INSTRUCTIONS,
@@ -220,7 +220,9 @@ describe('assistant plugin contributions', () => {
 
     await t.owner().agents.try({ id: agent.id, text: 'Leave balances?' });
 
-    expect(searched()).not.toContain('hr:leave.balances');
+    expect(lastToolResult(model.chats().at(-2) ?? { model: '', messages: [] })).toContain(
+      '"procedure":"hr:leave.balances","allowed":false',
+    );
     expect(model.lastToolResult()).toContain('FORBIDDEN');
     expect(hr.calls.length).toBe(before);
   });
