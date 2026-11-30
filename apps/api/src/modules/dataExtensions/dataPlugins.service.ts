@@ -1,5 +1,5 @@
 import { callerUserId, type Db, dataFields, dataPlugins } from '@erxes/core-db';
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import {
   type ObjectsPlugin,
@@ -49,6 +49,9 @@ const describe = async (client: Db, owners: ObjectsPlugin[]) => {
   return owners.map((owner) => {
     const link = linked.get(owner.plugin);
 
+    // Who connected it is known only when a member did; one connected from the start has none.
+    const connectedRow = link?.connected ? link : undefined;
+
     return {
       plugin: owner.plugin,
       title: owner.title,
@@ -64,9 +67,9 @@ const describe = async (client: Db, owners: ObjectsPlugin[]) => {
           problem: viewProblem(object, columns.get(object.type), fieldCount.ofType(type.type) > 0),
         };
       }),
-      connected: Boolean(link),
-      connectedAt: link?.connectedAt ?? null,
-      connectedBy: link?.connectedBy ?? null,
+      connected: owner.connected,
+      connectedAt: connectedRow?.connectedAt ?? null,
+      connectedBy: connectedRow?.connectedBy ?? null,
       fieldCount: fieldCount.ofOwner(owner),
     };
   });
@@ -103,8 +106,11 @@ export const connectPlugin = async (client: Db, plugin: string) => {
 
   await client
     .insert(dataPlugins)
-    .values({ plugin, connectedBy: callerUserId() })
-    .onConflictDoNothing();
+    .values({ plugin, connected: true, connectedBy: callerUserId() })
+    .onConflictDoUpdate({
+      target: [dataPlugins.orgId, dataPlugins.plugin],
+      set: { connected: true, connectedBy: callerUserId(), connectedAt: sql`now()` },
+    });
 
   return described(client, { ...owner, connected: true });
 };
@@ -121,7 +127,14 @@ export const disconnectPlugin = async (client: Db, plugin: string) => {
     );
   }
 
-  await client.delete(dataPlugins).where(eq(dataPlugins.plugin, plugin));
+  // Kept as a row: a plugin with none is connected.
+  await client
+    .insert(dataPlugins)
+    .values({ plugin, connected: false })
+    .onConflictDoUpdate({
+      target: [dataPlugins.orgId, dataPlugins.plugin],
+      set: { connected: false },
+    });
 
   return described(client, { ...owner, connected: false });
 };

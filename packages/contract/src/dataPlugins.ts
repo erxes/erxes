@@ -40,8 +40,8 @@ const PluginInput = z.object({ plugin: PluginName });
 
 /**
  * Plugins connected to Data Extensions: a connected plugin's record types take fields, and its
- * records' own fields (read through its views) go into formulas and rollups. Connecting needs
- * `properties.manage`.
+ * records' own fields (read through its views) go into formulas and rollups. An installed plugin
+ * with objects is connected until a member disconnects it. Connecting needs `properties.manage`.
  */
 export const dataPluginsContract = {
   list: base
@@ -58,7 +58,7 @@ export const dataPluginsContract = {
       path: '/data-plugins/{plugin}/connect',
       summary: 'Connect a plugin',
       description:
-        'Lets members add fields to the plugin’s objects. 400 PLUGIN_NOT_INSTALLED when it is not installed or declares no objects.',
+        'Lets members add fields to the plugin’s objects again after a disconnect. 400 PLUGIN_NOT_INSTALLED when it is not installed or declares no objects.',
     })
     .input(PluginInput)
     .output(DataExtensionPlugin),

@@ -13,6 +13,7 @@ import {
 import type { CONDITION_MATCHES } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -234,14 +235,20 @@ export const dataFields = pgTable(
 );
 
 /**
- * A plugin connected to Data Extensions here: its manifest `objects` take fields, and formulas
- * and rollups read their own fields through the plugin's views.
+ * A plugin's link to Data Extensions here: while connected, its manifest `objects` take fields,
+ * and formulas and rollups read their own fields through the plugin's views.
  */
 export const dataPlugins = pgTable(
   'data_plugins',
   {
     orgId: orgIdColumn(),
     plugin: text().notNull(),
+    /**
+     * False once a member disconnects it. An installed plugin with no row is connected, as a
+     * plugin's records took custom fields with no setup step before Data Extensions.
+     */
+    connected: boolean().notNull().default(true),
+    /** Who connected it last and when; null for one connected from the start. */
     connectedBy: text(),
     connectedAt: createdAt(),
   },

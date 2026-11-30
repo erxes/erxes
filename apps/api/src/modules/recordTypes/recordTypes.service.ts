@@ -35,10 +35,14 @@ export interface ObjectsPlugin {
 export const objectsPlugins = async (client: Db): Promise<ObjectsPlugin[]> => {
   const [rows, links] = await Promise.all([
     installedPlugins(client).orderBy(asc(plugins.name)),
-    client.select({ plugin: dataPlugins.plugin }).from(dataPlugins),
+    client
+      .select({ plugin: dataPlugins.plugin })
+      .from(dataPlugins)
+      .where(eq(dataPlugins.connected, false)),
   ]);
 
-  const connected = new Set(links.map((link) => link.plugin));
+  // Connected unless a member disconnected it.
+  const disconnected = new Set(links.map((link) => link.plugin));
 
   return rows.flatMap(({ name, manifest }) =>
     manifest?.objects?.length
@@ -47,7 +51,7 @@ export const objectsPlugins = async (client: Db): Promise<ObjectsPlugin[]> => {
             plugin: name,
             title: manifest.title,
             objects: manifest.objects,
-            connected: connected.has(name),
+            connected: !disconnected.has(name),
           },
         ]
       : [],

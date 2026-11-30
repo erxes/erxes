@@ -1100,6 +1100,13 @@
       "when": 1795970487372,
       "tag": "0156_api_key_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796009915606,
+      "tag": "0157_data_plugins_connected",
+      "breakpoints": true
     }
   ]
 }

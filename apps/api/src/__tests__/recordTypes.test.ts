@@ -45,9 +45,26 @@ describe('record types members can extend', () => {
   const types = async () => (await t.member().recordTypes.list({})).data.map((row) => row.type);
 
   it("lists core's record types, then each connected plugin's objects", async () => {
+    const core = ['core.customer', 'core.company', 'core.product', 'core.member'];
+
     await register(hrManifest());
 
-    expect(await types()).toEqual(['core.customer', 'core.company', 'core.product', 'core.member']);
+    // Connected from the start, as plugin records took custom fields before.
+    expect(await types()).toEqual([...core, 'hr.employee']);
+    await expect(t.owner().dataPlugins.list({})).resolves.toMatchObject({
+      data: [{ plugin: 'hr', connected: true, connectedBy: null }],
+    });
+    await expect(t.member().dataPlugins.disconnect({ plugin: 'hr' })).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(t.owner().dataPlugins.disconnect({ plugin: 'hr' })).resolves.toMatchObject({
+      connected: false,
+    });
+    expect(await types()).toEqual(core);
+    // A disconnect is this organisation's own: another that has HR still extends it.
+    expect(
+      (await t.other().recordTypes.list({})).data.some((row) => row.type === 'hr.employee'),
+    ).toBe(true);
     await expect(t.member().dataPlugins.connect({ plugin: 'hr' })).rejects.toMatchObject({
       status: 403,
     });
@@ -72,10 +89,6 @@ describe('record types members can extend', () => {
     ]);
     expect(data.at(-1)).toEqual({ ...EMPLOYEE, plugin: 'hr', nativeFields: [] });
     expect(data[0]?.nativeFields.map((field) => field.key)).toContain('firstName');
-    // Another organisation hasn't connected HR.
-    expect(
-      (await t.other().recordTypes.list({})).data.some((row) => row.type === 'hr.employee'),
-    ).toBe(false);
   });
 
   it('refuses objects that are not the plugin’s, or need permissions it doesn’t declare', async () => {
@@ -109,7 +122,7 @@ describe('formulas over a connected plugin’s records', { timeout: 300_000 }, (
       {
         plugin: 'hr',
         title: 'HR',
-        connected: false,
+        connected: true,
         objects: [
           {
             type: 'hr.employee',
