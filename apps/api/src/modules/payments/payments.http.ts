@@ -15,7 +15,7 @@ const Params = z.object({ id: z.string(), sig: z.string() });
  * What a payer back from a card page sees when the invoice's caller gave no
  * `returnUrl`: a page saying where the payment stands, not a JSON answer.
  */
-export const returnPage = (paid: boolean) => {
+const returnPage = (paid: boolean) => {
   const [title, text] = paid
     ? ['Төлбөр төлөгдлөө · Payment received', 'Энэ хуудсыг хааж болно. You can close this page.']
     : [
