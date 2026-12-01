@@ -67,14 +67,5 @@ afterAll(async () => {
   const { pool } = await import('#/db/client.ts');
 
   await pool.end();
-  await run(
-    adminUrl,
-    `DO $$ BEGIN
-       FOR i IN 1..50 LOOP
-         EXIT WHEN NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = '${database}');
-         PERFORM pg_sleep(0.1);
-       END LOOP;
-     END $$`,
-  );
   await run(adminUrl, `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
 });
