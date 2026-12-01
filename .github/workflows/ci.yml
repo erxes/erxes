@@ -28,7 +28,7 @@ env:
 jobs:
   static:
     name: Static checks and builds
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       # What the applied-migrations check compares with: the pull request's or merge group's base, or the push's previous head.
@@ -68,7 +68,7 @@ jobs:
 
   integration:
     name: Tests on Postgres (${{ matrix.shard }}/2)
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     # The tests are the longest job; two runners halve them.
     strategy:
@@ -104,7 +104,7 @@ jobs:
 
   models:
     name: TLA+ models
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -129,7 +129,7 @@ jobs:
     # them. Smoke test and flows each need a fresh database, so each gets its own
     # copy of the deploy stack: the flows' on :8080, the smoke test's on :8081.
     name: Images, scan, smoke test and daily flows in Chromium
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       # docker-bake.hcl's tags; the compose stacks run them.
@@ -216,7 +216,7 @@ jobs:
     # A package that only works inside the monorepo (an import of an undeclared
     # dependency, a file missing from `files`) fails here, before it is published.
     name: Packed packages install and work outside the workspace
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     # A plugin create-erxes generates runs its own tests and tenancy guard.
     services:
@@ -257,7 +257,7 @@ jobs:
     name: Check
     needs: [static, integration, models, images, packages]
     if: always()
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     steps:
       - name: Every job passed
         env:
@@ -271,7 +271,7 @@ jobs:
     name: Push images to GHCR and Docker Hub
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/postgre'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
