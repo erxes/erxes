@@ -242,15 +242,15 @@ export type TRecordContactsChange = { customerId?: string | null; companyId?: st
 
 /**
  * A record's or draft's customer and company, shared with extensions.
- * Its host shares them with other plugins' sections: a deal's decide the cars a repair shop
- * offers for it. They change as the member changes them.
+ * Its host shares them with other plugins' sections, which may offer what those contacts have.
+ * They change as the member changes them.
  */
 export type TRecordExtensionContacts = {
   customerId: string | null;
   companyId: string | null;
   /**
-   * Sets them, when the host lets sections do it: a car picked for a deal with no customer gives
-   * the deal the car's driver.
+   * Sets them, when the host lets sections do it: something picked in a section may bring its
+   * own customer to a record that has none.
    */
   onChange?: (change: TRecordContactsChange) => void;
 };
@@ -267,9 +267,9 @@ export type TRecordExtensionProps = TRecordSlotProps & {
  * `useImperativeHandle(ref, () => ({ save }), [its input])`.
  */
 export type TDraftExtensionProps = {
-  /** The draft's record type, e.g. `sales:deal`. */
+  /** The draft's record type, `<plugin>:<record>`. */
   contentType: string;
-  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`), e.g. a car. */
+  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`). */
   defaults: Record<string, unknown>;
   /** The draft's customer and company as the member fills them in, when its host shares them. */
   contacts?: TRecordExtensionContacts;
@@ -279,15 +279,15 @@ export type TDraftExtensionProps = {
 
 /**
  * A plugin's sections and card line on another plugin's record type.
- * A repair shop's vehicle on a deal. The type's plugin chooses where they go: on the record's
- * Detail tab with `RecordExtensions`, in its draft with `useDraftExtensions`, which saves each
- * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
- * under its title; each part is kept apart if it crashes.
+ * The type's plugin chooses where they go: on the record's Detail tab with `RecordExtensions`, in
+ * its draft with `useDraftExtensions`, which saves each section after the record, and on its
+ * cards with `RecordCardExtensions`. Each section is drawn under its title; each part is kept
+ * apart if it crashes.
  */
 export type TRecordExtension = {
-  /** Unique within the plugin, e.g. `vehicle`. */
+  /** Unique within the plugin. */
   name: string;
-  /** The record types it extends, e.g. `sales:deal`. */
+  /** The record types it extends, each `<plugin>:<record>` of another plugin. */
   hosts: string[];
   title: string;
   icon: React.ElementType;
@@ -296,8 +296,8 @@ export type TRecordExtension = {
   /** Its section in a draft of the record. */
   New?: React.ComponentType<TDraftExtensionProps>;
   /**
-   * Its line on the record's cards, such as a deal's on a board: text only, no buttons, since a
-   * click on the card opens the record. A board draws many at once, so it reads them in batches.
+   * Its line on the record's cards, such as on a board: text only, no buttons, since a click on
+   * the card opens the record. A board draws many at once, so it reads them in batches.
    */
   Card?: React.ComponentType<TRecordSlotProps>;
 };

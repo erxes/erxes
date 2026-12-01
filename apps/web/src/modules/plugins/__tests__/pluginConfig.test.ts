@@ -60,8 +60,14 @@ const FULL = {
     { name: 'stays', title: 'Stays', icon: slot, hosts: ['core:customer'], component: slot },
   ],
   recordExtensions: [
-    { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Detail: slot, New: slot },
-    { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal', 'tasks:task'], New: slot },
+    { name: 'first', title: 'First', icon: slot, hosts: ['host:record'], Detail: slot, New: slot },
+    {
+      name: 'second',
+      title: 'Second',
+      icon: slot,
+      hosts: ['host:record', 'other:record'],
+      New: slot,
+    },
   ],
   settings: [{ path: '/pms/settings', label: 'Rates', icon: slot }],
   integrations: [
@@ -186,23 +192,23 @@ describe('the other lists a plugin adds', () => {
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'] },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Detail: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['host:record'] },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], Detail: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['core:customer'], Detail: slot },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], New: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['core:customer'], Detail: slot },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], New: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: [], Detail: slot },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['tasks:task'], Detail: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: [], Detail: slot },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['other:record'], Detail: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Card: 'Guest' },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Card: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['host:record'], Card: 'First' },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], Card: slot },
     ],
     [
       'settings',

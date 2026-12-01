@@ -33,7 +33,7 @@ setFileStorage(coreFileStorage);
 setRecordTimeline(lazyNamed(() => import('./modules/activity/SharedTimeline'), 'SharedTimeline'));
 
 // A plugin's record, draft and cards show other plugins' sections and lines on them
-// (`recordExtensions`): a deal's vehicle from a repair shop's plugin.
+// (`recordExtensions`).
 setRecordExtensions(
   lazyNamed(() => import('./modules/plugins/PluginRecordExtensions'), 'PluginRecordExtensions'),
 );
