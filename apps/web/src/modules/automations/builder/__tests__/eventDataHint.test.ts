@@ -53,7 +53,7 @@ describe('EventDataHint', () => {
   });
 
   it('does not ask the member to wait for an event that arrived with nothing, or for core’s', () => {
-    const arrived = textFor({ label: 'Office opened', source: 'hr', seen: true }, null);
+    const arrived = textFor({ label: 'Office opened', source: 'xy', seen: true }, null);
 
     expect(arrived).toContain('carries no data of its own.');
     expect(arrived).not.toContain('No data from this event yet');

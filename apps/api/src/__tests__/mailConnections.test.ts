@@ -49,7 +49,7 @@ describe('mail service connections', () => {
         fromName: 'Acme Shop',
       },
     ]);
-    expect(await t.hr().emails.mailConnections({})).toEqual(listed);
+    expect(await t.xy().emails.mailConnections({})).toEqual(listed);
     expect((await t.other().emails.mailConnections({})).data).toEqual([]);
     expect(JSON.stringify(listed)).not.toContain('127.0.0.1');
   });
@@ -58,7 +58,7 @@ describe('mail service connections', () => {
     const shop = await connectSmtp('Plugin mail', 'orders@acme.mn');
 
     expect(
-      await t.hr().emails.send({
+      await t.xy().emails.send({
         to: ['buyer@mail.mn'],
         subject: 'Your order',
         body: 'It ships today.',
@@ -103,7 +103,7 @@ describe('mail service connections', () => {
       t.owner().broadcasts.test({ id: draft.id, to: ['reader@mail.mn'] }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
     await expect(
-      t.hr().emails.send({ to: ['x@mail.mn'], subject: 'Hi', body: 'Hi', connectionId: news.id }),
+      t.xy().emails.send({ to: ['x@mail.mn'], subject: 'Hi', body: 'Hi', connectionId: news.id }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
     await expect(
       t.owner().broadcasts.create({
@@ -132,26 +132,26 @@ describe('mail service connections', () => {
   it('sends a plugin’s email as its portal’s go, and through Organization email once the connection is off', async () => {
     const shop = await connectSmtp('Portal mail', 'hello@shop.mn');
     const portal = await t.owner().portals.create({ name: 'Nomad Shop' });
-    const message = { to: ['guest@mail.mn'], subject: 'Your booking', body: 'See you soon.' };
+    const message = { to: ['guest@mail.mn'], subject: 'Your visit', body: 'See you soon.' };
 
     // Only a portal the plugin is on.
-    await expect(t.hr().emails.send({ ...message, portalId: portal.id })).rejects.toMatchObject({
+    await expect(t.xy().emails.send({ ...message, portalId: portal.id })).rejects.toMatchObject({
       code: 'UNKNOWN_PORTAL',
     });
 
-    await t.hr().portals.attach({ id: portal.id, recordId: 'shop-1' });
+    await t.xy().portals.attach({ id: portal.id, recordId: 'shop-1' });
     await t.owner().portals.update({ id: portal.id, mailConnectionId: shop.id });
 
     await expect(
-      t.hr().emails.send({ ...message, portalId: portal.id, connectionId: shop.id }),
+      t.xy().emails.send({ ...message, portalId: portal.id, connectionId: shop.id }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
 
-    await t.hr().emails.send({ ...message, portalId: portal.id });
+    await t.xy().emails.send({ ...message, portalId: portal.id });
     await settle();
     expect(mailTo('guest@mail.mn').at(-1)?.data).toContain('From: Nomad Shop <hello@shop.mn>');
 
     await t.owner().integrations.update({ key: 'smtp', id: shop.id, status: 'disabled' });
-    await t.hr().emails.send({ ...message, to: ['later@mail.mn'], portalId: portal.id });
+    await t.xy().emails.send({ ...message, to: ['later@mail.mn'], portalId: portal.id });
     await settle();
 
     expect(mailTo('later@mail.mn')).toEqual([]);

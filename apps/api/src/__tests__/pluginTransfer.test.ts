@@ -6,7 +6,7 @@ import { pluginApi } from './pluginApi';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
-/** A plugin's records through core's import and export: core keeps the file and the jobs, the `hr` plugin's API answers the pages. */
+/** A plugin's records through core's import and export: core keeps the file and the jobs, the `xy` plugin's API answers the pages. */
 describe('import and export of plugin records', { timeout: 300_000 }, () => {
   useTestDatabase();
 
@@ -30,17 +30,17 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
   /** Registers one transfer record type of `type`, imported under `importPermission`. */
   const register = async (type: `${string}:${string}`, importPermission: string) =>
     t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '4',
       permissions: [
-        { action: 'hr.employee.export', label: 'Export employees' },
-        { action: 'hr.employee.import', label: 'Import employees' },
+        { action: 'xy.employee.export', label: 'Export employees' },
+        { action: 'xy.employee.import', label: 'Import employees' },
       ],
       transfer: [
         {
           type,
           label: 'employees',
-          exportPermission: 'hr.employee.export',
+          exportPermission: 'xy.employee.export',
           importPermission,
           columns: [{ key: 'name', label: 'Name' }],
         },
@@ -51,19 +51,19 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
     const api = await pluginApi(t.url(''));
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '3',
       api: { url: api.url },
       permissions: [
-        { action: 'hr.employee.export', label: 'Export employees' },
-        { action: 'hr.employee.import', label: 'Import employees' },
+        { action: 'xy.employee.export', label: 'Export employees' },
+        { action: 'xy.employee.import', label: 'Import employees' },
       ],
       transfer: [
         {
-          type: 'hr:employee',
+          type: 'xy:employee',
           label: 'employees',
-          exportPermission: 'hr.employee.export',
-          importPermission: 'hr.employee.import',
+          exportPermission: 'xy.employee.export',
+          importPermission: 'xy.employee.import',
           columns: [
             { key: 'name', label: 'Name', aliases: ['Нэр'] },
             { key: 'hiredAt', label: 'Hired', importable: false },
@@ -90,32 +90,32 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
     // Members see the plugin's records once their role holds its permissions.
     expect((await t.member().transfer.types()).data.map((type) => type.recordType)).toEqual([]);
     await expect(
-      t.member().transfer.createExport({ recordType: 'hr:employee', columns: ['name'] }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'hr.employee.export' } });
-    await expect(t.owner().transfer.columns({ recordType: 'hr:nothing' })).rejects.toMatchObject({
+      t.member().transfer.createExport({ recordType: 'xy:employee', columns: ['name'] }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'xy.employee.export' } });
+    await expect(t.owner().transfer.columns({ recordType: 'xy:nothing' })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
 
     const role = await t.owner().roles.create({
-      name: 'HR clerk',
-      permissions: ['hr.employee.export', 'hr.employee.import'],
+      name: 'XY clerk',
+      permissions: ['xy.employee.export', 'xy.employee.import'],
     });
 
     await t.owner().users.update({ id: t.ids.member, role: role.key });
     expect((await t.member().transfer.types()).data).toEqual([
       {
-        recordType: 'hr:employee',
+        recordType: 'xy:employee',
         label: 'employees',
-        plugin: 'hr',
+        plugin: 'xy',
         canImport: true,
         canExport: true,
       },
     ]);
-    expect((await t.member().transfer.columns({ recordType: 'hr:employee' })).data).toHaveLength(2);
+    expect((await t.member().transfer.columns({ recordType: 'xy:employee' })).data).toHaveLength(2);
 
     // Export: core asks for pages until the cursor is null and writes the file.
     const job = await t.member().transfer.createExport({
-      recordType: 'hr:employee',
+      recordType: 'xy:employee',
       format: 'csv',
       columns: ['name', 'hiredAt'],
       // The plugin's own list filter and the selected rows go to it as they are.
@@ -131,7 +131,7 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
     expect(api.transfers[0]).toMatchObject({
       path: '/transfer/export',
       userId: t.ids.member,
-      type: 'hr:employee',
+      type: 'xy:employee',
       columns: ['name', 'hiredAt'],
       query: { search: 'b', ids: ['e1', 'e2'], params: { status: ['active'], branchId: 'b1' } },
       idempotencyKey: api.transfers[0]?.requestId,
@@ -144,14 +144,14 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
       ['Bat', '2024-01-02'],
       ["'=cmd", ''],
     ]);
-    expect((await t.owner().audit.list({ action: 'hr.employee.exported' })).data).toHaveLength(1);
+    expect((await t.owner().audit.list({ action: 'xy.employee.exported' })).data).toHaveLength(1);
 
     // Import: the check and the run each send the batch; the plugin says what each row did.
     const file = await upload('staff.csv', Buffer.from('Нэр,Note\nDorj,a\n,b\nSaraa,c\n'));
 
     const { id } = await t
       .member()
-      .transfer.createImport({ recordType: 'hr:employee', fileId: file.id });
+      .transfer.createImport({ recordType: 'xy:employee', fileId: file.id });
 
     await settle();
     expect(await t.member().transfer.import({ id })).toMatchObject({ mapping: { 0: 'name' } });
@@ -197,23 +197,23 @@ describe('import and export of plugin records', { timeout: 300_000 }, () => {
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'contacts.export' } });
 
     // Uninstalled: gone from the types, and refused.
-    await t.owner().plugins.uninstall({ name: 'hr' });
+    await t.owner().plugins.uninstall({ name: 'xy' });
     expect((await t.member().transfer.types()).data).toEqual([]);
     await expect(
-      t.member().transfer.createExport({ recordType: 'hr:employee', columns: ['name'] }),
+      t.member().transfer.createExport({ recordType: 'xy:employee', columns: ['name'] }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await api.close();
   });
 
   it('refuses a record type outside the plugin’s name, or one naming a permission it does not declare', async () => {
-    await expect(register('sales:employee', 'hr.employee.import')).rejects.toMatchObject({
+    await expect(register('stark:employee', 'xy.employee.import')).rejects.toMatchObject({
       status: 400,
       code: 'NAMESPACE_REQUIRED',
     });
-    await expect(register('hr:employee', 'hr.employee.delete')).rejects.toMatchObject({
+    await expect(register('xy:employee', 'xy.employee.delete')).rejects.toMatchObject({
       status: 400,
       code: 'UNKNOWN_PERMISSION',
-      data: { permissions: ['hr.employee.delete'] },
+      data: { permissions: ['xy.employee.delete'] },
     });
   });
 });
@@ -230,16 +230,16 @@ describe('a plugin import of grouped rows', { timeout: 300_000 }, () => {
     const api = await pluginApi(t.url(''));
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '3',
       api: { url: api.url },
-      permissions: [{ action: 'hr.shift.import', label: 'Import shifts' }],
+      permissions: [{ action: 'xy.shift.import', label: 'Import shifts' }],
       transfer: [
         {
-          type: 'hr:shift',
+          type: 'xy:shift',
           label: 'shifts',
-          exportPermission: 'hr.shift.import',
-          importPermission: 'hr.shift.import',
+          exportPermission: 'xy.shift.import',
+          importPermission: 'xy.shift.import',
           batchStart: 'date',
           columns: [
             { key: 'date', label: 'Date' },
@@ -262,7 +262,7 @@ describe('a plugin import of grouped rows', { timeout: 300_000 }, () => {
 
     const { id } = await t
       .owner()
-      .transfer.createImport({ recordType: 'hr:shift', fileId: file.id });
+      .transfer.createImport({ recordType: 'xy:shift', fileId: file.id });
 
     await settle();
     await t.owner().transfer.checkImport({ id });

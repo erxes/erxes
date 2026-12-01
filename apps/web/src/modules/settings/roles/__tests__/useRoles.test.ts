@@ -21,7 +21,7 @@ const role = (key: string, name: string, description: string | null): Role => ({
 const ROLES: Role[] = [
   role('owner', 'Owner', "Everything, including plugins and the audit log's retention"),
   role('admin', 'Admin', 'Everything except owner-only actions'),
-  role('member', 'Sales rep', 'Works with contacts and tags'),
+  role('member', 'Stark rep', 'Works with contacts and tags'),
   role('r_support', 'Support', null),
 ];
 
@@ -79,7 +79,7 @@ describe('role names in Mongolian', () => {
     expect([...container.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
       'Эзэмшигч: Плагин, аудитын бүртгэлийн хадгалалтын хугацаа зэрэг бүх зүйл',
       'Админ: Зөвхөн эзэмшигчийн үйлдлээс бусад бүх зүйл',
-      'Sales rep: Харилцагч, шошготой ажиллана',
+      'Stark rep: Харилцагч, шошготой ажиллана',
       'Support: null',
       'Админ',
     ]);

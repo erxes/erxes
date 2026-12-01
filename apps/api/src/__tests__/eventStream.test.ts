@@ -22,22 +22,22 @@ describe('event stream', () => {
     await adminDb()
       .transaction(async (tx) => {
         await tx.execute(
-          sql`select core_publish_event(${org}, 'hr', 'hr.contract.drafted', '{}'::jsonb, 'customer', ${customer.id}, 'Drafted a contract')`,
+          sql`select core_publish_event(${org}, 'xy', 'xy.contract.drafted', '{}'::jsonb, 'customer', ${customer.id}, 'Drafted a contract')`,
         );
         throw new Error('roll back');
       })
       .catch(() => undefined);
     await adminDb().execute(
-      sql`select core_publish_event(${org}, 'hr', 'hr.contract.signed', '{"contractId":"c1"}'::jsonb, 'customer', ${customer.id}, 'Signed contract C-1', '/hr/contracts/c1', null, 'contract-c1')`,
+      sql`select core_publish_event(${org}, 'xy', 'xy.contract.signed', '{"contractId":"c1"}'::jsonb, 'customer', ${customer.id}, 'Signed contract C-1', '/xy/contracts/c1', null, 'contract-c1')`,
     );
     await adminDb().execute(
-      sql`select core_publish_event(${org}, 'hr', 'hr.contract.signed', '{}'::jsonb, 'customer', ${customer.id}, 'Signed contract C-1', null, null, 'contract-c1')`,
+      sql`select core_publish_event(${org}, 'xy', 'xy.contract.signed', '{}'::jsonb, 'customer', ${customer.id}, 'Signed contract C-1', null, null, 'contract-c1')`,
     );
     expect(
       await dbError(
-        adminDb().execute(sql`select core_publish_event(${org}, 'hr', 'ecom.order.paid')`),
+        adminDb().execute(sql`select core_publish_event(${org}, 'xy', 'cyberdyne.order.paid')`),
       ),
-    ).toMatch(/must start with "hr\."/);
+    ).toMatch(/must start with "xy\."/);
 
     await settle();
 
@@ -47,28 +47,28 @@ describe('event stream', () => {
 
     expect(timeline.data.map((entry) => entry.summary)).toEqual(['Signed contract C-1']);
     expect(timeline.data[0]).toMatchObject({
-      source: 'hr',
-      link: '/hr/contracts/c1',
+      source: 'xy',
+      link: '/xy/contracts/c1',
       data: { contractId: 'c1' },
     });
 
-    // The owner hears about it in HR's inbox; running again changes nothing.
+    // The owner hears about it in XY's inbox; running again changes nothing.
     await settle();
 
-    const inbox = await t.member().notifications.list({ source: 'hr', kind: 'hr.contract.signed' });
+    const inbox = await t.member().notifications.list({ source: 'xy', kind: 'xy.contract.signed' });
 
     expect(inbox.totalCount).toBe(1);
   });
 
   it('lets plugins publish over HTTP, checks what they send, and notifies', async () => {
     await expect(
-      t.hr().events.publish({ events: [{ type: 'hr.x.y', summary: 'no subject' }] }),
+      t.xy().events.publish({ events: [{ type: 'xy.x.y', summary: 'no subject' }] }),
     ).rejects.toMatchObject({ code: 'SUBJECT_REQUIRED' });
 
-    const sent = await t.hr().events.publish({
+    const sent = await t.xy().events.publish({
       events: [
         {
-          type: 'hr.review.scheduled',
+          type: 'xy.review.scheduled',
           payload: { reviewId: 'r1' },
           notify: {
             userIds: [t.ids.member],
@@ -82,20 +82,20 @@ describe('event stream', () => {
     });
 
     const again = await t
-      .hr()
-      .events.publish({ events: [{ type: 'hr.review.scheduled', dedupeKey: 'review-r1' }] });
+      .xy()
+      .events.publish({ events: [{ type: 'xy.review.scheduled', dedupeKey: 'review-r1' }] });
 
     expect(sent).toEqual({ published: 1, duplicates: 0 });
     expect(again).toEqual({ published: 0, duplicates: 1 });
 
     await settle();
 
-    const inbox = await t.member().notifications.list({ kind: 'hr.review.scheduled' });
+    const inbox = await t.member().notifications.list({ kind: 'xy.review.scheduled' });
 
     expect(inbox.data[0]).toMatchObject({
       title: 'Review on Friday',
       priority: 'high',
-      source: 'hr',
+      source: 'xy',
       // What web needs to say it in the member's language.
       data: { text: { title: 'Review on {{day}}', values: { day: 'Friday' } } },
     });

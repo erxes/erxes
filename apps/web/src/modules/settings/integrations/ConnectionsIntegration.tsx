@@ -137,7 +137,7 @@ const Connect = ({ integration }: { integration: Integration }) => {
 
 /**
  * An integration's page: its connections, then any `tabs` of its own (a bank's accounts), then
- * those of the plugins' integrations that connect through it (Frontline's pages).
+ * those of the plugins' integrations that connect through it.
  */
 export const ConnectionsIntegration = ({
   integration,

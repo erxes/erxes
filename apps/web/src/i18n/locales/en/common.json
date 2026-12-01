@@ -632,8 +632,8 @@
     "chat": {
       "title": "Assistant",
       "welcome-title": "How can I help?",
-      "welcome-description": "Ask about your customers, deals and tasks.",
-      "suggestion-summary": "Summarize my open deals",
+      "welcome-description": "Ask about your customers, tasks and reports.",
+      "suggestion-summary": "Summarize my open tasks",
       "suggestion-leads": "Which leads need a follow-up?",
       "suggestion-email": "Draft a welcome email for a new customer",
       "placeholder": "Ask anything…",

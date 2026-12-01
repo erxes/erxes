@@ -59,7 +59,7 @@ export const panelHref = (list: string, entity: TRelationEntity) =>
 // A record's own page keeps its tab in the address (`RecordPage`).
 const serializePageQuery = createSerializer({ tab: parseAsString });
 
-/** A record's own page on a tab: `/sales/deals/d1?tab=notes`; empty is its default. */
+/** A record's own page on a tab: `/acme/items/d1?tab=notes`; empty is its default. */
 const recordPageHref = (page: string, tab: string) =>
   serializePageQuery(page, { tab: tab || null });
 

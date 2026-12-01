@@ -12,18 +12,18 @@ const permission = (action: string, group: string, source = 'core'): PermissionI
 });
 
 const catalog = [
-  permission('tickets.view', 'Tickets', 'frontline'),
+  permission('tickets.view', 'Tickets', 'wonka'),
   permission('contacts.view', 'Contacts'),
-  permission('deals.view', 'Deals', 'sales'),
+  permission('items.view', 'Items', 'stark'),
   permission('contacts.manage', 'Contacts'),
   permission('team.view', 'Team'),
 ];
 
-const titles: Record<string, string> = { frontline: 'Frontline', sales: 'Accounts', core: 'Core' };
+const titles: Record<string, string> = { wonka: 'Wonka', stark: 'Accounts', core: 'Core' };
 
 const sets = [
   {
-    source: 'frontline',
+    source: 'wonka',
     key: 'agent',
     label: 'Agent',
     description: null,
@@ -35,7 +35,7 @@ const sections = sectionsOf(catalog, sets, (source) => titles[source] ?? source)
 
 describe('sectionsOf', () => {
   it('puts core first, then the plugins by title, each by area', () => {
-    expect(sections.map((section) => section.title)).toEqual(['Core', 'Accounts', 'Frontline']);
+    expect(sections.map((section) => section.title)).toEqual(['Core', 'Accounts', 'Wonka']);
     expect(sections[0]?.groups.map((group) => group.name)).toEqual(['Contacts', 'Team']);
     expect(sections[0]?.actions).toEqual(['contacts.view', 'contacts.manage', 'team.view']);
     expect(sections[2]?.sets.map((set) => set.key)).toEqual(['agent']);
@@ -54,9 +54,9 @@ describe('filterSections', () => {
   });
 
   it('keeps all of a section its title matches, with its sets', () => {
-    const shown = filterSections(sections, 'front', 'all', none);
+    const shown = filterSections(sections, 'won', 'all', none);
 
-    expect(shown.map((section) => section.source)).toEqual(['frontline']);
+    expect(shown.map((section) => section.source)).toEqual(['wonka']);
     expect(shown[0]?.sets).toHaveLength(1);
   });
 
@@ -69,7 +69,7 @@ describe('filterSections', () => {
       );
 
     expect(actionsOf('granted')).toEqual(['contacts.view', 'tickets.view']);
-    expect(actionsOf('not-granted')).toEqual(['contacts.manage', 'team.view', 'deals.view']);
+    expect(actionsOf('not-granted')).toEqual(['contacts.manage', 'team.view', 'items.view']);
     expect(filterSections(sections, '', 'granted', granted).every((s) => !s.sets.length)).toBe(
       true,
     );

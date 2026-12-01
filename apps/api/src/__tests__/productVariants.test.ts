@@ -102,10 +102,10 @@ describe('product variants and tags', { timeout: 120_000 }, () => {
     // A plugin with products:read reads product tags, not contact tags.
     const offer = await t.owner().tags.create({ type: 'product', name: 'Offer' });
 
-    expect((await t.hr().tags.list({ type: 'product' })).data.map((tag) => tag.id)).toEqual([
+    expect((await t.xy().tags.list({ type: 'product' })).data.map((tag) => tag.id)).toEqual([
       offer.id,
     ]);
-    await expect(t.hr().tags.list({ type: 'customer' })).rejects.toMatchObject({
+    await expect(t.xy().tags.list({ type: 'customer' })).rejects.toMatchObject({
       status: 403,
       code: 'NOT_ALLOWED',
     });

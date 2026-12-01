@@ -11,36 +11,36 @@ describe('contacts and members for plugins', () => {
   const t = useTwoOrgs();
 
   it('lists, searches, creates, updates and links contacts, as the plugin', async () => {
-    const hr = t.hr();
+    const xy = t.xy();
 
     // A chat visitor known only by name: no email or phone to find them by.
-    const visitor = await hr.customers.create({ firstName: 'Bold', state: 'lead' });
+    const visitor = await xy.customers.create({ firstName: 'Bold', state: 'lead' });
 
     expect(visitor).toMatchObject({ state: 'lead', source: 'plugin' });
 
-    const updated = await hr.customers.update({
+    const updated = await xy.customers.update({
       id: visitor.id,
       primaryEmail: 'bold@mail.mn',
       emails: ['bold@mail.mn'],
     });
 
     expect(updated.primaryEmail).toBe('bold@mail.mn');
-    expect((await hr.customers.list({ search: 'bold@mail' })).data.map((row) => row.id)).toEqual([
+    expect((await xy.customers.list({ search: 'bold@mail' })).data.map((row) => row.id)).toEqual([
       visitor.id,
     ]);
 
-    const company = await hr.companies.create({ primaryName: 'Nomad LLC' });
+    const company = await xy.companies.create({ primaryName: 'Nomad LLC' });
 
-    await hr.companies.update({ id: company.id, website: 'https://nomad.mn' });
-    await hr.customers.linkCompany({ id: visitor.id, companyId: company.id, role: 'Buyer' });
+    await xy.companies.update({ id: company.id, website: 'https://nomad.mn' });
+    await xy.customers.linkCompany({ id: visitor.id, companyId: company.id, role: 'Buyer' });
 
-    expect((await hr.customers.companies({ id: visitor.id })).data[0]).toMatchObject({
+    expect((await xy.customers.companies({ id: visitor.id })).data[0]).toMatchObject({
       id: company.id,
     });
-    expect((await hr.companies.people({ id: company.id })).data[0]).toMatchObject({
+    expect((await xy.companies.people({ id: company.id })).data[0]).toMatchObject({
       id: visitor.id,
     });
-    expect((await hr.companies.list({ search: 'Nomad' })).data[0]).toMatchObject({
+    expect((await xy.companies.list({ search: 'Nomad' })).data[0]).toMatchObject({
       id: company.id,
       website: 'https://nomad.mn',
     });
@@ -48,29 +48,29 @@ describe('contacts and members for plugins', () => {
     // The audit log names the plugin, and the other organisation sees none of it.
     const audit = await t.owner().audit.list({ targetId: visitor.id, action: 'customer.updated' });
 
-    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'hr' });
+    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'xy' });
     expect((await t.other().customers.list({ search: 'bold' })).data).toEqual([]);
   });
 
   it('tells a plugin that keeps contacts when a customer or company is deleted', async () => {
-    const api = await pluginApi(t.url(''), 'tms');
+    const api = await pluginApi(t.url(''), 'wayne');
 
     onTestFinished(api.close);
 
-    const secret = await rotatePluginSecret('tms');
+    const secret = await rotatePluginSecret('wayne');
 
     const token = async (org?: string) =>
       (
         await t.client().plugins.token({
           grant_type: 'client_credentials',
-          client_id: 'tms',
+          client_id: 'wayne',
           client_secret: secret,
           org,
         })
       ).access_token;
 
     await t.client(await token()).plugins.registerManifest({
-      title: 'TMS',
+      title: 'Wayne',
       version: '1',
       api: { url: api.url },
       scopes: ['customers:read'],
@@ -96,26 +96,26 @@ describe('contacts and members for plugins', () => {
   });
 
   it('reads team members', async () => {
-    const hr = t.hr();
+    const xy = t.xy();
 
-    const team = await hr.users.list({ isActive: true });
+    const team = await xy.users.list({ isActive: true });
 
     expect(
       team.data.map((user) => user.email ?? '').toSorted((a, b) => a.localeCompare(b)),
     ).toEqual(['member@acme.mn', 'owner@acme.mn']);
-    expect(await hr.users.get({ id: t.ids.member })).toMatchObject({ email: 'member@acme.mn' });
+    expect(await xy.users.get({ id: t.ids.member })).toMatchObject({ email: 'member@acme.mn' });
   });
 
   it('needs the scopes, and leaves deleting, merging, tagging and the team to members', async () => {
     const service = t.client(await t.pluginToken());
 
     await service.plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['customers:read'],
     });
 
-    const reader = t.hr();
+    const reader = t.xy();
     const { id } = await t.owner().customers.create({ firstName: 'Saraa' });
 
     expect((await reader.customers.list({})).data.map((row) => row.id)).toContain(id);

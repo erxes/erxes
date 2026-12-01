@@ -55,13 +55,13 @@ import { pluginLabel } from '~/lib/members';
 import { initialMark, logoOf } from '~/modules/settings/integrations/logos';
 
 export interface CatalogItem {
-  /** `core.customer.created`, `hr.leave.approved`, `core.email.send` … */
+  /** `core.customer.created`, `acme.request.approved`, `core.email.send` … */
   type: string;
   label: string;
   description?: string | null;
   /** `core` or the plugin. */
   source: string;
-  /** The integration an action belongs to (`qpay`, `frontline.facebook`), and its name. */
+  /** The integration an action belongs to (`qpay`, `acme.facebook`), and its name. */
   integration?: string | null;
   integrationName?: string | null;
   /** Listed, but not offered yet. */
@@ -131,7 +131,7 @@ const areaOf = (item: CatalogItem): CatalogGroup => {
 export const groupOf = (item: CatalogItem): CatalogGroup =>
   item.comingSoon ? { ...areaOf(item), comingSoon: true, order: 200 } : areaOf(item);
 
-/** What a word in a plugin's type usually means, first match first (`frontline.facebook.message_received`). */
+/** What a word in a plugin's type usually means, first match first (`acme.facebook.message_received`). */
 const WORD_ICONS: [RegExp, TablerIcon][] = [
   [/^facebook$/, IconBrandFacebook],
   [/^instagram$/, IconBrandInstagram],
@@ -202,7 +202,7 @@ const sectionName = (word: string) => {
   return plural.charAt(0).toUpperCase() + plural.slice(1);
 };
 
-/** A plugin's items by what they are about (`frontline.ticket.…` under Tickets), channels together. */
+/** A plugin's items by what they are about (`acme.ticket.…` under Tickets), channels together. */
 export const sectionsOf = (items: CatalogItem[]) => {
   const byName = new Map<string, CatalogItem[]>();
 

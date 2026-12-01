@@ -137,17 +137,17 @@ describe('integration actions', { timeout: 180_000 }, () => {
       name: 'Facebook',
       summary: 'Messenger and page comments in the inbox',
       category: 'social',
-      permission: 'hr.integration.manage',
+      permission: 'xy.integration.manage',
     } as const;
 
     const manifest = {
-      title: 'HR',
+      title: 'XY',
       version: '8',
-      permissions: [{ action: 'hr.integration.manage', label: 'Manage integrations' }],
+      permissions: [{ action: 'xy.integration.manage', label: 'Manage integrations' }],
       integrations: [facebook],
       actions: [
-        { type: 'hr.facebook.reply', label: 'Reply on Facebook', integration: 'facebook' },
-        { type: 'hr.leave.create', label: 'Request leave' },
+        { type: 'xy.facebook.reply', label: 'Reply on Facebook', integration: 'facebook' },
+        { type: 'xy.leave.create', label: 'Request leave' },
       ],
     };
 
@@ -157,7 +157,7 @@ describe('integration actions', { timeout: 180_000 }, () => {
     await register(manifest);
 
     const actions = (await t.owner().automations.catalog({})).actions.filter(
-      (action) => action.source === 'hr',
+      (action) => action.source === 'xy',
     );
 
     expect(
@@ -167,20 +167,20 @@ describe('integration actions', { timeout: 180_000 }, () => {
         integrationName,
       })),
     ).toEqual([
-      { type: 'hr.facebook.reply', integration: 'hr.facebook', integrationName: 'Facebook' },
-      { type: 'hr.leave.create', integration: null, integrationName: null },
+      { type: 'xy.facebook.reply', integration: 'xy.facebook', integrationName: 'Facebook' },
+      { type: 'xy.leave.create', integration: null, integrationName: null },
     ]);
     expect(
       (await t.owner().integrations.list()).data.find(
-        (integration) => integration.plugin === 'hr' && integration.key === 'facebook',
+        (integration) => integration.plugin === 'xy' && integration.key === 'facebook',
       )?.actions,
-    ).toEqual([{ type: 'hr.facebook.reply', label: 'Reply on Facebook', description: null }]);
+    ).toEqual([{ type: 'xy.facebook.reply', label: 'Reply on Facebook', description: null }]);
 
     await expect(
       register({
         ...manifest,
         version: '9',
-        actions: [{ type: 'hr.chat.reply', label: 'Reply', integration: 'instagram' }],
+        actions: [{ type: 'xy.chat.reply', label: 'Reply', integration: 'instagram' }],
       }),
     ).rejects.toMatchObject({ status: 400, code: 'UNKNOWN_INTEGRATION' });
   });

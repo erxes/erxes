@@ -107,7 +107,7 @@ describe('audit streaming', { timeout: 300_000 }, () => {
     const before = await stream();
 
     receiverStatus = 503;
-    await t.owner().roles.create({ name: 'Sales', permissions: ['contacts.view'] });
+    await t.owner().roles.create({ name: 'Stark', permissions: ['contacts.view'] });
     await wake(id);
 
     const down = await stream();

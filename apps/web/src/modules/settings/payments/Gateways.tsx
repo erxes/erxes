@@ -149,7 +149,7 @@ export const NoGateways = () => {
         <Empty.Description>
           {t(
             'empty-description',
-            'Connect a payment gateway in Settings › Integrations so plugins can take payments for orders, bookings and more.',
+            'Connect a payment gateway in Settings › Integrations so plugins can take payments for their records.',
           )}
         </Empty.Description>
       </Empty.Header>

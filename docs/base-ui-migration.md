@@ -33,10 +33,10 @@ It supports React 17–19, so it does not wait for the React 19 upgrade.
 3. **Plugins move with it, no shim.** Plugin UIs receive the host's `erxes-ui`
    through Module Federation (`SHARED` in `apps/core-ui/rsbuild.config.ts`), so
    this is a breaking change for them: an `asChild` the wrapper no longer reads
-   renders a nested element instead of failing. HR, the only plugin on this core
-   today, has 81 `asChild` uses and 4 `data-[state=…]` classes. Per `AGENTS.md`
+   renders a nested element instead of failing. The one plugin on this core
+   then had 81 `asChild` uses and 4 `data-[state=…]` classes. Per `AGENTS.md`
    there is no compatibility layer. Instead the codemod from step 2 ships in
-   `.agents/skills/plugin-migrate` as an `ast-grep` rule, HR is converted in the
+   `.agents/skills/plugin-migrate` as an `ast-grep` rule, that plugin is converted in the
    same release, and the release notes mark `erxes-ui` as breaking.
 4. **Base UI is shared too.** Add `@base-ui/react` to `SHARED` as a singleton,
    so a plugin that imports it directly shares contexts with the host.
@@ -67,18 +67,18 @@ Consumers = files that render the component in core-ui / in `packages/ui/src/mod
 
 ### Overlays and positioned popups (highest risk: focus, portals, animation)
 
-| Ours            | Radix today  | Base UI                                      | Consumers | Notes                                                                                                                  |
-| --------------- | ------------ | -------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `popover`       | Popover      | Popover                                      | 28 / 13   | 26 `Popover.Trigger asChild` in core-ui. Width via `--anchor-width`.                                                   |
-| `tooltip`       | Tooltip      | Tooltip (+ `Tooltip.Provider` for delay)     | 8 / 6     |                                                                                                                        |
-| `dropdown-menu` | DropdownMenu | Menu                                         | 11 / 4    | Submenus: `Menu.SubmenuRoot` + `SubmenuTrigger`. `data-highlighted` unchanged.                                         |
-| `context-menu`  | ContextMenu  | ContextMenu                                  | 1 / 0     |                                                                                                                        |
-| `select`        | Select       | Select                                       | 19 / 3    | Base UI aligns the selected item over the trigger by default; set `alignItemWithTrigger={false}` to keep today's look. |
-| `dialog`        | Dialog       | Dialog                                       | 10 / 4    |                                                                                                                        |
-| `alert-dialog`  | AlertDialog  | AlertDialog                                  | 1 / 0     |                                                                                                                        |
-| `sheet`         | Dialog       | Dialog (side panel); Drawer for mobile swipe | 8 / 1     | 20 state classes. Keep Dialog; Drawer only where swipe-to-close is wanted.                                             |
-| `command-bar`   | Popover      | Popover                                      | —         |                                                                                                                        |
-| `toasts`        | Toast        | Toast                                        | 47 / 8 HR | Used through `toast()`, which keeps its signature. Stacking uses `--toast-index`.                                      |
+| Ours            | Radix today  | Base UI                                      | Consumers     | Notes                                                                                                                  |
+| --------------- | ------------ | -------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `popover`       | Popover      | Popover                                      | 28 / 13       | 26 `Popover.Trigger asChild` in core-ui. Width via `--anchor-width`.                                                   |
+| `tooltip`       | Tooltip      | Tooltip (+ `Tooltip.Provider` for delay)     | 8 / 6         |                                                                                                                        |
+| `dropdown-menu` | DropdownMenu | Menu                                         | 11 / 4        | Submenus: `Menu.SubmenuRoot` + `SubmenuTrigger`. `data-highlighted` unchanged.                                         |
+| `context-menu`  | ContextMenu  | ContextMenu                                  | 1 / 0         |                                                                                                                        |
+| `select`        | Select       | Select                                       | 19 / 3        | Base UI aligns the selected item over the trigger by default; set `alignItemWithTrigger={false}` to keep today's look. |
+| `dialog`        | Dialog       | Dialog                                       | 10 / 4        |                                                                                                                        |
+| `alert-dialog`  | AlertDialog  | AlertDialog                                  | 1 / 0         |                                                                                                                        |
+| `sheet`         | Dialog       | Dialog (side panel); Drawer for mobile swipe | 8 / 1         | 20 state classes. Keep Dialog; Drawer only where swipe-to-close is wanted.                                             |
+| `command-bar`   | Popover      | Popover                                      | —             |                                                                                                                        |
+| `toasts`        | Toast        | Toast                                        | 47 / 8 plugin | Used through `toast()`, which keeps its signature. Stacking uses `--toast-index`.                                      |
 
 ### Form controls
 
@@ -119,7 +119,7 @@ replace `Slot` with `useRender`, take `render`, drop `asChild`.
 
 ### Deleted, not ported
 
-Nothing in core-ui, `packages/ui/src/modules` or the HR plugin uses these:
+Nothing in core-ui, `packages/ui/src/modules` or the plugins uses these:
 `hover-card`, `accordion`, `multiselect` (cmdk), `string-array` (emblor),
 `input-otp` (input-otp) and `stepper`. They go in step 1. A plugin that needs one
 later gets it built on Base UI then (PreviewCard, Accordion, Combobox with
@@ -159,10 +159,10 @@ Each step ends green on `pnpm check`, plus a pass through the component gallery
 2. **`Slot` → `useRender`:** button, badge, breadcrumb, form, sidebar,
    `RelativeDateDisplay`. Then the codemod (an `ast-grep` rule, kept for
    plugins): every `asChild` in core-ui and `packages/ui/src/modules` becomes
-   `render`; the lint rule becomes an error. Run the same rule on HR.
+   `render`; the lint rule becomes an error. Run the same rule on the plugins.
 3. **Overlays:** tooltip, popover, command-bar, dropdown-menu, context-menu,
    select, dialog, alert-dialog, sheet, toasts. One component per commit; each
-   checked in the gallery and in the HR plugin UI.
+   checked in the gallery and in a plugin UI.
 4. **Replacements:** combobox and command move off cmdk.
 5. **Clean-up:** remove `radix-ui`, `@radix-ui/*`, `cmdk`, `input-otp`,
    `emblor` and `tailwindcss-animate`. Run `knip` for dependencies nothing

@@ -18,7 +18,7 @@ const OWN_PAGES = new Map<string, (integration: Integration) => ReactNode>([
   ),
 ]);
 
-/** A joined integration's old address (`frontline.meta?tab=accounts`): its tab on its host's page. */
+/** A joined integration's old address (`acme.meta?tab=accounts`): its tab on its host's page. */
 const JoinedRedirect = ({
   host,
   joined,

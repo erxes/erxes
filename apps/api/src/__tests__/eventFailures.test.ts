@@ -22,7 +22,7 @@ describe('event failures and retention', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const publish = (type: string) => t.hr().events.publish({ events: [{ type }] });
+  const publish = (type: string) => t.xy().events.publish({ events: [{ type }] });
   const failures = () => t.owner().events.failures({});
 
   /** Dismisses every open failure of the organisation. */
@@ -43,7 +43,7 @@ describe('event failures and retention', () => {
     const flaky = await addConsumer({
       name: 'test.flaky',
       handle: async (_tx, event) => {
-        if (broken && event.type === 'hr.flaky.happened') throw new Error('downstream is down');
+        if (broken && event.type === 'xy.flaky.happened') throw new Error('downstream is down');
 
         handled.push(event.type);
       },
@@ -51,12 +51,12 @@ describe('event failures and retention', () => {
 
     const attempts = (flaky.queues[0]?.options.retryLimit ?? 0) + 1;
 
-    await publish('hr.flaky.happened');
-    await publish('hr.other.happened');
+    await publish('xy.flaky.happened');
+    await publish('xy.other.happened');
     await settle();
 
     // The bad event doesn't block the next one.
-    expect(handled).toEqual(['hr.other.happened']);
+    expect(handled).toEqual(['xy.other.happened']);
 
     const first = await failures();
     const [failure] = first.data;
@@ -86,7 +86,7 @@ describe('event failures and retention', () => {
     broken = false;
     expect(await t.owner().events.retryFailures({ allDead: true })).toEqual({ retried: 1 });
     await settle();
-    expect(handled).toEqual(['hr.other.happened', 'hr.flaky.happened']);
+    expect(handled).toEqual(['xy.other.happened', 'xy.flaky.happened']);
     expect((await failures()).counts).toEqual({ retrying: 0, dead: 0 });
   });
 
@@ -102,13 +102,13 @@ describe('event failures and retention', () => {
       },
     });
 
-    await publish('hr.failing.happened');
+    await publish('xy.failing.happened');
     await settle();
     expect(await dismissAll()).toBe(1);
     expect((await failures()).counts).toEqual({ retrying: 0, dead: 0 });
 
     // Removed by retention before its consumers got to it: the jobs end without a failure.
-    await publish('hr.old.happened');
+    await publish('xy.old.happened');
     await adminDb().execute(sql`update core_events set created_at = now() - interval '40 days'`);
 
     const old = await adminDb().select({ id: events.id }).from(events);
@@ -120,10 +120,10 @@ describe('event failures and retention', () => {
     expect((await failures()).counts).toEqual({ retrying: 0, dead: 0 });
 
     // Recent events stay.
-    await publish('hr.new.happened');
+    await publish('xy.new.happened');
     expect(await pruneEvents(adminDb(), 30)).toBe(0);
     expect(
-      await adminDb().select().from(events).where(eq(events.type, 'hr.new.happened')),
+      await adminDb().select().from(events).where(eq(events.type, 'xy.new.happened')),
     ).toHaveLength(1);
   });
 });

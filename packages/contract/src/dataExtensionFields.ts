@@ -15,7 +15,7 @@ import { PluginName, RoleKey } from './values';
 
 /**
  * Data Extensions: objects and fields an organisation defines at runtime, for its own records
- * (custom objects) and for core's and plugins' (`core.customer`, `hr.employee`). Core keeps
+ * (custom objects) and for core's and plugins' (`core.customer`, `acme.item`). Core keeps
  * each organisation's values in its own schema, a table per object and a column per field, as
  * Twenty does; a plugin keeps its records' values itself, by field id. Web draws every screen
  * from the definitions.
@@ -49,7 +49,7 @@ const MemberFieldKey = z
   .string()
   .regex(/^[a-z][a-zA-Z0-9]{0,29}$/, 'camelCase letters and digits, starting with a letter');
 
-/** Core's (`core.customer`), a plugin's (`hr.employee`) or a custom object's (`custom.project`). */
+/** Core's (`core.customer`), a plugin's (`acme.item`) or a custom object's (`custom.project`). */
 export const DataExtensionRecordType = z
   .string()
   .regex(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/, '<plugin>.<type>');

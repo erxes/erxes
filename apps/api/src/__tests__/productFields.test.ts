@@ -46,10 +46,10 @@ describe('product fields', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
 
     // A plugin sets values too; fields it doesn't name stay.
-    const updated = await t.hr().products.update({ id: phone.id, values: { warrantyMonths: 24 } });
+    const updated = await t.xy().products.update({ id: phone.id, values: { warrantyMonths: 24 } });
 
     expect(updated.values).toEqual({ brand: 'Acme', warrantyMonths: 24 });
-    expect((await t.hr().products.lookup({ ids: phone.id })).data[0]?.values).toEqual(
+    expect((await t.xy().products.lookup({ ids: phone.id })).data[0]?.values).toEqual(
       updated.values,
     );
 
@@ -59,10 +59,10 @@ describe('product fields', { timeout: 120_000 }, () => {
     );
 
     // Plugins read the product fields (to label the values), never the contacts' ones.
-    const forPlugin = await t.hr().dataFields.list({ recordType: 'core.product' });
+    const forPlugin = await t.xy().dataFields.list({ recordType: 'core.product' });
 
     expect(forPlugin.data.map((field) => field.label)).toEqual(['Brand', 'Warranty months']);
-    await expect(t.hr().dataFields.list({ recordType: 'core.customer' })).rejects.toMatchObject({
+    await expect(t.xy().dataFields.list({ recordType: 'core.customer' })).rejects.toMatchObject({
       status: 403,
     });
 

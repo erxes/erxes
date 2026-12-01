@@ -23,7 +23,7 @@ const NoObjects = ({ onAdd }: { onAdd: () => void }) => {
         <Empty.Description>
           {t(
             'empty-description',
-            'Keep records erxes has no place for, such as projects, contracts or vehicles, each with its own fields.',
+            'Keep records erxes has no place for, such as projects, contracts or assets, each with its own fields.',
           )}
         </Empty.Description>
       </Empty.Header>

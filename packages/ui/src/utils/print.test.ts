@@ -20,7 +20,7 @@ afterEach(() => {
 describe('printElement', () => {
   it("prints only the element, with the page's styles and the sheet's @page", () => {
     document.head.innerHTML =
-      '<link rel="stylesheet" href="/remotes/accounting/main.css"><style>.voucher { font-size: 11px }</style>';
+      '<link rel="stylesheet" href="/remotes/soylent/main.css"><style>.voucher { font-size: 11px }</style>';
     document.body.innerHTML =
       '<nav>Sidebar</nav><div id="voucher" class="voucher">Cash voucher №12</div>';
 
@@ -39,7 +39,7 @@ describe('printElement', () => {
     const html = frame().srcdoc;
 
     expect(html).toContain(
-      '<link rel="stylesheet" href="http://localhost:3000/remotes/accounting/main.css">',
+      '<link rel="stylesheet" href="http://localhost:3000/remotes/soylent/main.css">',
     );
     expect(html).toContain('<style>.voucher { font-size: 11px }</style>');
     expect(html).toContain('border-top-width: 4px');

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import type { usePlugins as UsePlugins } from '../usePlugins';
 
-// Each remote's config is named after it: `sales_ui` is `sales`.
+// Each remote's config is named after it: `stark_ui` is `stark`.
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
   loadRemote: async (id: string) => {
@@ -77,23 +77,23 @@ describe('where a plugin that extends another sits', () => {
   it('puts a plugin’s extension right after that plugin, and marks core’s as core’s', async () => {
     registry = [
       installed('ee_core', 'core'),
-      installed('ee_sales', 'sales'),
-      installed('hr'),
-      installed('sales'),
+      installed('ee_stark', 'stark'),
+      installed('xy'),
+      installed('stark'),
     ];
 
     const container = await render();
 
     await vi.waitFor(() =>
-      expect(container.textContent).toBe('ee_core:core,hr:-,sales:-,ee_sales:sales_ui'),
+      expect(container.textContent).toBe('ee_core:core,xy:-,stark:-,ee_stark:stark_ui'),
     );
   });
 
   it('keeps an extension of a plugin that is not installed where it is, on its own', async () => {
-    registry = [installed('pos_ee', 'pos'), installed('hr')];
+    registry = [installed('oscorp_ee', 'oscorp'), installed('xy')];
 
     const container = await render();
 
-    await vi.waitFor(() => expect(container.textContent).toBe('pos_ee:-,hr:-'));
+    await vi.waitFor(() => expect(container.textContent).toBe('oscorp_ee:-,xy:-'));
   });
 });

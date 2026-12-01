@@ -16,7 +16,7 @@ export interface HostSession {
     currencies: string[];
     timezone: string;
   };
-  /** Actions, core's and installed plugins' (`accounting.account.import`); owners have all. */
+  /** Actions, core's and installed plugins' (`acme.account.import`); owners have all. */
   permissions: string[];
 }
 
@@ -39,7 +39,7 @@ export const useHostSession = () => use(SessionContext);
 
 /**
  * Whether the signed-in member may do an action.
- * It hides what the API would refuse: `hasActionPermission('accounting.account.import')`; the API checks again.
+ * It hides what the API would refuse: `hasActionPermission('acme.account.import')`; the API checks again.
  */
 export const usePermissionCheck = () => {
   const session = use(SessionContext);
@@ -53,7 +53,7 @@ export const usePermissionCheck = () => {
 
 /**
  * Its children for a member who may do `action`, else `fallback`.
- * With `actions`, any one of them will do. 3.x's `Can`: `<Can action="accounting.account.import"><Import … /></Can>`.
+ * With `actions`, any one of them will do. 3.x's `Can`: `<Can action="acme.account.import"><Import … /></Can>`.
  */
 export const Can = ({
   action,

@@ -7,7 +7,7 @@ import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
 /**
- * A company directory behind the `hr` plugin's `/auth/sign-in`, answering as a sign-in provider:
+ * A company directory behind the `xy` plugin's `/auth/sign-in`, answering as a sign-in provider:
  * who the account is when the password is right, 401 when it isn't. `accounts` holds its
  * accounts by login; an account's `answer` is sent as it is, right or not.
  */
@@ -25,7 +25,7 @@ const directory = async (coreUrl: string) => {
     req.on('end', () => {
       const raw = Buffer.concat(chunks).toString();
 
-      void verifyCoreSignIn(req.headers.authorization, raw, { coreUrl, plugin: 'hr' }).then(
+      void verifyCoreSignIn(req.headers.authorization, raw, { coreUrl, plugin: 'xy' }).then(
         (attempt) => {
           asked.push(attempt);
 
@@ -73,24 +73,24 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
   beforeAll(async () => {
     ldap = await directory(t.url(''));
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       api: { url: ldap.url },
       signIn: { label: 'Company directory' },
       scopes: ['users:sign_in'],
     });
     // Globex doesn't have it.
-    await t.other().plugins.uninstall({ name: 'hr' });
+    await t.other().plugins.uninstall({ name: 'xy' });
   });
 
   afterAll(() => ldap.close());
 
   const signIn = (login: string, password = 'pw', subdomain = 'acme') =>
-    t.browser().api.auth.signInWithProvider({ plugin: 'hr', login, password, subdomain });
+    t.browser().api.auth.signInWithProvider({ plugin: 'xy', login, password, subdomain });
 
   it('is offered on the sign-in screen where the plugin is installed', async () => {
     expect(await t.client().auth.signInProviders({ subdomain: 'acme' })).toEqual({
-      providers: [{ plugin: 'hr', label: 'Company directory' }],
+      providers: [{ plugin: 'xy', label: 'Company directory' }],
     });
     expect(await t.client().auth.signInProviders({ subdomain: 'globex' })).toEqual({
       providers: [],
@@ -108,7 +108,7 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
     const browser = t.browser();
 
     const first = await browser.api.auth.signInWithProvider({
-      plugin: 'hr',
+      plugin: 'xy',
       login: 'bold',
       password: 'pw',
       subdomain: 'acme',
@@ -181,7 +181,7 @@ describe('signing members in through a plugin (a sign-in provider)', () => {
     });
     await expect(
       t.browser().api.auth.signInWithProvider({
-        plugin: 'sales',
+        plugin: 'stark',
         login: 'bold',
         password: 'pw',
         subdomain: 'acme',

@@ -19,7 +19,7 @@ import { teamAgent } from './teamAgent';
 const KEY = 'fake-kimi-key-for-tests-0043';
 
 const workOn = (api: CoreClient, recordId: string) =>
-  api.assistantWorks.get({ recordType: 'hr.employee', recordId });
+  api.assistantWorks.get({ recordType: 'xy.employee', recordId });
 
 const answered = (request: ChatRequest) => userTextOf(request).includes(' answered "');
 
@@ -71,10 +71,10 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['activities:write', 'events:write'],
-      timelines: [{ type: 'hr.employee', label: 'Employee' }],
+      timelines: [{ type: 'xy.employee', label: 'Employee' }],
     });
     agent = await teamAgent(t.owner(), 'Onboarder', {
       areas: { contacts: 'read', automations: 'read' },
@@ -84,11 +84,11 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
   afterAll(() => model.close());
 
   const assign = async (recordId: string, to?: string[], by: string | null = t.ids.owner) =>
-    t.hr().events.publish({
+    t.xy().events.publish({
       events: [
         {
-          type: 'hr.employee.assigned',
-          entityType: 'hr.employee',
+          type: 'xy.employee.assigned',
+          entityType: 'xy.employee',
           entityId: recordId,
           actorUserId: by ?? undefined,
           notify: {
@@ -102,7 +102,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     });
 
   const toldMember = async () =>
-    (await t.member().notifications.list({ kind: 'hr.employee.assigned' })).data.length;
+    (await t.member().notifications.list({ kind: 'xy.employee.assigned' })).data.length;
 
   it('works it, asks the team, and goes on with whoever may answer', async () => {
     model.script(plan);
@@ -116,7 +116,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     const turn = model.chats().slice(before);
 
     expect(turn).toHaveLength(2);
-    expect(userTextOf(turn[0])).toContain('You were assigned the hr.employee emp-1 "Onboard Bat"');
+    expect(userTextOf(turn[0])).toContain('You were assigned the xy.employee emp-1 "Onboard Bat"');
 
     expect(await workOn(t.owner(), 'emp-1')).toMatchObject({
       status: 'needs_you',
@@ -219,7 +219,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     await assign('emp-5', [t.ids.owner]);
     await settle();
 
-    expect(await t.owner().notifications.list({ kind: 'hr.employee.assigned' })).toMatchObject({
+    expect(await t.owner().notifications.list({ kind: 'xy.employee.assigned' })).toMatchObject({
       data: [],
     });
   });
@@ -262,11 +262,11 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     await settle();
 
     expect(
-      await t.member().assistantWorks.stop({ recordType: 'hr.employee', recordId: 'emp-6' }),
+      await t.member().assistantWorks.stop({ recordType: 'xy.employee', recordId: 'emp-6' }),
     ).toEqual({ stopped: true });
     expect(await workOn(t.owner(), 'emp-6')).toMatchObject({ status: 'stopped' });
     expect(
-      await t.member().assistantWorks.stop({ recordType: 'hr.employee', recordId: 'emp-6' }),
+      await t.member().assistantWorks.stop({ recordType: 'xy.employee', recordId: 'emp-6' }),
     ).toEqual({ stopped: false });
   });
 
@@ -334,11 +334,11 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
 
   it('is blocked, saying who lacks what, when its key can’t see the record', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['activities:write', 'events:write'],
-      timelines: [{ type: 'hr.employee', label: 'Employee', permission: 'hr.employee.view' }],
-      permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
+      timelines: [{ type: 'xy.employee', label: 'Employee', permission: 'xy.employee.view' }],
+      permissions: [{ action: 'xy.employee.view', label: 'See employees' }],
     });
 
     await assign('emp-3');
@@ -346,15 +346,15 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
 
     expect(await workOn(t.owner(), 'emp-3')).toMatchObject({
       status: 'blocked',
-      result: "The agent's access doesn't allow hr.employee.view",
-      denied: { permission: 'hr.employee.view', lacking: 'agent' },
+      result: "The agent's access doesn't allow xy.employee.view",
+      denied: { permission: 'xy.employee.view', lacking: 'agent' },
     });
 
     const { data } = await t.owner().notifications.list({ kind: 'core.assistant.work' });
 
     expect(data[0]).toMatchObject({
       title: 'Onboarder is blocked on Onboard Bat',
-      body: "The agent's access doesn't allow hr.employee.view",
+      body: "The agent's access doesn't allow xy.employee.view",
     });
   });
 });

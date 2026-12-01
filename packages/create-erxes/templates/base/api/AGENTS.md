@@ -43,13 +43,13 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it
   (`integration: 'facebook'`): the builder lists it under that integration. A field that picks one of the plugin's records is
-  `{ key: 'pipelineId', label: 'Pipeline', type: 'plugin_record', recordType: 'pipeline' }`,
-  and `dependsOn: 'pipelineId'` on another narrows it to that pipeline's. Web
+  `{ key: 'groupId', label: 'Group', type: 'plugin_record', recordType: 'group' }`,
+  and `dependsOn: 'groupId'` on another narrows it to that group's. Web
   fills the list from `GET /api/automations/records/<recordType>?parent=<value>`,
   sent with the member's session token like `/api/rpc/*`; answer
   `[{ value, label }]` with the records that member may see. Never ask a member
   to type an id; `multiple: true` takes a list. Name what the action answers in `outputs`
-  (`[{ key: 'dealId', label: 'Deal', type: 'text', recordType: 'deal' }]`), and for each
+  (`[{ key: 'itemId', label: 'Item', type: 'text', recordType: 'item' }]`), and for each
   event the record it is about (`record: 'Order'`) and what its payload holds in `fields`:
   "Insert data" lists them as "The order", and a `recordType` puts the value in that
   type's pickers ("Order created: Order"). `core.registerManifest` answers `warnings`
@@ -65,18 +65,18 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   while the plugin has `fields:write` there, so fill the values that existed
   before in a job with `onInstall: true`: core runs it once when an
   organisation installs the plugin or approves its new scopes.
-- Records that belong to customers or companies (deals, orders, tickets) are a
+- Records that belong to customers or companies (items, orders, tickets) are a
   relation in the manifest's `relations` (`key`, `contentType`, `label`,
   `view`, `permission?`, `fields`: `key`, `label`, `type` text, number, date,
   boolean, select, member or product, `options`, `array`, `money`, and
   `measures`: which of `sum`, `avg`, `min`, `max` the filter lists for a
   number or date field, all when absent). Members then filter
-  contacts by them, live, with no values to sync: "Deals: count ≥ 3 where
-  Stage is Won", "Deals: Amount (total) > 1,000,000", "Deals: Closed (latest)
+  contacts by them, live, with no values to sync: "Items: count ≥ 3 where
+  Stage is Done", "Items: Amount (total) > 1,000,000", "Items: Closed (latest)
   more than 60 days ago". Keep a view `<plugin>_*` in a migration, owned by the
   plugin's role, with `record_id` (the customer's or company's id) and one
   column per field, and grant it:
-  `GRANT SELECT ON sales_customer_deals TO erxes_core_reader;`. It reads the
+  `GRANT SELECT ON acme_customer_items TO erxes_core_reader;`. It reads the
   plugin's tables as their owner, so their row level security keeps it to the
   organisation. Index what it joins on (`org_id`, the customer id).
 - Fields members add to the plugin's own records (Data Extensions) go on a record type in

@@ -30,7 +30,7 @@ describe('ebarimt events', { timeout: 240_000 }, () => {
   });
 
   it('publishes a receipt once PosAPI accepts it, not while it refuses', async () => {
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       amount: 7_000,
       currency: 'MNT',
       description: 'Ticket',
@@ -66,7 +66,7 @@ describe('ebarimt events', { timeout: 240_000 }, () => {
           invoiceId: invoice.id,
           billId: receipt?.billId,
           totalAmount: 7_000,
-          source: 'hr',
+          source: 'xy',
           referenceType: 'order',
           referenceId: 'o-issued',
         },
@@ -79,14 +79,14 @@ describe('ebarimt events', { timeout: 240_000 }, () => {
 
     try {
       await t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '2',
         api: { url: api.url },
         scopes: ['payments:read', 'payments:write'],
         subscriptions: ['core.ebarimt.*'],
       });
 
-      const ours = await t.hr().payments.createInvoice({
+      const ours = await t.xy().payments.createInvoice({
         amount: 5_000,
         currency: 'MNT',
         description: 'Ticket',
@@ -110,7 +110,7 @@ describe('ebarimt events', { timeout: 240_000 }, () => {
       expect(api.received.map((event) => [event.type, event.payload.invoiceId])).toEqual([
         ['core.ebarimt.receipt_issued', ours.id],
       ]);
-      expect(api.received[0]?.payload).toMatchObject({ source: 'hr', referenceId: 'o-plugin' });
+      expect(api.received[0]?.payload).toMatchObject({ source: 'xy', referenceId: 'o-plugin' });
     } finally {
       await api.close();
     }

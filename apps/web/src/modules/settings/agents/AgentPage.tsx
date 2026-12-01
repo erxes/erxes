@@ -64,7 +64,7 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
-/** A shop, hotel or tour agent without a portal can only talk: it can't sell. */
+/** An agent for a portal's customers without a portal can only talk: it can't act for them. */
 const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const sells = TEMPLATES.some(({ id, customers }) => customers && id === agent.template);
@@ -74,10 +74,10 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   return (
     <Alert variant="destructive">
       <Alert.Title>
-        {t('no-portal', "No portal: it can't take orders or bookings or see a customer's own")}
+        {t('no-portal', "No portal: it can't act for a customer or see their own records")}
       </Alert.Title>
       <Alert.Description>
-        {t('no-portal-text', 'Pick the portal of its shop, hotel or tours under Customers.')}
+        {t('no-portal-text', 'Pick its portal under Customers.')}
       </Alert.Description>
     </Alert>
   );

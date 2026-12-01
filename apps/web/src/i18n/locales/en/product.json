@@ -32,7 +32,7 @@
     "top-level": "Top level"
   },
   "empty": {
-    "description": "Products are the goods and services you sell. Add each one once here; your shop, sales pipeline, invoices and other apps all use the same catalog.",
+    "description": "Products are the goods and services you sell. Add each one once here; invoices and every app use the same catalog.",
     "title": "No products yet"
   },
   "errors": {

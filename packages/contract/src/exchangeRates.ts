@@ -48,7 +48,7 @@ const base = oc.errors(COMMON_ERRORS);
 
 /**
  * Exchange rates the organisation keeps (3.x's mongolian Settings › Exchange rates), and the
- * rate in force on a day, which accounting values foreign-currency amounts at.
+ * rate in force on a day, which a plugin values foreign-currency amounts at.
  */
 export const exchangeRatesContract = {
   list: base

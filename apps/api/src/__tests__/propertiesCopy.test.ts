@@ -62,7 +62,7 @@ describe('copying custom properties into Data Extensions', { timeout: 300_000 },
     });
     expect(byId.fSector).toMatchObject({ recordType: 'core.company', type: 'select' });
     expect(byId.fWeight).toMatchObject({ recordType: 'core.product', type: 'number' });
-    expect(byId.fShift).toMatchObject({ recordType: 'hr.employee', groupId: 'gTeam' });
+    expect(byId.fShift).toMatchObject({ recordType: 'xy.employee', groupId: 'gTeam' });
   });
 
   it('copies groups', async () => {
@@ -83,7 +83,7 @@ describe('copying custom properties into Data Extensions', { timeout: 300_000 },
       },
       {
         id: 'gTeam',
-        recordType: 'hr.employee',
+        recordType: 'xy.employee',
         label: 'Team',
         code: 'team',
         position: 0,

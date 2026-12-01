@@ -45,7 +45,7 @@ export const EventInput = createUpdateSchema(events, {
   entityId: Id.optional(),
 })
   .pick({
-    /** Namespaced by the plugin: `hr.leave.approved`. */
+    /** Namespaced by the plugin: `acme.request.approved`. */
     type: true,
     version: true,
     payload: true,

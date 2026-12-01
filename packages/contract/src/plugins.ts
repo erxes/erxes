@@ -62,7 +62,7 @@ export const PluginManifest = z.object({
    */
   requiresLicense: z.boolean().optional(),
   /**
-   * Whose part it is: `core`, or the plugin it extends (`sales`, for sales' enterprise edition).
+   * Whose part it is: `core`, or the plugin it extends (`acme`, for acme's enterprise edition).
    * Web lists its apps with that one's: with core's modules, or right after the plugin's.
    */
   extends: z.union([z.literal('core'), PluginName]).optional(),
@@ -88,7 +88,7 @@ export const PluginManifest = z.object({
   /**
    * "Sign in with erxes" for the plugin's own app (OAuth 2.1 + PKCE): the
    * exact addresses codes may be sent to; `{subdomain}` stands for the
-   * organisation's (`https://{subdomain}.hr.erxes.io/auth/callback`).
+   * organisation's (`https://{subdomain}.acme.erxes.io/auth/callback`).
    */
   oauth: z
     .object({
@@ -115,7 +115,7 @@ export const PluginManifest = z.object({
     .max(20)
     .optional(),
   /**
-   * Its groups in erxes' global search (Deals, Tickets): web asks each
+   * Its groups in erxes' global search (Items, Tickets): web asks each
    * `<api.url><path>?q=&limit=` with the member's session token and shows
    * the answer (`PluginSearchResults`) under the label.
    */
@@ -135,7 +135,7 @@ export const PluginManifest = z.object({
    * for core and every plugin.
    */
   connections: z.array(PluginConnectionUse).max(10).optional(),
-  /** Actions members can be granted (`hr.leave.approve`), shown in roles. */
+  /** Actions members can be granted (`acme.request.approve`), shown in roles. */
   permissions: z
     .array(
       z.object({
@@ -201,7 +201,7 @@ export const PluginManifest = z.object({
     .optional(),
   /**
    * Events it wants at its API (`core.payment.*`, `core.customer.created`,
-   * `hr.*`): core POSTs each to `<api.url>/events` with a core token, retrying
+   * `acme.*`): core POSTs each to `<api.url>/events` with a core token, retrying
    * until it answers 2xx. Payment events: its own invoices only (scope
    * `payments:read`); customer and company events need `customers:read`;
    * other plugins' events need `events:read`. Its own events are not sent back.
@@ -215,7 +215,7 @@ export const PluginManifest = z.object({
   transfer: PluginTransfers.optional(),
   /**
    * Its records that belong to customers or companies (`PluginRelations`): their lists filter
-   * by them ("has more than 3 won deals"), through a view the plugin keeps.
+   * by them ("has more than 3 done items"), through a view the plugin keeps.
    */
   relations: PluginRelations.optional(),
   /**
@@ -232,7 +232,7 @@ export const PluginManifest = z.object({
         subject: z.enum(CONTENT_TYPES).optional(),
         /** The record it is about, singular (`Order`): the builder lists `fields` as "The order". */
         record: z.string().trim().min(1).max(60).optional(),
-        /** Its payload's values later steps can insert (`dealId` as "Deal"). */
+        /** Its payload's values later steps can insert (`itemId` as "Item"). */
         fields: z.array(DataField).max(50).optional(),
       }),
     )

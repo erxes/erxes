@@ -29,7 +29,7 @@ interface Answer {
  * `readable`; a transfer request gets what `answers.transfer` returns. `subjects` names each
  * event's customer or company.
  */
-export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
+export const pluginApi = async (coreUrl: string, plugin = 'xy') => {
   const received: { type: string; payload: Record<string, unknown> }[] = [];
   const subjects: { type: string; subjectType?: string; subjectId?: string }[] = [];
   const jobs: (PluginJobDelivery & { path: string; idempotencyKey: unknown })[] = [];
@@ -69,7 +69,7 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     if (path.startsWith('/public/github/setup'))
       return {
         status: 302,
-        headers: { location: '/hr/settings/github', 'set-cookie': 'plugin=1' },
+        headers: { location: '/xy/settings/github', 'set-cookie': 'plugin=1' },
       };
 
     return {

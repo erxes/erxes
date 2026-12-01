@@ -27,7 +27,7 @@ const useExtensions = (contentType: string) => {
 
 /**
  * Other plugins' sections on a record's Detail tab, where its type's plugin renders erxes-ui's
- * `RecordExtensions`: a repair shop's vehicle on a deal, given the deal's customer and company.
+ * `RecordExtensions`, given the record's customer and company.
  */
 export const PluginRecordExtensions = ({
   contentType,
@@ -46,7 +46,7 @@ export const PluginRecordExtensions = ({
 
 /**
  * Other plugins' lines on a record's card, where its type's plugin renders erxes-ui's
- * `RecordCardExtensions`: a deal's car on the board. A line that crashes is left off its card
+ * `RecordCardExtensions`, such as on a board. A line that crashes is left off its card
  * rather than filling every card on the board with the error.
  */
 export const PluginCardExtensions = ({ contentType, contentId }: RecordRef) =>

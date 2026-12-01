@@ -4,7 +4,7 @@ description: Breaking change or not, for what plugins depend on. Use when changi
 ---
 
 Plugins live in their own repos and upgrade on their own schedule, so every change here is either
-additive or a versioned breaking change. The HR plugin is the first consumer.
+additive or a versioned breaking change. The plugins are its consumers.
 
 1. Say which surface changes:
    - the HTTP contract (`packages/contract/src/*.ts` and the OpenAPI document). Plugin UIs call it
@@ -197,11 +197,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `useListFilterParams()`'s address keys (`advanced`, `searchValue`) are the contract, and its
      `member` and `tags` fields read through the `members` and `tags` query options the plugin
      passes; a field's `groupLabel` lists it under that heading. A plugin list keeps saved views by giving `ViewBar` and `ListFilter` its record type
-     (`recordType="sales:deal"`): web provides the tabs and the save through `ListViewsProvider`,
+     (`recordType="acme:item"`): web provides the tabs and the save through `ListViewsProvider`,
      core stores the view (`views.recordType` takes `<plugin>:<record>`), and the plugin's API
      applies its filter. The prop, the address key `view` and that type's shape are the contract.
      The prop's type (`TCheckedListType`) fails the plugin's type check on a type core can't
-     store (`sales:sale-return`, or one typed only as `string`), and web shows such a list with
+     store (`acme:item-return`, or one typed only as `string`), and web shows such a list with
      "All …" alone and names the type in the console.
      `DisplayMenu` and `useListDisplay` take built-in displays and the list's own
      (`TListDisplayOption`: `key`, `label`, `icon`), and keep the chosen key per `list` in the
@@ -230,10 +230,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
 4. For federation, keep shared names and exported symbols: a removed `erxes-ui` export breaks
    plugin UIs at runtime, not at build time. `packages/ui/exports.txt` lists both, and
    `pnpm check:generated` fails until it is regenerated, so a removed line in its diff is a
-   breaking change. Search the plugin repos (the HR plugin first) for a symbol before removing it.
+   breaking change. Search the plugin repos for a symbol before removing it.
    A new export needs a doc comment: `node tools/ui-exports.ts` fails without one, and its first
    sentence is the export's line in `packages/ui/CATALOG.md`, which ships in erxes-ui.
-5. Check a consumer: load the HR plugin UI in web with `PUBLIC_PLUGINS=<remote>@<remoteEntry url>`
+5. Check a consumer: load a plugin UI in web with `PUBLIC_PLUGINS=<remote>@<remoteEntry url>`
    (`.agents/skills/verify-feature/SKILL.md`), or call the changed procedure with a token from
    `POST /core/v1/plugins/token`, or through `@erxes/plugin-sdk`'s `createCoreClient`.
 6. To release `@erxes/core-contract`, `@erxes/plugin-sdk` and `@erxes/ui`, bump their `version`

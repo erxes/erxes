@@ -25,21 +25,21 @@ describe('secret vault', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
 
-  const tms = async () => {
-    const secret = await rotatePluginSecret('tms');
+  const wayne = async () => {
+    const secret = await rotatePluginSecret('wayne');
 
     const token = async (org?: string) =>
       (
         await t.client().plugins.token({
           grant_type: 'client_credentials',
-          client_id: 'tms',
+          client_id: 'wayne',
           client_secret: secret,
           org,
         })
       ).access_token;
 
     await t.client(await token()).plugins.registerManifest({
-      title: 'TMS',
+      title: 'Wayne',
       version: '1',
       scopes: ['secrets:write'],
     });
@@ -50,20 +50,20 @@ describe('secret vault', { timeout: 120_000 }, () => {
   const notFound = { status: 404, code: 'NOT_FOUND' };
 
   it('seals a plugin’s secret, gives it back to that plugin in that organisation only, and replaces it under the same id', async () => {
-    const { id } = await t.hr().secrets.save({ value: 'page-token-1' });
+    const { id } = await t.xy().secrets.save({ value: 'page-token-1' });
 
-    expect(await t.hr().secrets.read({ id })).toEqual({ value: 'page-token-1' });
+    expect(await t.xy().secrets.read({ id })).toEqual({ value: 'page-token-1' });
 
     const [row] = await stored(id);
 
-    expect(row).toMatchObject({ owner: 'hr', orgId: t.ids.org });
+    expect(row).toMatchObject({ owner: 'xy', orgId: t.ids.org });
     expect(JSON.stringify(row)).not.toContain('page-token-1');
 
-    expect(await t.hr().secrets.replace({ id, value: 'page-token-2' })).toEqual({ id });
-    expect(await t.hr().secrets.read({ id })).toEqual({ value: 'page-token-2' });
-    expect(await storedOf(t.ids.org, 'hr')).toHaveLength(1);
+    expect(await t.xy().secrets.replace({ id, value: 'page-token-2' })).toEqual({ id });
+    expect(await t.xy().secrets.read({ id })).toEqual({ value: 'page-token-2' });
+    expect(await storedOf(t.ids.org, 'xy')).toHaveLength(1);
 
-    const elsewhere = t.hr(t.ids.otherOrg);
+    const elsewhere = t.xy(t.ids.otherOrg);
 
     await expect(elsewhere.secrets.read({ id })).rejects.toMatchObject(notFound);
     await expect(elsewhere.secrets.replace({ id, value: 'theirs' })).rejects.toMatchObject(
@@ -71,28 +71,28 @@ describe('secret vault', { timeout: 120_000 }, () => {
     );
     await expect(elsewhere.secrets.remove({ id })).rejects.toMatchObject(notFound);
 
-    const other = await tms();
+    const other = await wayne();
 
     await expect(other.secrets.read({ id })).rejects.toMatchObject(notFound);
     await expect(other.secrets.replace({ id, value: 'theirs' })).rejects.toMatchObject(notFound);
     await expect(other.secrets.remove({ id })).rejects.toMatchObject(notFound);
 
-    const theirs = await other.secrets.save({ value: 'tms-key' });
+    const theirs = await other.secrets.save({ value: 'wayne-key' });
 
-    await expect(t.hr().secrets.read({ id: theirs.id })).rejects.toMatchObject(notFound);
-    expect(await t.hr().secrets.read({ id })).toEqual({ value: 'page-token-2' });
+    await expect(t.xy().secrets.read({ id: theirs.id })).rejects.toMatchObject(notFound);
+    expect(await t.xy().secrets.read({ id })).toEqual({ value: 'page-token-2' });
 
-    expect(await t.hr().secrets.remove({ id })).toEqual({ ok: true });
-    await expect(t.hr().secrets.read({ id })).rejects.toMatchObject(notFound);
-    await expect(t.hr().secrets.remove({ id })).rejects.toMatchObject(notFound);
+    expect(await t.xy().secrets.remove({ id })).toEqual({ ok: true });
+    await expect(t.xy().secrets.read({ id })).rejects.toMatchObject(notFound);
+    await expect(t.xy().secrets.remove({ id })).rejects.toMatchObject(notFound);
     expect(await stored(id)).toEqual([]);
-    expect(await other.secrets.read({ id: theirs.id })).toEqual({ value: 'tms-key' });
+    expect(await other.secrets.read({ id: theirs.id })).toEqual({ value: 'wayne-key' });
   });
 
   it('does not open a sealed value moved to another secret or organisation', async () => {
-    const first = await t.hr().secrets.save({ value: 'first' });
-    const second = await t.hr().secrets.save({ value: 'second' });
-    const theirs = await t.hr(t.ids.otherOrg).secrets.save({ value: 'theirs' });
+    const first = await t.xy().secrets.save({ value: 'first' });
+    const second = await t.xy().secrets.save({ value: 'second' });
+    const theirs = await t.xy(t.ids.otherOrg).secrets.save({ value: 'theirs' });
     const [source] = await stored(first.id);
 
     if (!source) throw new Error('the secret was not stored');
@@ -102,14 +102,14 @@ describe('secret vault', { timeout: 120_000 }, () => {
     await adminDb().update(secrets).set(moved).where(eq(secrets.id, second.id));
     await adminDb().update(secrets).set(moved).where(eq(secrets.id, theirs.id));
 
-    await expect(t.hr().secrets.read({ id: second.id })).rejects.toMatchObject({ status: 500 });
-    await expect(t.hr(t.ids.otherOrg).secrets.read({ id: theirs.id })).rejects.toMatchObject({
+    await expect(t.xy().secrets.read({ id: second.id })).rejects.toMatchObject({ status: 500 });
+    await expect(t.xy(t.ids.otherOrg).secrets.read({ id: theirs.id })).rejects.toMatchObject({
       status: 500,
     });
-    expect(await t.hr().secrets.read({ id: first.id })).toEqual({ value: 'first' });
+    expect(await t.xy().secrets.read({ id: first.id })).toEqual({ value: 'first' });
 
-    await adminDb().update(secrets).set({ owner: 'tms' }).where(eq(secrets.id, first.id));
-    await expect((await tms()).secrets.read({ id: first.id })).rejects.toMatchObject({
+    await adminDb().update(secrets).set({ owner: 'wayne' }).where(eq(secrets.id, first.id));
+    await expect((await wayne()).secrets.read({ id: first.id })).rejects.toMatchObject({
       status: 500,
     });
   });
@@ -123,7 +123,7 @@ describe('secret vault', { timeout: 120_000 }, () => {
 
     expect(sealed).toMatchObject({ owner: 'core' });
     expect(JSON.stringify(sealed)).not.toContain(hook.secret);
-    await expect(t.hr().secrets.read({ id: sealed?.id ?? '' })).rejects.toMatchObject(notFound);
+    await expect(t.xy().secrets.read({ id: sealed?.id ?? '' })).rejects.toMatchObject(notFound);
 
     const rotated = await t.owner().webhooks.rotateSecret({ id: hook.webhook.id });
 
@@ -136,7 +136,7 @@ describe('secret vault', { timeout: 120_000 }, () => {
 
   it('opens secrets sealed before the vault and moves them to the current key', async () => {
     const legacyKey = deriveKey(config.auth.jwtSecret, 'erxes-core-secrets-v1');
-    const current = await t.hr().secrets.save({ value: 'new-value' });
+    const current = await t.xy().secrets.save({ value: 'new-value' });
     const [reference] = await stored(current.id);
 
     if (!reference) throw new Error('the secret was not stored');
@@ -145,18 +145,18 @@ describe('secret vault', { timeout: 120_000 }, () => {
     await reseal();
     expect((await stored(current.id))[0]?.sealed).toBe(reference.sealed);
 
-    const hr = { orgId: t.ids.org, owner: 'hr' };
+    const xy = { orgId: t.ids.org, owner: 'xy' };
 
     // A full batch of secrets whose key is gone comes first; the old ones are behind it.
     const lost = Array.from({ length: 200 }, (_, index) => ({
-      ...hr,
+      ...xy,
       id: `000-lost-${String(index).padStart(3, '0')}`,
       keyId: 'a-key-not-set',
       sealed: reference.sealed,
     }));
 
     const old = ['old-value-1', 'old-value-2'].map((value, index) => ({
-      ...hr,
+      ...xy,
       id: `zz-legacy-${index + 1}`,
       keyId: 'legacy',
       sealed: encrypt(legacyKey, value, ''),
@@ -166,8 +166,8 @@ describe('secret vault', { timeout: 120_000 }, () => {
       .insert(secrets)
       .values([...lost, ...old]);
 
-    expect(await t.hr().secrets.read({ id: 'zz-legacy-1' })).toEqual({ value: 'old-value-1' });
-    await expect(t.hr().secrets.read({ id: '000-lost-000' })).rejects.toMatchObject({
+    expect(await t.xy().secrets.read({ id: 'zz-legacy-1' })).toEqual({ value: 'old-value-1' });
+    await expect(t.xy().secrets.read({ id: '000-lost-000' })).rejects.toMatchObject({
       status: 500,
     });
 
@@ -180,9 +180,9 @@ describe('secret vault', { timeout: 120_000 }, () => {
     expect(moved[0]?.sealed).not.toBe(moved[1]?.sealed);
     expect((await stored('000-lost-199'))[0]?.keyId).toBe('a-key-not-set');
     expect((await stored(current.id))[0]?.sealed).toBe(reference.sealed);
-    expect(await t.hr().secrets.read({ id: 'zz-legacy-1' })).toEqual({ value: 'old-value-1' });
-    expect(await t.hr().secrets.read({ id: 'zz-legacy-2' })).toEqual({ value: 'old-value-2' });
-    expect(await t.hr().secrets.read({ id: current.id })).toEqual({ value: 'new-value' });
+    expect(await t.xy().secrets.read({ id: 'zz-legacy-1' })).toEqual({ value: 'old-value-1' });
+    expect(await t.xy().secrets.read({ id: 'zz-legacy-2' })).toEqual({ value: 'old-value-2' });
+    expect(await t.xy().secrets.read({ id: current.id })).toEqual({ value: 'new-value' });
 
     // Only the ones it can't open are left: the next run moves nothing and still ends well.
     await reseal();
@@ -205,12 +205,12 @@ describe('secret vault', { timeout: 120_000 }, () => {
       .owner()
       .webhooks.create({ url: 'https://example.com/held', eventTypes: ['*'] });
 
-    await t.hr().secrets.save({ value: 'held-token' });
+    await t.xy().secrets.save({ value: 'held-token' });
 
     const after = await counts(t.owner());
 
     expect(after.get('webhook:')).toBe((before.get('webhook:') ?? 0) + 1);
-    expect(after.get('plugin:hr')).toBe((before.get('plugin:hr') ?? 0) + 1);
+    expect(after.get('plugin:xy')).toBe((before.get('plugin:xy') ?? 0) + 1);
     expect(await counts(t.other())).toEqual(elsewhere);
 
     const answer = JSON.stringify(await t.owner().secrets.holdings());
@@ -228,18 +228,18 @@ describe('secret vault', { timeout: 120_000 }, () => {
     await expect(t.owner().secrets.save({ value: 'x' })).rejects.toMatchObject({
       code: 'PLUGIN_ONLY',
     });
-    await expect(t.hr().secrets.save({ value: '' })).rejects.toMatchObject({ status: 400 });
+    await expect(t.xy().secrets.save({ value: '' })).rejects.toMatchObject({ status: 400 });
 
-    const { id } = await t.hr().secrets.save({ value: 'kept' });
+    const { id } = await t.xy().secrets.save({ value: 'kept' });
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['customers:read'],
     });
 
-    await expect(t.hr().secrets.read({ id })).rejects.toMatchObject({ code: 'SCOPE_REQUIRED' });
-    await expect(t.hr().secrets.save({ value: 'x' })).rejects.toMatchObject({
+    await expect(t.xy().secrets.read({ id })).rejects.toMatchObject({ code: 'SCOPE_REQUIRED' });
+    await expect(t.xy().secrets.save({ value: 'x' })).rejects.toMatchObject({
       code: 'SCOPE_REQUIRED',
     });
   });

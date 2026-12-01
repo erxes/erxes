@@ -102,44 +102,44 @@ describe('exchange rates', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 403 });
 
     // The test plugin holds every scope; it reads the rate a transaction's day takes.
-    const hr = t.hr();
+    const xy = t.xy();
 
     expect(
-      (await hr.exchangeRates.getActiveRate({ date: '2026-06-01T00:00:00Z', rateCurrency: 'USD' }))
+      (await xy.exchangeRates.getActiveRate({ date: '2026-06-01T00:00:00Z', rateCurrency: 'USD' }))
         ?.rate,
     ).toBe(3450.5);
 
-    const added = await hr.exchangeRates.create({
+    const added = await xy.exchangeRates.create({
       date: '2026-06-01',
       rateCurrency: 'USD',
       rate: 3500,
     });
 
-    expect((await hr.exchangeRates.update({ id: added.id, rate: 3510 })).rate).toBe(3510);
+    expect((await xy.exchangeRates.update({ id: added.id, rate: 3510 })).rate).toBe(3510);
 
     // A plugin that asked only to read can't write.
-    const secret = await rotatePluginSecret('tms');
+    const secret = await rotatePluginSecret('wayne');
 
     const token = async (org?: string) =>
       (
         await t.client().plugins.token({
           grant_type: 'client_credentials',
-          client_id: 'tms',
+          client_id: 'wayne',
           client_secret: secret,
           org,
         })
       ).access_token;
 
     await t.client(await token()).plugins.registerManifest({
-      title: 'TMS',
+      title: 'Wayne',
       version: '1',
       scopes: ['exchange_rates:read'],
     });
 
-    const tms = t.client(await token(t.ids.org));
+    const wayne = t.client(await token(t.ids.org));
 
-    expect((await tms.exchangeRates.list({})).totalCount).toBe(3);
-    await expect(tms.exchangeRates.remove({ ids: [added.id] })).rejects.toMatchObject({
+    expect((await wayne.exchangeRates.list({})).totalCount).toBe(3);
+    await expect(wayne.exchangeRates.remove({ ids: [added.id] })).rejects.toMatchObject({
       status: 403,
     });
 

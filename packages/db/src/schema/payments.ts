@@ -36,7 +36,7 @@ export interface InvoiceLine {
   /** The item's barcode, for lines without a core product (a product's own barcode wins). */
   barcode?: string;
   /**
-   * How sales tax treats the line, for lines the organisation's tax rules
+   * How a tax on the sale (VAT, GST) treats the line, for lines the organisation's tax rules
    * don't cover; `code` is the tax office's code for an exempt or zero-rated item.
    */
   tax?: { category: (typeof TAX_CATEGORIES)[number]; code?: string };

@@ -21,28 +21,28 @@ const Icon = () => null;
 /** What the sections saved, in order. */
 const saved: string[] = [];
 
-const VehicleDetail = ({ contentType, contentId, contacts }: TRecordExtensionProps) =>
+const DetailsSection = ({ contentType, contentId, contacts }: TRecordExtensionProps) =>
   createElement(
     'p',
     null,
-    `vehicle of ${contentType} ${contentId}`,
+    `details of ${contentType} ${contentId}`,
     contacts &&
       createElement(
         'button',
-        { type: 'button', onClick: () => contacts.onChange?.({ customerId: 'driver' }) },
+        { type: 'button', onClick: () => contacts.onChange?.({ customerId: 'cu2' }) },
         `for ${String(contacts.customerId)}`,
       ),
   );
 
-const VehicleCard = ({ contentId }: TRecordSlotProps) =>
-  createElement('p', null, `car of ${contentId}`);
+const DetailsCard = ({ contentId }: TRecordSlotProps) =>
+  createElement('p', null, `line of ${contentId}`);
 
-const VehicleNew = ({ defaults, contacts, ref }: TDraftExtensionProps) => {
+const DetailsNew = ({ defaults, contacts, ref }: TDraftExtensionProps) => {
   useImperativeHandle(
     ref,
     () => ({
       save: async (contentId: string) => {
-        saved.push(`car ${String(defaults.carId)} on ${contentId}`);
+        saved.push(`item ${String(defaults.itemId)} on ${contentId}`);
       },
     }),
     [defaults],
@@ -51,23 +51,23 @@ const VehicleNew = ({ defaults, contacts, ref }: TDraftExtensionProps) => {
   return createElement(
     'p',
     null,
-    `car ${String(defaults.carId)}`,
+    `item ${String(defaults.itemId)}`,
     contacts && ` for ${String(contacts.customerId)}`,
   );
 };
 
 const Broken = () => {
-  throw new Error('orders exploded');
+  throw new Error('section exploded');
 };
 
 const FailingNew = ({ ref }: TDraftExtensionProps) => {
   useImperativeHandle(ref, () => ({
     save: async () => {
-      throw new Error('orders refused');
+      throw new Error('save refused');
     },
   }));
 
-  return createElement('p', null, 'order lines');
+  return createElement('p', null, 'failing section');
 };
 
 // A section with nothing to draw for this record.
@@ -75,50 +75,56 @@ const Nothing = () => null;
 
 // The `./config` each plugin remote exposes.
 const CONFIGS: Record<string, unknown> = {
-  'garage_ui/config': {
-    name: 'Garage',
-    path: 'garage',
+  'alpha_ui/config': {
+    name: 'Alpha',
+    path: 'alpha',
     recordExtensions: [
       {
-        name: 'vehicle',
-        title: 'Vehicle',
+        name: 'details',
+        title: 'Details',
         icon: Icon,
-        hosts: ['sales:deal'],
-        Detail: VehicleDetail,
-        New: VehicleNew,
-        Card: VehicleCard,
+        hosts: ['host:record'],
+        Detail: DetailsSection,
+        New: DetailsNew,
+        Card: DetailsCard,
       },
-      { name: 'empty', title: 'Warranty', icon: Icon, hosts: ['sales:deal'], Detail: Nothing },
-      { name: 'task', title: 'Task car', icon: Icon, hosts: ['tasks:task'], Detail: VehicleDetail },
+      { name: 'empty', title: 'Empty', icon: Icon, hosts: ['host:record'], Detail: Nothing },
+      {
+        name: 'elsewhere',
+        title: 'Elsewhere',
+        icon: Icon,
+        hosts: ['other:record'],
+        Detail: DetailsSection,
+      },
     ],
   },
-  'shop_ui/config': {
-    name: 'Shop',
-    path: 'shop',
+  'beta_ui/config': {
+    name: 'Beta',
+    path: 'beta',
     recordExtensions: [
       {
-        name: 'orders',
-        title: 'Orders',
+        name: 'broken',
+        title: 'Broken',
         icon: Icon,
-        hosts: ['sales:deal'],
+        hosts: ['host:record'],
         Detail: Broken,
         Card: Broken,
       },
-      { name: 'lines', title: 'Lines', icon: Icon, hosts: ['sales:deal'], New: FailingNew },
+      { name: 'failing', title: 'Failing', icon: Icon, hosts: ['host:record'], New: FailingNew },
     ],
   },
-  'hr_ui/config': {
-    name: 'HR',
-    path: 'hr',
+  'gamma_ui/config': {
+    name: 'Gamma',
+    path: 'xy',
     checkAccess: async () => false,
     recordExtensions: [
       {
-        name: 'staff',
-        title: 'Staff',
+        name: 'hidden',
+        title: 'Hidden',
         icon: Icon,
-        hosts: ['sales:deal'],
-        Detail: VehicleDetail,
-        Card: VehicleCard,
+        hosts: ['host:record'],
+        Detail: DetailsSection,
+        Card: DetailsCard,
       },
     ],
   },
@@ -135,7 +141,7 @@ beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv(
     'PUBLIC_PLUGINS',
-    ['garage_ui', 'shop_ui', 'hr_ui']
+    ['alpha_ui', 'beta_ui', 'gamma_ui']
       .map((name) => `${name}@http://plugins.test/${name}.js`)
       .join(),
   );
@@ -179,17 +185,17 @@ const headings = (container: HTMLElement) =>
     .filter((heading) => !heading.closest('[hidden]'))
     .map((heading) => heading.textContent);
 
-const renderDeal = () =>
+const renderItem = () =>
   render(
-    createElement(RecordExtensions, { contentType: 'sales:deal', contentId: 'd1' }),
-    (container) => container.textContent?.includes('vehicle of sales:deal d1') ?? false,
+    createElement(RecordExtensions, { contentType: 'host:record', contentId: 'r1' }),
+    (container) => container.textContent?.includes('details of host:record r1') ?? false,
   );
 
-/** A deal's draft from a car's page: Create deal saves the deal as `d9`, then the sections. */
-const DealDraft = () => {
+/** A record's draft from another plugin's page: Create saves the record as `r9`, then the sections. */
+const ItemDraft = () => {
   const extensions = useDraftExtensions(
-    'sales:deal',
-    { carId: 'c7' },
+    'host:record',
+    { itemId: 'i7' },
     { customerId: 'cu1', companyId: null },
   );
 
@@ -201,30 +207,30 @@ const DealDraft = () => {
       'button',
       {
         type: 'button',
-        onClick: () => void extensions.save('d9').then(() => saved.push('done')),
+        onClick: () => void extensions.save('r9').then(() => saved.push('done')),
       },
-      'Create deal',
+      'Create',
     ),
   );
 };
 
 const renderDraft = () =>
   render(
-    createElement(DealDraft),
+    createElement(ItemDraft),
     (container) =>
-      (container.textContent?.includes('order lines') ?? false) &&
-      (container.textContent?.includes('car c7') ?? false),
+      (container.textContent?.includes('failing section') ?? false) &&
+      (container.textContent?.includes('item i7') ?? false),
   );
 
 describe('other plugins’ sections on a record', () => {
   it('draws each allowed plugin’s sections for the record’s type, a crash kept to its own', async () => {
-    const container = await renderDeal();
+    const container = await renderItem();
 
-    expect(headings(container)).toEqual(['Vehicle', 'Orders']);
+    expect(headings(container)).toEqual(['Details', 'Broken']);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'Shop stopped working',
+      'Beta stopped working',
     );
-    expect(container.textContent).not.toContain('Task car');
+    expect(container.textContent).not.toContain('Elsewhere');
   });
 });
 
@@ -234,8 +240,8 @@ describe('the record’s customer and company', () => {
 
     const container = await render(
       createElement(RecordExtensions, {
-        contentType: 'sales:deal',
-        contentId: 'd1',
+        contentType: 'host:record',
+        contentId: 'r1',
         contacts: { customerId: 'cu1', companyId: null, onChange },
       }),
       (drawn) => drawn.textContent?.includes('for cu1') ?? false,
@@ -249,18 +255,18 @@ describe('the record’s customer and company', () => {
       button?.click();
     });
 
-    expect(onChange).toHaveBeenCalledWith({ customerId: 'driver' });
+    expect(onChange).toHaveBeenCalledWith({ customerId: 'cu2' });
   });
 });
 
 describe('other plugins’ lines on a record’s card', () => {
   it('draws each allowed plugin’s line for the record’s type, leaving off one that crashes', async () => {
     const container = await render(
-      createElement(RecordCardExtensions, { contentType: 'sales:deal', contentId: 'd1' }),
-      (drawn) => drawn.textContent?.includes('car of d1') ?? false,
+      createElement(RecordCardExtensions, { contentType: 'host:record', contentId: 'r1' }),
+      (drawn) => drawn.textContent?.includes('line of r1') ?? false,
     );
 
-    expect(container.textContent).toBe('car of d1');
+    expect(container.textContent).toBe('line of r1');
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });
@@ -269,8 +275,8 @@ describe('other plugins’ sections in a draft', () => {
   it('draws each plugin’s draft section with what the opener passed and the draft’s contacts', async () => {
     const container = await renderDraft();
 
-    expect(headings(container)).toEqual(['Vehicle', 'Lines']);
-    expect(container.textContent).toContain('car c7 for cu1');
+    expect(headings(container)).toEqual(['Details', 'Failing']);
+    expect(container.textContent).toContain('item i7 for cu1');
   });
 
   it('saves every section once the record is saved, one that fails not stopping the rest', async () => {
@@ -279,6 +285,6 @@ describe('other plugins’ sections in a draft', () => {
     await act(async () => {
       container.querySelector('button')?.click();
     });
-    await vi.waitFor(() => expect(saved).toEqual(['car c7 on d9', 'done']));
+    await vi.waitFor(() => expect(saved).toEqual(['item i7 on r9', 'done']));
   });
 });

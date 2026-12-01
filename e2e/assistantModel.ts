@@ -62,7 +62,7 @@ const addCustomer = (name: string, { calls }: Turn): Reply =>
       }
     : { text: `Added ${name} as a customer.` };
 
-const DEALS = [
+const ITEMS = [
   { won: 4, value: '$18,400' },
   { won: 3, value: '$12,950' },
   { won: 2, value: '$9,700' },
@@ -70,20 +70,20 @@ const DEALS = [
 
 const topCustomersTable = (records: Turn['records']) => {
   const rows = records
-    .slice(0, DEALS.length)
+    .slice(0, ITEMS.length)
     .map(
       (record, index) =>
-        `| ${index + 1} | ${record.ref} | ${DEALS[index]?.won} | ${DEALS[index]?.value} |`,
+        `| ${index + 1} | ${record.ref} | ${ITEMS[index]?.won} | ${ITEMS[index]?.value} |`,
     );
 
   return [
-    `Here are the **top ${rows.length} customers** by won deal value this quarter:`,
+    `Here are the **top ${rows.length} customers** by won item value this quarter:`,
     '',
-    '| # | Customer | Won deals | Value |',
+    '| # | Customer | Won items | Value |',
     '| - | --- | --: | --: |',
     ...rows,
     '',
-    `${records[0]?.ref ?? 'The first customer'} leads with \`4\` won deals.`,
+    `${records[0]?.ref ?? 'The first customer'} leads with \`4\` won items.`,
   ].join('\n');
 };
 
@@ -91,7 +91,7 @@ const topCustomers = ({ calls, records }: Turn): Reply => {
   if (calls.length === 0) {
     return {
       reasoning:
-        'The member wants the top customers by won deal value. I will find the customer list procedure first.',
+        'The member wants the top customers by won item value. I will find the customer list procedure first.',
       tool: 'searchApi',
       input: { query: 'customers' },
     };
@@ -102,7 +102,7 @@ const topCustomers = ({ calls, records }: Turn): Reply => {
   }
 
   if (calls.length === 2) {
-    return { tool: 'callApi', input: { procedure: 'deals.summary', input: {} } };
+    return { tool: 'callApi', input: { procedure: 'items.summary', input: {} } };
   }
 
   return { text: topCustomersTable(records) };
@@ -130,16 +130,16 @@ const welcomeDraft = ({ seen }: Turn): Reply => {
   return { text: `Thanks. I will draft the welcome message for ${sent?.context.channel[0]}.` };
 };
 
-const SALES = [
-  'Sales this quarter, all channels, in MNT.',
+const REVENUE = [
+  'Revenue this quarter, all channels, in MNT.',
   '',
   '<a2ui>',
-  'surface("sales-quarter")',
+  'surface("revenue-quarter")',
   'root = Column([stats, chart, table, next])',
   'stats = Row([Stat("Revenue", "₮118.9M", "+8%", "good"), Stat("Orders", "412", "+5%", "good"), Stat("Average order", "₮288.6K", "-2%", "bad")])',
   'chart = Chart("bar", ["Jul", "Aug", "Sep"], [{name: "Revenue, ₮M", values: [31.2, 40.1, 47.6]}], "Revenue by month")',
   'table = Table([{label: "City"}, {label: "Status"}, {label: "Revenue", align: "end"}], [["Ulaanbaatar", "Growing", "₮84.4M"], ["Darkhan", "Flat", "₮21.3M"], ["Erdenet", "Growing", "₮13.2M"]])',
-  'next = Row([Button(Text("Break down by channel"), "primary", Event("sales_by_channel")), Button(Text("Compare with last quarter"), "default", Event("compare_quarter"))])',
+  'next = Row([Button(Text("Break down by channel"), "primary", Event("revenue_by_channel")), Button(Text("Compare with last quarter"), "default", Event("compare_quarter"))])',
   '</a2ui>',
 ].join('\n');
 
@@ -148,12 +148,12 @@ const aboutRecords = (refs: string[]): Reply => ({
     `Here is what I know about ${refs.join(' and ')}:`,
     '',
     '- Added to the workspace this month',
-    '- No open deals yet',
+    '- No open items yet',
     '- Last contacted by email',
   ].join('\n'),
 });
 
-const SALES_REPORT = [
+const STARK_REPORT = [
   '<p class="scope">September 2026 · all channels · MNT · 412 orders</p>',
   '<ul class="kpis">',
   '<li class="kpi"><span>Revenue</span><strong>₮118.9M</strong><small class="up">+8% vs Aug</small></li>',
@@ -181,14 +181,14 @@ const CITY_TABLE = [
 ].join('\n');
 
 const MEETING_NOTES = [
-  '# Weekly sales meeting',
+  '# Weekly revenue meeting',
   '',
   '**Date:** 12 November 2026 · **Attendees:** Nomin, Bat-Erdene, Saraa',
   '',
   '## Decisions',
   '',
   '1. Launch the winter bundle in Darkhan on 1 December.',
-  '2. Move the Erdenet follow-ups to the new pipeline.',
+  '2. Move the Erdenet follow-ups to the new list.',
   '',
   '## Next steps',
   '',
@@ -264,7 +264,7 @@ const automationPlan = ({ calls }: Turn): Reply => {
       '',
       '- **Name:** Tag website leads',
       '- **When:** a lead is created with source *Website*',
-      '- **Then:** add the tag `website` and assign the lead to the sales team',
+      '- **Then:** add the tag `website` and assign the lead to the support team',
       '',
       'Shall I create the draft?',
     ].join('\n'),
@@ -283,12 +283,12 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
 
-  if (turn.seen.includes('"event":"sales_by_channel"'))
+  if (turn.seen.includes('"event":"revenue_by_channel"'))
     return { text: 'Web brought ₮71.2M, stores ₮47.7M.' };
 
   if (turn.asked.startsWith('Draft a welcome')) return { text: WELCOME_FORM };
 
-  if (turn.asked.startsWith('Show sales this quarter')) return { text: SALES };
+  if (turn.asked.startsWith('Show revenue this quarter')) return { text: REVENUE };
 
   if (turn.asked.startsWith('Show a gauge') || turn.asked.startsWith('[UI check]'))
     return {
@@ -297,11 +297,11 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);
 
-  if (turn.asked.startsWith('Make a sales report'))
+  if (turn.asked.startsWith('Make a revenue report'))
     return deliver(turn, {
       format: 'html',
-      title: 'September sales report',
-      content: SALES_REPORT,
+      title: 'September revenue report',
+      content: STARK_REPORT,
     });
 
   if (turn.asked.startsWith('Export orders by city'))
@@ -310,7 +310,7 @@ export const script = (request: ChatRequest): Reply => {
   if (turn.asked.startsWith('Write the meeting notes'))
     return deliver(turn, {
       format: 'markdown',
-      title: 'Weekly sales meeting',
+      title: 'Weekly revenue meeting',
       content: MEETING_NOTES,
     });
 
@@ -333,19 +333,19 @@ export const titles: Titles = (prompt) => {
 
   if (prompt.startsWith('Draft a welcome')) return 'Welcome message for new customers';
 
-  if (prompt.startsWith('Show sales this quarter')) return 'Sales this quarter';
+  if (prompt.startsWith('Show revenue this quarter')) return 'Revenue this quarter';
 
   if (prompt.startsWith('Set up an automation')) return 'Tag website leads';
 
   if (prompt.startsWith('Hello there')) return 'Greeting';
 
-  if (prompt.startsWith('Make a sales report')) return 'September sales report';
+  if (prompt.startsWith('Make a revenue report')) return 'September revenue report';
 
   if (prompt.startsWith('Export orders by city')) return 'Orders by city';
 
   if (prompt.startsWith('What is in the file')) return 'Reading an attached file';
 
-  if (prompt.startsWith('Write the meeting notes')) return 'Weekly sales meeting notes';
+  if (prompt.startsWith('Write the meeting notes')) return 'Weekly revenue meeting notes';
 
   if (prompt.startsWith('Explain what I selected')) return 'About the selected table';
 

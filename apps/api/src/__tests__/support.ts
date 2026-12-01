@@ -10,7 +10,7 @@ import { newId, users } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, currentToken } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 
 export type CoreClient = ContractRouterClient<typeof coreContract>;
 
@@ -19,7 +19,7 @@ export type CoreInputs = InferContractRouterInputs<typeof coreContract>;
 
 /**
  * Who calls: a bearer token, a member (a token at their current session
- * version on every call, so it outlives password changes), or the `hr` test
+ * version on every call, so it outlives password changes), or the `xy` test
  * plugin, which first trades its client secret for a token for `org`.
  */
 export type TestCaller = string | { user: string; org: string } | { plugin: string; org?: string };
@@ -94,10 +94,10 @@ export const useTestServer = (log?: Logger) => {
     );
 
   /** A plugin token for `org` (or the manifest-only one); throws the token endpoint's error. */
-  const pluginToken = async (secret = HR_SECRET, org?: string) => {
+  const pluginToken = async (secret = XY_SECRET, org?: string) => {
     const token = await client().plugins.token({
       grant_type: 'client_credentials',
-      client_id: 'hr',
+      client_id: 'xy',
       client_secret: secret,
       org,
     });
@@ -144,7 +144,7 @@ export const useTestServer = (log?: Logger) => {
 /**
  * Two organisations on a test server: Acme with its owner, an active member and
  * a disabled one, and Globex with its owner. `owner()`, `member()` and `other()`
- * are those members' clients, `hr(org)` the test plugin's for Acme or `org`.
+ * are those members' clients, `xy(org)` the test plugin's for Acme or `org`.
  */
 export const useTwoOrgs = () => {
   const server = useTestServer();
@@ -198,7 +198,7 @@ export const useTwoOrgs = () => {
     owner: () => server.client({ user: ids.owner, org: ids.org }),
     member: () => server.client({ user: ids.member, org: ids.org }),
     other: () => server.client({ user: ids.otherOwner, org: ids.otherOrg }),
-    hr: (org = ids.org) => server.client({ plugin: HR_SECRET, org }),
+    xy: (org = ids.org) => server.client({ plugin: XY_SECRET, org }),
     /** A member's bearer token at their current session version, for raw requests. */
     token: (user = ids.owner, org = ids.org) => currentToken(user, org),
   };

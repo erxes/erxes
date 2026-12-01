@@ -18,10 +18,10 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
   });
 
   const order = (referenceId: string, lines?: InvoiceLineInput[]) =>
-    t.hr().payments.createInvoice({
+    t.xy().payments.createInvoice({
       amount: 30_000,
       currency: 'MNT',
-      description: 'Tour',
+      description: 'Service',
       referenceType: 'order',
       referenceId,
       lines,
@@ -70,11 +70,11 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
 
   it('issues receipts for payments taken outside a gateway, coded by how they were paid', async () => {
     const recorded = (method: 'cash' | 'card', referenceId: string) =>
-      t.hr().payments.recordPayment({
+      t.xy().payments.recordPayment({
         method,
         amount: 30_000,
         currency: 'MNT',
-        description: 'Tour',
+        description: 'Service',
         referenceType: 'order',
         referenceId,
       });
@@ -103,7 +103,7 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
       referenceId: 'core1',
     });
 
-    const theirs = await order('hr1');
+    const theirs = await order('xy1');
 
     await t.owner().payments.payTestInvoice({ id: ours.id });
     await t.owner().payments.payTestInvoice({ id: theirs.id });
@@ -120,7 +120,7 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
     const invoice = await order('own');
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2',
       scopes: ['payments:read', 'payments:write'],
       taxReceipts: 'own',
@@ -141,10 +141,10 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
       .ebarimt.createConfig({ ...settings(), name: 'Closed', status: 'disabled' });
 
     expect(
-      await t.hr().payments.createInvoice({
+      await t.xy().payments.createInvoice({
         amount: 30_000,
         currency: 'MNT',
-        description: 'Tour',
+        description: 'Service',
         referenceType: 'order',
         referenceId: 'own-closed',
         ebarimtId: closed.id,

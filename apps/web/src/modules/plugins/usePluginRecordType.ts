@@ -2,7 +2,7 @@ import { pluginBasePath } from './pluginConfig';
 import { usePlugins } from './usePlugins';
 
 /**
- * The plugin record type of `contentType` (`sales:deal`), from the installed plugins the member
+ * The plugin record type of `contentType` (`acme:item`), from the installed plugins the member
  * may use, with the plugin's name (for its crash message), icon and where its pages mount.
  * `loading` while the plugins load.
  */

@@ -70,8 +70,8 @@ export const freeColumn = (key: string, taken: ReadonlySet<string>) => {
 export const objectTable = (key: string) => `obj_${key}`.slice(0, TABLE_MAX);
 
 /**
- * The plugin that keeps a record type's records and their values (`frontline.ticket` →
- * `frontline`), or null for core's and custom objects', whose values core keeps.
+ * The plugin that keeps a record type's records and their values (`acme.ticket` →
+ * `acme`), or null for core's and custom objects', whose values core keeps.
  */
 export const pluginOf = (recordType: string) => {
   const [owner = ''] = recordType.split('.');

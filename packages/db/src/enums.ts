@@ -18,7 +18,7 @@ export const FIELD_CONTENT_TYPES = [...CONTENT_TYPES, 'product'] as const;
 
 /**
  * A plugin's own record type custom fields are defined for, `<plugin>.<type>`
- * (`operation.task`). Core keeps the definitions; the plugin keeps the values.
+ * (`acme.task`). Core keeps the definitions; the plugin keeps the values.
  */
 export const PLUGIN_RECORD_TYPE = String.raw`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`;
 
@@ -86,7 +86,7 @@ export const VIEW_RECORD_TYPES = [
 ] as const;
 
 /**
- * A plugin's list, `<plugin>:<record>` (`sales:deal`): views belong to it, imports and exports
+ * A plugin's list, `<plugin>:<record>` (`acme:item`): views belong to it, imports and exports
  * carry its records. Core only stores these; the plugin's own API answers for them.
  */
 export const PLUGIN_LIST_TYPE = '^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$';
@@ -386,7 +386,7 @@ export const ENTITLEMENT_STATUSES = ['active', 'past_due', 'canceling'] as const
 export const PLUGIN_ACCESS = ['full', 'warning', 'read_only', 'off'] as const;
 
 /**
- * Who did something: a team member, a plugin (by name, e.g. `hr`), a signed-in
+ * Who did something: a team member, a plugin (by name, e.g. `acme`), a signed-in
  * customer, or core itself (`system`: cleanups, imports). Ids only: names are
  * resolved when shown.
  */
@@ -489,7 +489,7 @@ export const REFUND_STATUSES = ['succeeded', 'failed'] as const;
 export const REFUND_METHODS = ['gateway', 'manual'] as const;
 
 /**
- * How a sales tax (VAT, GST) treats an invoice line, whatever the country:
+ * How a tax on the sale (VAT, GST) treats an invoice line, whatever the country:
  * taxed at the standard rate, zero-rated, exempt, or outside its scope (not
  * reported). A tax receipt integration maps these onto its own types.
  */
@@ -497,7 +497,7 @@ export const TAX_CATEGORIES = ['standard', 'zero', 'exempt', 'outside'] as const
 
 /**
  * Who issues the tax receipts for a plugin's invoices: core's integration
- * (eBarimt), or the plugin itself (`own`: sales has its own eBarimt module).
+ * (eBarimt), or the plugin itself (`own`: a plugin with an eBarimt module of its own).
  */
 export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 

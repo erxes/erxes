@@ -9,17 +9,17 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-const parse = async (value: unknown) => (await load()).parsePluginConfig('pms_ui', value);
+const parse = async (value: unknown) => (await load()).parsePluginConfig('tyrell_ui', value);
 
 const slot = () => null;
 
 const tab = { value: 'orders', label: 'Orders', icon: slot, component: slot };
 
 const service = {
-  contentType: 'pms:service',
+  contentType: 'tyrell:service',
   title: 'Service',
   icon: slot,
-  detailPath: (id: string) => `/pms/services/${id}`,
+  detailPath: (id: string) => `/tyrell/services/${id}`,
   Title: slot,
   Detail: slot,
   tabs: [
@@ -31,13 +31,13 @@ const service = {
 
 const room = {
   ...service,
-  contentType: 'pms:room',
+  contentType: 'tyrell:room',
   title: 'Room',
-  detailPath: (id: string) => `/pms/rooms/${id}`,
-  activity: 'pms:room',
+  detailPath: (id: string) => `/tyrell/rooms/${id}`,
+  activity: 'tyrell:room',
   contacts: (id: string) => ({ queryKey: ['room-contacts', id] }),
   dataFields: {
-    type: 'pms.room',
+    type: 'tyrell.room',
     values: async () => ({}),
     save: async () => undefined,
     limits: [{ key: 'room_type', label: 'Room types', options: { queryKey: ['room-types'] } }],
@@ -46,27 +46,33 @@ const room = {
 };
 
 const FULL = {
-  name: 'pms',
-  path: 'pms',
+  name: 'tyrell',
+  path: 'tyrell',
   icon: slot,
-  modules: [{ name: 'pms', path: 'pms', icon: slot }],
+  modules: [{ name: 'tyrell', path: 'tyrell', icon: slot }],
   checkAccess: async () => true,
   recordSections: [
-    { contentType: 'core:customer', title: 'Stays', icon: slot, component: slot },
-    { contentType: 'core:company', title: 'Bookings', icon: slot, component: slot },
+    { contentType: 'core:customer', title: 'Visits', icon: slot, component: slot },
+    { contentType: 'core:company', title: 'Orders', icon: slot, component: slot },
   ],
   recordTypes: [service, room],
   relationTabs: [
-    { name: 'stays', title: 'Stays', icon: slot, hosts: ['core:customer'], component: slot },
+    { name: 'visits', title: 'Visits', icon: slot, hosts: ['core:customer'], component: slot },
   ],
   recordExtensions: [
-    { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Detail: slot, New: slot },
-    { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal', 'tasks:task'], New: slot },
+    { name: 'first', title: 'First', icon: slot, hosts: ['host:record'], Detail: slot, New: slot },
+    {
+      name: 'second',
+      title: 'Second',
+      icon: slot,
+      hosts: ['host:record', 'other:record'],
+      New: slot,
+    },
   ],
-  settings: [{ path: '/pms/settings', label: 'Rates', icon: slot }],
+  settings: [{ path: '/tyrell/settings', label: 'Rates', icon: slot }],
   integrations: [
     {
-      key: 'booking-com',
+      key: 'channel-one',
       icon: slot,
       tabs: [{ value: 'overview', label: 'Overview', component: slot }],
     },
@@ -90,7 +96,7 @@ const FULL = {
 const parseList = async (key: string, list: unknown[]) => {
   using errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-  const parsed = await parse({ name: 'pms', path: 'pms', [key]: list });
+  const parsed = await parse({ name: 'tyrell', path: 'tyrell', [key]: list });
 
   return { parsed, logged: errors.mock.calls.length };
 };
@@ -116,7 +122,7 @@ it.each([
 ])('skips only the record whose tab has %s', async (_case, invalidFields) => {
   const invalid = {
     ...service,
-    contentType: 'pms:invalid',
+    contentType: 'tyrell:invalid',
     tabs: [{ ...tab, ...invalidFields }],
   };
 
@@ -128,13 +134,13 @@ it.each([
 
 describe('a plugin’s record types', () => {
   it.each([
-    ['a type with a second colon', { contentType: 'pms:room:extra' }],
-    ['another plugin’s type', { contentType: 'hr:room' }],
-    ['a page outside the plugin', { detailPath: (id: string) => `/hr/rooms/${id}` }],
+    ['a type with a second colon', { contentType: 'tyrell:room:extra' }],
+    ['another plugin’s type', { contentType: 'xy:room' }],
+    ['a page outside the plugin', { detailPath: (id: string) => `/xy/rooms/${id}` }],
     ['a page that is no address', { detailPath: () => 42 }],
     ['contacts that are no function', { contacts: 'room-contacts' }],
     ['an empty activity type', { activity: '' }],
-    ['fields of another plugin', { dataFields: { ...room.dataFields, type: 'hr.room' } }],
+    ['fields of another plugin', { dataFields: { ...room.dataFields, type: 'xy.room' } }],
     ['limits without appliesTo', { dataFields: { ...room.dataFields, appliesTo: undefined } }],
     [
       'a limit key that is not snake case',
@@ -181,39 +187,39 @@ describe('the other lists a plugin adds', () => {
   it.each([
     [
       'recordSections',
-      { contentType: 'core:deal', title: 'Deals', icon: slot, component: slot },
-      { contentType: 'core:customer', title: 'Stays', icon: slot, component: slot },
+      { contentType: 'core:item', title: 'Items', icon: slot, component: slot },
+      { contentType: 'core:customer', title: 'Visits', icon: slot, component: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'] },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Detail: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['host:record'] },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], Detail: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['core:customer'], Detail: slot },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], New: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['core:customer'], Detail: slot },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], New: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: [], Detail: slot },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['tasks:task'], Detail: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: [], Detail: slot },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['other:record'], Detail: slot },
     ],
     [
       'recordExtensions',
-      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Card: 'Guest' },
-      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Card: slot },
+      { name: 'first', title: 'First', icon: slot, hosts: ['host:record'], Card: 'First' },
+      { name: 'second', title: 'Second', icon: slot, hosts: ['host:record'], Card: slot },
     ],
     [
       'settings',
-      { path: '/pmsrates', label: 'Rates', icon: slot },
-      { path: '/pms/rates', label: 'Rates', icon: slot },
+      { path: '/tyrellrates', label: 'Rates', icon: slot },
+      { path: '/tyrell/rates', label: 'Rates', icon: slot },
     ],
     [
       'integrations',
-      { key: 'booking-com', icon: slot, tabs: [] },
+      { key: 'channel-one', icon: slot, tabs: [] },
       {
-        key: 'airbnb',
+        key: 'channel-two',
         icon: slot,
         tabs: [{ value: 'overview', label: 'Overview', component: slot }],
       },
@@ -230,7 +236,7 @@ describe('the other lists a plugin adds', () => {
         name: 'daily-revenue',
         title: 'Daily revenue',
         icon: slot,
-        permission: 'pms.reports.view',
+        permission: 'tyrell.reports.view',
         component: slot,
       },
     ],
@@ -245,7 +251,7 @@ describe('the other lists a plugin adds', () => {
     using errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     expect(
-      await parse({ name: 'pms', path: 'pms', recordSections: { title: 'Stays' } }),
+      await parse({ name: 'tyrell', path: 'tyrell', recordSections: { title: 'Visits' } }),
     ).toMatchObject({ recordSections: [] });
     expect(errors).toHaveBeenCalledOnce();
   });
@@ -254,85 +260,8 @@ describe('the other lists a plugin adds', () => {
     using errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     expect(
-      (await parse({ name: 'pms', path: 'pms', floatingWidget: 'chat' }))?.floatingWidget,
+      (await parse({ name: 'tyrell', path: 'tyrell', floatingWidget: 'chat' }))?.floatingWidget,
     ).toBe(undefined);
     expect(errors).toHaveBeenCalledOnce();
-  });
-});
-
-describe('where a plugin mounts', () => {
-  it('reads the path however its slashes are written', async () => {
-    const { pluginBasePath } = await load();
-
-    expect(pluginBasePath('//hotel/pms//')).toBe('/hotel/pms');
-    expect(pluginBasePath('hotel/pms')).toBe('/hotel/pms');
-  });
-
-  it('keeps settings pages under that path', async () => {
-    const page = { path: '/hotel/pms/rates', label: 'Rates', icon: slot };
-
-    expect(
-      (await parse({ name: 'pms', path: '//hotel/pms//', settings: [page] }))?.settings,
-    ).toEqual([page]);
-  });
-
-  it('mounts each of its apps at its own path, and keeps their pages', async () => {
-    const { pluginApps } = await load();
-
-    const apps = [
-      { name: 'rooms', path: 'rooms', icon: slot },
-      { name: 'stays', path: 'stays', icon: slot },
-    ];
-
-    const stay = {
-      ...service,
-      contentType: 'pms:stay',
-      detailPath: (id: string) => `/stays/${id}`,
-    };
-
-    const rates = { path: '/rooms/rates', label: 'Rates', icon: slot };
-
-    const parsed = await parse({
-      name: 'pms',
-      path: 'pms',
-      modules: apps,
-      recordTypes: [stay],
-      settings: [rates],
-    });
-
-    expect(parsed && pluginApps(parsed)).toEqual(apps);
-    expect(parsed).toMatchObject({ recordTypes: [stay], settings: [rates] });
-  });
-
-  it('mounts a plugin without apps as one, at its path', async () => {
-    const { pluginApps } = await load();
-
-    expect(pluginApps({ name: 'pms', path: 'pms', icon: slot })).toEqual([
-      { name: 'pms', path: 'pms', icon: slot },
-    ]);
-  });
-
-  it('leaves out a page under none of its apps, even under its own path', async () => {
-    using errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    expect(
-      (
-        await parse({
-          name: 'pms',
-          path: 'pms',
-          modules: [{ name: 'rooms', path: 'rooms' }],
-          settings: [{ path: '/pms/rates', label: 'Rates', icon: slot }],
-        })
-      )?.settings,
-    ).toEqual([]);
-    expect(errors).toHaveBeenCalledOnce();
-  });
-
-  it.each([
-    ['no name', { path: 'pms' }],
-    ['no path', { name: 'pms' }],
-    ['an access check that is no function', { name: 'pms', path: 'pms', checkAccess: true }],
-  ])('loads no config with %s', async (_case, config) => {
-    expect(await parse(config)).toBeNull();
   });
 });

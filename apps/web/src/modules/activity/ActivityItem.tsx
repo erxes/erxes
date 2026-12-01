@@ -185,7 +185,7 @@ const EventItem = ({
   );
 };
 
-/** The record an entry is about, as the side panel names it: `sales.deal` → `sales:deal`. */
+/** The record an entry is about, as the side panel names it: `acme.item` → `acme:item`. */
 const entityRecord = ({ entityType, entityId }: Activity) => {
   if (!entityType || !entityId) return null;
 

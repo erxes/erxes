@@ -2,7 +2,7 @@ import type { ActivityTarget } from '@erxes/core-contract';
 import { activities, actorOf, caller, type Db, newId } from '@erxes/core-db';
 
 export interface CoreActivity {
-  /** A customer or company, or a record type's record (`custom.project`, `hr.employee`). */
+  /** A customer or company, or a record type's record (`custom.project`, `acme.item`). */
   targetType: ActivityTarget | `${string}.${string}`;
   targetId: string;
   type: string;

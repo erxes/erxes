@@ -7,7 +7,7 @@ export interface ApiChoice {
   key: string;
   /** In the list, under its group's heading: "Customer API". */
   label: string;
-  /** On the closed picker, where the heading isn't shown: "Ecommerce · Customer API". */
+  /** On the closed picker, where the heading isn't shown: "Acme · Customer API". */
   title: string;
   to: string;
 }
@@ -19,9 +19,9 @@ export interface ApiGroup {
 }
 
 /**
- * Matches the words typed anywhere in "<group> <label>", so "ecom" finds Ecommerce's APIs and
+ * Matches the words typed anywhere in "<group> <label>", so "acme" finds Acme's APIs and
  * "customer" every customer API. cmdk's default fuzzy match also takes scattered letters,
- * which made "ecom" find "Customer API".
+ * which made "acme" find "Account management API".
  */
 const matchWords = (value: string, search: string) =>
   search

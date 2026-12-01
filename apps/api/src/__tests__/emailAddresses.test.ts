@@ -227,7 +227,7 @@ describe('email addresses: standing and suppression', { timeout: 240_000 }, () =
     });
     await owner.broadcasts.send({ id: broadcast.id });
     expect(
-      await t.hr().emails.send({ to: ['quit@news.mn'], subject: 'Receipt', body: 'Paid' }),
+      await t.xy().emails.send({ to: ['quit@news.mn'], subject: 'Receipt', body: 'Paid' }),
     ).toEqual({ queued: 1 });
     await settle();
 

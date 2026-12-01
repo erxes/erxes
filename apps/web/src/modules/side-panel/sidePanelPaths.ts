@@ -26,7 +26,7 @@ const SIDE_PANEL_DETAIL_PATH = '/detail/:typeName/:recordId/:draftId?';
 export const NEW_RECORD_ID = 'new';
 
 // Short type names for core records; any other record uses its content
-// type as the name, e.g. `/detail/sales:deal/<id>`.
+// type as the name, e.g. `/detail/acme:item/<id>`.
 const TYPE_NAME_CONTENT_TYPES: Record<string, string> = {
   customer: 'core:customer',
   company: 'core:company',

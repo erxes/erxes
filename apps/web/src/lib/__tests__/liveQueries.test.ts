@@ -114,17 +114,17 @@ describe('queries kept fresh by the live stream', () => {
       topics: [
         'inbox',
         'timeline:customer:c1',
-        'plugin:hr:leave.requests',
-        'plugin:hr:leave:1',
-        'plugin:sales:deals',
+        'plugin:xy:leave.requests',
+        'plugin:xy:leave:1',
+        'plugin:stark:items',
       ],
     });
     await settle();
     stop();
 
     expect(heard).toEqual([
-      { plugin: 'hr', topics: ['leave.requests', 'leave:1'] },
-      { plugin: 'sales', topics: ['deals'] },
+      { plugin: 'xy', topics: ['leave.requests', 'leave:1'] },
+      { plugin: 'stark', topics: ['items'] },
     ]);
   });
 });

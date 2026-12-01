@@ -17,7 +17,7 @@ interface TrRow {
 
 const ROWS: TrRow[] = [
   { id: '1', ptrId: 'a', account: '1101 Cash' },
-  { id: '2', ptrId: 'a', account: '3101 Sales' },
+  { id: '2', ptrId: 'a', account: '3101 Stark' },
   { id: '3', ptrId: 'b', account: '1201 Bank' },
   { id: '4', ptrId: 'b', account: '2101 Payable' },
   { id: '5', ptrId: 'c', account: '1101 Cash' },
@@ -49,7 +49,7 @@ describe('RecordTable.RowList groupBy', () => {
 
     expect(rows()).toEqual([
       '1101 Cash',
-      '3101 Sales',
+      '3101 Stark',
       '— 1201 Bank',
       '2101 Payable',
       '— 1101 Cash',

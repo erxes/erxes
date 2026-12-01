@@ -49,7 +49,7 @@ describe('email that can’t be delivered', () => {
     expect(await owner.broadcasts.get({ id: paused.id })).toMatchObject({ status: 'paused' });
     await expect(owner.emails.sendTest({})).rejects.toMatchObject(refused);
     await expect(
-      t.hr().emails.send({ to: ['bat@undelivered.mn'], subject: 'Hi', body: 'Hi' }),
+      t.xy().emails.send({ to: ['bat@undelivered.mn'], subject: 'Hi', body: 'Hi' }),
     ).rejects.toMatchObject(refused);
 
     // An automation's email step fails at once, saying why: no retry sets email up.

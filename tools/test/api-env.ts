@@ -7,7 +7,7 @@ const root = resolve(import.meta.dirname, '../..');
 export const apiTestEnv = {
   CORE_TEST_TEMPLATE: `core_test_template_${randomBytes(4).toString('hex')}`,
   // A plugin key for the plugin-only endpoints (notifications, activities).
-  CORE_PLUGIN_KEYS: 'hr:test-hr-plugin-key-0123456789abcdefghijklmnop',
+  CORE_PLUGIN_KEYS: 'xy:test-xy-plugin-key-0123456789abcdefghijklmnop',
   FILES_STORAGE: 'local',
   FILES_LOCAL_DIR: resolve(root, 'apps/api/.test-files'),
   FILES_MAX_SIZE_MB: '5',

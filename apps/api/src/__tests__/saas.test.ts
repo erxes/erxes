@@ -4,7 +4,7 @@ import { SignJWT } from 'jose';
 import { describe, expect, it } from 'vite-plus/test';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import {
   CUSTOMER,
   HANDOFF_SECRET,
@@ -38,9 +38,9 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
   let owner = server.browser();
 
   const refresh = () => fromErxesIo('POST', `/organizations/${ORG_ID}/refresh`);
-  const hr = async (org = ORG_ID) => server.client(await server.pluginToken(undefined, org));
+  const xy = async (org = ORG_ID) => server.client(await server.pluginToken(undefined, org));
   const plan = () => owner.api.saas.plan({});
-  const hrEntry = async () => (await plan()).plugins.find((item) => item.code === 'hr');
+  const xyEntry = async () => (await plan()).plugins.find((item) => item.code === 'xy');
 
   /** The status the plugin token endpoint answers for the organisation. */
   const tokenStatus = () =>
@@ -59,7 +59,7 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
     const member = server.client({ user: self.owner.id, org: self.organization.id });
 
     expect(await member.saas.plan({})).toMatchObject({ saas: false, plugins: [] });
-    expect(await (await hr(self.organization.id)).saas.pluginPlan({})).toEqual({
+    expect(await (await xy(self.organization.id)).saas.pluginPlan({})).toEqual({
       saas: false,
       tier: 'pro',
       status: null,
@@ -68,10 +68,10 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
       bundles: [],
     });
 
-    const { token } = await member.plugins.session({ name: 'hr' });
+    const { token } = await member.plugins.session({ name: 'xy' });
 
     expect(
-      await verifyPluginSession(token, { coreUrl: server.url(''), plugin: 'hr' }),
+      await verifyPluginSession(token, { coreUrl: server.url(''), plugin: 'xy' }),
     ).toMatchObject({ tier: 'pro', access: 'full', saas: false, bundles: [] });
     expect((await fromErxesIo('PUT', `/organizations/${ORG_ID}`, {})).status).toBe(404);
   });
@@ -79,7 +79,7 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
   it('creates the workspace from erxes.io, reads its Stripe customer, and signs the owner in with erxes.io’s link', async () => {
     saas.enable();
     saas.setStripe({
-      metadata: { free_plugins: 'hr', plugin_tiers: 'hr:plus' },
+      metadata: { free_plugins: 'xy', plugin_tiers: 'xy:plus' },
       subscriptions: [],
     });
 
@@ -95,7 +95,7 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
     expect(created.body).toMatchObject({
       created: true,
       organizationStatus: 'active',
-      plugins: [{ code: 'hr', tier: 'plus', status: 'active' }],
+      plugins: [{ code: 'xy', tier: 'plus', status: 'active' }],
       bundles: [],
     });
     // Core read the customer with its Stripe key.
@@ -130,65 +130,65 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
       saas: true,
       pluginsManaged: true,
       organizationStatus: 'active',
-      plugins: [{ code: 'hr', tier: 'plus', status: 'active', access: 'full', installed: true }],
+      plugins: [{ code: 'xy', tier: 'plus', status: 'active', access: 'full', installed: true }],
       manageUrl: 'https://erxes.io/organizations/cloud/billing',
     });
-    expect(await (await hr()).saas.pluginPlan({})).toMatchObject({ tier: 'plus', access: 'full' });
+    expect(await (await xy()).saas.pluginPlan({})).toMatchObject({ tier: 'plus', access: 'full' });
   });
 
   it('keeps the last answer when Stripe is down, and warns while a payment retries', async () => {
     saas.setStripe('down');
-    expect((await refresh()).body).toMatchObject({ plugins: [{ code: 'hr', tier: 'plus' }] });
+    expect((await refresh()).body).toMatchObject({ plugins: [{ code: 'xy', tier: 'plus' }] });
     expect(await tokenStatus()).toBe(200);
 
-    saas.setStripe(subscribed('past_due', pluginItem('hr', 'plus')));
+    saas.setStripe(subscribed('past_due', pluginItem('xy', 'plus')));
     await refresh();
-    expect(await hrEntry()).toMatchObject({ status: 'past_due', access: 'warning' });
+    expect(await xyEntry()).toMatchObject({ status: 'past_due', access: 'warning' });
     // A payment that retries only warns: the plugin's writes still go through.
-    const plugin = await hr();
+    const plugin = await xy();
     const { user } = await owner.api.auth.me({});
 
     expect(await plugin.saas.pluginPlan({})).toMatchObject({ access: 'warning' });
     expect(
-      await plugin.notifications.create({ userIds: [user.id], kind: 'hr.ping', title: 'x' }),
+      await plugin.notifications.create({ userIds: [user.id], kind: 'xy.ping', title: 'x' }),
     ).toMatchObject({ created: 1 });
   });
 
   it('a plugin that leaves the plan is read-only for the grace days, then off; bought again, it is back', async () => {
     // Removed, and its period ended: the item grants nothing now.
-    saas.setStripe(subscribed('active', pluginItem('hr', 'plus', 0, nowSeconds() - 60)));
+    saas.setStripe(subscribed('active', pluginItem('xy', 'plus', 0, nowSeconds() - 60)));
     await refresh();
-    const lapsed = await hrEntry();
+    const lapsed = await xyEntry();
 
-    expect(lapsed).toMatchObject({ code: 'hr', tier: null, access: 'read_only' });
+    expect(lapsed).toMatchObject({ code: 'xy', tier: null, access: 'read_only' });
     expect(lapsed?.readOnlyUntil).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
     // Reads yes, changes no.
-    const plugin = await hr();
+    const plugin = await xy();
 
     expect(await plugin.saas.pluginPlan({})).toMatchObject({ access: 'read_only' });
     await expect(
-      plugin.notifications.create({ userIds: [], kind: 'hr.ping', title: 'x' }),
+      plugin.notifications.create({ userIds: [], kind: 'xy.ping', title: 'x' }),
     ).rejects.toMatchObject({ code: 'READ_ONLY' });
-    await expect(owner.api.plugins.install({ name: 'hr' })).rejects.toMatchObject({
+    await expect(owner.api.plugins.install({ name: 'xy' })).rejects.toMatchObject({
       code: 'NOT_IN_PLAN',
     });
 
     // The grace period ends (as if 8 days passed): turned off at the next check.
     await adminDb().execute(
-      sql`update core_entitlements set lapsed = jsonb_build_object('hr', (now() - interval '8 days')::text) where org_id = ${ORG_ID}`,
+      sql`update core_entitlements set lapsed = jsonb_build_object('xy', (now() - interval '8 days')::text) where org_id = ${ORG_ID}`,
     );
     await refresh();
     expect(
-      (await owner.api.plugins.list({})).data.find((item) => item.name === 'hr'),
+      (await owner.api.plugins.list({})).data.find((item) => item.name === 'xy'),
     ).toMatchObject({ installation: { status: 'disabled', statusReason: 'Not in your plan' } });
     expect(await tokenStatus()).not.toBe(200);
 
     // Bought again (Pro this time).
-    saas.setStripe(subscribed('active', pluginItem('hr', 'pro')));
+    saas.setStripe(subscribed('active', pluginItem('xy', 'pro')));
     await refresh();
     expect((await plan()).plugins).toMatchObject([
-      { code: 'hr', tier: 'pro', access: 'full', installed: true },
+      { code: 'xy', tier: 'pro', access: 'full', installed: true },
     ]);
     expect(await tokenStatus()).toBe(200);
   });
@@ -197,8 +197,8 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
     const scopesIn = async (org: string) => {
       const token = await server.client().plugins.token({
         grant_type: 'client_credentials',
-        client_id: 'hr',
-        client_secret: HR_SECRET,
+        client_id: 'xy',
+        client_secret: XY_SECRET,
         org,
       });
 
@@ -207,14 +207,14 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
 
     // A newer version asks to use the Facebook connection: granted where the plan installed it.
     await server.client(await server.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '9.0.0',
       scopes: ['notifications:write'],
       connections: [{ integration: 'facebook', reason: 'Messenger in the inbox' }],
     });
 
     expect(
-      (await owner.api.plugins.list({})).data.find((item) => item.name === 'hr'),
+      (await owner.api.plugins.list({})).data.find((item) => item.name === 'xy'),
     ).toMatchObject({ needsApproval: false });
     expect(await scopesIn(ORG_ID)).toContain('uses:facebook');
 
@@ -245,13 +245,13 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
 
     await expect(owner.api.customers.list({})).rejects.toMatchObject(disabled);
     expect(await plan()).toMatchObject({ organizationStatus: 'inactive' });
-    await expect((await hr()).saas.pluginPlan({})).rejects.toMatchObject(disabled);
+    await expect((await xy()).saas.pluginPlan({})).rejects.toMatchObject(disabled);
 
     // erxes.io turns it back on (enable); the Stripe customer it named stays.
     expect(
       (await fromErxesIo('PUT', `/organizations/${ORG_ID}`, { ...WORKSPACE, status: 'active' }))
         .body,
-    ).toMatchObject({ plugins: [{ code: 'hr', tier: 'pro', status: 'active' }] });
+    ).toMatchObject({ plugins: [{ code: 'xy', tier: 'pro', status: 'active' }] });
     expect((await owner.api.customers.list({})).totalCount).toBe(0);
   });
 

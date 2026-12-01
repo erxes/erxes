@@ -16,7 +16,7 @@ interface PluginConfig {
   path: string;
   icon?: ComponentType<{ className?: string }>;
   modules?: { name: string; path: string; icon?: ComponentType<{ className?: string }> }[];
-  /** Hides the plugin from people it is not for (e.g. HR: linked employees). */
+  /** Hides the plugin from people it is not for (e.g. only the members it links). */
   checkAccess?: () => Promise<boolean>;
   /** Mounted once beside the app shell on every page, kept across navigation (a softphone). */
   floatingWidget?: ComponentType;
@@ -42,7 +42,7 @@ export interface LoadedPluginConfig extends PluginConfig {
 }
 
 export interface LoadedPlugin {
-  /** Module Federation remote name, e.g. `hr_ui`. */
+  /** Module Federation remote name, e.g. `acme_ui`. */
   remote: string;
   config: LoadedPluginConfig;
   /**

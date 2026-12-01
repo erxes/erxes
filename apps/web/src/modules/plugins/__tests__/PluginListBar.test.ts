@@ -85,10 +85,10 @@ describe('a plugin list’s bar', () => {
 
   it('shows its one view as "All …" and its filter on the right', async () => {
     const container = await render(
-      createElement(ViewBar, { allLabel: 'All deals' }, createElement('span', null, 'filter')),
+      createElement(ViewBar, { allLabel: 'All items' }, createElement('span', null, 'filter')),
     );
 
-    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('All deals');
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('All items');
     expect(container.textContent).toContain('filter');
   });
 
@@ -97,17 +97,17 @@ describe('a plugin list’s bar', () => {
 
     type ListFilterType<T extends string> = Parameters<typeof ListFilter<T>>[0]['recordType'];
 
-    type Books = `accounting:transaction_${'cash' | 'sale_return'}`;
+    type Books = `soylent:transaction_${'cash' | 'sale_return'}`;
 
-    type Hyphened = `accounting:transaction_${'cash' | 'sale-return'}`;
+    type Hyphened = `soylent:transaction_${'cash' | 'sale-return'}`;
 
-    expectTypeOf<'sales:deal'>().toExtend<ViewBarType<'sales:deal'>>();
+    expectTypeOf<'stark:item'>().toExtend<ViewBarType<'stark:item'>>();
     expectTypeOf<Books>().toExtend<ViewBarType<Books>>();
     expectTypeOf<Books>().toExtend<ListFilterType<Books>>();
     expectTypeOf<Hyphened>().not.toExtend<ViewBarType<Hyphened>>();
     expectTypeOf<Hyphened>().not.toExtend<ListFilterType<Hyphened>>();
-    expectTypeOf<'Sales:deal'>().not.toExtend<ViewBarType<'Sales:deal'>>();
-    expectTypeOf<`sales:${string}`>().not.toExtend<ViewBarType<`sales:${string}`>>();
+    expectTypeOf<'Stark:item'>().not.toExtend<ViewBarType<'Stark:item'>>();
+    expectTypeOf<`stark:${string}`>().not.toExtend<ViewBarType<`stark:${string}`>>();
   });
 
   it('keeps a list with a record type core can’t store working: "All …" alone, the cause in the console', async () => {
@@ -123,7 +123,7 @@ describe('a plugin list’s bar', () => {
         Suspense,
         null,
         createElement(LIST_VIEWS.Tabs, {
-          recordType: 'accounting:transaction_sale-return',
+          recordType: 'soylent:transaction_sale-return',
           allLabel: 'Sale return',
         }),
       ),
@@ -132,14 +132,12 @@ describe('a plugin list’s bar', () => {
     await vi.waitFor(() => expect(container.textContent).toBe('Sale return'));
     expect(container.querySelector('[aria-current="page"]')).not.toBeNull();
     expect(fetch).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('accounting:transaction_sale-return'),
-    );
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('soylent:transaction_sale-return'));
   });
 
   it('draws core’s filter bar on the plugin’s fields, a choice by its label, in web’s language', async () => {
     const container = await render(
-      createElement(ListFilter, { id: 'deals', fields: FIELDS, totalCount: 3 }),
+      createElement(ListFilter, { id: 'items', fields: FIELDS, totalCount: 3 }),
       query(WON),
     );
 
@@ -155,7 +153,7 @@ describe('a plugin list’s bar', () => {
     await act(() => i18n.changeLanguage('mn'));
 
     const mongolian = await render(
-      createElement(ListFilter, { id: 'deals', fields: FIELDS, totalCount: 3 }),
+      createElement(ListFilter, { id: 'items', fields: FIELDS, totalCount: 3 }),
       query(WON),
     );
 
@@ -169,8 +167,8 @@ describe('a plugin list’s bar', () => {
 
   it('switches between table and board under Display, remembered per list', async () => {
     const container = await render([
-      createElement(DisplayMenu, { key: 'menu', list: 'deals' }),
-      createElement(Shown, { key: 'deals', list: 'deals' }),
+      createElement(DisplayMenu, { key: 'menu', list: 'items' }),
+      createElement(Shown, { key: 'items', list: 'items' }),
       createElement(Shown, { key: 'tasks', list: 'tasks' }),
     ]);
 
@@ -192,7 +190,7 @@ describe('a plugin list’s bar', () => {
     act(() => root?.unmount());
 
     const reloaded = await render(
-      createElement(Provider, { store: createStore() }, createElement(Shown, { list: 'deals' })),
+      createElement(Provider, { store: createStore() }, createElement(Shown, { list: 'items' })),
     );
 
     expect(reloaded.textContent).toBe('board');

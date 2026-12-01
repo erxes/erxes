@@ -16,8 +16,8 @@ export const setRecordExtensions = detail.set;
 
 /**
  * Other plugins' sections on a record of this plugin's.
- * A repair shop's vehicle on a deal. A record type's Detail slot renders
- * `<RecordExtensions contentType="sales:deal" contentId={id} contacts={…} />` where they go:
+ * A record type's Detail slot renders
+ * `<RecordExtensions contentType={type} contentId={id} contacts={…} />` where they go:
  * each installed plugin the member may use draws its `recordExtensions` for the type under its
  * title. `contacts` shares the record's customer and company, and with `onChange` lets a section
  * set them. Outside erxes it draws nothing.
@@ -31,8 +31,8 @@ export const setRecordCardExtensions = card.set;
 
 /**
  * Other plugins' lines on a card of this plugin's record.
- * A deal's car on the board. A record type's card renders
- * `<RecordCardExtensions contentType="sales:deal" contentId={id} />` where they go: each installed
+ * A record type's card renders
+ * `<RecordCardExtensions contentType={type} contentId={id} />` where they go: each installed
  * plugin the member may use draws its `recordExtensions`' `Card`. Outside erxes it draws nothing.
  */
 export const RecordCardExtensions = card.Host;
@@ -54,7 +54,7 @@ export const setDraftExtensions = draft.set;
 
 /**
  * Other plugins' sections in a draft of this plugin's, and their saves.
- * `const extensions = useDraftExtensions('sales:deal', defaults, contacts)`: render
+ * `const extensions = useDraftExtensions(type, defaults, contacts)`: render
  * `extensions.sections` in the draft's form, and once the record is saved,
  * `await extensions.save(id)` before `onCreated(id)`. `contacts` shares the draft's customer and
  * company as the member fills them in. A section that fails to save says so itself; the others

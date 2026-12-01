@@ -44,7 +44,7 @@ const listOnce = <T extends z.ZodType<string>>(item: T, max: number) =>
 const addresses = () => z.array(z.string());
 
 /**
- * A portal customers sign in to (decision 42): a shop, hotel or tour site and its mobile apps.
+ * A portal customers sign in to (decision 42): a plugin's site for its customers and its mobile apps.
  * The organisation owns it, plugins attach to it, and it has its own customer accounts.
  */
 export const Portal = createSelectSchema(portals, {
@@ -98,7 +98,7 @@ export const Portal = createSelectSchema(portals, {
 
 export type Portal = z.infer<typeof Portal>;
 
-/** A plugin's record on a portal, such as an ecommerce store. */
+/** A plugin's record on a portal, such as a store. */
 export const PortalPlugin = createSelectSchema(portalPlugins, { createdAt: isoDate }).pick({
   portalId: true,
   plugin: true,

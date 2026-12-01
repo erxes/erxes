@@ -92,7 +92,7 @@ const list = (value: string | undefined) =>
     .map((code) => code.trim())
     .filter(Boolean);
 
-/** `sales:pro,frontline:plus` → code → tier; unknown tiers are left out. */
+/** `acme:pro,globex:plus` → code → tier; unknown tiers are left out. */
 const tiersOf = (value: string | undefined) =>
   new Map(
     list(value).flatMap((entry) => {

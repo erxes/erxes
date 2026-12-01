@@ -52,12 +52,12 @@ describe('email sender and Reply-To', () => {
 
     expect(own).toMatchObject({ email: 'owner@acme.mn', status: 'verified' });
 
-    const pending = await t.owner().emails.addReplyTo({ email: 'Sales@Acme.mn' });
+    const pending = await t.owner().emails.addReplyTo({ email: 'Team@Acme.mn' });
 
-    expect(pending).toMatchObject({ email: 'sales@acme.mn', status: 'pending', verifiedAt: null });
+    expect(pending).toMatchObject({ email: 'team@acme.mn', status: 'pending', verifiedAt: null });
     await settle();
 
-    const token = replyToToken('sales@acme.mn');
+    const token = replyToToken('team@acme.mn');
 
     expect(token).toBeTruthy();
     await expect(t.owner().emails.confirmReplyTo({ token: 'nope.nope' })).rejects.toMatchObject({
@@ -65,7 +65,7 @@ describe('email sender and Reply-To', () => {
       code: 'INVALID_LINK',
     });
     expect(await t.owner().emails.confirmReplyTo({ token: token ?? '' })).toEqual({
-      email: 'sales@acme.mn',
+      email: 'team@acme.mn',
       organization: 'Acme',
     });
     // Once only.
@@ -77,7 +77,7 @@ describe('email sender and Reply-To', () => {
 
     expect(list.map(({ email, status }) => ({ email, status }))).toEqual([
       { email: 'owner@acme.mn', status: 'verified' },
-      { email: 'sales@acme.mn', status: 'verified' },
+      { email: 'team@acme.mn', status: 'verified' },
     ]);
     // Every member reads them (the editors' picker); managing them needs integrations.manage.
     expect(await t.member().emails.replyTos({})).toHaveLength(2);

@@ -52,7 +52,7 @@ export const NotificationInput = createUpdateSchema(notifications, {
   entityId: Id.optional(),
 })
   .pick({
-    /** Must start with the plugin's name: `hr.leave.requested`. */
+    /** Must start with the plugin's name: `acme.request.created`. */
     kind: true,
     title: true,
     body: true,

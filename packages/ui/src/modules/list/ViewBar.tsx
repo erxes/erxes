@@ -3,7 +3,7 @@ import { IconLayoutList } from '@tabler/icons-react';
 import { type ComponentType, createContext, type ReactNode, Suspense, use, useState } from 'react';
 import { TabButton } from '../../components/tabs';
 
-/** A plugin's list: its record type, `<plugin>:<record>` (`sales:deal`). */
+/** A plugin's list: its record type, `<plugin>:<record>` (`acme:item`). */
 export type TPluginListType = `${string}:${string}`;
 
 type TLetter =
@@ -50,7 +50,7 @@ type TListTypeRule =
 /**
  * `T` when core can keep views of it, else the rule it breaks.
  * Both parts are lower case letters, digits and `_`, starting with a letter, as core's
- * `views.recordType` stores them. So `sales:sale-return`, `Sales:deal` or a value typed only as
+ * `views.recordType` stores them. So `acme:item-return`, `Acme:item` or a value typed only as
  * `string` fails the plugin's type check instead of the member's list.
  */
 export type TCheckedListType<T extends string> = T extends `${infer Plugin}:${infer Record}`
@@ -101,7 +101,7 @@ export const ListViewsProvider = ({
 /**
  * A list's one bar under its page header: views left, filter right.
  * The filter is `ListFilter`, with `DisplayMenu` inside it. The first tab's icon lines up with
- * the page header's first crumb. With `recordType` (`sales:deal`), the member's saved views of
+ * the page header's first crumb. With `recordType` (`acme:item`), the member's saved views of
  * that list show as tabs, as on core's lists; without it the list has one view, "All …"
  * (`allLabel`).
  */

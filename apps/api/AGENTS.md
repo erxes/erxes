@@ -92,7 +92,7 @@ automation webhooks).
 ## Tests
 
 `useTestServer()` (`src/__tests__/support.ts`) serves the app and gives the typed client:
-`client({ user, org })`, `client(token)` or `client({ plugin: HR_SECRET, org })`. `useTwoOrgs()`
+`client({ user, org })`, `client(token)` or `client({ plugin: XY_SECRET, org })`. `useTwoOrgs()`
 sets up two organisations for cross-tenant cases, and `currentToken` (`__tests__/db.ts`) is a
 member's token for raw requests. Errors assert as `rejects.toMatchObject({ status, code })`. Raw
 `fetch` with `url()` and `headers()` is only for cookies, CSRF, signed links and exports. A change

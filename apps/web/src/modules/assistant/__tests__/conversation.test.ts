@@ -245,12 +245,12 @@ describe('threadMarkdown', () => {
         format: 'csv',
         title: 'Top customers',
         filename: 'Top-customers.csv',
-        content: 'Customer,Deals\n"Altai, LLC",3',
+        content: 'Customer,Items\n"Altai, LLC",3',
       }),
       result('c2', {
         format: 'html',
-        title: 'Sales report',
-        filename: 'Sales-report.html',
+        title: 'Revenue report',
+        filename: 'Revenue-report.html',
         content: '<p class="scope">Q3</p>',
       }),
       said(4, { type: 'text', text: 'Here they are.' }),
@@ -260,9 +260,9 @@ describe('threadMarkdown', () => {
       '- [quote.pdf](https://acme.erxes.io/core/v1/files/f1/download) (PDF · 122 KB)',
     );
     expect(markdown).toContain(
-      '### Top customers\n\n| Customer | Deals |\n| --- | --- |\n| Altai, LLC | 3 |',
+      '### Top customers\n\n| Customer | Items |\n| --- | --- |\n| Altai, LLC | 3 |',
     );
-    expect(markdown).toContain('### Sales report\n\n```html\n<p class="scope">Q3</p>\n```');
-    expect(markdown.indexOf('### Sales report')).toBeLessThan(markdown.indexOf('Here they are.'));
+    expect(markdown).toContain('### Revenue report\n\n```html\n<p class="scope">Q3</p>\n```');
+    expect(markdown.indexOf('### Revenue report')).toBeLessThan(markdown.indexOf('Here they are.'));
   });
 });

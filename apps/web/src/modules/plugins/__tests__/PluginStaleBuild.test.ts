@@ -47,7 +47,7 @@ const staleChunk = (
   return error;
 };
 
-/** A frontline page or section that failed with `error`, as PluginPage and PluginBoundary show it. */
+/** A wonka page or section that failed with `error`, as PluginPage and PluginBoundary show it. */
 const renderFailure = (error: Error) => {
   act(() => root?.unmount());
 
@@ -58,8 +58,8 @@ const renderFailure = (error: Error) => {
   act(() =>
     root?.render(
       createElement(PluginError, {
-        name: 'frontline',
-        title: 'frontline stopped working',
+        name: 'wonka',
+        title: 'wonka stopped working',
         error,
         onRetry: retry,
       }),
@@ -76,7 +76,7 @@ describe('a plugin part that fails', () => {
     newHour();
     const page = renderFailure(staleChunk());
 
-    expect(page.textContent).toContain('frontline was updated');
+    expect(page.textContent).toContain('wonka was updated');
     expect(button(page)?.textContent).toBe('Reload');
     expect(reload).toHaveBeenCalledTimes(1);
   });
@@ -87,7 +87,7 @@ describe('a plugin part that fails', () => {
     vi.setSystemTime(clock + MINUTE - 1);
     const page = renderFailure(staleChunk());
 
-    expect(page.textContent).toContain('frontline was updated');
+    expect(page.textContent).toContain('wonka was updated');
     expect(reload).toHaveBeenCalledTimes(1);
 
     act(() => button(page)?.click());
@@ -118,7 +118,7 @@ describe('a plugin part that fails', () => {
     newHour();
     const page = renderFailure(error);
 
-    expect(page.textContent).toContain('frontline was updated');
+    expect(page.textContent).toContain('wonka was updated');
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -126,7 +126,7 @@ describe('a plugin part that fails', () => {
     newHour();
     const page = renderFailure(new Error('Cannot read properties of undefined'));
 
-    expect(page.textContent).toContain('frontline stopped working');
+    expect(page.textContent).toContain('wonka stopped working');
     expect(page.textContent).toContain('Cannot read properties of undefined');
 
     act(() => button(page)?.click());

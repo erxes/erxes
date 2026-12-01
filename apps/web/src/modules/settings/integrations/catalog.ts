@@ -24,7 +24,7 @@ export const categoriesOf = (
     ? [integration.category, 'decision']
     : [integration.category];
 
-/** A listed integration with its address (`qpay`, `frontline.meta`) and what its UI adds. */
+/** A listed integration with its address (`qpay`, `acme.meta`) and what its UI adds. */
 type Listed = ListedIntegration & {
   slug: string;
   icon: ComponentType<{ className?: string }>;

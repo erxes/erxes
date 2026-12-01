@@ -10,7 +10,7 @@ export type ContentType = (typeof CONTENT_TYPES)[number];
 
 export type FieldContentType = (typeof FIELD_CONTENT_TYPES)[number];
 
-/** A plugin's own record type, `<plugin>.<type>` (`operation.task`). */
+/** A plugin's own record type, `<plugin>.<type>` (`acme.task`). */
 export type PluginRecordType = `${string}.${string}`;
 
 /**
@@ -32,7 +32,7 @@ export interface ConditionRule {
   value?: unknown;
   /**
    * On a relation (`subject.related.<plugin>.<relation>.<measure>`): only the related rows that
-   * match, their fields at `subject.<field>` ("deals whose stage is Won").
+   * match, their fields at `subject.<field>` ("items whose stage is Done").
    */
   where?: ConditionGroup;
 }

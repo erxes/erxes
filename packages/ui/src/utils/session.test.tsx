@@ -15,18 +15,18 @@ const SESSION: HostSession = {
     currencies: ['USD'],
     timezone: 'Asia/Ulaanbaatar',
   },
-  permissions: ['accounting.account.read', 'accounting.account.import'],
+  permissions: ['soylent.account.read', 'soylent.account.import'],
 };
 
 const OrgName = () => <span>{useHostSession()?.organization.name ?? 'outside'}</span>;
 
 const Gates = () => (
   <>
-    <Can action="accounting.account.import">import </Can>
-    <Can action="accounting.account.remove" fallback="no-remove ">
+    <Can action="soylent.account.import">import </Can>
+    <Can action="soylent.account.remove" fallback="no-remove ">
       remove{' '}
     </Can>
-    <Can actions={['accounting.config.manage', 'accounting.account.read']}>any </Can>
+    <Can actions={['soylent.config.manage', 'soylent.account.read']}>any </Can>
     <OrgName />
   </>
 );

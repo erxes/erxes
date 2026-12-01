@@ -8,7 +8,7 @@ describe('product stock', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
 
-  const ids = { latte: '', tea: '', cups: '', ub: '', zaisan: '', sales: '' };
+  const ids = { latte: '', tea: '', cups: '', ub: '', zaisan: '', stark: '' };
 
   /** Each product's stock rows as `place: remainder/cost/soonIn/soonOut`. */
   const rows = async (
@@ -30,13 +30,13 @@ describe('product stock', { timeout: 120_000 }, () => {
     ids.cups = (await owner.products.create({ kind: 'goods', name: 'Cups', code: 'CU-01' })).id;
     ids.ub = (await owner.units.create({ kind: 'branch', name: 'Ulaanbaatar' })).id;
     ids.zaisan = (await owner.units.create({ kind: 'branch', name: 'Zaisan' })).id;
-    ids.sales = (await owner.units.create({ kind: 'department', name: 'Sales' })).id;
+    ids.stark = (await owner.units.create({ kind: 'department', name: 'Stark' })).id;
 
-    const hr = t.hr();
+    const xy = t.xy();
 
-    const written = await hr.productInventories.set({
+    const written = await xy.productInventories.set({
       branchId: ids.ub,
-      departmentId: ids.sales,
+      departmentId: ids.stark,
       items: [
         { productId: ids.latte, remainder: 4, cost: 12_000.5, soonIn: 2 },
         { productId: ids.tea, remainder: 0, cost: 0 },
@@ -44,27 +44,27 @@ describe('product stock', { timeout: 120_000 }, () => {
     });
 
     expect(written.data).toHaveLength(2);
-    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.sales}: 4/12000.5/2/null`]);
-    expect(await rows([ids.tea])).toEqual([`${ids.ub}.${ids.sales}: null/null/null/null`]);
+    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.stark}: 4/12000.5/2/null`]);
+    expect(await rows([ids.tea])).toEqual([`${ids.ub}.${ids.stark}: null/null/null/null`]);
 
     // Setting again replaces every amount; the last line of a product wins.
-    await hr.productInventories.set({
+    await xy.productInventories.set({
       branchId: ids.ub,
-      departmentId: ids.sales,
+      departmentId: ids.stark,
       items: [
         { productId: ids.latte, remainder: 1 },
         { productId: ids.latte, remainder: 6, soonOut: 1 },
       ],
     });
 
-    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.sales}: 6/null/null/1`]);
+    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.stark}: 6/null/null/1`]);
 
     // A place without a department, and one with neither.
-    await hr.productInventories.set({
+    await xy.productInventories.set({
       branchId: ids.zaisan,
       items: [{ productId: ids.latte, remainder: 3 }],
     });
-    await hr.productInventories.set({ items: [{ productId: ids.latte, remainder: 1, cost: 500 }] });
+    await xy.productInventories.set({ items: [{ productId: ids.latte, remainder: 1, cost: 500 }] });
 
     const latte = await rows([ids.latte]);
 
@@ -73,7 +73,7 @@ describe('product stock', { timeout: 120_000 }, () => {
     expect(latte.toSorted()).toEqual(
       [
         '_._: 1/500/null/null',
-        `${ids.ub}.${ids.sales}: 6/null/null/1`,
+        `${ids.ub}.${ids.stark}: 6/null/null/1`,
         `${ids.zaisan}._: 3/null/null/null`,
       ].toSorted(),
     );
@@ -83,11 +83,11 @@ describe('product stock', { timeout: 120_000 }, () => {
   });
 
   it('adds to stock, an unset amount counting as 0, and adds every line of a product', async () => {
-    const hr = t.hr();
+    const xy = t.xy();
 
-    await hr.productInventories.increase({
+    await xy.productInventories.increase({
       branchId: ids.ub,
-      departmentId: ids.sales,
+      departmentId: ids.stark,
       items: [
         { productId: ids.latte, diffCount: -2, diffCost: 100 },
         { productId: ids.latte, diffCount: -1 },
@@ -95,34 +95,34 @@ describe('product stock', { timeout: 120_000 }, () => {
       ],
     });
 
-    expect(await rows([ids.latte], { branchId: ids.ub, departmentId: ids.sales })).toEqual([
-      `${ids.ub}.${ids.sales}: 3/100/0/1`,
+    expect(await rows([ids.latte], { branchId: ids.ub, departmentId: ids.stark })).toEqual([
+      `${ids.ub}.${ids.stark}: 3/100/0/1`,
     ]);
-    expect(await rows([ids.tea], { branchId: ids.ub, departmentId: ids.sales })).toEqual([
-      `${ids.ub}.${ids.sales}: 5/0/1.5/0`,
+    expect(await rows([ids.tea], { branchId: ids.ub, departmentId: ids.stark })).toEqual([
+      `${ids.ub}.${ids.stark}: 5/0/1.5/0`,
     ]);
 
     // A new place starts from the diffs.
-    await hr.productInventories.increase({
+    await xy.productInventories.increase({
       branchId: ids.zaisan,
-      departmentId: ids.sales,
+      departmentId: ids.stark,
       items: [{ productId: ids.cups, diffCount: 10 }],
     });
 
-    expect(await rows([ids.cups])).toEqual([`${ids.zaisan}.${ids.sales}: 10/0/0/0`]);
+    expect(await rows([ids.cups])).toEqual([`${ids.zaisan}.${ids.stark}: 10/0/0/0`]);
 
-    // Concurrent bookings each add theirs.
+    // Concurrent calls each add theirs.
     await Promise.all(
       Array.from({ length: 5 }, () =>
-        hr.productInventories.increase({
+        xy.productInventories.increase({
           branchId: ids.zaisan,
-          departmentId: ids.sales,
+          departmentId: ids.stark,
           items: [{ productId: ids.cups, diffCount: 1 }],
         }),
       ),
     );
 
-    expect(await rows([ids.cups])).toEqual([`${ids.zaisan}.${ids.sales}: 15/0/0/0`]);
+    expect(await rows([ids.cups])).toEqual([`${ids.zaisan}.${ids.stark}: 15/0/0/0`]);
   });
 
   it("answers 3.x's product.remainder: one place, or sums over the places asked", async () => {
@@ -137,7 +137,7 @@ describe('product stock', { timeout: 120_000 }, () => {
       ).data;
 
     // One place: its amounts, null where it has none.
-    expect(await remainders({ branchId: ids.ub, departmentId: ids.sales })).toEqual([
+    expect(await remainders({ branchId: ids.ub, departmentId: ids.stark })).toEqual([
       { productId: ids.latte, remainder: 3, cost: 100, soonIn: 0, soonOut: 1 },
       { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0 },
     ]);
@@ -146,7 +146,7 @@ describe('product stock', { timeout: 120_000 }, () => {
       { productId: ids.tea, remainder: null, cost: null, soonIn: null, soonOut: null },
     ]);
 
-    // Every place: latte has 1 with no branch, 3 at UB/Sales and 3 at Zaisan.
+    // Every place: latte has 1 with no branch, 3 at UB/Stark and 3 at Zaisan.
     expect(await remainders({})).toEqual([
       { productId: ids.latte, remainder: 7, cost: 600, soonIn: 0, soonOut: 1 },
       { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0 },
@@ -215,7 +215,7 @@ describe('product stock', { timeout: 120_000 }, () => {
     expect(await names({ minRemainder: 0, maxRemainder: 0 })).toEqual(['New']);
     // In a place, only products whose stock there is set: tea's at Zaisan was never set.
     expect(await names({ branchId: ids.zaisan, minRemainder: 0 })).toEqual(['Latte']);
-    expect(await names({ branchId: ids.ub, departmentId: ids.sales, maxRemainder: 4 })).toEqual([
+    expect(await names({ branchId: ids.ub, departmentId: ids.stark, maxRemainder: 4 })).toEqual([
       'Latte',
     ]);
     expect(await names({ branchId: ids.ub })).toHaveLength(4);
@@ -223,10 +223,10 @@ describe('product stock', { timeout: 120_000 }, () => {
 
   it('lets only the plugin with inventories:write change stock, and keeps it to its organisation', async () => {
     await expect(
-      t.hr().productInventories.set({ items: [{ productId: 'nope', remainder: 1 }] }),
+      t.xy().productInventories.set({ items: [{ productId: 'nope', remainder: 1 }] }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_PRODUCT' });
     await expect(
-      t.hr().productInventories.increase({
+      t.xy().productInventories.increase({
         items: [
           { productId: ids.latte, diffCount: 1 },
           { productId: 'nope', diffCount: 1 },
@@ -247,36 +247,36 @@ describe('product stock', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 403 });
 
     // A plugin with products:read only reads.
-    const secret = await rotatePluginSecret('tms');
+    const secret = await rotatePluginSecret('wayne');
 
     const token = async (org?: string) =>
       (
         await t.client().plugins.token({
           grant_type: 'client_credentials',
-          client_id: 'tms',
+          client_id: 'wayne',
           client_secret: secret,
           org,
         })
       ).access_token;
 
     await t.client(await token()).plugins.registerManifest({
-      title: 'TMS',
+      title: 'Wayne',
       version: '1',
       scopes: ['products:read'],
     });
 
-    const tms = t.client(await token(t.ids.org));
+    const wayne = t.client(await token(t.ids.org));
 
-    expect((await tms.productInventories.stock({ ids: ids.latte })).data[0]?.remainder).toBe(7);
+    expect((await wayne.productInventories.stock({ ids: ids.latte })).data[0]?.remainder).toBe(7);
     await expect(
-      tms.productInventories.set({ items: [{ productId: ids.latte, remainder: 1 }] }),
+      wayne.productInventories.set({ items: [{ productId: ids.latte, remainder: 1 }] }),
     ).rejects.toMatchObject({ status: 403 });
 
     // The other organisation sees none of it and can't write to these products.
     expect((await t.other().productInventories.list({ productIds: ids.latte })).data).toEqual([]);
     expect((await t.other().productInventories.stock({ ids: ids.latte })).data).toEqual([]);
     await expect(
-      t.hr(t.ids.otherOrg).productInventories.increase({
+      t.xy(t.ids.otherOrg).productInventories.increase({
         items: [{ productId: ids.latte, diffCount: 1 }],
       }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_PRODUCT' });

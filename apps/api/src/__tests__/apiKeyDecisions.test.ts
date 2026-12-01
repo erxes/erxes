@@ -151,7 +151,7 @@ describe('what Try this key says, and the refusal a key gets', () => {
       code: 'KEY_NOT_ALLOWED',
       data: { rule: 'area:settings:read' },
     });
-    await expect(t.client(key).plugins.session({ name: 'hr' })).rejects.toMatchObject({
+    await expect(t.client(key).plugins.session({ name: 'xy' })).rejects.toMatchObject({
       code: 'KEY_NOT_ALLOWED',
       message: 'Management keys work with setup; plugins are data',
       data: { rule: 'kind:management' },

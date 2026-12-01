@@ -13,7 +13,7 @@ import { BuilderContext, type StartingEvent } from './BuilderContext';
 import { EventDataHint } from './EventDataHint';
 import type { FieldInfo } from './useAutomationFields';
 
-/** "Order" reads "order" in "The order"; "POS order" keeps its capitals. */
+/** "Order" reads "order" in "The order"; "VIP order" keeps its capitals. */
 const inSentence = (noun: string) =>
   /^[A-Z][a-z]/.test(noun) ? noun.charAt(0).toLowerCase() + noun.slice(1) : noun;
 

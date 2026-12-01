@@ -13,7 +13,7 @@ import { OverviewSection } from './IntegrationLayout';
 
 type Joined = Integration['joined'][number];
 
-/** The plugin's name over the joined integration's own (`Frontline`, `Frontline · Calls`). */
+/** The plugin's name over the joined integration's own (`Acme`, `Acme · Calls`). */
 const useJoinedLabel = () => {
   const title = usePluginTitle();
   const text = usePluginText();

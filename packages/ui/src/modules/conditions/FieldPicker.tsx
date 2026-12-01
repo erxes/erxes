@@ -147,7 +147,7 @@ const AppPage = ({
 
 /**
  * The searchable list of fields; what every filter and condition editor picks a field from.
- * Each plugin is one row ("Ecommerce 14") that opens a page of its fields, so many plugins
+ * Each plugin is one row ("Acme 14") that opens a page of its fields, so many plugins
  * don't make one long list; core's fields follow under their groups' headings. Typing searches
  * every field by its words, plugins' too. `children` are rows above the fields (search, the advanced
  * filter). With `customPath`, a typed path (`event.payload.amount`) is a choice too.

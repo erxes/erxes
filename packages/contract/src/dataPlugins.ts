@@ -14,7 +14,7 @@ export const DataExtensionPluginObject = z.object({
   /** The fields its records have of their own, which formulas and rollups read. */
   nativeFields: z.array(RecordNativeField),
   /**
-   * Why its own fields can't be read ("sales_deal_fields has no number column amount"); null
+   * Why its own fields can't be read ("acme_item_fields has no number column amount"); null
    * when they can, or when it declares none.
    */
   problem: z.string().nullable(),

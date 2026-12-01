@@ -273,7 +273,7 @@ export const AppSubject = subjectFrom(AppField);
 export type HookSubject = z.infer<typeof HookSubject>;
 
 export const AutomationTrigger = z.discriminatedUnion('kind', [
-  /** When an event happens (`core.customer.created`, `hr.leave.approved`). */
+  /** When an event happens (`core.customer.created`, `acme.request.approved`). */
   z.object({
     kind: z.literal('event'),
     event: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/),

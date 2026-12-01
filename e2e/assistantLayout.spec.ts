@@ -10,12 +10,12 @@ test('a long conversation keeps its newest reply in view, and two open conversat
 
   await expect(panel.getByRole('textbox', { name: 'Message' })).toBeFocused();
 
-  await ask(panel, 'Make a sales report');
-  await expect(panel.getByText('September sales report is ready.')).toBeInViewport();
+  await ask(panel, 'Make a revenue report');
+  await expect(panel.getByText('September revenue report is ready.')).toBeInViewport();
   await ask(panel, 'Export orders by city');
   await expect(panel.getByText('Orders by city is ready.')).toBeInViewport();
   await ask(panel, 'Write the meeting notes');
-  await expect(panel.getByText('Weekly sales meeting is ready.')).toBeInViewport();
+  await expect(panel.getByText('Weekly revenue meeting is ready.')).toBeInViewport();
 
   const name = `Zoe ${unique()}`;
 

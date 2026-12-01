@@ -12,10 +12,10 @@ describe('Import and Export', () => {
   it('render nothing outside erxes, and the host’s buttons once it registers them', () => {
     const page = render(
       <>
-        <Import recordType="accounting:account" title="Import accounts">
+        <Import recordType="soylent:account" title="Import accounts">
           A guide
         </Import>
-        <Export recordType="accounting:transaction" ids={['t1']} />
+        <Export recordType="soylent:transaction" ids={['t1']} />
       </>,
     );
 
@@ -34,7 +34,7 @@ describe('Import and Export', () => {
     );
 
     expect(page.textContent).toBe(
-      'import accounting:account Import accounts A guide export accounting:transaction t1',
+      'import soylent:account Import accounts A guide export soylent:transaction t1',
     );
   });
 });

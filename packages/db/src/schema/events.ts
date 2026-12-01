@@ -32,7 +32,7 @@ export const events = pgTable(
     orgId: orgIdColumn(),
     /** `core` or the plugin that published it. */
     source: text().notNull(),
-    /** Namespaced by source: `core.customer.created`, `hr.leave.approved`. */
+    /** Namespaced by source: `core.customer.created`, `acme.request.approved`. */
     type: text().notNull(),
     version: integer().default(1).notNull(),
     /** The customer or company it concerns, if any (its timeline). */

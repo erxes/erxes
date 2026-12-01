@@ -278,7 +278,7 @@ describe('sign-in (/core/v1/auth)', () => {
       // Then 13 hours away: signed out, the plugin's sessions with it.
       at(33);
       expect(await failure(browser.api.auth.me())).toMatchObject({ code: 'UNAUTHORIZED' });
-      expect(await failure(browser.api.plugins.session({ name: 'hr' }))).toMatchObject({
+      expect(await failure(browser.api.plugins.session({ name: 'xy' }))).toMatchObject({
         code: 'UNAUTHORIZED',
       });
     });

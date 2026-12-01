@@ -22,7 +22,7 @@ holds the `exports` a published copy uses.
 Only what something uses:
 
 - what web imports,
-- what plugin UIs import (the HR plugin is the first consumer),
+- what plugin UIs import (the plugins are its consumers),
 - the plugin API in the plugin skills: `getPluginRuntime`, `pluginFetch`, `pluginJson`,
   `useLiveSignal`, `RecordTimeline`, `getPluginAssetsUrl`, `addPluginStyles` and the `IUIConfig` types,
 - the design-system primitives in `src/components` (Accordion, Card, Slider …), even unused,
@@ -52,7 +52,7 @@ Only what something uses:
   (`src/utils/host-component.tsx`): `setRecordTimeline` and `setRecordPage`. Outside erxes they
   render nothing.
 
-Anything else is removed, not kept "in case". Before you remove an export, check the HR plugin
+Anything else is removed, not kept "in case". Before you remove an export, check the plugins
 UI and `.agents/skills/plugin-contract/SKILL.md`.
 
 ## Styles

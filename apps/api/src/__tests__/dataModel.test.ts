@@ -52,7 +52,7 @@ describe('Data Extensions: objects and fields', () => {
   });
 
   it('needs properties.manage to change the data model', async () => {
-    await expect(t.member().dataObjects.create({ ...PROJECT, key: 'deal' })).rejects.toMatchObject({
+    await expect(t.member().dataObjects.create({ ...PROJECT, key: 'item' })).rejects.toMatchObject({
       status: 403,
     });
     await expect(
@@ -108,7 +108,7 @@ describe('Data Extensions: objects and fields', () => {
     ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'key' } });
     await expect(
       owner.dataFields.create({
-        recordType: 'sales.deal',
+        recordType: 'stark.item',
         key: 'stage',
         label: 'Stage',
         type: 'text',
@@ -174,9 +174,9 @@ describe('Data Extensions: objects and fields', () => {
   });
 
   it('lets a plugin read the fields of its own record types only', async () => {
-    const hr = t.hr();
+    const xy = t.xy();
 
-    await expect(hr.dataFields.list({ recordType: 'core.customer' })).rejects.toMatchObject({
+    await expect(xy.dataFields.list({ recordType: 'core.customer' })).rejects.toMatchObject({
       status: 403,
     });
   });

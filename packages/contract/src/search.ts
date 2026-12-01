@@ -18,7 +18,7 @@ export type SearchHit = z.infer<typeof SearchHit>;
 /** A search route a plugin declares in its manifest: what its group is called and where to ask. */
 export const PluginSearchSource = z.object({
   label: z.string().trim().min(1).max(60),
-  path: z.string().regex(/^(\/[a-z0-9][a-z0-9_.-]*)+$/, 'a path like /search/deals'),
+  path: z.string().regex(/^(\/[a-z0-9][a-z0-9_.-]*)+$/, 'a path like /search/items'),
 });
 
 /** Records matching every word of `q`: the first `limit` of each type, or of `type` only. */

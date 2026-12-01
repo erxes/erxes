@@ -13,7 +13,7 @@ const CONTACT_TYPES = ['core:customer', 'core:company'];
 /**
  * Whether a plugin's relation tab shows on a record of `contentType`: the record types its
  * `hosts` names (`core:customer` alone, `tasks:task`), else customers and companies. Another
- * plugin's record shows it only when named, so an order doesn't list its customer's deals
+ * plugin's record shows it only when named, so an order doesn't list its customer's items
  * unless the plugin asks for that.
  */
 const showsOn = (tab: TRelationTab, contentType: string) =>
@@ -53,7 +53,7 @@ const RelationTabContent = ({
 
 /**
  * The tabs installed plugins the member may use add to a record (`relationTabs` in their
- * `CONFIG`): a customer's deals, a task's deals. None until the record's contacts are known.
+ * `CONFIG`): a customer's items, a task's items. None until the record's contacts are known.
  */
 export const usePluginRelationTabs = ({
   contentType,

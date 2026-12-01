@@ -177,7 +177,7 @@ describe('card gateways through core', { timeout: 120_000 }, () => {
   });
 
   it('sends the payer back from the card page to the caller’s page once core has checked', async () => {
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       amount: 1500,
       currency: 'USD',
       description: 'Order #3',
@@ -199,7 +199,7 @@ describe('card gateways through core', { timeout: 120_000 }, () => {
 
     expect(back.status).toBe(303);
     expect(back.headers.get('location')).toBe('https://shop.acme.mn/orders/o3');
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
     // The gateway's own notice gets an answer, never a redirect.
     expect((await fetch(callback, { redirect: 'manual' })).status).toBe(200);
   });
@@ -219,7 +219,7 @@ describe('card gateways through core', { timeout: 120_000 }, () => {
 
     expect(storepay.settings).toEqual({ storeId: '1', username: 'u', appUsername: 'a' });
     await expect(
-      t.hr().payments.createInvoice({
+      t.xy().payments.createInvoice({
         gatewayId: storepay.id,
         amount: 150_000,
         currency: 'MNT',

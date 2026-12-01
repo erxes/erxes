@@ -25,28 +25,28 @@ describe('payments', { timeout: 240_000 }, () => {
   const t = useTwoOrgs();
 
   it('lets a plugin bill for its record, confirms payment with the gateway, and announces it', async () => {
-    await expect(t.hr().payments.createInvoice(order('o1'))).rejects.toMatchObject({
+    await expect(t.xy().payments.createInvoice(order('o1'))).rejects.toMatchObject({
       code: 'NO_GATEWAY',
     });
 
     const gateway = await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
     const input = { ...order('o1', 150_000), dedupeKey: 'order-o1' };
-    const invoice = await t.hr().payments.createInvoice(input);
+    const invoice = await t.xy().payments.createInvoice(input);
     const { id } = invoice;
 
     expect(invoice).toMatchObject({
       status: 'pending',
-      source: 'hr',
+      source: 'xy',
       amount: 150_000,
       payment: { qrText: `TEST:${id}` },
     });
     // Retry-safe.
-    expect((await t.hr().payments.createInvoice(input)).id).toBe(id);
+    expect((await t.xy().payments.createInvoice(input)).id).toBe(id);
 
     // A callback that isn't ours is refused; ours only makes core ask the gateway.
     expect((await fetch(t.url(`/core/v1/payments/callback/${id}/forged`))).status).toBe(403);
     expect(await t.owner().payments.payTestInvoice({ id })).toMatchObject({ status: 'paid' });
-    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id })).status).toBe('paid');
 
     // A payer back from a card page with no returnUrl to go on to sees a page, not JSON.
     const back = await fetch(
@@ -61,7 +61,7 @@ describe('payments', { timeout: 240_000 }, () => {
     expect(events.data).toHaveLength(1);
     expect(events.data[0]?.payload).toMatchObject({
       invoiceId: id,
-      source: 'hr',
+      source: 'xy',
       referenceType: 'order',
       referenceId: 'o1',
       amount: 150_000,
@@ -73,10 +73,10 @@ describe('payments', { timeout: 240_000 }, () => {
     ).rejects.toMatchObject({ code: 'GATEWAY_IN_USE' });
 
     // Cancelling a pending one.
-    const second = await t.hr().payments.createInvoice(order('o2'));
+    const second = await t.xy().payments.createInvoice(order('o2'));
 
-    expect((await t.hr().payments.cancelInvoice({ id: second.id })).status).toBe('cancelled');
-    await expect(t.hr().payments.cancelInvoice({ id: second.id })).rejects.toMatchObject({
+    expect((await t.xy().payments.cancelInvoice({ id: second.id })).status).toBe('cancelled');
+    await expect(t.xy().payments.cancelInvoice({ id: second.id })).rejects.toMatchObject({
       code: 'NOT_PENDING',
     });
   });
@@ -86,7 +86,7 @@ describe('payments', { timeout: 240_000 }, () => {
 
     try {
       await t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '2',
         api: { url: api.url },
         scopes: ['payments:read', 'payments:write'],
@@ -123,7 +123,7 @@ describe('payments', { timeout: 240_000 }, () => {
       });
 
       const metadata = { orderId: 'o9', lines: [{ sku: 'A', qty: 2 }] };
-      const invoice = await t.hr().payments.createInvoice({ ...order('o9', 100_000), metadata });
+      const invoice = await t.xy().payments.createInvoice({ ...order('o9', 100_000), metadata });
       const { id } = invoice;
 
       expect(invoice).toMatchObject({
@@ -142,17 +142,17 @@ describe('payments', { timeout: 240_000 }, () => {
 
       // A plugin lists them too, to let its own settings pick one (`gatewayId`).
       expect(
-        (await t.hr().payments.gateways({})).data.find((row) => row.id === second.id),
+        (await t.xy().payments.gateways({})).data.find((row) => row.id === second.id),
       ).toMatchObject({ key: 'test', integrationName: 'Test', pays: 'test' });
 
-      expect((await t.hr().payments.createInvoice(order('oldest'))).gatewayId).toBe(first?.id);
+      expect((await t.xy().payments.createInvoice(order('oldest'))).gatewayId).toBe(first?.id);
       expect(
-        (await t.hr().payments.createInvoice({ ...order('named'), gatewayId: second.id }))
+        (await t.xy().payments.createInvoice({ ...order('named'), gatewayId: second.id }))
           .gatewayId,
       ).toBe(second.id);
 
       // Nothing to refund before it's paid.
-      await expect(t.hr().payments.refund({ id, reason: 'x' })).rejects.toMatchObject({
+      await expect(t.xy().payments.refund({ id, reason: 'x' })).rejects.toMatchObject({
         code: 'NOT_REFUNDABLE',
       });
       expect(await t.owner().payments.payTestInvoice({ id })).toMatchObject({
@@ -163,17 +163,17 @@ describe('payments', { timeout: 240_000 }, () => {
 
       // Part, retry-safe; more than is left is refused.
       const partial = { id, amount: 30_000, reason: 'One item missing', dedupeKey: 'r1' };
-      const part = await t.hr().payments.refund(partial);
+      const part = await t.xy().payments.refund(partial);
 
       expect(part).toMatchObject({
         refund: { amount: 30_000, method: 'gateway', status: 'succeeded' },
         invoice: { status: 'paid', refundedAmount: 30_000 },
       });
-      expect((await t.hr().payments.refund({ ...partial, reason: 'again' })).refund.id).toBe(
+      expect((await t.xy().payments.refund({ ...partial, reason: 'again' })).refund.id).toBe(
         part.refund.id,
       );
       await expect(
-        t.hr().payments.refund({ id, amount: 80_000, reason: 'too much' }),
+        t.xy().payments.refund({ id, amount: 80_000, reason: 'too much' }),
       ).rejects.toMatchObject({ code: 'NOT_REFUNDABLE' });
 
       // A refusal by the gateway is kept and changes nothing.
@@ -193,7 +193,7 @@ describe('payments', { timeout: 240_000 }, () => {
         refund: { method: 'manual', status: 'succeeded', amount: 70_000 },
         invoice: { status: 'refunded', refundedAmount: 100_000 },
       });
-      expect((await t.hr().payments.refunds({ id })).data.map((row) => row.status)).toEqual([
+      expect((await t.xy().payments.refunds({ id })).data.map((row) => row.status)).toEqual([
         'succeeded',
         'failed',
         'succeeded',
@@ -215,7 +215,7 @@ describe('payments', { timeout: 240_000 }, () => {
       expect(ours.find((event) => event.type === 'core.payment.paid')?.payload).toMatchObject({
         metadata,
         paidAmount: 100_000,
-        source: 'hr',
+        source: 'xy',
       });
 
       // The audit log has each refund, with the invoice's currency to read its amount in.
@@ -229,17 +229,17 @@ describe('payments', { timeout: 240_000 }, () => {
   });
 
   it('expires a pending invoice once its time is up, and announces it once', async () => {
-    const invoice = await t.hr().payments.createInvoice(order('late'));
+    const invoice = await t.xy().payments.createInvoice(order('late'));
 
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('pending');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('pending');
 
     await adminDb()
       .update(paymentInvoices)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(paymentInvoices.id, invoice.id));
 
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('expired');
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('expired');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('expired');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('expired');
 
     const expired = (await t.owner().events.list({ type: 'core.payment.expired' })).data;
 
@@ -282,13 +282,13 @@ describe('payments', { timeout: 240_000 }, () => {
         { typ: CORE_EVENT_TYP, audience, subject: 'event:e1', expiresInSeconds: 60 },
       )}`;
 
-    const asHr = { coreUrl, plugin: 'hr' };
+    const asXy = { coreUrl, plugin: 'xy' };
 
-    expect((await verifyCoreEvent(await bearer('hr'), body, asHr)).id).toBe('e1');
+    expect((await verifyCoreEvent(await bearer('xy'), body, asXy)).id).toBe('e1');
     await expect(
-      verifyCoreEvent(await bearer('hr'), body.replace('e1', 'e2'), asHr),
+      verifyCoreEvent(await bearer('xy'), body.replace('e1', 'e2'), asXy),
     ).rejects.toThrow('the body does not match the token');
-    await expect(verifyCoreEvent(await bearer('ecom'), body, asHr)).rejects.toThrow(/"aud"/);
-    await expect(verifyCoreEvent(undefined, body, asHr)).rejects.toThrow('no core token');
+    await expect(verifyCoreEvent(await bearer('cyberdyne'), body, asXy)).rejects.toThrow(/"aud"/);
+    await expect(verifyCoreEvent(undefined, body, asXy)).rejects.toThrow('no core token');
   });
 });

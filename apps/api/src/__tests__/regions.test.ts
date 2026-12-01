@@ -42,7 +42,7 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
     });
 
     // Plugins read it too: they bill and show prices in it.
-    expect((await t.hr().organizations.current({})).currency).toBe('USD');
+    expect((await t.xy().organizations.current({})).currency).toBe('USD');
 
     // Members need settings.manage; codes are checked.
     await expect(t.member().organizations.update({ country: 'MN' })).rejects.toMatchObject({
@@ -81,7 +81,7 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
 
     // Changing anything else keeps them.
     await t.owner().organizations.update({ name: 'Renamed' });
-    expect((await t.hr().organizations.current({})).currencies).toEqual(['USD', 'CNY', 'EUR']);
+    expect((await t.xy().organizations.current({})).currencies).toEqual(['USD', 'CNY', 'EUR']);
 
     await expect(
       t.owner().organizations.update({ currencies: ['USD', 'usd'] }),
@@ -116,7 +116,7 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
 
     // Changing anything else keeps them; plugins read them.
     await t.owner().organizations.update({ name: 'Renamed' });
-    expect(await t.hr().organizations.current({})).toMatchObject({
+    expect(await t.xy().organizations.current({})).toMatchObject({
       phone: '+976 7000-1234',
       email: 'info@acme.mn',
     });
@@ -150,12 +150,12 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
 
     // QPay only takes tögrög: a dollar invoice can't go through it.
     await expect(
-      t.hr().payments.createInvoice({ ...order, gatewayId: qpay }),
+      t.xy().payments.createInvoice({ ...order, gatewayId: qpay }),
     ).rejects.toMatchObject({
       status: 400,
       code: 'CURRENCY_NOT_SUPPORTED',
     });
-    await expect(t.hr().payments.createInvoice(order)).rejects.toMatchObject({
+    await expect(t.xy().payments.createInvoice(order)).rejects.toMatchObject({
       code: 'CURRENCY_NOT_SUPPORTED',
       data: { currency: 'USD' },
     });
@@ -163,11 +163,11 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
     // A gateway that takes dollars is picked over the first one.
     await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
 
-    expect(await t.hr().payments.createInvoice(order)).toMatchObject({
+    expect(await t.xy().payments.createInvoice(order)).toMatchObject({
       currency: 'USD',
       gatewayKind: 'test',
     });
-    expect(await t.hr().payments.createInvoice({ ...order, currency: 'jpy' })).toMatchObject({
+    expect(await t.xy().payments.createInvoice({ ...order, currency: 'jpy' })).toMatchObject({
       currency: 'JPY',
     });
   });
@@ -179,8 +179,8 @@ describe('countries and currencies', { timeout: 120_000 }, () => {
       countries: ['MN'],
     });
 
-    const hr = (await t.owner().plugins.list({})).data.find((plugin) => plugin.name === 'hr');
+    const xy = (await t.owner().plugins.list({})).data.find((plugin) => plugin.name === 'xy');
 
-    expect(hr?.manifest?.countries).toEqual(['MN']);
+    expect(xy?.manifest?.countries).toEqual(['MN']);
   });
 });

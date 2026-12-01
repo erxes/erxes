@@ -43,7 +43,7 @@ const readSecret = (name: string) => {
 const PLUGIN_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**
- * Plugin client secrets, `hr:<secret>,ecom:<secret>`, as secret → plugin name.
+ * Plugin client secrets, `acme:<secret>,globex:<secret>`, as secret → plugin name.
  * They are registered (hashed) in `core_plugins` at startup; a plugin trades
  * its secret for short-lived tokens (`POST /core/v1/plugins/token`) and never
  * sends it on API calls. `pnpm plugin:secret <name>` rotates one.

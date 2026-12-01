@@ -4,7 +4,7 @@ import { Id } from './common';
 import { PluginName } from './values';
 
 /**
- * How sales tax treats a line: `standard` (taxed), `zero` (zero-rated),
+ * How a tax on the sale (VAT, GST) treats a line: `standard` (taxed), `zero` (zero-rated),
  * `exempt`, or `outside` (not reported). `code`: the tax office's code for an
  * exempt or zero-rated item. Used where the organisation's own tax rules
  * (Settings › Integrations) don't name the line's product; a line without

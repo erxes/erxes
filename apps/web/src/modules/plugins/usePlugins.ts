@@ -13,8 +13,8 @@ const loadedPlugins = (results: UseQueryResult<LoadedPlugin | null>[]) => ({
 });
 
 /**
- * The plugins in their order, each that extends another loaded one moved right after it (sales'
- * enterprise edition after sales), so its apps, settings and widgets follow that plugin's.
+ * The plugins in their order, each that extends another loaded one moved right after it (acme's
+ * enterprise edition after acme), so its apps, settings and widgets follow that plugin's.
  */
 const afterTheirHosts = (plugins: LoadedPlugin[]) => {
   const indexOf = new Map(plugins.map((plugin, index) => [plugin.remote, index]));

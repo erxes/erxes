@@ -7,11 +7,11 @@ import { jsonOf } from './json';
  * (web) provides the runtime; erxes-ui is a Module Federation singleton,
  * so every plugin UI gets the host's.
  *
- * - `pluginFetch('hr', '/leaves')` calls the plugin's API (its address comes
+ * - `pluginFetch('acme', '/items')` calls the plugin's API (its address comes
  *   from the plugin's manifest) with a 5-minute token core issues for this
  *   member and this plugin only. The plugin verifies it with core's public
  *   keys; core's session cookie never leaves core.
- * - `useLiveSignal('hr', ['leaves'], refetch)` runs when the plugin says a
+ * - `useLiveSignal('acme', ['items'], refetch)` runs when the plugin says a
  *   topic changed (`core_live_signal` / `POST /core/v1/plugins/live`), and
  *   after reconnecting, over the one stream the browser keeps with core.
  */

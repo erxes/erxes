@@ -4,35 +4,35 @@ import { pluginReportsOf } from '../pluginReports';
 
 const slot = () => null;
 
-const config = parsePluginConfig('ecommerce_ui', {
-  name: 'ecommerce',
-  path: 'ecommerce',
+const config = parsePluginConfig('cyberdyne_ui', {
+  name: 'cyberdyne',
+  path: 'cyberdyne',
   reports: [
     {
-      name: 'daily-sales',
-      title: 'Daily sales',
+      name: 'daily-revenue',
+      title: 'Daily revenue',
       icon: slot,
-      permission: 'ecommerce.overview.view',
+      permission: 'cyberdyne.overview.view',
       component: slot,
     },
     { name: 'stock', title: 'Stock', icon: slot, component: slot },
   ],
 });
 
-const plugins = config ? [{ remote: 'ecommerce_ui', config }] : [];
+const plugins = config ? [{ remote: 'cyberdyne_ui', config }] : [];
 
 const opened = (permissions: string[]) =>
   pluginReportsOf(plugins, (action) => permissions.includes(action)).map(({ path }) => path);
 
 describe('plugin reports a member may open', () => {
   it('lists each under /reports/<plugin>/<name>', () => {
-    expect(opened(['ecommerce.overview.view'])).toEqual([
-      '/reports/ecommerce/daily-sales',
-      '/reports/ecommerce/stock',
+    expect(opened(['cyberdyne.overview.view'])).toEqual([
+      '/reports/cyberdyne/daily-revenue',
+      '/reports/cyberdyne/stock',
     ]);
   });
 
   it('leaves out a report whose permission the member lacks', () => {
-    expect(opened([])).toEqual(['/reports/ecommerce/stock']);
+    expect(opened([])).toEqual(['/reports/cyberdyne/stock']);
   });
 });

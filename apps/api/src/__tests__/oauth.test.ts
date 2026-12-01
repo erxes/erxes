@@ -9,7 +9,7 @@ import { createOrganization } from '~/modules/organizations/organizations.servic
 import { adminDb, useTestDatabase } from './db';
 import { useTestServer } from './support';
 
-const REDIRECT = 'https://acme.hr.example.com/callback';
+const REDIRECT = 'https://acme.xy.example.com/callback';
 const OWNER = { email: 'o@acme.mn', password: 'Owner-pass-1' };
 
 /** What /oauth/token answers: tokens, or an OAuth error. */
@@ -35,7 +35,7 @@ const pkce = () => {
 /** The token request for an authorization code. */
 const exchange = (code: string, verifier: string) => ({
   grant_type: 'authorization_code',
-  client_id: 'hr',
+  client_id: 'xy',
   code,
   redirect_uri: REDIRECT,
   code_verifier: verifier,
@@ -48,7 +48,7 @@ const refused = { error: 'invalid_grant' };
 
 const refresh = (refreshToken = '') => ({
   grant_type: 'refresh_token',
-  client_id: 'hr',
+  client_id: 'xy',
   refresh_token: refreshToken,
 });
 
@@ -69,10 +69,10 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
       },
     });
     await server.client(await server.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
-      oauth: { redirectUris: ['https://{subdomain}.hr.example.com/callback'] },
-      permissions: [{ action: 'hr.leave.approve', label: 'Approve leave' }],
+      oauth: { redirectUris: ['https://{subdomain}.xy.example.com/callback'] },
+      permissions: [{ action: 'xy.leave.approve', label: 'Approve leave' }],
     });
     await owner.api.auth.signIn(OWNER);
   });
@@ -108,7 +108,7 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
   const codeFor = async (challenge: string) => {
     const response = await authorize({
       response_type: 'code',
-      client_id: 'hr',
+      client_id: 'xy',
       redirect_uri: REDIRECT,
       state: 'xyz',
       scope: 'openid profile email offline_access',
@@ -124,14 +124,14 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
 
   it('signs a member into a plugin app with a code, PKCE, and tokens anyone can verify', async () => {
     // Not signed in: to erxes sign-in first, then back.
-    const anonymous = await authorize({ client_id: 'hr', redirect_uri: REDIRECT }, '');
+    const anonymous = await authorize({ client_id: 'xy', redirect_uri: REDIRECT }, '');
 
     expect(anonymous.status).toBe(302);
     expect(anonymous.headers.get('location')).toMatch(/^\/\?next=%2Fcore%2Fv1%2Foauth%2Fauthorize/);
 
     // An address the app didn't register is never redirected to.
     const evil = await authorize({
-      client_id: 'hr',
+      client_id: 'xy',
       redirect_uri: 'https://evil.example.com/cb',
       response_type: 'code',
     });
@@ -159,7 +159,7 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
 
     const { payload: id } = await jwtVerify(issued.id_token ?? '', jwks, {
       issuer: 'erxes-core',
-      audience: 'hr',
+      audience: 'xy',
     });
 
     expect(id).toMatchObject({
@@ -171,17 +171,17 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
 
     const { payload: access } = await jwtVerify(issued.access_token, jwks, {
       issuer: 'erxes-core',
-      audience: 'hr',
+      audience: 'xy',
       typ: 'at+jwt',
     });
 
-    expect(access).toMatchObject({ role: 'owner', permissions: ['hr.leave.approve'] });
+    expect(access).toMatchObject({ role: 'owner', permissions: ['xy.leave.approve'] });
     // The SDK reads the claims core signs; the plan isn't among them, so no plan and no access.
     expect(
-      await verifyErxesAccessToken(issued.access_token, { coreUrl: server.url(''), plugin: 'hr' }),
+      await verifyErxesAccessToken(issued.access_token, { coreUrl: server.url(''), plugin: 'xy' }),
     ).toMatchObject({
       role: 'owner',
-      permissions: ['hr.leave.approve'],
+      permissions: ['xy.leave.approve'],
       tier: null,
       access: 'off',
     });
@@ -248,7 +248,7 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
       .from(auditLogs)
       .where(eq(auditLogs.action, 'auth.oauth_signed_in'));
 
-    expect(signIns).toContainEqual({ targetType: 'plugin', targetId: 'hr' });
+    expect(signIns).toContainEqual({ targetType: 'plugin', targetId: 'xy' });
   });
 
   it('lets a member allow an app that registered itself, for tokens bound to the MCP server', async () => {

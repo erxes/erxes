@@ -3,7 +3,7 @@ import { unknownSelectors } from './plugin-styles';
 
 describe('unknownSelectors', () => {
   it("keeps the selectors of a merged rule whose class the page lacks, and drops the page's", () => {
-    // HR's minified Tailwind: web has `bg-info/10`, so only `bg-info` may go in solid.
+    // XY's minified Tailwind: web has `bg-info/10`, so only `bg-info` may go in solid.
     const known = new Set(['bg-info\\/10']);
 
     expect(unknownSelectors('.bg-info, .bg-info\\/10', known)).toEqual(['.bg-info']);

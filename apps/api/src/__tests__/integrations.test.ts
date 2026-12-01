@@ -313,7 +313,7 @@ describe('integrations', { timeout: 120_000 }, () => {
 
   it('refuses a state report from a plugin whose manifest declares no integrations', async () => {
     await expect(
-      t.hr().integrations.report({ key: 'facebook', state: 'connected' }),
+      t.xy().integrations.report({ key: 'facebook', state: 'connected' }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
   });
 
@@ -338,7 +338,7 @@ describe('integrations', { timeout: 120_000 }, () => {
 
   it('names every plugin that takes payments on each gateway that is on, and none on one turned off', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2',
       scopes: ['payments:read', 'payments:write'],
     });
@@ -350,17 +350,17 @@ describe('integrations', { timeout: 120_000 }, () => {
     const usedBy = async (id: string) =>
       (await owner.integrations.connections({})).data.find((row) => row.id === id)?.usedBy;
 
-    expect(await usedBy(open.id)).toEqual(['HR']);
-    expect(await usedBy(spare.id)).toEqual(['HR']);
+    expect(await usedBy(open.id)).toEqual(['XY']);
+    expect(await usedBy(spare.id)).toEqual(['XY']);
 
     await owner.payments.saveSettings({ defaultGatewayId: spare.id });
 
-    expect(await usedBy(open.id)).toEqual(['HR']);
-    expect(await usedBy(spare.id)).toEqual(['HR']);
+    expect(await usedBy(open.id)).toEqual(['XY']);
+    expect(await usedBy(spare.id)).toEqual(['XY']);
 
     await owner.integrations.update({ key: 'test', id: open.id, status: 'disabled' });
 
     expect(await usedBy(open.id)).toEqual([]);
-    expect(await usedBy(spare.id)).toEqual(['HR']);
+    expect(await usedBy(spare.id)).toEqual(['XY']);
   });
 });

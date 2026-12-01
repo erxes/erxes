@@ -52,8 +52,8 @@ describe("an event's values in conditions", () => {
   it('names their records, so conditions pick a stage rather than type its id', () => {
     expect(
       eventDataFields({
-        label: 'Deal moved',
-        source: 'sales',
+        label: 'Item moved',
+        source: 'stark',
         fields: [
           { key: 'stageId', label: 'Stage', type: 'text', recordType: 'stage' },
           { key: 'amount', label: 'Amount', type: 'number' },
@@ -65,18 +65,18 @@ describe("an event's values in conditions", () => {
         label: 'Stage',
         type: 'text',
         group: 'event',
-        groupLabel: 'Deal moved',
+        groupLabel: 'Item moved',
         recordType: 'stage',
-        source: 'sales',
+        source: 'stark',
       },
       {
         path: 'event.payload.amount',
         label: 'Amount',
         type: 'number',
         group: 'event',
-        groupLabel: 'Deal moved',
+        groupLabel: 'Item moved',
         recordType: undefined,
-        source: 'sales',
+        source: 'stark',
       },
     ]);
   });

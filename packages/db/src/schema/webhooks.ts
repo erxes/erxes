@@ -9,7 +9,7 @@ const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
 
 /**
  * Outgoing webhooks: an organisation's endpoint that receives its events
- * (`core.customer.created`, `hr.leave.approved`, prefixes like `core.*`),
+ * (`core.customer.created`, `acme.request.approved`, prefixes like `core.*`),
  * signed with the endpoint's secret.
  */
 export const webhooks = pgTable(

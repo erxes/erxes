@@ -158,7 +158,7 @@ export type FieldContentType = z.infer<typeof FieldContentType>;
 const recordTypePart = z.string().regex(/^[a-z][a-z0-9_]*$/);
 
 /**
- * A plugin's own record type, `<plugin>.<type>` (`operation.task`): core keeps its Data
+ * A plugin's own record type, `<plugin>.<type>` (`acme.task`): core keeps its Data
  * Extensions field definitions, the plugin keeps the values.
  */
 export const PluginRecordType = z.templateLiteral([recordTypePart, '.', recordTypePart]);

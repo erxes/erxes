@@ -25,7 +25,7 @@ describe('assistant chat (send and watch)', () => {
     model.script(() => ({ text: 'Hello there, how can I help?' }));
 
     const { threadId, view } = await chat(t.owner(), {
-      message: userMessage('Plan the spring sales campaign for our wholesale customers'),
+      message: userMessage('Plan the spring stark campaign for our wholesale customers'),
       model: 'kimi-k3',
     });
 
@@ -36,13 +36,13 @@ describe('assistant chat (send and watch)', () => {
         .map((message) => message.role),
     ).toEqual(['user', 'assistant']);
     expect(view.entries.find((entry) => entry.kind === 'assistant.user')?.data).toEqual([
-      { type: 'text', text: 'Plan the spring sales campaign for our wholesale customers' },
+      { type: 'text', text: 'Plan the spring stark campaign for our wholesale customers' },
     ]);
 
     await vi.waitFor(
       async () => {
         await expect(t.owner().assistant.thread({ id: threadId })).resolves.toMatchObject({
-          title: 'Plan the spring sales campaign for',
+          title: 'Plan the spring stark campaign for',
         });
       },
       { timeout: 5000, interval: 100 },
@@ -51,7 +51,7 @@ describe('assistant chat (send and watch)', () => {
     expect(model.chats().at(-1)?.messages.at(-1)).toMatchObject({
       role: 'user',
       content: [
-        { type: 'text', text: 'Plan the spring sales campaign for our wholesale customers' },
+        { type: 'text', text: 'Plan the spring stark campaign for our wholesale customers' },
       ],
     });
   });

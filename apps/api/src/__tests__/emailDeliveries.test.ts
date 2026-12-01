@@ -15,13 +15,13 @@ describe('email delivery log', () => {
     (await t.owner().emails.deliveries({ search: to })).data;
 
   it('logs a queued email, then that the server took it', async () => {
-    await t.hr().emails.send({ to: ['Log@Mail.mn'], subject: 'Logged', body: 'Hello' });
+    await t.xy().emails.send({ to: ['Log@Mail.mn'], subject: 'Logged', body: 'Hello' });
 
     const [queued] = await deliveriesTo('log@mail.mn');
 
     expect(queued).toMatchObject({
       source: 'plugin',
-      sourceId: 'hr',
+      sourceId: 'xy',
       to: 'log@mail.mn',
       subject: 'Logged',
       status: 'queued',
@@ -39,7 +39,7 @@ describe('email delivery log', () => {
   });
 
   it('keeps a refused email queued with the server’s words, then failed after the last try', async () => {
-    await t.hr().emails.send({ to: ['nobody@bounce.invalid'], subject: 'Bounced', body: 'Hi' });
+    await t.xy().emails.send({ to: ['nobody@bounce.invalid'], subject: 'Bounced', body: 'Hi' });
     await settle();
 
     const [retrying] = await deliveriesTo('nobody@bounce.invalid');

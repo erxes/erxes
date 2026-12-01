@@ -11,9 +11,9 @@ import { adminDb, useTestDatabase } from './db';
 import { urlOf } from './fakeGateway';
 import { useTestServer } from './support';
 
-const SALES = { email: 'sales@initech.mn', password: 'Sales-pass-1' };
+const STARK = { email: 'team@initech.mn', password: 'Stark-pass-1' };
 
-const SALES_ACCOUNT = { sub: 'g-sales', email: SALES.email };
+const STARK_ACCOUNT = { sub: 'g-stark', email: STARK.email };
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
@@ -62,7 +62,7 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
   const liveRefreshTokens = new Set<string>();
   let orgId = '';
   let held = Promise.resolve();
-  let account = SALES_ACCOUNT;
+  let account = STARK_ACCOUNT;
 
   const google = async (form: URLSearchParams) => {
     tokenForms.push(form);
@@ -110,14 +110,14 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
       subdomain: 'initech',
       name: 'Initech',
       owner: {
-        email: SALES.email,
-        passwordHash: await hashPassword(SALES.password),
-        fullName: 'Sales Dorj',
+        email: STARK.email,
+        passwordHash: await hashPassword(STARK.password),
+        fullName: 'Stark Dorj',
       },
     });
 
     orgId = organization.id;
-    await member.api.auth.signIn(SALES);
+    await member.api.auth.signIn(STARK);
     await member.api.integrations.setOAuthApp({
       key: 'googlesheets',
       clientId: 'initech.apps.googleusercontent.com',
@@ -130,7 +130,7 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
   });
 
   it('saves a sign-in only in the browser that started it', async () => {
-    const callback = await startSignIn('Sales');
+    const callback = await startSignIn('Stark');
 
     const elsewhere = await back(callback);
 
@@ -144,21 +144,21 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
 
     expect(started.status).toBe(302);
     expect((await member.api.integrations.connections({ key: 'googlesheets' })).data).toEqual([
-      expect.objectContaining({ id: connectedIn(started), name: 'Sales' }),
+      expect.objectContaining({ id: connectedIn(started), name: 'Stark' }),
     ]);
   });
 
   it('keeps one connection per account: signing in again renews it and keeps its name', async () => {
-    const [sales] = await connections();
+    const [stark] = await connections();
 
     const again = await back(await startSignIn(), member.cookie());
 
-    expect(connectedIn(again)).toBe(sales?.id);
+    expect(connectedIn(again)).toBe(stark?.id);
     expect(await connections()).toEqual([
       expect.objectContaining({
-        id: sales?.id,
-        name: 'Sales',
-        settings: { account: SALES.email, accountId: 'g-sales' },
+        id: stark?.id,
+        name: 'Stark',
+        settings: { account: STARK.email, accountId: 'g-stark' },
       }),
     ]);
 
@@ -168,12 +168,12 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
       const other = connectedIn(await back(await startSignIn(), member.cookie()));
 
       expect((await connections()).map(({ id, name }) => [id, name])).toEqual([
-        [sales?.id, 'Sales'],
+        [stark?.id, 'Stark'],
         [other, 'ops@initech.mn'],
       ]);
       await member.api.integrations.remove({ key: 'googlesheets', id: other });
     } finally {
-      account = SALES_ACCOUNT;
+      account = STARK_ACCOUNT;
     }
   });
 

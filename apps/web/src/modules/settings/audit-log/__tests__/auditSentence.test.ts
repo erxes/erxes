@@ -127,8 +127,8 @@ describe('an audit entry as a sentence', () => {
     ],
     [
       'user.invited',
-      { targetLabel: 'bold@acme.mn', metadata: { role: 'sales' } },
-      'invited bold@acme.mn as sales',
+      { targetLabel: 'bold@acme.mn', metadata: { role: 'stark' } },
+      'invited bold@acme.mn as stark',
     ],
     ['user.invited', { targetLabel: 'bold@acme.mn' }, 'invited bold@acme.mn as empty'],
     [
@@ -204,16 +204,16 @@ describe('an audit entry as a sentence', () => {
   });
 
   it.each<[string, Partial<AuditEntry>, string]>([
-    ['hr.employee.deleted', { targetLabel: 'Bold' }, 'employee deleted · Bold'],
+    ['xy.employee.deleted', { targetLabel: 'Bold' }, 'employee deleted · Bold'],
     [
-      'hr.employee.updated',
+      'xy.employee.updated',
       { targetLabel: 'Bold', changes: { salaryAmount: [1, 2] } },
       'employee updated · Bold: salary amount',
     ],
-    ['hr.sync_ran', {}, 'sync ran'],
+    ['xy.sync_ran', {}, 'sync ran'],
     ['payroll.closed', {}, 'payroll closed'],
   ])('reads a plugin’s %s from its name', (action, row, sentence) => {
-    expect(auditSentence(entry({ action, source: 'hr', ...row }), 'en')).toBe(sentence);
+    expect(auditSentence(entry({ action, source: 'xy', ...row }), 'en')).toBe(sentence);
   });
 
   it('reads a plugin named like a core record as the plugin’s', () => {

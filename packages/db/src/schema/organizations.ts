@@ -46,7 +46,7 @@ export const organizations = pgTable(
     /** ISO 4217 (`MNT`): what new products and invoices are in. */
     currency: text().default('USD').notNull(),
     defaultGatewayId: text(),
-    /** ISO 4217 codes besides `currency` it trades in (3.x's deal currencies), in its order. */
+    /** ISO 4217 codes besides `currency` it trades in (3.x's currencies), in its order. */
     currencies: text()
       .array()
       .default(sql`'{}'::text[]`)

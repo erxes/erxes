@@ -64,10 +64,10 @@ describe('audit log', () => {
   });
 
   it('takes plugin entries into the same log, filterable by source', async () => {
-    const recorded = await t.hr().audit.record({
+    const recorded = await t.xy().audit.record({
       entries: [
         {
-          action: 'hr.employee.deleted',
+          action: 'xy.employee.deleted',
           actorUserId: t.ids.member,
           targetType: 'employee',
           targetId: 'e1',
@@ -79,24 +79,24 @@ describe('audit log', () => {
 
     expect(recorded).toEqual({ recorded: 1 });
     await expect(
-      t.hr().audit.record({ entries: [{ action: 'core.user.deleted' }] }),
+      t.xy().audit.record({ entries: [{ action: 'core.user.deleted' }] }),
     ).rejects.toMatchObject({ code: 'INVALID_TYPE' });
 
     await adminDb().execute(
-      sql`select core_record_audit(${t.ids.org}, 'hr', 'hr.salary.changed', ${t.ids.owner}, 'employee', 'e2', 'Saraa', '{"salary":[1,2]}'::jsonb)`,
+      sql`select core_record_audit(${t.ids.org}, 'xy', 'xy.salary.changed', ${t.ids.owner}, 'employee', 'e2', 'Saraa', '{"salary":[1,2]}'::jsonb)`,
     );
 
-    const fromHr = await t.owner().audit.list({ source: 'hr' });
+    const fromXy = await t.owner().audit.list({ source: 'xy' });
 
-    expect(fromHr.data.map((entry) => entry.action)).toEqual([
-      'hr.salary.changed',
-      'hr.employee.deleted',
+    expect(fromXy.data.map((entry) => entry.action)).toEqual([
+      'xy.salary.changed',
+      'xy.employee.deleted',
     ]);
-    expect(fromHr.data[1]).toMatchObject({
+    expect(fromXy.data[1]).toMatchObject({
       actorType: 'user',
       actorId: t.ids.member,
       ip: '203.0.113.7',
-      source: 'hr',
+      source: 'xy',
     });
     expect((await t.owner().audit.list({ ip: '203.0.113.7' })).totalCount).toBe(1);
     expect((await t.owner().audit.list({ q: 'Bat deleted' })).data[0]?.targetLabel).toBe(
@@ -109,22 +109,22 @@ describe('audit log', () => {
     const { org } = t.ids;
 
     await adminDb().execute(
-      sql`select core_record_audit(${org}, 'hr', 'hr.order.placed', null, 'order', 'o1', 'Order 1', '{"total":120,"status":["new","paid"]}'::jsonb, '{"channel":"web"}'::jsonb)`,
+      sql`select core_record_audit(${org}, 'xy', 'xy.order.placed', null, 'order', 'o1', 'Order 1', '{"total":120,"status":["new","paid"]}'::jsonb, '{"channel":"web"}'::jsonb)`,
     );
     // Written by the old function, which stored any shape.
     await adminDb().execute(
       sql`insert into core_audit_logs (id, org_id, source, actor_type, actor_id, action, changes)
-          values ('oldshape000000001', ${org}, 'hr', 'plugin', 'hr', 'hr.order.refunded', '{"amount":50}'::jsonb)`,
+          values ('oldshape000000001', ${org}, 'xy', 'plugin', 'xy', 'xy.order.refunded', '{"amount":50}'::jsonb)`,
     );
 
-    const entries = await t.owner().audit.list({ source: 'hr', action: 'hr.order.' });
+    const entries = await t.owner().audit.list({ source: 'xy', action: 'xy.order.' });
 
     expect(
       entries.data.map(({ action, changes, metadata }) => ({ action, changes, metadata })),
     ).toEqual([
-      { action: 'hr.order.refunded', changes: null, metadata: { amount: 50 } },
+      { action: 'xy.order.refunded', changes: null, metadata: { amount: 50 } },
       {
-        action: 'hr.order.placed',
+        action: 'xy.order.placed',
         changes: { status: ['new', 'paid'] },
         metadata: { total: 120, channel: 'web' },
       },
@@ -187,12 +187,12 @@ describe('audit log', () => {
   });
 
   it('exports CSV and JSON, defusing spreadsheet formulas, and audits the export', async () => {
-    await t.hr().audit.record({
-      entries: [{ action: 'hr.note.added', targetLabel: '=HYPERLINK("http://evil")' }],
+    await t.xy().audit.record({
+      entries: [{ action: 'xy.note.added', targetLabel: '=HYPERLINK("http://evil")' }],
     });
 
     const asOwner = { headers: t.headers(await t.token()) };
-    const csv = await fetch(t.url('/core/v1/audit/export?format=csv&source=hr'), asOwner);
+    const csv = await fetch(t.url('/core/v1/audit/export?format=csv&source=xy'), asOwner);
     const text = await csv.text();
 
     expect(csv.headers.get('content-disposition')).toMatch(
@@ -204,11 +204,11 @@ describe('audit log', () => {
     expect(text).toContain(`"'=HYPERLINK(""http://evil"")"`);
 
     const json = await fetch(
-      t.url('/core/v1/audit/export?format=json&action=hr.note.added'),
+      t.url('/core/v1/audit/export?format=json&action=xy.note.added'),
       asOwner,
     ).then((response) => response.text());
 
-    expect(json).toContain('hr.note.added');
+    expect(json).toContain('xy.note.added');
     expect(json).not.toContain('orgId');
 
     const asMember = { headers: t.headers(await t.token(t.ids.member)) };

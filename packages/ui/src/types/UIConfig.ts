@@ -54,11 +54,11 @@ export type TPluginReportProps = {
  * The component draws the whole page: its header (the crumbs, its title, its filters) and body.
  */
 export type TPluginReport = {
-  /** Unique within the plugin, e.g. `daily-sales`: the last part of its address. */
+  /** Unique within the plugin, e.g. `daily-revenue`: the last part of its address. */
   name: string;
   title: string;
   icon: React.ElementType;
-  /** The permission its data needs, e.g. `ecommerce.overview.view`; any member's when left out. */
+  /** The permission its data needs, e.g. `acme.overview.view`; any member's when left out. */
   permission?: string;
   /** A `lazy` one loads when the report first opens. */
   component: React.ComponentType<TPluginReportProps>;
@@ -72,7 +72,7 @@ export type TRecordSectionProps = {
 
 /**
  * A plugin's section on a customer's or company's detail in core's panel.
- * It sits under core's own sections, e.g. the customer's deals. One that crashes shows its
+ * It sits under core's own sections, e.g. the customer's items. One that crashes shows its
  * error, not the panel's.
  */
 export type TRecordSection = {
@@ -136,14 +136,14 @@ export type TDataValue =
  * answers.
  */
 export type TRecordDataFields = {
-  /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `operation.task`. */
+  /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `acme.task`. */
   type: string;
   /** The record's values by field id, as query options; core refetches them after a save. */
   values: (contentId: string) => UseQueryOptions<Record<string, TDataValue>>;
   /** Saves a patch of values by field id; `null` clears one. */
   save: (contentId: string, patch: Record<string, TDataValue>) => Promise<unknown>;
   /**
-   * What a field group can be limited to, as old sales' groups were to boards and pipelines
+   * What a field group can be limited to, as old core's groups were to a plugin's boards
    * (`team`, `project`): the group shows only on records in one of the picked ids of each.
    * The plugin passes a record's `appliesTo` to `dataValues.check`, which skips the rest.
    */
@@ -170,9 +170,9 @@ export type TFieldGroupLimit = {
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
 export type TPanelRecordType = {
-  /** `<plugin name>:<thing>`, e.g. `sales:deal`; it must start with the plugin's `name`. */
+  /** `<plugin name>:<thing>`, e.g. `acme:item`; it must start with the plugin's `name`. */
   contentType: string;
-  /** What one is called, e.g. "Deal": a draft's header reads "New deal". */
+  /** What one is called, e.g. "Item": a draft's header reads "New item". */
   title: string;
   /**
    * A draft's whole header, in place of "New <title>", for a record that is an action rather
@@ -213,13 +213,13 @@ export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
 
 /**
  * A plugin's tab on other records' panels, listing its own records.
- * It lists the plugin's own records of the same customers and companies: a customer's deals.
+ * It lists the plugin's own records of the same customers and companies: a customer's items.
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
- * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
+ * themselves), and plugin record types that give `contacts` (a task's items). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns.
  */
 export type TRelationTab = {
-  /** Unique within the plugin, e.g. `deals`. */
+  /** Unique within the plugin, e.g. `items`. */
   name: string;
   title: string;
   icon: Icon;
@@ -242,15 +242,15 @@ export type TRecordContactsChange = { customerId?: string | null; companyId?: st
 
 /**
  * A record's or draft's customer and company, shared with extensions.
- * Its host shares them with other plugins' sections: a deal's decide the cars a repair shop
- * offers for it. They change as the member changes them.
+ * Its host shares them with other plugins' sections, which may offer what those contacts have.
+ * They change as the member changes them.
  */
 export type TRecordExtensionContacts = {
   customerId: string | null;
   companyId: string | null;
   /**
-   * Sets them, when the host lets sections do it: a car picked for a deal with no customer gives
-   * the deal the car's driver.
+   * Sets them, when the host lets sections do it: something picked in a section may bring its
+   * own customer to a record that has none.
    */
   onChange?: (change: TRecordContactsChange) => void;
 };
@@ -267,9 +267,9 @@ export type TRecordExtensionProps = TRecordSlotProps & {
  * `useImperativeHandle(ref, () => ({ save }), [its input])`.
  */
 export type TDraftExtensionProps = {
-  /** The draft's record type, e.g. `sales:deal`. */
+  /** The draft's record type, `<plugin>:<record>`. */
   contentType: string;
-  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`), e.g. a car. */
+  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`). */
   defaults: Record<string, unknown>;
   /** The draft's customer and company as the member fills them in, when its host shares them. */
   contacts?: TRecordExtensionContacts;
@@ -279,15 +279,15 @@ export type TDraftExtensionProps = {
 
 /**
  * A plugin's sections and card line on another plugin's record type.
- * A repair shop's vehicle on a deal. The type's plugin chooses where they go: on the record's
- * Detail tab with `RecordExtensions`, in its draft with `useDraftExtensions`, which saves each
- * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
- * under its title; each part is kept apart if it crashes.
+ * The type's plugin chooses where they go: on the record's Detail tab with `RecordExtensions`, in
+ * its draft with `useDraftExtensions`, which saves each section after the record, and on its
+ * cards with `RecordCardExtensions`. Each section is drawn under its title; each part is kept
+ * apart if it crashes.
  */
 export type TRecordExtension = {
-  /** Unique within the plugin, e.g. `vehicle`. */
+  /** Unique within the plugin. */
   name: string;
-  /** The record types it extends, e.g. `sales:deal`. */
+  /** The record types it extends, each `<plugin>:<record>` of another plugin. */
   hosts: string[];
   title: string;
   icon: React.ElementType;
@@ -296,15 +296,15 @@ export type TRecordExtension = {
   /** Its section in a draft of the record. */
   New?: React.ComponentType<TDraftExtensionProps>;
   /**
-   * Its line on the record's cards, such as a deal's on a board: text only, no buttons, since a
-   * click on the card opens the record. A board draws many at once, so it reads them in batches.
+   * Its line on the record's cards, such as on a board: text only, no buttons, since a click on
+   * the card opens the record. A board draws many at once, so it reads them in batches.
    */
   Card?: React.ComponentType<TRecordSlotProps>;
 };
 
 /**
  * A plugin's settings page; core's settings link the first one.
- * The page is a route of the plugin's own, under its `path`, e.g. `/frontline/settings/tags`,
+ * The page is a route of the plugin's own, under its `path`, e.g. `/acme/settings/tags`,
  * drawn in the plugin's layout and opened from its sidebar's `AppLayoutFooterLink`.
  */
 export type TPluginSettingsPage = {

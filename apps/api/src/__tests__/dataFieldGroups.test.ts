@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
-import { setUpHr } from './hrPlugin';
+import { setUpXy } from './xyPlugin';
 import { useTwoOrgs } from './support';
 
 /** Field groups: the sections of a record type's fields, as old properties' groups were. */
@@ -15,7 +15,7 @@ describe('Data Extensions field groups', { timeout: 300_000 }, () => {
   const keys = async (recordType = 'core.customer') =>
     (await t.owner().dataFields.list({ recordType })).data.map((field) => field.key);
 
-  beforeAll(() => setUpHr(t));
+  beforeAll(() => setUpXy(t));
 
   it('adds, renames and orders a record type’s groups', async () => {
     const owner = t.owner();
@@ -134,17 +134,17 @@ describe('Data Extensions field groups', { timeout: 300_000 }, () => {
   it('skips the fields of a group that doesn’t apply to a plugin’s record', async () => {
     const owner = t.owner();
 
-    await owner.dataPlugins.connect({ plugin: 'hr' });
+    await owner.dataPlugins.connect({ plugin: 'xy' });
 
     const team = await owner.dataFieldGroups.create({
-      recordType: 'hr.employee',
-      label: 'Sales team',
-      code: 'sales',
-      appliesTo: { team: ['sales'] },
+      recordType: 'xy.employee',
+      label: 'Stark team',
+      code: 'stark',
+      appliesTo: { team: ['stark'] },
     });
 
     const quota = await owner.dataFields.create({
-      recordType: 'hr.employee',
+      recordType: 'xy.employee',
       key: 'quota',
       label: 'Quota',
       type: 'number',
@@ -153,19 +153,19 @@ describe('Data Extensions field groups', { timeout: 300_000 }, () => {
     });
 
     const check = (appliesTo: Record<string, string[]>, patch: Record<string, number> = {}) =>
-      t.hr().dataValues.check({
-        recordType: 'hr.employee',
+      t.xy().dataValues.check({
+        recordType: 'xy.employee',
         patch,
         create: true,
         appliesTo,
       });
 
-    // In sales, the quota is asked for; elsewhere it isn't, and can't be set.
-    await expect(check({ team: ['sales'] })).rejects.toMatchObject({
+    // In stark, the quota is asked for; elsewhere it isn't, and can't be set.
+    await expect(check({ team: ['stark'] })).rejects.toMatchObject({
       code: 'INVALID_INPUT',
       data: { issues: [{ path: ['patch', quota.id] }] },
     });
-    await expect(check({ team: ['sales'] }, { [quota.id]: 5 })).resolves.toEqual({
+    await expect(check({ team: ['stark'] }, { [quota.id]: 5 })).resolves.toEqual({
       values: { [quota.id]: 5 },
     });
     await expect(check({ team: ['support'] })).resolves.toEqual({ values: {} });

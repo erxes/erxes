@@ -15,7 +15,7 @@ describe('texts for plugins', { timeout: 120_000 }, () => {
 
   beforeAll(async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['sms:write'],
     });
@@ -42,7 +42,7 @@ describe('texts for plugins', { timeout: 120_000 }, () => {
   });
 
   it('texts each phone once; without an SMS connection outside production they go to the log', async () => {
-    const answer = await t.hr().sms.send({
+    const answer = await t.xy().sms.send({
       to: ['+976 9911 2233', '+97699112233', '+97688112233'],
       text: 'Your order is ready',
     });
@@ -56,7 +56,7 @@ describe('texts for plugins', { timeout: 120_000 }, () => {
 
     const audit = await t.owner().audit.list({ action: 'sms.sent' });
 
-    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'hr' });
+    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'xy' });
   });
 
   it("sends through the organisation's SMS connection once it has one", async () => {
@@ -70,7 +70,7 @@ describe('texts for plugins', { timeout: 120_000 }, () => {
       },
     });
 
-    await t.hr().sms.send({ to: ['+97699445566'], text: 'Your order shipped' });
+    await t.xy().sms.send({ to: ['+97699445566'], text: 'Your order shipped' });
     await settle();
 
     expect(twilio.map((body) => Object.fromEntries(body))).toEqual([
@@ -79,7 +79,7 @@ describe('texts for plugins', { timeout: 120_000 }, () => {
     expect(loggedSms.some((sms) => sms.text === 'Your order shipped')).toBe(false);
 
     // The other organisation has no SMS connection: its texts don't use Acme's.
-    await t.hr(t.ids.otherOrg).sms.send({ to: ['+97699778899'], text: 'Globex text' });
+    await t.xy(t.ids.otherOrg).sms.send({ to: ['+97699778899'], text: 'Globex text' });
     await settle();
 
     expect(twilio).toHaveLength(1);

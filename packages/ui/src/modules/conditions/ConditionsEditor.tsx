@@ -195,7 +195,7 @@ const GroupEditor = ({
 };
 
 /**
- * Under a rule on a relation's measure ("Deals: count"): "Only deals where…", which starts a
+ * Under a rule on a relation's measure ("Items: count"): "Only items where…", which starts a
  * group on the relation's fields, or that group, which keeps the rule to the records matching it.
  */
 function RelationWhere({

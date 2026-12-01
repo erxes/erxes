@@ -36,7 +36,7 @@ const NoPortals = () => {
         <Empty.Description>
           {t(
             'empty-description',
-            'Add one for each shop, hotel or tour site customers sign in to, with its mobile apps. Plugins put their store or site on it.',
+            'Add one for each site customers sign in to, with its mobile apps. Plugins put their store or site on it.',
           )}
         </Empty.Description>
       </Empty.Header>
@@ -116,7 +116,7 @@ const NewPortal = () => {
           title={t('add', 'Add portal')}
           description={t(
             'add-description',
-            'A shop, hotel or tour site with its apps. Customers sign up on it on their own.',
+            'A site customers use, with its apps. Customers sign up on it on their own.',
           )}
         />
         <form

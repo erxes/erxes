@@ -117,17 +117,17 @@ test('a member gets a report, a table and a document as cards and downloads them
 }) => {
   const panel = await openAssistant(page);
 
-  await ask(panel, 'Make a sales report for September');
+  await ask(panel, 'Make a revenue report for September');
 
-  const report = panel.getByRole('region', { name: 'September sales report' });
+  const report = panel.getByRole('region', { name: 'September revenue report' });
 
-  await expect(panel.getByText('September sales report is ready.')).toBeVisible();
+  await expect(panel.getByText('September revenue report is ready.')).toBeVisible();
   await expect(report.locator('iframe').contentFrame().getByText('₮118.9M')).toBeVisible();
   await expectAccessible(page);
 
   await report.getByRole('button', { name: 'Open' }).click();
 
-  const full = page.getByRole('dialog', { name: 'September sales report' });
+  const full = page.getByRole('dialog', { name: 'September revenue report' });
   const finding = full.locator('iframe').contentFrame().getByText('Darkhan grew fastest at +14%.');
 
   await expect(finding).toBeVisible();
@@ -137,7 +137,7 @@ test('a member gets a report, a table and a document as cards and downloads them
 
   const html = await download(page, report, 'HTML file');
 
-  expect(html.suggestedFilename()).toBe('September-sales-report.html');
+  expect(html.suggestedFilename()).toBe('September-revenue-report.html');
 
   await ask(panel, 'Export orders by city as a spreadsheet');
 
@@ -156,15 +156,15 @@ test('a member gets a report, a table and a document as cards and downloads them
 
   expect(readFileSync(await csv.path(), 'utf8')).toContain('Darkhan,73,21100000');
 
-  await ask(panel, 'Write the meeting notes for the weekly sales meeting');
+  await ask(panel, 'Write the meeting notes for the weekly revenue meeting');
 
-  const notes = panel.getByRole('region', { name: 'Weekly sales meeting' });
+  const notes = panel.getByRole('region', { name: 'Weekly revenue meeting' });
 
   await expect(notes.getByRole('heading', { name: 'Decisions' })).toBeVisible();
   await expectAccessible(page);
 
   const word = await download(page, notes, 'Word document (.docx)');
 
-  expect(word.suggestedFilename()).toBe('Weekly-sales-meeting.docx');
+  expect(word.suggestedFilename()).toBe('Weekly-revenue-meeting.docx');
   expect(await startsWithZip(word)).toBe('PK');
 });

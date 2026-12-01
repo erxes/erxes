@@ -20,10 +20,10 @@ describe('an agent saying how its work went', { timeout: 120_000 }, () => {
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['activities:write', 'events:write'],
-      timelines: [{ type: 'hr.employee', label: 'Employee' }],
+      timelines: [{ type: 'xy.employee', label: 'Employee' }],
     });
     agent = await teamAgent(t.owner(), 'Onboarder', { areas: { contacts: 'read' } });
   });
@@ -31,14 +31,14 @@ describe('an agent saying how its work went', { timeout: 120_000 }, () => {
   afterAll(() => model.close());
 
   const workOn = (recordId: string) =>
-    t.owner().assistantWorks.get({ recordType: 'hr.employee', recordId });
+    t.owner().assistantWorks.get({ recordType: 'xy.employee', recordId });
 
   const assign = (recordId: string) =>
-    t.hr().events.publish({
+    t.xy().events.publish({
       events: [
         {
-          type: 'hr.employee.assigned',
-          entityType: 'hr.employee',
+          type: 'xy.employee.assigned',
+          entityType: 'xy.employee',
           entityId: recordId,
           actorUserId: t.ids.owner,
           notify: {

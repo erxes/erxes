@@ -9,13 +9,13 @@ describe('Data Extensions: value history, field access and conditional rules', (
 
   const t = useTwoOrgs();
 
-  /** Deals with a stage, a value only admins see and a margin worked out from it. */
+  /** Items with a stage, a value only admins see and a margin worked out from it. */
   const setUp = async () => {
     const owner = t.owner();
 
-    await owner.dataObjects.create({ key: 'deal', singularLabel: 'Deal', pluralLabel: 'Deals' });
+    await owner.dataObjects.create({ key: 'item', singularLabel: 'Item', pluralLabel: 'Items' });
     await owner.dataFields.create({
-      recordType: 'custom.deal',
+      recordType: 'custom.item',
       key: 'stage',
       label: 'Stage',
       type: 'select',
@@ -25,14 +25,14 @@ describe('Data Extensions: value history, field access and conditional rules', (
       ],
     });
     await owner.dataFields.create({
-      recordType: 'custom.deal',
+      recordType: 'custom.item',
       key: 'cost',
       label: 'Cost',
       type: 'number',
       settings: { visibleTo: ['admin'] },
     });
     await owner.dataFields.create({
-      recordType: 'custom.deal',
+      recordType: 'custom.item',
       key: 'margin',
       label: 'Margin',
       type: 'formula',
@@ -40,7 +40,7 @@ describe('Data Extensions: value history, field access and conditional rules', (
     });
 
     return owner.dataFields.create({
-      recordType: 'custom.deal',
+      recordType: 'custom.item',
       key: 'reason',
       label: 'Lost reason',
       type: 'text',
@@ -56,18 +56,18 @@ describe('Data Extensions: value history, field access and conditional rules', (
 
     const owner = t.owner();
 
-    const deal = await owner.dataRecords.create({
-      objectKey: 'deal',
+    const item = await owner.dataRecords.create({
+      objectKey: 'item',
       values: { name: 'Bank', stage: 'open', cost: 40 },
     });
 
-    await owner.dataRecords.update({ objectKey: 'deal', id: deal.id, values: { cost: 55 } });
+    await owner.dataRecords.update({ objectKey: 'item', id: item.id, values: { cost: 55 } });
     // Writing the same value again isn't a change.
-    await owner.dataRecords.update({ objectKey: 'deal', id: deal.id, values: { cost: 55 } });
+    await owner.dataRecords.update({ objectKey: 'item', id: item.id, values: { cost: 55 } });
 
     const { data } = await owner.dataChanges.history({
-      recordType: 'custom.deal',
-      recordId: deal.id,
+      recordType: 'custom.item',
+      recordId: item.id,
     });
 
     expect(data).toMatchObject([
@@ -89,40 +89,40 @@ describe('Data Extensions: value history, field access and conditional rules', (
     ]);
 
     // A member doesn't see the cost, nor the margin that would give it away.
-    const seen = await t.member().dataRecords.get({ objectKey: 'deal', id: deal.id });
+    const seen = await t.member().dataRecords.get({ objectKey: 'item', id: item.id });
 
     expect(seen.values).toEqual({ name: 'Bank', stage: 'open', reason: null });
     expect(
-      (await t.member().dataChanges.history({ recordType: 'custom.deal', recordId: deal.id })).data,
+      (await t.member().dataChanges.history({ recordType: 'custom.item', recordId: item.id })).data,
     ).toMatchObject([
       { kind: 'updated', changes: [] },
       { changes: [{ key: 'name' }, { key: 'stage' }] },
     ]);
-    expect((await owner.dataRecords.get({ objectKey: 'deal', id: deal.id })).values).toMatchObject({
+    expect((await owner.dataRecords.get({ objectKey: 'item', id: item.id })).values).toMatchObject({
       cost: 55,
       margin: 45,
     });
     await expect(
-      t.member().dataRecords.list({ objectKey: 'deal', sortField: 'cost' }),
+      t.member().dataRecords.list({ objectKey: 'item', sortField: 'cost' }),
     ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(
-      t.other().dataChanges.history({ recordType: 'custom.deal', recordId: deal.id }),
+      t.other().dataChanges.history({ recordType: 'custom.item', recordId: item.id }),
     ).rejects.toMatchObject({ code: 'INVALID_REFERENCE' });
-    // Its own deals don't include this one.
+    // Its own items don't include this one.
     await t
       .other()
-      .dataObjects.create({ key: 'deal', singularLabel: 'Deal', pluralLabel: 'Deals' });
+      .dataObjects.create({ key: 'item', singularLabel: 'Item', pluralLabel: 'Items' });
     await expect(
-      t.other().dataChanges.history({ recordType: 'custom.deal', recordId: deal.id }),
+      t.other().dataChanges.history({ recordType: 'custom.item', recordId: item.id }),
     ).rejects.toMatchObject({ code: 'INVALID_REFERENCE', data: { field: 'recordId' } });
   });
 
   it('stops a member writing a field their role can’t change, or leaving a required one blank', async () => {
     const owner = t.owner();
-    const deal = await owner.dataRecords.create({ objectKey: 'deal', values: { stage: 'open' } });
+    const item = await owner.dataRecords.create({ objectKey: 'item', values: { stage: 'open' } });
 
     const update = (values: z.input<typeof DataExtensionValuesInput>, client = owner) =>
-      client.dataRecords.update({ objectKey: 'deal', id: deal.id, values });
+      client.dataRecords.update({ objectKey: 'item', id: item.id, values });
 
     await expect(update({ stage: 'lost' })).rejects.toMatchObject({
       code: 'INVALID_INPUT',
@@ -143,7 +143,7 @@ describe('Data Extensions: value history, field access and conditional rules', (
   it('checks the roles and fields a rule names, and follows a renamed field', async () => {
     const owner = t.owner();
 
-    const { data } = await owner.dataFields.list({ recordType: 'custom.deal' });
+    const { data } = await owner.dataFields.list({ recordType: 'custom.item' });
     const id = (key: string) => data.find((field) => field.key === key)?.id ?? '';
 
     await expect(
@@ -157,7 +157,7 @@ describe('Data Extensions: value history, field access and conditional rules', (
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     await owner.dataFields.update({ id: id('stage'), key: 'phase' });
 
-    const reason = await owner.dataFields.list({ recordType: 'custom.deal' });
+    const reason = await owner.dataFields.list({ recordType: 'custom.item' });
 
     expect(reason.data.find((field) => field.key === 'reason')?.settings.requiredWhen).toEqual({
       field: 'phase',

@@ -204,7 +204,7 @@ const running = base.errors({
 
 /**
  * Agents: bots an admin makes, each with its instructions, model and access. A plugin such as
- * frontline sends them its customers' messages (`submit`); the answer comes back as
+ * a plugin sends them its customers' messages (`submit`); the answer comes back as
  * `core.agent.finished`.
  */
 export const agentsContract = {

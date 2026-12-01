@@ -12,7 +12,7 @@ import { CORE_NATIVE_FIELDS } from './recordNativeFields';
  * guard those fields too. Without them every member may.
  */
 export const PluginObject = z.object({
-  /** `<plugin>.<type>`: `hr.employee`. */
+  /** `<plugin>.<type>`: `acme.item`. */
   type: PluginRecordType,
   /** What a list of them is called: "Employees". */
   label: z.string().trim().min(1).max(100),
@@ -20,17 +20,17 @@ export const PluginObject = z.object({
   singularLabel: z.string().trim().min(1).max(100),
   /** A Tabler icon name. */
   icon: z.string().trim().max(60).optional(),
-  /** A permission action of the plugin that reads its records (`hr.employee.view`). */
+  /** A permission action of the plugin that reads its records (`acme.item.view`). */
   permission: z.string().optional(),
-  /** A permission action of the plugin that changes its records (`hr.employee.edit`). */
+  /** A permission action of the plugin that changes its records (`acme.item.edit`). */
   updatePermission: z.string().optional(),
   /**
    * A view of the plugin's (`<plugin>_*`, owned by its role and granted to erxes_core_reader)
    * with a row per record: `id` and a column per field of `fields`. Data Extensions reads
    * the records' own values there, for formulas, rollups and lookups:
    *
-   *   CREATE VIEW sales_deal_fields AS SELECT d.org_id, d.id, d.name, d.amount, d.closed_at FROM sales_deals d;
-   *   GRANT SELECT ON sales_deal_fields TO erxes_core_reader;
+   *   CREATE VIEW acme_item_fields AS SELECT i.org_id, i.id, i.name, i.amount, i.closed_at FROM acme_items i;
+   *   GRANT SELECT ON acme_item_fields TO erxes_core_reader;
    */
   view: z
     .string()
@@ -47,7 +47,7 @@ export const PluginObject = z.object({
 export type PluginObject = z.infer<typeof PluginObject>;
 
 /**
- * A field a record type has of its own (a customer's `firstName`, a deal's `amount`), which
+ * A field a record type has of its own (a customer's `firstName`, an item's `amount`), which
  * formulas and rollups read by `key`. `member` and `product` hold ids.
  */
 export const RecordNativeField = z.object({
@@ -71,7 +71,7 @@ export const PluginObjects = z
 
 /**
  * A record type that can be extended: one of core's (`core.customer`), a plugin's
- * (`hr.employee`) or a custom object (`custom.project`).
+ * (`acme.item`) or a custom object (`custom.project`).
  */
 export const ExtendableRecordType = z.object({
   type: z.string(),

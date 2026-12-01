@@ -92,33 +92,33 @@ describe('rules being written', () => {
       rules: [{ path: 'subject.stage', op: 'eq' as const, value: 'Won' }],
     };
 
-    const deals = {
-      label: 'Deals',
+    const items = {
+      label: 'Items',
       fields: [{ path: 'subject.stage', label: 'Stage', type: 'select' }],
     };
 
     const count: TConditionRule = {
-      path: 'subject.related.sales.deals.count',
+      path: 'subject.related.stark.items.count',
       op: 'gte',
       value: 3,
       where: won,
     };
 
     const total = {
-      path: 'subject.related.sales.deals.sum.amount',
+      path: 'subject.related.stark.items.sum.amount',
       label: 'Total',
       type: 'number',
-      relation: deals,
+      relation: items,
     };
 
     const orders = {
-      path: 'subject.related.ecom.orders.count',
+      path: 'subject.related.cyberdyne.orders.count',
       label: 'Orders',
       type: 'number',
-      relation: deals,
+      relation: items,
     };
 
-    const countField = { path: count.path, label: 'Count', type: 'number', relation: deals };
+    const countField = { path: count.path, label: 'Count', type: 'number', relation: items };
 
     expect(operatorsFor(countField)).not.toContain('between');
     expect(ruleFor(countField)).toEqual({ path: count.path, op: 'gte', value: undefined });
@@ -129,7 +129,7 @@ describe('rules being written', () => {
       path: orders.path,
       where: undefined,
     });
-    // An unfinished where goes; the rule then counts every deal.
+    // An unfinished where goes; the rule then counts every item.
     expect(
       completeOf({
         match: 'all',

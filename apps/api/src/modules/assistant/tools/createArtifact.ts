@@ -16,7 +16,7 @@ const ArtifactInput = z.object({
     .trim()
     .min(1)
     .max(100)
-    .describe('The deliverable title, such as "Q3 sales by city", not a greeting'),
+    .describe('The deliverable title, such as "Q3 revenue by city", not a greeting'),
   content: z
     .string()
     .trim()

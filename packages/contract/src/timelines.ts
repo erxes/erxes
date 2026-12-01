@@ -10,7 +10,7 @@ const PLUGIN_TIMELINE_TYPE = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
 
 /**
  * What a timeline is about: a customer or company, or a plugin's own record
- * type declared in its manifest (`hr.employee`, `ecom.order`).
+ * type declared in its manifest (`acme.item`, `globex.order`).
  */
 export const TimelineTarget = z.union([
   ActivityTarget,
@@ -23,7 +23,7 @@ export type TimelineTarget = z.infer<typeof TimelineTarget>;
 export const PluginTimeline = z.object({
   type: z.string().regex(PLUGIN_TIMELINE_TYPE),
   label: z.string().trim().min(1).max(100),
-  /** A permission action of the plugin (`hr.employee.view`); none: every member. */
+  /** A permission action of the plugin (`acme.item.view`); none: every member. */
   permission: z.string().optional(),
   /**
    * Some members may not read some records (a ticket only its channel's members read):
@@ -46,7 +46,7 @@ export const PluginTimeline = z.object({
 export const RecordAccessCheck = z.object({
   orgId: z.string(),
   userId: z.string(),
-  /** The timeline type, `frontline.ticket`. */
+  /** The timeline type, `acme.ticket`. */
   type: z.string(),
   id: z.string(),
 });

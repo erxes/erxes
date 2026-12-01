@@ -3,7 +3,7 @@
  * rules for BlockNote's markup are in modules/blocks/editor.css, which loads with the editor.
  */
 /* Sidebar body (plugin ./sidebar remotes, core modules): top-level groups use
-   0.5rem padding on all sides; nested groups (like sales board rows) keep theirs */
+   0.5rem padding on all sides; nested groups (like a board's rows) keep theirs */
 [data-navigation-context]
   [data-sidebar='group']:not([data-sidebar='group'] [data-sidebar='group']) {
   padding: 0.5rem;

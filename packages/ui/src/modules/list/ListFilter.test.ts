@@ -117,8 +117,8 @@ describe('ListFilter outside erxes', () => {
       [
         createElement(
           ListFilter,
-          { key: 'bar', id: 'deals', fields: FIELDS, members, totalCount: 1 },
-          createElement(DisplayMenu, { list: 'deals' }),
+          { key: 'bar', id: 'items', fields: FIELDS, members, totalCount: 1 },
+          createElement(DisplayMenu, { list: 'items' }),
         ),
         createElement(Params, { key: 'params' }),
       ],
@@ -143,7 +143,7 @@ describe('ListFilter outside erxes', () => {
 
   it('names the popover the filter button opens', async () => {
     const container = await render(
-      createElement(ListFilter, { id: 'deals', fields: FIELDS, members }),
+      createElement(ListFilter, { id: 'items', fields: FIELDS, members }),
       '',
     );
 
@@ -164,7 +164,7 @@ describe('ListFilter outside erxes', () => {
 
   it('names a picked member outside the team', async () => {
     const container = await render(
-      createElement(ListFilter, { id: 'deals', fields: FIELDS, members }),
+      createElement(ListFilter, { id: 'items', fields: FIELDS, members }),
       address({ match: 'all', rules: [{ path: 'subject.ownerId', op: 'eq', value: 'u9' }] }),
     );
 
@@ -185,7 +185,7 @@ describe('ListFilter outside erxes', () => {
   ])('reads a filter with %s as none', async (_, filter) => {
     const container = await render(
       [
-        createElement(ListFilter, { key: 'bar', id: 'deals', fields: FIELDS }),
+        createElement(ListFilter, { key: 'bar', id: 'items', fields: FIELDS }),
         createElement(Params, { key: 'params' }),
       ],
       address(filter),
@@ -199,7 +199,7 @@ describe('ListFilter outside erxes', () => {
   it('reads groups nested three deep', async () => {
     const container = await render(
       [
-        createElement(ListFilter, { key: 'bar', id: 'deals', fields: FIELDS }),
+        createElement(ListFilter, { key: 'bar', id: 'items', fields: FIELDS }),
         createElement(Params, { key: 'params' }),
       ],
       address(nested(3)),

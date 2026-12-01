@@ -8,7 +8,7 @@ export const listQuery = { ...listFilterQuery, view: parseAsString };
 
 const serializeListQuery = createSerializer(listQuery);
 
-/** A plugin's list (`sales:deal`), not one of core's. */
+/** A plugin's list (`acme:item`), not one of core's. */
 export const isPluginList = (recordType: ViewListType): recordType is `${string}:${string}` =>
   recordType.includes(':');
 

@@ -23,7 +23,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
-    agent = await teamAgent(t.owner(), 'Deal desk', {
+    agent = await teamAgent(t.owner(), 'Item desk', {
       areas: { contacts: 'write', products: 'read' },
     });
   });
@@ -31,14 +31,14 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
   afterAll(() => model.close());
 
   it('answers with a note under the one that mentioned it, and tells the asker', async () => {
-    model.script(() => ({ text: 'Bold has two open deals.' }));
+    model.script(() => ({ text: 'Bold has two open items.' }));
 
     const customer = await t.owner().customers.create({ firstName: 'Bold' });
 
     const asked = await t.owner().activities.addNote({
       targetType: 'customer',
       targetId: customer.id,
-      body: '@Deal desk how many open deals?',
+      body: '@Item desk how many open items?',
       mentions: [agent.userId],
     });
 
@@ -51,9 +51,9 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     expect(notes.find((entry) => entry.note?.replyTo === asked.id)).toMatchObject({
       actorId: agent.userId,
       actorKind: 'agent',
-      actorName: 'Deal desk',
+      actorName: 'Item desk',
       note: {
-        body: 'Bold has two open deals.',
+        body: 'Bold has two open items.',
         mentions: [t.ids.owner],
         fileIds: [],
         waiting: false,
@@ -64,9 +64,9 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const { data } = await t.owner().notifications.list({ kind: 'core.note.mentioned' });
 
     expect(data[0]).toMatchObject({
-      title: 'Deal desk answered you on Bold',
-      data: { record: 'Bold', context: 'answered', agent: 'Deal desk' },
-      body: 'Bold has two open deals.',
+      title: 'Item desk answered you on Bold',
+      data: { record: 'Bold', context: 'answered', agent: 'Item desk' },
+      body: 'Bold has two open items.',
       link: `/contacts/customers/${customer.id}`,
     });
   });
@@ -106,7 +106,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const customer = await t.owner().customers.create({ firstName: 'Gobi' });
 
     const body =
-      '@Deal desk did Gobi order cashmere from us this winter, and did they pay on time?';
+      '@Item desk did Gobi order cashmere from us this winter, and did they pay on time?';
 
     await t.owner().activities.addNote({
       targetType: 'customer',
@@ -134,17 +134,17 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
 
   it('links a mention on a plugin record to where the plugin opens it', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['activities:write'],
       timelines: [
-        { type: 'hr.employee', label: 'Employee', link: '/hr/employees/{id}' },
-        { type: 'hr.leave', label: 'Leave' },
+        { type: 'xy.employee', label: 'Employee', link: '/xy/employees/{id}' },
+        { type: 'xy.leave', label: 'Leave' },
       ],
     });
 
     await t.owner().activities.addNote({
-      targetType: 'hr.employee',
+      targetType: 'xy.employee',
       targetId: 'emp-7',
       body: '@member starts Monday',
       mentions: [t.ids.member],
@@ -156,11 +156,11 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     expect(await mentioned()).toMatchObject({
       title: 'You were mentioned in a note on Employee',
       data: { record: 'Employee', context: 'on' },
-      link: '/hr/employees/emp-7',
+      link: '/xy/employees/emp-7',
     });
 
     await t.owner().activities.addNote({
-      targetType: 'hr.leave',
+      targetType: 'xy.leave',
       targetId: 'leave-3',
       body: '@member back on Friday',
       mentions: [t.ids.member],
@@ -205,7 +205,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const asked = await t.owner().activities.addNote({
       targetType: 'customer',
       targetId: customer.id,
-      body: '@Deal desk what did they pay?',
+      body: '@Item desk what did they pay?',
       mentions: [agent.userId],
     });
 
@@ -248,7 +248,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     await t.owner().activities.addNote({
       targetType: 'customer',
       targetId: customer.id,
-      body: '@Deal desk any orders?',
+      body: '@Item desk any orders?',
       mentions: [agent.userId],
     });
 
@@ -257,8 +257,8 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const { data } = await t.owner().notifications.list({ kind: 'core.note.mentioned' });
 
     expect(data[0]).toMatchObject({
-      title: 'Deal desk answered you',
-      data: { record: null, context: 'assistant', agent: 'Deal desk' },
+      title: 'Item desk answered you',
+      data: { record: null, context: 'assistant', agent: 'Item desk' },
       link: `/contacts/customers/${customer.id}`,
     });
   });
@@ -276,8 +276,8 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
         mentions: [agent.userId],
       });
 
-    const first = await ask('@Deal desk first question');
-    const second = await ask('@Deal desk second question');
+    const first = await ask('@Item desk first question');
+    const second = await ask('@Item desk second question');
 
     await settle();
 
@@ -292,7 +292,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const asked = await t.member().activities.addNote({
       targetType: 'customer',
       targetId: customer.id,
-      body: '@Deal desk what did they buy?',
+      body: '@Item desk what did they buy?',
       mentions: [agent.userId],
     });
 

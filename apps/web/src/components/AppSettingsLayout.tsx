@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { PageOutlet } from '~/components/CrashBoundary';
 
 /**
- * An app's settings, as erxes plugins keep theirs (Sales, Frontline): the app sidebar's pinned
+ * An app's settings, as plugins keep theirs: the app sidebar's pinned
  * "Settings" link opens them in their own layout, whose sidebar lists only them, with
  * "Exit settings" back to the app. No group heading: the layout's title names the settings.
  */

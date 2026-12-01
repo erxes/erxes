@@ -94,7 +94,7 @@ describe('saved views', { timeout: 300_000 }, () => {
   it("keeps views of a plugin's list, whose filter the plugin applies", async () => {
     const won = {
       name: 'Won this month',
-      recordType: 'sales:deal' as const,
+      recordType: 'stark:item' as const,
       // A plugin's field: core stores it as it is, the plugin's API runs it.
       filter: rule('subject.stageId', 'eq', 'won'),
       search: 'acme',
@@ -103,12 +103,12 @@ describe('saved views', { timeout: 300_000 }, () => {
     // Any member may share one; a viewer too.
     const shared = await t.viewer().views.create({ ...won, shared: true });
 
-    expect(shared).toMatchObject({ recordType: 'sales:deal', shared: true, editable: true });
-    expect((await t.member().views.list({ recordType: 'sales:deal' })).data).toEqual([
+    expect(shared).toMatchObject({ recordType: 'stark:item', shared: true, editable: true });
+    expect((await t.member().views.list({ recordType: 'stark:item' })).data).toEqual([
       expect.objectContaining({ name: 'Won this month', search: 'acme', editable: true }),
     ]);
     // Another plugin's list, or core's, doesn't show it.
-    expect((await t.member().views.list({ recordType: 'sales:ticket' })).data).toEqual([]);
+    expect((await t.member().views.list({ recordType: 'stark:ticket' })).data).toEqual([]);
     expect((await t.member().views.list({ recordType: 'customer' })).data).not.toContainEqual(
       expect.objectContaining({ id: shared.id }),
     );
@@ -119,7 +119,7 @@ describe('saved views', { timeout: 300_000 }, () => {
 
     // Only `<plugin>:<record>` names a plugin's list.
     await expect(
-      t.member().views.create({ ...won, recordType: 'Sales:Deal' }),
+      t.member().views.create({ ...won, recordType: 'Stark:Item' }),
     ).rejects.toMatchObject({ status: 400 });
   });
 });

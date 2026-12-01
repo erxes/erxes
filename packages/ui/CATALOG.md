@@ -60,7 +60,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TListFilterField { path, label, type, options, icon, … }` A field a list can filter by, for `ListFilter`'s `fields`.
 - `type TListFilterProps` The props of `ListFilter`: its `id`, `fields`, lookups and record count.
 - `type TListViews { Tabs, Changes }` The host's saved views for a list.
-- `type TPluginListType` A plugin's list: its record type, `<plugin>:<record>` (`sales:deal`).
+- `type TPluginListType` A plugin's list: its record type, `<plugin>:<record>` (`acme:item`).
 - `type TRecordTableSort { by, direction }` The order a list's rows come in: by a column, either way.
 - `type TViewTabsProps { recordType, allLabel }` The props of the host's saved-view tabs: the list and its "All …" label.
 - `useBoardScroll(board)` Scrolls a board sideways with a mouse wheel or a drag on empty board.

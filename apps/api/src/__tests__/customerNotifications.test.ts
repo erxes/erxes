@@ -19,7 +19,7 @@ describe('customer notifications', { timeout: 300_000 }, () => {
     const note = {
       portalId: t.sites.acme,
       customerIds: [shopper.customer.id],
-      kind: 'hr.post.published',
+      kind: 'xy.post.published',
       title: 'A new post',
       body: 'Read what changed this week.',
       link: '/posts/abc',
@@ -27,8 +27,8 @@ describe('customer notifications', { timeout: 300_000 }, () => {
       channels: ['email' as const],
     };
 
-    expect(await t.hr().customerNotifications.create(note)).toEqual({ created: 1, skipped: 0 });
-    expect(await t.hr().customerNotifications.create(note)).toEqual({ created: 0, skipped: 1 });
+    expect(await t.xy().customerNotifications.create(note)).toEqual({ created: 1, skipped: 0 });
+    expect(await t.xy().customerNotifications.create(note)).toEqual({ created: 0, skipped: 1 });
 
     await settle();
 
@@ -46,8 +46,8 @@ describe('customer notifications', { timeout: 300_000 }, () => {
 
     expect(page.data).toMatchObject([
       {
-        source: 'hr',
-        kind: 'hr.post.published',
+        source: 'xy',
+        kind: 'xy.post.published',
         title: 'A new post',
         link: '/posts/abc',
         readAt: null,
@@ -65,9 +65,9 @@ describe('customer notifications', { timeout: 300_000 }, () => {
     const { join } = t.app();
     const signedIn = await join('+97699112233', 'phone');
 
-    await t.hr().customerNotifications.create({
+    await t.xy().customerNotifications.create({
       customerIds: [signedIn.customer.id],
-      kind: 'hr.order.ready',
+      kind: 'xy.order.ready',
       title: 'Your order is ready',
       channels: ['sms', 'email'],
     });
@@ -87,9 +87,9 @@ describe('customer notifications', { timeout: 300_000 }, () => {
 
     try {
       expect(
-        await t.hr().customerNotifications.create({
+        await t.xy().customerNotifications.create({
           customerIds: [both.id],
-          kind: 'hr.order.shipped',
+          kind: 'xy.order.shipped',
           title: 'Your order shipped',
           channels: ['email', 'sms'],
         }),
@@ -109,12 +109,12 @@ describe('customer notifications', { timeout: 300_000 }, () => {
 
     const acme = await t.signedIn('everyone-acme@example.com');
     const globex = await t.signedIn('everyone-globex@example.com', 'globex');
-    const broadcast = { everyone: true as const, kind: 'hr.news', title: 'News', dedupeKey: 'n1' };
+    const broadcast = { everyone: true as const, kind: 'xy.news', title: 'News', dedupeKey: 'n1' };
 
-    const sent = await t.hr().customerNotifications.create(broadcast);
+    const sent = await t.xy().customerNotifications.create(broadcast);
 
     expect(sent.created).toBeGreaterThanOrEqual(1);
-    expect(await t.hr().customerNotifications.create(broadcast)).toMatchObject({ created: 0 });
+    expect(await t.xy().customerNotifications.create(broadcast)).toMatchObject({ created: 0 });
 
     const titles = async (me: typeof acme.me) =>
       (await me.customerNotifications.list({})).data.map((item) => item.title);
@@ -125,10 +125,10 @@ describe('customer notifications', { timeout: 300_000 }, () => {
     // Everyone on one portal: its accounts only, shown there only.
     const outlet = await t.signedIn('everyone-outlet@example.com', 'outlet');
 
-    await t.hr().customerNotifications.create({
+    await t.xy().customerNotifications.create({
       portalId: t.sites.outlet,
       everyone: true,
-      kind: 'hr.outlet.sale',
+      kind: 'xy.outlet.sale',
       title: 'Outlet sale',
     });
 
@@ -138,29 +138,29 @@ describe('customer notifications', { timeout: 300_000 }, () => {
 
   it('checks who sends what to whom', async () => {
     const shopper = await t.signedIn('checks@example.com');
-    const note = { customerIds: [shopper.customer.id], kind: 'hr.x', title: 'x' };
+    const note = { customerIds: [shopper.customer.id], kind: 'xy.x', title: 'x' };
 
     await expect(
-      t.hr().customerNotifications.create({ ...note, kind: 'ecom.x' }),
+      t.xy().customerNotifications.create({ ...note, kind: 'cyberdyne.x' }),
     ).rejects.toMatchObject({ code: 'INVALID_TYPE' });
     await expect(
-      t.hr().customerNotifications.create({ ...note, customerIds: ['nobody'] }),
+      t.xy().customerNotifications.create({ ...note, customerIds: ['nobody'] }),
     ).rejects.toMatchObject({ code: 'INVALID_RECIPIENT' });
     // A customer of another organisation is unknown here, and so is its portal.
-    await expect(t.hr(t.ids.otherOrg).customerNotifications.create(note)).rejects.toMatchObject({
+    await expect(t.xy(t.ids.otherOrg).customerNotifications.create(note)).rejects.toMatchObject({
       code: 'INVALID_RECIPIENT',
     });
     await expect(
-      t.hr().customerNotifications.create({ ...note, portalId: t.sites.globex }),
+      t.xy().customerNotifications.create({ ...note, portalId: t.sites.globex }),
     ).rejects.toMatchObject({ status: 400, code: 'UNKNOWN_PORTAL' });
     // A link is a path on a portal.
     await expect(
-      t.hr().customerNotifications.create({ ...note, link: '/orders/1' }),
+      t.xy().customerNotifications.create({ ...note, link: '/orders/1' }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      t.hr().customerNotifications.create({
+      t.xy().customerNotifications.create({
         everyone: true,
-        kind: 'hr.x',
+        kind: 'xy.x',
         title: 'x',
         channels: ['email'],
       }),
@@ -187,15 +187,15 @@ describe('customer notifications', { timeout: 300_000 }, () => {
 
     const both = [kept.customer.id, other.id];
 
-    await t.hr().customerNotifications.create({
+    await t.xy().customerNotifications.create({
       customerIds: both,
-      kind: 'hr.sale',
+      kind: 'xy.sale',
       title: 'Sale',
       dedupeKey: 'sale',
     });
-    await t.hr().customerNotifications.create({
+    await t.xy().customerNotifications.create({
       customerIds: [other.id],
-      kind: 'hr.receipt',
+      kind: 'xy.receipt',
       title: 'Receipt',
     });
     await t.owner().customers.merge({ ids: both, keepId: kept.customer.id });

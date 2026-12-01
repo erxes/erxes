@@ -18,7 +18,7 @@ export interface PluginMember {
   role: string;
   /** The member's actions in this plugin (from its manifest's `permissions`). */
   permissions: string[];
-  /** `member.can('hr.leave.approve')` */
+  /** `member.can('acme.request.approve')` */
   can(action: string): boolean;
   /**
    * The plugin's tier in this organisation on erxes.io (`free`, `plus`,
@@ -142,7 +142,7 @@ export const verifyPluginSession = async (token: string, options: VerifyOptions)
  * are.
  */
 export interface PluginCall extends PluginMember {
-  /** The calling plugin (`accounting`). */
+  /** The calling plugin (`globex`). */
   plugin: string;
 }
 

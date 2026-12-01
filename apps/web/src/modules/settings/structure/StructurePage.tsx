@@ -52,7 +52,7 @@ const useWords = (kind: UnitKind) => {
         empty: t('no-departments-title', 'No departments yet'),
         emptyHint: t(
           'no-departments',
-          'Departments are what your team does: sales, finance, support.',
+          'Departments are what your team does: marketing, finance, support.',
         ),
         search: t('search-departments', 'Search departments'),
       };

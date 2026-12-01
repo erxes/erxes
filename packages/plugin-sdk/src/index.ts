@@ -1,11 +1,11 @@
 /**
- * For plugin servers (`hr`, `ecom`, …):
+ * For plugin servers (`acme`, `globex`, …):
  *
- *   const core = createCoreClient({ coreUrl, plugin: 'hr', clientSecret });
- *   await core.registerManifest({ title: 'HR', version: '1.0.0', scopes: ['notifications:write'] });
- *   await core.forOrg(orgId).notifications.create({ userIds, kind: 'hr.leave.requested', title });
+ *   const core = createCoreClient({ coreUrl, plugin: 'acme', clientSecret });
+ *   await core.registerManifest({ title: 'Acme', version: '1.0.0', scopes: ['notifications:write'] });
+ *   await core.forOrg(orgId).notifications.create({ userIds, kind: 'acme.request.created', title });
  *
- *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'hr' });
+ *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'acme' });
  *
  * In a procedure, pass core's refusals on (400 with the field, 404, 409) and only core being
  * unreachable as 503 SERVICE_UNAVAILABLE:
@@ -16,7 +16,7 @@
  * come in other languages from the manifest's `translations`, keyed by the English text; web shows
  * the member's language, else the English:
  *
- *   translations: { mn: { HR: 'Хүний нөөц', Employee: 'Ажилтан', 'Leave approved': 'Чөлөө зөвшөөрөгдсөн' } }
+ *   translations: { mn: { Acme: 'Акме', Item: 'Зүйл', 'Request approved': 'Хүсэлт зөвшөөрөгдсөн' } }
  *
  * Payments (scopes `payments:write`, `payments:read`; subscribe to `core.payment.*`):
  *
@@ -25,7 +25,7 @@
  *     metadata: { orderId: order.id }, dedupeKey: `order:${order.id}`,
  *   });                                   // show invoice.payment.qrImage / links to the payer
  *   app.post('/events', express.text({ type: '*\/*' }), async (req, res) => {
- *     const event = await verifyCoreEvent(req.headers.authorization, req.body, { coreUrl, plugin: 'ecom' });
+ *     const event = await verifyCoreEvent(req.headers.authorization, req.body, { coreUrl, plugin: 'globex' });
  *     if (event.type === 'core.payment.paid') await markOrderPaid(event.data.payload.metadata.orderId);
  *     res.sendStatus(204);                // anything but 2xx is retried; handle each event id once
  *   });
@@ -38,13 +38,13 @@
  *   const found = await core.forOrg(orgId).products.list({ search: 'phone', all: true });
  *   await core.forOrg(orgId).products.use({ ids: [found.data[0].id], used: true });
  *   // An invoice may list what it pays for; `plugin` names another plugin's line (it gets the events):
- *   //   lines: [{ productId, quantity: 1, unitPrice: 150000 }, { name: 'Delivery', quantity: 1, unitPrice: 10000, plugin: 'tms' }]
+ *   //   lines: [{ productId, quantity: 1, unitPrice: 150000 }, { name: 'Delivery', quantity: 1, unitPrice: 10000, plugin: 'globex' }]
  *
  * Product stock by branch and department (write with scope `inventories:write`, read with
  * `products:read`): 3.x's `product.inventories`, kept by the plugin that books the stock. Each call
  * writes one place, `branchId` and `departmentId` either left out for none, at most 1000 lines.
  * `set` sets each amount (left out or 0 clears it, as 3.x unset it); `increase` adds each diff in
- * one statement, so concurrent bookings each add theirs. An unknown product fails the call (400
+ * one statement, so concurrent calls each add theirs. An unknown product fails the call (400
  * INVALID_PRODUCT). `remainders` is 3.x's `product.remainder`, `stock` the total and per-branch
  * stock without cost, and `products.list` filters by `minRemainder`/`maxRemainder`.
  *
@@ -53,7 +53,7 @@
  *   const { data } = await core.forOrg(orgId).productInventories.list({ productIds: ids.join(','), branchId, departmentId });
  *
  * Team members who don't sign in (scope `users:write`): people a plugin keeps on the team for its own app
- * (HR's employees). They take no seat and never sign in to erxes; a plugin adds them and changes
+ * (a plugin's own staff). They take no seat and never sign in to erxes; a plugin adds them and changes
  * their profile, never a member who signs in.
  *
  *   const worker = await core.forOrg(orgId).users.add({ fullName, employeeId, phone });
@@ -94,9 +94,9 @@
  * the record's `custom_fields` by field id, exposed in the type's view, and check a patch first.
  *
  *   const { values } = await core.forOrg(orgId).dataValues.check({
- *     recordType: 'sales.deal', current: deal.customFields, patch, userId, appliesTo: { board: [id] },
+ *     recordType: 'acme.item', current: item.customFields, patch, userId, appliesTo: { board: [id] },
  *   });                                   // the record's values to save; 400 INVALID_INPUT otherwise
- *   const { data } = await core.forOrg(orgId).dataFields.list({ recordType: 'sales.deal' });
+ *   const { data } = await core.forOrg(orgId).dataFields.list({ recordType: 'acme.item' });
  *
  * Email and texts go out through core, never the plugin's own SMTP or SMS provider:
  *
@@ -117,7 +117,7 @@
  *   const { data } = await core.forOrg(orgId).views.list({ recordType: 'customer' });  // shared only
  *   const { recordIds } = await core.forOrg(orgId).views.matches({ viewId, recordIds: [customerId] });
  *
- * Customers (a shop, hotel or tour site and its apps): core signs them in, per portal; the plugin
+ * Customers (a plugin's site for them and its apps): core signs them in, per portal; the plugin
  * never builds sign-up or sign-in. A portal belongs to the organisation (Settings › Portals) and
  * many plugins attach to one, each with its own record (scope `portals:write`):
  * `await core.forOrg(orgId).portals.attach({ id: portalId, recordId: store.id })` puts a store on
@@ -154,9 +154,9 @@
  *
  * Tiers on SaaS (erxes.io: free / plus / pro; self-hosted: pro, full):
  *
- *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'hr' });
+ *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'acme' });
  *   if (member.tier === 'free' && employees >= 20) throw new Error('Upgrade to Plus for more employees');
- *   if (!member.canChange()) throw new Error('HR is read-only: buy it again on erxes.io');
+ *   if (!member.canChange()) throw new Error('Acme is read-only: buy it again on erxes.io');
  *   // member.bundles: the bundle codes live on Stripe, one per bundle bought (self-hosted: [])
  *   // server-side jobs: await core.forOrg(orgId).saas.pluginPlan() → { saas, tier, access, bundles }
  *
@@ -170,7 +170,7 @@
  *          { name: 'sla.check', cron: '*\/5 * * * *' }],
  *   await enqueueJob(tx, { orgId, name: 'mail.sync', payload: { accountId }, dedupeKey: accountId });
  *   app.post('/api/jobs/:name', express.text({ type: '*\/*' }), async (req, res) => {
- *     const job = await verifyCoreJob(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     const job = await verifyCoreJob(req.headers.authorization, req.body, { coreUrl, plugin: 'acme' });
  *     await JOBS[job.name](job);         // { jobId, orgId, name, attempt, payload }; may repeat
  *     res.sendStatus(204);
  *   });
@@ -181,15 +181,15 @@
  * `integrations` give each its icon and tabs. Report where each stands after it changes:
  *
  *   integrations: [{ key: 'facebook', name: 'Facebook', summary: 'Messenger and page comments in the inbox',
- *     category: 'social', permission: 'frontline.integration.manage' }],
+ *     category: 'social', permission: 'acme.integration.manage' }],
  *   await core.reportIntegration(orgId, 'facebook', 'connected', pages.length);  // or 'off', 'attention', 'not-set-up'
  *
  * A timeline whose records not every member may read declares `recordAccess: true`; core asks the
  * plugin before a member reads or notes on one, and anything but `{ allowed: true }` within 5 s is no:
  *
- *   timelines: [{ type: 'frontline.ticket', label: 'Ticket', recordAccess: true }],
+ *   timelines: [{ type: 'acme.ticket', label: 'Ticket', recordAccess: true }],
  *   app.post('/api/timelines/access', express.text({ type: '*\/*' }), async (req, res) => {
- *     const check = await verifyCoreAccessCheck(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     const check = await verifyCoreAccessCheck(req.headers.authorization, req.body, { coreUrl, plugin: 'acme' });
  *     res.json({ allowed: await canRead(check.orgId, check.userId, check.id) });   // check.type too
  *   });
  *
@@ -224,32 +224,32 @@
  *
  *   export const reads = (...actions: string[]) => base.use(checksPermission(base.middleware(...), actions));
  *
- * Another plugin's API (accounting reading sales' deals when sales' events arrive, which carry
+ * Another plugin's API (globex reading acme's items when acme's events arrive, which carry
  * only ids and totals): name it in the manifest's `pluginReads`. Each organisation's owner
  * approves it like a new scope, and it works where both plugins are installed. Core issues a
  * 5-minute token for that plugin's API with the approved permissions its manifest declares:
  *
- *   pluginReads: [{ plugin: 'sales', permissions: ['sales.deal.view'], reason: 'Post deals to the ledger' }],
- *   const response = await core.fetchPlugin(orgId, 'sales', `/v1/deals/${dealId}`);  // <sales api.url>/v1/deals/…
+ *   pluginReads: [{ plugin: 'acme', permissions: ['acme.item.view'], reason: 'Post items to the ledger' }],
+ *   const response = await core.fetchPlugin(orgId, 'acme', `/v1/items/${itemId}`);  // <acme api.url>/v1/items/…
  *   // a refused token throws PluginCallError: code READ_NOT_APPROVED, PLUGIN_NOT_INSTALLED, PLUGIN_UNREACHABLE, NOT_IN_PLAN
  *
  * The plugin being read accepts the token beside members' sessions on `/api/rpc/*` and
  * `/api/v1/*`, so its `reads(...)` procedures serve it as they are:
  *
- *   const options = { coreUrl, plugin: 'sales' };
+ *   const options = { coreUrl, plugin: 'acme' };
  *   const member = await verifyPluginSession(token, options).catch(() => verifyPluginCall(token, options));
- *   // a call: userId 'plugin:accounting', plugin 'accounting', role 'plugin', can() only the approved permissions
+ *   // a call: userId 'plugin:globex', plugin 'globex', role 'plugin', can() only the approved permissions
  *
  * Import and export of the plugin's records (Contacts › Settings › Import & export): core keeps
  * the file, the mapping, the check, the jobs and the progress; the plugin answers pages. Each
  * permission must be one of the manifest's `permissions`.
  *
- *   transfer: [{ type: 'frontline:ticket', label: 'tickets',
- *     exportPermission: 'frontline.ticket.export', importPermission: 'frontline.ticket.import',
+ *   transfer: [{ type: 'acme:ticket', label: 'tickets',
+ *     exportPermission: 'acme.ticket.export', importPermission: 'acme.ticket.import',
  *     columns: [{ key: 'name', label: 'Name', aliases: ['title'] },
  *               { key: 'createdAt', label: 'Created', importable: false }] }],
  *   app.post('/api/transfer/:kind', express.text({ type: '*\/*' }), async (req, res) => {
- *     const request = await verifyCoreTransfer(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     const request = await verifyCoreTransfer(req.headers.authorization, req.body, { coreUrl, plugin: 'acme' });
  *     if (request.kind === 'export')     // { rows: [{ name, createdAt }], cursor: null on the last page }
  *       return res.json(await tickets.page(request.userId, request.query, request.cursor, request.limit));
  *     // { rows: [{ rowNumber, action: 'create' | 'update' | 'skip' | 'error', recordId?, error? }] }

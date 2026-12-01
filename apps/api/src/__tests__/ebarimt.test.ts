@@ -66,7 +66,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       rules: [{ productIds: [], categoryIds: [books.id], taxType: 'VAT_FREE', taxCode: '305' }],
     });
 
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       amount: 130_000,
       currency: 'MNT',
       description: 'Order #7',
@@ -94,7 +94,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       totalVat: 10_000,
       billId: 'BILL1',
       lottery: 'LT1',
-      source: 'hr',
+      source: 'xy',
       referenceId: 'o7',
     });
     expect(fake.puts[0]).toMatchObject({
@@ -111,7 +111,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     });
 
     // A partial refund replaces it with a receipt for what is left.
-    await t.hr().payments.refund({ id: invoice.id, amount: 30_000, reason: 'One book back' });
+    await t.xy().payments.refund({ id: invoice.id, amount: 30_000, reason: 'One book back' });
     await settle();
 
     const afterPartial = await receiptsOf(invoice.id);
@@ -128,9 +128,9 @@ describe('ebarimt', { timeout: 240_000 }, () => {
 
     // A new buyer: a person by their consumer number; an unknown company is refused.
     await expect(
-      t.hr().ebarimt.setBuyer({ invoiceId: invoice.id, taxBuyer: { companyNo: '7654321' } }),
+      t.xy().ebarimt.setBuyer({ invoiceId: invoice.id, taxBuyer: { companyNo: '7654321' } }),
     ).rejects.toMatchObject({ code: 'COMPANY_NOT_FOUND' });
-    await t.hr().ebarimt.setBuyer({ invoiceId: invoice.id, taxBuyer: { consumerNo: '12345678' } });
+    await t.xy().ebarimt.setBuyer({ invoiceId: invoice.id, taxBuyer: { consumerNo: '12345678' } });
     await settle();
     expect((await receiptsOf(invoice.id))[0]).toMatchObject({
       buyerType: 'B2C_RECEIPT',
@@ -139,7 +139,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     });
 
     // Refunded in full: the receipt is returned.
-    await t.hr().payments.refund({ id: invoice.id, reason: 'Order cancelled' });
+    await t.xy().payments.refund({ id: invoice.id, reason: 'Order cancelled' });
     await settle();
 
     const [returned, last] = await receiptsOf(invoice.id);
@@ -149,13 +149,13 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     expect(fake.deletes).toEqual([{ id: 'BILL3', date: '2026-11-17 10:00:00' }]);
 
     // Plugins see their own invoices' receipts; the other organisation none.
-    expect((await t.hr().ebarimt.receipts({ referenceId: 'o7' })).data).toHaveLength(4);
+    expect((await t.xy().ebarimt.receipts({ referenceId: 'o7' })).data).toHaveLength(4);
     expect((await t.other().ebarimt.receipts({})).data).toEqual([]);
   });
 
   it('issues none for an order that needs none, and returns one when it is turned off', async () => {
     const order = (referenceId: string, taxReceipt?: boolean) =>
-      t.hr().payments.createInvoice({
+      t.xy().payments.createInvoice({
         amount: 8_000,
         currency: 'MNT',
         description: 'Order',
@@ -180,24 +180,24 @@ describe('ebarimt', { timeout: 240_000 }, () => {
 
     const deletes = fake.deletes.length;
 
-    await t.hr().ebarimt.setBuyer({ invoiceId: later.id, taxReceipt: false });
+    await t.xy().ebarimt.setBuyer({ invoiceId: later.id, taxReceipt: false });
     await settle();
     expect(await receiptsOf(later.id)).toMatchObject([
       { kind: 'return', status: 'success', previousId: issued?.id },
       { id: issued?.id },
     ]);
     expect(fake.deletes).toHaveLength(deletes + 1);
-    expect((await t.hr().payments.getInvoice({ id: later.id })).taxReceipt).toBe(false);
+    expect((await t.xy().payments.getInvoice({ id: later.id })).taxReceipt).toBe(false);
 
     // Turned back on: a new receipt.
-    await t.hr().ebarimt.setBuyer({ invoiceId: none.id, taxReceipt: true });
+    await t.xy().ebarimt.setBuyer({ invoiceId: none.id, taxReceipt: true });
     await settle();
     expect(await receiptsOf(none.id)).toMatchObject([{ kind: 'put', status: 'success' }]);
   });
 
   it('keeps a refused receipt with its error and sends it again on request', async () => {
     const paid = async (referenceId: string, currency = 'MNT') => {
-      const invoice = await t.hr().payments.createInvoice({
+      const invoice = await t.xy().payments.createInvoice({
         amount: 5_000,
         currency,
         description: 'Ticket',
@@ -256,7 +256,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     await saveEbarimt(t.owner(), { ...settings(), status: 'active' });
 
     const invoice = (referenceId: string, currency = 'MNT') =>
-      t.hr().payments.createInvoice({
+      t.xy().payments.createInvoice({
         amount: 4_000,
         currency,
         description: 'Ticket',
@@ -299,7 +299,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       rules: [{ productIds: [], categoryIds: [books.id], taxType: 'VAT_FREE', taxCode: '305' }],
     });
 
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       amount: 20_000,
       currency: 'MNT',
       description: 'Order #9',
@@ -327,13 +327,13 @@ describe('ebarimt', { timeout: 240_000 }, () => {
 
     expect(airport.isDefault).toBe(false);
     // A plugin lists them, so its settings can pick one.
-    expect((await t.hr().ebarimt.configs()).data.map((row) => row.name)).toEqual([
+    expect((await t.xy().ebarimt.configs()).data.map((row) => row.name)).toEqual([
       'Main shop',
       'Airport branch',
     ]);
 
     const pay = async (referenceId: string, ebarimtId?: string) => {
-      const invoice = await t.hr().payments.createInvoice({
+      const invoice = await t.xy().payments.createInvoice({
         amount: 9_000,
         currency: 'MNT',
         description: 'Ticket',
@@ -356,7 +356,7 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     expect((await pay('main')).sent).toMatchObject({ merchantTin: '37900846788' });
 
     await expect(
-      t.hr().payments.createInvoice({
+      t.xy().payments.createInvoice({
         amount: 1_000,
         currency: 'MNT',
         description: 'Ticket',

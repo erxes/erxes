@@ -35,7 +35,7 @@ describe('units', { timeout: 120_000 }, () => {
 
     // A department never sits under a branch, and codes are unique per kind.
     await expect(
-      owner.units.create({ kind: 'department', name: 'Sales', parentId: ub.id }),
+      owner.units.create({ kind: 'department', name: 'Stark', parentId: ub.id }),
     ).rejects.toMatchObject({
       status: 400,
       code: 'INVALID_REFERENCE',
@@ -124,7 +124,7 @@ describe('units', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 400, data: { field: 'unitIds' } });
 
     // A plugin brings its own: by code, by name and parent, or new with its old id.
-    const imported = await t.hr().units.import({
+    const imported = await t.xy().units.import({
       units: [
         { id: 'old-north', kind: 'branch', name: 'Northern', code: 'n', memberIds: [t.ids.owner] },
         { id: 'old-south', kind: 'branch', name: 'south', memberIds: ['gone-user'] },
@@ -154,7 +154,7 @@ describe('units', { timeout: 120_000 }, () => {
     // Importing again changes nothing.
     expect(
       (
-        await t.hr().units.import({
+        await t.xy().units.import({
           units: [{ id: 'old-east', kind: 'branch', name: 'East', memberIds: [] }],
         })
       ).ids,
@@ -233,56 +233,56 @@ describe('units', { timeout: 120_000 }, () => {
     await owner.unitTypes.remove({ id: team.id });
 
     // A plugin brings its types: by id, by code, or new with its old id.
-    const imported = await t.hr().unitTypes.import({
+    const imported = await t.xy().unitTypes.import({
       types: [
-        { id: 'hr-dept', kind: 'department', name: 'Dept', code: 'DEPARTMENT' },
+        { id: 'xy-dept', kind: 'department', name: 'Dept', code: 'DEPARTMENT' },
         {
-          id: 'hr-office',
+          id: 'xy-office',
           kind: 'department',
           name: 'Office',
           canBeRoot: false,
-          allowedParentTypeIds: ['hr-dept', 'unknown'],
+          allowedParentTypeIds: ['xy-dept', 'unknown'],
         },
       ],
     });
 
-    expect(imported.ids).toEqual({ 'hr-dept': department, 'hr-office': 'hr-office' });
+    expect(imported.ids).toEqual({ 'xy-dept': department, 'xy-office': 'xy-office' });
     expect(
       (await owner.unitTypes.list({ kind: 'department' })).data.find(
-        (type) => type.id === 'hr-office',
+        (type) => type.id === 'xy-office',
       ),
     ).toMatchObject({ canBeRoot: false, allowedParentTypeIds: [department] });
 
     // Imported units keep a type of their kind, or get their kind's first.
-    await t.hr().units.import({
+    await t.xy().units.import({
       units: [
-        { id: 'hr-a', kind: 'department', name: 'A', typeId: 'hr-office', memberIds: [] },
-        { id: 'hr-b', kind: 'branch', name: 'B', typeId: 'hr-office', memberIds: [] },
+        { id: 'xy-a', kind: 'department', name: 'A', typeId: 'xy-office', memberIds: [] },
+        { id: 'xy-b', kind: 'branch', name: 'B', typeId: 'xy-office', memberIds: [] },
       ],
     });
-    expect((await owner.units.get({ id: 'hr-a' })).typeId).toBe('hr-office');
-    expect((await owner.units.get({ id: 'hr-b' })).typeId).toBe(defaults[0]?.id);
+    expect((await owner.units.get({ id: 'xy-a' })).typeId).toBe('xy-office');
+    expect((await owner.units.get({ id: 'xy-b' })).typeId).toBe(defaults[0]?.id);
   });
 
   it('sends core.unit.* to plugins that may read units', async () => {
-    const api = await pluginApi(t.url(''), 'tms');
+    const api = await pluginApi(t.url(''), 'wayne');
 
     onTestFinished(api.close);
 
-    const secret = await rotatePluginSecret('tms');
+    const secret = await rotatePluginSecret('wayne');
 
     const token = async (org?: string) =>
       (
         await t.client().plugins.token({
           grant_type: 'client_credentials',
-          client_id: 'tms',
+          client_id: 'wayne',
           client_secret: secret,
           org,
         })
       ).access_token;
 
     await t.client(await token()).plugins.registerManifest({
-      title: 'TMS',
+      title: 'Wayne',
       version: '1',
       api: { url: api.url },
       scopes: ['units:read'],

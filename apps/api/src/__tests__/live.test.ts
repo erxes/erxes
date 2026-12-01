@@ -119,9 +119,9 @@ describe('live updates (/core/v1/stream)', () => {
     expect(member.status).toBe(200);
     expect(Hello.parse(JSON.parse((await member.next('hello')).data))).toEqual({ mode: 'live' });
 
-    await t.hr().notifications.create({
+    await t.xy().notifications.create({
       userIds: [t.ids.member],
-      kind: 'hr.leave.requested',
+      kind: 'xy.leave.requested',
       title: 'Leave',
     });
     await member.hears('inbox');
@@ -168,23 +168,23 @@ describe('live updates (/core/v1/stream)', () => {
       await Promise.all([owner.next('hello'), other.next('hello')]);
 
       await t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '3.0.0',
         scopes: ['notifications:write', 'events:write', 'live:write', 'audit:write'],
-        events: [{ type: 'hr.chat.received', label: 'Chat received' }],
+        events: [{ type: 'xy.chat.received', label: 'Chat received' }],
       });
       await t
-        .hr()
-        .events.publish({ events: [{ type: 'hr.chat.received', payload: { text: 'Hi' } }] });
+        .xy()
+        .events.publish({ events: [{ type: 'xy.chat.received', payload: { text: 'Hi' } }] });
       await settle();
       await owner.hears('automations.catalog');
 
-      await t.hr().plugins.signal({ topics: ['leave.requests'] });
-      await owner.hears('plugin:hr:leave.requests');
+      await t.xy().plugins.signal({ topics: ['leave.requests'] });
+      await owner.hears('plugin:xy:leave.requests');
 
       // A topic names a record by its id, and ids are mixed case.
-      await t.hr().plugins.signal({ topics: ['leave:wKbpQmWs3Aj7WXjc2'] });
-      await owner.hears('plugin:hr:leave:wKbpQmWs3Aj7WXjc2');
+      await t.xy().plugins.signal({ topics: ['leave:wKbpQmWs3Aj7WXjc2'] });
+      await owner.hears('plugin:xy:leave:wKbpQmWs3Aj7WXjc2');
 
       const { id: automationId } = await t.owner().automations.create({
         name: 'Note',
@@ -239,10 +239,10 @@ describe('live updates (/core/v1/stream)', () => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     owner.events.length = 0;
 
-    await t.hr().events.publish({
+    await t.xy().events.publish({
       events: [
         {
-          type: 'hr.contract.signed',
+          type: 'xy.contract.signed',
           subjectType: 'customer',
           subjectId: customer.id,
           summary: 'Signed',

@@ -186,7 +186,7 @@ export const pluginSession = async (name: string) => {
 
   const access = me.key?.plugins[name] === 'read' ? 'read_only' : stricter(planAccess, licensed);
 
-  // The member's permissions within this plugin (`hr.leave.approve`, …), for its API to check.
+  // The member's permissions within this plugin (`acme.request.approve`, …), for its API to check.
   const permissions = (plugin.manifest?.permissions ?? [])
     .map((permission) => permission.action)
     .filter((action) => can(me, action));

@@ -1,16 +1,16 @@
 /**
  * A plugin's own database role, for plugins that keep their tables in core's
- * database:  pnpm db:plugin-role hr
+ * database:  pnpm db:plugin-role acme
  *
- * `erxes_plugin_hr` may create and own `hr_*` tables, and reach core only
+ * `erxes_plugin_acme` may create and own `acme_*` tables, and reach core only
  * through core_publish_event / core_record_audit / core_live_signal /
- * core_enqueue_job (which know it is HR: it can't act as another plugin). It has no rights on any
+ * core_enqueue_job (which know which plugin it is: it can't act as another). It has no rights on any
  * core table, can't bypass row level security, and can't change core's
  * schema. Prints a new password once.
  *
  * `--keep-password` only grants, for deployments whose logins and passwords
  * are made elsewhere (Ansible, a secret store), so it can run on every
- * deploy:  node dist/plugin-role.js hr sales --keep-password
+ * deploy:  node dist/plugin-role.js acme globex --keep-password
  */
 import { configureDb, rootDb } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';

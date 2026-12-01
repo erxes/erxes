@@ -22,7 +22,7 @@ const rateSchema = (t: Translate) =>
 
 type RateValues = z.infer<ReturnType<typeof rateSchema>>;
 
-/** The currencies the organisation trades in: its own first, then the others (3.x's deal currencies). */
+/** The currencies the organisation trades in: its own first, then the others (3.x's currencies). */
 const useCurrencies = () => {
   const { organization } = useSession();
 

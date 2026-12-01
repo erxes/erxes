@@ -15,7 +15,7 @@ import { organizations } from './organizations';
 /**
  * Exchange rates an organisation keeps by hand (3.x's Settings › Exchange rates):
  * from `date` on, 1 `rateCurrency` is worth `rate` of `mainCurrency`, until a later
- * rate of the pair. Accounting reads the rate in force on a transaction's day.
+ * rate of the pair. A plugin reads the rate in force on a transaction's day.
  */
 export const exchangeRates = pgTable(
   'exchange_rates',

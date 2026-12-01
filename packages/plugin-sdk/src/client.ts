@@ -217,8 +217,8 @@ export const createCoreClient = (options: CoreClientOptions) => {
   return {
     forOrg,
     /**
-     * Another plugin's API, read for an organisation: `fetchPlugin(orgId, 'sales', '/v1/deals/x')`
-     * requests `<sales api.url>/v1/deals/x` with a 5-minute token core issued for the reads the
+     * Another plugin's API, read for an organisation: `fetchPlugin(orgId, 'acme', '/v1/items/x')`
+     * requests `<acme api.url>/v1/items/x` with a 5-minute token core issued for the reads the
      * manifest's `pluginReads` asks and the owner approved, and returns the Response. Throws
      * `PluginCallError` when core refuses the token (`READ_NOT_APPROVED`, `PLUGIN_NOT_INSTALLED`).
      */

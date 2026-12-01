@@ -42,7 +42,7 @@ describe('one integration’s page', () => {
       answers.push(resolve);
     });
 
-    const container = await renderSettings('/settings/integrations/chat.meta', 'Tms');
+    const container = await renderSettings('/settings/integrations/chat.meta', 'Wayne');
 
     expect(window.location.pathname).toBe('/settings/integrations/chat.meta');
 

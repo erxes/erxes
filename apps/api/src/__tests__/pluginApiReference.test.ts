@@ -28,11 +28,11 @@ const DOCS = [
 
 const document = (audience: PluginApiAudience) =>
   pluginOpenApi(contract, {
-    plugin: 'hr',
+    plugin: 'xy',
     audience,
-    title: 'HR',
+    title: 'XY',
     version: '2.0.0',
-    server: 'https://hr.example.com/api',
+    server: 'https://xy.example.com/api',
     prefix: '/v1',
   });
 
@@ -45,26 +45,26 @@ describe('plugin API reference', () => {
 
   const register = async (docs: { audience: PluginApiAudience; path: string }[]) =>
     (await service()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2.0.1',
-      api: { url: 'https://hr.example.com/api', docs },
+      api: { url: 'https://xy.example.com/api', docs },
     });
 
   beforeAll(async () => {
     await (
       await service()
     ).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2.0.0',
-      api: { url: 'https://hr.example.com/api', docs: [...DOCS] },
+      api: { url: 'https://xy.example.com/api', docs: [...DOCS] },
     });
-    await t.owner().plugins.install({ name: 'hr' });
+    await t.owner().plugins.install({ name: 'xy' });
   });
 
   it("lists an installed plugin's documents, one per audience", async () => {
-    const hr = (await t.member().plugins.list({})).data.find((plugin) => plugin.name === 'hr');
+    const xy = (await t.member().plugins.list({})).data.find((plugin) => plugin.name === 'xy');
 
-    expect(hr?.manifest?.api).toEqual({ url: 'https://hr.example.com/api', docs: DOCS });
+    expect(xy?.manifest?.api).toEqual({ url: 'https://xy.example.com/api', docs: DOCS });
 
     // A path elsewhere, or two documents for one audience.
     await expect(
@@ -87,11 +87,11 @@ describe('plugin API reference', () => {
   it('documents member routes with the session token a script gets from core', async () => {
     const doc = await document('member');
 
-    expect(doc.servers).toEqual([{ url: 'https://hr.example.com/api' }]);
+    expect(doc.servers).toEqual([{ url: 'https://xy.example.com/api' }]);
     expect(Object.keys(doc.paths ?? {})).toEqual(['/v1/greetings/create']);
     expect(doc.security).toEqual([{ [PLUGIN_SESSION_SCHEME]: [] }]);
     expect(JSON.stringify(doc.components?.securitySchemes)).toContain(
-      'POST /core/v1/plugins/hr/session',
+      'POST /core/v1/plugins/xy/session',
     );
   });
 
@@ -125,11 +125,11 @@ describe('plugin API reference', () => {
 
   it('gives a script with a key made before rules a session token the plugin accepts as that member', async () => {
     const { key } = await memberKey(t.ids.org, t.ids.owner);
-    const session = await t.client(key).plugins.session({ name: 'hr' });
+    const session = await t.client(key).plugins.session({ name: 'xy' });
 
-    expect(session.apiUrl).toBe('https://hr.example.com/api');
+    expect(session.apiUrl).toBe('https://xy.example.com/api');
     expect(
-      await verifyPluginSession(session.token, { coreUrl: t.url(''), plugin: 'hr' }),
+      await verifyPluginSession(session.token, { coreUrl: t.url(''), plugin: 'xy' }),
     ).toMatchObject({ userId: t.ids.owner, orgId: t.ids.org });
   });
 });
