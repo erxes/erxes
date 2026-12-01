@@ -238,6 +238,7 @@ export const processRow = async (
           ctx.isCompany ? 'company' : 'customer',
           recordId,
           read.refs.createdAt,
+          !existing,
         );
 
       if (read.refs.companies?.length && !ctx.isCompany) {
