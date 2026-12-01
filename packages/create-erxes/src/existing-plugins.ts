@@ -1,29 +1,30 @@
 import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { x } from 'tinyexec';
 
-/** The old erxes plugins a new-core plugin can be migrated from (`backend/plugins/<name>_api`). */
-export const OLD_PLUGINS = [
-  'accounting',
-  'content',
-  'frontline',
-  'insurance',
-  'loyalty',
-  'mastra',
-  'mongolian',
-  'operation',
-  'payment',
-  'posclient',
-  'sales',
-  'tourism',
-] as const;
+/**
+ * The old erxes plugins a new-core plugin can be migrated from, as the old checkout has them at
+ * `ref`: each `backend/plugins/<name>_api`, by name.
+ */
+export const oldPluginsIn = async (dir: string, ref: string) => {
+  const result = await x('git', ['ls-tree', '--name-only', ref, 'backend/plugins/'], {
+    nodeOptions: { cwd: dir },
+    throwOnError: false,
+  });
 
-export type OldPlugin = (typeof OLD_PLUGINS)[number];
+  if (result.exitCode !== 0) {
+    throw new Error(`git ls-tree ${ref} backend/plugins: ${result.stderr.trim()}`);
+  }
 
-export const isOldPlugin = (name: string): name is OldPlugin =>
-  OLD_PLUGINS.some((plugin) => plugin === name);
+  return result.stdout
+    .split('\n')
+    .map((path) => basename(path.trim()))
+    .filter((name) => name.endsWith('_api'))
+    .map((name) => name.slice(0, -'_api'.length))
+    .toSorted();
+};
 
 const ERXES_REPO = 'https://github.com/erxes/erxes.git';
 export const DEFAULT_REF = 'origin/main';

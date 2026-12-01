@@ -2,7 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import * as p from '@clack/prompts';
 import { z } from 'zod';
-import { erxesCacheDir, isOldPlugin, OLD_PLUGINS, type OldPlugin } from './existing-plugins';
+import { erxesCacheDir } from './existing-plugins';
 import { validatePluginName } from './naming';
 
 export const CliOptions = z.object({
@@ -57,11 +57,17 @@ export const askMigrate = async (cli: CliOptions) => {
   );
 };
 
-export const askOldPlugin = async (cli: CliOptions): Promise<OldPlugin> => {
+/** Which of the old checkout's plugins to migrate. */
+export const askOldPlugin = async (
+  cli: CliOptions,
+  plugins: readonly string[],
+): Promise<string> => {
+  if (!plugins.length) return fail('The old erxes checkout has no backend/plugins/<name>_api.');
+
   if (cli.plugin) {
-    return isOldPlugin(cli.plugin)
+    return plugins.includes(cli.plugin)
       ? cli.plugin
-      : fail(`No old plugin "${cli.plugin}". Old plugins: ${OLD_PLUGINS.join(', ')}`);
+      : fail(`No old plugin "${cli.plugin}". Old plugins: ${plugins.join(', ')}`);
   }
 
   if (cli.yes) return fail('Pass the old plugin to migrate with --plugin.');
@@ -69,7 +75,7 @@ export const askOldPlugin = async (cli: CliOptions): Promise<OldPlugin> => {
   return answer(
     await p.select({
       message: 'Old plugin to migrate',
-      options: OLD_PLUGINS.map((value) => ({ value, label: value })),
+      options: plugins.map((value) => ({ value, label: value })),
     }),
   );
 };
@@ -115,7 +121,7 @@ export const askCheckout = async (cli: CliOptions) => {
 };
 
 /** The plugin name: --name, else the directory's name, else asked (an old plugin's name first). */
-export const askName = async (cli: CliOptions, directory?: string, oldPlugin?: OldPlugin) => {
+export const askName = async (cli: CliOptions, directory?: string, oldPlugin?: string) => {
   const fromDirectory = directory ? basename(resolve(directory)) : undefined;
   const candidate = cli.name ?? fromDirectory ?? (cli.yes ? oldPlugin : undefined);
 

@@ -2,7 +2,6 @@ import { mkdir, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import type { OldPlugin } from './existing-plugins';
 import type { PluginNames } from './naming';
 
 /** scripts/templates.ts writes them at build time; this file and dist/index.js are both one level down. */
@@ -24,7 +23,7 @@ export type ScaffoldOptions = {
   uiPort: number;
   pnpmVersion: string;
   /** The old plugin this repo ports. Adds the migration kit. */
-  migrateFrom?: OldPlugin;
+  migrateFrom?: string;
 };
 
 /** A value goes into a single-quoted string in code and a string in JSON; Markdown takes it as is. */
@@ -106,7 +105,7 @@ const linkSkills = async (targetDir: string) => {
   }
 };
 
-const migrationSkill = (plugin: OldPlugin) => `
+const migrationSkill = (plugin: string) => `
 - This repo ports the old erxes \`${plugin}\` plugin. Work through
   the \`plugin-migrate\` skill. It starts with the inventory and checklist tasks.`;
 
