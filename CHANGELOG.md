@@ -1,4 +1,36 @@
+# Changelog
 
+## [3.4.34](https://github.com/erxes/erxes/compare/3.4.33...3.4.34) (2026-11-28)
+
+## [3.4.33](https://github.com/erxes/erxes/compare/3.4.32...3.4.33) (2026-11-27)
+
+
+### Bug Fixes
+
+* pos order to accounting transaction when createdBy missed ([ceacb63](https://github.com/erxes/erxes/commit/ceacb63ac3eda1a33a5edd059f9b685d3e41a0de))
+* posclient show products remainder with allowedBranches ([e317ad3](https://github.com/erxes/erxes/commit/e317ad3ec383cb4ff0e2c623b9886ecefd5bdc89))
+
+## [3.4.32](https://github.com/erxes/erxes/compare/3.4.31...3.4.32) (2026-11-26)
+
+
+### Bug Fixes
+
+* **accounting:** get company ([607138e](https://github.com/erxes/erxes/commit/607138e37151c1cc473741874e853cce3fdceca7))
+* **payment:** check golomt errorCode when verifying payment ([#11071](https://github.com/erxes/erxes/issues/11071)) ([96a8add](https://github.com/erxes/erxes/commit/96a8adda5681044f26bedbedb2dee71706dc8d77))
+
+## [3.4.31](https://github.com/erxes/erxes/compare/3.4.30...3.4.31) (2026-11-25)
+
+
+### Bug Fixes
+
+* **accounting:** add filter on tunable report ([bd8ef4d](https://github.com/erxes/erxes/commit/bd8ef4d74f8c9b2c735875e96ca64b2d50f50490))
+* **accounting:** relaccounts to panel ([27fecdf](https://github.com/erxes/erxes/commit/27fecdf6e0b2f24cb5aeef39b29b0f3a30b946be))
+* **accounting:** transaction and account journal mapped validation ([4dd2aaa](https://github.com/erxes/erxes/commit/4dd2aaa92220350c125c7623fd92f95ba3d97a56))
+
+
+### Features
+
+* **accounting:** tax customer on config, some report filter, some list with customer ([c9aa0f5](https://github.com/erxes/erxes/commit/c9aa0f5f0d15b5941150fba74d4c5c63bf54300b))
 
 ## [3.4.30](https://github.com/erxes/erxes/compare/3.4.29...3.4.30) (2026-11-25)
 
@@ -68,7 +100,7 @@
 
 * **frontline:** print form submissions from the inbox message menu ([d774380](https://github.com/erxes/erxes/commit/d77438049e06d0ddfb89d34e63c09d471f84fc4a))
 
-# Changelog
+
 
 ## [3.4.24](https://github.com/erxes/erxes/compare/3.4.23...3.4.24) (2026-11-19)
 
