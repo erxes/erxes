@@ -127,6 +127,8 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
       return `downloaded ${label}`;
     case 'file.deleted':
       return `deleted the file ${label}`;
+    case 'file.published':
+      return `made ${label} public`;
   }
 
   if (

@@ -168,7 +168,7 @@ export const filesContract = {
         size: z.int().min(0),
         /**
          * A picture for emails (PNG, JPEG, GIF or WebP): once ready, anyone with its
-         * `publicUrl` can open it, as mail clients do. Set only here, never after.
+         * `publicUrl` can open it, as mail clients do. `publish` makes one public later.
          */
         public: z.boolean().optional(),
       }),
@@ -211,6 +211,16 @@ export const filesContract = {
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),
+  publish: base
+    .route({
+      method: 'POST',
+      path: '/files/{id}/publish',
+      summary: 'Make a picture public',
+      description:
+        'Open a ready PNG, JPEG, GIF or WebP to anyone at its `publicUrl`, as a site or an email shows it; it stays public (the uploader, members who moderate files, or a plugin, which gets the address under APP_URL). 400 FILE_TYPE_NOT_ALLOWED',
+    })
+    .input(z.object({ id: Id }))
+    .output(FileInfo),
   settings: base
     .route({
       method: 'GET',

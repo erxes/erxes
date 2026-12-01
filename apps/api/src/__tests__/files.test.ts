@@ -255,4 +255,47 @@ describe('files', () => {
     expect(link).toMatch(/^https?:\/\/[^/]+\/core\/v1\/files\/signed\//);
     expect(await (await fetch(t.url(new URL(link).pathname))).text()).toBe('pixels');
   });
+
+  it('makes an uploaded picture public later: the uploader, a moderator or a plugin', async () => {
+    const photo = await uploaded(t.member(), 'teacher.png', 'image/png', 'pixels');
+    const publicPath = `/core/v1/files/public/${photo.id}`;
+
+    expect(photo.publicUrl).toBeNull();
+    expect((await fetch(t.url(publicPath), { redirect: 'manual' })).status).toBe(404);
+
+    await expect(t.member().files.publish({ id: photo.id })).resolves.toMatchObject({
+      public: true,
+      publicUrl: publicPath,
+    });
+    expect(await (await fetch(t.url(publicPath))).text()).toBe('pixels');
+    await expect(t.member().files.publish({ id: photo.id })).resolves.toMatchObject({
+      public: true,
+    });
+
+    const notes = await uploaded(t.member(), 'notes.txt', 'text/plain', 'private');
+
+    await expect(t.member().files.publish({ id: notes.id })).rejects.toMatchObject({
+      status: 400,
+      code: 'FILE_TYPE_NOT_ALLOWED',
+    });
+
+    const logo = await uploaded(t.owner(), 'logo.png', 'image/png', 'logo');
+
+    await expect(t.member().files.publish({ id: logo.id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+    await expect(t.other().files.publish({ id: logo.id })).rejects.toMatchObject({ status: 404 });
+
+    const viaPlugin = await t.hr().files.publish({ id: logo.id });
+
+    expect(viaPlugin.publicUrl).toMatch(/^https?:\/\/[^/]+\/core\/v1\/files\/public\//);
+    expect((await t.hr().files.list({ ids: logo.id })).data[0]?.publicUrl).toBe(
+      viaPlugin.publicUrl,
+    );
+    expect((await t.owner().files.get({ id: logo.id })).publicUrl).toBe(
+      `/core/v1/files/public/${logo.id}`,
+    );
+    expect(await (await fetch(t.url(`/core/v1/files/public/${logo.id}`))).text()).toBe('logo');
+  });
 });

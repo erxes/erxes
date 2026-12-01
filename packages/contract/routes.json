@@ -2586,6 +2586,16 @@
         }
       }
     },
+    "publish": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/files/{id}/publish"
+        }
+      }
+    },
     "settings": {
       "~orpc": {
         "errorMap": {},
