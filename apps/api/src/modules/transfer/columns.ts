@@ -182,45 +182,65 @@ export const splitList = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-/** YYYY-MM-DD from `2024-03-05`, `2024/3/5`, `2024.03.05`, `05.03.2024`, `05/03/2024` (day first) or an ISO time. */
-export const parseDate = (value: string): string => {
-  const text = value.trim();
-  let match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
-  let [year, month, day] = match ? [match[1], match[2], match[3]] : [];
+const YEAR_FIRST = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/;
+const DAY_FIRST = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/;
 
-  if (!match) {
-    match = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text);
+/**
+ * Midnight UTC of the day the whole text names (`2024-03-05`, `2024/3/5`, `2024.03.05`,
+ * `05.03.2024`, `05/03/2024`, day first); null for any other text, a day the calendar
+ * lacks (`2024-02-30`) or a year before 1000.
+ */
+const dayOf = (text: string): Date | null => {
+  const ymd = YEAR_FIRST.exec(text);
+  const dmy = ymd ? null : DAY_FIRST.exec(text);
+  const parts = ymd ? [ymd[1], ymd[2], ymd[3]] : dmy ? [dmy[3], dmy[2], dmy[1]] : null;
 
-    if (match) [day, month, year] = [match[1], match[2], match[3]];
-  }
+  if (!parts) return null;
 
-  const date = match ? new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))) : null;
+  const [year, month, day] = parts.map(Number);
 
-  if (!date || Number.isNaN(date.getTime()) || date.getUTCMonth() !== Number(month) - 1)
-    throw new CellError(`“${text}” is not a date (use YYYY-MM-DD)`);
+  if (year === undefined || month === undefined || day === undefined || year < 1000) return null;
 
-  return date.toISOString().slice(0, 10);
+  // setUTCFullYear, unlike Date.UTC, keeps a year as written.
+  const date = new Date(0);
+
+  date.setUTCFullYear(year, month - 1, day);
+
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 };
 
 const DateTime = z.iso.datetime({ local: true, offset: true });
 
+/** The moment an ISO time names (`2024-03-05T10:00:00Z`; UTC without an offset), else null. */
+const instantOf = (text: string): Date | null => {
+  if (!DateTime.safeParse(text).success || !dayOf(text.slice(0, 10))) return null;
+
+  const time = new Date(/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text) ? text : `${text}Z`);
+
+  return Number.isNaN(time.getTime()) ? null : time;
+};
+
+/** YYYY-MM-DD from a date `dayOf` reads, or the date of an ISO time. */
+export const parseDate = (value: string): string => {
+  const text = value.trim();
+  const day = dayOf(text) ?? (instantOf(text) ? dayOf(text.slice(0, 10)) : null);
+
+  if (!day) throw new CellError(`“${text}” is not a date (use YYYY-MM-DD)`);
+
+  return day.toISOString().slice(0, 10);
+};
+
 /**
  * A moment in the past: an ISO time (`2024-03-05T10:00:00Z`, `2024-03-05 10:00`; UTC
- * without an offset) or a date `parseDate` reads (midnight UTC).
+ * without an offset) or a date `dayOf` reads (midnight UTC).
  */
 export const parseTime = (value: string): Date => {
-  const text = value.trim().replace(' ', 'T');
-  let time: Date;
+  const text = value.trim();
+  const time = dayOf(text) ?? instantOf(text.replace(' ', 'T'));
 
-  if (DateTime.safeParse(text).success)
-    time = new Date(/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text) ? text : `${text}Z`);
-  else if (text.length <= 10) time = new Date(`${parseDate(text)}T00:00:00Z`);
-  else time = new Date(Number.NaN);
+  if (!time) throw new CellError(`“${text}” is not a date (use YYYY-MM-DD or an ISO time)`);
 
-  if (Number.isNaN(time.getTime()))
-    throw new CellError(`“${value.trim()}” is not a date (use YYYY-MM-DD or an ISO time)`);
-
-  if (time.getTime() > Date.now()) throw new CellError(`“${value.trim()}” is in the future`);
+  if (time.getTime() > Date.now()) throw new CellError(`“${text}” is in the future`);
 
   return time;
 };
