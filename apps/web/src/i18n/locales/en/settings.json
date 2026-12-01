@@ -988,6 +988,7 @@
     "all": "All",
     "category": {
       "payments": "Payment gateways",
+      "card_terminals": "Card terminals",
       "banks": "Banks",
       "sign_in": "Customer sign-in",
       "social": "Social media",

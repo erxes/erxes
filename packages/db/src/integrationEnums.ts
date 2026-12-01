@@ -3,6 +3,7 @@
 /** In the order Settings › Integrations lists them. */
 export const INTEGRATION_CATEGORIES = [
   'payments',
+  'card_terminals',
   'banks',
   'sign_in',
   'social',

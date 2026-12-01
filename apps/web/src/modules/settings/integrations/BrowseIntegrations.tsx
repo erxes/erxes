@@ -5,6 +5,7 @@ import {
   IconBuildingCommunity,
   IconChecklist,
   IconCode,
+  IconCashRegister,
   IconCreditCard,
   IconLayoutGrid,
   IconLogin2,
@@ -41,6 +42,7 @@ const useCategoryLabel = () => {
   return (category: Category) =>
     ({
       payments: t('payments', 'Payment gateways'),
+      card_terminals: t('card_terminals', 'Card terminals'),
       banks: t('banks', 'Banks'),
       sign_in: t('sign_in', 'Customer sign-in'),
       social: t('social', 'Social media'),
@@ -114,6 +116,7 @@ const Section = ({ title, items }: { title: string; items: Placed[] }) => {
 
 const CATEGORY_ICONS: Record<Category, Icon> = {
   payments: IconCreditCard,
+  card_terminals: IconCashRegister,
   banks: IconBuildingBank,
   sign_in: IconLogin2,
   social: IconShare3,

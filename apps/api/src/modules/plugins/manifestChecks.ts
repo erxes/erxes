@@ -138,18 +138,26 @@ const othersReads = (plugin: string, manifest: PluginManifest) => {
   }
 };
 
-/** A plugin uses the connections of core's integrations that sign in with OAuth, each once. */
+/**
+ * What a plugin may use: an integration that signs in with OAuth (its token), or a card
+ * terminal (its settings, which the plugin's till reads to reach the terminal).
+ */
+const usableByPlugins = (item: (typeof INTEGRATIONS)[number]) =>
+  Boolean(item.oauth) || item.category === 'card_terminals';
+
+/** A plugin uses the connections of core's integrations it may use, each once. */
 const usableConnections = (manifest: PluginManifest) => {
   const uses = manifest.connections ?? [];
 
   const wrong = uses.find(
-    ({ integration }) => !INTEGRATIONS.some((item) => item.key === integration && item.oauth),
+    ({ integration }) =>
+      !INTEGRATIONS.some((item) => item.key === integration && usableByPlugins(item)),
   );
 
   if (wrong) {
     throw fail(
       'UNKNOWN_INTEGRATION',
-      `connections names "${wrong.integration}", which isn't one of core's integrations that sign in with OAuth`,
+      `connections names "${wrong.integration}", which isn't one of core's integrations that sign in with OAuth or a card terminal`,
     );
   }
 
