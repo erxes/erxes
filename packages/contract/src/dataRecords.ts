@@ -168,7 +168,7 @@ export const DataExtensionValuesCheck = z.object({
 
 /**
  * Values on core's and plugins' records. They follow the record's own rights: reading needs
- * what reads the record (`contacts.view`, `hr.employee.view`), changing what changes it. Core
+ * what reads the record (`contacts.view`, `acme.item.view`), changing what changes it. Core
  * keeps its own records' values; a plugin keeps its records' in its `custom_fields` (by field
  * id), checks them with `check` before it saves them, and core reads them from its view.
  */

@@ -52,7 +52,7 @@ const listDisplayFamily = storedFamily<string | null>({
 
 /**
  * The display a list shows, as picked in its Display menu.
- * `const [display] = useListDisplay('sales-deals')`. The choice is remembered in this browser,
+ * `const [display] = useListDisplay('acme-items')`. The choice is remembered in this browser,
  * one per list. Give it the same `displays` as the list's `DisplayMenu`; a list's own display
  * comes back as its `key`.
  */

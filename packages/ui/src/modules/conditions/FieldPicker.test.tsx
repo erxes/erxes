@@ -8,41 +8,41 @@ import { FieldPicker } from './FieldPicker';
 const render = setupDomRender();
 
 const orders = { label: 'Orders', fields: [] };
-const deals = { label: 'Deals', fields: [] };
+const itemRelation = { label: 'Items', fields: [] };
 
 const FIELDS: TConditionField[] = [
   { path: 'firstName', label: 'First name', type: 'text' },
   { path: 'custom.vip', label: 'VIP', type: 'boolean', group: 'custom' },
   {
-    path: 'subject.related.ecommerce.orders.count',
+    path: 'subject.related.cyberdyne.orders.count',
     label: 'Orders: count',
     type: 'number',
     group: 'plugin',
-    groupLabel: 'Ecommerce',
+    groupLabel: 'Cyberdyne',
     relation: orders,
   },
   {
-    path: 'subject.related.ecommerce.orders.sum.total',
+    path: 'subject.related.cyberdyne.orders.sum.total',
     label: 'Orders: Total (total)',
     type: 'number',
     group: 'plugin',
-    groupLabel: 'Ecommerce',
+    groupLabel: 'Cyberdyne',
     relation: orders,
   },
   {
-    path: 'custom.loyalty',
-    label: 'Loyalty points',
+    path: 'custom.oscorp',
+    label: 'Oscorp points',
     type: 'number',
     group: 'plugin',
-    groupLabel: 'Ecommerce',
+    groupLabel: 'Cyberdyne',
   },
   {
-    path: 'subject.related.sales.deals.count',
-    label: 'Deals: count',
+    path: 'subject.related.stark.items.count',
+    label: 'Items: count',
     type: 'number',
     group: 'plugin',
-    groupLabel: 'Sales',
-    relation: deals,
+    groupLabel: 'Stark',
+    relation: itemRelation,
   },
 ];
 
@@ -84,17 +84,17 @@ describe('FieldPicker', () => {
     const container = render(<FieldPicker fields={FIELDS} onSelect={pick()} />);
 
     expect(headings(container)).toEqual(['Apps', 'Fields', 'Properties']);
-    expect(items(container)).toEqual(['Ecommerce3', 'Sales1', 'First name', 'VIP']);
+    expect(items(container)).toEqual(['Cyberdyne3', 'Stark1', 'First name', 'VIP']);
   });
 
   it('opens a plugin on its own page, its fields first, then a section per relation', () => {
     const onSelect = pick();
     const container = render(<FieldPicker fields={FIELDS} onSelect={onSelect} />);
 
-    click(container, 'Ecommerce');
+    click(container, 'Cyberdyne');
 
-    expect(headings(container)).toEqual(['Ecommerce', 'Orders']);
-    expect(items(container)).toEqual(['All fields', 'Loyalty points', 'Count', 'Total (total)']);
+    expect(headings(container)).toEqual(['Cyberdyne', 'Orders']);
+    expect(items(container)).toEqual(['All fields', 'Oscorp points', 'Count', 'Total (total)']);
 
     click(container, 'Total');
 
@@ -102,15 +102,15 @@ describe('FieldPicker', () => {
 
     click(container, 'All fields');
 
-    expect(items(container)).toEqual(['Ecommerce3', 'Sales1', 'First name', 'VIP']);
+    expect(items(container)).toEqual(['Cyberdyne3', 'Stark1', 'First name', 'VIP']);
   });
 
   it('opens on the plugin of the field picked now', () => {
     const container = render(
-      <FieldPicker fields={FIELDS} value="subject.related.sales.deals.count" onSelect={pick()} />,
+      <FieldPicker fields={FIELDS} value="subject.related.stark.items.count" onSelect={pick()} />,
     );
 
-    expect(headings(container)).toEqual(['Deals']);
+    expect(headings(container)).toEqual(['Items']);
   });
 
   it('searches every plugin’s fields from the first page, with whole labels', () => {
@@ -118,7 +118,7 @@ describe('FieldPicker', () => {
 
     type(container, 'count');
 
-    expect(shown(container)).toEqual(['Orders: count', 'Deals: count']);
+    expect(shown(container)).toEqual(['Orders: count', 'Items: count']);
   });
 
   it('lists Data Extensions fields as custom fields: members’ under Properties, a plugin’s on its page', () => {
@@ -130,19 +130,19 @@ describe('FieldPicker', () => {
         label: 'Total spent',
         type: 'number',
         group: 'plugin',
-        groupLabel: 'Ecommerce',
+        groupLabel: 'Cyberdyne',
       },
     ];
 
     const container = render(<FieldPicker fields={data} onSelect={pick()} />);
 
-    expect(items(container)).toEqual(['Ecommerce4', 'Sales1', 'First name', 'VIP', 'Tier']);
+    expect(items(container)).toEqual(['Cyberdyne4', 'Stark1', 'First name', 'VIP', 'Tier']);
 
-    click(container, 'Ecommerce');
+    click(container, 'Cyberdyne');
 
     expect(items(container)).toEqual([
       'All fields',
-      'Loyalty points',
+      'Oscorp points',
       'Total spent',
       'Count',
       'Total (total)',
@@ -156,8 +156,8 @@ describe('FieldPicker', () => {
 
     expect(shown(container)).toEqual(['Orders: Total (total)']);
 
-    type(container, 'sales count');
+    type(container, 'stark count');
 
-    expect(shown(container)).toEqual(['Deals: count']);
+    expect(shown(container)).toEqual(['Items: count']);
   });
 });

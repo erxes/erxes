@@ -10,16 +10,16 @@ import { PluginExport, PluginImport } from '../PluginTransfer';
 
 const TYPES = [
   {
-    recordType: 'accounting:transaction',
+    recordType: 'soylent:transaction',
     label: 'Transactions',
-    plugin: 'accounting',
+    plugin: 'soylent',
     canImport: true,
     canExport: true,
   },
   {
-    recordType: 'accounting:account',
+    recordType: 'soylent:account',
     label: 'Accounts',
-    plugin: 'accounting',
+    plugin: 'soylent',
     canImport: false,
     canExport: false,
   },
@@ -60,7 +60,7 @@ const answer = async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json(
       {
         id: 'x1',
-        recordType: 'accounting:transaction',
+        recordType: 'soylent:transaction',
         format: 'xlsx',
         columns: ['number', 'date'],
         status: 'running',
@@ -138,9 +138,9 @@ const exportAll = async () => {
 describe('plugin Import and Export', () => {
   it('show only for record types the member may import or export', async () => {
     const shown = await render([
-      createElement(PluginImport, { key: 'i', recordType: 'accounting:transaction' }),
-      createElement(PluginExport, { key: 'e', recordType: 'accounting:transaction' }),
-      createElement(PluginImport, { key: 'a', recordType: 'accounting:account' }),
+      createElement(PluginImport, { key: 'i', recordType: 'soylent:transaction' }),
+      createElement(PluginExport, { key: 'e', recordType: 'soylent:transaction' }),
+      createElement(PluginImport, { key: 'a', recordType: 'soylent:account' }),
     ]);
 
     // Import, then Export and its recent-exports chevron; nothing for accounts.
@@ -154,7 +154,7 @@ describe('plugin Import and Export', () => {
   it('opens 3.x’s import popover, with Import now and the history', async () => {
     await render(
       createElement(PluginImport, {
-        recordType: 'accounting:transaction',
+        recordType: 'soylent:transaction',
         title: 'Import transactions',
       }),
     );
@@ -170,7 +170,7 @@ describe('plugin Import and Export', () => {
   it('exports the selected rows, else the list’s own filter', async () => {
     await render(
       createElement(PluginExport, {
-        recordType: 'accounting:transaction',
+        recordType: 'soylent:transaction',
         getFilters: () => ({ journal: 'main', status: ['draft'] }),
       }),
     );
@@ -178,7 +178,7 @@ describe('plugin Import and Export', () => {
     await exportAll();
 
     expect(exportsAsked.at(-1)).toMatchObject({
-      recordType: 'accounting:transaction',
+      recordType: 'soylent:transaction',
       columns: ['number', 'date'],
       query: { params: { journal: 'main', status: ['draft'] } },
     });
@@ -187,7 +187,7 @@ describe('plugin Import and Export', () => {
     document.body.innerHTML = '';
 
     await render(
-      createElement(PluginExport, { recordType: 'accounting:transaction', ids: ['t1', 't2'] }),
+      createElement(PluginExport, { recordType: 'soylent:transaction', ids: ['t1', 't2'] }),
     );
 
     await exportAll();

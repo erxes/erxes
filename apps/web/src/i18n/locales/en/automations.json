@@ -342,7 +342,7 @@
   "describe": "Describe it",
   "describe-title": "Tell the assistant what should happen",
   "describe-description": "It builds a draft for you to check. Nothing runs until you turn it on.",
-  "describe-placeholder": "When a new customer is added, create a task for sales and send a welcome email two days later.",
+  "describe-placeholder": "When a new customer is added, create a task for the team and send a welcome email two days later.",
   "describe-submit": "Build the draft",
   "event-data": "What steps can use from it",
   "event-data-none": "“{{event}}” carries no data of its own.",

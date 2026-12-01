@@ -19,13 +19,13 @@ const PluginTransferColumn = z.object({
 
 const PluginTransfer = z
   .object({
-    /** `<plugin>:<record>` (`frontline:ticket`), the record type imports and exports carry. */
+    /** `<plugin>:<record>` (`acme:ticket`), the record type imports and exports carry. */
     type: PluginListType,
     /** What the records are called in a list (`Tickets`). */
     label: z.string().trim().min(1).max(100),
-    /** The plugin's permission that lets a member export them (`frontline.ticket.export`). */
+    /** The plugin's permission that lets a member export them (`acme.ticket.export`). */
     exportPermission: z.string().trim().min(1).max(100),
-    /** The plugin's permission that lets a member import them (`frontline.ticket.import`). */
+    /** The plugin's permission that lets a member import them (`acme.ticket.import`). */
     importPermission: z.string().trim().min(1).max(100),
     columns: z
       .array(PluginTransferColumn)
@@ -64,7 +64,7 @@ const Request = z.object({
   orgId: z.string(),
   /** The member who asked: answer with what they may see and change. */
   userId: z.string(),
-  /** A type the manifest's `transfer` declares (`frontline:ticket`). */
+  /** A type the manifest's `transfer` declares (`acme:ticket`). */
   type: PluginListType,
 });
 

@@ -49,11 +49,11 @@ describe('erxes license for plugins that need one (self-hosted)', () => {
   const register = async (requiresLicense?: boolean) =>
     t
       .client(await t.pluginToken())
-      .plugins.registerManifest({ title: 'HR', version: '9', requiresLicense });
+      .plugins.registerManifest({ title: 'XY', version: '9', requiresLicense });
 
   /** What the member's token for the plugin says it may do. */
   const accessNow = async () =>
-    decodeJwt((await t.member().plugins.session({ name: 'hr' })).token).access;
+    decodeJwt((await t.member().plugins.session({ name: 'xy' })).token).access;
 
   it('keeps it off until the license names it, and says so when it registers', async () => {
     config.license.token = undefined;
@@ -61,50 +61,50 @@ describe('erxes license for plugins that need one (self-hosted)', () => {
     await expect(register(true)).resolves.toMatchObject({
       warnings: [expect.stringContaining('needs an erxes license')],
     });
-    const refused = t.member().plugins.session({ name: 'hr' });
+    const refused = t.member().plugins.session({ name: 'xy' });
 
     await expect(refused).rejects.toMatchObject({ code: 'NOT_IN_PLAN' });
     await expect(refused).rejects.toThrow('needs an erxes license for this server');
 
-    await useLicense(['hr'], new Date(Date.now() + 365 * DAY));
+    await useLicense(['xy'], new Date(Date.now() + 365 * DAY));
 
     await expect(register(true)).resolves.toMatchObject({ warnings: [] });
     await expect(accessNow()).resolves.toBe('full');
 
-    await useLicense(['ecom'], new Date(Date.now() + 365 * DAY));
+    await useLicense(['cyberdyne'], new Date(Date.now() + 365 * DAY));
     await expect(accessNow()).rejects.toMatchObject({ code: 'NOT_IN_PLAN' });
 
     // A license erxes.io didn't sign counts as none.
-    await useLicense(['hr'], new Date(Date.now() + 365 * DAY), strangerKey);
+    await useLicense(['xy'], new Date(Date.now() + 365 * DAY), strangerKey);
     await expect(accessNow()).rejects.toMatchObject({ code: 'NOT_IN_PLAN' });
   });
 
   it('lets it read for the grace days after the license ends, then stops it', async () => {
     await register(true);
 
-    await useLicense(['hr'], new Date(Date.now() - DAY));
+    await useLicense(['xy'], new Date(Date.now() - DAY));
     await expect(accessNow()).resolves.toBe('read_only');
     await expect(register(true)).resolves.toMatchObject({
       warnings: [expect.stringContaining('has ended')],
     });
 
-    await useLicense(['hr'], new Date(Date.now() - 30 * DAY));
+    await useLicense(['xy'], new Date(Date.now() - 30 * DAY));
     await expect(accessNow()).rejects.toMatchObject({ code: 'NOT_IN_PLAN' });
   });
 
-  it.each(['core', 'sales'])(
+  it.each(['core', 'stark'])(
     'tells members a licensed plugin is %s’s edition, so web lists its apps with that one’s',
     async (extended) => {
       await t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '9',
         requiresLicense: true,
         extends: extended,
       });
 
-      const hr = (await t.member().plugins.list({})).data.find((plugin) => plugin.name === 'hr');
+      const xy = (await t.member().plugins.list({})).data.find((plugin) => plugin.name === 'xy');
 
-      expect(hr?.manifest?.extends).toBe(extended);
+      expect(xy?.manifest?.extends).toBe(extended);
     },
   );
 
@@ -113,7 +113,7 @@ describe('erxes license for plugins that need one (self-hosted)', () => {
 
     try {
       // Signed with a key of the server's own, under the id of erxes' key.
-      await useLicense(['hr'], new Date(Date.now() + 365 * DAY));
+      await useLicense(['xy'], new Date(Date.now() + 365 * DAY));
 
       await expect(register(true)).resolves.toMatchObject({
         warnings: [expect.stringContaining('needs an erxes license')],

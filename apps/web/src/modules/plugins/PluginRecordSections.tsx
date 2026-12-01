@@ -94,7 +94,7 @@ const PluginRecordSection = ({
 
 /**
  * What the plugins the member may use add to a customer or company (`recordSections` in their
- * `CONFIG`): the customer's deals, its orders, …, under core's own sections.
+ * `CONFIG`): the customer's items, its orders, …, under core's own sections.
  */
 export const PluginRecordSections = ({
   contentType,

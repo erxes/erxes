@@ -229,7 +229,7 @@ const collectOutputsBefore = (
 
 /**
  * What the steps before `id` can use besides the record: the trigger event's values
- * ("Deal" of "Deal created") and earlier steps' outputs ("Create a deal: Deal",
+ * ("Item" of "Item created") and earlier steps' outputs ("Create an item: Item",
  * "Customer updated within the wait").
  */
 export const stepOutputFields = (

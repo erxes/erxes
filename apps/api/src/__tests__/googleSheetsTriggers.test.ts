@@ -62,7 +62,7 @@ describe('Google Sheets triggers', { timeout: 300_000 }, () => {
 
   const google = fakeGateway([
     ['POST https://oauth2.googleapis.com/token', tokens],
-    ['GET https://www.googleapis.com/oauth2/v3/userinfo', { sub: '1170', email: 'sales@acme.mn' }],
+    ['GET https://www.googleapis.com/oauth2/v3/userinfo', { sub: '1170', email: 'team@acme.mn' }],
     [
       'GET https://www.googleapis.com/drive/v3/files',
       { files: [{ id: SPREADSHEET, name: 'Leads' }] },
@@ -123,7 +123,7 @@ describe('Google Sheets triggers', { timeout: 300_000 }, () => {
   let opsAutomation = '';
 
   it('signs in with the organisation’s own Google app and keeps the tokens out of the connection list', async () => {
-    const { url, back } = await signIn('Sales');
+    const { url, back } = await signIn('Stark');
 
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
     expect(url.searchParams.get('client_id')).toBe('acme-client.apps.googleusercontent.com');
@@ -140,7 +140,7 @@ describe('Google Sheets triggers', { timeout: 300_000 }, () => {
     const [exchange] = tokenRequests();
 
     expect(exchange?.get('grant_type')).toBe('authorization_code');
-    expect(exchange?.get('code')).toBe('code-Sales');
+    expect(exchange?.get('code')).toBe('code-Stark');
     expect(exchange?.get('code_verifier')).toBeTruthy();
     expect(exchange?.get('client_secret')).toBe('acme-client-secret');
 
@@ -154,7 +154,7 @@ describe('Google Sheets triggers', { timeout: 300_000 }, () => {
     const { data } = await t.owner().integrations.connections({ key: 'googlesheets' });
 
     expect(data.map((row) => [row.id, row.settings.account])).toEqual([
-      [connectionId, 'sales@acme.mn'],
+      [connectionId, 'team@acme.mn'],
     ]);
     expect(JSON.stringify(data)).not.toMatch(/ya29|refresh-first/);
 

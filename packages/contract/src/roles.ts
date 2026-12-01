@@ -9,7 +9,7 @@ import { RoleKey } from './values';
 
 /**
  * What a member may do, as actions (`contacts.delete`). Roles are named sets
- * of them. Plugins add theirs through their manifest (`hr.leave.approve`).
+ * of them. Plugins add theirs through their manifest (`acme.request.approve`).
  * `ownerOnly` actions belong to owners and can't be given to another role.
  */
 export const CORE_PERMISSIONS = [
@@ -198,7 +198,7 @@ export const OWNER_ONLY_PERMISSIONS: readonly string[] = CORE_PERMISSIONS.filter
   (permission) => 'ownerOnly' in permission && permission.ownerOnly,
 ).map((permission) => permission.action);
 
-/** `contacts.delete`, `hr.leave.approve`, or `*` (everything grantable). */
+/** `contacts.delete`, `acme.request.approve`, or `*` (everything grantable). */
 export const PermissionAction = z
   .string()
   .trim()
@@ -226,7 +226,7 @@ export const PermissionInfo = z.object({
 
 export type PermissionInfo = z.infer<typeof PermissionInfo>;
 
-/** A plugin's ready-made bundle of its permissions (`frontline` `agent`), added to a role at once. */
+/** A plugin's ready-made bundle of its permissions (`acme` `agent`), added to a role at once. */
 /** A bundle of a plugin's own permissions, as its manifest declares it. */
 export const ManifestPermissionSet = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),

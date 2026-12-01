@@ -109,7 +109,7 @@ gives it its fields, and `FILTER_FIELDS` in `api/src/modules/items/items.ts` app
 - Open a record with `useOpenRecord().open({ contentType, contentId })` and a
   draft with `openNew(contentType, defaults)`. `tab` opens the record on one of
   its tabs, a `tabs` entry's `value`, `detail` or `activity`:
-  `open({ contentType: 'hr:employee', contentId, tab: 'leave' })` from a leave
+  `open({ contentType: 'acme:item', contentId, tab: 'history' })` from a history
   list or a dashboard tile. A tab the record lacks opens its default, and
   expanding the panel keeps the tab. `detailPath(id)` is a route of
   the plugin's that renders `<RecordPage contentType contentId />`
@@ -165,7 +165,7 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
   sticky bar at the bottom: `sticky bottom-0 flex justify-end gap-2 border-t
   bg-background/95 py-3 backdrop-blur` with Discard (ghost, off until
   something changed) and Save. Not a Save per card, and not Save in the header.
-- A settings list (stores, pipelines, payment methods) is still a list:
+- A settings list (stores, groups, payment methods) is still a list:
   `RecordTable`, and each entry opens in core's side panel like a record.
 - Several settings pages are separate routes in the plugin's settings
   sidebar, not tabs.
@@ -184,7 +184,7 @@ page looks like core's Settings › Profile (`apps/web/src/modules/settings/prof
 
 ## Related records
 
-- A customer or company on a record (a deal's customer, an order's buyer) is
+- A customer or company on a record (an item's customer, an order's buyer) is
   always erxes-ui's `ContactLink`, given `contacts={contactQueries}` from
   `@erxes/core-contract/client`: its name, and a click opens it in core's side
   panel beside the page. Never its id, a name copied into the plugin's table,

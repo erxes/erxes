@@ -213,7 +213,7 @@ describe('QPay QuickQR through core', { timeout: 120_000 }, () => {
       data: [{ code: '11010', name: 'Баянзүрх' }],
     });
 
-    const created = await t.hr().payments.createInvoice({
+    const created = await t.xy().payments.createInvoice({
       gatewayId: added.id,
       amount: 150_000,
       currency: 'MNT',
@@ -223,6 +223,6 @@ describe('QPay QuickQR through core', { timeout: 120_000 }, () => {
     });
 
     expect(created.payment.qrText).toBe('000201QR');
-    expect((await t.hr().payments.getInvoice({ id: created.id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id: created.id })).status).toBe('paid');
   });
 });

@@ -77,17 +77,17 @@ describe('useSortList', () => {
     const page = render(
       <>
         <CoreTabs items={['Contacts', 'Inbox']} pointer />
-        <PluginList items={['Deal 1', 'Deal 2']} />
+        <PluginList items={['Item 1', 'Item 2']} />
       </>,
     );
 
     const tab = described(button(page, 'Contacts'));
-    const card = described(button(page, 'Deal 1'));
+    const card = described(button(page, 'Item 1'));
 
     expect(card.id).not.toBe(tab.id);
     expect(tab.text).toBe(POINTER);
     expect(card.text).toContain(KEYS);
-    expect(described(button(page, 'Deal 2'))).toEqual(card);
+    expect(described(button(page, 'Item 2'))).toEqual(card);
   });
 
   it("gives a plugin's list instructions of its own beside erxes-ui's board", () => {

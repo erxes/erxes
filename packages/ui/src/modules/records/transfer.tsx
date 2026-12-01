@@ -4,7 +4,7 @@ import { hostComponent } from '../../utils/host-component';
 
 /** What `Import` takes: the plugin record type its manifest's `transfer` declares. */
 interface ImportProps {
-  /** `<plugin>:<record>` (`accounting:account`). */
+  /** `<plugin>:<record>` (`acme:account`). */
   recordType: TPluginListType;
   /** The popover's heading; "Upload CSV" by default. */
   title?: string;
@@ -17,7 +17,7 @@ type FilterValue = string | number | boolean | null | string[];
 
 /** What `Export` takes: the record type, and which of its records. */
 interface ExportProps {
-  /** `<plugin>:<record>` (`accounting:transaction`). */
+  /** `<plugin>:<record>` (`acme:transaction`). */
   recordType: TPluginListType;
   buttonVariant?: 'outline' | 'secondary' | 'ghost';
   /** Only these records: the rows the member selected. */

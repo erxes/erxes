@@ -12,7 +12,7 @@ describe('emails for plugins', () => {
   it('queues a plain message to each address once, with a reply-to, and audits it', async () => {
     await t.owner().emails.addReplyTo({ email: 'support@acme.mn' });
 
-    const answer = await t.hr().emails.send({
+    const answer = await t.xy().emails.send({
       to: ['Bold@Mail.mn', 'bold@mail.mn', 'saraa@mail.mn'],
       subject: 'Your ticket #42',
       body: 'We fixed it.\n\nReply to this email if it happens again.',
@@ -36,7 +36,7 @@ describe('emails for plugins', () => {
 
     expect(audit.data[0]).toMatchObject({
       actorType: 'plugin',
-      actorId: 'hr',
+      actorId: 'xy',
       targetLabel: 'Your ticket #42',
     });
   });
@@ -47,20 +47,20 @@ describe('emails for plugins', () => {
     await expect(t.owner().emails.send(message)).rejects.toMatchObject({ code: 'PLUGIN_ONLY' });
     // Buttons link to https only.
     await expect(
-      t.hr().emails.send({ ...message, button: { label: 'Go', link: 'http://acme.mn' } }),
+      t.xy().emails.send({ ...message, button: { label: 'Go', link: 'http://acme.mn' } }),
     ).rejects.toMatchObject({ status: 400 });
     // Replies only to a verified address of the organisation's.
     await expect(
-      t.hr().emails.send({ ...message, replyTo: 'someone@else.mn' }),
+      t.xy().emails.send({ ...message, replyTo: 'someone@else.mn' }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
 
     const service = t.client(await t.pluginToken());
 
     await service.plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['customers:read'],
     });
-    await expect(t.hr().emails.send(message)).rejects.toMatchObject({ code: 'SCOPE_REQUIRED' });
+    await expect(t.xy().emails.send(message)).rejects.toMatchObject({ code: 'SCOPE_REQUIRED' });
   });
 });

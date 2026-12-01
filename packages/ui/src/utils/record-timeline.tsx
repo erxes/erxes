@@ -10,7 +10,7 @@ export const setRecordTimeline = timeline.set;
 
 /**
  * Core's timeline of notes, calls and events for a plugin's record.
- * `<RecordTimeline type="hr.employee" id={employee.id} />` shows notes, mentions, pins,
+ * `<RecordTimeline type="acme.item" id={employee.id} />` shows notes, mentions, pins,
  * reactions, logged calls and the plugin's own entries. The type must be in the plugin's
  * manifest `timelines`. The host app (web) registers the component; outside erxes it renders
  * nothing.

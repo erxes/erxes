@@ -12,7 +12,7 @@ const json = (body: unknown) =>
 
 const field = {
   id: 'f1',
-  recordType: 'hr.employee',
+  recordType: 'xy.employee',
   key: 'shirt',
   label: 'Shirt size',
   type: 'text',
@@ -53,7 +53,7 @@ describe('the Fields tab of a plugin record', () => {
 
       asked.push(url);
 
-      if (url.includes('/record-types')) return json({ data: [{ type: 'hr.employee' }] });
+      if (url.includes('/record-types')) return json({ data: [{ type: 'xy.employee' }] });
 
       if (url.includes('/data-fields')) return json({ data: [field] });
 
@@ -72,8 +72,8 @@ describe('the Fields tab of a plugin record', () => {
   });
 
   it('shows the tab for a record type with fields', async () => {
-    expect(await tabsOf('hr:employee')).toEqual(['Fields']);
-    expect(asked.some((url) => url.includes('/data-fields') && url.includes('hr.employee'))).toBe(
+    expect(await tabsOf('xy:employee')).toEqual(['Fields']);
+    expect(asked.some((url) => url.includes('/data-fields') && url.includes('xy.employee'))).toBe(
       true,
     );
   });

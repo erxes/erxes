@@ -94,7 +94,7 @@ export const exceptions = [
     rules: { 'oxc/no-barrel-file': 'off' },
   },
   {
-    // Copied from the HR plugin (and ESLint Stylistic in vendor/). Kept as
+    // Copied from a plugin repo (and ESLint Stylistic in vendor/). Kept as
     // upstream wrote it so the copies stay easy to compare.
     files: ['packages/lint/src/anti-slop/**'],
     rules: {

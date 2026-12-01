@@ -6,15 +6,15 @@ import { useTestServer } from './support';
 type RelationField = NonNullable<PluginManifest['relations']>[number]['fields'][number];
 
 const withField = (field: RelationField): PluginManifest => ({
-  title: 'HR',
+  title: 'XY',
   version: '1',
   scopes: [],
   relations: [
     {
-      key: 'deals',
+      key: 'items',
       contentType: 'customer',
-      label: 'Deals',
-      view: 'hr_customer_deals',
+      label: 'Items',
+      view: 'xy_customer_items',
       fields: [field],
     },
   ],
@@ -26,12 +26,12 @@ describe('relation fields in a manifest', () => {
   const server = useTestServer();
 
   it('lets number fields name their measures, and dates only earliest and latest', async () => {
-    const hr = server.client(await server.pluginToken());
+    const xy = server.client(await server.pluginToken());
 
-    await hr.plugins.registerManifest(
+    await xy.plugins.registerManifest(
       withField({ key: 'amount', label: 'Amount', type: 'number', measures: ['sum'] }),
     );
-    await hr.plugins.registerManifest(
+    await xy.plugins.registerManifest(
       withField({ key: 'closed_on', label: 'Closed', type: 'date', measures: ['max'] }),
     );
 
@@ -40,7 +40,7 @@ describe('relation fields in a manifest', () => {
       { key: 'closed_on', label: 'Closed', type: 'date', measures: ['avg'] },
       { key: 'amount', label: 'Amount', type: 'number', measures: ['sum', 'sum'] },
     ] satisfies RelationField[]) {
-      await expect(hr.plugins.registerManifest(withField(field))).rejects.toMatchObject({
+      await expect(xy.plugins.registerManifest(withField(field))).rejects.toMatchObject({
         code: 'INVALID_INPUT',
       });
     }

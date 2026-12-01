@@ -107,7 +107,7 @@ test('a reply links each customer it lists, and a link shows the customer in pla
   await expect(panel.getByText('Viewing')).toBeVisible();
   await panel
     .getByRole('textbox', { name: 'Message' })
-    .fill('Who are our top customers by won deal value?');
+    .fill('Who are our top customers by won item value?');
   await panel.getByRole('textbox', { name: 'Message' }).press('Enter');
   await expect(panel.getByText('leads with')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Open conversations' })).toHaveText(
@@ -161,7 +161,7 @@ test('a member mentions a record with @, opens it from the chat, and sends the o
     .and(page.locator('button:not([aria-haspopup])'));
 
   await expect(chips).toHaveCount(2);
-  await expect(panel.getByText('No open deals yet')).toBeVisible();
+  await expect(panel.getByText('No open items yet')).toBeVisible();
   await expectAccessible(page);
 
   await chips.first().click();
@@ -197,7 +197,7 @@ test('a reply draws its figures, and a pressed button is answered and then goes 
 }) => {
   const panel = await openAssistant(page);
 
-  await ask(panel, 'Show sales this quarter');
+  await ask(panel, 'Show revenue this quarter');
   await expect(panel.getByText('₮118.9M')).toBeVisible();
   await expect(panel.getByRole('table')).toContainText('Ulaanbaatar');
   await expect(panel.getByText('Revenue by month')).toBeVisible();

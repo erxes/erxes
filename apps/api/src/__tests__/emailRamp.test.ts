@@ -30,8 +30,8 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
   it('holds the email past the day’s limit and sends it in the next window', async () => {
     await resetAcme({ sentToday: 499 });
 
-    await t.hr().emails.send({ to: ['limit-1@mail.mn'], subject: 'One', body: 'Hi' });
-    await t.hr().emails.send({ to: ['limit-2@mail.mn'], subject: 'Two', body: 'Hi' });
+    await t.xy().emails.send({ to: ['limit-1@mail.mn'], subject: 'One', body: 'Hi' });
+    await t.xy().emails.send({ to: ['limit-2@mail.mn'], subject: 'Two', body: 'Hi' });
 
     expect(await deliveryTo('limit-1@mail.mn')).toMatchObject({ status: 'queued' });
     expect(await deliveryTo('limit-2@mail.mn')).toMatchObject({
@@ -149,7 +149,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
     expect((await t.member().notifications.list({ kind: 'core.email.halted' })).data).toEqual([]);
     expect((await t.other().notifications.list({ kind: 'core.email.halted' })).data).toEqual([]);
 
-    await t.hr().emails.send({ to: ['halted@mail.mn'], subject: 'Halted', body: 'Hi' });
+    await t.xy().emails.send({ to: ['halted@mail.mn'], subject: 'Halted', body: 'Hi' });
     expect(await deliveryTo('halted@mail.mn')).toMatchObject({ status: 'held', error: 'halted' });
     expect(await t.member().emails.pacing()).toMatchObject({ halted: true });
     // The notice is in the inbox, not an email the halt it reports could hold.
@@ -169,7 +169,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
 
   it('resumes with a reason, audited: a step down, and the held emails go out', async () => {
     await resetAcme({ tier: 2, haltedAt: new Date(), haltReason: 'Test halt' });
-    await t.hr().emails.send({ to: ['resume@mail.mn'], subject: 'Resume', body: 'Hi' });
+    await t.xy().emails.send({ to: ['resume@mail.mn'], subject: 'Resume', body: 'Hi' });
     expect(await deliveryTo('resume@mail.mn')).toMatchObject({ status: 'held' });
 
     await expect(t.owner().emails.resumeSending({ reason: ' ' })).rejects.toMatchObject({
@@ -195,7 +195,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
   });
 
   it('counts an email halted after it was queued once, when it goes out', async () => {
-    await t.hr().emails.send({ to: ['halted-late@mail.mn'], subject: 'Late', body: 'Hi' });
+    await t.xy().emails.send({ to: ['halted-late@mail.mn'], subject: 'Late', body: 'Hi' });
     expect(await t.owner().emails.limits()).toMatchObject({ sentToday: 1 });
 
     await adminDb()
@@ -224,7 +224,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
       code: 'NOT_IN_PLAN',
     });
     config.saas.enabled = false;
-    // SaaS read the organisation's plan, which has no plugins here: hr comes back.
+    // SaaS read the organisation's plan, which has no plugins here: xy comes back.
     await adminDb()
       .update(pluginInstallations)
       .set({ status: 'active', statusReason: null })
@@ -268,7 +268,7 @@ describe('email sending ramp', { timeout: 240_000 }, () => {
   });
 
   it('checks the suppression list again when it sends', async () => {
-    await t.hr().emails.send({ to: ['late@mail.mn'], subject: 'Late', body: 'Hi' });
+    await t.xy().emails.send({ to: ['late@mail.mn'], subject: 'Late', body: 'Hi' });
     await adminDb().insert(suppressions).values({
       id: newId(),
       orgId: t.ids.org,

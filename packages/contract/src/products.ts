@@ -64,7 +64,7 @@ export const Product = createSelectSchema(products, {
     parentId: true,
     /** What sets the variant apart, by option name: `{ Size: 'M', Color: 'Red' }`. */
     variantOptions: true,
-    /** The plugins that use it (`ecom`, `tms`); each lists its own by default. */
+    /** The plugins that use it (`acme`, `globex`); each lists its own by default. */
     plugins: true,
     createdAt: true,
     updatedAt: true,

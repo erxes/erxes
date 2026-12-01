@@ -108,47 +108,47 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
     };
   };
 
-  const registerHr = async () =>
+  const registerXy = async () =>
     t
       .client(await t.pluginToken())
-      .plugins.registerManifest({ title: 'HR', version: '9', requiresLicense: true });
+      .plugins.registerManifest({ title: 'XY', version: '9', requiresLicense: true });
 
   const accessNow = async () =>
-    decodeJwt((await t.member().plugins.session({ name: 'hr' })).token).access;
+    decodeJwt((await t.member().plugins.session({ name: 'xy' })).token).access;
 
   /** After a failed fetch: the license kept, and why the fetch failed. */
   const kept = async () => {
     const status = await t.member().license.status({});
 
-    expect(status.license?.plugins).toEqual(['hr']);
+    expect(status.license?.plugins).toEqual(['xy']);
 
     return status.checkError;
   };
 
   it('takes the license erxes.io has for the server, and tells it what the server runs', async () => {
-    await registerHr();
-    answerWith(200, { license: await license(['hr'], new Date(Date.now() + 365 * DAY)) });
+    await registerXy();
+    answerWith(200, { license: await license(['xy'], new Date(Date.now() + 365 * DAY)) });
 
     await fetchLicense();
 
     expect(lastCall()?.authorization).toBe(`Bearer ${KEY}`);
     expect(lastCall()?.report).toMatchObject({ version: config.version, organizations: 2 });
     expect(lastCall()?.report.members).toBeGreaterThan(0);
-    expect(lastCall()?.report.plugins).toContain('hr');
+    expect(lastCall()?.report.plugins).toContain('xy');
 
     await expect(accessNow()).resolves.toBe('full');
     await expect(t.member().license.status({})).resolves.toMatchObject({
       saas: false,
       source: 'activation',
-      license: { customer: 'Acme LLC', plugins: ['hr'], graceDays: 14 },
+      license: { customer: 'Acme LLC', plugins: ['xy'], graceDays: 14 },
       checkError: null,
-      plugins: [{ name: 'hr', title: 'HR', access: 'full' }],
+      plugins: [{ name: 'xy', title: 'XY', access: 'full' }],
     });
   });
 
   it('keeps the last license when erxes.io fails or sends what it can’t use, and says why', async () => {
-    await registerHr();
-    answerWith(200, { license: await license(['hr'], new Date(Date.now() + 365 * DAY)) });
+    await registerXy();
+    answerWith(200, { license: await license(['xy'], new Date(Date.now() + 365 * DAY)) });
     await fetchLicense();
 
     answerWith(500);
@@ -158,7 +158,7 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
 
     // Signed by a key this core doesn't have, as a newer release's would be.
     answerWith(200, {
-      license: await license(['hr'], new Date(Date.now() + 365 * DAY), strangerKey),
+      license: await license(['xy'], new Date(Date.now() + 365 * DAY), strangerKey),
     });
     await fetchLicense();
     await expect(accessNow()).resolves.toBe('full');
@@ -170,8 +170,8 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
   });
 
   it('stops the plugins when erxes.io has no license for the server any more', async () => {
-    await registerHr();
-    answerWith(200, { license: await license(['hr'], new Date(Date.now() + 365 * DAY)) });
+    await registerXy();
+    answerWith(200, { license: await license(['xy'], new Date(Date.now() + 365 * DAY)) });
     await fetchLicense();
 
     answerWith(200, { license: null });
@@ -181,16 +181,16 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
     await expect(t.member().license.status({})).resolves.toMatchObject({
       license: null,
       checkError: null,
-      plugins: [{ name: 'hr', access: 'off' }],
+      plugins: [{ name: 'xy', access: 'off' }],
     });
   });
 
   it('runs on ERXES_LICENSE, given by hand, over the fetched one', async () => {
-    await registerHr();
-    answerWith(200, { license: await license(['hr'], new Date(Date.now() + 365 * DAY)) });
+    await registerXy();
+    answerWith(200, { license: await license(['xy'], new Date(Date.now() + 365 * DAY)) });
     await fetchLicense();
 
-    config.license.token = await license(['hr'], new Date(Date.now() - DAY));
+    config.license.token = await license(['xy'], new Date(Date.now() - DAY));
 
     try {
       await expect(accessNow()).resolves.toBe('read_only');
@@ -201,8 +201,8 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
   });
 
   it('asks erxes.io again on request, only for who manages plugins', async () => {
-    await registerHr();
-    answerWith(200, { license: await license(['hr'], new Date(Date.now() + 30 * DAY)) });
+    await registerXy();
+    answerWith(200, { license: await license(['xy'], new Date(Date.now() + 30 * DAY)) });
     received = undefined;
 
     await expect(t.member().license.refresh({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
@@ -210,7 +210,7 @@ describe('the erxes license fetched with an activation key (self-hosted)', () =>
 
     await expect(t.owner().license.refresh({})).resolves.toMatchObject({
       source: 'activation',
-      license: { plugins: ['hr'] },
+      license: { plugins: ['xy'] },
     });
     expect(lastCall()?.authorization).toBe(`Bearer ${KEY}`);
   });

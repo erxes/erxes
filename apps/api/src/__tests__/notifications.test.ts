@@ -14,43 +14,43 @@ describe('notifications', () => {
   it('lets plugins notify members, retry-safe, and skips inactive members', async () => {
     const leave = {
       userIds: [t.ids.member, t.ids.disabled],
-      kind: 'hr.leave.requested',
+      kind: 'xy.leave.requested',
       title: 'Leave request from Bat',
-      link: '/hr/leaves/abc',
+      link: '/xy/leaves/abc',
       entityType: 'leave',
       entityId: 'abc',
       dedupeKey: 'leave-abc',
     };
 
-    expect(await t.hr().notifications.create(leave)).toEqual({ created: 1, skipped: 1 });
-    expect(await t.hr().notifications.create(leave)).toEqual({ created: 0, skipped: 2 });
+    expect(await t.xy().notifications.create(leave)).toEqual({ created: 1, skipped: 1 });
+    expect(await t.xy().notifications.create(leave)).toEqual({ created: 0, skipped: 2 });
   });
 
   it('checks what plugins send', async () => {
-    const note = { userIds: [t.ids.member], title: 'x', kind: 'hr.x' };
+    const note = { userIds: [t.ids.member], title: 'x', kind: 'xy.x' };
 
     await expect(
-      t.hr().notifications.create({ ...note, kind: 'ecom.order.paid' }),
+      t.xy().notifications.create({ ...note, kind: 'cyberdyne.order.paid' }),
     ).rejects.toMatchObject({ code: 'INVALID_TYPE' });
     await expect(
-      t.hr().notifications.create({ ...note, userIds: ['nobody'] }),
+      t.xy().notifications.create({ ...note, userIds: ['nobody'] }),
     ).rejects.toMatchObject({ code: 'INVALID_RECIPIENT' });
     await expect(
-      t.hr().notifications.create({ ...note, link: 'https://evil.example' }),
+      t.xy().notifications.create({ ...note, link: 'https://evil.example' }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     // Members can't create notifications; plugins can't read inboxes.
     await expect(t.member().notifications.create(note)).rejects.toMatchObject({ status: 403 });
-    await expect(t.hr().notifications.list({})).rejects.toMatchObject({ status: 403 });
+    await expect(t.xy().notifications.list({})).rejects.toMatchObject({ status: 403 });
     // No token for an organisation that hasn't installed the plugin.
-    await expect(t.hr('missing').notifications.unreadCount({})).rejects.toMatchObject({
+    await expect(t.xy('missing').notifications.unreadCount({})).rejects.toMatchObject({
       code: 'NOT_INSTALLED',
     });
   });
 
   it('gives each member their own inbox with unread counts', async () => {
-    await t.hr().notifications.create({
+    await t.xy().notifications.create({
       userIds: [t.ids.member],
-      kind: 'hr.review.due',
+      kind: 'xy.review.due',
       title: 'Review due',
       priority: 'high',
     });
@@ -60,9 +60,9 @@ describe('notifications', () => {
 
     const inbox = await t.member().notifications.list({ unread: 'true' });
 
-    expect(inbox.data.map((item) => item.kind)).toEqual(['hr.review.due', 'hr.leave.requested']);
+    expect(inbox.data.map((item) => item.kind)).toEqual(['xy.review.due', 'xy.leave.requested']);
     expect(inbox.data[1]).toMatchObject({
-      source: 'hr',
+      source: 'xy',
       readAt: null,
       entityType: 'leave',
       entityId: 'abc',
@@ -112,33 +112,33 @@ describe('notifications', () => {
 
   it('counts unread per inbox and filters one plugin’s inbox', async () => {
     await t.member().notifications.markRead({});
-    await t.hr().notifications.create({
+    await t.xy().notifications.create({
       userIds: [t.ids.member],
-      kind: 'hr.onboarding.started',
+      kind: 'xy.onboarding.started',
       title: 'Onboarding started',
       priority: 'high',
     });
 
-    expect((await t.member().notifications.unreadCount({})).bySource.hr).toBe(1);
-    expect(await t.member().notifications.unreadCount({ source: 'hr' })).toEqual({
+    expect((await t.member().notifications.unreadCount({})).bySource.xy).toBe(1);
+    expect(await t.member().notifications.unreadCount({ source: 'xy' })).toEqual({
       count: 1,
-      bySource: { hr: 1 },
+      bySource: { xy: 1 },
     });
 
-    const important = await t.member().notifications.list({ source: 'hr', priority: 'high' });
+    const important = await t.member().notifications.list({ source: 'xy', priority: 'high' });
 
-    expect(important.data.map((item) => item.kind)).toEqual(['hr.onboarding.started']);
-    expect((await t.member().notifications.list({ kind: 'hr.onboarding.' })).totalCount).toBe(1);
+    expect(important.data.map((item) => item.kind)).toEqual(['xy.onboarding.started']);
+    expect((await t.member().notifications.list({ kind: 'xy.onboarding.' })).totalCount).toBe(1);
   });
 
   it('lets members choose per group (inbox and email, inbox, off), never for security', async () => {
     const saved = await t
       .member()
-      .notifications.updateSettings({ groups: { hr: 'off', records: 'off' } });
+      .notifications.updateSettings({ groups: { xy: 'off', records: 'off' } });
 
     expect(saved.groups).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ key: 'hr', plugin: true, delivery: 'off' }),
+        expect.objectContaining({ key: 'xy', plugin: true, delivery: 'off' }),
         expect.objectContaining({ key: 'records', delivery: 'off' }),
         expect.objectContaining({ key: 'assigned', delivery: 'email' }),
         expect.objectContaining({ key: 'security', locked: true, delivery: 'inbox' }),
@@ -150,7 +150,7 @@ describe('notifications', () => {
     ).rejects.toMatchObject({ code: 'ALWAYS_ON' });
 
     expect(
-      await t.hr().notifications.create({ userIds: [t.ids.member], kind: 'hr.x', title: 'muted' }),
+      await t.xy().notifications.create({ userIds: [t.ids.member], kind: 'xy.x', title: 'muted' }),
     ).toEqual({ created: 0, skipped: 1 });
 
     await t.owner().users.update({ id: t.ids.member, role: 'admin' });
@@ -184,7 +184,7 @@ describe('notifications', () => {
     });
 
     await t.member().notifications.updateSettings({
-      groups: { hr: 'inbox', records: 'inbox' },
+      groups: { xy: 'inbox', records: 'inbox' },
       email: true,
       browser: false,
     });
@@ -209,22 +209,22 @@ describe('notifications', () => {
     });
 
     // The owner's own edits don't notify them.
-    await t.member().customers.update({ id, department: 'Sales' });
+    await t.member().customers.update({ id, department: 'Stark' });
     expect((await updated()).totalCount).toBe(1);
 
     // A plugin event on the record reaches the owner's inbox for that plugin.
-    await t.hr().activities.create({
+    await t.xy().activities.create({
       targetType: 'customer',
       targetId: id,
-      type: 'hr.candidate.hired',
+      type: 'xy.candidate.hired',
       summary: 'Hired as Director',
     });
 
-    const fromHr = await t
+    const fromXy = await t
       .member()
-      .notifications.list({ source: 'hr', kind: 'hr.candidate.hired' });
+      .notifications.list({ source: 'xy', kind: 'xy.candidate.hired' });
 
-    expect(fromHr.data[0]).toMatchObject({
+    expect(fromXy.data[0]).toMatchObject({
       title: 'Hired as Director',
       link: `/contacts/customers/${id}`,
     });

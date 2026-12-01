@@ -17,7 +17,7 @@ import { filterFields } from './filterFields';
 import { listSharedViews } from './pluginViews';
 import { compileRecordFilter } from './recordFilter';
 
-/** One of core's lists, whose filter core compiles; any other is a plugin's (`sales:deal`). */
+/** One of core's lists, whose filter core compiles; any other is a plugin's (`acme:item`). */
 const isCoreList = (recordType: ViewListType): recordType is ViewRecordType =>
   (VIEW_RECORD_TYPES as readonly string[]).includes(recordType);
 

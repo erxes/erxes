@@ -19,7 +19,7 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
 
   const register = async (connections: { integration: string; reason: string }[]) =>
     t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: [],
       connections,
@@ -80,11 +80,11 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
   it('refuses a plugin whose manifest doesn’t name the integration', async () => {
     await register([]);
 
-    await expect(t.hr().integrations.usable({ key: 'facebook' })).rejects.toMatchObject({
+    await expect(t.xy().integrations.usable({ key: 'facebook' })).rejects.toMatchObject({
       status: 403,
       code: 'SCOPE_REQUIRED',
     });
-    await expect(t.hr().integrations.credentials({ id: connectionId })).rejects.toMatchObject({
+    await expect(t.xy().integrations.credentials({ id: connectionId })).rejects.toMatchObject({
       status: 403,
       code: 'SCOPE_REQUIRED',
     });
@@ -117,11 +117,11 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
   it('lists the connections and gives a fresh token and the app once the owner approved it', async () => {
     await register([{ integration: 'facebook', reason: 'Messenger and comments in the inbox' }]);
 
-    const plugin = (await t.owner().plugins.list()).data.find((row) => row.name === 'hr');
+    const plugin = (await t.owner().plugins.list()).data.find((row) => row.name === 'xy');
 
     expect(plugin?.requestedScopes).toContain('uses:facebook');
 
-    expect((await t.hr().integrations.usable({ key: 'facebook' })).data).toEqual([
+    expect((await t.xy().integrations.usable({ key: 'facebook' })).data).toEqual([
       expect.objectContaining({
         id: connectionId,
         key: 'facebook',
@@ -130,7 +130,7 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
       }),
     ]);
 
-    expect(await t.hr().integrations.credentials({ id: connectionId })).toMatchObject({
+    expect(await t.xy().integrations.credentials({ id: connectionId })).toMatchObject({
       connectionId,
       key: 'facebook',
       accessToken: 'user-token',
@@ -141,11 +141,11 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
 
     const audit = await t.owner().audit.list({ action: 'integration_connection.credentials_read' });
 
-    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'hr' });
+    expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'xy' });
 
     // The other organisation's plugin never reaches Acme's connection.
     await expect(
-      t.hr(t.ids.otherOrg).integrations.credentials({ id: connectionId }),
+      t.xy(t.ids.otherOrg).integrations.credentials({ id: connectionId }),
     ).rejects.toMatchObject({ status: 404 });
   });
 
@@ -155,15 +155,15 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
       name: 'Facebook and Instagram',
       summary: 'Messenger chats answered in the inbox',
       category: 'social' as const,
-      permission: 'hr.inbox.manage',
+      permission: 'xy.inbox.manage',
       connection: 'facebook',
     };
 
     const manifest = {
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: [],
-      permissions: [{ action: 'hr.inbox.manage', label: 'Manage the inbox' }],
+      permissions: [{ action: 'xy.inbox.manage', label: 'Manage the inbox' }],
       integrations: [inbox],
     };
 
@@ -181,7 +181,7 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
 
     const listed = (await t.owner().integrations.list()).data;
 
-    expect(listed.find((row) => row.plugin === 'hr')).toMatchObject({
+    expect(listed.find((row) => row.plugin === 'xy')).toMatchObject({
       key: 'meta',
       connection: 'facebook',
     });
@@ -206,6 +206,6 @@ describe('plugins use the organisation’s connections (decision 52)', { timeout
       ]),
     );
 
-    expect((await t.hr().integrations.usable({ key: 'facebook' })).data).toEqual([]);
+    expect((await t.xy().integrations.usable({ key: 'facebook' })).data).toEqual([]);
   });
 });

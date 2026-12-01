@@ -20,7 +20,7 @@ const result = (url: string, title: string, snippet: string, ad = false) => `
 </div>`;
 
 const ARTICLE = `<!doctype html><html><head><title>Naadam 2026 | Visit Mongolia</title></head><body>
-<nav><a href="/">Home</a> <a href="/hotels">Hotels</a> <a href="/login">Sign in</a></nav>
+<nav><a href="/">Home</a> <a href="/products">Products</a> <a href="/login">Sign in</a></nav>
 <article>
   <h1>Naadam 2026</h1>
   <p>The national Naadam festival runs from <strong>11 to 13 July 2026</strong> at the Central Stadium in Ulaanbaatar.</p>

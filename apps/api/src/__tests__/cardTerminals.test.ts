@@ -10,7 +10,7 @@ describe('card terminals (decision 56)', { timeout: 300_000 }, () => {
   const register = (connections: { integration: string; reason: string }[]) =>
     t.pluginToken().then((token) =>
       t.client(token).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '1',
         scopes: [],
         connections,
@@ -54,18 +54,18 @@ describe('card terminals (decision 56)', { timeout: 300_000 }, () => {
 
     await register([{ integration: 'golomt-terminal', reason: 'Card payments at the till' }]);
 
-    expect((await t.hr().integrations.usable({ key: 'golomt-terminal' })).data).toEqual([
+    expect((await t.xy().integrations.usable({ key: 'golomt-terminal' })).data).toEqual([
       expect.objectContaining({
         id,
         name: 'Till 2',
         settings: { address: 'http://localhost:8500', terminalId: '13152634', devicePort: '9' },
       }),
     ]);
-    await expect(t.hr().integrations.credentials({ id })).rejects.toMatchObject({
+    await expect(t.xy().integrations.credentials({ id })).rejects.toMatchObject({
       status: 409,
       code: 'NOT_CONNECTED',
     });
-    await expect(t.hr().integrations.usable({ key: 'khanbank-terminal' })).rejects.toMatchObject({
+    await expect(t.xy().integrations.usable({ key: 'khanbank-terminal' })).rejects.toMatchObject({
       status: 403,
       code: 'SCOPE_REQUIRED',
     });

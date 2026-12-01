@@ -56,7 +56,7 @@ export const productCategories = pgTable(
 
 /**
  * The organisation's one catalog of goods and services, shared by every
- * plugin (sales, e-commerce, PMS, TMS …). `plugins` lists the plugins that
+ * plugin. `plugins` lists the plugins that
  * use a product: each sees its own by default. Its stock by branch and
  * department is `productInventories`. What only one plugin needs (storefront
  * pages, delivery rules) stays in that plugin's tables, keyed by the product id. Products are archived, never deleted: orders and
@@ -154,7 +154,7 @@ export const products = pgTable(
 /**
  * A product's stock in one branch and department (3.x's `product.inventories`): one row per
  * product and place, null standing for no branch or no department. The plugin that keeps the
- * stock (accounting) writes it; sales, POS and loyalty read it. A row exists once stock was
+ * a plugin that keeps stock writes it; others read it. A row exists once stock was
  * written for the place, so a product without rows has no stock tracking, which is not the same
  * as sold out. A null amount was never set, or set to 0 (3.x unset it), and counts as 0.
  */
@@ -168,7 +168,7 @@ export const productInventories = pgTable(
     departmentId: text(),
     /** How many are in stock, in the product's unit. */
     remainder: doublePrecision(),
-    /** Their cost, in the organisation's currency (plain decimal, as accounting keeps it). */
+    /** Their cost, in the organisation's currency (plain decimal). */
     cost: doublePrecision(),
     /** Ordered in, not yet received. */
     soonIn: doublePrecision(),

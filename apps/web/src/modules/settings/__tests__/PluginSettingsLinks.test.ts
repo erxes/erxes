@@ -41,8 +41,8 @@ describe('plugins in core’s settings', () => {
     );
 
     expect(group && links(group)).toEqual([
-      ['Pms', '/pms/settings'],
-      ['Tms', '/settings/data-model/fields/tms.booking'],
+      ['Tyrell', '/tyrell/settings'],
+      ['Wayne', '/settings/data-model/fields/wayne.entry'],
     ]);
     expect(container.textContent).not.toContain('Property management');
     // Core's own Exchange Rates link stays; the plugin's second page, Rates, doesn't show.

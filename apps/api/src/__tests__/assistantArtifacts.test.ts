@@ -42,7 +42,7 @@ describe('assistant artifacts', () => {
     const { created } = await create({
       format: 'csv',
       title: 'Top customers: Q3/2026',
-      content: 'Customer,Won deals\nNomin Trade,4\n"Altai, LLC",3\n',
+      content: 'Customer,Won items\nNomin Trade,4\n"Altai, LLC",3\n',
     });
 
     expect(created).toEqual([
@@ -50,16 +50,16 @@ describe('assistant artifacts', () => {
         format: 'csv',
         title: 'Top customers: Q3/2026',
         filename: 'Top-customers-Q3-2026.csv',
-        content: 'Customer,Won deals\nNomin Trade,4\n"Altai, LLC",3',
+        content: 'Customer,Won items\nNomin Trade,4\n"Altai, LLC",3',
       },
     ]);
   });
 
   it('keeps an HTML report and a Markdown document as written', async () => {
     const content =
-      '<h1>Sales</h1><ul class="kpis"><li class="kpi"><span>Won</span><strong>12</strong></li></ul>';
+      '<h1>Stark</h1><ul class="kpis"><li class="kpi"><span>Won</span><strong>12</strong></li></ul>';
 
-    const html = await create({ format: 'html', title: 'Sales report', content });
+    const html = await create({ format: 'html', title: 'Revenue report', content });
 
     const markdown = await create({
       format: 'markdown',
@@ -68,7 +68,7 @@ describe('assistant artifacts', () => {
     });
 
     expect(html.created).toEqual([
-      expect.objectContaining({ filename: 'Sales-report.html', content }),
+      expect.objectContaining({ filename: 'Revenue-report.html', content }),
     ]);
     expect(markdown.created).toEqual([
       expect.objectContaining({
@@ -82,7 +82,7 @@ describe('assistant artifacts', () => {
     const { errors } = await create({
       format: 'csv',
       title: 'Broken',
-      content: 'Customer,Won deals\nNomin Trade,4,extra\n',
+      content: 'Customer,Won items\nNomin Trade,4,extra\n',
     });
 
     expect(errors).toEqual([expect.stringMatching(/row 2 has 3 columns; the header has 2/i)]);

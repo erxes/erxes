@@ -40,29 +40,29 @@ describe('ebarimt configs turned off', { timeout: 240_000 }, () => {
     (await t.owner().ebarimt.receipts({ invoiceId })).data;
 
   it('refuses an invoice or payment that would get its receipt from a config that is off', async () => {
-    await expect(t.hr().payments.createInvoice(ticket('off1'))).rejects.toMatchObject({
+    await expect(t.xy().payments.createInvoice(ticket('off1'))).rejects.toMatchObject({
       status: 400,
       code: 'EBARIMT_CONFIG_OFF',
       message: OFF,
     });
     await expect(
-      t.hr().payments.recordPayment({ ...ticket('off2'), method: 'cash' }),
+      t.xy().payments.recordPayment({ ...ticket('off2'), method: 'cash' }),
     ).rejects.toMatchObject({ status: 400, code: 'EBARIMT_CONFIG_OFF' });
     // An unknown one is still not found.
     await expect(
-      t.hr().payments.createInvoice({ ...ticket('off3'), ebarimtId: 'no-such-config000' }),
+      t.xy().payments.createInvoice({ ...ticket('off3'), ebarimtId: 'no-such-config000' }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     // An invoice that gets no receipt from it may still name it.
-    expect((await t.hr().payments.createInvoice(ticket('off4', 'MNT', false))).ebarimtId).toBe(
+    expect((await t.xy().payments.createInvoice(ticket('off4', 'MNT', false))).ebarimtId).toBe(
       popUp,
     );
-    expect((await t.hr().payments.createInvoice(ticket('off5', 'USD'))).ebarimtId).toBe(popUp);
+    expect((await t.xy().payments.createInvoice(ticket('off5', 'USD'))).ebarimtId).toBe(popUp);
   });
 
   it('keeps the receipt as failed when its config is turned off after the invoice was made', async () => {
     await turn('active');
 
-    const invoice = await t.hr().payments.createInvoice(ticket('later'));
+    const invoice = await t.xy().payments.createInvoice(ticket('later'));
 
     await turn('disabled');
 
@@ -85,7 +85,7 @@ describe('ebarimt configs turned off', { timeout: 240_000 }, () => {
 
     // Off again, then refunded: the return is kept as failed and the receipt stays in force.
     await turn('disabled');
-    await t.hr().payments.refund({ id: invoice.id, reason: 'Show cancelled' });
+    await t.xy().payments.refund({ id: invoice.id, reason: 'Show cancelled' });
     await settle();
 
     const [unsent, issued] = await receiptsOf(invoice.id);
@@ -104,7 +104,7 @@ describe('ebarimt configs turned off', { timeout: 240_000 }, () => {
     await saveEbarimt(t.owner(), { ...settings(), status: 'disabled' });
 
     const invoice = await t
-      .hr()
+      .xy()
       .payments.createInvoice({ ...ticket('default'), ebarimtId: undefined });
 
     await t.owner().payments.payTestInvoice({ id: invoice.id });

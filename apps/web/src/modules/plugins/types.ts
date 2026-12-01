@@ -16,7 +16,7 @@ interface PluginConfig {
   path: string;
   icon?: ComponentType<{ className?: string }>;
   modules?: { name: string; path: string; icon?: ComponentType<{ className?: string }> }[];
-  /** Hides the plugin from people it is not for (e.g. HR: linked employees). */
+  /** Hides the plugin from people it is not for (e.g. only the members it links). */
   checkAccess?: () => Promise<boolean>;
   /** Mounted once beside the app shell on every page, kept across navigation (a softphone). */
   floatingWidget?: ComponentType;

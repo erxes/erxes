@@ -110,7 +110,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         label: 'Cc',
         type: 'text',
         required: false,
-        placeholder: 'manager@acme.mn, sales@acme.mn',
+        placeholder: 'manager@acme.mn, team@acme.mn',
         description: 'Up to 5 addresses, comma separated, copied on each email',
       },
       {

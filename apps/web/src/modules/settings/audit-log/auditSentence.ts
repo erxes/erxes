@@ -64,7 +64,7 @@ const settingSentence = (action: string, label: string, changes: Changes | null)
 /**
  * One readable sentence for an entry ("changed Bold's role from Member to
  * Admin"); the actor's name is shown next to it. Plugin actions read from
- * their names (`hr.employee.deleted` → "employee deleted"). Amounts read in `language`.
+ * their names (`acme.item.deleted` → "employee deleted"). Amounts read in `language`.
  */
 export const auditSentence = (entry: AuditEntry, language: string): string => {
   const label = entry.targetLabel ?? entry.targetId ?? '';

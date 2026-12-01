@@ -49,7 +49,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
       typ: 'support_login',
       name: 'Bat Support',
       email: `${staff}@erxes.io`,
-      reason: 'Fix the pipeline settings',
+      reason: 'Fix the list settings',
     })
       .setProtectedHeader({ alg: 'ES256', kid: options.kid ?? KID })
       .setIssuer('erxes-saas')
@@ -131,7 +131,7 @@ describe('erxes support visits', { timeout: 300_000 }, () => {
     });
     // Their own visit only, for the banner.
     expect((await support.supportAccess.active({})).data).toEqual([
-      expect.objectContaining({ staffName: 'Bat Support', reason: 'Fix the pipeline settings' }),
+      expect.objectContaining({ staffName: 'Bat Support', reason: 'Fix the list settings' }),
     ]);
   });
 

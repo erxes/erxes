@@ -35,7 +35,7 @@ const JOBS: Jobs = [
   { name: 'sla.check', cron: '*/5 * * * *' },
 ];
 
-/** Jobs core queued and how pg-boss works them; the `hr` plugin's API receives them. */
+/** Jobs core queued and how pg-boss works them; the `xy` plugin's API receives them. */
 describe('plugin jobs', { timeout: 240_000 }, () => {
   useTestDatabase();
 
@@ -46,33 +46,33 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
 
   const register = async (jobs: Jobs) =>
     t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2',
       api: { url: api.url },
       jobs,
     });
 
-  /** A transaction on core's database as the hr plugin's own role, as a plugin runs one. */
-  const asHr = <T>(
+  /** A transaction on core's database as the xy plugin's own role, as a plugin runs one. */
+  const asXy = <T>(
     fn: (tx: Parameters<Parameters<NodePgDatabase['transaction']>[0]>[0]) => Promise<T>,
   ) =>
     plugin.transaction(async (tx) => {
-      await tx.execute(sql`set local role erxes_plugin_hr`);
+      await tx.execute(sql`set local role erxes_plugin_xy`);
 
       return fn(tx);
     });
 
-  const enqueue = (job: JobInput) => asHr((tx) => enqueueJob(tx, job));
+  const enqueue = (job: JobInput) => asXy((tx) => enqueueJob(tx, job));
 
   beforeAll(async () => {
     api = await pluginApi(t.url(''));
-    await adminDb().execute(sql.raw(pluginRoleSql('hr')));
-    await adminDb().execute(sql.raw('GRANT erxes_plugin_hr TO current_user'));
+    await adminDb().execute(sql.raw(pluginRoleSql('xy')));
+    await adminDb().execute(sql.raw('GRANT erxes_plugin_xy TO current_user'));
     pool = new Pool({ connectionString: testDatabaseUrl(), max: 2 });
     plugin = drizzle({ client: pool });
     await register(JOBS);
     // Globex doesn't have the plugin.
-    await t.other().plugins.uninstall({ name: 'hr' });
+    await t.other().plugins.uninstall({ name: 'xy' });
   });
 
   afterAll(async () => {
@@ -82,13 +82,13 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
 
   it('queues a job only when the plugin transaction commits, once per dedupe key, and delivers it signed', async () => {
     await expect(
-      asHr(async (tx) => {
+      asXy(async (tx) => {
         await enqueueJob(tx, { orgId: t.ids.org, name: 'mail.sync', payload: { account: 'gone' } });
         throw new Error('roll back');
       }),
     ).rejects.toThrow('roll back');
 
-    await asHr(async (tx) => {
+    await asXy(async (tx) => {
       const job = {
         orgId: t.ids.org,
         name: 'mail.sync',
@@ -121,22 +121,25 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
 
     // The token signs this body for this plugin only.
     const [request] = api.jobRequests;
-    const options = { coreUrl: t.url(''), plugin: 'hr' };
+    const options = { coreUrl: t.url(''), plugin: 'xy' };
 
     await expect(
       verifyCoreJob(request?.authorization, request?.raw.replace('a1', 'a2') ?? '', options),
     ).rejects.toThrow('the body does not match the token');
     await expect(
-      verifyCoreJob(request?.authorization, request?.raw ?? '', { ...options, plugin: 'ecom' }),
+      verifyCoreJob(request?.authorization, request?.raw ?? '', {
+        ...options,
+        plugin: 'cyberdyne',
+      }),
     ).rejects.toThrow(/"aud"/);
   });
 
   it('refuses a name the manifest does not declare, an organisation without the plugin, and any role but a plugin', async () => {
     expect(await failure(enqueue({ orgId: t.ids.org, name: 'payroll.run' }))).toMatch(
-      /hr declares no job "payroll.run"/,
+      /xy declares no job "payroll.run"/,
     );
     expect(await failure(enqueue({ orgId: t.ids.otherOrg, name: 'mail.sync' }))).toMatch(
-      /hr is not installed/,
+      /xy is not installed/,
     );
     expect(
       await failure(adminDb().execute(sql`select core_enqueue_job(${t.ids.org}, 'mail.sync')`)),
@@ -184,23 +187,23 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     const backfills = () =>
       api.jobs.filter((job) => job.name === 'facts.backfill').map((job) => job.orgId);
 
-    await t.other().plugins.install({ name: 'hr' });
+    await t.other().plugins.install({ name: 'xy' });
     await settle();
     expect(backfills()).toEqual([t.ids.otherOrg]);
 
     // An owner approving the scopes a newer version asks for: once more.
-    await t.owner().plugins.install({ name: 'hr' });
+    await t.owner().plugins.install({ name: 'xy' });
     await settle();
     expect(backfills()).toEqual([t.ids.otherOrg, t.ids.org]);
 
     // Uninstalled before it ran: nothing to send.
-    await t.other().plugins.uninstall({ name: 'hr' });
-    await t.owner().plugins.install({ name: 'hr' });
-    await t.owner().plugins.uninstall({ name: 'hr' });
+    await t.other().plugins.uninstall({ name: 'xy' });
+    await t.owner().plugins.install({ name: 'xy' });
+    await t.owner().plugins.uninstall({ name: 'xy' });
     await settle();
     expect(backfills()).toEqual([t.ids.otherOrg, t.ids.org]);
 
-    await t.owner().plugins.install({ name: 'hr' });
+    await t.owner().plugins.install({ name: 'xy' });
     await settle();
     api.jobs.length = 0;
   });
@@ -209,12 +212,12 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     const schedules = await queue().getSchedules('plugin.cron');
 
     expect(schedules.map(({ key, cron, timezone }) => ({ key, cron, timezone }))).toEqual([
-      { key: 'hr/sla.check', cron: '*/5 * * * *', timezone: 'UTC' },
+      { key: 'xy/sla.check', cron: '*/5 * * * *', timezone: 'UTC' },
     ]);
 
     // What pg-boss's cron pass sends when the schedule comes due.
     api.jobs.length = 0;
-    await queue().send('plugin.cron', schedules[0]?.data ?? null, { singletonKey: 'hr/sla.check' });
+    await queue().send('plugin.cron', schedules[0]?.data ?? null, { singletonKey: 'xy/sla.check' });
     await settle();
 
     expect(api.jobs.map(({ orgId, name, attempt }) => ({ orgId, name, attempt }))).toEqual([

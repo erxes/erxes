@@ -19,7 +19,7 @@ import { secrets } from './secrets';
 
 /**
  * Roles of an organisation: named sets of permissions (`contacts.delete`,
- * `hr.leave.approve`). Built in: `owner` (everything, including owner-only
+ * `acme.request.approve`). Built in: `owner` (everything, including owner-only
  * actions), `admin` (`*`: everything but owner-only) and `member` (editable).
  * Custom roles have keys `r_<id>`.
  */
@@ -59,7 +59,7 @@ export const users = pgTable(
     email: text(),
     /**
      * Signs in to erxes. Off for people the organisation keeps on its team without an
-     * account (workers who only use a plugin's own app, such as HR's): they count for
+     * account (workers who only use a plugin's own app, such as a plugin's mobile app): they count for
      * branches, departments and records, not for seats.
      */
     canSignIn: boolean().default(true).notNull(),
@@ -73,7 +73,7 @@ export const users = pgTable(
     lastName: text(),
     shortName: text(),
     employeeId: text(),
-    /** The member's code (3.x `users.code`): accounting prints it as a voucher's party code. */
+    /** The member's code (3.x `users.code`): a plugin may print it as a party's code. */
     code: text(),
     phone: text(),
     birthDate: date({ mode: 'string' }),
@@ -103,7 +103,7 @@ export const users = pgTable(
     isSupport: boolean().default(false).notNull(),
     /**
      * The member's notification choices: `muted` lists kinds
-     * (`core.customer.updated`) or whole sources (`hr`) they don't want.
+     * (`core.customer.updated`) or whole sources (`acme`) they don't want.
      */
     notificationSettings: jsonb()
       .$type<{

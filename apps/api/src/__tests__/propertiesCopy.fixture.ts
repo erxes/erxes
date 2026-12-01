@@ -105,7 +105,7 @@ export const FIELDS = [
   field('fSpent', 'number', 'Total spent', { code: 'total_spent', plugin: 'shop' }),
   field('fSector', 'select', 'Sector', { options: ['Retail'] }, 'company'),
   field('fWeight', 'number', 'Weight', {}, 'product'),
-  field('fShift', 'text', 'Shift', { groupId: 'gTeam' }, 'hr.employee'),
+  field('fShift', 'text', 'Shift', { groupId: 'gTeam' }, 'xy.employee'),
 ];
 
 /** Old values: [field, record, position, column, value]. */
@@ -213,7 +213,7 @@ const seed = async (client: Client) => {
   await q(
     `insert into core_field_groups (id, org_id, content_type, name, code, "order", applies_to, archived_at) values
       ('gContact', $1, 'customer', 'Contact', 'contact', 2, '{}', null),
-      ('gTeam', $1, 'hr.employee', 'Team', 'team', 0, '{"team":["t1"]}', now())`,
+      ('gTeam', $1, 'xy.employee', 'Team', 'team', 0, '{"team":["t1"]}', now())`,
     [ORG],
   );
   await inOrder(FIELDS, (row) =>
@@ -245,7 +245,7 @@ const seed = async (client: Client) => {
   );
   await q(
     `insert into core_views (id, org_id, record_type, name, filter, created_by)
-      values ('v2', $1, 'hr:employee', 'Night shift', $2, 'u1')`,
+      values ('v2', $1, 'xy:employee', 'Night shift', $2, 'u1')`,
     [
       ORG,
       JSON.stringify({

@@ -120,35 +120,35 @@ describe('roles and permissions', () => {
 
   it("puts plugin permissions in roles and in the member's plugin session", async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1.0.0',
       scopes: ['notifications:write'],
       permissions: [
-        { action: 'hr.leave.approve', label: 'Approve leave' },
-        { action: 'hr.salary.view', label: 'See salaries' },
+        { action: 'xy.leave.approve', label: 'Approve leave' },
+        { action: 'xy.salary.view', label: 'See salaries' },
       ],
     });
 
     const catalog = await t.owner().roles.permissions({});
 
-    expect(catalog.data.filter((item) => item.source === 'hr').map((item) => item.action)).toEqual([
-      'hr.leave.approve',
-      'hr.salary.view',
+    expect(catalog.data.filter((item) => item.source === 'xy').map((item) => item.action)).toEqual([
+      'xy.leave.approve',
+      'xy.salary.view',
     ]);
 
     const approver = await t.owner().roles.create({
       name: 'Approver',
-      permissions: ['contacts.view', 'team.view', 'hr.leave.approve'],
+      permissions: ['contacts.view', 'team.view', 'xy.leave.approve'],
     });
 
     await setRole(t.ids.member, approver.key);
 
-    const session = await t.member().plugins.session({ name: 'hr' });
-    const member = await verifyPluginSession(session.token, { coreUrl: t.url(''), plugin: 'hr' });
+    const session = await t.member().plugins.session({ name: 'xy' });
+    const member = await verifyPluginSession(session.token, { coreUrl: t.url(''), plugin: 'xy' });
 
-    expect(member.permissions).toEqual(['hr.leave.approve']);
-    expect(member.can('hr.leave.approve')).toBe(true);
-    expect(member.can('hr.salary.view')).toBe(false);
+    expect(member.permissions).toEqual(['xy.leave.approve']);
+    expect(member.can('xy.leave.approve')).toBe(true);
+    expect(member.can('xy.salary.view')).toBe(false);
   });
 
   it('audits role changes', async () => {

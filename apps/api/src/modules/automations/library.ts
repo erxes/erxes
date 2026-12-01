@@ -177,7 +177,7 @@ export const AUTOMATION_TEMPLATES: {
     id: 'paid',
     name: 'Thank customers for payments',
     description:
-      'When an invoice is paid, tell the team and send the data to your accounting system.',
+      'When an invoice is paid, tell the team and send the data to your bookkeeping system.',
     definition: {
       trigger: { kind: 'event', event: 'core.payment.paid' },
       steps: [
@@ -194,7 +194,7 @@ export const AUTOMATION_TEMPLATES: {
           id: 'post',
           type: 'action',
           action: 'core.webhook.post',
-          input: { url: 'https://example.com/accounting' },
+          input: { url: 'https://example.com/invoices' },
         },
       ],
       reentry: 'always',

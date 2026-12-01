@@ -19,7 +19,7 @@ const actions = [
     { key: 'agentId', label: 'Agent', type: 'team_agent', required: true },
     { key: 'prompt', label: 'Task', type: 'longtext', required: true },
   ]),
-  action('hr.leave.approve', 'Approve leave', [
+  action('xy.leave.approve', 'Approve leave', [
     { key: 'leaveId', label: 'Leave', type: 'plugin_record', required: true },
     { key: 'note', label: 'Note', type: 'text', required: false },
   ]),
@@ -36,7 +36,7 @@ describe('a step’s line on its card', () => {
     expect(lineOf('core.assistant.ask', { agentId: 'agent-17', prompt: 'Weekly report' })).toBe(
       'Task: Weekly report',
     );
-    expect(lineOf('hr.leave.approve', { leaveId: 'leave-3', note: 'Approved' })).toBe(
+    expect(lineOf('xy.leave.approve', { leaveId: 'leave-3', note: 'Approved' })).toBe(
       'Note: Approved',
     );
   });

@@ -10,39 +10,39 @@ describe('portals (decision 42)', { timeout: 300_000 }, () => {
 
   it('lets members add a portal that plugins put their records on, and sign customers in once there', async () => {
     const portal = await t.owner().portals.create({
-      name: 'Nomad Tours',
-      origins: ['https://tours.example.mn'],
-      iosBundleIds: ['mn.nomad.tours'],
+      name: 'Nomad Site',
+      origins: ['https://site.example.mn'],
+      iosBundleIds: ['mn.nomad.site'],
     });
 
     expect(portal).toMatchObject({ emailSignIn: true, phoneSignIn: true, senderName: null });
 
     // No plugin on it yet: its key trades for no token, so it signs nobody in.
-    const origin = 'https://tours.example.mn';
+    const origin = 'https://site.example.mn';
 
     const { secret: key } = await t
       .owner()
-      .portals.createKey({ id: portal.id, name: 'Tours app', kind: 'publishable' });
+      .portals.createKey({ id: portal.id, name: 'Site app', kind: 'publishable' });
 
     await expect(t.tradeKey(key, origin)).rejects.toMatchObject({
       status: 401,
       code: 'INVALID_TOKEN',
     });
 
-    expect(await t.hr().portals.attach({ id: portal.id, recordId: 'tours-1' })).toMatchObject({
+    expect(await t.xy().portals.attach({ id: portal.id, recordId: 'site-1' })).toMatchObject({
       portalId: portal.id,
-      plugin: 'hr',
-      recordId: 'tours-1',
+      plugin: 'xy',
+      recordId: 'site-1',
     });
 
     expect(await t.owner().portals.get({ id: portal.id })).toMatchObject({
-      plugins: ['hr'],
+      plugins: ['xy'],
       accounts: 0,
     });
     const browser = t.app({ origin, portalToken: await t.tradeKey(key, origin) });
 
     expect(await browser.api.customerAuth.methods()).toEqual({
-      name: 'Nomad Tours',
+      name: 'Nomad Site',
       email: true,
       phone: 'code',
       phoneMethods: ['code'],
@@ -52,11 +52,11 @@ describe('portals (decision 42)', { timeout: 300_000 }, () => {
     });
 
     // The plugin's record moves: off the portal it was on.
-    await t.hr().portals.attach({ id: t.sites.outlet, recordId: 'tours-1' });
+    await t.xy().portals.attach({ id: t.sites.outlet, recordId: 'site-1' });
 
     expect((await t.owner().portals.get({ id: portal.id })).plugins).toEqual([]);
 
-    await t.hr().portals.attach({ id: portal.id, recordId: 'tours-1' });
+    await t.xy().portals.attach({ id: portal.id, recordId: 'site-1' });
 
     // Members set it up; plugins and other members don't.
     await expect(t.member().portals.update({ id: portal.id, name: 'Mine' })).rejects.toMatchObject({
@@ -76,7 +76,7 @@ describe('portals (decision 42)', { timeout: 300_000 }, () => {
 
   it('makes one portal for a record its plugin saves twice at once', async () => {
     const save = () =>
-      t.hr().portals.save({ recordId: 'site-twice', name: 'Twice Site', origins: [] });
+      t.xy().portals.save({ recordId: 'site-twice', name: 'Twice Site', origins: [] });
 
     const [first, second] = await Promise.all([save(), save()]);
 
@@ -245,7 +245,7 @@ describe('portals (decision 42)', { timeout: 300_000 }, () => {
     const origin = 'https://popup.example.mn';
     const portal = await t.owner().portals.create({ name: 'Pop-up', origins: [origin] });
 
-    await t.hr().portals.attach({ id: portal.id, recordId: 'popup-1' });
+    await t.xy().portals.attach({ id: portal.id, recordId: 'popup-1' });
 
     const { secret: key } = await t
       .owner()

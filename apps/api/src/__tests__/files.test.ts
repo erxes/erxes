@@ -231,13 +231,13 @@ describe('files', () => {
     });
 
     const viaPlugin = await t
-      .hr()
+      .xy()
       .files.createUpload({ name: 'contract.pdf', contentType: 'application/pdf', size: 4 });
 
     expect(viaPlugin.file).toMatchObject({
-      source: 'hr',
+      source: 'xy',
       actorType: 'plugin',
-      actorId: 'hr',
+      actorId: 'xy',
     });
   });
 
@@ -250,7 +250,7 @@ describe('files', () => {
     );
 
     // …a plugin hands it to browsers on its own, so it gets the address under APP_URL.
-    const link = (await t.hr().files.get({ id: done.id })).downloadUrl ?? '';
+    const link = (await t.xy().files.get({ id: done.id })).downloadUrl ?? '';
 
     expect(link).toMatch(/^https?:\/\/[^/]+\/core\/v1\/files\/signed\//);
     expect(await (await fetch(t.url(new URL(link).pathname))).text()).toBe('pixels');

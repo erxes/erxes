@@ -64,16 +64,16 @@ export const PluginRelationField = z
 export type PluginRelationField = z.infer<typeof PluginRelationField>;
 
 /**
- * Records of the plugin that belong to customers or companies (a customer's deals, orders,
- * tickets), so their lists filter by them: "has more than 3 deals", "total won amount over
+ * Records of the plugin that belong to customers or companies (a customer's items, orders,
+ * tickets), so their lists filter by them: "has more than 3 items", "total won amount over
  * 1,000,000", "last order more than 60 days ago". The plugin keeps a view, `view`, named
  * `<plugin>_*` and owned by its database role, with one row per related record: `record_id` (the
  * customer's or company's id) and a column per field. It grants core reading it:
  *
- *   CREATE VIEW sales_customer_deals AS
- *     SELECT d.org_id, c.customer_id AS record_id, d.amount, d.stage, d.created_at
- *     FROM sales_deals d JOIN sales_deal_customers c ON c.deal_id = d.id AND c.org_id = d.org_id;
- *   GRANT SELECT ON sales_customer_deals TO erxes_core_reader;
+ *   CREATE VIEW acme_customer_items AS
+ *     SELECT i.org_id, c.customer_id AS record_id, i.amount, i.stage, i.created_at
+ *     FROM acme_items i JOIN acme_item_customers c ON c.item_id = i.id AND c.org_id = i.org_id;
+ *   GRANT SELECT ON acme_customer_items TO erxes_core_reader;
  *
  * The view reads as its owner, so the plugin tables' row level security keeps it to the
  * organisation. Members whose role lacks `permission` don't see it in the filter.
@@ -83,7 +83,7 @@ export const PluginRelation = z.object({
     .string()
     .regex(/^[a-z][a-z0-9_]{0,39}$/, 'lower case letters, digits and _ (starting with a letter)'),
   contentType: z.enum(CONTENT_TYPES),
-  /** What the related records are, in plural: `Deals`, `Orders`. */
+  /** What the related records are, in plural: `Items`, `Orders`. */
   label: z.string().trim().min(1).max(60),
   view: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/, 'a view of the plugin: <plugin>_<name>'),
   /** One of the manifest's `permissions`, which a member needs to filter by it. */

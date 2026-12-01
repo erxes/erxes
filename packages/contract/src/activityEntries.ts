@@ -8,7 +8,7 @@ import { TimelineTarget } from './timelines';
 
 /**
  * Activity types core records itself; `data` has a known shape for each.
- * Plugin types (`ecom.order.paid`) carry a `summary` instead.
+ * Plugin types (`acme.order.paid`) carry a `summary` instead.
  */
 export const CORE_ACTIVITY_TYPES = [
   'customer.created',
@@ -126,7 +126,7 @@ export const ActivityInput = createUpdateSchema(activities, {
   .pick({
     targetType: true,
     targetId: true,
-    /** Must start with the plugin's name: `ecom.order.paid`. */
+    /** Must start with the plugin's name: `acme.order.paid`. */
     type: true,
     /** The line shown on the timeline. */
     summary: true,

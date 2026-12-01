@@ -2,7 +2,7 @@
  * Registers a plugin (if new) and gives it a new client secret, printed once.
  * The previous secret keeps working for 24 hours, so a running plugin can be
  * redeployed with the new one without downtime:
- *   pnpm plugin:secret hr
+ *   pnpm plugin:secret acme
  */
 import { configureDb, runMigrations } from '@erxes/core-db';
 import { parseArgs } from 'node:util';

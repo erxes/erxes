@@ -19,7 +19,7 @@ import { FilterField } from './views';
 // ─── Catalog ────────────────────────────────────────────────────────────────
 
 /**
- * A kind of a plugin's own records (`pipeline`, `stage`) its API lists for the builder's pickers,
+ * A kind of a plugin's own records (`group`, `stage`) its API lists for the builder's pickers,
  * or of an app's (`page`, `repository`), which core lists with the step's connection.
  */
 export const RecordType = z
@@ -82,9 +82,9 @@ export const ActionField = z
     /** The key of a `data_field` input: this value takes that field's type (a date, a choice …). */
     sameTypeAs: z.string().optional(),
     /**
-     * A `plugin_record` input's records (`pipeline`): web lists them from
+     * A `plugin_record` input's records (`group`): web lists them from
      * `GET <api.url>/automations/records/<recordType>`, which answers `[{ value, label }]`,
-     * and offers the run's values of that `recordType` (the trigger's task, a created deal).
+     * and offers the run's values of that `recordType` (the trigger's task, a created item).
      */
     recordType: RecordType.optional(),
     /** A `plugin_record` input that takes several records: its value is a list of ids. */
@@ -157,7 +157,7 @@ export const ActionFields = z
   );
 
 /**
- * An action a plugin's manifest declares for automations (`hr.leave.create`): core POSTs
+ * An action a plugin's manifest declares for automations (`acme.request.create`): core POSTs
  * `{ input, context }` to `<api.url>/automations/actions/<type>` with a core token and an
  * `Idempotency-Key`; the JSON answer is the step's output. A `plugin_record` field's choices
  * come from `GET <api.url>/automations/records/<recordType>?parent=<its dependsOn value>`,
@@ -171,7 +171,7 @@ export const PluginAction = z.object({
   /** One of the manifest's `integrations` it acts through, else 400 UNKNOWN_INTEGRATION. */
   integration: IntegrationKey.optional(),
   fields: ActionFields.default([]),
-  /** What its JSON answer holds that later steps can insert (`dealId` as "Deal"). */
+  /** What its JSON answer holds that later steps can insert (`itemId` as "Item"). */
   outputs: z.array(DataField).max(50).optional(),
 });
 
@@ -182,7 +182,7 @@ export const ActionInfo = z.object({
   source: z.string(),
   /**
    * The integration it belongs to: core's (`qpay`, listed only while connected here) or a
-   * plugin's (`frontline.facebook`); null for an action of no integration.
+   * plugin's (`acme.facebook`); null for an action of no integration.
    */
   integration: z.string().nullable(),
   /** That integration's name (`QPay`), for the builder's group. */
@@ -190,7 +190,7 @@ export const ActionInfo = z.object({
   /** Needs a customer or company as the run's subject. */
   subject: z.enum(AUTOMATION_SUBJECTS).nullable(),
   fields: z.array(ActionField),
-  /** What the step answers, for later steps (`dealId` of "Create a deal"). */
+  /** What the step answers, for later steps (`itemId` of "Create an item"). */
   outputs: z.array(DataField),
 });
 

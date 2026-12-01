@@ -18,7 +18,7 @@ export {
   type WithCorePayload,
 } from './eventTypeInfo';
 
-/** `core.customer.created`, `core.customer.*`, `hr.*` or `*`. */
+/** `core.customer.created`, `core.customer.*`, `acme.*` or `*`. */
 export const EventPattern = z
   .string()
   .trim()

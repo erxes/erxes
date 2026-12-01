@@ -8,8 +8,8 @@ import { useTwoOrgs } from './support';
 
 type Manifest = z.input<typeof PluginManifest>;
 
-const SALES: Manifest = {
-  title: 'Sales',
+const STARK: Manifest = {
+  title: 'Stark',
   version: '1.0.0',
   scopes: ['fields:write', 'customers:read'],
   fields: [
@@ -47,7 +47,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
   };
 
   it('makes a field per manifest field in every organisation, owned by the plugin', async () => {
-    await register(SALES);
+    await register(STARK);
 
     for (const client of [t.owner(), t.other()]) {
       expect(
@@ -58,9 +58,9 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
           readOnly: settings.readOnly,
         })),
       ).toEqual([
-        { key: 'total_spent', type: 'number', plugin: 'hr', readOnly: true },
-        { key: 'last_order_at', type: 'date', plugin: 'hr', readOnly: true },
-        { key: 'tier', type: 'select', plugin: 'hr', readOnly: true },
+        { key: 'total_spent', type: 'number', plugin: 'xy', readOnly: true },
+        { key: 'last_order_at', type: 'date', plugin: 'xy', readOnly: true },
+        { key: 'tier', type: 'select', plugin: 'xy', readOnly: true },
       ]);
     }
 
@@ -78,7 +78,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     const refused = {
       status: 403,
       code: 'PLUGIN_FIELD',
-      data: { fieldId: spent.id, plugin: 'hr' },
+      data: { fieldId: spent.id, plugin: 'xy' },
     };
 
     await expect(owner.dataFields.update({ id: spent.id, label: 'Mine' })).rejects.toMatchObject(
@@ -121,7 +121,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     const before = await quiet();
 
     await expect(
-      t.hr().dataValues.setPluginValues({
+      t.xy().dataValues.setPluginValues({
         contentType: 'customer',
         values: [
           { recordId: anu.id, code: 'total_spent', value: 120 },
@@ -140,20 +140,20 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     expect(await quiet()).toEqual(before);
 
     await expect(
-      t.hr().dataValues.setPluginValues({
+      t.xy().dataValues.setPluginValues({
         contentType: 'customer',
         values: [{ recordId: anu.id, code: 'nope', value: 1 }],
       }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_FIELD', data: { fieldId: 'nope' } });
     await expect(
-      t.hr().dataValues.setPluginValues({
+      t.xy().dataValues.setPluginValues({
         contentType: 'customer',
         values: [{ recordId: anu.id, code: 'total_spent', value: 'lots' }],
       }),
     ).rejects.toMatchObject({ code: 'INVALID_FIELD_VALUE', data: { fieldId: 'total_spent' } });
 
     // Null or empty clears a value.
-    await t.hr().dataValues.setPluginValues({
+    await t.xy().dataValues.setPluginValues({
       contentType: 'customer',
       values: [{ recordId: anu.id, code: 'tier', value: '' }],
     });
@@ -167,7 +167,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     if (!anu) throw new Error('no customer');
 
     await register({
-      ...SALES,
+      ...STARK,
       fields: [
         { code: 'total_spent', contentType: 'customer', label: 'Total spent', type: 'text' },
         { code: 'tier', contentType: 'customer', label: 'Tier', type: 'select', options: ['gold'] },
@@ -182,7 +182,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
       tier: null,
     });
 
-    await register(SALES);
+    await register(STARK);
 
     const back = await owner.customers.get({ id: anu.id });
 
@@ -194,7 +194,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     const owner = t.owner();
     const keys = async () => (await fieldsOf('core.customer')).map((field) => field.key);
 
-    await owner.plugins.uninstall({ name: 'hr' });
+    await owner.plugins.uninstall({ name: 'xy' });
     expect(await keys()).toEqual([]);
     expect(
       (await owner.views.fields({ recordType: 'customer' })).data.map((field) => field.path),
@@ -202,7 +202,7 @@ describe('Data Extensions fields a plugin declares', { timeout: 300_000 }, () =>
     // The other organisation still has it.
     expect((await fieldsOf('core.customer', t.other())).length).toBe(3);
 
-    await owner.plugins.install({ name: 'hr' });
+    await owner.plugins.install({ name: 'xy' });
     expect(await keys()).toEqual(['total_spent', 'last_order_at', 'tier']);
   });
 });

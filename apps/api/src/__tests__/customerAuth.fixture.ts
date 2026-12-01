@@ -41,7 +41,7 @@ export const lastCode = async (to: string) => {
 };
 
 /**
- * Acme and Globex (`useTwoOrgs`), where the test plugin `hr` keeps portals
+ * Acme and Globex (`useTwoOrgs`), where the test plugin `xy` keeps portals
  * (Acme's shop and outlet, Globex's shop), and a portal as a browser would call core.
  */
 export const useCustomers = () => {
@@ -167,7 +167,7 @@ export const useCustomers = () => {
 
     const save = (org: string, recordId: string, site: Site) =>
       t
-        .hr(org)
+        .xy(org)
         .portals.save({ recordId, name: `${site} shop`, origins: [siteOrigin(site)] })
         .then((portal) => portal.id);
 

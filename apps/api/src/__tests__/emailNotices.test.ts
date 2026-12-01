@@ -33,8 +33,8 @@ describe('email sending notices', { timeout: 240_000 }, () => {
   it('tells admins once a day, as it happens, that the day’s limit is reached', async () => {
     await t.resetAcme({ sentToday: 499 });
 
-    await t.hr().emails.send({ to: ['last-1@mail.mn'], subject: 'Last', body: 'Hi' });
-    await t.hr().emails.send({ to: ['last-2@mail.mn'], subject: 'Held', body: 'Hi' });
+    await t.xy().emails.send({ to: ['last-1@mail.mn'], subject: 'Last', body: 'Hi' });
+    await t.xy().emails.send({ to: ['last-2@mail.mn'], subject: 'Held', body: 'Hi' });
     expect(await t.deliveryTo('last-2@mail.mn')).toMatchObject({ error: 'daily_limit' });
     await settle();
 

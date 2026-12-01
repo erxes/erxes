@@ -20,7 +20,7 @@ import { prepareValues } from './values';
 import { afterWrite, askedBy } from './writeRules';
 
 /**
- * Data Extensions values on core's and plugins' records (`core.customer`, `hr.employee`).
+ * Data Extensions values on core's and plugins' records (`core.customer`, `acme.item`).
  * Core keeps its own records' values in the record type's table (`ext_core_<type>`), a row per
  * record that has any; a plugin keeps its records' in its own tables, and core reads them from
  * the `custom_fields` of the plugin's view.

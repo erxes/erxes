@@ -83,10 +83,10 @@ export const RecordOpenerProvider = ({
 
 /**
  * Opens a record, or a new draft, in core's side panel.
- * `const { open, openNew } = useOpenRecord()`: `open({ contentType: 'sales:deal', contentId })`
+ * `const { open, openNew } = useOpenRecord()`: `open({ contentType: 'acme:item', contentId })`
  * opens a record in core's side panel, the page staying under it, on its default tab, or on
- * the one `tab` names (`open({ contentType: 'hr:employee', contentId, tab: 'leave' })`), and
- * `openNew('sales:deal', { stageId })` opens a draft that becomes the record on Save. Any
+ * the one `tab` names (`open({ contentType: 'acme:item', contentId, tab: 'history' })`), and
+ * `openNew('acme:item', { stageId })` opens a draft that becomes the record on Save. Any
  * type core or an installed plugin registers opens (`IUIConfig.recordTypes`). `canOpen` is
  * false outside erxes (a plugin page rendered on its own), where both do nothing.
  *
@@ -160,6 +160,6 @@ export const setRecordPage = page.set;
 /**
  * A record on its own page, as core draws a customer's.
  * The record's View at full size, under the page header, with Back to its list. A plugin
- * routes its record type's `detailPath` to `<RecordPage contentType="sales:deal" contentId={id} listPath="/sales/deals" />`.
+ * routes its record type's `detailPath` to `<RecordPage contentType="acme:item" contentId={id} listPath="/acme/items" />`.
  */
 export const RecordPage = page.Host;

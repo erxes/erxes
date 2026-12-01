@@ -101,7 +101,7 @@ describe('organisation time zone', { timeout: 240_000 }, () => {
 
   it('counts the email limit by the organisation’s day, which starts at its midnight', async () => {
     await t.owner().organizations.update({ timezone: 'Asia/Ulaanbaatar' });
-    await t.hr().emails.send({ to: ['tz-day@mail.mn'], subject: 'Day', body: 'Hi' });
+    await t.xy().emails.send({ to: ['tz-day@mail.mn'], subject: 'Day', body: 'Hi' });
 
     const [ramp] = await adminDb()
       .select({ day: emailRamps.day })
@@ -149,7 +149,7 @@ describe('organisation time zone', { timeout: 240_000 }, () => {
 
     const { sentToday } = await t.owner().emails.limits();
 
-    await t.hr().emails.send({ to: ['tz-carry@mail.mn'], subject: 'Carry', body: 'Hi' });
+    await t.xy().emails.send({ to: ['tz-carry@mail.mn'], subject: 'Carry', body: 'Hi' });
     expect(await rampDay()).toBe(dayIn(new Date(), west));
 
     await t.owner().organizations.update({ timezone: east });

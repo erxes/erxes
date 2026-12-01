@@ -17,7 +17,7 @@ describe('plugin fields members see', { timeout: 120_000 }, () => {
 
   it('shows a plugin’s fields only while it is installed with fields:write', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'Sales',
+      title: 'Stark',
       version: '1.0.0',
       scopes: ['fields:write', 'customers:read'],
       fields: [
@@ -43,13 +43,13 @@ describe('plugin fields members see', { timeout: 120_000 }, () => {
     await adminDb()
       .update(pluginInstallations)
       .set({ grantedScopes: ['customers:read'] })
-      .where(and(eq(pluginInstallations.orgId, t.ids.org), eq(pluginInstallations.plugin, 'hr')));
+      .where(and(eq(pluginInstallations.orgId, t.ids.org), eq(pluginInstallations.plugin, 'xy')));
     expect(await shown()).toEqual(hidden);
 
-    await owner.plugins.install({ name: 'hr' });
+    await owner.plugins.install({ name: 'xy' });
     expect(await shown()).toEqual(listed);
 
-    await owner.plugins.uninstall({ name: 'hr' });
+    await owner.plugins.uninstall({ name: 'xy' });
     expect(await shown()).toEqual(hidden);
     // The other organisation still has it.
     expect(await pluginKeys(t.other())).toEqual(['total_spent']);
@@ -59,7 +59,7 @@ describe('plugin fields members see', { timeout: 120_000 }, () => {
     const other = t.other();
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'Sales',
+      title: 'Stark',
       version: '1.0.0',
       scopes: ['fields:write', 'customers:read'],
       fields: [

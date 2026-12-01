@@ -32,7 +32,7 @@ const Question = AssistantWorkQuestion.extend({
     .string()
     .optional()
     .describe(
-      'The permission action a person needs to approve, such as "operation.task.update"; leave it out when anyone who sees the record may answer',
+      'The permission action a person needs to approve, such as "acme.task.update"; leave it out when anyone who sees the record may answer',
     ),
 });
 

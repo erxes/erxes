@@ -34,16 +34,16 @@ describe('automation contracts healed by real data', { timeout: 240_000 }, () =>
   const catalog = () => t.owner().automations.catalog({});
 
   const outputsOf = async () =>
-    (await catalog()).actions.find((item) => item.type === 'hr.ticket.create')?.outputs;
+    (await catalog()).actions.find((item) => item.type === 'xy.ticket.create')?.outputs;
 
   it('fixes a declared type the events contradict, and offers events the plugin never declared', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '4.0.0',
       scopes: ['events:write'],
       events: [
         {
-          type: 'hr.leave.approved',
+          type: 'xy.leave.approved',
           label: 'Leave approved',
           fields: [
             { key: 'days', label: 'Days', type: 'number' },
@@ -53,28 +53,28 @@ describe('automation contracts healed by real data', { timeout: 240_000 }, () =>
       ],
     });
 
-    await t.hr().events.publish({
+    await t.xy().events.publish({
       events: [
-        { type: 'hr.leave.approved', payload: { days: 'three', approved: ['yes'], note: 'ok' } },
-        { type: 'hr.badge.scanned', payload: { door: 'Front', count: 2 } },
+        { type: 'xy.leave.approved', payload: { days: 'three', approved: ['yes'], note: 'ok' } },
+        { type: 'xy.badge.scanned', payload: { door: 'Front', count: 2 } },
       ],
     });
     await settle();
 
     const { triggers } = await catalog();
 
-    expect(triggers.filter((item) => item.source === 'hr').map((item) => item.type)).toEqual([
-      'hr.leave.approved',
-      'hr.badge.scanned',
+    expect(triggers.filter((item) => item.source === 'xy').map((item) => item.type)).toEqual([
+      'xy.leave.approved',
+      'xy.badge.scanned',
     ]);
-    expect(triggers.find((item) => item.type === 'hr.leave.approved')?.fields).toEqual([
+    expect(triggers.find((item) => item.type === 'xy.leave.approved')?.fields).toEqual([
       { key: 'days', label: 'Days', type: 'text' },
       { key: 'approved', label: 'Approved', type: 'list' },
       { key: 'note', label: 'Note', type: 'text' },
     ]);
-    expect(triggers.find((item) => item.type === 'hr.badge.scanned')).toMatchObject({
+    expect(triggers.find((item) => item.type === 'xy.badge.scanned')).toMatchObject({
       label: 'Badge scanned',
-      source: 'hr',
+      source: 'xy',
       seen: true,
       fields: [
         { key: 'count', label: 'Count', type: 'number' },
@@ -84,19 +84,19 @@ describe('automation contracts healed by real data', { timeout: 240_000 }, () =>
 
     const other = await t.other().automations.catalog({});
 
-    expect(other.triggers.some((item) => item.type === 'hr.badge.scanned')).toBe(false);
+    expect(other.triggers.some((item) => item.type === 'xy.badge.scanned')).toBe(false);
   });
 
   it("learns a plugin action's outputs from what it answers", async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '4.1.0',
       scopes: ['events:write'],
       api: { url: apiUrl },
-      events: [{ type: 'hr.leave.approved', label: 'Leave approved' }],
+      events: [{ type: 'xy.leave.approved', label: 'Leave approved' }],
       actions: [
         {
-          type: 'hr.ticket.create',
+          type: 'xy.ticket.create',
           label: 'Create ticket',
           fields: [],
           outputs: [{ key: 'number', label: 'Ticket number', type: 'number' }],
@@ -107,11 +107,11 @@ describe('automation contracts healed by real data', { timeout: 240_000 }, () =>
     expect(await outputsOf()).toEqual([{ key: 'number', label: 'Ticket number', type: 'number' }]);
 
     const id = await t.active('Ticket on leave', {
-      trigger: { kind: 'event', event: 'hr.leave.approved' },
-      steps: [{ id: 'ticket', type: 'action', action: 'hr.ticket.create', input: {} }],
+      trigger: { kind: 'event', event: 'xy.leave.approved' },
+      steps: [{ id: 'ticket', type: 'action', action: 'xy.ticket.create', input: {} }],
     });
 
-    await t.hr().events.publish({ events: [{ type: 'hr.leave.approved', payload: {} }] });
+    await t.xy().events.publish({ events: [{ type: 'xy.leave.approved', payload: {} }] });
     await settle();
 
     expect((await t.runsOf(id)).map((run) => run.status)).toEqual(['succeeded']);
@@ -122,7 +122,7 @@ describe('automation contracts healed by real data', { timeout: 240_000 }, () =>
       { key: 'urgent', label: 'Urgent', type: 'boolean' },
     ]);
     expect(
-      (await catalog()).triggers.filter((item) => item.source === 'hr').map((item) => item.type),
-    ).toEqual(['hr.leave.approved', 'hr.badge.scanned']);
+      (await catalog()).triggers.filter((item) => item.source === 'xy').map((item) => item.type),
+    ).toEqual(['xy.leave.approved', 'xy.badge.scanned']);
   });
 });

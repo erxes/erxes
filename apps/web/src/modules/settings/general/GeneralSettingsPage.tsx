@@ -173,7 +173,7 @@ const OtherCurrenciesField = ({ disabled }: { disabled: boolean }) => {
           <Form.Description>
             {t(
               'currencies-help',
-              'Plugins offer these besides the main currency, such as for accounts and deals.',
+              'Plugins offer these besides the main currency, such as for prices and payments.',
             )}
           </Form.Description>
         </Form.Item>

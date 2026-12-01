@@ -25,26 +25,26 @@ afterEach(unmount);
 
 describe('a plugin record in core’s side panel', () => {
   it('draws the plugin’s slots in core’s panel and expands to the plugin’s page', async () => {
-    const container = await render('/sales/deals?panel=/detail/sales:deal/d1');
+    const container = await render('/stark/items?panel=/detail/stark:item/d1');
 
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
-    expect(panel(container)).toContain('Deal d1');
+    expect(panel(container)).toContain('Item d1');
     expect(tabNames(container)).toEqual(['Detail', 'Notes']);
     expect(panel(container)).not.toContain('Terms of d1');
 
     await click(container.querySelector('[data-record-side-panel] button[aria-expanded]'));
 
-    await vi.waitFor(() => expect(address(container)).toBe('/sales/deals/d1'));
+    await vi.waitFor(() => expect(address(container)).toBe('/stark/items/d1'));
     await vi.waitFor(() => expect(container.textContent).toContain('d1 on its page'));
     expect(tabNames(container)).toEqual(['Terms', 'Notes']);
     expect(panel(container)).toContain('Terms of d1');
-    const crumbs = container.querySelectorAll('nav a[href="/sales"], nav a[href="/sales/deals"]');
-    expect([...crumbs].map((a) => a.textContent).join(' › ')).toBe('Sales › Deal');
+    const crumbs = container.querySelectorAll('nav a[href="/stark"], nav a[href="/stark/items"]');
+    expect([...crumbs].map((a) => a.textContent).join(' › ')).toBe('Stark › Item');
   });
 
   it.each([
-    ['the list its page names', '/sales/pipelines/p1/deals/d1', '/sales/pipelines/p1'],
-    ['the plugin’s first page without one', '/sales/deals/d1', '/sales'],
+    ['the list its page names', '/stark/lists/p1/items/d1', '/stark/lists/p1'],
+    ['the plugin’s first page without one', '/stark/items/d1', '/stark'],
   ])('a record deleted on its own page goes back to %s', async (_case, url, list) => {
     const container = await render(url);
 
@@ -58,14 +58,14 @@ describe('a plugin record in core’s side panel', () => {
     const container = await render('/tasks?panel=/detail/tasks:task/t1');
 
     // Fields (the plugin keeps the type's Data Extensions values) comes before relation tabs.
-    await vi.waitFor(() => expect(tabNames(container)).toEqual(['Detail', 'Fields', 'Deals']));
+    await vi.waitFor(() => expect(tabNames(container)).toEqual(['Detail', 'Fields', 'Items']));
     expect(panel(container)).toContain('Task t1');
 
-    await click(container.querySelector('[data-panel-tab="sales_ui:deals"]'));
-    await vi.waitFor(() => expect(panel(container)).toContain('Deal d1 of c1'));
-    await click(button(container, 'Deal d1 of c1'));
+    await click(container.querySelector('[data-panel-tab="stark_ui:items"]'));
+    await vi.waitFor(() => expect(panel(container)).toContain('Item d1 of c1'));
+    await click(button(container, 'Item d1 of c1'));
 
-    await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/sales:deal/d1'));
+    await vi.waitFor(() => expect(address(container)).toContain('panel=/detail/stark:item/d1'));
     await vi.waitFor(() => expect(panel(container)).toContain('d1 in the panel'));
 
     await click(container.querySelector('[data-record-side-panel] button[aria-label="Back"]'));
@@ -75,34 +75,34 @@ describe('a plugin record in core’s side panel', () => {
   });
 
   it('opens a draft with its opener’s defaults; Save puts the record in its place', async () => {
-    const container = await render('/sales/deals');
+    const container = await render('/stark/items');
 
-    await click(button(container, 'Add deal'));
-    await vi.waitFor(() => expect(panel(container)).toContain('Save deal in s1'));
-    expect(address(container)).toMatch(/panel=\/detail\/sales:deal\/new\//);
+    await click(button(container, 'Add item'));
+    await vi.waitFor(() => expect(panel(container)).toContain('Save item in s1'));
+    expect(address(container)).toMatch(/panel=\/detail\/stark:item\/new\//);
 
-    await click(button(container, 'Save deal in s1'));
+    await click(button(container, 'Save item in s1'));
 
     await vi.waitFor(() => expect(panel(container)).toContain('d9 in the panel'));
-    expect(address(container)).toContain('panel=/detail/sales:deal/d9');
+    expect(address(container)).toContain('panel=/detail/stark:item/d9');
   });
 
   it('opens a record on the tab its opener names, and expands to its page on that tab', async () => {
-    const container = await render('/sales/deals');
+    const container = await render('/stark/items');
 
     await click(button(container, 'Contract on terms'));
 
     await vi.waitFor(() => expect(selectedTab(container)).toBe('Terms'));
     expect(panel(container)).toContain('Terms of k1');
-    expect(address(container)).toContain('panel=/detail/sales:contract/k1');
+    expect(address(container)).toContain('panel=/detail/stark:contract/k1');
 
     await click(container.querySelector('[data-record-side-panel] button[aria-expanded]'));
 
-    await vi.waitFor(() => expect(address(container)).toBe('/sales/contracts/k1?tab=terms'));
+    await vi.waitFor(() => expect(address(container)).toBe('/stark/contracts/k1?tab=terms'));
   });
 
   it('opens a tab the record lacks on its default; opened again, only the tab changes', async () => {
-    const container = await render('/sales/deals');
+    const container = await render('/stark/items');
 
     await click(button(container, 'Contract on notes'));
     await vi.waitFor(() => expect(selectedTab(container)).toBe('Detail'));
@@ -114,11 +114,11 @@ describe('a plugin record in core’s side panel', () => {
   });
 
   it('keeps a crashing slot to itself: the header still closes the panel', async () => {
-    const container = await render('/sales/deals?panel=/detail/sales:broken/b1');
+    const container = await render('/stark/items?panel=/detail/stark:broken/b1');
 
-    await vi.waitFor(() => expect(panel(container)).toContain('sales stopped working'));
-    expect(panel(container)).toContain('deal exploded');
-    expect(panel(container)).toContain('Deal b1');
+    await vi.waitFor(() => expect(panel(container)).toContain('stark stopped working'));
+    expect(panel(container)).toContain('item exploded');
+    expect(panel(container)).toContain('Item b1');
 
     await click(container.querySelector('[data-record-side-panel] button[aria-label="Close"]'));
 
@@ -127,13 +127,13 @@ describe('a plugin record in core’s side panel', () => {
 
   it.each([
     ['another plugin’s type', 'shop:order'],
-    ['a type whose page is outside the plugin', 'sales:quote'],
-    ['a plugin the member may not use', 'hr:employee'],
+    ['a type whose page is outside the plugin', 'stark:quote'],
+    ['a plugin the member may not use', 'xy:employee'],
     ['no plugin at all', 'crm:lead'],
   ])('shows nothing for %s', async (_case, contentType) => {
-    const container = await render(`/sales/deals?panel=/detail/${contentType}/x1`);
+    const container = await render(`/stark/items?panel=/detail/${contentType}/x1`);
 
     await vi.waitFor(() => expect(panel(container)).toContain('Nothing here'));
-    expect(panel(container)).not.toContain('Deal');
+    expect(panel(container)).not.toContain('Item');
   });
 });

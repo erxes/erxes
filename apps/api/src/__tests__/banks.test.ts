@@ -216,7 +216,7 @@ describe('bank accounts', { timeout: 120_000 }, () => {
 
     await expect(t.member().banks.accounts({ id })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(
-      t.member().banks.transfer({ id, ...transfer('pay-hr-0000001'), type: 'domestic' }),
+      t.member().banks.transfer({ id, ...transfer('pay-xy-0000001'), type: 'domestic' }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(
       t.member().integrations.connect({ name: 'TDB 2', key: 'tdb-cgw', keys: tdbKeys }),

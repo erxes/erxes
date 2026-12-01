@@ -17,7 +17,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
   });
 
   const paidReceipt = async () => {
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       amount: 22_000,
       currency: 'MNT',
       description: 'Order #9',
@@ -47,9 +47,9 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
 
     const { data } = await t.owner().ebarimt.printTemplates({});
 
-    expect(data.map((row) => row.plugin)).toEqual(['core', 'hr']);
+    expect(data.map((row) => row.plugin)).toEqual(['core', 'xy']);
     expect(data[1]).toMatchObject({
-      plugin: 'hr',
+      plugin: 'xy',
       paperSize: '80mm',
       headerText: '',
       updatedAt: null,
@@ -73,11 +73,11 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     await saveEbarimt(t.owner(), settings());
 
     await expect(
-      t.owner().ebarimt.savePrintTemplate({ plugin: 'sales', paperSize: '58mm' }),
+      t.owner().ebarimt.savePrintTemplate({ plugin: 'stark', paperSize: '58mm' }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
     await expect(
       t.owner().ebarimt.savePrintTemplate({
-        plugin: 'hr',
+        plugin: 'xy',
         blocks: [
           { type: 'qr', visible: true },
           { type: 'qr', visible: false },
@@ -86,7 +86,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     ).rejects.toMatchObject({ status: 400 });
 
     const saved = await t.owner().ebarimt.savePrintTemplate({
-      plugin: 'hr',
+      plugin: 'xy',
       paperSize: '58mm',
       blocks: [
         { type: 'lottery', visible: true },
@@ -122,7 +122,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
       preview.html.indexOf('data-block="merchant"'),
     );
 
-    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'hr' })).toMatchObject({
+    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'xy' })).toMatchObject({
       paperSize: '80mm',
       footerText: '',
       updatedAt: null,
@@ -131,10 +131,10 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
 
   it('prints an issued receipt with its plugin’s template', async () => {
     await saveEbarimt(t.owner(), settings());
-    await t.owner().ebarimt.savePrintTemplate({ plugin: 'hr', footerText: 'Come again' });
+    await t.owner().ebarimt.savePrintTemplate({ plugin: 'xy', footerText: 'Come again' });
 
     const { invoice, receipt } = await paidReceipt();
-    const printed = await t.hr().ebarimt.printReceipt({ id: receipt.id });
+    const printed = await t.xy().ebarimt.printReceipt({ id: receipt.id });
 
     expect(printed.paperSize).toBe('80mm');
     expect(printed.html).toContain('Come again');
@@ -150,9 +150,9 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     });
 
     // Refunded in full: the receipt is returned and no longer prints.
-    await t.hr().payments.refund({ id: invoice.id, reason: 'Cancelled' });
+    await t.xy().payments.refund({ id: invoice.id, reason: 'Cancelled' });
     await settle();
-    await expect(t.hr().ebarimt.printReceipt({ id: receipt.id })).rejects.toMatchObject({
+    await expect(t.xy().ebarimt.printReceipt({ id: receipt.id })).rejects.toMatchObject({
       status: 409,
       code: 'RECEIPT_NOT_PRINTABLE',
     });
@@ -203,7 +203,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     expect((await t.owner().ebarimt.printReceipt({ id: issued?.id ?? '' })).html).toContain(
       '<span>Нийт дүн</span><span>90.00</span>',
     );
-    await expect(t.hr().ebarimt.printReceipt({ id: issued?.id ?? '' })).rejects.toMatchObject({
+    await expect(t.xy().ebarimt.printReceipt({ id: issued?.id ?? '' })).rejects.toMatchObject({
       status: 404,
     });
 
@@ -224,7 +224,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
 
     fake.refuse = null;
     expect(refused).toMatchObject({ kind: 'put', status: 'failed', inactiveAt: null });
-    await expect(t.hr().ebarimt.printReceipt({ id: refused.id })).rejects.toMatchObject({
+    await expect(t.xy().ebarimt.printReceipt({ id: refused.id })).rejects.toMatchObject({
       status: 409,
       code: 'RECEIPT_NOT_PRINTABLE',
     });
@@ -233,26 +233,26 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
   it('names each template by its plugin, keeps each plugin’s own, and audits saves and real resets', async () => {
     await saveEbarimt(t.owner(), settings());
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '3',
       scopes: ['payments:read', 'payments:write'],
     });
 
     await expect(
-      t.owner().ebarimt.savePrintTemplate({ plugin: 'sales', paperSize: '58mm' }),
+      t.owner().ebarimt.savePrintTemplate({ plugin: 'stark', paperSize: '58mm' }),
     ).rejects.toMatchObject({
       code: 'INVALID_INPUT',
       data: {
-        issues: [{ path: ['plugin'], message: "eBarimt doesn't issue receipts for sales" }],
+        issues: [{ path: ['plugin'], message: "eBarimt doesn't issue receipts for stark" }],
       },
     });
 
-    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'hr' })).toMatchObject({
-      title: 'HR',
+    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'xy' })).toMatchObject({
+      title: 'XY',
     });
     expect(
-      await t.owner().ebarimt.savePrintTemplate({ plugin: 'hr', paperSize: '58mm' }),
-    ).toMatchObject({ plugin: 'hr', title: 'HR', paperSize: '58mm' });
+      await t.owner().ebarimt.savePrintTemplate({ plugin: 'xy', paperSize: '58mm' }),
+    ).toMatchObject({ plugin: 'xy', title: 'XY', paperSize: '58mm' });
     expect(
       (await t.owner().ebarimt.printTemplates({})).data.map(({ plugin, title, paperSize }) => ({
         plugin,
@@ -261,17 +261,17 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
       })),
     ).toEqual([
       { plugin: 'core', title: 'Core', paperSize: '80mm' },
-      { plugin: 'hr', title: 'HR', paperSize: '58mm' },
+      { plugin: 'xy', title: 'XY', paperSize: '58mm' },
     ]);
     expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'core' })).toMatchObject({
       title: 'Core',
     });
-    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'sales' })).toMatchObject({
-      plugin: 'sales',
-      title: 'sales',
+    expect(await t.owner().ebarimt.resetPrintTemplate({ plugin: 'stark' })).toMatchObject({
+      plugin: 'stark',
+      title: 'stark',
       paperSize: '80mm',
     });
-    await t.owner().ebarimt.resetPrintTemplate({ plugin: 'hr' });
+    await t.owner().ebarimt.resetPrintTemplate({ plugin: 'xy' });
 
     const audited = (await t.owner().audit.list({ action: 'ebarimt.print_template*' })).data;
 
@@ -286,19 +286,19 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
       {
         action: 'ebarimt.print_template_reset',
         targetType: 'ebarimt_print_template',
-        targetId: 'hr',
+        targetId: 'xy',
         metadata: null,
       },
       {
         action: 'ebarimt.print_template_changed',
         targetType: 'ebarimt_print_template',
-        targetId: 'hr',
+        targetId: 'xy',
         metadata: { paperSize: '58mm' },
       },
       {
         action: 'ebarimt.print_template_reset',
         targetType: 'ebarimt_print_template',
-        targetId: 'hr',
+        targetId: 'xy',
         metadata: null,
       },
     ]);
@@ -310,7 +310,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     const { receipt } = await paidReceipt();
 
     await expect(
-      t.hr().ebarimt.emailReceipt({ id: receipt.id, to: 'not an address' }),
+      t.xy().ebarimt.emailReceipt({ id: receipt.id, to: 'not an address' }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
       t.other().ebarimt.emailReceipt({ id: receipt.id, to: 'buyer@example.mn' }),
@@ -319,11 +319,11 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     // Production with nothing set up: it would reach only the log.
     config.isProduction = true;
     await expect(
-      t.hr().ebarimt.emailReceipt({ id: receipt.id, to: 'buyer@example.mn' }),
+      t.xy().ebarimt.emailReceipt({ id: receipt.id, to: 'buyer@example.mn' }),
     ).rejects.toMatchObject({ status: 409, code: 'EMAIL_NOT_CONFIGURED' });
     config.isProduction = false;
 
-    expect(await t.hr().ebarimt.emailReceipt({ id: receipt.id, to: 'buyer@example.mn' })).toEqual({
+    expect(await t.xy().ebarimt.emailReceipt({ id: receipt.id, to: 'buyer@example.mn' })).toEqual({
       ok: true,
     });
     await settle();

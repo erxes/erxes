@@ -64,11 +64,11 @@ const changedBy = (output: Fields) =>
 describe('transcriptOf', () => {
   it('groups tool calls into one steps row whose count matches the rows it lists', () => {
     const rows = replyRows([
-      member(1, 'Show me deals'),
+      member(1, 'Show me items'),
       said(
         2,
-        { type: 'thinking', thinking: 'Look up deals first.' },
-        call('c1', 'searchApi', { query: 'deals' }),
+        { type: 'thinking', thinking: 'Look up items first.' },
+        call('c1', 'searchApi', { query: 'items' }),
       ),
       result('c1', { procedures: [] }),
       said(4, call('c2', 'callApi', { procedure: 'customers.list', input: { limit: 3 } })),
@@ -165,14 +165,14 @@ describe('transcriptOf', () => {
       said(
         2,
         call('c1', 'createArtifact', { title: 'Top customers' }),
-        call('c2', 'callApi', { procedure: 'deals.list' }),
+        call('c2', 'callApi', { procedure: 'items.list' }),
       ),
       result('c1', artifact),
     ]);
 
     expect(rows).toMatchObject([
       { kind: 'artifact', artifact },
-      { kind: 'steps', steps: [{ name: 'deals.list', status: 'running' }] },
+      { kind: 'steps', steps: [{ name: 'items.list', status: 'running' }] },
     ]);
   });
 

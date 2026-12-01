@@ -23,29 +23,29 @@ describe('automation data learned from events', () => {
 
   it('offers what a plugin event carried here, though the plugin lists nothing', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '3.0.0',
       scopes: ['events:write'],
       events: [
-        { type: 'hr.chat.received', label: 'Chat received' },
-        { type: 'hr.office.opened', label: 'Office opened' },
+        { type: 'xy.chat.received', label: 'Chat received' },
+        { type: 'xy.office.opened', label: 'Office opened' },
         {
-          type: 'hr.leave.approved',
+          type: 'xy.leave.approved',
           label: 'Leave approved',
           fields: [{ key: 'leaveId', label: 'Leave', type: 'text', recordType: 'leave' }],
         },
       ],
     });
 
-    expect(await triggerOf(t.owner(), 'hr.chat.received')).toMatchObject({
+    expect(await triggerOf(t.owner(), 'xy.chat.received')).toMatchObject({
       fields: [],
       seen: false,
     });
 
-    await t.hr().events.publish({
+    await t.xy().events.publish({
       events: [
         {
-          type: 'hr.chat.received',
+          type: 'xy.chat.received',
           payload: {
             content: 'Hi',
             unread: 2,
@@ -56,13 +56,13 @@ describe('automation data learned from events', () => {
             'not|a key': 'x',
           },
         },
-        { type: 'hr.office.opened' },
-        { type: 'hr.leave.approved', payload: { leaveId: 'l1', days: 3 } },
+        { type: 'xy.office.opened' },
+        { type: 'xy.leave.approved', payload: { leaveId: 'l1', days: 3 } },
       ],
     });
     await settle();
 
-    expect(await triggerOf(t.owner(), 'hr.chat.received')).toMatchObject({
+    expect(await triggerOf(t.owner(), 'xy.chat.received')).toMatchObject({
       seen: true,
       fields: [
         { key: 'content', label: 'Content', type: 'text' },
@@ -73,32 +73,32 @@ describe('automation data learned from events', () => {
       ],
     });
     // Happened, and carried nothing a step can use.
-    expect(await triggerOf(t.owner(), 'hr.office.opened')).toMatchObject({
+    expect(await triggerOf(t.owner(), 'xy.office.opened')).toMatchObject({
       seen: true,
       fields: [],
     });
     // What the plugin lists keeps its label and record type; what it leaves out is added.
-    expect((await triggerOf(t.owner(), 'hr.leave.approved'))?.fields).toEqual([
+    expect((await triggerOf(t.owner(), 'xy.leave.approved'))?.fields).toEqual([
       { key: 'leaveId', label: 'Leave', type: 'text', recordType: 'leave' },
       { key: 'days', label: 'Days', type: 'number' },
     ]);
     // Another organisation learns only from its own events.
-    expect(await triggerOf(t.other(), 'hr.chat.received')).toMatchObject({
+    expect(await triggerOf(t.other(), 'xy.chat.received')).toMatchObject({
       fields: [],
       seen: false,
     });
 
-    await t.hr().events.publish({
-      events: [{ type: 'hr.chat.received', payload: { content: 'Again', conversationId: 'c1' } }],
+    await t.xy().events.publish({
+      events: [{ type: 'xy.chat.received', payload: { content: 'Again', conversationId: 'c1' } }],
     });
     await settle();
-    await t.hr().events.publish({
-      events: [{ type: 'hr.chat.received', payload: { content: 'More', reply_to_id: 'm1' } }],
+    await t.xy().events.publish({
+      events: [{ type: 'xy.chat.received', payload: { content: 'More', reply_to_id: 'm1' } }],
     });
     await settle();
 
     expect(
-      (await triggerOf(t.owner(), 'hr.chat.received'))?.fields.map((field) => field.label),
+      (await triggerOf(t.owner(), 'xy.chat.received'))?.fields.map((field) => field.label),
     ).toEqual([
       'Content',
       'Labels',
@@ -112,26 +112,26 @@ describe('automation data learned from events', () => {
 
   it('stops at fifty keys for one event, however many its payloads bring', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '3.1.0',
       scopes: ['events:write'],
-      events: [{ type: 'hr.survey.answered', label: 'Survey answered' }],
+      events: [{ type: 'xy.survey.answered', label: 'Survey answered' }],
     });
 
-    await t.hr().events.publish({
-      events: [{ type: 'hr.survey.answered', payload: answers(1, 40) }],
+    await t.xy().events.publish({
+      events: [{ type: 'xy.survey.answered', payload: answers(1, 40) }],
     });
     await settle();
-    await t.hr().events.publish({
-      events: [{ type: 'hr.survey.answered', payload: answers(41, 40) }],
+    await t.xy().events.publish({
+      events: [{ type: 'xy.survey.answered', payload: answers(41, 40) }],
     });
     await settle();
-    await t.hr().events.publish({
-      events: [{ type: 'hr.survey.answered', payload: answers(200, 5) }],
+    await t.xy().events.publish({
+      events: [{ type: 'xy.survey.answered', payload: answers(200, 5) }],
     });
     await settle();
 
-    const keys = (await triggerOf(t.owner(), 'hr.survey.answered'))?.fields.map(
+    const keys = (await triggerOf(t.owner(), 'xy.survey.answered'))?.fields.map(
       (field) => field.key,
     );
 
@@ -160,22 +160,22 @@ describe('automation data learned from events', () => {
     await t.owner().payments.recordPayment({
       amount: 25_000,
       currency: 'MNT',
-      description: 'Room 204',
+      description: 'Desk 204',
       referenceType: 'order',
-      referenceId: 'room-204',
+      referenceId: 'desk-204',
       method: 'cash',
       taxReceipt: false,
-      metadata: { roomNumber: '204', guest: { name: 'Bat' }, 'Check in': '2026-11-24' },
-      lines: [{ name: 'Room night', quantity: 1, unitPrice: 25_000 }],
+      metadata: { deskNumber: '204', visitor: { name: 'Bat' }, 'Starts on': '2026-11-24' },
+      lines: [{ name: 'Desk day', quantity: 1, unitPrice: 25_000 }],
     });
     await settle();
 
     expect((await triggerOf(t.owner(), 'core.payment.paid'))?.fields).toEqual(
       expect.arrayContaining([
         { key: 'lines', label: 'Lines', type: 'list' },
-        { key: 'metadata.roomNumber', label: 'Metadata room number', type: 'text' },
-        { key: 'metadata.guest.name', label: 'Metadata guest name', type: 'text' },
-        { key: 'metadata.Check in', label: 'Metadata check in', type: 'text' },
+        { key: 'metadata.deskNumber', label: 'Metadata desk number', type: 'text' },
+        { key: 'metadata.visitor.name', label: 'Metadata visitor name', type: 'text' },
+        { key: 'metadata.Starts on', label: 'Metadata starts on', type: 'text' },
       ]),
     );
   });

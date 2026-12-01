@@ -144,7 +144,7 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
   it('gives the shop page what Toki’s buy() takes, and settles the invoice from Toki’s callback once', async () => {
     await t.owner().integrations.connect({ name: 'Toki', key: 'toki', keys: { merchantId: 'm' } });
 
-    const first = await t.hr().payments.createInvoice(order('t1'));
+    const first = await t.xy().payments.createInvoice(order('t1'));
 
     expect(first.payment).toMatchObject({
       qrText: null,
@@ -153,19 +153,19 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
 
     // Not completed at Toki: the invoice waits.
     await callback(first.id, 'not-yet');
-    expect((await t.hr().payments.getInvoice({ id: first.id })).status).toBe('pending');
+    expect((await t.xy().payments.getInvoice({ id: first.id })).status).toBe('pending');
 
     await callback(first.id, 'good');
-    expect((await t.hr().payments.getInvoice({ id: first.id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id: first.id })).status).toBe('paid');
 
     // The same Toki payment, replayed to another order, doesn't pay it.
-    const second = await t.hr().payments.createInvoice(order('t2'));
+    const second = await t.xy().payments.createInvoice(order('t2'));
 
     await callback(second.id, 'good');
-    expect((await t.hr().payments.getInvoice({ id: second.id })).status).toBe('pending');
+    expect((await t.xy().payments.getInvoice({ id: second.id })).status).toBe('pending');
 
     // The payer token is the invoice's own: never shown.
-    expect(JSON.stringify(await t.hr().payments.getInvoice({ id: first.id }))).not.toContain(
+    expect(JSON.stringify(await t.xy().payments.getInvoice({ id: first.id }))).not.toContain(
       'good',
     );
   });

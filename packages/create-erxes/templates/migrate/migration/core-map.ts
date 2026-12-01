@@ -25,7 +25,7 @@ const drop = (note: string): Equivalent => ({ kind: 'drop', to: '', note });
 /**
  * Old core's structure (departments, branches, units): core's `units` (decision 43). A plugin
  * that used it keeps a read-only copy for its own queries; migration/checklist.ts drafts the
- * copy's tables and the import. Positions are HR's.
+ * copy's tables and the import. Positions belong to the plugin that keeps them.
  */
 export const OWN_TEAMS = contract(
   'units.list',
@@ -48,7 +48,7 @@ export const WHOLE_MODULES: Record<string, Equivalent> = {
   branches: OWN_TEAMS,
   departments: OWN_TEAMS,
   units: OWN_TEAMS,
-  positions: drop("positions are the HR plugin's; other plugins leave them out"),
+  positions: drop("positions belong to the plugin that keeps them; others leave them out"),
   brands: drop('the new core has no brands; leave brand ids and names out'),
   clientPortal: CLIENT_PORTAL,
   clientPortals: CLIENT_PORTAL,

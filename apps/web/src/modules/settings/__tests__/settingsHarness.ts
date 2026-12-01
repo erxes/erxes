@@ -29,38 +29,38 @@ const dataFields = (type: string) => ({
 
 // The `./config` each plugin remote exposes.
 export const CONFIGS: Record<string, unknown> = {
-  'pms_ui/config': {
-    name: 'pms',
-    path: 'pms',
+  'tyrell_ui/config': {
+    name: 'tyrell',
+    path: 'tyrell',
     icon: Icon,
     settings: [
-      { path: '/pms/settings', label: 'Property management', icon: Icon },
-      { path: '/pms/settings/rates', label: 'Rates', icon: Icon },
+      { path: '/tyrell/settings', label: 'Property management', icon: Icon },
+      { path: '/tyrell/settings/rates', label: 'Rates', icon: Icon },
     ],
     recordTypes: [
       {
-        contentType: 'pms:room',
+        contentType: 'tyrell:room',
         title: 'Room',
         icon: Icon,
-        detailPath: (id: string) => `/pms/rooms/${id}`,
+        detailPath: (id: string) => `/tyrell/rooms/${id}`,
         Title: Page,
         Detail: Page,
-        dataFields: dataFields('pms.room'),
+        dataFields: dataFields('tyrell.room'),
       },
     ],
   },
-  'tms_ui/config': {
-    name: 'tms',
-    path: 'tms',
+  'wayne_ui/config': {
+    name: 'wayne',
+    path: 'wayne',
     recordTypes: [
       {
-        contentType: 'tms:booking',
-        title: 'Booking',
+        contentType: 'wayne:entry',
+        title: 'Entry',
         icon: Icon,
-        detailPath: (id: string) => `/tms/bookings/${id}`,
+        detailPath: (id: string) => `/wayne/entries/${id}`,
         Title: Page,
         Detail: Page,
-        dataFields: dataFields('tms.booking'),
+        dataFields: dataFields('wayne.entry'),
       },
     ],
   },
@@ -220,7 +220,7 @@ export const setUpSettings = async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv(
     'PUBLIC_PLUGINS',
-    ['pms_ui', 'tms_ui', 'blog_ui', 'chat_ui']
+    ['tyrell_ui', 'wayne_ui', 'blog_ui', 'chat_ui']
       .map((name) => `${name}@http://plugins.test/${name}.js`)
       .join(),
   );
@@ -295,7 +295,7 @@ const mount = async (path: string, text: string, routes: ReactNode) => {
 };
 
 /** Core's settings at `path`, once `text` shows. */
-export const renderSettings = async (path = '/settings/general', text = 'Tms') =>
+export const renderSettings = async (path = '/settings/general', text = 'Wayne') =>
   mount(
     path,
     text,

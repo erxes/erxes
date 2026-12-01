@@ -73,39 +73,41 @@ describe('activity timeline', () => {
     const entry = {
       targetType: 'customer' as const,
       targetId: customer.id,
-      type: 'hr.candidate.applied',
+      type: 'xy.candidate.applied',
       summary: 'Applied for Accountant',
       entityType: 'application',
       entityId: 'app1',
-      link: '/hr/applications/app1',
+      link: '/xy/applications/app1',
       actorUserId: t.ids.member,
     };
 
     const keyed = { ...entry, dedupeKey: 'application-app1' };
-    const first = await t.hr().activities.create(keyed);
-    const retry = await t.hr().activities.create(keyed);
+    const first = await t.xy().activities.create(keyed);
+    const retry = await t.xy().activities.create(keyed);
 
     expect(first.created).toBe(true);
     expect(retry).toMatchObject({ created: false, activity: { id: first.activity.id } });
     expect(first.activity).toMatchObject({
-      source: 'hr',
+      source: 'xy',
       actorType: 'user',
       actorId: t.ids.member,
     });
 
-    await expect(t.hr().activities.create({ ...entry, type: 'ecom.x.y' })).rejects.toMatchObject({
+    await expect(
+      t.xy().activities.create({ ...entry, type: 'cyberdyne.x.y' }),
+    ).rejects.toMatchObject({
       code: 'INVALID_TYPE',
     });
-    await expect(t.hr(t.ids.otherOrg).activities.create(entry)).rejects.toMatchObject({
+    await expect(t.xy(t.ids.otherOrg).activities.create(entry)).rejects.toMatchObject({
       status: 404,
     });
     await expect(t.member().activities.create(entry)).rejects.toMatchObject({ status: 403 });
 
-    const fromHr = await t
+    const fromXy = await t
       .owner()
-      .activities.list({ targetType: 'customer', targetId: customer.id, source: 'hr' });
+      .activities.list({ targetType: 'customer', targetId: customer.id, source: 'xy' });
 
-    expect(fromHr.data).toHaveLength(1);
+    expect(fromXy.data).toHaveLength(1);
     await expect(
       t.other().activities.list({ targetType: 'customer', targetId: customer.id }),
     ).rejects.toMatchObject({ status: 404 });
@@ -207,10 +209,10 @@ describe('activity timeline', () => {
 
   it('publishes a note on a customer or company to automations, not one on a plugin record', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       scopes: ['activities:write'],
-      timelines: [{ type: 'hr.employee', label: 'Employee' }],
+      timelines: [{ type: 'xy.employee', label: 'Employee' }],
     });
 
     const customer = await t.owner().customers.create({ firstName: 'Evented' });
@@ -229,7 +231,7 @@ describe('activity timeline', () => {
     });
 
     const onEmployee = await t.owner().activities.addNote({
-      targetType: 'hr.employee',
+      targetType: 'xy.employee',
       targetId: 'emp-evented',
       body: 'Started today',
     });

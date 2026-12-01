@@ -27,7 +27,7 @@ const NoProducts = () => {
         <Empty.Description>
           {t(
             'empty.description',
-            'Products are the goods and services you sell. Add each one once here; your shop, sales pipeline, invoices and other apps all use the same catalog.',
+            'Products are the goods and services you sell. Add each one once here; invoices and every app use the same catalog.',
           )}
         </Empty.Description>
       </Empty.Header>

@@ -130,7 +130,7 @@ export interface Inbox {
   path?: string;
 }
 
-/** A plugin's UI config by the name it notifies under (`hr` ↔ remote `hr_ui`). */
+/** A plugin's UI config by the name it notifies under (`acme` ↔ remote `acme_ui`). */
 const configFor = (plugins: ReturnType<typeof usePlugins>['plugins'], source: string) =>
   plugins.find(
     (plugin) =>

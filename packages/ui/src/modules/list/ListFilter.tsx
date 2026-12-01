@@ -51,8 +51,8 @@ export type TListFilterField = {
   /** A `number` that is money: stored in this currency's smallest unit, typed in its major one. */
   currency?: string;
   /**
-   * A measure of related records (`Deals: count`, `Deals: Amount (total)`): the advanced filter
-   * keeps a rule on it to the records matching a "where" on `fields` ("only deals where Stage is
+   * A measure of related records (`Items: count`, `Items: Amount (total)`): the advanced filter
+   * keeps a rule on it to the records matching a "where" on `fields` ("only items where Stage is
    * Won"). The rule sends it as its `where`, on the fields' paths.
    */
   relation?: { label: string; fields: TListFilterField[] };
@@ -60,7 +60,7 @@ export type TListFilterField = {
 
 /** The props of `ListFilter`: its `id`, `fields`, lookups and record count. */
 export type TListFilterProps<T extends string = string> = TConditionLookups & {
-  /** Unique per list, e.g. `sales-deals`: its menu's hotkey scope. */
+  /** Unique per list, e.g. `acme-items`: its menu's hotkey scope. */
   id: string;
   fields: TListFilterField[];
   /** How many records match, shown after the chips; undefined while it loads. */

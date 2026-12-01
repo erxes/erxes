@@ -129,7 +129,7 @@ describe('recycle bin and mass-deletion guard', { timeout: 300_000 }, () => {
   });
 
   it('suspends a plugin that deletes far too much', async () => {
-    const hr = t.client(await t.pluginToken(HR_SECRET, t.ids.org));
+    const xy = t.client(await t.pluginToken(HR_SECRET, t.ids.org));
     const customer = await t.owner().customers.create({ firstName: 'Target' });
     const entries = Array.from({ length: 45 }, () => newId());
 
@@ -141,29 +141,29 @@ describe('recycle bin and mass-deletion guard', { timeout: 300_000 }, () => {
           orgId: t.ids.org,
           targetType: 'customer',
           targetId: customer.id,
-          source: 'hr',
-          type: 'hr.x.y',
+          source: 'xy',
+          type: 'xy.x.y',
           summary: 'x',
           actorType: 'plugin' as const,
-          actorId: 'hr',
+          actorId: 'xy',
         })),
       );
 
     const removeAll = async () => {
-      for (const id of entries) await hr.activities.remove({ id });
+      for (const id of entries) await xy.activities.remove({ id });
     };
 
     await expect(removeAll()).rejects.toMatchObject({ code: 'MASS_DELETE_STOPPED' });
 
-    const state = (await t.owner().plugins.list({})).data.find((plugin) => plugin.name === 'hr');
+    const state = (await t.owner().plugins.list({})).data.find((plugin) => plugin.name === 'xy');
 
     expect(state?.installation?.status).toBe('disabled');
     expect(state?.installation?.statusReason).toMatch(/Suspended/);
     // Its tokens stop working; installing again resumes it.
-    await expect(hr.activities.remove({ id: entries[44] ?? '' })).rejects.toMatchObject({
+    await expect(xy.activities.remove({ id: entries[44] ?? '' })).rejects.toMatchObject({
       status: 401,
     });
-    expect(await t.owner().plugins.install({ name: 'hr' })).toMatchObject({
+    expect(await t.owner().plugins.install({ name: 'xy' })).toMatchObject({
       installation: { status: 'active', statusReason: null },
     });
   });

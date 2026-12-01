@@ -25,8 +25,8 @@ class FakePopup extends EventTarget {
 
 const confirmed = {
   id: 'n1',
-  source: 'pms',
-  kind: 'pms.reservation.confirmed',
+  source: 'tyrell',
+  kind: 'tyrell.reservation.confirmed',
   title: 'Reservation RS-000123 confirmed',
   body: null,
   link: null,
@@ -57,7 +57,7 @@ const core = async (input: RequestInfo | URL) => {
     return Response.json({
       data: [
         {
-          name: 'pms',
+          name: 'tyrell',
           manifest: {
             translations: {
               mn: { 'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа' },

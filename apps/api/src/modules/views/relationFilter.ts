@@ -70,7 +70,7 @@ export const relationViews = async (
 };
 
 /**
- * A rule on a measure of related records ("Deals: count ≥ 3 where stage is Won"), as a
+ * A rule on a measure of related records ("Items: count ≥ 3 where stage is Done"), as a
  * semi-join on the plugin's view: records whose related rows, grouped, meet it — and, when no
  * rows meet it too ("fewer than 3", "total under 100"), records with none.
  */

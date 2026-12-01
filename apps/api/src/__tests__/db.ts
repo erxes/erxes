@@ -60,7 +60,7 @@ export const useTestDatabase = () => {
       applicationName: 'erxes-core-test',
     });
 
-    // The test plugin (`hr`, from CORE_PLUGIN_KEYS in vitest.config.ts).
+    // The test plugin (`xy`, from CORE_PLUGIN_KEYS in vitest.config.ts).
     const { syncPluginSecrets } = await import('~/modules/plugins/plugins.service');
 
     await syncPluginSecrets();

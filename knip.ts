@@ -44,7 +44,7 @@ const config: KnipConfig = {
     'packages/lint': {
       entry: ['src/**/*.test.ts'],
       project: ['src/**/*.ts'],
-      // Copied from the HR plugin as a whole, with its vendored ESLint Stylistic rule.
+      // Copied from a plugin repo as a whole, with its vendored ESLint Stylistic rule.
       ignore: ['src/anti-slop/**'],
     },
     // templates/ are the files a new plugin starts from, not this package's code.

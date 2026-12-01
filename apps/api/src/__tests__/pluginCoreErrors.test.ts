@@ -30,8 +30,8 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
   it("passes core's 4xx on with its code and field, and only an unreachable core as 503", async () => {
     const core = createCoreClient({
       coreUrl: t.url(''),
-      plugin: 'hr',
-      clientSecret: await rotatePluginSecret('hr'),
+      plugin: 'xy',
+      clientSecret: await rotatePluginSecret('xy'),
     });
 
     const customers = core.forOrg(t.ids.org).customers;
@@ -56,7 +56,7 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
 
     const down = createCoreClient({
       coreUrl: `http://127.0.0.1:${await closedPort()}`,
-      plugin: 'hr',
+      plugin: 'xy',
       clientSecret: 'any-secret',
     });
 
@@ -71,7 +71,7 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
     // Core refusing the plugin's own secret is not the caller's fault either.
     const refused = createCoreClient({
       coreUrl: t.url(''),
-      plugin: 'hr',
+      plugin: 'xy',
       clientSecret: 'wrong-secret',
     });
 

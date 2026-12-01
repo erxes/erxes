@@ -222,7 +222,7 @@ describe('team members (/core/v1/users)', () => {
     expect(deleters).toContain('manager@acme.mn');
     expect(deleters).not.toContain('desk@acme.mn');
     expect(await allowed(ownerOnly ?? '')).toEqual(['owner@acme.mn']);
-    expect(await allowed('pms.housekeeping.work')).not.toContain('desk@acme.mn');
+    expect(await allowed('tyrell.housekeeping.work')).not.toContain('desk@acme.mn');
   });
 
   it('disables and re-enables a member; a disabled member is signed out', async () => {

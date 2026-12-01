@@ -14,7 +14,7 @@ const PluginRecords = z.array(z.object({ value: z.string(), label: z.string() })
 export const appOf = (action: ActionInfo) => (action.source === 'core' ? action.integration : null);
 
 /**
- * The run's values that are records of this type (the trigger's task, a deal an earlier step
+ * The run's values that are records of this type (the trigger's task, an item an earlier step
  * created), as picker options that insert them: "Task created: Task". A plugin's records match
  * by the plugin, an app's by the app.
  */

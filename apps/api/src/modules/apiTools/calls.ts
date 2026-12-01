@@ -57,7 +57,7 @@ export const CallApiInput = z.object({
     .string()
     .min(3)
     .max(130)
-    .describe('The procedure name from searchApi, e.g. "customers.list" or "hr:leave.list"'),
+    .describe('The procedure name from searchApi, e.g. "customers.list" or "acme:item.list"'),
   input: z
     .record(z.string(), z.unknown())
     .optional()
@@ -98,7 +98,7 @@ const scoreOf = (procedure: ApiProcedure, tokens: string[]) => {
 
 /**
  * Does the query name every word of the route's own name, without its plugin
- * (`catalog.read` of `ecommerce:catalog.read`)? Such a route ranks above routes that share
+ * (`catalog.read` of `acme:catalog.read`)? Such a route ranks above routes that share
  * more words but add their own, like `catalog.products.available`.
  */
 const coversName = ({ name }: ApiProcedure, tokens: string[]) => {

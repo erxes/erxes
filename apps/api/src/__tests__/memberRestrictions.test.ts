@@ -12,7 +12,7 @@ describe('team member restrictions', { timeout: 120_000 }, () => {
     const hq = await owner.units.create({ kind: 'branch', name: 'HQ' });
     const shop = await owner.units.create({ kind: 'branch', name: 'Shop', parentId: hq.id });
     const other = await owner.units.create({ kind: 'branch', name: 'Other' });
-    const sales = await owner.units.create({ kind: 'department', name: 'Sales' });
+    const stark = await owner.units.create({ kind: 'department', name: 'Stark' });
 
     await owner.units.assign({ userId: t.ids.member, kind: 'branch', unitIds: [hq.id] });
 
@@ -37,8 +37,8 @@ describe('team member restrictions', { timeout: 120_000 }, () => {
     });
     expect((await of()).branchIds).not.toContain(other.id);
 
-    await owner.units.assign({ userId: t.ids.member, kind: 'department', unitIds: [sales.id] });
-    expect((await of()).departmentIds).toEqual([sales.id]);
+    await owner.units.assign({ userId: t.ids.member, kind: 'department', unitIds: [stark.id] });
+    expect((await of()).departmentIds).toEqual([stark.id]);
 
     // Owners, and members listed for every branch, have no limit; plugins name the member.
     expect(await of(t.ids.owner)).toEqual({ branchIds: null, departmentIds: null });
@@ -52,11 +52,11 @@ describe('team member restrictions', { timeout: 120_000 }, () => {
     });
 
     expect(updated.memberRestrictions.allBranchesUserIds).toEqual([t.ids.member]);
-    expect(await t.hr().units.restrictions({ userId: t.ids.member })).toEqual({
+    expect(await t.xy().units.restrictions({ userId: t.ids.member })).toEqual({
       branchIds: null,
-      departmentIds: [sales.id],
+      departmentIds: [stark.id],
     });
-    await expect(t.hr().units.restrictions({})).rejects.toMatchObject({
+    await expect(t.xy().units.restrictions({})).rejects.toMatchObject({
       status: 400,
       code: 'INVALID_INPUT',
     });

@@ -19,11 +19,11 @@ import { useTestServer } from './support';
 const ORG_ID = 'saasStripe0000001';
 const TEN = 'business-school-10-people';
 
-/** A session token for HR as core signs one, with these claims. */
+/** A session token for XY as core signs one, with these claims. */
 const sign = (claims: Record<string, unknown>) =>
   signJwt(claims, {
     typ: 'erxes-plugin-session+jwt',
-    audience: 'hr',
+    audience: 'xy',
     subject: 'member-1',
     expiresInSeconds: 60,
   });
@@ -35,22 +35,22 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
   const saas = useSaas(server);
   const refresh = () => saas.fromErxesIo('POST', `/organizations/${ORG_ID}/refresh`);
 
-  const hrPlan = async () =>
+  const xyPlan = async () =>
     server.client(await server.pluginToken(undefined, ORG_ID)).saas.pluginPlan({});
 
   it('reads free plugins, plugin and bundle items at their tiers, and the live bundle codes', async () => {
     saas.enable();
     saas.setStripe({
-      metadata: { free_plugins: 'hr', plugin_tiers: 'hr:plus' },
+      metadata: { free_plugins: 'xy', plugin_tiers: 'xy:plus' },
       subscriptions: [
         {
           status: 'active',
           items: {
-            data: [bundleItem(TEN, 'agent,frontline', 'agent:pro,frontline:plus'), untaggedBundle],
+            data: [bundleItem(TEN, 'agent,wonka', 'agent:pro,wonka:plus'), untaggedBundle],
           },
         },
         // A canceled subscription grants nothing.
-        { status: 'canceled', items: { data: [pluginItem('sales', 'pro')] } },
+        { status: 'canceled', items: { data: [pluginItem('stark', 'pro')] } },
       ],
     });
 
@@ -67,8 +67,8 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
       plugins: [
         { code: 'agent', tier: 'pro', status: 'active', endsAt: null },
         { code: 'content', tier: 'pro', status: 'active', endsAt: null },
-        { code: 'frontline', tier: 'plus', status: 'active', endsAt: null },
-        { code: 'hr', tier: 'plus', status: 'active', endsAt: null },
+        { code: 'wonka', tier: 'plus', status: 'active', endsAt: null },
+        { code: 'xy', tier: 'plus', status: 'active', endsAt: null },
       ],
       bundles: ['business-school-10-people', 'business-school-3-people'],
     });
@@ -78,7 +78,7 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
       `Bearer ${STRIPE_KEY} /v1/products/prod_bs3`,
     ]);
 
-    expect(await hrPlan()).toEqual({
+    expect(await xyPlan()).toEqual({
       saas: true,
       tier: 'plus',
       status: 'active',
@@ -95,10 +95,10 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
 
     const { token } = await server
       .client({ user: owner?.id ?? '', org: ORG_ID })
-      .plugins.session({ name: 'hr' });
+      .plugins.session({ name: 'xy' });
 
     expect(
-      await verifyPluginSession(token, { coreUrl: server.url(''), plugin: 'hr' }),
+      await verifyPluginSession(token, { coreUrl: server.url(''), plugin: 'xy' }),
     ).toMatchObject({
       tier: 'plus',
       access: 'full',
@@ -120,7 +120,7 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
       bundles: [TEN],
     };
 
-    expect(await verifyPluginSession(await sign(session), { coreUrl, plugin: 'hr' })).toMatchObject(
+    expect(await verifyPluginSession(await sign(session), { coreUrl, plugin: 'xy' })).toMatchObject(
       {
         saas: true,
         bundles: [TEN],
@@ -129,7 +129,7 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
 
     for (const forged of [{ saas: undefined }, { bundles: undefined }, { bundles: TEN }]) {
       await expect(
-        verifyPluginSession(await sign({ ...session, ...forged }), { coreUrl, plugin: 'hr' }),
+        verifyPluginSession(await sign({ ...session, ...forged }), { coreUrl, plugin: 'xy' }),
       ).rejects.toThrow('not an erxes erxes-plugin-session+jwt token');
     }
   });
@@ -140,7 +140,7 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
     saas.setStripe(
       subscribed(
         'active',
-        pluginItem('hr', 'plus', 0, endsAt),
+        pluginItem('xy', 'plus', 0, endsAt),
         pluginItem('tourism', 'plus'),
         bundleItem(TEN, 'agent', ''),
         bundleItem(TEN, 'agent', ''),
@@ -155,14 +155,14 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
     expect((await refresh()).body).toMatchObject({
       plugins: [
         { code: 'agent', tier: 'pro', status: 'active' },
+        { code: 'pms', tier: 'plus', status: 'active' },
+        { code: 'tms', tier: 'plus', status: 'active' },
         {
-          code: 'hr',
+          code: 'xy',
           tier: 'plus',
           status: 'canceling',
           endsAt: new Date(endsAt * 1000).toISOString(),
         },
-        { code: 'pms', tier: 'plus', status: 'active' },
-        { code: 'tms', tier: 'plus', status: 'active' },
       ],
       bundles: [
         'business-school-10-people',
@@ -170,27 +170,27 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
         'business-school-3-people',
       ],
     });
-    expect(await hrPlan()).toMatchObject({ status: 'canceling', access: 'warning' });
+    expect(await xyPlan()).toMatchObject({ status: 'canceling', access: 'warning' });
 
     // The period ended: the removed bundle is gone.
-    saas.setStripe(subscribed('active', pluginItem('hr', 'plus'), bundleItem(TEN, 'agent', '')));
-    expect(await refresh().then(() => hrPlan())).toMatchObject({ bundles: [TEN] });
+    saas.setStripe(subscribed('active', pluginItem('xy', 'plus'), bundleItem(TEN, 'agent', '')));
+    expect(await refresh().then(() => xyPlan())).toMatchObject({ bundles: [TEN] });
   });
 
   it("reads new.erxes.io's own catalog kinds (xos_bundle, xos_plugin) like erxes.io's", async () => {
     saas.setStripe(
       subscribed(
         'active',
-        bundleItem(TEN, 'agent,frontline', 'frontline:plus', 'xos_bundle'),
-        pluginItem('sales', 'pro', 1, undefined, 'xos_plugin'),
+        bundleItem(TEN, 'agent,wonka', 'wonka:plus', 'xos_bundle'),
+        pluginItem('stark', 'pro', 1, undefined, 'xos_plugin'),
       ),
     );
 
     expect((await refresh()).body).toMatchObject({
       plugins: [
         { code: 'agent', tier: 'pro', status: 'active' },
-        { code: 'frontline', tier: 'plus', status: 'active' },
-        { code: 'sales', tier: 'pro', status: 'active' },
+        { code: 'stark', tier: 'pro', status: 'active' },
+        { code: 'wonka', tier: 'plus', status: 'active' },
       ],
       bundles: [TEN],
     });

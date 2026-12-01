@@ -31,7 +31,7 @@ export const inList = (column: AnyPgColumn, values: readonly (string | number)[]
 
 /**
  * One of core's types in `values`, or a plugin's matching `pattern`: `PLUGIN_LIST_TYPE`
- * (`sales:deal`) or `PLUGIN_RECORD_TYPE` (`operation.task`).
+ * (`acme:item`) or `PLUGIN_RECORD_TYPE` (`acme.task`).
  */
 export const inListOrMatch = (column: AnyPgColumn, values: readonly string[], pattern: string) =>
   sql`${inList(column, values)} OR ${column} ~ ${sql.raw(literal(pattern))}`;

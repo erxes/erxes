@@ -18,7 +18,7 @@ import { portals } from './portals';
 import { users } from './users';
 
 /**
- * Agents an admin made (Settings › AI agents), such as a shop's sales bot. One runs by the rules
+ * Agents an admin made (Settings › AI agents), such as a store's assistant. One runs by the rules
  * of its own API key (`keyId`, a regular key whose secret nobody holds), on the provider and
  * model chosen here or the organisation's default. With a portal (`portalId`) it acts for the
  * customer a conversation is with, through the routes of the plugin whose portal it is.
@@ -77,7 +77,7 @@ export const agents = pgTable(
 );
 
 /**
- * One conversation of an agent, as a plugin keys it (frontline's conversation id): the plugin
+ * One conversation of an agent, as a plugin keys it (its conversation's id): the plugin
  * that talks in it and the customer it is with. Both are fixed by its first message.
  */
 export const agentChats = pgTable(

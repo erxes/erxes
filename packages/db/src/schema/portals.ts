@@ -24,7 +24,7 @@ const addresses = () =>
     .notNull();
 
 /**
- * A portal customers sign in to (decision 42): a shop, hotel or tour site and its mobile apps.
+ * A portal customers sign in to (decision 42): a plugin's site for its customers and its mobile apps.
  * The organisation owns it; plugins attach to it (`portalPlugins`). Each portal has its own
  * accounts, so the same person on two portals is one customer with two accounts.
  */
@@ -124,7 +124,7 @@ export const portals = pgTable(
 );
 
 /**
- * A plugin's record on a portal: an ecommerce store, a content site, a tour channel. Each
+ * A plugin's record on a portal: a store, a content site, a channel. Each
  * attached plugin serves the portal under its own `/portal/v1` routes; a portal
  * signs customers in while one of its plugins is installed.
  */

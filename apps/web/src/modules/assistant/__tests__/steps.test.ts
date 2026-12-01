@@ -151,9 +151,9 @@ describe('the steps a reply took', () => {
   });
 
   it('keeps showing the last step between steps instead of counting them', () => {
-    const view = render([search('s1', 'deals'), call('c1', 'List open deals')], true);
+    const view = render([search('s1', 'items'), call('c1', 'List open items')], true);
 
-    expect(view.container.textContent).toContain('List open deals');
+    expect(view.container.textContent).toContain('List open items');
     expect(view.container.textContent).not.toContain('Working on it…');
     expect(view.container.textContent).not.toContain('2 steps');
   });

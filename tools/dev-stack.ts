@@ -8,7 +8,7 @@
  * never collide. `up` writes `.env.local`, which `vp run test` and the dev servers read.
  *
  * Core's `.env` (or the shell) may set:
- *   DEV_STACK_PLUGINS=../accounting-plugin,../sales-plugin   plugin dirs when `up` names none
+ *   DEV_STACK_PLUGINS=../acme-plugin,../globex-plugin   plugin dirs when `up` names none
  *   DEV_STACK_DATA_URL=postgres://erxes:…@127.0.0.1:5434/erxes
  * With DEV_STACK_DATA_URL, a Postgres of your own (as its owner) instead of the throwaway one: its
  * data stays, `up` migrates it and starts the servers on it, nothing is seeded, the plugins

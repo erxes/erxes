@@ -8,7 +8,7 @@ const facebook = {
   name: 'Facebook',
   summary: 'Messenger and page comments in the inbox',
   category: 'social',
-  permission: 'hr.integration.manage',
+  permission: 'xy.integration.manage',
 } as const;
 
 /** The plugins' integrations the client's member sees. */
@@ -23,9 +23,9 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
 
   beforeAll(async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '4',
-      permissions: [{ action: 'hr.integration.manage', label: 'Manage integrations' }],
+      permissions: [{ action: 'xy.integration.manage', label: 'Manage integrations' }],
       integrations: [facebook],
     });
   });
@@ -34,7 +34,7 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
     expect(await listed(t.owner())).toEqual([
       {
         ...facebook,
-        plugin: 'hr',
+        plugin: 'xy',
         connection: null,
         countries: [],
         dashboard: null,
@@ -50,20 +50,20 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
     ]);
 
     expect(
-      await t.hr().integrations.report({ key: 'facebook', state: 'connected', count: 2 }),
+      await t.xy().integrations.report({ key: 'facebook', state: 'connected', count: 2 }),
     ).toEqual({ state: 'connected', count: 2 });
     expect((await listed(t.owner()))[0]?.status).toEqual({ state: 'connected', count: 2 });
 
-    await t.hr().integrations.report({ key: 'facebook', state: 'attention' });
+    await t.xy().integrations.report({ key: 'facebook', state: 'attention' });
     expect((await listed(t.owner()))[0]?.status).toEqual({ state: 'attention', count: null });
   });
 
   it('keeps the state to its organisation and refuses a key the manifest does not declare', async () => {
-    await t.hr().integrations.report({ key: 'facebook', state: 'connected', count: 1 });
+    await t.xy().integrations.report({ key: 'facebook', state: 'connected', count: 1 });
 
     expect((await listed(t.other()))[0]?.status).toEqual({ state: 'not-set-up', count: null });
     await expect(
-      t.hr().integrations.report({ key: 'instagram', state: 'connected' }),
+      t.xy().integrations.report({ key: 'instagram', state: 'connected' }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     await expect(
       t.owner().integrations.report({ key: 'facebook', state: 'connected' }),
@@ -73,14 +73,14 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
   it('refuses a manifest whose integration needs a permission it does not declare', async () => {
     await expect(
       t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '5',
         integrations: [facebook],
       }),
     ).rejects.toMatchObject({
       status: 400,
       code: 'UNKNOWN_PERMISSION',
-      data: { permissions: ['hr.integration.manage'] },
+      data: { permissions: ['xy.integration.manage'] },
     });
   });
 
@@ -98,7 +98,7 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
 
     await t.owner().users.update({
       id: t.ids.member,
-      role: await role('Inbox setup', ['integrations.manage', 'hr.integration.manage']),
+      role: await role('Inbox setup', ['integrations.manage', 'xy.integration.manage']),
     });
     expect((await listed(t.member())).map((integration) => integration.key)).toEqual(['facebook']);
   });
@@ -106,7 +106,7 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
   it('lists nothing to a member who holds the integration’s permission but may not manage integrations', async () => {
     const { key } = await t.owner().roles.create({
       name: 'Inbox only',
-      permissions: ['hr.integration.manage'],
+      permissions: ['xy.integration.manage'],
     });
 
     await t.owner().users.update({ id: t.ids.member, role: key });
@@ -117,19 +117,19 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
     const instagram = { ...facebook, key: 'instagram', name: 'Instagram', summary: 'DMs' };
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '6',
-      permissions: [{ action: 'hr.integration.manage', label: 'Manage integrations' }],
+      permissions: [{ action: 'xy.integration.manage', label: 'Manage integrations' }],
       integrations: [facebook, instagram],
     });
-    await adminDb().insert(plugins).values({ name: 'sales' }).onConflictDoNothing();
+    await adminDb().insert(plugins).values({ name: 'stark' }).onConflictDoNothing();
     await adminDb()
       .insert(pluginInstallations)
-      .values({ orgId: t.ids.org, plugin: 'sales', grantedScopes: [] })
+      .values({ orgId: t.ids.org, plugin: 'stark', grantedScopes: [] })
       .onConflictDoNothing();
     await adminDb().insert(pluginIntegrationStates).values({
       orgId: t.ids.org,
-      plugin: 'sales',
+      plugin: 'stark',
       key: 'instagram',
       state: 'attention',
       count: 4,
@@ -143,7 +143,7 @@ describe('plugin integrations', { timeout: 120_000 }, () => {
       { key: 'instagram', status: { state: 'not-set-up', count: null } },
     ]);
 
-    await t.hr().integrations.report({ key: 'instagram', state: 'off' });
+    await t.xy().integrations.report({ key: 'instagram', state: 'off' });
     expect(await statuses()).toEqual([
       { key: 'facebook', status: { state: 'connected', count: 1 } },
       { key: 'instagram', status: { state: 'off', count: null } },

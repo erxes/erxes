@@ -23,13 +23,13 @@ const INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you
 
 const GUIDE = `Keep replies short and plain, in the customer's language. Never tell the customer about permissions, access, errors or how you work. When the customer asks for a person, call handOff.`;
 
-/** Read each turn, so a booking agent turns "next Friday" into a date. */
+/** Read each turn, so an agent turns "next Friday" into a date. */
 const todayLine = (now: Date) =>
   `Today is ${now.toISOString().slice(0, 10)} (UTC). Work out dates such as "next Friday" from it, and read them back with the year.`;
 
 const GUEST_GUIDE = `You talk with a visitor of the portal. Its routes (names with ":portal:") work for anyone: products, carts and checkout. A visitor who hasn't signed in has no orders of their own to see.`;
 
-const CUSTOMER_GUIDE = `You are talking with one customer of the portal. Their own orders, bookings and profile are under the portal and customer procedures (names with ":portal:" or ":customer:"), which act as them. Never look up other customers' records. Use the name, phone and email below for orders and ask only for what is missing. Confirm the phone before checkout: delivery depends on it.`;
+const CUSTOMER_GUIDE = `You are talking with one customer of the portal. Their own records and profile are under the portal and customer procedures (names with ":portal:" or ":customer:"), which act as them. Never look up other customers' records. Use the name, phone and email below for orders and ask only for what is missing. Confirm the phone before checkout: delivery depends on it.`;
 
 const known = (value: string | null) => value?.trim() || 'not known';
 

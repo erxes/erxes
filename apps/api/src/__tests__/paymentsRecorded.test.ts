@@ -18,18 +18,18 @@ describe('recorded payments', { timeout: 240_000 }, () => {
   };
 
   it('records a payment as paid without a gateway and announces it', async () => {
-    const invoice = await t.hr().payments.recordPayment(cash);
+    const invoice = await t.xy().payments.recordPayment(cash);
 
     expect(invoice).toMatchObject({
       status: 'paid',
       method: 'cash',
       gatewayId: null,
       gatewayKind: null,
-      source: 'hr',
+      source: 'xy',
       paidAmount: 50_000,
     });
     // Retry-safe.
-    expect((await t.hr().payments.recordPayment(cash)).id).toBe(invoice.id);
+    expect((await t.xy().payments.recordPayment(cash)).id).toBe(invoice.id);
 
     const events = await t.owner().events.list({ type: 'core.payment.paid' });
 

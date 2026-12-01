@@ -53,7 +53,7 @@ export const CORE_API_VERSION = 'v1';
 /** Every path in the contract is under this prefix (`/core/v1/customers`, …). */
 export const CORE_API_PREFIX = '/core/v1';
 
-/** A plugin's name: its namespace everywhere (`hr` → `hr.leave.requested`, `/hr/*`). */
+/** A plugin's name: its namespace everywhere (`acme` → `acme.request.created`, `/acme/*`). */
 export const PluginName = z
   .string()
   .trim()
@@ -186,7 +186,7 @@ export const API_KEY_AREA_INFO = {
 /**
  * Who a plugin's API document is for (the manifest's `api.docs`): its team members in erxes
  * (with a plugin session token), employees in the plugin's own app (with a token the plugin
- * issues when they sign in, like HR's mobile app) or a portal's apps and server (`/portal/v1`,
+ * issues when they sign in, like a plugin's mobile app) or a portal's apps and server (`/portal/v1`,
  * with a portal token from core for one of the portal's keys, and the signed-in
  * customer's token on `/me` routes). `customer` documents the older `/customer` routes, which
  * plugins fold into `portal` as `/portal/v1/me`.
@@ -209,7 +209,7 @@ export const PORTAL_TOKEN_SCHEME = 'portalToken';
 
 /**
  * How an installation's granted scopes hold an approved read of another plugin's API
- * (the manifest's `pluginReads`): `reads:sales.deal.view`. The permission names its plugin.
+ * (the manifest's `pluginReads`): `reads:acme.item.view`. The permission names its plugin.
  */
 export const pluginReadScope = (permission: string) => `reads:${permission}`;
 
@@ -288,7 +288,7 @@ export const SearchType = z.enum(SEARCH_RECORD_TYPES);
 
 export type SearchType = z.infer<typeof SearchType>;
 
-/** A plugin's list, `<plugin>:<record>` (`sales:deal`): views belong to it, imports and exports carry its records. */
+/** A plugin's list, `<plugin>:<record>` (`acme:item`): views belong to it, imports and exports carry its records. */
 export const PluginListType = z
   .templateLiteral([z.string(), ':', z.string()])
   .refine((type) => new RegExp(PLUGIN_LIST_TYPE).test(type), 'Expected <plugin>:<record>');
@@ -298,7 +298,7 @@ export const PluginListType = z
  * `GET <api.url><path>?q=<text>&limit=<n>` with the member's plugin session
  * token, at most `limit` (≤ 20) records the member may see. A hit opens in
  * core's side panel when it names a `recordType` the plugin UI registers
- * (`sales:deal`), else at `path`, a route of the plugin UI.
+ * (`acme:item`), else at `path`, a route of the plugin UI.
  */
 export const PluginSearchHit = z.object({
   id: z.string().trim().min(1).max(100),
@@ -307,7 +307,7 @@ export const PluginSearchHit = z.object({
   recordType: PluginListType.optional(),
   path: z
     .string()
-    .regex(/^\/[^\s]*$/, 'a path like /sales/deals/1')
+    .regex(/^\/[^\s]*$/, 'a path like /acme/items/1')
     .max(500)
     .optional(),
 });

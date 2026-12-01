@@ -6,7 +6,7 @@ import { adminDb, useTestDatabase } from './db';
 import { pluginApi } from './pluginApi';
 import { useTwoOrgs } from './support';
 
-/** Calls from outside erxes that core forwards to the `hr` plugin's `/public` routes. */
+/** Calls from outside erxes that core forwards to the `xy` plugin's `/public` routes. */
 describe('plugin public routes', () => {
   useTestDatabase();
 
@@ -15,14 +15,14 @@ describe('plugin public routes', () => {
 
   const register = async (url: string) =>
     t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '1',
       api: { url },
       publicPaths: ['/github/webhook', '/github/setup'],
     });
 
   const publicUrl = (path: string, org = t.ids.org) =>
-    t.url(`/core/v1/plugins/hr/public/${org}${path}`);
+    t.url(`/core/v1/plugins/xy/public/${org}${path}`);
 
   beforeAll(async () => {
     api = await pluginApi(t.url(''));
@@ -104,7 +104,7 @@ describe('plugin public routes', () => {
     });
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/hr/settings/github');
+    expect(response.headers.get('location')).toBe('/xy/settings/github');
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(api.publicCalls.at(-1)).toMatchObject({ method: 'GET', raw: '' });
   });
@@ -126,7 +126,7 @@ describe('plugin public routes', () => {
       .update(pluginInstallations)
       .set({ status: 'disabled' })
       .where(
-        and(eq(pluginInstallations.orgId, t.ids.otherOrg), eq(pluginInstallations.plugin, 'hr')),
+        and(eq(pluginInstallations.orgId, t.ids.otherOrg), eq(pluginInstallations.plugin, 'xy')),
       );
 
     for (const org of [t.ids.otherOrg, 'no-such-organisation']) {

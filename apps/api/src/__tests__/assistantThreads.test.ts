@@ -26,7 +26,7 @@ describe('assistant threads', () => {
           title: 'Old',
           updatedAt: at(10),
         },
-        { id: ids.owner, orgId: t.ids.org, userId: t.ids.owner, title: 'Sales', updatedAt: at(1) },
+        { id: ids.owner, orgId: t.ids.org, userId: t.ids.owner, title: 'Stark', updatedAt: at(1) },
         { id: ids.member, orgId: t.ids.org, userId: t.ids.member, title: 'Mine' },
         { id: ids.other, orgId: t.ids.otherOrg, userId: t.ids.otherOwner, title: 'Globex' },
       ]);
@@ -35,8 +35,8 @@ describe('assistant threads', () => {
   it('shows members only their own threads, most recently active first', async () => {
     const owner = await t.owner().assistant.threads({});
 
-    expect(owner.data.map((row) => row.title)).toEqual(['Sales', 'Old']);
-    expect(owner.data[0]).toMatchObject({ id: ids.owner, title: 'Sales', pinned: false });
+    expect(owner.data.map((row) => row.title)).toEqual(['Stark', 'Old']);
+    expect(owner.data[0]).toMatchObject({ id: ids.owner, title: 'Stark', pinned: false });
     expect(Object.keys(owner.data[0] ?? {}).toSorted()).toEqual([
       'actsAs',
       'createdAt',
@@ -59,7 +59,7 @@ describe('assistant threads', () => {
   it('opens a thread and follows its conversation, empty before the first message', async () => {
     await expect(t.owner().assistant.thread({ id: ids.owner })).resolves.toMatchObject({
       id: ids.owner,
-      title: 'Sales',
+      title: 'Stark',
       pinned: false,
     });
 
@@ -82,7 +82,7 @@ describe('assistant threads', () => {
     );
     await expect(follow(t.other(), ids.owner)).rejects.toMatchObject(notFound);
 
-    expect((await t.owner().assistant.thread({ id: ids.owner })).title).toBe('Sales');
+    expect((await t.owner().assistant.thread({ id: ids.owner })).title).toBe('Stark');
   });
 
   it('renames, pins and filters pinned threads', async () => {

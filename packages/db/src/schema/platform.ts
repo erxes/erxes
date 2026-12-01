@@ -138,11 +138,11 @@ export const notifications = pgTable(
     userId: text().notNull(),
     /** `core` or the plugin that sent it. */
     source: text().notNull(),
-    /** What happened, namespaced by source: `core.customer.assigned`, `hr.leave.requested`. */
+    /** What happened, namespaced by source: `core.customer.assigned`, `acme.request.created`. */
     kind: text().notNull(),
     title: text().notNull(),
     body: text(),
-    /** Where clicking it goes, an app path such as `/hr/leaves/abc`. */
+    /** Where clicking it goes, an app path such as `/acme/requests/abc`. */
     link: text(),
     entityType: text(),
     entityId: text(),
@@ -189,7 +189,7 @@ export const notifications = pgTable(
 
 /**
  * Timelines: what happened with a customer or company — or a plugin's own
- * record (`hr.employee`) — across core and plugins. Small typed rows with ids, not copies of
+ * record (`acme.item`) — across core and plugins. Small typed rows with ids, not copies of
  * records; a plugin entry links back to the plugin for details. A plugin's
  * internal history (an order's status changes) stays in the plugin.
  */
@@ -198,12 +198,12 @@ export const activities = pgTable(
   {
     id: text().primaryKey(),
     orgId: orgIdColumn(),
-    /** `customer`, `company`, or a plugin's record type (`hr.employee`). */
+    /** `customer`, `company`, or a plugin's record type (`acme.item`). */
     targetType: text().notNull(),
     targetId: text().notNull(),
     /** `core` or the plugin that recorded it. */
     source: text().notNull(),
-    /** Namespaced by source: `customer.updated`, `ecom.order.paid`. */
+    /** Namespaced by source: `customer.updated`, `globex.order.paid`. */
     type: text().notNull(),
     /** Readable line from a plugin (`Paid order #1042 · 120,000₮`); core types are rendered from `data`. */
     summary: text(),

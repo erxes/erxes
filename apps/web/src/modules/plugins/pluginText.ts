@@ -112,7 +112,7 @@ export const pluginTranslationsReady = async (client: QueryClient, i18n: I18n) =
 
 /**
  * A plugin's title by its name, in the member's language: its manifest's `title` translated,
- * else its name as people read it (`hr` → `HR`).
+ * else its name as people read it (`crm` → `CRM`).
  */
 export const usePluginTitle = () => {
   const { data } = useQuery(pluginsQuery());

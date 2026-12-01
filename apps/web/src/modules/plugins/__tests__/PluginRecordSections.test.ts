@@ -8,8 +8,8 @@ import type { PluginRecordSections as Sections } from '../PluginRecordSections';
 
 const Icon = () => null;
 
-const Deals = ({ contentType, contentId }: TRecordSectionProps) =>
-  createElement('p', null, `deals of ${contentType} ${contentId}`);
+const Items = ({ contentType, contentId }: TRecordSectionProps) =>
+  createElement('p', null, `items of ${contentType} ${contentId}`);
 
 const Broken = () => {
   throw new Error('orders exploded');
@@ -20,13 +20,13 @@ const NotACandidate = () => null;
 
 // The `./config` each plugin remote exposes.
 const CONFIGS: Record<string, unknown> = {
-  'sales_ui/config': {
-    name: 'Sales',
-    path: 'sales',
+  'stark_ui/config': {
+    name: 'Stark',
+    path: 'stark',
     recordSections: [
-      { contentType: 'core:customer', title: 'Deals', icon: Icon, component: Deals },
-      { contentType: 'core:company', title: 'Company deals', icon: Icon, component: Deals },
-      { contentType: 'core:customer', title: '', icon: Icon, component: Deals },
+      { contentType: 'core:customer', title: 'Items', icon: Icon, component: Items },
+      { contentType: 'core:company', title: 'Company items', icon: Icon, component: Items },
+      { contentType: 'core:customer', title: '', icon: Icon, component: Items },
       { contentType: 'core:customer', title: 'Candidate', icon: Icon, component: NotACandidate },
     ],
   },
@@ -37,12 +37,12 @@ const CONFIGS: Record<string, unknown> = {
       { contentType: 'core:customer', title: 'Orders', icon: Icon, component: Broken },
     ],
   },
-  'hr_ui/config': {
-    name: 'HR',
-    path: 'hr',
+  'xy_ui/config': {
+    name: 'XY',
+    path: 'xy',
     checkAccess: async () => false,
     recordSections: [
-      { contentType: 'core:customer', title: 'Employees', icon: Icon, component: Deals },
+      { contentType: 'core:customer', title: 'Employees', icon: Icon, component: Items },
     ],
   },
 };
@@ -59,7 +59,7 @@ beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv(
     'PUBLIC_PLUGINS',
-    ['sales_ui', 'shop_ui', 'hr_ui'].map((name) => `${name}@http://plugins.test/${name}.js`).join(),
+    ['stark_ui', 'shop_ui', 'xy_ui'].map((name) => `${name}@http://plugins.test/${name}.js`).join(),
   );
   // No core here: the registry fails and the local plugins still load.
   vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
@@ -103,8 +103,8 @@ describe('plugin sections on a customer', () => {
   it('shows each allowed plugin’s well-formed sections for the record, a crash kept to its own', async () => {
     const container = await renderSections('core:customer');
 
-    expect(headings(container)).toEqual(['Deals', 'Orders']);
-    expect(container.textContent).toContain('deals of core:customer c1');
+    expect(headings(container)).toEqual(['Items', 'Orders']);
+    expect(container.textContent).toContain('items of core:customer c1');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       'Shop stopped working',
     );
@@ -122,7 +122,7 @@ describe('plugin sections on a customer', () => {
 
     await i18nReady;
     // What a plugin's `./config` adds: its words, the English as the key.
-    i18n.addResourceBundle('mn', 'Sales', { Deals: 'Хэлцэл' });
+    i18n.addResourceBundle('mn', 'Stark', { Items: 'Хэлцэл' });
     await act(async () => i18n.changeLanguage('mn'));
 
     try {
@@ -136,7 +136,7 @@ describe('plugin sections on a customer', () => {
   it('shows a company only the sections for companies', async () => {
     const container = await renderSections('core:company');
 
-    expect(headings(container)).toEqual(['Company deals']);
-    expect(container.textContent).toContain('deals of core:company c1');
+    expect(headings(container)).toEqual(['Company items']);
+    expect(container.textContent).toContain('items of core:company c1');
   });
 });

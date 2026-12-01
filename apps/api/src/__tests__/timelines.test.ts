@@ -13,14 +13,14 @@ describe(
 
     beforeAll(async () => {
       await t.client(await t.pluginToken()).plugins.registerManifest({
-        title: 'HR',
+        title: 'XY',
         version: '1',
         scopes: ['activities:write'],
-        permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
-        timelines: [{ type: 'hr.employee', label: 'Employee', permission: 'hr.employee.view' }],
+        permissions: [{ action: 'xy.employee.view', label: 'See employees' }],
+        timelines: [{ type: 'xy.employee', label: 'Employee', permission: 'xy.employee.view' }],
         activityTypes: [
           {
-            type: 'hr.leave.approved',
+            type: 'xy.leave.approved',
             label: 'Leave approved',
             icon: 'IconBeach',
             color: '#16a34a',
@@ -30,68 +30,68 @@ describe(
     });
 
     it("keeps timelines for a plugin's own records, with its permission and namespace", async () => {
-      const employee = { targetType: 'hr.employee', targetId: 'emp-1' };
+      const employee = { targetType: 'xy.employee', targetId: 'emp-1' };
 
       await expect(t.member().activities.list(employee)).rejects.toMatchObject({
         code: 'NOT_ALLOWED',
       });
       expect((await t.owner().activities.list(employee)).data).toEqual([]);
       await expect(
-        t.owner().activities.list({ targetType: 'ecom.order', targetId: 'o1' }),
+        t.owner().activities.list({ targetType: 'cyberdyne.order', targetId: 'o1' }),
       ).rejects.toMatchObject({ code: 'NO_TIMELINE' });
 
       const note = await t.owner().activities.addNote({ ...employee, body: 'Great onboarding' });
 
-      await t.hr().activities.create({
+      await t.xy().activities.create({
         ...employee,
-        type: 'hr.leave.approved',
+        type: 'xy.leave.approved',
         summary: 'Leave approved: 3 days',
         dedupeKey: 'leave-1',
       });
       // Not another plugin's record type.
       await expect(
-        t.hr().activities.create({
-          targetType: 'ecom.order',
+        t.xy().activities.create({
+          targetType: 'cyberdyne.order',
           targetId: 'o1',
-          type: 'hr.x.y',
+          type: 'xy.x.y',
           summary: 'x',
         }),
       ).rejects.toMatchObject({ status: 403 });
 
       // The plugin changes its own entry (by dedupe key), then removes it.
       expect(
-        (await t.hr().activities.update({ id: 'key:leave-1', summary: 'Leave approved: 2 days' }))
+        (await t.xy().activities.update({ id: 'key:leave-1', summary: 'Leave approved: 2 days' }))
           .summary,
       ).toBe('Leave approved: 2 days');
       expect(
         (await t.owner().activities.list(employee)).data.map((item) => item.summary),
       ).toContain('Leave approved: 2 days');
-      await expect(t.hr().activities.remove({ id: note.id })).rejects.toMatchObject({
+      await expect(t.xy().activities.remove({ id: note.id })).rejects.toMatchObject({
         status: 404,
       });
-      await t.hr().activities.remove({ id: 'key:leave-1' });
+      await t.xy().activities.remove({ id: 'key:leave-1' });
 
       const types = await t.member().activities.types({});
 
       expect(types.types).toContainEqual({
-        type: 'hr.leave.approved',
+        type: 'xy.leave.approved',
         label: 'Leave approved',
-        source: 'hr',
+        source: 'xy',
         icon: 'IconBeach',
         color: '#16a34a',
       });
       expect(types.timelines).toContainEqual({
-        type: 'hr.employee',
+        type: 'xy.employee',
         label: 'Employee',
-        source: 'hr',
-        permission: 'hr.employee.view',
+        source: 'xy',
+        permission: 'xy.employee.view',
       });
     });
 
     it('lists what a member did on the timelines the reader may read', async () => {
       const customer = await t.owner().customers.create({ firstName: 'Feed' });
       const onCustomer = { targetType: 'customer', targetId: customer.id };
-      const employee = { targetType: 'hr.employee', targetId: 'emp-feed' };
+      const employee = { targetType: 'xy.employee', targetId: 'emp-feed' };
 
       await t.owner().activities.addNote({ ...onCustomer, body: 'feed: owner on customer' });
       await t.owner().activities.addNote({ ...employee, body: 'feed: owner on employee' });
@@ -167,7 +167,7 @@ describe(
 
     it('imports old notes once, as their author wrote them then', async () => {
       const note = {
-        targetType: 'hr.employee',
+        targetType: 'xy.employee',
         targetId: 'emp-3',
         body: 'Joined from the Darkhan branch',
         authorId: t.ids.member,
@@ -175,8 +175,8 @@ describe(
         dedupeKey: 'note-old-1',
       };
 
-      const first = await t.hr().activities.importNote(note);
-      const retry = await t.hr().activities.importNote({ ...note, body: 'Changed on retry' });
+      const first = await t.xy().activities.importNote(note);
+      const retry = await t.xy().activities.importNote({ ...note, body: 'Changed on retry' });
 
       expect(first.created).toBe(true);
       expect(retry).toMatchObject({ created: false, activity: { id: first.activity.id } });
@@ -194,7 +194,7 @@ describe(
         },
       ]);
       await expect(
-        t.hr().activities.importNote({ ...note, targetType: 'ecom.order', dedupeKey: 'x' }),
+        t.xy().activities.importNote({ ...note, targetType: 'cyberdyne.order', dedupeKey: 'x' }),
       ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
       await expect(t.owner().activities.importNote(note)).rejects.toMatchObject({ status: 403 });
     });
@@ -204,11 +204,11 @@ describe(
 
       try {
         await t.client(await t.pluginToken()).plugins.registerManifest({
-          title: 'HR',
+          title: 'XY',
           version: '2',
           scopes: ['activities:write'],
           api: { url: api.url },
-          timelines: [{ type: 'hr.employee', label: 'Employee', recordAccess: true }],
+          timelines: [{ type: 'xy.employee', label: 'Employee', recordAccess: true }],
         });
         api.readable.add('emp-1');
 
@@ -219,16 +219,16 @@ describe(
         ).toEqual([]);
 
         expect(
-          (await t.owner().activities.list({ targetType: 'hr.employee', targetId: 'emp-1' })).data,
+          (await t.owner().activities.list({ targetType: 'xy.employee', targetId: 'emp-1' })).data,
         ).not.toEqual([]);
         expect(api.accessChecks).toContainEqual({
           orgId: t.ids.org,
           userId: t.ids.owner,
-          type: 'hr.employee',
+          type: 'xy.employee',
           id: 'emp-1',
         });
 
-        const emp2 = { targetType: 'hr.employee', targetId: 'emp-2' };
+        const emp2 = { targetType: 'xy.employee', targetId: 'emp-2' };
 
         await expect(t.owner().activities.list(emp2)).rejects.toMatchObject({
           code: 'NOT_ALLOWED',
@@ -237,14 +237,14 @@ describe(
           code: 'NOT_ALLOWED',
         });
         // The plugin writes to its records without asking itself.
-        await t.hr().activities.create({ ...emp2, type: 'hr.leave.approved', summary: 'x' });
+        await t.xy().activities.create({ ...emp2, type: 'xy.leave.approved', summary: 'x' });
       } finally {
         await api.close();
       }
 
       // A plugin that doesn't answer is a no.
       await expect(
-        t.owner().activities.list({ targetType: 'hr.employee', targetId: 'emp-1' }),
+        t.owner().activities.list({ targetType: 'xy.employee', targetId: 'emp-1' }),
       ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     });
   },

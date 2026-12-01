@@ -74,7 +74,7 @@ describe('customer sign-in (decision 42)', { timeout: 300_000 }, () => {
       status: 401,
     });
     await expect(t.owner().customerAccount.me({})).rejects.toMatchObject({ status: 401 });
-    await expect(t.hr().customerAccount.me({})).rejects.toMatchObject({ status: 401 });
+    await expect(t.xy().customerAccount.me({})).rejects.toMatchObject({ status: 401 });
 
     // The team sees who signed up, and on which portal.
     await settle();
@@ -322,7 +322,7 @@ describe('customer sign-in (decision 42)', { timeout: 300_000 }, () => {
 
     const moved = await t.signedIn('moving@example.com', 'outlet');
 
-    await t.hr().portals.save({
+    await t.xy().portals.save({
       recordId: 'store-2',
       name: 'outlet shop',
       origins: ['https://outlet.example.mn'],
@@ -336,8 +336,8 @@ describe('customer sign-in (decision 42)', { timeout: 300_000 }, () => {
         .api.customerAccount.me({}),
     ).toMatchObject({ id: moved.customer.id });
 
-    await t.hr().portals.detach({ recordId: 'store-2' });
-    await expect(t.hr().portals.detach({ recordId: 'store-2' })).rejects.toMatchObject({
+    await t.xy().portals.detach({ recordId: 'store-2' });
+    await expect(t.xy().portals.detach({ recordId: 'store-2' })).rejects.toMatchObject({
       status: 400,
       code: 'UNKNOWN_PORTAL',
     });
@@ -347,7 +347,7 @@ describe('customer sign-in (decision 42)', { timeout: 300_000 }, () => {
 
     const before = await t.signedIn('leaving@example.com', 'globex');
 
-    await t.other().plugins.uninstall({ name: 'hr' });
+    await t.other().plugins.uninstall({ name: 'xy' });
 
     await expect(
       t.app({ site: 'globex' }).api.customerAuth.sendCode({

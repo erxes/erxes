@@ -98,6 +98,6 @@ describe("a relation's list cell", () => {
   });
 
   it("shows the id of a record type it can't look up", async () => {
-    expect(await cellText(relationTo('sales.deal'), 'd1')).toBe('d1');
+    expect(await cellText(relationTo('stark.item'), 'd1')).toBe('d1');
   });
 });

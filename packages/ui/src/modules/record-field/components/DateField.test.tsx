@@ -90,7 +90,7 @@ describe('DateField', () => {
       <>
         <span id="row-label">Close date</span>
         <RecordTableInlineCell.LabelledBy value="row-label">
-          <DateField value={null} placeholder="Not set" aria-label="Deal close" onSave={saves()} />
+          <DateField value={null} placeholder="Not set" aria-label="Item close" onSave={saves()} />
         </RecordTableInlineCell.LabelledBy>
       </>,
     );
@@ -107,7 +107,7 @@ describe('DateField', () => {
   });
 
   it('leaves other cells in a row named by their own aria-label', () => {
-    // A cell that says its value in its aria-label (sales' "3, quantity of Chair") keeps it.
+    // A cell that says its value in its aria-label (stark' "3, quantity of Chair") keeps it.
     const container = render(
       <>
         <span id="lines-label">Products</span>

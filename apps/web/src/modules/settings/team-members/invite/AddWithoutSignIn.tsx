@@ -97,7 +97,7 @@ const AddForm = ({ onDone }: { onDone: () => void }) => {
 };
 
 /**
- * Adds someone to the team who doesn't sign in: a worker who uses a plugin's own app (HR's) or
+ * Adds someone to the team who doesn't sign in: a worker who uses a plugin's own app or
  * none. They join branches and departments and take no seat.
  */
 export function AddWithoutSignIn() {
@@ -115,7 +115,7 @@ export function AddWithoutSignIn() {
           title={t('add-without-sign-in', 'Add without sign-in')}
           description={t(
             'add-without-sign-in-hint',
-            "For people who don't use erxes on the web, such as workers on HR's app. They count in branches and departments, take no seat, and can be invited to sign in later.",
+            "For people who don't use erxes on the web, such as workers on a plugin's app. They count in branches and departments, take no seat, and can be invited to sign in later.",
           )}
         />
         {isOpen && <AddForm onDone={() => setIsOpen(false)} />}

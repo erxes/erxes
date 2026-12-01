@@ -45,7 +45,7 @@ describe('Golomt push notifications', { timeout: 120_000 }, () => {
       keys: { checksumKey: 'key', token: 'tok' },
     });
 
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       gatewayId: golomt.id,
       amount: 150_000,
       currency: 'MNT',
@@ -56,12 +56,12 @@ describe('Golomt push notifications', { timeout: 120_000 }, () => {
 
     // Golomt says paid, but its inquiry doesn't confirm it yet: Golomt is asked to send it again.
     expect((await push({ transactionId: invoice.id, errorCode: '000' })).status).toBe(503);
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('pending');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('pending');
 
     inquiry = 'SENT';
 
     expect((await push({ transactionId: invoice.id, errorCode: '000' })).status).toBe(200);
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
     // Sent again, it changes nothing.
     expect((await push({ transactionId: invoice.id, errorCode: '000' })).status).toBe(200);
   });
@@ -69,7 +69,7 @@ describe('Golomt push notifications', { timeout: 120_000 }, () => {
   it('acknowledges an unsuccessful payment, and refuses what names no Golomt invoice', async () => {
     const test = await t.owner().integrations.connect({ name: 'Test', key: 'test', keys: {} });
 
-    const other = await t.hr().payments.createInvoice({
+    const other = await t.xy().payments.createInvoice({
       gatewayId: test.id,
       amount: 5000,
       description: 'Order #2',

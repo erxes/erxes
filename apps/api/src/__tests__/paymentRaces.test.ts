@@ -29,7 +29,7 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
     const input = { ...order('o1'), dedupeKey: 'order-o1' };
 
     const invoices = await Promise.all(
-      Array.from({ length: 5 }, () => t.hr().payments.createInvoice(input)),
+      Array.from({ length: 5 }, () => t.xy().payments.createInvoice(input)),
     );
 
     expect(new Set(invoices.map((invoice) => invoice.id)).size).toBe(1);
@@ -40,7 +40,7 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   });
 
   it('marks an invoice paid once when callbacks and reads check it together', async () => {
-    const { id } = await t.hr().payments.createInvoice(order('o2'));
+    const { id } = await t.xy().payments.createInvoice(order('o2'));
 
     // The payer pays at the test gateway; core has not asked it yet.
     await adminDb()
@@ -52,10 +52,10 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
 
     await Promise.all([
       ...Array.from({ length: 3 }, () => fetch(callback, { method: 'POST' })),
-      ...Array.from({ length: 3 }, () => t.hr().payments.getInvoice({ id })),
+      ...Array.from({ length: 3 }, () => t.xy().payments.getInvoice({ id })),
     ]);
 
-    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id })).status).toBe('paid');
 
     const events = await t.owner().events.list({ type: 'core.payment.paid' });
 
@@ -63,8 +63,8 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   });
 
   it('settles one invoice only with a gateway payment, however often it is offered', async () => {
-    const first = await t.hr().payments.createInvoice(order('o4'));
-    const second = await t.hr().payments.createInvoice(order('o5'));
+    const first = await t.xy().payments.createInvoice(order('o4'));
+    const second = await t.xy().payments.createInvoice(order('o5'));
 
     // The gateway answers for the second invoice with the payment it settled the first with
     // (a payer token replayed to another order).
@@ -88,7 +88,7 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
 
   it('settles invoices that match the same transfers with a different one each', async () => {
     const ids = await Promise.all(
-      ['o6', 'o7', 'o8'].map(async (id) => (await t.hr().payments.createInvoice(order(id))).id),
+      ['o6', 'o7', 'o8'].map(async (id) => (await t.xy().payments.createInvoice(order(id))).id),
     );
 
     // Two transfers on the statement match all three invoices (same amount and reference).
@@ -117,7 +117,7 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   });
 
   it('keeps checking an invoice in the background while its gateway is unreachable', async () => {
-    const { id } = await t.hr().payments.createInvoice(order('o3'));
+    const { id } = await t.xy().payments.createInvoice(order('o3'));
 
     const setPayment = (patch: Record<string, boolean>) =>
       adminDb()

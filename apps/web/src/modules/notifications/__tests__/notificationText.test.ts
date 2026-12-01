@@ -10,8 +10,8 @@ import { NotificationItem } from '../NotificationItem';
 
 const confirmed: Notification = {
   id: 'n1',
-  source: 'pms',
-  kind: 'pms.reservation.confirmed',
+  source: 'tyrell',
+  kind: 'tyrell.reservation.confirmed',
   // What was sent beside the text: read only when there is no text to translate.
   title: 'As sent',
   body: 'As sent too',
@@ -27,7 +27,7 @@ const confirmed: Notification = {
   entityType: null,
   entityId: null,
   actorType: 'plugin',
-  actorId: 'pms',
+  actorId: 'tyrell',
   readAt: null,
   createdAt: '2026-11-20T08:00:00.000Z',
 };
@@ -48,7 +48,7 @@ const read = async (notification: Notification) => {
         createElement(
           MemoryRouter,
           null,
-          createElement(NotificationItem, { notification, sender: 'PMS' }),
+          createElement(NotificationItem, { notification, sender: 'Tyrell' }),
         ),
       ),
     ),
@@ -75,7 +75,7 @@ describe('a notification in the member’s language', () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     await i18nReady;
     // What a plugin's manifest `translations` add: its English text as the key.
-    i18n.addResourceBundle('mn', 'pms', {
+    i18n.addResourceBundle('mn', 'tyrell', {
       'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа',
       '{{nights}} nights from {{checkIn}}': '{{checkIn}}-с {{nights}} шөнө',
     });
@@ -126,10 +126,10 @@ describe('a notification in the member’s language', () => {
     await inMongolian(async () => {
       const untranslated = {
         ...confirmed,
-        data: { text: { title: 'Room {{room}} is out of order', values: { room: '204' } } },
+        data: { text: { title: 'Desk {{desk}} is out of order', values: { desk: '204' } } },
       };
 
-      expect(await read(untranslated)).toBe('Room 204 is out of order | As sent too');
+      expect(await read(untranslated)).toBe('Desk 204 is out of order | As sent too');
     });
   });
 

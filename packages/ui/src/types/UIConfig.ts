@@ -72,7 +72,7 @@ export type TRecordSectionProps = {
 
 /**
  * A plugin's section on a customer's or company's detail in core's panel.
- * It sits under core's own sections, e.g. the customer's deals. One that crashes shows its
+ * It sits under core's own sections, e.g. the customer's items. One that crashes shows its
  * error, not the panel's.
  */
 export type TRecordSection = {
@@ -136,14 +136,14 @@ export type TDataValue =
  * answers.
  */
 export type TRecordDataFields = {
-  /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `operation.task`. */
+  /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `acme.task`. */
   type: string;
   /** The record's values by field id, as query options; core refetches them after a save. */
   values: (contentId: string) => UseQueryOptions<Record<string, TDataValue>>;
   /** Saves a patch of values by field id; `null` clears one. */
   save: (contentId: string, patch: Record<string, TDataValue>) => Promise<unknown>;
   /**
-   * What a field group can be limited to, as old sales' groups were to boards and pipelines
+   * What a field group can be limited to, as old core's groups were to a plugin's boards
    * (`team`, `project`): the group shows only on records in one of the picked ids of each.
    * The plugin passes a record's `appliesTo` to `dataValues.check`, which skips the rest.
    */
@@ -170,9 +170,9 @@ export type TFieldGroupLimit = {
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
 export type TPanelRecordType = {
-  /** `<plugin name>:<thing>`, e.g. `sales:deal`; it must start with the plugin's `name`. */
+  /** `<plugin name>:<thing>`, e.g. `acme:item`; it must start with the plugin's `name`. */
   contentType: string;
-  /** What one is called, e.g. "Deal": a draft's header reads "New deal". */
+  /** What one is called, e.g. "Item": a draft's header reads "New item". */
   title: string;
   /**
    * A draft's whole header, in place of "New <title>", for a record that is an action rather
@@ -213,13 +213,13 @@ export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
 
 /**
  * A plugin's tab on other records' panels, listing its own records.
- * It lists the plugin's own records of the same customers and companies: a customer's deals.
+ * It lists the plugin's own records of the same customers and companies: a customer's items.
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
- * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
+ * themselves), and plugin record types that give `contacts` (a task's items). A record clicked in it opens
  * on top in the same panel (`useOpenRecord().open`), and Back returns.
  */
 export type TRelationTab = {
-  /** Unique within the plugin, e.g. `deals`. */
+  /** Unique within the plugin, e.g. `items`. */
   name: string;
   title: string;
   icon: Icon;
@@ -304,7 +304,7 @@ export type TRecordExtension = {
 
 /**
  * A plugin's settings page; core's settings link the first one.
- * The page is a route of the plugin's own, under its `path`, e.g. `/frontline/settings/tags`,
+ * The page is a route of the plugin's own, under its `path`, e.g. `/acme/settings/tags`,
  * drawn in the plugin's layout and opened from its sidebar's `AppLayoutFooterLink`.
  */
 export type TPluginSettingsPage = {

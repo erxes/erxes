@@ -54,14 +54,14 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
   });
 
   it('is refused to a plugin core issues receipts for, and to members', async () => {
-    await expect(t.hr().ebarimt.recordReceipt(sale)).rejects.toMatchObject({
+    await expect(t.xy().ebarimt.recordReceipt(sale)).rejects.toMatchObject({
       status: 403,
       code: 'TAX_RECEIPTS_NOT_OWN',
     });
     await expect(t.owner().ebarimt.recordReceipt(sale)).rejects.toMatchObject({ status: 403 });
 
     await t.client(await t.pluginToken()).plugins.registerManifest({
-      title: 'HR',
+      title: 'XY',
       version: '2',
       scopes: ['payments:read', 'payments:write'],
       taxReceipts: 'own',
@@ -69,14 +69,14 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
   });
 
   it('records a sale’s receipt with no invoice once per key, and lists and prints it', async () => {
-    const first = await t.hr().ebarimt.recordReceipt(sale);
+    const first = await t.xy().ebarimt.recordReceipt(sale);
 
     expect(first).toMatchObject({
       created: true,
       receipt: {
         invoiceId: null,
         settingsId: null,
-        source: 'hr',
+        source: 'xy',
         referenceType: 'pos:order',
         referenceId: 'pos1',
         currency: 'MNT',
@@ -88,7 +88,7 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
       },
     });
     // A retry answers the first.
-    expect(await t.hr().ebarimt.recordReceipt({ ...sale, billId: 'POSBILL9' })).toMatchObject({
+    expect(await t.xy().ebarimt.recordReceipt({ ...sale, billId: 'POSBILL9' })).toMatchObject({
       created: false,
       receipt: { id: first.receipt.id, billId: 'POSBILL1' },
     });
@@ -96,9 +96,9 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     const id = first.receipt.id;
 
     expect(
-      (await t.hr().ebarimt.receipts({ referenceId: 'pos1' })).data.map((row) => row.id),
+      (await t.xy().ebarimt.receipts({ referenceId: 'pos1' })).data.map((row) => row.id),
     ).toEqual([id]);
-    expect((await t.owner().ebarimt.receipts({ source: 'hr' })).data.map((row) => row.id)).toEqual([
+    expect((await t.owner().ebarimt.receipts({ source: 'xy' })).data.map((row) => row.id)).toEqual([
       id,
     ]);
     // The other organisation sees none of it, and core sent PosAPI nothing.
@@ -107,16 +107,16 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     expect(fake.puts).toEqual([]);
 
     // It prints with the default config's merchant and the lines the plugin sent.
-    const printed = await t.hr().ebarimt.printReceipt({ id });
+    const printed = await t.xy().ebarimt.printReceipt({ id });
 
     expect(printed.html).toContain('POSBILL1');
     expect(printed.html).toContain('Latte');
     expect(printed.html).toContain('Acme Shop');
-    expect(await t.hr().ebarimt.emailReceipt({ id, to: 'buyer@example.mn' })).toEqual({ ok: true });
+    expect(await t.xy().ebarimt.emailReceipt({ id, to: 'buyer@example.mn' })).toEqual({ ok: true });
   });
 
   it('returns a recorded receipt through previousId, once', async () => {
-    const issued = await t.hr().ebarimt.recordReceipt({
+    const issued = await t.xy().ebarimt.recordReceipt({
       ...sale,
       referenceId: 'pos2',
       dedupeKey: 'pos2-put',
@@ -124,13 +124,13 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     });
 
     await expect(
-      t.hr().ebarimt.recordReceipt({ ...returnOf(issued.receipt.id, 'x'), previousId: undefined }),
+      t.xy().ebarimt.recordReceipt({ ...returnOf(issued.receipt.id, 'x'), previousId: undefined }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      t.hr().ebarimt.recordReceipt(returnOf('no-such-receipt00', 'pos2-unknown')),
+      t.xy().ebarimt.recordReceipt(returnOf('no-such-receipt00', 'pos2-unknown')),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
-    const returned = await t.hr().ebarimt.recordReceipt({
+    const returned = await t.xy().ebarimt.recordReceipt({
       ...returnOf(issued.receipt.id, 'pos2-return'),
       referenceId: 'pos2',
     });
@@ -140,18 +140,18 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
       receipt: { kind: 'return', status: 'success', previousId: issued.receipt.id, recorded: true },
     });
 
-    const [last, first] = (await t.hr().ebarimt.receipts({ referenceId: 'pos2' })).data;
+    const [last, first] = (await t.xy().ebarimt.receipts({ referenceId: 'pos2' })).data;
 
     expect(last?.id).toBe(returned.receipt.id);
     expect(first?.id).toBe(issued.receipt.id);
     expect(first?.inactiveAt).not.toBeNull();
     await expect(
-      t.hr().ebarimt.recordReceipt({
+      t.xy().ebarimt.recordReceipt({
         ...returnOf(issued.receipt.id, 'pos2-again'),
         referenceId: 'pos2',
       }),
     ).rejects.toMatchObject({ status: 409, code: 'RECEIPT_NOT_IN_FORCE' });
-    await expect(t.hr().ebarimt.printReceipt({ id: issued.receipt.id })).rejects.toMatchObject({
+    await expect(t.xy().ebarimt.printReceipt({ id: issued.receipt.id })).rejects.toMatchObject({
       status: 409,
       code: 'RECEIPT_NOT_PRINTABLE',
     });
@@ -159,12 +159,12 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
   });
 
   it('links a receipt to the plugin’s own invoice only, and keeps its failures off core’s list', async () => {
-    const own = await t.hr().payments.recordPayment({
+    const own = await t.xy().payments.recordPayment({
       method: 'cash',
       amount: 15_000,
       currency: 'MNT',
-      description: 'Deal',
-      referenceType: 'deal',
+      description: 'Item',
+      referenceType: 'item',
       referenceId: 'd1',
     });
 
@@ -181,9 +181,9 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     // Core sent its own invoice's receipt, and none for the plugin's.
     expect(fake.puts).toHaveLength(1);
 
-    const failed = await t.hr().ebarimt.recordReceipt({
+    const failed = await t.xy().ebarimt.recordReceipt({
       ...sale,
-      referenceType: 'deal',
+      referenceType: 'item',
       referenceId: 'd1',
       dedupeKey: 'd1-put',
       invoiceId: own.id,
@@ -200,10 +200,10 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     expect(await statusOf()).toEqual({ state: 'connected', count: null });
 
     await expect(
-      t.hr().ebarimt.recordReceipt({ ...sale, dedupeKey: 'walk1-put', invoiceId: walkIn.id }),
+      t.xy().ebarimt.recordReceipt({ ...sale, dedupeKey: 'walk1-put', invoiceId: walkIn.id }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
     await expect(
-      t.hr().ebarimt.recordReceipt({
+      t.xy().ebarimt.recordReceipt({
         ...sale,
         dedupeKey: 'pos3-put',
         settingsId: 'no-such-config000',

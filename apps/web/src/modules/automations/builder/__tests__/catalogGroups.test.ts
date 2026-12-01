@@ -65,15 +65,15 @@ describe('the automation catalog’s groups', () => {
   });
 
   it('groups a plugin’s items under the plugin, and an integration’s under the integration', () => {
-    expect(groupOf(plugin('hr', 'hr.leave.approved'))).toEqual({
-      key: 'plugin:hr',
-      source: 'hr',
-      label: 'HR',
+    expect(groupOf(plugin('xy', 'xy.leave.approved'))).toEqual({
+      key: 'plugin:xy',
+      source: 'xy',
+      label: 'XY',
       icon: IconPuzzle,
       order: 100,
     });
-    expect(groupOf({ ...plugin('sales', 'sales.deal.won'), integration: null }).label).toBe(
-      'Sales',
+    expect(groupOf({ ...plugin('stark', 'stark.item.won'), integration: null }).label).toBe(
+      'Stark',
     );
     expect(groupOf(invoice)).toMatchObject({
       key: 'integration:test',
@@ -88,14 +88,14 @@ describe('the automation catalog’s groups', () => {
     ).toMatchObject({ key: 'integration:stripe', logo: true });
     expect(
       groupOf({
-        ...plugin('frontline', 'frontline.facebook.reply'),
-        integration: 'frontline.facebook',
+        ...plugin('wonka', 'wonka.facebook.reply'),
+        integration: 'wonka.facebook',
         integrationName: null,
       }),
     ).toEqual({
-      key: 'integration:frontline.facebook',
-      source: 'frontline',
-      label: 'frontline.facebook',
+      key: 'integration:wonka.facebook',
+      source: 'wonka',
+      label: 'wonka.facebook',
       icon: IconPlugConnected,
       order: 60,
     });
@@ -110,10 +110,10 @@ describe('the automation catalog’s groups', () => {
     };
 
     const grouped = groupItems([
-      plugin('sales', 'sales.deal.won'),
+      plugin('stark', 'stark.item.won'),
       core('core.notification.send'),
       invoice,
-      plugin('hr', 'hr.leave.approved'),
+      plugin('xy', 'xy.leave.approved'),
       core('core.segment.matched'),
       qpay,
       core('core.customer.update'),
@@ -126,20 +126,18 @@ describe('the automation catalog’s groups', () => {
       ['core:general', ['core.segment.matched']],
       ['integration:qpay', ['qpay.invoice.create']],
       ['integration:test', ['test.invoice.create']],
-      ['plugin:hr', ['hr.leave.approved']],
-      ['plugin:sales', ['sales.deal.won']],
+      ['plugin:stark', ['stark.item.won']],
+      ['plugin:xy', ['xy.leave.approved']],
     ]);
   });
 
   it('shows a plugin item by the first word of its type with an icon, else by its group', () => {
-    expect(catalogIcon(plugin('frontline', 'frontline.facebook.message_received'))).toBe(
-      IconBrandFacebook,
-    );
-    expect(catalogIcon(plugin('frontline', 'frontline.conversation.created'))).toBe(IconMessage);
-    expect(catalogIcon(plugin('sales', 'sales.deal.form_submitted'))).toBe(IconForms);
+    expect(catalogIcon(plugin('wonka', 'wonka.facebook.message_received'))).toBe(IconBrandFacebook);
+    expect(catalogIcon(plugin('wonka', 'wonka.conversation.created'))).toBe(IconMessage);
+    expect(catalogIcon(plugin('stark', 'stark.item.form_submitted'))).toBe(IconForms);
     expect(catalogIcon(plugin('tasks', 'tasks.task.created'))).toBe(IconChecklist);
     expect(catalogIcon(plugin('telegram', 'telegram.message.received'))).toBe(IconMessage);
-    expect(catalogIcon(plugin('hr', 'hr.leave.approved'))).toBe(IconPuzzle);
+    expect(catalogIcon(plugin('xy', 'xy.leave.approved'))).toBe(IconPuzzle);
     expect(catalogIcon(core('core.lead.form_submitted'))).toBe(IconMagnet);
     expect(catalogIcon(invoice)).toBe(groupOf(invoice).icon);
   });

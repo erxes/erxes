@@ -16,7 +16,7 @@ import { ConditionGroup } from '@erxes/core-db/automationDefinition';
 import { CursorQuery, cursorPageOf, Id, isoDate, listOf, readsByPost } from './common';
 import { PluginListType } from './values';
 
-/** Customers, leads, companies, or an installed plugin's records (`frontline:ticket`, its manifest's `transfer`). */
+/** Customers, leads, companies, or an installed plugin's records (`acme:ticket`, its manifest's `transfer`). */
 export const TransferRecordType = z.union([z.enum(TRANSFER_RECORD_TYPES), PluginListType]);
 
 export type TransferRecordType = z.infer<typeof TransferRecordType>;

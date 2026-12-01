@@ -29,10 +29,7 @@ const NoAgents = () => {
         </Empty.Media>
         <Empty.Title>{t('empty', 'No agents yet')}</Empty.Title>
         <Empty.Description>
-          {t(
-            'empty-description',
-            'Make one from a template to answer customers in the shop, the hotel or the help center.',
-          )}
+          {t('empty-description', 'Make one from a template, or start from a blank one.')}
         </Empty.Description>
       </Empty.Header>
     </Empty>

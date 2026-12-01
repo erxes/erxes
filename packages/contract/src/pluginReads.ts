@@ -6,7 +6,7 @@ import { PluginName } from './values';
 
 /**
  * Another plugin's API this plugin reads for an organisation: the permissions of that plugin it
- * reads with (`sales.deal.view`), and why, shown to the owner who approves it.
+ * reads with (`acme.item.view`), and why, shown to the owner who approves it.
  */
 export const PluginRead = z.object({
   plugin: PluginName,
@@ -21,7 +21,7 @@ export const PluginCallToken = z.object({
   token: z.string(),
   expiresAt: z.iso.datetime(),
   apiUrl: z.string(),
-  /** What the token lets the caller do in that plugin (`sales.deal.view`). */
+  /** What the token lets the caller do in that plugin (`acme.item.view`). */
   permissions: z.array(z.string()),
 });
 

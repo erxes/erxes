@@ -46,7 +46,7 @@ export type TConditionRule = {
   path: string;
   op: TConditionOperator;
   value?: unknown;
-  /** On a relation's measure ("Deals: count"): only the related records that match. */
+  /** On a relation's measure ("Items: count"): only the related records that match. */
   where?: TConditionGroup;
 };
 
@@ -117,8 +117,8 @@ export type TConditionField = {
   /** A money amount, stored in this currency's smallest unit and typed in its major unit. */
   currency?: string;
   /**
-   * A measure of related records (`Deals: count`): a rule on it may keep to the records that
-   * match a `where` on these fields, which `label` names ("Only deals where…").
+   * A measure of related records (`Items: count`): a rule on it may keep to the records that
+   * match a `where` on these fields, which `label` names ("Only items where…").
    */
   relation?: TConditionRelation;
 };

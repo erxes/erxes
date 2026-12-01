@@ -18,7 +18,7 @@ import { ZodToJsonSchemaConverter } from '@orpc/zod/zod4';
 type Documented = Parameters<OpenAPIGenerator['generate']>[0];
 
 export interface PluginOpenApiOptions {
-  /** The plugin's name, as registered (`sales`). */
+  /** The plugin's name, as registered (`acme`). */
   plugin: string;
   /** Who calls these routes, which decides how they sign in (the manifest's `api.docs`). */
   audience: PluginApiAudience;
@@ -142,7 +142,7 @@ const signedIn = (item: PathItem): PathItem => {
  *
  *   const inOrg = (action: string, change: boolean) =>
  *     checksPermission(base.middleware(({ context: { member }, next }) => { ... }), [action], { reads: !change });
- *   oc.errors({ FORBIDDEN: checksPermission({ status: 403 }, ['sales.deal.view']) })
+ *   oc.errors({ FORBIDDEN: checksPermission({ status: 403 }, ['acme.item.view']) })
  */
 export const checksPermission = <Check extends object>(
   check: Check,
@@ -178,7 +178,7 @@ export const pluginRestHandler = <T extends Context>(
  *
  *   const rest = new OpenAPIHandler(router);   // mounted at `<api path>/v1`, like the RPC handler
  *   const doc = pluginOpenApi(router, {
- *     plugin: 'sales', audience: 'member', title, version, server: `${publicUrl}/api`, prefix: '/v1',
+ *     plugin: 'acme', audience: 'member', title, version, server: `${publicUrl}/api`, prefix: '/v1',
  *   });
  *   app.get('/api/openapi/member.json', async (_req, res) => res.json(await doc));
  */

@@ -55,7 +55,7 @@ export const User = createSelectSchema(users, {
   lastName: true,
   shortName: true,
   employeeId: true,
-  /** 3.x's member code; accounting prints it as a voucher's party code. */
+  /** 3.x's member code; a plugin may print it as a party's code. */
   code: true,
   phone: true,
   /** `YYYY-MM-DD` */
@@ -213,7 +213,7 @@ export const usersContract = {
         /** `true`: invited and active members; `false`: disabled ones. */
         isActive: QueryBoolean.optional(),
         role: RoleKey.optional(),
-        /** Only the members whose role allows this action (`hr.leave.approve`); owners always do. */
+        /** Only the members whose role allows this action (`acme.request.approve`); owners always do. */
         permission: PermissionAction.optional(),
         /** `false`: only the members who don't sign in. */
         canSignIn: QueryBoolean.optional(),
@@ -269,7 +269,7 @@ export const usersContract = {
       successStatus: 201,
       summary: 'Add a member who doesn’t sign in',
       description:
-        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as HR’s. Members with team.invite; plugins with users:write. 409 TAKEN when the email is a member’s',
+        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as a plugin’s mobile app. Members with team.invite; plugins with users:write. 409 TAKEN when the email is a member’s',
     })
     .input(NewMember)
     .output(User),

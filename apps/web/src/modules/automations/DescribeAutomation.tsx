@@ -45,7 +45,7 @@ export const DescribeAutomation = () => {
               aria-label={t('describe-title', 'Tell the assistant what should happen')}
               placeholder={t(
                 'describe-placeholder',
-                'When a new customer is added, create a task for sales and send a welcome email two days later.',
+                'When a new customer is added, create a task for the team and send a welcome email two days later.',
               )}
               onChange={(event) => setText(event.target.value)}
             />

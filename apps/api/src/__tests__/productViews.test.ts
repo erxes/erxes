@@ -33,7 +33,7 @@ describe('product filters and views', { timeout: 120_000 }, () => {
       .owner()
       .products.create({ kind: 'goods', name: 'Cola', categoryId: drinks.id, price: 900 });
 
-    const delivery = await t.hr().products.create({ kind: 'service', name: 'Delivery' });
+    const delivery = await t.xy().products.create({ kind: 'service', name: 'Delivery' });
 
     const names = async (filter: string) =>
       (await t.owner().products.list({ filter })).data.map((product) => product.name).toSorted();
@@ -44,7 +44,7 @@ describe('product filters and views', { timeout: 120_000 }, () => {
       'Drinks',
       'Drinks › Tea',
     ]);
-    expect(fields.find((entry) => entry.path === 'subject.plugins')?.options).toEqual(['hr']);
+    expect(fields.find((entry) => entry.path === 'subject.plugins')?.options).toEqual(['xy']);
     expect(fields.find((entry) => entry.path === 'subject.data.brand')).toMatchObject({
       label: 'Brand',
       group: 'custom',
@@ -63,7 +63,7 @@ describe('product filters and views', { timeout: 120_000 }, () => {
     expect(await names(where({ path: 'subject.price', op: 'gt', value: 600 }))).toEqual([
       cola.name,
     ]);
-    expect(await names(where({ path: 'subject.plugins', op: 'in', value: ['hr'] }))).toEqual([
+    expect(await names(where({ path: 'subject.plugins', op: 'in', value: ['xy'] }))).toEqual([
       delivery.name,
     ]);
     expect(await names(where({ path: 'subject.plugins', op: 'not_exists' }))).toEqual([
@@ -84,14 +84,14 @@ describe('product filters and views', { timeout: 120_000 }, () => {
     // Plugins filter too; "me" means a member.
     expect(
       (
-        await t.hr().products.list({
+        await t.xy().products.list({
           all: true,
           filter: where({ path: 'subject.price', op: 'lt', value: 600 }),
         })
       ).data.map((product) => product.id),
     ).toEqual([delivery.id, green.id]);
     await expect(
-      t.hr().products.list({ filter: where({ path: 'subject.createdBy', op: 'eq', value: 'me' }) }),
+      t.xy().products.list({ filter: where({ path: 'subject.createdBy', op: 'eq', value: 'me' }) }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_FILTER' });
     await expect(
       t.owner().products.list({ filter: where({ path: 'subject.ownerId', op: 'exists' }) }),

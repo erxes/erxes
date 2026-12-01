@@ -80,26 +80,26 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
   });
 
   it('lets a plugin add and change only the members who do not sign in', async () => {
-    const hr = t.hr();
-    const worker = await hr.users.add({ fullName: 'Ganaa', phone: '+97699112233' });
+    const xy = t.xy();
+    const worker = await xy.users.add({ fullName: 'Ganaa', phone: '+97699112233' });
 
     expect(worker).toMatchObject({ canSignIn: false, role: 'member' });
-    expect((await hr.users.update({ id: worker.id, employeeId: 'E-9' })).employeeId).toBe('E-9');
-    expect((await hr.users.disable({ id: worker.id })).status).toBe('disabled');
-    expect((await hr.users.enable({ id: worker.id })).status).toBe('active');
+    expect((await xy.users.update({ id: worker.id, employeeId: 'E-9' })).employeeId).toBe('E-9');
+    expect((await xy.users.disable({ id: worker.id })).status).toBe('disabled');
+    expect((await xy.users.enable({ id: worker.id })).status).toBe('active');
 
     // Never an account that signs in, never a role.
     await expect(
-      hr.users.update({ id: t.ids.owner, fullName: 'Taken over' }),
+      xy.users.update({ id: t.ids.owner, fullName: 'Taken over' }),
     ).rejects.toMatchObject({ status: 403 });
-    await expect(hr.users.disable({ id: t.ids.owner })).rejects.toMatchObject({ status: 403 });
-    await expect(hr.users.update({ id: worker.id, role: 'admin' })).rejects.toMatchObject({
+    await expect(xy.users.disable({ id: t.ids.owner })).rejects.toMatchObject({ status: 403 });
+    await expect(xy.users.update({ id: worker.id, role: 'admin' })).rejects.toMatchObject({
       status: 403,
     });
-    await expect(hr.users.add({ fullName: 'Boss', role: 'admin' })).rejects.toMatchObject({
+    await expect(xy.users.add({ fullName: 'Boss', role: 'admin' })).rejects.toMatchObject({
       status: 403,
     });
-    await expect(hr.users.allowSignIn({ id: worker.id, email: 'g@acme.mn' })).rejects.toMatchObject(
+    await expect(xy.users.allowSignIn({ id: worker.id, email: 'g@acme.mn' })).rejects.toMatchObject(
       { status: 403 },
     );
 
@@ -107,8 +107,8 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
     const refused = { status: 403, message: 'Plugins change only the members who don’t sign in' };
 
     await expect(
-      hr.users.update({ id: agent.userId, fullName: 'Taken over' }),
+      xy.users.update({ id: agent.userId, fullName: 'Taken over' }),
     ).rejects.toMatchObject(refused);
-    await expect(hr.users.disable({ id: agent.userId })).rejects.toMatchObject(refused);
+    await expect(xy.users.disable({ id: agent.userId })).rejects.toMatchObject(refused);
   });
 });

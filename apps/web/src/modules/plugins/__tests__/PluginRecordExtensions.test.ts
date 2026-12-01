@@ -115,7 +115,7 @@ const CONFIGS: Record<string, unknown> = {
   },
   'gamma_ui/config': {
     name: 'Gamma',
-    path: 'hr',
+    path: 'xy',
     checkAccess: async () => false,
     recordExtensions: [
       {
@@ -185,14 +185,14 @@ const headings = (container: HTMLElement) =>
     .filter((heading) => !heading.closest('[hidden]'))
     .map((heading) => heading.textContent);
 
-const renderDeal = () =>
+const renderItem = () =>
   render(
     createElement(RecordExtensions, { contentType: 'host:record', contentId: 'r1' }),
     (container) => container.textContent?.includes('details of host:record r1') ?? false,
   );
 
 /** A record's draft from another plugin's page: Create saves the record as `r9`, then the sections. */
-const DealDraft = () => {
+const ItemDraft = () => {
   const extensions = useDraftExtensions(
     'host:record',
     { itemId: 'i7' },
@@ -216,7 +216,7 @@ const DealDraft = () => {
 
 const renderDraft = () =>
   render(
-    createElement(DealDraft),
+    createElement(ItemDraft),
     (container) =>
       (container.textContent?.includes('failing section') ?? false) &&
       (container.textContent?.includes('item i7') ?? false),
@@ -224,7 +224,7 @@ const renderDraft = () =>
 
 describe('other plugins’ sections on a record', () => {
   it('draws each allowed plugin’s sections for the record’s type, a crash kept to its own', async () => {
-    const container = await renderDeal();
+    const container = await renderItem();
 
     expect(headings(container)).toEqual(['Details', 'Broken']);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(

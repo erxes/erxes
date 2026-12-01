@@ -137,7 +137,7 @@ describe('assistant built-in skills', () => {
       inSteps({ tool: 'loadSkill', input: { name: 'create-report' } }, { text: 'Done.' }),
     );
 
-    await ask('Build me a sales report');
+    await ask('Build me a revenue report');
 
     const first = model.chats().at(-2);
 

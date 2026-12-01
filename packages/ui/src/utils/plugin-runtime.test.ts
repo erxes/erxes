@@ -26,7 +26,7 @@ const fakeCore = (options: { refused?: string[]; expiresAt?: () => string } = {}
       return Promise.resolve({
         token: tokenNumber(issued),
         expiresAt: options.expiresAt?.() ?? new Date(Date.now() + 5 * MINUTE).toISOString(),
-        apiUrl: 'https://hr.example',
+        apiUrl: 'https://xy.example',
       });
     },
     subscribe: () => () => undefined,
@@ -59,7 +59,7 @@ describe('pluginFetch', () => {
 
     const answers = await Promise.all(
       ['a', 'b', 'c', 'd', 'e'].map((body) =>
-        pluginFetch('hr', '/leaves', { method: 'POST', body }).then((response) => response.text()),
+        pluginFetch('xy', '/leaves', { method: 'POST', body }).then((response) => response.text()),
       ),
     );
 
@@ -72,14 +72,14 @@ describe('pluginFetch', () => {
     // The browser's clock is 10 minutes behind core's: expiresAt looks 15 minutes away.
     const core = fakeCore({ expiresAt: () => new Date(Date.now() + 15 * MINUTE).toISOString() });
 
-    await pluginFetch('hr', '/leaves');
+    await pluginFetch('xy', '/leaves');
     vi.setSystemTime(Date.now() + 4 * MINUTE);
-    await pluginFetch('hr', '/leaves');
+    await pluginFetch('xy', '/leaves');
     expect(core.issued()).toBe(1);
 
     // 30 seconds before the 5 minutes are up, it is renewed before the call.
     vi.setSystemTime(Date.now() + 0.6 * MINUTE);
-    expect(await (await pluginFetch('hr', '/leaves')).text()).toBe(tokenNumber(2));
+    expect(await (await pluginFetch('xy', '/leaves')).text()).toBe(tokenNumber(2));
     expect(core.issued()).toBe(2);
   });
 });

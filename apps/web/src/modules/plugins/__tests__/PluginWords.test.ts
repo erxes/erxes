@@ -10,38 +10,38 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-p
 
 const Icon = () => null;
 
-const Name = ({ contentId }: TRecordSlotProps) => createElement('span', null, `Deal ${contentId}`);
+const Name = ({ contentId }: TRecordSlotProps) => createElement('span', null, `Item ${contentId}`);
 
 const Detail = ({ contentId }: TRecordSlotProps) => createElement('p', null, `About ${contentId}`);
 
-const DealNew = ({ onCreated }: TRecordDraftProps) =>
-  createElement('button', { type: 'button', onClick: () => onCreated('d9') }, 'Save deal');
+const ItemNew = ({ onCreated }: TRecordDraftProps) =>
+  createElement('button', { type: 'button', onClick: () => onCreated('d9') }, 'Save item');
 
-// The sales plugin's `./config`: its words are its manifest's, not its UI's.
+// The stark plugin's `./config`: its words are its manifest's, not its UI's.
 const CONFIGS: Record<string, unknown> = {
-  'sales_ui/config': {
-    name: 'sales',
-    path: 'sales',
+  'stark_ui/config': {
+    name: 'stark',
+    path: 'stark',
     recordTypes: [
       {
-        contentType: 'sales:deal',
-        title: 'Deal',
+        contentType: 'stark:item',
+        title: 'Item',
         icon: Icon,
         Title: Name,
         Detail,
-        New: DealNew,
-        detailPath: (id: string) => `/sales/deals/${id}`,
+        New: ItemNew,
+        detailPath: (id: string) => `/stark/items/${id}`,
       },
       // An action recorded as a record: its draft is headed by what it does.
       {
-        contentType: 'sales:handover',
+        contentType: 'stark:handover',
         title: 'Handover',
-        newTitle: 'Hand the deal over',
+        newTitle: 'Hand the item over',
         icon: Icon,
         Title: Name,
         Detail,
-        New: DealNew,
-        detailPath: (id: string) => `/sales/handovers/${id}`,
+        New: ItemNew,
+        detailPath: (id: string) => `/stark/handovers/${id}`,
       },
     ],
   },
@@ -52,21 +52,21 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
   loadRemote: async (id: string) => ({ CONFIG: CONFIGS[id] }),
 }));
 
-/** What core answers: the sales plugin installed, with Mongolian in its manifest. */
+/** What core answers: the stark plugin installed, with Mongolian in its manifest. */
 const ANSWERS: Record<string, unknown> = {
   '/core/v1/plugins': {
     data: [
       {
-        name: 'sales',
+        name: 'stark',
         manifest: {
-          title: 'Sales',
+          title: 'Stark',
           version: '1.0.0',
           translations: {
             mn: {
-              Sales: 'Борлуулалт',
-              Deal: 'Хэлцэл',
-              'Deal created': 'Хэлцэл үүссэн',
-              'Hand the deal over': 'Хэлцлийг шилжүүлэх',
+              Stark: 'Борлуулалт',
+              Item: 'Хэлцэл',
+              'Item created': 'Хэлцэл үүссэн',
+              'Hand the item over': 'Хэлцлийг шилжүүлэх',
             },
           },
         },
@@ -84,9 +84,9 @@ const ANSWERS: Record<string, unknown> = {
   '/core/v1/activities/types': {
     types: [
       {
-        type: 'sales.deal.created',
-        label: 'Deal created',
-        source: 'sales',
+        type: 'stark.item.created',
+        label: 'Item created',
+        source: 'stark',
         icon: null,
         color: null,
       },
@@ -107,7 +107,7 @@ let root: Root | undefined;
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.stubEnv('PUBLIC_PLUGINS', 'sales_ui@http://plugins.test/sales_ui.js');
+  vi.stubEnv('PUBLIC_PLUGINS', 'stark_ui@http://plugins.test/stark_ui.js');
   vi.stubGlobal('fetch', answer);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -128,8 +128,8 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** A plugin's list, which opens a new deal, or a new record of `contentType`. */
-const DealsList = ({ contentType = 'sales:deal' }: { contentType?: string }) => {
+/** A plugin's list, which opens a new item, or a new record of `contentType`. */
+const ItemsList = ({ contentType = 'stark:item' }: { contentType?: string }) => {
   const { openNew } = useOpenRecord();
 
   return createElement('button', { type: 'button', onClick: () => openNew(contentType) }, 'Add');
@@ -177,7 +177,7 @@ const panel = (container: HTMLElement) =>
 
 describe('the side panel in Mongolian', () => {
   it('names its resize handle and tab list in the member’s language', async () => {
-    const container = await render('/sales?panel=/detail/sales:deal/d1', null);
+    const container = await render('/stark?panel=/detail/stark:item/d1', null);
 
     await vi.waitFor(() => expect(panel(container)?.textContent).toContain('About d1'));
     expect(panel(container)?.querySelector('[role="separator"]')?.getAttribute('aria-label')).toBe(
@@ -189,15 +189,15 @@ describe('the side panel in Mongolian', () => {
   });
 
   it('names the open record in a heading', async () => {
-    const container = await render('/sales?panel=/detail/sales:deal/d1', null);
+    const container = await render('/stark?panel=/detail/stark:item/d1', null);
 
     await vi.waitFor(() =>
-      expect(panel(container)?.querySelector('h2')?.textContent).toBe('Deal d1'),
+      expect(panel(container)?.querySelector('h2')?.textContent).toBe('Item d1'),
     );
   });
 
   it('titles a new plugin record with the type’s name from the plugin’s manifest', async () => {
-    const container = await render('/sales', createElement(DealsList));
+    const container = await render('/stark', createElement(ItemsList));
 
     await act(async () => {
       container.querySelector('button')?.click();
@@ -210,8 +210,8 @@ describe('the side panel in Mongolian', () => {
 
   it('heads a draft with the type’s own new title, in the plugin’s words', async () => {
     const container = await render(
-      '/sales',
-      createElement(DealsList, { contentType: 'sales:handover' }),
+      '/stark',
+      createElement(ItemsList, { contentType: 'stark:handover' }),
     );
 
     await act(async () => {
@@ -240,7 +240,7 @@ describe('a customer a plugin added, in Mongolian', () => {
           leadStageChangedAt: null,
           disqualifyReason: null,
           source: 'plugin',
-          sourceDetails: { plugin: 'sales' },
+          sourceDetails: { plugin: 'stark' },
           convertedAt: null,
         },
       }),
@@ -253,17 +253,17 @@ describe('a customer a plugin added, in Mongolian', () => {
 describe('a plugin’s timeline entry in Mongolian', () => {
   const activity: Activity = {
     id: 'a1',
-    targetType: 'sales.deal',
+    targetType: 'stark.item',
     targetId: 'd1',
-    source: 'sales',
-    type: 'sales.deal.created',
+    source: 'stark',
+    type: 'stark.item.created',
     summary: 'Ада хэлцэл нээв',
     data: {},
     link: null,
     entityType: null,
     entityId: null,
     actorType: 'plugin',
-    actorId: 'sales',
+    actorId: 'stark',
     occurredAt: '2026-11-18T08:00:00.000Z',
     actorName: null,
     actorAvatarUrl: null,
@@ -290,7 +290,7 @@ describe('a plugin’s timeline entry in Mongolian', () => {
     );
 
     await vi.waitFor(() => expect(container.textContent).toContain('Борлуулалт · Хэлцэл үүссэн'));
-    // The deal it was on, by its type's name.
+    // The item it was on, by its type's name.
     expect(container.querySelector('li button')?.textContent).toBe('Хэлцэл');
   });
 });

@@ -157,12 +157,12 @@ describe('flow model', () => {
         events,
         actions,
         trigger: {
-          label: 'Deal created',
-          source: 'sales',
-          fields: [{ key: 'dealId', label: 'Deal', type: 'text' }],
+          label: 'Item created',
+          source: 'stark',
+          fields: [{ key: 'itemId', label: 'Item', type: 'text' }],
         },
       }).map((field) => field.path),
-    ).toEqual(['event.payload.dealId', 'steps.a.output.ownerId']);
+    ).toEqual(['event.payload.itemId', 'steps.a.output.ownerId']);
     expect(
       describeStep(
         {

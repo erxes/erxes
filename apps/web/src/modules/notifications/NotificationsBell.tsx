@@ -168,7 +168,7 @@ const InboxPicker = ({
 
 /**
  * The top bar's inbox: unread count, the latest notifications from every
- * inbox (or one: erxes, HR, …), mark read, and the way to the full inbox.
+ * inbox (or one: erxes, a plugin, …), mark read, and the way to the full inbox.
  */
 export const NotificationsBell = () => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });

@@ -88,7 +88,7 @@ const components = new Map<string, ComponentType>();
 export const loadedPluginComponent = (remote: string, module: string) =>
   components.get(`${remote}/${module}`);
 
-/** A plugin page module: its default export, or the PascalCase named one (`./hr` → `Hr`). */
+/** A plugin page module: its default export, or the PascalCase named one (`./acme` → `Acme`). */
 export const loadPluginComponent = async (remote: string, module: string) => {
   const key = `${remote}/${module}`;
   const cached = components.get(key);

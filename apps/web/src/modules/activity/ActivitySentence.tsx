@@ -90,7 +90,7 @@ export const LinkedRecord = ({
 };
 
 /**
- * A plugin record by its type's name (`sales.deal`'s timeline is the `sales:deal` record type),
+ * A plugin record by its type's name (`acme.item`'s timeline is the `acme:item` record type),
  * opening it in the side panel; the raw type and id when no installed plugin draws it.
  */
 const PluginRecord = ({ type, id }: { type: string; id: string }) => {

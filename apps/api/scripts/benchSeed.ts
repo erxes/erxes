@@ -107,7 +107,7 @@ const recordsSql = (orgId: string, ownerId: string, rows: number) => {
       FROM generate_series(1, ${rows}) g;
     INSERT INTO core_notifications (id, org_id, user_id, source, kind, title, actor_type, read_at, created_at)
       SELECT 'n' || g, '${orgId}', CASE WHEN g % 4 = 0 THEN '${ownerId}' ELSE 'user' || (g % 20 + 1) END,
-        CASE WHEN g % 10 = 0 THEN 'sales' ELSE 'core' END, 'core.note.mentioned', 'Mentioned ' || g, 'system',
+        CASE WHEN g % 10 = 0 THEN 'acme' ELSE 'core' END, 'core.note.mentioned', 'Mentioned ' || g, 'system',
         CASE WHEN g % 3 = 0 THEN NULL ELSE now() END, now() - make_interval(mins => g)
       FROM generate_series(1, ${inbox * 4}) g;
     INSERT INTO core_audit_logs (id, org_id, actor_type, actor_id, action, target_type, target_id, target_label, created_at)

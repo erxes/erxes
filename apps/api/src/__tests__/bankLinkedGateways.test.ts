@@ -66,7 +66,7 @@ describe('payments by transfer through a bank connection', { timeout: 120_000 },
     // The gateway keeps the connection, not its keys.
     expect(gateway.settings).toEqual({ connectionId: connection.id, accountNumber: '4600123' });
 
-    const invoice = await t.hr().payments.createInvoice({
+    const invoice = await t.xy().payments.createInvoice({
       gatewayId: gateway.id,
       amount: 150_000,
       currency: 'MNT',
@@ -76,7 +76,7 @@ describe('payments by transfer through a bank connection', { timeout: 120_000 },
     });
 
     expect(invoice.payment.bankTransfer).toMatchObject({ bank: 'TDB', accountNumber: '4600123' });
-    expect((await t.hr().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
+    expect((await t.xy().payments.getInvoice({ id: invoice.id })).status).toBe('paid');
 
     await expect(
       t.owner().integrations.remove({ key: 'tdb-cgw', id: connection.id }),

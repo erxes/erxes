@@ -61,7 +61,7 @@ const ModelSelect = ({
   );
 };
 
-/** No portal, or the portal whose customers it serves: a plugin's store, hotel or tour site. */
+/** No portal, or the portal whose customers it serves: a plugin's site for its customers. */
 const PortalSelect = ({
   draft,
   onChange,
@@ -141,7 +141,7 @@ export const AgentFields = ({
         title={t('customers', 'Customers')}
         description={t(
           'customers-help',
-          "With a portal, it acts for the customer a plugin says it talks to: it sees and makes that customer's own orders and bookings on that portal. Never anyone else's.",
+          "With a portal, it acts for the customer a plugin says it talks to: it sees and makes that customer's own records on that portal. Never anyone else's.",
         )}
       >
         <PortalSelect draft={draft} onChange={onChange} />
