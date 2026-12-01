@@ -42,7 +42,7 @@ export interface LoadedPluginConfig extends PluginConfig {
 }
 
 export interface LoadedPlugin {
-  /** Module Federation remote name, e.g. `hr_ui`. */
+  /** Module Federation remote name, e.g. `acme_ui`. */
   remote: string;
   config: LoadedPluginConfig;
   /**

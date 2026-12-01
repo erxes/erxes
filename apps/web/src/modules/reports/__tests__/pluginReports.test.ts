@@ -4,7 +4,7 @@ import { pluginReportsOf } from '../pluginReports';
 
 const slot = () => null;
 
-const config = parsePluginConfig('ecommerce_ui', {
+const config = parsePluginConfig('cyberdyne_ui', {
   name: 'cyberdyne',
   path: 'cyberdyne',
   reports: [
@@ -19,7 +19,7 @@ const config = parsePluginConfig('ecommerce_ui', {
   ],
 });
 
-const plugins = config ? [{ remote: 'ecommerce_ui', config }] : [];
+const plugins = config ? [{ remote: 'cyberdyne_ui', config }] : [];
 
 const opened = (permissions: string[]) =>
   pluginReportsOf(plugins, (action) => permissions.includes(action)).map(({ path }) => path);
