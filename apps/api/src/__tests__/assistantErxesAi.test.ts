@@ -196,4 +196,43 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
       await own.close();
     }
   });
+
+  it('keeps own-key AI connections out of every integration read on SaaS, and lists them self-hosted', async () => {
+    const own = await fakeModel(OWN_KEY);
+
+    Object.assign(config.assistant.endpoints, { openai: own.url });
+
+    const owner = t.owner();
+
+    const connectionIds = async (key?: 'openai') =>
+      (await owner.integrations.connections(key ? { key } : {})).data.map(
+        (connection) => connection.id,
+      );
+
+    const notInPlan = { status: 402, code: 'NOT_IN_PLAN' };
+
+    try {
+      config.saas.enabled = false;
+
+      const { id } = await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI listed');
+
+      expect(await connectionIds('openai')).toContain(id);
+      expect(await connectionIds()).toContain(id);
+      expect((await owner.integrations.subscriptions({ key: 'openai' })).data).toEqual([]);
+
+      config.saas.enabled = true;
+
+      expect(await connectionIds()).not.toContain(id);
+      await expect(connectionIds('openai')).rejects.toMatchObject(notInPlan);
+      await expect(owner.integrations.subscriptions({ key: 'openai' })).rejects.toMatchObject(
+        notInPlan,
+      );
+      await expect(
+        owner.integrations.records({ key: 'openai', recordType: 'models' }),
+      ).rejects.toMatchObject(notInPlan);
+    } finally {
+      config.saas.enabled = true;
+      await own.close();
+    }
+  });
 });
