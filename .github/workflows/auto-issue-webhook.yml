@@ -14,7 +14,7 @@ jobs:
         contains(github.event.issue.labels.*.name, 'bug') ||
         contains(github.event.issue.labels.*.name, 'sentry')
       )
-    runs-on: blacksmith-8vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
 
     steps:
       - name: Send webhook to auto-issue-fix listener

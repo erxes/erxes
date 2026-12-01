@@ -16,10 +16,10 @@ on:
 
 jobs:
   help-center:
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
 
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v4
 
       - name: Use Node.js 22.19.0
         uses: actions/setup-node@v4
