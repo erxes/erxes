@@ -1,4 +1,3 @@
-import { IMPORTED_INVOICE_STATUSES } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { Id } from './common';
@@ -16,26 +15,25 @@ const base = oc.errors({
   NO_GATEWAY,
 });
 
-/** A paid or cancelled invoice brought over from old erxes, kept as it was. */
-export const ImportedInvoice = InvoiceFields.omit({
+const ImportedFields = InvoiceFields.omit({
   dedupeKey: true,
   taxBuyer: true,
   taxReceipt: true,
   ebarimtId: true,
-})
-  .extend({
-    /** The connected gateway it went through. */
-    gatewayId: Id,
-    status: z.enum(IMPORTED_INVOICE_STATUSES),
-    createdAt: z.iso.datetime(),
-    /** When it was paid: a paid invoice only. */
-    paidAt: z.iso.datetime().optional(),
-    dedupeKey: DedupeKey,
-  })
-  .refine((invoice) => (invoice.status === 'paid') === Boolean(invoice.paidAt), {
-    path: ['paidAt'],
-    message: 'a paid invoice only, and every paid one',
-  });
+}).extend({
+  /** Its old erxes `_id`, kept so references to it still resolve. */
+  id: Id.optional(),
+  /** The connected gateway it went through. */
+  gatewayId: Id,
+  createdAt: z.iso.datetime(),
+  dedupeKey: DedupeKey,
+});
+
+/** A paid or cancelled invoice brought over from old erxes, kept as it was. */
+export const ImportedInvoice = z.discriminatedUnion('status', [
+  ImportedFields.extend({ status: z.literal('paid'), paidAt: z.iso.datetime() }),
+  ImportedFields.extend({ status: z.literal('cancelled'), paidAt: z.never().optional() }),
+]);
 
 export type ImportedInvoice = z.infer<typeof ImportedInvoice>;
 

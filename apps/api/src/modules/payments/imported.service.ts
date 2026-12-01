@@ -39,12 +39,12 @@ export const importInvoice = async (client: Db, input: ImportedInvoice) => {
   if (!gateway) throw fail('NO_GATEWAY', 'That gateway is not connected here');
 
   const createdAt = new Date(input.createdAt);
-  const paidAt = input.paidAt ? new Date(input.paidAt) : null;
+  const paidAt = input.status === 'paid' ? new Date(input.paidAt) : null;
 
   const [row] = await client
     .insert(paymentInvoices)
     .values({
-      id: newId(),
+      id: input.id ?? newId(),
       gatewayId: gateway.id,
       source: sourceOf(caller()),
       referenceType: input.referenceType,
@@ -70,7 +70,12 @@ export const importInvoice = async (client: Db, input: ImportedInvoice) => {
   if (!row) {
     const first = await invoiceByDedupeKey(client, input.dedupeKey);
 
-    if (!first) throw new Error('an imported invoice was neither stored nor found');
+    // Its kept id belongs to another invoice.
+    if (!first)
+      throw fail('TAKEN', `Another invoice already has the id ${input.id}`, {
+        field: 'id',
+        id: input.id,
+      });
 
     return first;
   }

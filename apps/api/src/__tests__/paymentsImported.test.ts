@@ -1,3 +1,4 @@
+import { ImportedInvoice } from '@erxes/core-contract';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
@@ -25,14 +26,17 @@ describe('imported invoices', { timeout: 240_000 }, () => {
 
   it('keeps a paid invoice at its own times, quietly and once', async () => {
     const paid = { ...old(), status: 'paid' as const, paidAt: '2026-01-06T04:05:00.000Z' };
-    const invoice = await t.owner().payments.importInvoice(paid);
+    const invoice = await t.owner().payments.importInvoice({ ...paid, id: 'oLdMoNgOiNvOiCe01' });
 
     expect(invoice).toMatchObject({
+      id: 'oLdMoNgOiNvOiCe01',
       status: 'paid',
       method: 'gateway',
       gatewayId,
       paidAmount: 450_000_00,
       taxReceipt: false,
+      // The gateway never gave it a payment id, so only a manual refund is offered.
+      refundable: { amount: 450_000_00, gateway: 'none' },
     });
     expect(new Date(invoice.createdAt).toISOString()).toBe(paid.createdAt);
     expect(new Date(invoice.paidAt ?? 0).toISOString()).toBe(paid.paidAt);
@@ -54,10 +58,24 @@ describe('imported invoices', { timeout: 240_000 }, () => {
     });
   });
 
-  it('refuses a paid invoice with no paid time, an unknown gateway, and members', async () => {
+  it('refuses a mismatched paid time, a taken id, an unknown gateway, and members', async () => {
+    // A paid invoice needs its paid time and a cancelled one was never paid. The client's types
+    // already refuse both, so the route's own input schema is asked.
+    const paidAt = '2026-01-06T04:05:00.000Z';
+
+    expect(ImportedInvoice.safeParse({ ...old(), status: 'paid' }).success).toBe(false);
+    expect(ImportedInvoice.safeParse({ ...old(), status: 'paid', paidAt }).success).toBe(true);
+    expect(ImportedInvoice.safeParse({ ...old(), status: 'cancelled', paidAt }).success).toBe(
+      false,
+    );
     await expect(
-      t.owner().payments.importInvoice({ ...old(), status: 'paid', dedupeKey: 'legacy:inv3' }),
-    ).rejects.toMatchObject({ status: 400 });
+      t.owner().payments.importInvoice({
+        ...old(),
+        id: 'oLdMoNgOiNvOiCe01',
+        status: 'cancelled',
+        dedupeKey: 'legacy:inv7',
+      }),
+    ).rejects.toMatchObject({ code: 'TAKEN' });
     await expect(
       t.owner().payments.importInvoice({
         ...old(),
