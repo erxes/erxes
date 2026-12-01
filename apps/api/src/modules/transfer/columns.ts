@@ -1,5 +1,6 @@
 import type { TransferColumn, TransferRecordType } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
+import { z } from 'zod';
 import { type DataColumnField, dataColumns } from './dataColumns';
 import { type CoreRecordType, isCoreType, pluginTransfer } from './pluginTransfer';
 
@@ -101,7 +102,10 @@ const relationColumns = (isCompany: boolean): Column[] => [
           aliases: ['company', 'organization', 'байгууллага', 'компани'],
         }),
       ]),
-  column('createdAt', 'Created', { importable: false, default: false }),
+  column('createdAt', 'Created', {
+    default: false,
+    aliases: ['created at', 'created date', 'date created', 'үүсгэсэн огноо', 'бүртгэсэн огноо'],
+  }),
   column('updatedAt', 'Updated', { importable: false, default: false }),
 ];
 
@@ -196,6 +200,29 @@ export const parseDate = (value: string): string => {
     throw new CellError(`“${text}” is not a date (use YYYY-MM-DD)`);
 
   return date.toISOString().slice(0, 10);
+};
+
+const DateTime = z.iso.datetime({ local: true, offset: true });
+
+/**
+ * A moment in the past: an ISO time (`2024-03-05T10:00:00Z`, `2024-03-05 10:00`; UTC
+ * without an offset) or a date `parseDate` reads (midnight UTC).
+ */
+export const parseTime = (value: string): Date => {
+  const text = value.trim().replace(' ', 'T');
+  let time: Date;
+
+  if (DateTime.safeParse(text).success)
+    time = new Date(/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text) ? text : `${text}Z`);
+  else if (text.length <= 10) time = new Date(`${parseDate(text)}T00:00:00Z`);
+  else time = new Date(Number.NaN);
+
+  if (Number.isNaN(time.getTime()))
+    throw new CellError(`“${value.trim()}” is not a date (use YYYY-MM-DD or an ISO time)`);
+
+  if (time.getTime() > Date.now()) throw new CellError(`“${value.trim()}” is in the future`);
+
+  return time;
 };
 
 const YES = new Set(['yes', 'y', 'true', '1', 'тийм', 'үнэн', 'x', '✓']);

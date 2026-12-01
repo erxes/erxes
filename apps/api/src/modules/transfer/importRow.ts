@@ -12,7 +12,8 @@ import {
   linkCustomerCompany,
   updateCustomer,
 } from '~/modules/customers/customers.service';
-import { CellError, parseBoolean, parseDate, parseNumber, splitList } from './columns';
+import { CellError, parseBoolean, parseDate, parseNumber, parseTime, splitList } from './columns';
+import { keepCreatedAt } from './importCreatedAt';
 import type { DataColumnField } from './dataColumns';
 import {
   companyIds,
@@ -30,11 +31,14 @@ interface Refs {
   tags?: string[];
   companies?: string[];
   id?: string;
+  /** When the record was first made, in the system it comes from. */
+  createdAt?: Date;
 }
 
 /** Sets what one mapped cell says on the record's input or its references. */
 const readCell = (input: Record<string, unknown>, refs: Refs, key: string, raw: string) => {
   if (key === 'id') refs.id = raw;
+  else if (key === 'createdAt') refs.createdAt = parseTime(raw);
   else if (key === 'owner') refs.owner = normalizeEmail(raw);
   else if (key === 'tags') refs.tags = splitList(raw);
   else if (key === 'companies') refs.companies = splitList(raw);
@@ -227,6 +231,14 @@ export const processRow = async (
     await savepoint(async (sp) => {
       await completeInput(sp, ctx, read, existing, created);
       recordId = await saveRecord(sp, ctx, read.input, existing);
+
+      if (read.refs.createdAt)
+        await keepCreatedAt(
+          sp,
+          ctx.isCompany ? 'company' : 'customer',
+          recordId,
+          read.refs.createdAt,
+        );
 
       if (read.refs.companies?.length && !ctx.isCompany) {
         const customerId = recordId;
