@@ -62,6 +62,11 @@ export const PluginManifest = z.object({
    */
   requiresLicense: z.boolean().optional(),
   /**
+   * On erxes.io, the catalog codes that grant it besides its name: one code may sell several
+   * plugins as one product (`travel`), and each of them names it here.
+   */
+  catalogCodes: z.array(PluginName).max(10).optional(),
+  /**
    * Whose part it is: `core`, or the plugin it extends (`acme`, for acme's enterprise edition).
    * Web lists its apps with that one's: with core's modules, or right after the plugin's.
    */
@@ -290,40 +295,27 @@ export const TokenResponse = z.object({
   scope: z.string(),
 });
 
+/** What these procedures answer with besides the common errors. */
+const base = oc.errors({
+  ...COMMON_ERRORS,
+  CROSS_SITE: ERRORS.CROSS_SITE,
+  DUPLICATE_PERMISSION_SET: ERRORS.DUPLICATE_PERMISSION_SET,
+  INVALID_CLIENT: ERRORS.INVALID_CLIENT,
+  INVALID_SCHEDULE: ERRORS.INVALID_SCHEDULE,
+  LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED,
+  NAMESPACE_REQUIRED: ERRORS.NAMESPACE_REQUIRED,
+  NOT_INSTALLED: ERRORS.NOT_INSTALLED,
+  PLUGIN_NOT_FOUND: ERRORS.PLUGIN_NOT_FOUND,
+  UNKNOWN_INTEGRATION: ERRORS.UNKNOWN_INTEGRATION,
+  UNKNOWN_PERMISSION: ERRORS.UNKNOWN_PERMISSION,
+});
+
 /**
  * Plugins: the registry (manifests), per-organisation installations with
  * granted scopes, tokens for plugin servers (client credentials) and for
  * plugin UIs (a member's short-lived session for one plugin's API), for one
  * plugin reading another's (`pluginReadsContract`), and live signals to plugin UIs.
  */
-const {
-  CROSS_SITE,
-  DUPLICATE_PERMISSION_SET,
-  INVALID_CLIENT,
-  INVALID_SCHEDULE,
-  LIMIT_EXCEEDED,
-  NAMESPACE_REQUIRED,
-  NOT_INSTALLED,
-  PLUGIN_NOT_FOUND,
-  UNKNOWN_INTEGRATION,
-  UNKNOWN_PERMISSION,
-} = ERRORS;
-
-/** What these procedures answer with besides the common errors. */
-const base = oc.errors({
-  ...COMMON_ERRORS,
-  CROSS_SITE,
-  DUPLICATE_PERMISSION_SET,
-  INVALID_CLIENT,
-  INVALID_SCHEDULE,
-  LIMIT_EXCEEDED,
-  NAMESPACE_REQUIRED,
-  NOT_INSTALLED,
-  PLUGIN_NOT_FOUND,
-  UNKNOWN_INTEGRATION,
-  UNKNOWN_PERMISSION,
-});
-
 export const pluginsContract = {
   token: base
     .route({

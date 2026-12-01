@@ -11,7 +11,8 @@ import { config } from '~/config';
  *   metadata (the period end erxes.io stamps on it);
  * - a plugin item's price names it (`plugin_code`, `tier`); a bundle item's
  *   names its plugins (`plugins`, each one's tier in `plugin_tiers`) and the
- *   bundle (`bundle_code`);
+ *   bundle (`bundle_code`). A code that plugins name in their manifests'
+ *   `catalogCodes` grants each of them instead;
  * - the plugins it has without an item (free plans, always-free plugins,
  *   gifts) are in the customer's `free_plugins` metadata, their tiers in its
  *   `plugin_tiers` (Free when not named).
@@ -27,8 +28,8 @@ const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due']);
  */
 const BUNDLE_KINDS = new Set(['bundle', 'xos_bundle']);
 
-/** Catalog codes erxes.io sells that core knows by other plugin names. */
-const CORE_PLUGINS: Record<string, string[]> = { tourism: ['tms', 'pms'] };
+/** The plugins each catalog code grants, by code, where plugins declare it (`catalogCodes`). */
+export type CatalogCodes = ReadonlyMap<string, readonly string[]>;
 
 /** Stripe metadata: string keys and string values. */
 const Metadata = z.record(z.string(), z.string()).default({});
@@ -134,12 +135,13 @@ const entitlementsFrom = (
   subscriptions: z.infer<typeof Subscriptions>['data'],
   products: Products,
   nowSeconds: number,
+  sold: CatalogCodes,
 ): StripeEntitlements => {
   const granted = new Map<string, EntitledPlugin>();
   const bundles: string[] = [];
 
   const grant = (code: string, tier: Tier, status: Status, endsAt: string | null) => {
-    for (const name of CORE_PLUGINS[code] ?? [code]) {
+    for (const name of sold.get(code) ?? [code]) {
       const entry = { code: name, tier, status, endsAt };
       const had = granted.get(name);
 
@@ -193,9 +195,12 @@ const entitlementsFrom = (
 /**
  * What the Stripe customer has now (8 s per call at most). A price without
  * `kind` metadata takes it from its product, read once per product. A deleted
- * customer has nothing.
+ * customer has nothing. `sold` names the plugins of codes that plugins declare.
  */
-export const readStripe = async (customerId: string): Promise<StripeEntitlements> => {
+export const readStripe = async (
+  customerId: string,
+  sold: CatalogCodes,
+): Promise<StripeEntitlements> => {
   const id = encodeURIComponent(customerId);
   const customer = await stripeGet(`/customers/${id}`, Customer);
 
@@ -225,5 +230,5 @@ export const readStripe = async (customerId: string): Promise<StripeEntitlements
     ),
   );
 
-  return entitlementsFrom(customer, data, products, Date.now() / 1000);
+  return entitlementsFrom(customer, data, products, Date.now() / 1000, sold);
 };

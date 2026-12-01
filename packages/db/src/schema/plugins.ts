@@ -61,6 +61,8 @@ export interface StoredPluginManifest {
   taxReceipts?: (typeof TAX_RECEIPT_ISSUERS)[number];
   /** Self-hosted, it runs only where the server's erxes license names it. */
   requiresLicense?: boolean;
+  /** On erxes.io, the catalog codes that grant it besides its name (`travel`). */
+  catalogCodes?: string[];
   /** Whose part it is: `core`, or the plugin it extends; web lists its apps with that one's. */
   extends?: string;
   /** A sign-in provider: members sign in with their account in another system, shown as `label`. */
