@@ -1,0 +1,2 @@
+ALTER TABLE "core_agents" DROP CONSTRAINT "core_agents_template_check";--> statement-breakpoint
+ALTER TABLE "core_agents" ADD CONSTRAINT "core_agents_template_check" CHECK ("core_agents"."template" IS NULL OR "core_agents"."template" ~ '^([a-z][a-z0-9_]*:)?[a-z0-9]+(-[a-z0-9]+)*$');

@@ -1,4 +1,5 @@
 import type {
+  TAgentTemplate,
   TDashboardWidget,
   TPanelRecordType,
   TPluginIntegration,
@@ -39,11 +40,15 @@ export interface LoadedPluginConfig extends PluginConfig {
   dashboardWidgets: TDashboardWidget[];
   /** The well-formed ones of the plugin's pages in core's Reports app. */
   reports: TPluginReport[];
+  /** The well-formed ones of the AI agents the plugin offers to start from. */
+  agentTemplates: TAgentTemplate[];
 }
 
 export interface LoadedPlugin {
   /** Module Federation remote name, e.g. `acme_ui`. */
   remote: string;
+  /** Its name in core (`acme`), from the installed plugins; a local build's is its remote's. */
+  plugin?: string;
   config: LoadedPluginConfig;
   /**
    * Whose part it is, by its manifest's `extends`: `core`, or the remote of the installed plugin

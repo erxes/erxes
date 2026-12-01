@@ -122,7 +122,7 @@ additive or a versioned breaking change. The plugins are its consumers.
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
      `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `floatingWidget`), and its first module
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `agentTemplates`, `floatingWidget`), and its first module
      renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
@@ -143,7 +143,13 @@ additive or a versioned breaking change. The plugins are its consumers.
      draws as the tile's body under its title) join core's home dashboard catalog under the
      plugin's name; a placed tile is saved as `<name>:<widget name>`
      (`apps/web/src/modules/home/dashboard/widgets/homeWidgets.tsx`), so renaming one drops it
-     from members' dashboards. `floatingWidget` is one component web mounts once beside the app
+     from members' dashboards. `agentTemplates` (`TAgentTemplate`: `name`, `title`, `description`,
+     `icon`, `actions`, `customers`, `agentName`, `instructions`) are the AI agents an admin may
+     start from in Settings › AI agents, beside a blank one
+     (`apps/web/src/modules/settings/agents/agentTemplates.ts`): the new agent gets its words, the
+     plugin's actions `actions` matches by name and, with `customers`, the first portal of the
+     plugin's. It keeps `<plugin>:<name>` as its `template` (agents made before keep a bare name,
+     matched by name), so renaming one loses the agents made from it. `floatingWidget` is one component web mounts once beside the app
      shell, on every page, and keeps across navigation, inside the providers pages get and its own
      crash boundary (`apps/web/src/modules/plugins/PluginFloatingWidgets.tsx`), in the
      bottom-right corner above the page. `recordSections` are drawn in core's customer and
@@ -174,7 +180,7 @@ additive or a versioned breaking change. The plugins are its consumers.
      runs every section's save and toasts each that fails. A `Card` is a line of text on the card
      (a click on the card opens the record), left off the card when it crashes, and reads its data
      in batches (`apps/web/src/modules/plugins/PluginRecordExtensions.tsx`). A section's `name` and
-     the props are the contract. web validates these and `dashboardWidgets` when it
+     the props are the contract. web validates these, `dashboardWidgets` and `agentTemplates` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the

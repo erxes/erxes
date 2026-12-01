@@ -1,15 +1,19 @@
-import type { AgentTemplate, ApiKeyActions, ApiKeyPlugins } from '@erxes/core-contract';
-import type { Icon } from '@tabler/icons-react';
-import { IconBed, IconFile, IconHeadset, IconMap2, IconShoppingBag } from '@tabler/icons-react';
+import type { ApiKeyActions, ApiKeyPlugins } from '@erxes/core-contract';
+import { IconFile } from '@tabler/icons-react';
+import type { ElementType } from 'react';
+import { useTranslation } from 'react-i18next';
+import { usePluginText } from '~/modules/plugins/pluginText';
+import { usePlugins } from '~/modules/plugins/usePlugins';
 import type { KeyPlugin } from '../developer/keys/useKeyPlugins';
 
-/** What an admin starts an agent from: its words, the plugin it sells through, what it may read. */
+/** What an admin starts an agent from: its words, the plugin it serves, what it may read. */
 export interface Template {
-  id: AgentTemplate | null;
-  icon: Icon;
+  /** `<plugin>:<name>`, kept on the agents made from it; none for a blank agent. */
+  id: string | null;
+  icon: ElementType<{ className?: string; 'aria-hidden'?: boolean }>;
   title: string;
   description: string;
-  /** The plugin it needs installed; none for a blank agent. */
+  /** The plugin that offers it, by its name in core; none for a blank agent. */
   plugin: string | null;
   /** The plugin's actions it may use, by name: what members see, never other customers' records. */
   actions: RegExp | null;
@@ -19,90 +23,59 @@ export interface Template {
   instructions: string;
 }
 
-const SELLER = `Answer in the customer's language, in short messages. Never invent prices, stock or dates: look them up, and hand the conversation to a person when a lookup fails. Write each price with the currency it comes with. Ask one question at a time.`;
+/**
+ * The templates the loaded plugins offer (their `agentTemplates`), in the member's language, then
+ * a blank one.
+ */
+export const useAgentTemplates = () => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const { plugins, loading } = usePlugins();
+  const text = usePluginText();
 
-export const TEMPLATES: Template[] = [
-  {
-    id: 'shop',
-    icon: IconShoppingBag,
-    title: 'Shop sales',
-    description: 'Finds products, answers stock and price questions, and takes orders.',
-    plugin: 'ecommerce',
-    actions: /(^|\.)products\.view$/,
-    customers: true,
-    name: 'Shop assistant',
-    instructions: `You sell for our online shop.
+  const offered = plugins.flatMap(({ remote, plugin = remote, config }) =>
+    config.agentTemplates.map((template): Template => ({
+      id: `${plugin}:${template.name}`,
+      icon: template.icon,
+      title: text(config.name, template.title),
+      description: text(config.name, template.description),
+      plugin,
+      actions: template.actions,
+      customers: template.customers ?? false,
+      name: text(config.name, template.agentName),
+      instructions: template.instructions,
+    })),
+  );
 
-- When the customer names a kind of product, show two or three that fit as product cards, with price and stock, then ask one question to narrow it down.
-- Suggest one or two alternatives when an item is out of stock.
-- When the customer is signed in, show their orders and place new ones for them. Confirm the items, quantities and total before you place an order.
-- For returns and complaints, collect the order number and the problem, then hand the conversation to a person.
-
-${SELLER}`,
-  },
-  {
-    id: 'hotel',
-    icon: IconBed,
-    title: 'Hotel booking',
-    description: 'Checks rooms and dates, quotes stays, and books them for guests.',
-    plugin: 'pms',
-    actions: /\.(property|service)\.view$/,
-    customers: true,
-    name: 'Booking assistant',
-    instructions: `You take bookings for our hotel.
-
-- Ask for the dates and the number of guests, then offer the rooms that are free, with the price for the whole stay.
-- Describe the room and its services from the property's own details.
-- When the guest is signed in, show their bookings and make or cancel one for them. Read back the dates, room and total before you book.
-
-${SELLER}`,
-  },
-  {
-    id: 'tours',
-    icon: IconMap2,
-    title: 'Tour booking',
-    description: 'Matches travellers to tours and departures, and books seats.',
-    plugin: 'tms',
-    actions: /\.tour\.view$/,
-    customers: true,
-    name: 'Tour assistant',
-    instructions: `You sell our tours.
-
-- Ask where and when the traveller wants to go and how many people come, then offer tours with departures that fit.
-- Give the itinerary, what the price includes and the seats left.
-- When the traveller is signed in, show their bookings and book seats for them. Read back the tour, date, people and total before you book.
-
-${SELLER}`,
-  },
-  {
-    id: 'support',
-    icon: IconHeadset,
-    title: 'Support',
-    description: 'Answers from the knowledge base and hands the rest to a person.',
-    plugin: 'frontline',
-    actions: /\.knowledgebase\.view$/,
-    customers: false,
-    name: 'Support assistant',
-    instructions: `You answer customers' questions for our support team.
-
-- Search the knowledge base first and answer from its articles, with a link when there is one. The search matches words, not meaning: use one to three short keywords, then a synonym or the other language when nothing comes back.
-- When no article answers it, hand the conversation to a person.
-- Never promise refunds, discounts or dates.
-
-Answer in the customer's language, in short messages.`,
-  },
-  {
+  const blank: Template = {
     id: null,
     icon: IconFile,
-    title: 'Blank',
-    description: 'Your own instructions, and the access you choose.',
+    title: t('template.blank', 'Blank'),
+    description: t(
+      'template.blank-description',
+      'Your own instructions, and the access you choose.',
+    ),
     plugin: null,
     actions: null,
     customers: false,
     name: '',
     instructions: '',
-  },
-];
+  };
+
+  return { templates: [...offered, blank], loading };
+};
+
+/**
+ * The template an agent was made from: the one its `<plugin>:<name>` names, or, for an agent made
+ * before templates came from plugins, the one by its bare name.
+ */
+export const templateOf = (templates: Template[], stored: string | null) => {
+  if (stored === null) return undefined;
+
+  const named = (id: string | null) =>
+    id !== null && (stored.includes(':') ? id === stored : id.endsWith(`:${stored}`));
+
+  return templates.find(({ id }) => named(id));
+};
 
 /** The template's access: only the plugin's matching actions, so it reads no one's orders. */
 export const templateAccess = (template: Template, plugin: KeyPlugin | undefined) => {

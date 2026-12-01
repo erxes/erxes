@@ -89,8 +89,22 @@ const FULL = {
     },
   ],
   reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
+  agentTemplates: [
+    {
+      name: 'front-desk',
+      title: 'Front desk',
+      description: 'Answers guests and books visits.',
+      icon: slot,
+      actions: /\.visit\.view$/,
+      customers: true,
+      agentName: 'Front desk assistant',
+      instructions: 'Book visits for guests.',
+    },
+  ],
   floatingWidget: slot,
 };
+
+const template = FULL.agentTemplates[0];
 
 /** The config with `key`'s list as given, logging each entry it leaves out. */
 const parseList = async (key: string, list: unknown[]) => {
@@ -240,6 +254,9 @@ describe('the other lists a plugin adds', () => {
         component: slot,
       },
     ],
+    ['agentTemplates', { ...template, name: 'Front Desk' }, template],
+    ['agentTemplates', { ...template, actions: '.visit.view' }, template],
+    ['agentTemplates', { ...template, instructions: '' }, { ...template, customers: undefined }],
   ])('leaves a broken entry out of %s and keeps the rest', async (key, broken, valid) => {
     const { parsed, logged } = await parseList(key, [broken, valid]);
 

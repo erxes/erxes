@@ -1,6 +1,7 @@
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import {
   DASHBOARD_WIDGET_PREVIEWS,
+  type TAgentTemplate,
   type TContactContentType,
   type TDashboardWidget,
   type TPanelRecordType,
@@ -73,6 +74,7 @@ const Config = z.object({
   integrations: z.unknown().optional(),
   dashboardWidgets: z.unknown().optional(),
   reports: z.unknown().optional(),
+  agentTemplates: z.unknown().optional(),
   floatingWidget: z.unknown().optional(),
 });
 
@@ -159,6 +161,18 @@ const Report = z.object({
   permission: z.string().min(1).optional(),
   component: component<TPluginReportProps>(),
 }) satisfies z.ZodType<TPluginReport>;
+
+/** An AI agent the plugin offers to start from; an agent made from it keeps `<plugin>:<name>`. */
+const AgentTemplate = z.object({
+  name: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'is not lower case with dashes'),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  icon: z.custom<ElementType>(isComponent),
+  actions: z.instanceof(RegExp),
+  customers: z.boolean().optional(),
+  agentName: z.string().min(1),
+  instructions: z.string().min(1),
+}) satisfies z.ZodType<TAgentTemplate>;
 
 const Integration = z.object({
   key: IntegrationKey,
@@ -266,8 +280,8 @@ const validEntries = <T>(
 
 /**
  * A plugin's `CONFIG`, with only its well-formed sections, record types, relation tabs, record
- * extensions, settings pages, integrations, dashboard widgets and floating widget; null when it
- * has no name or path.
+ * extensions, settings pages, integrations, dashboard widgets, agent templates and floating
+ * widget; null when it has no name or path.
  */
 export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginConfig | null => {
   const config = Config.safeParse(value);
@@ -283,6 +297,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     integrations,
     dashboardWidgets,
     reports,
+    agentTemplates,
     floatingWidget,
     ...rest
   } = config.data;
@@ -315,6 +330,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     integrations: validEntries(remote, 'integrations', integrations, Integration),
     dashboardWidgets: validEntries(remote, 'dashboardWidgets', dashboardWidgets, DashboardWidget),
     reports: validEntries(remote, 'reports', reports, Report),
+    agentTemplates: validEntries(remote, 'agentTemplates', agentTemplates, AgentTemplate),
     floatingWidget: widget.success ? widget.data : undefined,
   };
 };

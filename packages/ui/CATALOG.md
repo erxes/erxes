@@ -287,6 +287,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type PluginSession { token, expiresAt, apiUrl }` A member's short-lived token for one plugin's API, and its address.
 - `setFileStorage(next)` Sets where uploads go; web calls it at startup and plugins don't.
 - `setPluginRuntime(next)` Sets the plugin runtime; web calls it at startup and plugins don't.
+- `type TAgentTemplate { name, title, description, icon, actions, … }` An AI agent a plugin offers to start from in Settings › AI agents.
 - `type TDashboardWidget { name, title, description, icon, preview, … }` A plugin's tile for core's home dashboard.
 - `type TDashboardWidgetPreview` The schematic a dashboard widget shows in the widget catalog.
 - `type TDataValue` A Data Extensions field's value, as JSON.

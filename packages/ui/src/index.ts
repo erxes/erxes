@@ -427,6 +427,7 @@ export { SexCode } from './types/SexCode';
 export {
   DASHBOARD_WIDGET_PREVIEWS,
   type IUIConfig,
+  type TAgentTemplate,
   type TDashboardWidget,
   type TDashboardWidgetPreview,
   type TDraftExtensionHandle,

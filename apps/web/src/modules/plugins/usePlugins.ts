@@ -98,9 +98,17 @@ export const usePlugins = () => {
     return installed.find((plugin) => plugin.plugin === extended)?.name;
   };
 
+  /** A plugin's name in core: the installed plugin's, else, for a local build, its remote's. */
+  const nameOf = (remote: string) =>
+    installed.find((plugin) => plugin.name === remote)?.plugin ?? remote.replace(/_ui$/, '');
+
   return {
     plugins: afterTheirHosts(
-      loaded.plugins.map((plugin) => ({ ...plugin, extends: hostOf(plugin.remote) })),
+      loaded.plugins.map((plugin) => ({
+        ...plugin,
+        plugin: nameOf(plugin.remote),
+        extends: hostOf(plugin.remote),
+      })),
     ),
     loading: registry.isPending || loaded.pending,
   };

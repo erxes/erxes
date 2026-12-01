@@ -1114,6 +1114,13 @@
       "when": 1796036240739,
       "tag": "0158_work_partial",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796127244427,
+      "tag": "0159_agent_plugin_templates",
+      "breakpoints": true
     }
   ]
 }
