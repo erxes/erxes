@@ -4,7 +4,7 @@ import { IconUsersGroup, IconWorld } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Form, Input, Select, Switch, Textarea } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { PROVIDER_LABELS, useOffered } from '~/modules/assistant/providers';
+import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
 
 const DEFAULT = 'default';
 
@@ -108,6 +108,7 @@ export const AgentFields = ({
   onChange: (draft: AgentSettings) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const erxesAiOnly = useErxesAiOnly();
 
   return (
     <div className="space-y-4">
@@ -137,7 +138,11 @@ export const AgentFields = ({
       </Form.Section>
       <Form.Section
         title={t('model', 'Model')}
-        description={t('model-description', 'It runs on the provider keys under Assistant.')}
+        description={
+          erxesAiOnly
+            ? undefined
+            : t('model-description', 'It runs on the provider keys under Assistant.')
+        }
       >
         <ModelSelect draft={draft} onChange={onChange} />
       </Form.Section>
