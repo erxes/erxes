@@ -85,10 +85,6 @@ export const taskTrpcRouter = t.router({
           operationTaskChanged: { type: 'create', task },
         });
 
-        await graphqlPubsub.publish('operationTaskListChanged', {
-          operationTaskListChanged: { type: 'create', task },
-        });
-
         return { _id: String(task._id) };
       }),
   }),

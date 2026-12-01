@@ -108,13 +108,6 @@ export const createTaskAction = async ({
     },
   });
 
-  graphqlPubsub.publish('operationTaskListChanged', {
-    operationTaskListChanged: {
-      type: 'create',
-      task,
-    },
-  });
-
   const taskRecord = toRecord(task);
 
   return {
