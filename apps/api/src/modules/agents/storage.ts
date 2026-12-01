@@ -8,8 +8,10 @@ import {
 import type { PoolClient, QueryResultRow } from 'pg';
 import { logger } from '~/logger';
 
-/** How long a storage stays this server's after its last commit; past it another server may take it. */
+/** How long a storage stays this server's after its last renewal; past it another server may take it. */
 const LEASE_SECONDS = 300;
+
+const RENEW_MS = (LEASE_SECONDS * 1000) / 3;
 
 const log = logger.child({ component: 'agents' });
 
@@ -47,14 +49,16 @@ const LEASE = `lease_owner = $1, lease_until = now() + make_interval(secs => ${L
  * pi-durable-postgres's database facade on core's pool, for one storage. Every statement runs in a
  * transaction that sets `app.org_id` and `pi.storage_key` locally, so row level security keeps it
  * to that storage, as `withOrg` does for a request. Instead of a pinned connection and an advisory
- * lock, the storage has a lease in its metadata row: opening takes it, and every write transaction
- * extends it first and fails when another server holds it, so a server that lost it can't write.
- * Operations run one at a time in admission order, as the adapter requires.
+ * lock, the storage has a lease in its metadata row: opening takes it, a timer renews it while the
+ * storage is open, and every write transaction extends it first and fails when another server holds
+ * it, so a server that lost it can't write. Operations run one at a time in admission order, as the
+ * adapter requires.
  */
 class AgentDatabase implements PostgresDatabase {
   private tail: Promise<unknown> = Promise.resolve();
   private closing: Promise<void> | undefined;
   private failure: Error | undefined;
+  private renewal: NodeJS.Timeout | undefined;
   private readonly owner = `${SERVER}:${newId()}`;
 
   constructor(
@@ -185,10 +189,23 @@ class AgentDatabase implements PostgresDatabase {
       });
 
       if (taken === 0) throw new StorageBusy(`Another server runs ${this.storageKey}`);
+
+      this.renewal = setInterval(() => void this.renew(), RENEW_MS);
+      this.renewal.unref();
     });
   }
 
+  private async renew() {
+    try {
+      await this.enqueue(() => this.inTransaction('read committed', true, async () => undefined));
+    } catch (error) {
+      clearInterval(this.renewal);
+      log.warn({ err: error, storageKey: this.storageKey }, 'agents: could not renew a lease');
+    }
+  }
+
   private async release() {
+    clearInterval(this.renewal);
     await this.tail;
 
     if (this.failure || this.readOnly) return;
