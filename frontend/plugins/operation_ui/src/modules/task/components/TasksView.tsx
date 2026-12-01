@@ -1,15 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { Button, Popover, PopoverScoped, ToggleGroup } from 'erxes-ui';
+import { Button, Popover, PopoverScoped, Spinner, ToggleGroup } from 'erxes-ui';
 import {
   IconAdjustmentsHorizontal,
   IconLayoutKanban,
   IconTable,
+  IconTimeline,
 } from '@tabler/icons-react';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom } from 'jotai';
 import { tasksViewAtom } from '@/task/states/tasksViewState';
 import { lazy, Suspense, useState } from 'react';
 import { TaskDetailLink } from '@/task/components/TaskDetailLink';
 import { useParams } from 'react-router-dom';
+import { useTaskView } from '@/task/hooks/useTaskView';
 
 const TasksRecordTable = lazy(() =>
   import('@/task/components/TasksRecordTable').then((mod) => ({
@@ -23,15 +25,18 @@ const TasksBoard = lazy(() =>
   })),
 );
 
+const TasksTimeline = lazy(() =>
+  import('@/task/components/timeline/TasksTimeline').then((mod) => ({
+    default: mod.TasksTimeline,
+  })),
+);
+
 export const TasksViewControl = () => {
   const { t } = useTranslation('operation');
   const { teamId } = useParams();
-  const [view, setView] = useAtom(tasksViewAtom);
+  const [, setView] = useAtom(tasksViewAtom);
+  const view = useTaskView();
   const [isOpen, setIsOpen] = useState(false);
-
-  if (!teamId) {
-    return null;
-  }
 
   return (
     <PopoverScoped open={isOpen} onOpenChange={setIsOpen}>
@@ -45,10 +50,12 @@ export const TasksViewControl = () => {
         <ToggleGroup
           type="single"
           defaultValue="list"
-          className="grid grid-cols-2 gap-2"
+          className={`grid gap-2 ${teamId ? 'grid-cols-3' : 'grid-cols-2'}`}
           value={view}
           onValueChange={(value) => {
-            setView(value as 'list' | 'grid');
+            if (value !== 'list' && value !== 'grid' && value !== 'timeline')
+              return;
+            setView(value);
             setIsOpen(false);
           }}
         >
@@ -62,14 +69,28 @@ export const TasksViewControl = () => {
               <span className="text-xs font-normal">{t('list')}</span>
             </Button>
           </ToggleGroup.Item>
-          <ToggleGroup.Item value="grid" asChild>
+          {teamId && (
+            <ToggleGroup.Item value="grid" asChild>
+              <Button
+                variant="secondary"
+                size="lg"
+                className="h-11 flex-col gap-0"
+              >
+                <IconLayoutKanban className="size-5!" />
+                <span className="text-xs font-normal">{t('board')}</span>
+              </Button>
+            </ToggleGroup.Item>
+          )}
+          <ToggleGroup.Item value="timeline" asChild>
             <Button
               variant="secondary"
               size="lg"
               className="h-11 flex-col gap-0"
             >
-              <IconLayoutKanban className="size-5!" />
-              <span className="text-xs font-normal">{t('board')}</span>
+              <IconTimeline className="size-5!" />
+              <span className="text-xs font-normal">
+                {t('timeline', { defaultValue: 'Timeline' })}
+              </span>
             </Button>
           </ToggleGroup.Item>
         </ToggleGroup>
@@ -83,12 +104,19 @@ interface TasksViewProps {
 }
 
 export const TasksView = ({ isCreatedView = false }: TasksViewProps) => {
-  const view = useAtomValue(tasksViewAtom);
-  const { teamId } = useParams();
+  const view = useTaskView();
 
   return (
-    <Suspense>
-      {view === 'list' || !teamId ? (
+    <Suspense
+      fallback={
+        <div className="flex flex-1 items-center justify-center">
+          <Spinner />
+        </div>
+      }
+    >
+      {view === 'timeline' ? (
+        <TasksTimeline isCreatedView={isCreatedView} />
+      ) : view === 'list' ? (
         <TasksRecordTable isCreatedView={isCreatedView} />
       ) : (
         <TasksBoard />
