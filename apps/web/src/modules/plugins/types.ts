@@ -3,6 +3,7 @@ import type {
   TPanelRecordType,
   TPluginIntegration,
   TPluginSettingsPage,
+  TRecordExtension,
   TRecordSection,
   TRelationTab,
 } from 'erxes-ui';
@@ -27,6 +28,8 @@ export interface LoadedPluginConfig extends PluginConfig {
   recordTypes: TPanelRecordType[];
   /** The well-formed ones of the plugin's tabs on other records' panels. */
   relationTabs: TRelationTab[];
+  /** The well-formed ones of the plugin's sections on other plugins' records and drafts. */
+  recordExtensions: TRecordExtension[];
   /** The well-formed ones of the plugin's settings pages; core's settings link the first. */
   settings: TPluginSettingsPage[];
   /** The well-formed ones of the plugin's tiles in Settings › Integrations. */

@@ -122,7 +122,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
      `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `settings`, `integrations`, `dashboardWidgets`, `floatingWidget`), and its first module
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `floatingWidget`), and its first module
      renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
@@ -162,7 +162,19 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      saves. Without `dataFields` the tab shows them read only, from the plugin's view. `relationTabs` show on the
      record types their `hosts` name (`core:customer`, `core:company`, a plugin type with
      `contacts`), and on customers and companies when they name none
-     (`apps/web/src/modules/plugins/PluginRelationTabs.tsx`). web validates these and `dashboardWidgets` when it
+     (`apps/web/src/modules/plugins/PluginRelationTabs.tsx`). `recordExtensions`
+     (`TRecordExtension`: `name`, `hosts` of plugin record types, `title`, `icon`, `Detail`, `New`,
+     `Card`) are a plugin's sections on another plugin's records: the host type's plugin draws them
+     where it wants, on its Detail slot with erxes-ui's `RecordExtensions`, in its `New` slot with
+     `useDraftExtensions(type, defaults, contacts)` and on its cards with `RecordCardExtensions`. A
+     host may share the record's or the draft's customer and company as `contacts`
+     (`TRecordExtensionContacts`), with an `onChange` that lets a section set them. A draft section
+     gets the opener's `defaults` and sets its save on its `ref` (`TDraftExtensionProps`,
+     `useImperativeHandle`); the host awaits the hook's `save(id)` once it saved the record, which
+     runs every section's save and toasts each that fails. A `Card` is a line of text on the card
+     (a click on the card opens the record), left off the card when it crashes, and reads its data
+     in batches (`apps/web/src/modules/plugins/PluginRecordExtensions.tsx`). A section's `name` and
+     the props are the contract. web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the

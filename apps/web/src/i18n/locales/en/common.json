@@ -628,6 +628,7 @@
     "activity": "Activity",
     "fields": "Fields",
     "untitled": "Untitled",
+    "extension-not-saved": "{{title}} was not saved",
     "chat": {
       "title": "Assistant",
       "welcome-title": "How can I help?",

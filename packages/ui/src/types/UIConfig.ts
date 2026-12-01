@@ -208,6 +208,77 @@ export type TRelationTab = {
   component: React.ComponentType<TRelationTabProps>;
 };
 
+/** What a draft section saves once its record exists. It gets the new record's id. */
+export type TDraftExtensionSave = (contentId: string) => Promise<unknown>;
+
+/** What a draft section gives its host through its `ref`: its save. */
+export type TDraftExtensionHandle = { save: TDraftExtensionSave };
+
+/** A change to a record's customer and company; what it leaves out stays. */
+export type TRecordContactsChange = { customerId?: string | null; companyId?: string | null };
+
+/**
+ * A record's or draft's customer and company, shared with extensions.
+ * Its host shares them with other plugins' sections: a deal's decide the cars a repair shop
+ * offers for it. They change as the member changes them.
+ */
+export type TRecordExtensionContacts = {
+  customerId: string | null;
+  companyId: string | null;
+  /**
+   * Sets them, when the host lets sections do it: a car picked for a deal with no customer gives
+   * the deal the car's driver.
+   */
+  onChange?: (change: TRecordContactsChange) => void;
+};
+
+/** Props of a record extension's section on the record's Detail tab. */
+export type TRecordExtensionProps = TRecordSlotProps & {
+  /** The record's customer and company, when its host shares them. */
+  contacts?: TRecordExtensionContacts;
+};
+
+/**
+ * Props of a record extension's section in another plugin's draft.
+ * The draft's type, what its opener passed, and the `ref` the section sets its save on with
+ * `useImperativeHandle(ref, () => ({ save }), [its input])`.
+ */
+export type TDraftExtensionProps = {
+  /** The draft's record type, e.g. `sales:deal`. */
+  contentType: string;
+  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`), e.g. a car. */
+  defaults: Record<string, unknown>;
+  /** The draft's customer and company as the member fills them in, when its host shares them. */
+  contacts?: TRecordExtensionContacts;
+  /** The host runs its `save` once it saved the draft as a record. */
+  ref?: React.Ref<TDraftExtensionHandle>;
+};
+
+/**
+ * A plugin's sections and card line on another plugin's record type.
+ * A repair shop's vehicle on a deal. The type's plugin chooses where they go: on the record's
+ * Detail tab with `RecordExtensions`, in its draft with `useDraftExtensions`, which saves each
+ * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
+ * under its title; each part is kept apart if it crashes.
+ */
+export type TRecordExtension = {
+  /** Unique within the plugin, e.g. `vehicle`. */
+  name: string;
+  /** The record types it extends, e.g. `sales:deal`. */
+  hosts: string[];
+  title: string;
+  icon: React.ElementType;
+  /** Its section on the record's Detail tab. */
+  Detail?: React.ComponentType<TRecordExtensionProps>;
+  /** Its section in a draft of the record. */
+  New?: React.ComponentType<TDraftExtensionProps>;
+  /**
+   * Its line on the record's cards, such as a deal's on a board: text only, no buttons, since a
+   * click on the card opens the record. A board draws many at once, so it reads them in batches.
+   */
+  Card?: React.ComponentType<TRecordSlotProps>;
+};
+
 /**
  * A plugin's settings page; core's settings link the first one.
  * The page is a route of the plugin's own, under its `path`, e.g. `/frontline/settings/tags`,
@@ -258,8 +329,9 @@ export type TPluginIntegration = {
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
  * web reads `name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
- * `relationTabs`, `settings`, `integrations`, `dashboardWidgets` and `floatingWidget`; its first
- * module renders under `/<path>/*`. The other fields come from erxes 3.x and web ignores them.
+ * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets` and
+ * `floatingWidget`; its first module renders under `/<path>/*`. The other fields come from
+ * erxes 3.x and web ignores them.
  */
 export type IUIConfig = {
   name: string;
@@ -275,6 +347,8 @@ export type IUIConfig = {
   recordTypes?: TPanelRecordType[];
   /** Tabs on other records' panels listing the plugin's records of their contacts. */
   relationTabs?: TRelationTab[];
+  /** Sections on other plugins' records and drafts, for members who may use the plugin. */
+  recordExtensions?: TRecordExtension[];
   /** Tiles in core's home dashboard catalog, for members who may use the plugin. */
   dashboardWidgets?: TDashboardWidget[];
   /**

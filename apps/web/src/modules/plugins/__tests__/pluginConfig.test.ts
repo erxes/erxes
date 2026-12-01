@@ -59,6 +59,10 @@ const FULL = {
   relationTabs: [
     { name: 'stays', title: 'Stays', icon: slot, hosts: ['core:customer'], component: slot },
   ],
+  recordExtensions: [
+    { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Detail: slot, New: slot },
+    { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal', 'tasks:task'], New: slot },
+  ],
   settings: [{ path: '/pms/settings', label: 'Rates', icon: slot }],
   integrations: [
     {
@@ -178,6 +182,26 @@ describe('the other lists a plugin adds', () => {
       'recordSections',
       { contentType: 'core:deal', title: 'Deals', icon: slot, component: slot },
       { contentType: 'core:customer', title: 'Stays', icon: slot, component: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'] },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Detail: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['core:customer'], Detail: slot },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], New: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: [], Detail: slot },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['tasks:task'], Detail: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Card: 'Guest' },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Card: slot },
     ],
     [
       'settings',
