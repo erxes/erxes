@@ -5,6 +5,7 @@ import {
   type AutomationTrigger,
   appEventType,
   type ConditionGroup,
+  type DecisionProvider,
   type HookSubject,
 } from '@erxes/core-contract';
 import { isRule, textOf } from 'erxes-ui';
@@ -12,6 +13,11 @@ import { zoneLabel } from '~/lib/timeZones';
 import { pathShare } from './flowModel';
 import { readableTemplate } from './templateText';
 import type { FieldInfo } from './useAutomationFields';
+
+export const DECISION_PROVIDERS: Record<DecisionProvider, string> = {
+  typesafe: 'TypeSafe',
+  openai: 'OpenAI',
+};
 
 /** Words for the trigger and the cards on the canvas. */
 
@@ -345,7 +351,7 @@ export const describeStep = (
       };
     case 'decide': {
       const question = readableTemplate(step.question, context.fields).trim();
-      const provider = step.provider === 'typesafe' ? 'TypeSafe' : 'OpenAI';
+      const provider = DECISION_PROVIDERS[step.provider];
       const paths = step.paths.map((path, index) => path.label || `Path ${index + 1}`).join(' / ');
 
       return {

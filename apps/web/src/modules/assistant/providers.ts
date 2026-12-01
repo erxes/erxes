@@ -13,3 +13,12 @@ export const PROVIDER_LABELS: Record<AssistantProvider, string> = {
 
 /** SaaS runs on erxes AI only: no AI provider of its own to connect or manage. */
 export const useErxesAiOnly = () => usePlan().data?.saas === true;
+
+export const offeredHere = (provider: string, erxesAiOnly: boolean) =>
+  !Object.hasOwn(PROVIDER_LABELS, provider) || (provider === 'erxes') === erxesAiOnly;
+
+export const useOffered = () => {
+  const erxesAiOnly = useErxesAiOnly();
+
+  return (provider: string) => offeredHere(provider, erxesAiOnly);
+};

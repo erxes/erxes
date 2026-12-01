@@ -1,5 +1,6 @@
 import type { ActionInfo, AutomationStep } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
+import { offeredHere } from '~/modules/assistant/providers';
 import { countSteps, flowProblems, stepOutputFields } from '../flowChecks';
 import {
   actionDefaults,
@@ -13,6 +14,8 @@ import {
   replaceStep,
 } from '../flowModel';
 import { describeConditions, describeStep } from '../flowText';
+
+const selfHosted = (provider: string) => offeredHere(provider, false);
 
 const wait: AutomationStep = {
   id: 'w',
@@ -220,7 +223,7 @@ describe('flow model', () => {
         ...flow,
         { id: 'e', type: 'branch', conditions: { match: 'all', rules: [] }, then: [], else: [] },
       ],
-      actions,
+      { actions, known: actions, offered: selfHosted },
     );
 
     expect(problems.get('a')).toEqual(['Fill in members to rotate through']);
@@ -235,11 +238,14 @@ describe('flow model', () => {
         { id: 'tag', type: 'action', action: 'core.company.tag', input: {} },
         { id: 'gone', type: 'action', action: 'gone.thing.do', input: {} },
       ],
-      [],
-      [
-        needing('core.note.add', 'Add a note', 'any'),
-        needing('core.company.tag', 'Tag the company', 'company'),
-      ],
+      {
+        actions: [],
+        known: [
+          needing('core.note.add', 'Add a note', 'any'),
+          needing('core.company.tag', 'Tag the company', 'company'),
+        ],
+        offered: selfHosted,
+      },
     );
 
     expect(problems.get('note')).toEqual([
