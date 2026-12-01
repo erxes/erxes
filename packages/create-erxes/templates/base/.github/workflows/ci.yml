@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:18
