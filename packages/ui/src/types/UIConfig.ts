@@ -54,11 +54,11 @@ export type TPluginReportProps = {
  * The component draws the whole page: its header (the crumbs, its title, its filters) and body.
  */
 export type TPluginReport = {
-  /** Unique within the plugin, e.g. `daily-sales`: the last part of its address. */
+  /** Unique within the plugin, e.g. `daily-revenue`: the last part of its address. */
   name: string;
   title: string;
   icon: React.ElementType;
-  /** The permission its data needs, e.g. `ecommerce.overview.view`; any member's when left out. */
+  /** The permission its data needs, e.g. `acme.overview.view`; any member's when left out. */
   permission?: string;
   /** A `lazy` one loads when the report first opens. */
   component: React.ComponentType<TPluginReportProps>;
