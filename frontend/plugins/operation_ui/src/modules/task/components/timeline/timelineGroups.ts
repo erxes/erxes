@@ -19,9 +19,9 @@ export const groupTimelineTasks = <T extends GroupableTask>(
   const sortKey = (task: T) =>
     order === 'name'
       ? 0
-      : getTaskSchedule(
+      : (getTaskSchedule(
           order === 'due' ? { targetDate: task.targetDate } : task,
-        ).range?.start.getTime() ?? Infinity;
+        ).range?.start.getTime() ?? Infinity);
   const sorted = tasks
     .map((task) => ({ task, key: sortKey(task) }))
     .sort(

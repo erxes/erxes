@@ -95,8 +95,10 @@ export const TimelineTaskRow = ({
           'MMM d, yyyy',
         )}`
     : invalid
-    ? t('timeline-invalid-dates', { defaultValue: 'Check start and due dates' })
-    : t('timeline-unscheduled', { defaultValue: 'Unscheduled' });
+      ? t('timeline-invalid-dates', {
+          defaultValue: 'Check start and due dates',
+        })
+      : t('timeline-unscheduled', { defaultValue: 'Unscheduled' });
 
   const begin = (
     event: PointerEvent<HTMLButtonElement>,

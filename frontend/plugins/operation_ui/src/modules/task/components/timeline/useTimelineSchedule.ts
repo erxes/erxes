@@ -57,7 +57,7 @@ export const useTimelineSchedule = () => {
               !!filter &&
               Boolean(
                 (cycleChanged && (filter.cycleId || filter.cycleFilter)) ||
-                  TASK_DATE_RANGE_KEYS.some((key) => filter[key] != null),
+                TASK_DATE_RANGE_KEYS.some((key) => filter[key] != null),
               )
             );
           },

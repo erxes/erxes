@@ -25,8 +25,8 @@ const parseSchedule = ({ startDate, targetDate }: TimelineDates) => {
   const end = parseScheduleDate(targetDate);
   const invalid = Boolean(
     (startDate && !start) ||
-      (targetDate && !end) ||
-      !isScheduleOrdered(start, end),
+    (targetDate && !end) ||
+    !isScheduleOrdered(start, end),
   );
   return { start, end, invalid };
 };

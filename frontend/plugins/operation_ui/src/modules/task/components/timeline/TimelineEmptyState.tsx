@@ -35,13 +35,13 @@ export const TimelineEmptyState = ({
             defaultValue: 'No tasks match your search.',
           })
         : isSameMonth(period.start, period.end)
-        ? t('timeline-empty-period', {
-            defaultValue: 'No scheduled tasks in {{period}}.',
-            period: format(period.start, 'MMMM yyyy'),
-          })
-        : t('timeline-empty-dates', {
-            defaultValue: 'No tasks scheduled for these dates.',
-          })}
+          ? t('timeline-empty-period', {
+              defaultValue: 'No scheduled tasks in {{period}}.',
+              period: format(period.start, 'MMMM yyyy'),
+            })
+          : t('timeline-empty-dates', {
+              defaultValue: 'No tasks scheduled for these dates.',
+            })}
       <div className="flex items-center gap-3">
         {onClearSearch && (
           <Button

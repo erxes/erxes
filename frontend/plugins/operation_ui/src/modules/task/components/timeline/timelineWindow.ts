@@ -37,11 +37,11 @@ export const getTimelineTicks = (
       ? dayCount <= 70
         ? 'days'
         : dayCount <= 370
-        ? 'weeks'
-        : 'months'
+          ? 'weeks'
+          : 'months'
       : scale === 'months'
-      ? 'weeks'
-      : 'days';
+        ? 'weeks'
+        : 'days';
   if (scale === 'fit' && dayWidth !== undefined) {
     resolution =
       dayWidth >= 24 ? 'days' : dayWidth * 7 >= 40 ? 'weeks' : 'months';
@@ -55,10 +55,10 @@ export const getTimelineTicks = (
           addDays(start, index * Math.ceil(dayCount / 100)),
         ).filter((date) => date <= end)
       : resolution === 'days'
-      ? eachDayOfInterval(interval)
-      : resolution === 'weeks'
-      ? eachWeekOfInterval(interval, { weekStartsOn: 1 })
-      : eachMonthOfInterval(interval);
+        ? eachDayOfInterval(interval)
+        : resolution === 'weeks'
+          ? eachWeekOfInterval(interval, { weekStartsOn: 1 })
+          : eachMonthOfInterval(interval);
   const boundaries = [start, ...dates.filter((date) => date > start)];
   return boundaries.map((date, index) => ({
     date,

@@ -30,8 +30,8 @@ const planningWindow = (
     scale === 'months'
       ? startOfMonth(date)
       : scale === 'weeks'
-      ? startOfWeek(date, { weekStartsOn: 1 })
-      : startOfDay(date),
+        ? startOfWeek(date, { weekStartsOn: 1 })
+        : startOfDay(date),
   dayCount:
     scale === 'months' ? getDaysInMonth(date) : scale === 'weeks' ? 28 : 7,
   scale,
@@ -102,8 +102,8 @@ export const useTimelineWindow = (
       prev?.dayWidth === dayWidth
         ? element.scrollLeft / dayWidth
         : prev
-        ? dayAtPixel(prev.left, prev.dayWidth)
-        : 0;
+          ? dayAtPixel(prev.left, prev.dayWidth)
+          : 0;
     element.scrollLeft =
       prev && !navigating
         ? (previousDay + differenceInCalendarDays(prev.start, window.start)) *
