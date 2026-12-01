@@ -1,5 +1,12 @@
 import { PanelSection, Spinner, type TContactContentType, type TRecordSection } from 'erxes-ui';
-import { type RefObject, Suspense, useLayoutEffect, useRef } from 'react';
+import {
+  type ElementType,
+  type ReactNode,
+  type RefObject,
+  Suspense,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { PluginBoundary } from './PluginBoundary';
 import { usePluginText } from './pluginText';
 import { usePlugins } from './usePlugins';
@@ -28,7 +35,43 @@ const useHiddenWhileEmpty = (body: RefObject<HTMLElement | null>) =>
     return () => observer.disconnect();
   }, [body]);
 
-/** One plugin's section: its heading, then what it draws, kept apart if it crashes. */
+/**
+ * One plugin's section in a page core or another plugin draws: its heading in the member's
+ * language, then what it draws, kept apart if it crashes and hidden while empty. `nested` for a
+ * section among a form's rows.
+ */
+export const PluginSection = ({
+  plugin,
+  title,
+  icon,
+  resetKey,
+  nested,
+  children,
+}: {
+  plugin: string;
+  title: string;
+  icon: ElementType;
+  resetKey: string;
+  nested?: boolean;
+  children: ReactNode;
+}) => {
+  const text = usePluginText();
+  const body = useRef<HTMLDivElement>(null);
+
+  useHiddenWhileEmpty(body);
+
+  return (
+    <PanelSection title={text(plugin, title)} icon={icon} nested={nested}>
+      <div ref={body} className="contents">
+        <PluginBoundary name={plugin} compact resetKey={resetKey}>
+          <Suspense fallback={<Spinner size="sm" />}>{children}</Suspense>
+        </PluginBoundary>
+      </div>
+    </PanelSection>
+  );
+};
+
+/** One plugin's section on a customer or company. */
 const PluginRecordSection = ({
   plugin,
   section,
@@ -41,21 +84,11 @@ const PluginRecordSection = ({
   contentId: string;
 }) => {
   const Content = section.component;
-  const text = usePluginText();
-  const body = useRef<HTMLDivElement>(null);
-
-  useHiddenWhileEmpty(body);
 
   return (
-    <PanelSection title={text(plugin, section.title)} icon={section.icon}>
-      <div ref={body} className="contents">
-        <PluginBoundary name={plugin} compact resetKey={contentId}>
-          <Suspense fallback={<Spinner size="sm" />}>
-            <Content contentType={contentType} contentId={contentId} />
-          </Suspense>
-        </PluginBoundary>
-      </div>
-    </PanelSection>
+    <PluginSection plugin={plugin} title={section.title} icon={section.icon} resetKey={contentId}>
+      <Content contentType={contentType} contentId={contentId} />
+    </PluginSection>
   );
 };
 

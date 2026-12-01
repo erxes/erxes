@@ -28,6 +28,7 @@ type ContactSearchQueries
 type Crumb
 type CurrencyCode
 type CustomerContact
+type DraftExtensionsProps
 type FileStorageAdapter
 type IUIConfig
 type IntegrationLogoProps
@@ -45,6 +46,7 @@ type ProductRecord
 type ProductSearchQueries
 type ReceiptPrintSettingsProps
 type RecordAgentWorkProps
+type RecordExtensionsProps
 type RecordListGroup
 type RecordPageProps
 type RecordPanelControls
@@ -61,6 +63,9 @@ type TContactKind
 type TDashboardWidget
 type TDashboardWidgetPreview
 type TDataValue
+type TDraftExtensionHandle
+type TDraftExtensionProps
+type TDraftExtensionSave
 type TFieldGroupLimit
 type TIntegrationTab
 type TIntegrationUI
@@ -74,8 +79,12 @@ type TPluginIntegration
 type TPluginListType
 type TPluginSettingsPage
 type TRecordContacts
+type TRecordContactsChange
 type TRecordDataFields
 type TRecordDraftProps
+type TRecordExtension
+type TRecordExtensionContacts
+type TRecordExtensionProps
 type TRecordSection
 type TRecordSectionProps
 type TRecordSlotProps
@@ -196,7 +205,9 @@ value ProductsInline
 value RadioGroup
 value ReceiptPrintSettings
 value RecordAgentWork
+value RecordCardExtensions
 value RecordChip
+value RecordExtensions
 value RecordList
 value RecordOpenerProvider
 value RecordPage
@@ -282,11 +293,14 @@ value printHtml
 value productTitle
 value readImage
 value setConnectionPicker
+value setDraftExtensions
 value setFileStorage
 value setIntegrationLogo
 value setPluginRuntime
 value setReceiptPrintSettings
 value setRecordAgentWork
+value setRecordCardExtensions
+value setRecordExtensions
 value setRecordPage
 value setRecordTimeline
 value setTransferButtons
@@ -301,6 +315,7 @@ value useBoardScroll
 value useConfirm
 value useContactOptions
 value useCurrentRecord
+value useDraftExtensions
 value useFieldControl
 value useFilterContext
 value useFocusFirstField

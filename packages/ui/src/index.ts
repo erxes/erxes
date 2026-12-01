@@ -429,6 +429,9 @@ export {
   type IUIConfig,
   type TDashboardWidget,
   type TDashboardWidgetPreview,
+  type TDraftExtensionHandle,
+  type TDraftExtensionProps,
+  type TDraftExtensionSave,
   type TIntegrationTab,
   type TIntegrationUI,
   type TPanelRecordType,
@@ -437,8 +440,12 @@ export {
   type TDataValue,
   type TFieldGroupLimit,
   type TRecordContacts,
+  type TRecordContactsChange,
   type TRecordDataFields,
   type TRecordDraftProps,
+  type TRecordExtension,
+  type TRecordExtensionContacts,
+  type TRecordExtensionProps,
   type TRecordSection,
   type TRecordSectionProps,
   type TRecordSlotProps,
@@ -483,6 +490,17 @@ export {
   type RecordAgentWorkProps,
   setRecordAgentWork,
 } from './utils/record-agent-work';
+
+export {
+  type DraftExtensionsProps,
+  RecordCardExtensions,
+  RecordExtensions,
+  type RecordExtensionsProps,
+  setDraftExtensions,
+  setRecordCardExtensions,
+  setRecordExtensions,
+  useDraftExtensions,
+} from './utils/record-extensions';
 
 export {
   RecordTimeline,

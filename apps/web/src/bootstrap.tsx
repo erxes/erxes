@@ -2,13 +2,17 @@ import 'erxes-ui/fonts.css';
 import './styles.css';
 import { StrictMode } from 'react';
 import {
+  type DraftExtensionsProps,
   setConnectionPicker,
+  setDraftExtensions,
   setFileStorage,
   setIntegrationLogo,
   setPluginRuntime,
   setRecordPage,
   setReceiptPrintSettings,
   setRecordAgentWork,
+  setRecordCardExtensions,
+  setRecordExtensions,
   setRecordTimeline,
   setTransferButtons,
 } from 'erxes-ui';
@@ -27,6 +31,23 @@ setFileStorage(coreFileStorage);
 
 // Plugin UIs show core's timeline for their own records; it loads the first time one shows.
 setRecordTimeline(lazyNamed(() => import('./modules/activity/SharedTimeline'), 'SharedTimeline'));
+
+// A plugin's record, draft and cards show other plugins' sections and lines on them
+// (`recordExtensions`): a deal's vehicle from a repair shop's plugin.
+setRecordExtensions(
+  lazyNamed(() => import('./modules/plugins/PluginRecordExtensions'), 'PluginRecordExtensions'),
+);
+
+setDraftExtensions(
+  lazyNamed<'PluginDraftExtensions', DraftExtensionsProps>(
+    () => import('./modules/plugins/PluginRecordExtensions'),
+    'PluginDraftExtensions',
+  ),
+);
+
+setRecordCardExtensions(
+  lazyNamed(() => import('./modules/plugins/PluginRecordExtensions'), 'PluginCardExtensions'),
+);
 
 setRecordAgentWork(lazyNamed(() => import('./modules/assistant/works/AgentWork'), 'AgentWork'));
 

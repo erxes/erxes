@@ -10,6 +10,9 @@ import {
   type TRecordContacts,
   type TRecordDataFields,
   type TRecordDraftProps,
+  type TDraftExtensionProps,
+  type TRecordExtension,
+  type TRecordExtensionProps,
   type TRecordSection,
   type TRecordSectionProps,
   type TRecordSlotProps,
@@ -63,6 +66,7 @@ const Config = z.object({
   recordSections: z.unknown().optional(),
   recordTypes: z.unknown().optional(),
   relationTabs: z.unknown().optional(),
+  recordExtensions: z.unknown().optional(),
   settings: z.unknown().optional(),
   integrations: z.unknown().optional(),
   dashboardWidgets: z.unknown().optional(),
@@ -108,6 +112,32 @@ const RelationTab = z.object({
   hosts: z.array(z.string().min(1)).optional(),
   component: component<TRelationTabProps>(),
 }) satisfies z.ZodType<TRelationTab>;
+
+/**
+ * Sections on plugins' record types, on the Detail tab, in a draft or both, and lines on their
+ * cards. Core's customers and companies take `recordSections` instead.
+ */
+const RecordExtension = z
+  .object({
+    name: z.string().min(1),
+    hosts: z
+      .array(
+        z
+          .string()
+          .regex(/^[^\s/:]+:[^\s/:]+$/, 'is not <plugin>:<thing>')
+          .refine((type) => !type.startsWith('core:'), 'is core’s: use recordSections'),
+      )
+      .min(1),
+    title: z.string().min(1),
+    icon: z.custom<ElementType>(isComponent),
+    Detail: component<TRecordExtensionProps>().optional(),
+    New: component<TDraftExtensionProps>().optional(),
+    Card: component<TRecordSlotProps>().optional(),
+  })
+  .refine(
+    (extension) => (extension.Detail ?? extension.New ?? extension.Card) !== undefined,
+    'draws neither Detail, New nor Card',
+  ) satisfies z.ZodType<TRecordExtension>;
 
 const DashboardWidget = z.object({
   name: z.string().min(1),
@@ -224,9 +254,9 @@ const validEntries = <T>(
 };
 
 /**
- * A plugin's `CONFIG`, with only its well-formed sections, record types, relation tabs,
- * settings pages, integrations, dashboard widgets and floating widget; null when it has no name
- * or path.
+ * A plugin's `CONFIG`, with only its well-formed sections, record types, relation tabs, record
+ * extensions, settings pages, integrations, dashboard widgets and floating widget; null when it
+ * has no name or path.
  */
 export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginConfig | null => {
   const config = Config.safeParse(value);
@@ -237,6 +267,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     recordSections,
     recordTypes,
     relationTabs,
+    recordExtensions,
     settings,
     integrations,
     dashboardWidgets,
@@ -267,6 +298,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
       recordTypeSchema(rest.name, bases),
     ),
     relationTabs: validEntries(remote, 'relationTabs', relationTabs, RelationTab),
+    recordExtensions: validEntries(remote, 'recordExtensions', recordExtensions, RecordExtension),
     settings: validEntries(remote, 'settings', settings, settingsPageSchema(bases)),
     integrations: validEntries(remote, 'integrations', integrations, Integration),
     dashboardWidgets: validEntries(remote, 'dashboardWidgets', dashboardWidgets, DashboardWidget),

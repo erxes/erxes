@@ -638,6 +638,7 @@
     "activity": "Үйл ажиллагаа",
     "fields": "Талбарууд",
     "untitled": "Нэргүй",
+    "extension-not-saved": "{{title}} хадгалагдсангүй",
     "chat": {
       "title": "Туслах",
       "welcome-title": "Юугаар туслах вэ?",
