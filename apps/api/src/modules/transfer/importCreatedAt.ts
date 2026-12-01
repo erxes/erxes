@@ -24,7 +24,7 @@ export const keepCreatedAt = async (
 
   const [moved] = await tx
     .update(table)
-    .set(isNew ? { createdAt } : { createdAt, updatedAt: new Date() })
+    .set(isNew ? { createdAt } : { createdAt, updatedAt: sql`now()` })
     .where(and(eq(table.id, id), sql`${table.createdAt} is distinct from ${at}::timestamptz`))
     .returning({ id: table.id });
 
