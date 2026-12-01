@@ -74,7 +74,48 @@ const hipayClient = (config: HiPayConfig, options: ClientOptions) => {
       'an unreadable checkout',
     );
 
-  return { config, base, post, status };
+  /**
+   * The answer to a status request for a checkout that doesn't exist: wrong
+   * credentials answer 401/403, an address that isn't HiPay's API answers no
+   * JSON (or can't be reached), and HiPay itself answers JSON.
+   */
+  const probe = async () => {
+    const fetch = options.fetch ?? globalThis.fetch;
+    const path = `/checkout/get/0?${new URLSearchParams({ entityId: config.entityId }).toString()}`;
+
+    const response = await fetch(`${base}${path}`, {
+      headers: { ...headers, Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => {
+      throw new GatewayError(`HiPay can't be reached at ${base}: check the API address`);
+    });
+
+    const text = await response.text();
+
+    if (response.status === 401 || response.status === 403)
+      throw new GatewayError(
+        `HiPay /checkout/get/0 answered ${response.status}: ${text.slice(0, 300)}`,
+        response.status,
+      );
+
+    if (response.status >= 500)
+      throw new GatewayError(
+        `HiPay answered ${response.status}: try again in a minute`,
+        response.status,
+      );
+
+    try {
+      JSON.parse(text);
+    } catch {
+      throw new GatewayError(
+        `${base} answered ${response.status} but not as HiPay's API: check the API address`,
+        response.status,
+      );
+    }
+  };
+
+  return { config, base, post, status, probe };
 };
 
 const createCheckout = async (
@@ -128,12 +169,9 @@ export const hipay = defineIntegration({
   permission: 'payments.manage',
   keys,
   client: hipayClient,
-  async verify({ status }) {
-    // No sign-in endpoint: wrong credentials answer 401 even for an unknown checkout.
-    await status('0').catch((error: unknown) => {
-      if (error instanceof GatewayError && (error.status === 401 || error.status === 403))
-        throw error;
-    });
+  async verify({ probe }) {
+    // No sign-in endpoint: the status of a checkout that doesn't exist tells credentials and address apart.
+    await probe();
   },
   payments: {
     currencies: ['MNT'],
@@ -151,11 +189,12 @@ export const hipay = defineIntegration({
         paymentId: paid ? (answer.paymentId ?? null) : null,
       };
     },
-    async cancel({ post }, { gatewayInvoiceId }) {
+    async cancel({ config, post }, { gatewayInvoiceId }) {
+      // HiPay needs the merchant too: without entityId the checkout stays payable.
       const answer = parse(
         'HiPay',
         CheckoutAnswer,
-        await post('/checkout/cancel', { checkoutId: gatewayInvoiceId }),
+        await post('/checkout/cancel', { entityId: config.entityId, checkoutId: gatewayInvoiceId }),
         'an unreadable answer',
       );
 

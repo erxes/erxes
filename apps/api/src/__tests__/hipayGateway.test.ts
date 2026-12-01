@@ -20,6 +20,17 @@ const connect = (routes: [string, unknown, number?][]) => {
   return { gateway, payments, client, invoice, verify };
 };
 
+/** The refusal of verifying HiPay at an address whose answers come from `fetch`. */
+const verifiedAt = (fetch: typeof globalThis.fetch) => {
+  const { client } = openGateway(
+    'hipay',
+    { entityId: 'e1', clientSecret: 'hs', apiUrl: BASE },
+    { fetch },
+  );
+
+  return refusal(gatewayOf('hipay').verify(client));
+};
+
 describe('HiPay driver', () => {
   it('makes a checkout payers open by QR, app or card form at the API address', async () => {
     const { gateway, payments, client } = connect([
@@ -109,6 +120,7 @@ describe('HiPay driver', () => {
     ]);
 
     await done.payments.cancel(done.client, done.invoice);
+    expect(done.gateway.sent('/checkout/cancel')).toEqual({ entityId: 'e1', checkoutId: 'HPS1' });
     expect(
       await done.payments.refund(done.client, {
         paymentId: 'pay-1',
@@ -148,6 +160,7 @@ describe('HiPay driver', () => {
       url: `${BASE}/checkout/get/0?entityId=e1`,
       auth: 'Bearer hs',
     });
+    await connect([['/checkout/get/', [{ description: 'UNSUCCESS' }]]]).verify();
 
     for (const status of [401, 403]) {
       const failed = await refusal(
@@ -157,5 +170,20 @@ describe('HiPay driver', () => {
       expect(failed.status).toBe(status);
       expect(failed.message).toMatch(/^HiPay \/checkout\/get\/0 answered 40/);
     }
+  });
+
+  it("refuses an API address that isn't HiPay's or can't be reached", async () => {
+    const page = await verifiedAt(() =>
+      Promise.resolve(new Response('<html>Not found</html>', { status: 404 })),
+    );
+
+    expect(page.message).toContain('not as HiPay');
+
+    const down = await verifiedAt(() => Promise.reject(new TypeError('fetch failed')));
+
+    expect(down.message).toContain("can't be reached");
+    expect(
+      (await verifiedAt(() => Promise.resolve(new Response('{}', { status: 502 })))).message,
+    ).toContain('try again');
   });
 });

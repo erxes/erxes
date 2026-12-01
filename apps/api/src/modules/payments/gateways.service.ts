@@ -39,9 +39,24 @@ const activeGateway = (id?: string) =>
   );
 
 /**
+ * Of the gateways that take the invoice, the one it goes through when none is
+ * asked for: the default, else the oldest that payers pay on the spot. A
+ * buy-now-pay-later one (StorePay) needs the payer's phone and shows nothing
+ * to scan, so it is never picked for them unless it is all there is.
+ */
+export const pickGateway = <T extends { id: string; key: string }>(
+  taking: T[],
+  defaultId: string | null,
+) =>
+  taking.find((row) => row.id === defaultId) ??
+  taking.find((row) => gatewayOf(row.key).payments.pays !== 'installments') ??
+  taking[0];
+
+/**
  * The gateway an invoice goes through: the one asked for, else the
- * organisation's default (Settings › Payments), else the oldest active one,
- * of those that take the invoice's currency (QPay: MNT only).
+ * organisation's default (Settings › Payments), else the oldest active one
+ * payers pay on the spot (`pickGateway`), of those that take the invoice's
+ * currency (QPay: MNT only).
  */
 export const resolveGateway = async (client: Db, currency: string, requested?: string) => {
   const active = await connectionsWithSecret(client, activeGateway(requested)).orderBy(
@@ -59,8 +74,9 @@ export const resolveGateway = async (client: Db, currency: string, requested?: s
 
   const taking = active.filter((row) => takes(row.key, currency));
 
-  const preferred = requested ? null : (await getOrganization(client)).defaultGatewayId;
-  const gateway = taking.find((row) => row.id === preferred) ?? taking[0];
+  const gateway = requested
+    ? taking[0]
+    : pickGateway(taking, (await getOrganization(client)).defaultGatewayId);
 
   if (!gateway) {
     throw fail(
