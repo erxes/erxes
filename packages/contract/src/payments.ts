@@ -19,7 +19,7 @@ export const InvoiceMetadata = z
   .refine((value) => JSON.stringify(value).length <= 8192, 'at most 8 KB of JSON');
 
 /** What an invoice is for, whether it goes to a gateway or records a payment made outside one. */
-const InvoiceFields = z.object({
+export const InvoiceFields = z.object({
   amount: z.int().min(1).max(1_000_000_000_00),
   currency: Currency.optional(),
   description: z.string().trim().min(1).max(255),

@@ -12,6 +12,7 @@ import {
   listInvoices,
   payTestInvoice,
 } from '~/modules/payments/invoices.service';
+import { importInvoice } from '~/modules/payments/imported.service';
 import { recordPayment } from '~/modules/payments/recorded.service';
 import { listRefunds, refundInvoice } from '~/modules/payments/refunds.service';
 import { scoped, unscoped } from '~/orpc';
@@ -23,6 +24,7 @@ export const paymentsRouter = {
   ),
   createInvoice: unscoped.payments.createInvoice.handler(({ input }) => createInvoice(input)),
   recordPayment: scoped.payments.recordPayment.handler(({ input }) => recordPayment(db(), input)),
+  importInvoice: scoped.payments.importInvoice.handler(({ input }) => importInvoice(db(), input)),
   getInvoice: unscoped.payments.getInvoice.handler(({ input }) => getInvoice(input.id)),
   cancelInvoice: unscoped.payments.cancelInvoice.handler(({ input }) => cancelInvoice(input.id)),
   invoices: scoped.payments.invoices.handler(({ input }) => listInvoices(db(), input)),

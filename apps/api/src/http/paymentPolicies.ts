@@ -21,6 +21,7 @@ export const PAYMENT_ACCESS = {
   'payments.quickQrDistricts': needs('payments.manage'),
   'payments.createInvoice': { member: 'payments.manage', plugin: 'payments:write' },
   'payments.recordPayment': { member: 'payments.manage', plugin: 'payments:write' },
+  'payments.importInvoice': needs('payments.manage'),
   'payments.getInvoice': { member: 'payments.manage', plugin: 'payments:read' },
   'payments.cancelInvoice': { member: 'payments.manage', plugin: 'payments:write' },
   'payments.invoices': needs('payments.manage'),
