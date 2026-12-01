@@ -271,13 +271,6 @@ const handleIssues = async (
       },
     );
 
-    await graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'update',
-        task: updatedTask,
-      },
-    });
-
     return;
   }
 
@@ -324,13 +317,6 @@ const handleIssues = async (
         },
       },
     );
-
-    await graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'update',
-        task: updatedTask,
-      },
-    });
   }
 };
 
