@@ -2977,6 +2977,16 @@
           "path": "/payments/quickqr/districts/{city}"
         }
       }
+    },
+    "importInvoice": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/payments/invoices/imported"
+        }
+      }
     }
   },
   "ebarimt": {

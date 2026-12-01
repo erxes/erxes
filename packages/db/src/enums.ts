@@ -485,6 +485,9 @@ export const INVOICE_STATUSES = [
   'failed',
 ] as const;
 
+/** What an invoice brought over from old erxes can be. */
+export const IMPORTED_INVOICE_STATUSES = ['paid', 'cancelled'] as const;
+
 export const REFUND_STATUSES = ['succeeded', 'failed'] as const;
 export const REFUND_METHODS = ['gateway', 'manual'] as const;
 

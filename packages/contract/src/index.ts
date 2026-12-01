@@ -29,6 +29,7 @@ import { filesContract } from './files';
 import { notificationsContract } from './notifications';
 import { oauthConsentContract } from './oauthConsent';
 import { organizationsContract } from './organizations';
+import { paymentImportRoutes } from './paymentImports';
 import { paymentsContract } from './payments';
 import { ebarimtContract } from './ebarimt';
 import { pluginsContract } from './plugins';
@@ -92,7 +93,7 @@ export type CoreContract = {
   notifications: typeof notificationsContract;
   oauthConsent: typeof oauthConsentContract;
   organizations: typeof organizationsContract;
-  payments: typeof paymentsContract;
+  payments: typeof paymentsContract & typeof paymentImportRoutes;
   ebarimt: typeof ebarimtContract;
   plugins: typeof pluginsContract;
   productCategories: typeof productCategoriesContract;
@@ -158,7 +159,7 @@ export const coreContract: CoreContract = {
   notifications: notificationsContract,
   oauthConsent: oauthConsentContract,
   organizations: organizationsContract,
-  payments: paymentsContract,
+  payments: { ...paymentsContract, ...paymentImportRoutes },
   ebarimt: ebarimtContract,
   plugins: pluginsContract,
   productCategories: productCategoriesContract,
@@ -301,6 +302,8 @@ export * from './integrations';
 export * from './pluginIntegrations';
 
 export * from './githubApp';
+
+export * from './paymentImports';
 
 export * from './payments';
 
