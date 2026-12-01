@@ -25,7 +25,13 @@ describe('imported invoices', { timeout: 240_000 }, () => {
   });
 
   it('keeps a paid invoice at its own times, quietly and once', async () => {
-    const paid = { ...old(), status: 'paid' as const, paidAt: '2026-01-06T04:05:00.000Z' };
+    const paid = {
+      ...old(),
+      status: 'paid' as const,
+      paidAt: '2026-01-06T04:05:00.000Z',
+      metadata: { legacyInvoice: 'inv1' },
+    };
+
     const invoice = await t.owner().payments.importInvoice({ ...paid, id: 'oLdMoNgOiNvOiCe01' });
 
     expect(invoice).toMatchObject({
@@ -40,8 +46,21 @@ describe('imported invoices', { timeout: 240_000 }, () => {
     });
     expect(new Date(invoice.createdAt).toISOString()).toBe(paid.createdAt);
     expect(new Date(invoice.paidAt ?? 0).toISOString()).toBe(paid.paidAt);
-    // Retry-safe.
+    // Retry-safe, even when the retry names a gateway that is gone since.
     expect((await t.owner().payments.importInvoice(paid)).id).toBe(invoice.id);
+    expect(
+      (await t.owner().payments.importInvoice({ ...paid, gatewayId: 'nOsUcHgAtEwAy1234' })).id,
+    ).toBe(invoice.id);
+    expect(invoice.metadata).toEqual({ legacyInvoice: 'inv1' });
+    // Audited once, with what it was for.
+    expect((await t.owner().audit.list({ action: 'payment.imported' })).data).toMatchObject([
+      {
+        targetType: 'payment_invoice',
+        targetId: invoice.id,
+        targetLabel: 'Folio F-1',
+        metadata: { amount: 450_000_00, status: 'paid', reference: 'pms_folio:f1' },
+      },
+    ]);
     // Nothing is announced: no receipt, webhook or plugin acts on it again.
     expect((await t.owner().events.list({ type: 'core.payment.paid' })).data).toEqual([]);
     expect((await t.other().payments.invoices({})).data).toEqual([]);
