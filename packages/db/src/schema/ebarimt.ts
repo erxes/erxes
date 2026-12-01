@@ -104,7 +104,7 @@ export const ebarimtReceipts = pgTable(
   {
     id: text().primaryKey(),
     orgId: orgIdColumn(),
-    /** Null only for a receipt a plugin recorded for a sale with no invoice (a POS cash sale). */
+    /** Null only for a receipt a plugin recorded for a sale with no invoice (a cash sale at a till). */
     invoiceId: text(),
     /**
      * The plugin that sent it to its own PosAPI and recorded it, with its record and its key for

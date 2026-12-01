@@ -22,7 +22,7 @@ export const EbarimtReceipt = createSelectSchema(ebarimtReceipts, {
 })
   .pick({
     id: true,
-    /** Null for one a plugin recorded for a sale with no invoice (a POS cash sale). */
+    /** Null for one a plugin recorded for a sale with no invoice (a cash sale at a till). */
     invoiceId: true,
     /**
      * The config that sent it; null for one sent before configs, by a setup removed since, or one
@@ -117,12 +117,12 @@ export const RecordedReceipt = createUpdateSchema(ebarimtReceipts, {
   })
   .required({ kind: true, status: true, buyerType: true, totalAmount: true })
   .extend({
-    /** The plugin's record it is for: `pos:order` and its id. */
+    /** The plugin's record it is for: `acme:order` and its id. */
     referenceType: z.string().trim().min(1).max(60),
     referenceId: z.string().trim().min(1).max(100),
     /** The plugin's key for this receipt; a retry with it answers the receipt recorded first. */
     dedupeKey: DedupeKey,
-    /** The plugin's own invoice it is for, if any; a POS cash sale has none. */
+    /** The plugin's own invoice it is for, if any; a cash sale at a till has none. */
     invoiceId: Id.optional(),
     /** Core's config with the merchant it went out for; it prints with that merchant, else the default's. */
     settingsId: Id.optional(),

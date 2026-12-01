@@ -1,7 +1,7 @@
 import { activities, customers, newId, users } from '@erxes/core-db';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import { useTwoOrgs } from './support';
 
 describe('recycle bin and mass-deletion guard', { timeout: 300_000 }, () => {
@@ -129,7 +129,7 @@ describe('recycle bin and mass-deletion guard', { timeout: 300_000 }, () => {
   });
 
   it('suspends a plugin that deletes far too much', async () => {
-    const xy = t.client(await t.pluginToken(HR_SECRET, t.ids.org));
+    const xy = t.client(await t.pluginToken(XY_SECRET, t.ids.org));
     const customer = await t.owner().customers.create({ firstName: 'Target' });
     const entries = Array.from({ length: 45 }, () => newId());
 

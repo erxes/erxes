@@ -2,7 +2,7 @@ import type { PluginScope } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import { useTwoOrgs } from './support';
 
 describe('approving the scopes a newer plugin version asks for', () => {
@@ -20,7 +20,7 @@ describe('approving the scopes a newer plugin version asks for', () => {
     const token = await t.client().plugins.token({
       grant_type: 'client_credentials',
       client_id: 'xy',
-      client_secret: HR_SECRET,
+      client_secret: XY_SECRET,
       org: t.ids.org,
     });
 

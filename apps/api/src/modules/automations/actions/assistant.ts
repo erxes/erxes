@@ -26,7 +26,7 @@ export const ASSISTANT_ACTIONS: CoreAction[] = [
         label: 'Task',
         type: 'longtext',
         required: true,
-        placeholder: 'A report on Frontline conversations over the last 7 days',
+        placeholder: 'A report on the last 7 days of customer conversations',
       },
     ],
     outputs: [

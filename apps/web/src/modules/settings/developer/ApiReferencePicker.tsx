@@ -7,7 +7,7 @@ export interface ApiChoice {
   key: string;
   /** In the list, under its group's heading: "Customer API". */
   label: string;
-  /** On the closed picker, where the heading isn't shown: "Ecommerce · Customer API". */
+  /** On the closed picker, where the heading isn't shown: "Acme · Customer API". */
   title: string;
   to: string;
 }

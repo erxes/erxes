@@ -4,7 +4,7 @@ import { SignJWT } from 'jose';
 import { describe, expect, it } from 'vite-plus/test';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import {
   CUSTOMER,
   HANDOFF_SECRET,
@@ -198,7 +198,7 @@ describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, ()
       const token = await server.client().plugins.token({
         grant_type: 'client_credentials',
         client_id: 'xy',
-        client_secret: HR_SECRET,
+        client_secret: XY_SECRET,
         org,
       });
 

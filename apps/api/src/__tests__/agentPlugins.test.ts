@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
 import { inSteps, lastToolResult, systemOf } from './fakeModel';
-import { type HrAssistant, xyAssistant } from './pluginRest';
+import { type XyAssistant, xyAssistant } from './pluginRest';
 import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
@@ -30,8 +30,8 @@ describe('agents that plugins send their conversations to', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  let model: HrAssistant['model'];
-  let xy: HrAssistant['xy'];
+  let model: XyAssistant['model'];
+  let xy: XyAssistant['xy'];
 
   beforeAll(async () => {
     ({ model, xy } = await xyAssistant(t, KEY));

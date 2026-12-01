@@ -10,7 +10,7 @@ import { newId, users } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, currentToken } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 
 export type CoreClient = ContractRouterClient<typeof coreContract>;
 
@@ -94,7 +94,7 @@ export const useTestServer = (log?: Logger) => {
     );
 
   /** A plugin token for `org` (or the manifest-only one); throws the token endpoint's error. */
-  const pluginToken = async (secret = HR_SECRET, org?: string) => {
+  const pluginToken = async (secret = XY_SECRET, org?: string) => {
     const token = await client().plugins.token({
       grant_type: 'client_credentials',
       client_id: 'xy',
@@ -198,7 +198,7 @@ export const useTwoOrgs = () => {
     owner: () => server.client({ user: ids.owner, org: ids.org }),
     member: () => server.client({ user: ids.member, org: ids.org }),
     other: () => server.client({ user: ids.otherOwner, org: ids.otherOrg }),
-    xy: (org = ids.org) => server.client({ plugin: HR_SECRET, org }),
+    xy: (org = ids.org) => server.client({ plugin: XY_SECRET, org }),
     /** A member's bearer token at their current session version, for raw requests. */
     token: (user = ids.owner, org = ids.org) => currentToken(user, org),
   };

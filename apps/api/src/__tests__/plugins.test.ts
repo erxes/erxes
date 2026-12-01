@@ -8,7 +8,7 @@ import type { z } from 'zod';
 import { signJwt } from '~/lib/signing';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
 import { adminDb, useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import { useTwoOrgs } from './support';
 
 describe('plugin connection (registry, installations, tokens)', () => {
@@ -21,7 +21,7 @@ describe('plugin connection (registry, installations, tokens)', () => {
     t.client().plugins.token({
       grant_type: 'client_credentials',
       client_id: options.clientId ?? 'xy',
-      client_secret: options.secret ?? HR_SECRET,
+      client_secret: options.secret ?? XY_SECRET,
       org: options.org ?? t.ids.org,
     });
 
@@ -239,13 +239,13 @@ describe('plugin connection (registry, installations, tokens)', () => {
     expect(fresh).toMatch(/^erxp_/);
     expect((await tokenFor({ secret: fresh })).access_token).toEqual(expect.any(String));
     // The old one still works until the plugin is redeployed with the new one.
-    expect((await tokenFor({ secret: HR_SECRET })).access_token).toEqual(expect.any(String));
+    expect((await tokenFor({ secret: XY_SECRET })).access_token).toEqual(expect.any(String));
 
     await adminDb()
       .update(plugins)
       .set({ previousSecretExpiresAt: sql`now() - interval '1 second'` })
       .where(eq(plugins.name, 'xy'));
-    await expect(tokenFor({ secret: HR_SECRET })).rejects.toMatchObject({ code: 'INVALID_CLIENT' });
+    await expect(tokenFor({ secret: XY_SECRET })).rejects.toMatchObject({ code: 'INVALID_CLIENT' });
   });
 
   it('works end to end through @erxes/plugin-sdk', async () => {

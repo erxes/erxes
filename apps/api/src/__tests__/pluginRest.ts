@@ -301,4 +301,4 @@ export const xyAssistant = async (t: ReturnType<typeof useTwoOrgs>, key: string)
   return { model, xy };
 };
 
-export type HrAssistant = Awaited<ReturnType<typeof xyAssistant>>;
+export type XyAssistant = Awaited<ReturnType<typeof xyAssistant>>;

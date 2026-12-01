@@ -4,10 +4,10 @@ import { saveEbarimt, usePosApi } from './posApi';
 import { settle } from './settle';
 import { type CoreInputs, useTwoOrgs } from './support';
 
-/** A recorded return of the POS sale's receipt `previousId`. */
+/** A recorded return of the till sale's receipt `previousId`. */
 const returnOf = (previousId: string, dedupeKey: string) => ({
-  referenceType: 'pos:order',
-  referenceId: 'pos1',
+  referenceType: 'acme:order',
+  referenceId: 'order1',
   dedupeKey,
   kind: 'return' as const,
   status: 'success' as const,
@@ -23,11 +23,11 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
   const t = useTwoOrgs();
   const { fake, settings } = usePosApi();
 
-  /** A POS cash sale's receipt: no invoice in core. */
+  /** A cash sale's receipt from a till: no invoice in core. */
   const sale = {
-    referenceType: 'pos:order',
-    referenceId: 'pos1',
-    dedupeKey: 'pos1-put',
+    referenceType: 'acme:order',
+    referenceId: 'order1',
+    dedupeKey: 'order1-put',
     kind: 'put',
     status: 'success',
     buyerType: 'B2C_RECEIPT',
@@ -77,8 +77,8 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
         invoiceId: null,
         settingsId: null,
         source: 'xy',
-        referenceType: 'pos:order',
-        referenceId: 'pos1',
+        referenceType: 'acme:order',
+        referenceId: 'order1',
         currency: 'MNT',
         recorded: true,
         kind: 'put',
@@ -96,7 +96,7 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     const id = first.receipt.id;
 
     expect(
-      (await t.xy().ebarimt.receipts({ referenceId: 'pos1' })).data.map((row) => row.id),
+      (await t.xy().ebarimt.receipts({ referenceId: 'order1' })).data.map((row) => row.id),
     ).toEqual([id]);
     expect((await t.owner().ebarimt.receipts({ source: 'xy' })).data.map((row) => row.id)).toEqual([
       id,
@@ -118,8 +118,8 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
   it('returns a recorded receipt through previousId, once', async () => {
     const issued = await t.xy().ebarimt.recordReceipt({
       ...sale,
-      referenceId: 'pos2',
-      dedupeKey: 'pos2-put',
+      referenceId: 'order2',
+      dedupeKey: 'order2-put',
       billId: 'POSBILL2',
     });
 
@@ -127,12 +127,12 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
       t.xy().ebarimt.recordReceipt({ ...returnOf(issued.receipt.id, 'x'), previousId: undefined }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      t.xy().ebarimt.recordReceipt(returnOf('no-such-receipt00', 'pos2-unknown')),
+      t.xy().ebarimt.recordReceipt(returnOf('no-such-receipt00', 'order2-unknown')),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
     const returned = await t.xy().ebarimt.recordReceipt({
-      ...returnOf(issued.receipt.id, 'pos2-return'),
-      referenceId: 'pos2',
+      ...returnOf(issued.receipt.id, 'order2-return'),
+      referenceId: 'order2',
     });
 
     expect(returned).toMatchObject({
@@ -140,15 +140,15 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
       receipt: { kind: 'return', status: 'success', previousId: issued.receipt.id, recorded: true },
     });
 
-    const [last, first] = (await t.xy().ebarimt.receipts({ referenceId: 'pos2' })).data;
+    const [last, first] = (await t.xy().ebarimt.receipts({ referenceId: 'order2' })).data;
 
     expect(last?.id).toBe(returned.receipt.id);
     expect(first?.id).toBe(issued.receipt.id);
     expect(first?.inactiveAt).not.toBeNull();
     await expect(
       t.xy().ebarimt.recordReceipt({
-        ...returnOf(issued.receipt.id, 'pos2-again'),
-        referenceId: 'pos2',
+        ...returnOf(issued.receipt.id, 'order2-again'),
+        referenceId: 'order2',
       }),
     ).rejects.toMatchObject({ status: 409, code: 'RECEIPT_NOT_IN_FORCE' });
     await expect(t.xy().ebarimt.printReceipt({ id: issued.receipt.id })).rejects.toMatchObject({
@@ -205,7 +205,7 @@ describe('recorded ebarimt receipts', { timeout: 240_000 }, () => {
     await expect(
       t.xy().ebarimt.recordReceipt({
         ...sale,
-        dedupeKey: 'pos3-put',
+        dedupeKey: 'order3-put',
         settingsId: 'no-such-config000',
       }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });

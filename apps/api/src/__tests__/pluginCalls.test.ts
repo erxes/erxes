@@ -12,17 +12,17 @@ import type { z } from 'zod';
 import { config } from '~/config';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
 import { useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import { useTwoOrgs } from './support';
 
-const READS = ['stark.item.view', 'stark.pos_order.view'];
+const READS = ['stark.item.view', 'stark.order.view'];
 
-/** XY (the test plugin) reads items and POS orders from stark. */
+/** XY (the test plugin) reads items and orders from stark. */
 const xyManifest = (version: string): z.input<typeof PluginManifest> => ({
   title: 'XY',
   version,
   scopes: ['notifications:write'],
-  pluginReads: [{ plugin: 'stark', permissions: READS, reason: 'Post stark to the ledger' }],
+  pluginReads: [{ plugin: 'stark', permissions: READS, reason: 'Post orders to the ledger' }],
 });
 
 describe('one plugin reading another plugin API', { timeout: 60_000 }, () => {
@@ -100,7 +100,7 @@ describe('one plugin reading another plugin API', { timeout: 60_000 }, () => {
     t.client(await t.pluginToken()).plugins.registerManifest(manifest);
 
   const xyCore = () =>
-    createCoreClient({ coreUrl: t.url(''), plugin: 'xy', clientSecret: HR_SECRET });
+    createCoreClient({ coreUrl: t.url(''), plugin: 'xy', clientSecret: XY_SECRET });
 
   const xyListing = async (client = t.owner()) =>
     (await client.plugins.list({})).data.find((plugin) => plugin.name === 'xy');
@@ -134,7 +134,7 @@ describe('one plugin reading another plugin API', { timeout: 60_000 }, () => {
       manifest: { pluginReads: [{ plugin: 'stark', permissions: READS }] },
     });
     expect(listing?.requestedScopes).toEqual(
-      expect.arrayContaining(['reads:stark.item.view', 'reads:stark.pos_order.view']),
+      expect.arrayContaining(['reads:stark.item.view', 'reads:stark.order.view']),
     );
     await expect(t.xy().plugins.callToken({ name: 'stark' })).rejects.toMatchObject({
       status: 403,
@@ -146,7 +146,7 @@ describe('one plugin reading another plugin API', { timeout: 60_000 }, () => {
     expect((await xyListing())?.needsApproval).toBe(false);
     expect(await t.xy().plugins.callToken({ name: 'stark' })).toMatchObject({
       apiUrl: starkUrl,
-      // stark doesn't declare stark.pos_order.view, so the token leaves it out.
+      // stark doesn't declare stark.order.view, so the token leaves it out.
       permissions: ['stark.item.view'],
     });
     expect((await xyListing(t.other()))?.needsApproval).toBe(true);

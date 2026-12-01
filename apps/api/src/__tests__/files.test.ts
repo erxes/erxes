@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
-import { HR_SECRET } from './plugin';
+import { XY_SECRET } from './plugin';
 import { type CoreClient, useTwoOrgs } from './support';
 
 /** Two-step uploads, signed links, limits and who may see or delete a file. */
@@ -221,7 +221,7 @@ describe('files', () => {
     const file = { name: 'x.txt', contentType: 'text/plain', size: 1 };
 
     // The client secret itself is never accepted on API calls…
-    await expect(t.client(HR_SECRET).files.createUpload(file)).rejects.toMatchObject({
+    await expect(t.client(XY_SECRET).files.createUpload(file)).rejects.toMatchObject({
       status: 401,
     });
     // …and the deployment-wide token (no organisation) only updates the manifest.

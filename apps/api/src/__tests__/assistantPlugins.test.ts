@@ -3,7 +3,7 @@ import { callsTo, chat, resultsOf, userMessage } from './assistantChat';
 import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { inSteps, lastToolResult, systemOf } from './fakeModel';
-import { type HrAssistant, xyAssistant, SKILL_TEXT } from './pluginRest';
+import { type XyAssistant, xyAssistant, SKILL_TEXT } from './pluginRest';
 import { type CoreClient, useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
@@ -15,8 +15,8 @@ describe('assistant plugin contributions', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  let model: HrAssistant['model'];
-  let xy: HrAssistant['xy'];
+  let model: XyAssistant['model'];
+  let xy: XyAssistant['xy'];
 
   const ask = (text: string, api: CoreClient = t.owner()) =>
     chat(api, { model: 'kimi-k3', message: userMessage(text) });

@@ -6,7 +6,7 @@ import { READ_CONTACTS, tryCall } from './apiKeySupport';
 import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
-const ONLY_HR = { ...READ_CONTACTS, areas: {}, lifetimeDays: 30 } as const;
+const ONLY_XY = { ...READ_CONTACTS, areas: {}, lifetimeDays: 30 } as const;
 
 describe('API keys and plugins', () => {
   useTestDatabase();
@@ -39,7 +39,7 @@ describe('API keys and plugins', () => {
 
   it("gives a key a token for the plugins it opens: read only for a read key, the maker's actions", async () => {
     const reader = await t.owner().apiKeys.create({
-      ...ONLY_HR,
+      ...ONLY_XY,
       name: 'XY reader',
       pluginAccess: { xy: 'read' },
     });
@@ -52,7 +52,7 @@ describe('API keys and plugins', () => {
     });
 
     const writer = await t.owner().apiKeys.create({
-      ...ONLY_HR,
+      ...ONLY_XY,
       name: 'XY writer',
       pluginAccess: { xy: 'write' },
     });
@@ -62,7 +62,7 @@ describe('API keys and plugins', () => {
 
   it('gives a plugin token only the actions the key was given there', async () => {
     const { apiKey, key } = await t.owner().apiKeys.create({
-      ...ONLY_HR,
+      ...ONLY_XY,
       name: 'Leave reader',
       actions: { xy: ['xy.leave.view'] },
     });
@@ -74,7 +74,7 @@ describe('API keys and plugins', () => {
     expect(await session(key)).toMatchObject({ access: 'full', permissions: ['xy.leave.view'] });
 
     await expect(
-      t.owner().apiKeys.create({ ...ONLY_HR, name: 'Odd', actions: { xy: ['xy.payroll.run'] } }),
+      t.owner().apiKeys.create({ ...ONLY_XY, name: 'Odd', actions: { xy: ['xy.payroll.run'] } }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
   });
 
@@ -92,7 +92,7 @@ describe('API keys and plugins', () => {
     });
 
     const xy = await t.owner().apiKeys.create({
-      ...ONLY_HR,
+      ...ONLY_XY,
       name: 'XY only',
       pluginAccess: { xy: 'read' },
     });
@@ -120,7 +120,7 @@ describe('API keys and plugins', () => {
 
   it("carries only the maker's plugin actions, and loses those the maker's role loses", async () => {
     const { key } = await t.member().apiKeys.create({
-      ...ONLY_HR,
+      ...ONLY_XY,
       name: 'Leave sync',
       pluginAccess: { xy: 'write' },
     });
@@ -139,12 +139,12 @@ describe('API keys and plugins', () => {
     const owner = t.owner();
 
     await expect(
-      owner.apiKeys.create({ ...ONLY_HR, name: 'Missing', pluginAccess: { cyberdyne: 'read' } }),
+      owner.apiKeys.create({ ...ONLY_XY, name: 'Missing', pluginAccess: { cyberdyne: 'read' } }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
 
     await expect(
       owner.apiKeys.create({
-        ...ONLY_HR,
+        ...ONLY_XY,
         name: 'Limited',
         areas: { contacts: 'read' },
         ownRecords: true,
@@ -154,7 +154,7 @@ describe('API keys and plugins', () => {
 
     await expect(
       owner.apiKeys.create({
-        ...ONLY_HR,
+        ...ONLY_XY,
         kind: 'management',
         name: 'Setup',
         areas: { settings: 'read' },
@@ -168,7 +168,7 @@ describe('API keys and plugins', () => {
       .where(and(eq(roles.orgId, t.ids.org), eq(roles.key, leaveViewer)));
 
     await expect(
-      t.member().apiKeys.create({ ...ONLY_HR, name: 'No XY', pluginAccess: { xy: 'read' } }),
+      t.member().apiKeys.create({ ...ONLY_XY, name: 'No XY', pluginAccess: { xy: 'read' } }),
     ).rejects.toMatchObject({ code: 'BEYOND_OWN_PERMISSIONS' });
   });
 });

@@ -11,7 +11,7 @@ const Text = ({ children }: { children: React.ReactNode }) => (
 );
 
 /**
- * Where someone came from, in words: the app that added them by its title ("Ecommerce"), a
+ * Where someone came from, in words: the app that added them by its title ("Shop"), a
  * member or an import, or a source a caller named, with its details.
  */
 const useSourceText = (record: LeadRecord) => {

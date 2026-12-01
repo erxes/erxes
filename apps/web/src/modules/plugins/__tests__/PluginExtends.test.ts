@@ -90,10 +90,10 @@ describe('where a plugin that extends another sits', () => {
   });
 
   it('keeps an extension of a plugin that is not installed where it is, on its own', async () => {
-    registry = [installed('pos_ee', 'pos'), installed('xy')];
+    registry = [installed('oscorp_ee', 'oscorp'), installed('xy')];
 
     const container = await render();
 
-    await vi.waitFor(() => expect(container.textContent).toBe('pos_ee:-,xy:-'));
+    await vi.waitFor(() => expect(container.textContent).toBe('oscorp_ee:-,xy:-'));
   });
 });
