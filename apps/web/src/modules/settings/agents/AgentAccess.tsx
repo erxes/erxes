@@ -10,7 +10,7 @@ import { AccessSection } from '../developer/keys/KeyAccess';
 import { areasOf, draftOf, fitLimits, type KeyDraft, keyRules } from '../developer/keys/keyDraft';
 import { TryKey } from '../developer/keys/TryKey';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { TEMPLATES, templateAccess } from './agentTemplates';
+import { templateAccess, templateOf, useAgentTemplates } from './agentTemplates';
 
 /** What a draft lets anyone do who chats with the agent: core areas, and plugins' changes. */
 const exposure = (draft: KeyDraft, plugins: KeyPlugin[]) => [
@@ -101,7 +101,8 @@ export const AgentAccess = ({
   const { plugins } = useKeyPlugins();
   const [draft, setDraft] = useState(() => draftOf(apiKey, giver));
   const mine = apiKey.userId === user.id;
-  const template = TEMPLATES.find(({ id }) => id !== null && id === agent.template);
+  const { templates } = useAgentTemplates();
+  const template = templateOf(templates, agent.template);
   const servesCustomers = agent.portalId !== null || agent.plugins.length > 0;
   const before = new Set(exposure(draftOf(apiKey, giver), plugins));
 

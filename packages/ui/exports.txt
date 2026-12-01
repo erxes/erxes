@@ -53,6 +53,7 @@ type RecordPanelControls
 type RecordRef
 type RecordTableColumnDef
 type RecordTimelineProps
+type TAgentTemplate
 type TCheckedListType
 type TConditionField
 type TConditionGroup

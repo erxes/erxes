@@ -146,6 +146,14 @@ describe('agents that plugins send their conversations to', () => {
   const chatAt = (index: number) => model.chats().at(index) ?? { model: '', messages: [] };
   const resultAt = (index: number) => lastToolResult(chatAt(index));
 
+  const fromTemplate = (template: string) =>
+    t.owner().agents.create({ name: 'Desk', instructions: '.', template, access: leave });
+
+  it('keeps the plugin template an agent was made from, and refuses one that is not a name', async () => {
+    expect(await fromTemplate('xy:leave-desk')).toMatchObject({ template: 'xy:leave-desk' });
+    await expect(fromTemplate('XY desk')).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+
   it('hands a conversation to a person when a call is refused, and logs its calls for admins and the plugin', async () => {
     const { id } = await t
       .owner()

@@ -19,7 +19,7 @@ import { AccessSection } from '../developer/keys/KeyAccess';
 import { fitLimits, type KeyDraft, keyRules, newDraft } from '../developer/keys/keyDraft';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentFields } from './AgentFields';
-import { type Template, TEMPLATES, templateAccess } from './agentTemplates';
+import { type Template, templateAccess, useAgentTemplates } from './agentTemplates';
 
 const TemplateCard = ({
   template,
@@ -42,13 +42,13 @@ const TemplateCard = ({
       className="flex flex-col items-start gap-2 rounded-lg border bg-background p-4 text-left hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-background"
     >
       <Icon aria-hidden className="size-6" />
-      <span className="font-medium">{t(`template.${template.id ?? 'blank'}`, template.title)}</span>
-      <span className="text-sm text-muted-foreground">
-        {t(`template.${template.id ?? 'blank'}-description`, template.description)}
-      </span>
+      <span className="font-medium">{template.title}</span>
+      <span className="text-sm text-muted-foreground">{template.description}</span>
       {missing && (
         <span className="text-xs text-muted-foreground">
-          {t('needs-plugin', 'Needs the {{plugin}} plugin', { plugin: template.plugin })}
+          {t('needs-plugin', 'Needs the {{plugin}} plugin', {
+            plugin: plugin?.title ?? template.plugin,
+          })}
         </span>
       )}
     </button>
@@ -132,6 +132,7 @@ const AgentForm = ({
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { plugins, loading } = useKeyPlugins();
+  const { templates, loading: offering } = useAgentTemplates();
   const [picked, setPicked] = useState<Template | null>(null);
   const portals = useQuery(orpc.portals.list.queryOptions());
   const pluginOf = (template: Template) => plugins.find(({ name }) => name === template.plugin);
@@ -157,7 +158,7 @@ export const NewAgentPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-3xl space-y-4 p-6">
-          {loading || portals.isPending ? (
+          {loading || offering || portals.isPending ? (
             <Spinner className="mx-auto my-12" />
           ) : picked ? (
             <>
@@ -176,7 +177,7 @@ export const NewAgentPage = () => {
                 )}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {TEMPLATES.map((template) => (
+                {templates.map((template) => (
                   <TemplateCard
                     key={template.id ?? 'blank'}
                     template={template}

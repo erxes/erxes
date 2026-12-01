@@ -85,6 +85,11 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   `CONFIG.floatingWidget`: one component core mounts once on every page and keeps
   across navigation, in the bottom-right corner above the page. Load it lazily,
   like the slots.
+- AI agents an admin may start from in Settings › AI agents are `CONFIG.agentTemplates`:
+  `name`, `title`, `description`, `icon`, `actions` (the plugin's actions it may use, a
+  RegExp of their names), `customers` (it serves the customers of the plugin's portal),
+  `agentName` and `instructions`. An agent made from one keeps `__id__:<name>`, so renaming
+  its `name` loses them.
 - Text uses `t(key, 'English default')` from `react-i18next`. Core shows the config's words (the
   app's name, tab labels, section and widget titles) in the member's language by looking them up in the
   plugin's namespace, its `name`, with the English as the key. Add them from `src/config.tsx`

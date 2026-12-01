@@ -21,6 +21,26 @@ export const DASHBOARD_WIDGET_PREVIEWS = [
 export type TDashboardWidgetPreview = (typeof DASHBOARD_WIDGET_PREVIEWS)[number];
 
 /**
+ * An AI agent a plugin offers to start from in Settings › AI agents.
+ * Its words, the plugin's actions it may use, and whether it serves the customers of the
+ * plugin's portal. An agent made from it keeps `<plugin>:<name>`.
+ */
+export type TAgentTemplate = {
+  /** Unique within the plugin, lower case with dashes. */
+  name: string;
+  title: string;
+  description: string;
+  icon: React.ElementType;
+  /** The plugin's actions it may use, by name; it reads nothing else of the plugin's. */
+  actions: RegExp;
+  /** It serves the customers of the plugin's portal: a new agent starts on its first portal. */
+  customers?: boolean;
+  /** The new agent's name and instructions, which the admin may change. */
+  agentName: string;
+  instructions: string;
+};
+
+/**
  * A plugin's tile for core's home dashboard.
  * It shows in the widget catalog, under the plugin's name, to members who may use the plugin.
  * A member places it at most once.
@@ -352,9 +372,9 @@ export type TPluginIntegration = {
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
  * web reads `name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
- * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets` and
- * `floatingWidget`; its first module renders under `/<path>/*`. The other fields come from
- * erxes 3.x and web ignores them.
+ * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `reports`,
+ * `agentTemplates` and `floatingWidget`; its first module renders under `/<path>/*`. The other
+ * fields come from erxes 3.x and web ignores them.
  */
 export type IUIConfig = {
   name: string;
@@ -376,6 +396,8 @@ export type IUIConfig = {
   dashboardWidgets?: TDashboardWidget[];
   /** Pages in core's Reports app, for members who may use the plugin. */
   reports?: TPluginReport[];
+  /** AI agents to start from in Settings › AI agents, for members who may use the plugin. */
+  agentTemplates?: TAgentTemplate[];
   /**
    * One component web mounts once beside the app shell, on every page, for members who may use
    * the plugin, and keeps mounted across navigation (a softphone). It sits in the bottom-right

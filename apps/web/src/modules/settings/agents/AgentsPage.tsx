@@ -16,7 +16,7 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { TEMPLATES } from './agentTemplates';
+import { type Template, templateOf, useAgentTemplates } from './agentTemplates';
 
 const NoAgents = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -36,9 +36,9 @@ const NoAgents = () => {
   );
 };
 
-const AgentRow = ({ agent }: { agent: Agent }) => {
+const AgentRow = ({ agent, templates }: { agent: Agent; templates: Template[] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const template = TEMPLATES.find((candidate) => candidate.id === agent.template);
+  const template = templateOf(templates, agent.template);
   const Icon = template?.icon ?? IconRobot;
 
   return (
@@ -67,6 +67,7 @@ export const AgentsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const can = useCan();
   const agents = useQuery(orpc.agents.list.queryOptions());
+  const { templates } = useAgentTemplates();
 
   return (
     <PageContainer>
@@ -88,7 +89,9 @@ export const AgentsPage = () => {
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-3xl flex-col gap-3 p-6">
           <QueryState query={agents} isEmpty={({ data }) => !data.length} empty={<NoAgents />}>
-            {({ data }) => data.map((agent) => <AgentRow key={agent.id} agent={agent} />)}
+            {({ data }) =>
+              data.map((agent) => <AgentRow key={agent.id} agent={agent} templates={templates} />)
+            }
           </QueryState>
         </div>
       </ScrollArea>

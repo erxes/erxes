@@ -24,7 +24,7 @@ import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
 import { AgentFields } from './AgentFields';
 import { AgentRuns } from './AgentRuns';
-import { TEMPLATES } from './agentTemplates';
+import { templateOf, useAgentTemplates } from './agentTemplates';
 import { TryAgent } from './TryAgent';
 
 type SavedAgent = InferContractRouterOutputs<typeof coreContract>['agents']['get'];
@@ -67,7 +67,8 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
 /** An agent for a portal's customers without a portal can only talk: it can't act for them. */
 const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const sells = TEMPLATES.some(({ id, customers }) => customers && id === agent.template);
+  const { templates } = useAgentTemplates();
+  const sells = templateOf(templates, agent.template)?.customers ?? false;
 
   if (!sells || agent.portalId) return null;
 

@@ -1,4 +1,4 @@
-import { AGENT_API_TOOLS, AGENT_RUN_STATUSES, AGENT_TEMPLATES } from '@erxes/core-db/enums';
+import { AGENT_API_TOOLS, AGENT_RUN_STATUSES } from '@erxes/core-db/enums';
 import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
@@ -16,8 +16,15 @@ import {
   PluginName,
 } from './values';
 
-/** The template an agent started from; each fills in instructions and access. */
-export const AgentTemplate = z.enum(AGENT_TEMPLATES);
+/**
+ * The template an agent started from, which filled in its instructions and access: a plugin's
+ * `agentTemplates` entry as `<plugin>:<name>`. Agents made before plugins offered them keep the
+ * bare name.
+ */
+export const AgentTemplate = z
+  .string()
+  .max(100)
+  .regex(/^([a-z][a-z0-9_]*:)?[a-z0-9]+(-[a-z0-9]+)*$/, '<plugin>:<name>, lower case');
 
 export type AgentTemplate = z.infer<typeof AgentTemplate>;
 

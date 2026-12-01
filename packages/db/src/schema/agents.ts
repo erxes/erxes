@@ -9,7 +9,6 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { ASSISTANT_PROVIDERS } from '../assistantEnums';
-import { AGENT_TEMPLATES } from '../enums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
@@ -29,8 +28,8 @@ export const agents = pgTable(
     id: text().primaryKey(),
     orgId: orgIdColumn(),
     name: text().notNull(),
-    /** The template it started from (`shop`, `hotel`, `tours`, `support`), or null. */
-    template: text({ enum: AGENT_TEMPLATES }),
+    /** The template it started from: `<plugin>:<name>`, a bare name from before, or null. */
+    template: text(),
     instructions: text().notNull(),
     provider: text({ enum: ASSISTANT_PROVIDERS }),
     model: text(),
@@ -47,7 +46,7 @@ export const agents = pgTable(
     uniqueIndex('core_agents_user_id_key').on(table.userId),
     check(
       'core_agents_template_check',
-      sql`${table.template} IS NULL OR ${inList(table.template, AGENT_TEMPLATES)}`,
+      sql`${table.template} IS NULL OR ${table.template} ~ '^([a-z][a-z0-9_]*:)?[a-z0-9]+(-[a-z0-9]+)*$'`,
     ),
     check(
       'core_agents_provider_check',

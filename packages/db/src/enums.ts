@@ -247,9 +247,6 @@ export const AUTH_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
  */
 export const API_KEY_KINDS = ['member', 'regular', 'management'] as const;
 
-/** The templates an agent can start from (Settings › AI agents). */
-export const AGENT_TEMPLATES = ['shop', 'hotel', 'tours', 'support'] as const;
-
 /** The tools of an agent's calls its run log lists. */
 export const AGENT_API_TOOLS = ['searchApi', 'callApi'] as const;
 
