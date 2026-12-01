@@ -22,7 +22,7 @@ import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { accessOf, type EntitlementRow, NOT_IN_PLAN } from './access';
-import { readStripe, type StripeEntitlements } from './stripe';
+import { type CatalogCodes, readStripe, type StripeEntitlements } from './stripe';
 
 const log = logger.child({ component: 'saas' });
 
@@ -230,6 +230,25 @@ const keepWithError = (orgId: string, error: unknown) => {
 const storedEntitlements = (orgId: string) =>
   withOrg(orgId, async (tx) => (await tx.select().from(entitlements).limit(1))[0] ?? null);
 
+/** The registered plugins each catalog code grants, from their manifests' `catalogCodes`. */
+const catalogCodes = async (): Promise<CatalogCodes> => {
+  const registered = await withSystem('saas: catalog codes', (tx) =>
+    tx
+      .select({ name: plugins.name, manifest: plugins.manifest })
+      .from(plugins)
+      .where(eq(plugins.status, 'active')),
+  );
+
+  const sold = new Map<string, string[]>();
+
+  for (const { name, manifest } of registered) {
+    for (const code of manifest?.catalogCodes ?? [])
+      sold.set(code, [...(sold.get(code) ?? []), name]);
+  }
+
+  return sold;
+};
+
 const fetchEntitlements = async (orgId: string) => {
   const [org] = await withSystem('saas: organisation', (tx) =>
     tx
@@ -247,7 +266,7 @@ const fetchEntitlements = async (orgId: string) => {
   const customerId = (await storedEntitlements(orgId))?.stripeCustomerId;
 
   const answer = customerId
-    ? await readStripe(customerId).then(
+    ? await readStripe(customerId, await catalogCodes()).then(
         (value) => ({ value }),
         (error: unknown) => ({ error }),
       )

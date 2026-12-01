@@ -1,4 +1,5 @@
-import { users } from '@erxes/core-db';
+import { plugins, users } from '@erxes/core-db';
+import { PluginManifest } from '@erxes/core-contract';
 import { verifyPluginSession } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
@@ -18,6 +19,10 @@ import { useTestServer } from './support';
 
 const ORG_ID = 'saasStripe0000001';
 const TEN = 'business-school-10-people';
+
+/** A manifest that declares these catalog codes. */
+const withCodes = (catalogCodes: string[]) =>
+  PluginManifest.safeParse({ title: 'Wayne', version: '1', catalogCodes });
 
 /** A session token for XY as core signs one, with these claims. */
 const sign = (claims: Record<string, unknown>) =>
@@ -134,14 +139,24 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
     }
   });
 
-  it('counts a bundle bought twice twice; a removed item counts until its period ends; Tourism is TMS and PMS', async () => {
+  it('counts a bundle bought twice twice; a removed item counts until its period ends; a code plugins declare grants each', async () => {
     const endsAt = nowSeconds() + 3600;
+
+    await adminDb()
+      .insert(plugins)
+      .values(
+        ['tyrell', 'wayne'].map((name) => ({
+          name,
+          manifest: { title: name, version: '1.0.0', scopes: [], catalogCodes: ['travel'] },
+        })),
+      )
+      .onConflictDoNothing();
 
     saas.setStripe(
       subscribed(
         'active',
         pluginItem('xy', 'plus', 0, endsAt),
-        pluginItem('tourism', 'plus'),
+        pluginItem('travel', 'plus'),
         bundleItem(TEN, 'agent', ''),
         bundleItem(TEN, 'agent', ''),
         {
@@ -155,8 +170,8 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
     expect((await refresh()).body).toMatchObject({
       plugins: [
         { code: 'agent', tier: 'pro', status: 'active' },
-        { code: 'pms', tier: 'plus', status: 'active' },
-        { code: 'tms', tier: 'plus', status: 'active' },
+        { code: 'tyrell', tier: 'plus', status: 'active' },
+        { code: 'wayne', tier: 'plus', status: 'active' },
         {
           code: 'xy',
           tier: 'plus',
@@ -206,5 +221,10 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
 
     expect(other.body).toMatchObject({ created: true, plugins: [], bundles: [] });
     expect(saas.calls).toHaveLength(calls);
+  });
+
+  it('takes the catalog codes a manifest declares, and refuses one that is no code', () => {
+    expect(withCodes(['travel']).data?.catalogCodes).toEqual(['travel']);
+    expect(withCodes(['Travel plus']).success).toBe(false);
   });
 });
