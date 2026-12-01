@@ -12,10 +12,11 @@ import {
   createRegistry,
   defineExtension,
   Harness,
+  ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
 import { newId, schema, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
@@ -213,5 +214,57 @@ describe('agent host', () => {
 
     expect(events).toHaveLength(1);
     expect(answered(events[0] && 'value' in events[0] ? events[0].value : undefined)).toBe(true);
+  });
+
+  it('keeps the lease of a watched conversation that sits idle, so the next message runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+
+    const scope = { orgId: t.ids.org, key: newId() };
+    const leaseOf = eq(schema.agentDurableMetadata.storageKey, `probe:${scope.key}`);
+
+    const leaseUntil = async () => {
+      const [row] = await withSystem('test: read the lease', (tx) =>
+        tx
+          .select({ until: schema.agentDurableMetadata.leaseUntil })
+          .from(schema.agentDurableMetadata)
+          .where(leaseOf),
+      );
+
+      return row?.until?.getTime() ?? 0;
+    };
+
+    const ask = async (content: string, answer: string) => {
+      faux.setResponses([fauxAssistantMessage(answer)]);
+
+      const submission = await startRun(agent, scope, { type: 'input', content });
+
+      return (await submission.wait(BACKGROUND_CONTEXT)).status;
+    };
+
+    try {
+      expect(await ask('Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
+
+      const watched = watchUntil(scope, ROOT_CONVERSATION_ID, (view) =>
+        JSON.stringify(view?.entries ?? []).includes('Paris'),
+      );
+
+      const nearlyIdle = Date.now() + 2000;
+
+      await withSystem('test: the thread sat idle', (tx) =>
+        tx
+          .update(schema.agentDurableMetadata)
+          .set({ leaseUntil: new Date(nearlyIdle) })
+          .where(leaseOf),
+      );
+
+      await vi.advanceTimersByTimeAsync(100_000);
+      await expect.poll(leaseUntil).toBeGreaterThan(nearlyIdle + 60_000);
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+
+      expect(await ask('Capital of France?', 'Paris.')).toBe('done');
+      expect(JSON.stringify((await watched)?.entries)).toContain('Paris');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
