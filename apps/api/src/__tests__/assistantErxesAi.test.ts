@@ -197,6 +197,70 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
     }
   });
 
+  it('saves an agent kept on an own-key provider on SaaS, and lets no agent pick one', async () => {
+    const own = await fakeModel(OWN_KEY);
+
+    Object.assign(config.assistant.endpoints, { openai: own.url });
+
+    const owner = t.owner();
+
+    try {
+      config.saas.enabled = false;
+
+      await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI for agents');
+
+      const kept = await owner.agents.create({
+        name: 'Kept on OpenAI',
+        instructions: 'Answer.',
+        provider: 'openai',
+        model: 'gpt-5.6',
+        access: { areas: { products: 'read' } },
+      });
+
+      const plain = await owner.agents.create({
+        name: 'On the default',
+        instructions: 'Answer.',
+        access: { areas: { products: 'read' } },
+      });
+
+      config.saas.enabled = true;
+
+      const { provider, model, portalId, web, inTeam } = kept;
+
+      await expect(
+        owner.agents.update({
+          id: kept.id,
+          name: 'Renamed on SaaS',
+          instructions: 'Answer briefly.',
+          provider,
+          model,
+          portalId,
+          web,
+          inTeam,
+        }),
+      ).resolves.toMatchObject({ name: 'Renamed on SaaS', provider: 'openai', model: 'gpt-5.6' });
+      expect((await owner.agents.get({ id: kept.id })).runsOn).toEqual({
+        provider: 'erxes',
+        model: 'anthropic/claude-sonnet-5.5',
+      });
+
+      await expect(
+        owner.agents.update({ id: plain.id, provider: 'openai', model: 'gpt-5.6' }),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+
+      config.saas.enabled = false;
+
+      expect(await owner.agents.get({ id: kept.id })).toMatchObject({
+        provider: 'openai',
+        model: 'gpt-5.6',
+        runsOn: { provider: 'openai', model: 'gpt-5.6' },
+      });
+    } finally {
+      config.saas.enabled = true;
+      await own.close();
+    }
+  });
+
   it('keeps own-key AI connections out of every integration read on SaaS, and lists them self-hosted', async () => {
     const own = await fakeModel(OWN_KEY);
 
