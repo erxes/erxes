@@ -1,4 +1,14 @@
-import { Input, jsonOf, Select, Switch, Textarea, useFormat } from 'erxes-ui';
+import {
+  DatePicker,
+  Input,
+  jsonOf,
+  Select,
+  Switch,
+  Textarea,
+  TimeField,
+  toIsoDay,
+  useFormat,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -67,26 +77,47 @@ export const BooleanValueInput = ({ value, onChange, id, disabled }: ValueInputP
   />
 );
 
-/** A day (`yyyy-MM-dd`), or a moment: typed in local time, kept as an ISO time with its offset. */
+/**
+ * A day (`yyyy-MM-dd`) picked from the calendar, or a moment: a day and a time in local time,
+ * kept as an ISO time with its offset.
+ */
 export const DateValueInput = ({ field, value, onChange, id, disabled }: ValueInputProps) => {
+  const { t } = useTranslation('data', { keyPrefix: 'form' });
   const format = useFormat();
   const withTime = field.type === 'dateTime';
   const text = textOfValue(value);
-  const shown = withTime && text ? format.date(text, "yyyy-MM-dd'T'HH:mm") : text;
+  const day = withTime && text ? format.date(text, 'yyyy-MM-dd') : text;
+  const time = withTime && text ? format.date(text, 'HH:mm') : '';
+
+  const change = (nextDay: string, nextTime: string) => {
+    if (!nextDay) onChange(null);
+    else onChange(withTime ? new Date(`${nextDay}T${nextTime || '00:00'}`).toISOString() : nextDay);
+  };
+
+  const picker = (
+    <DatePicker
+      id={id}
+      value={day || undefined}
+      defaultMonth={day ? new Date(`${day}T00:00`) : undefined}
+      disabled={disabled}
+      onChange={(date) => change(date instanceof Date ? toIsoDay(date) : '', time)}
+    />
+  );
+
+  if (!withTime) return picker;
 
   return (
-    <Input
-      id={id}
-      type={withTime ? 'datetime-local' : 'date'}
-      value={shown}
-      disabled={disabled}
-      onChange={(event) => {
-        const next = event.target.value;
-
-        if (!next) onChange(null);
-        else onChange(withTime ? new Date(next).toISOString() : next);
-      }}
-    />
+    <div className="flex gap-2">
+      <div className="min-w-0 flex-1">{picker}</div>
+      <TimeField
+        id={`${id}-time`}
+        aria-label={t('time', 'Time')}
+        className="w-28 shrink-0"
+        value={time}
+        disabled={disabled === true || !day}
+        onChange={(event) => change(day, event.target.value)}
+      />
+    </div>
   );
 };
 

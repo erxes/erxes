@@ -152,6 +152,7 @@
     "state": "State or province",
     "street": "Street",
     "street2": "Apartment, suite",
+    "time": "Time",
     "upload-failed": "Could not upload the file",
     "yes": "Yes"
   },
