@@ -937,13 +937,6 @@ function publishTaskChange(type: TTaskSaveType, task: ITaskDocument): void {
       task,
     },
   });
-
-  graphqlPubsub.publish('operationTaskListChanged', {
-    operationTaskListChanged: {
-      type,
-      task,
-    },
-  });
 }
 
 /**
