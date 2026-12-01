@@ -28,10 +28,10 @@ env:
 # module tests across both, which no image build does.
 jobs:
   data-extensions-tests:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: useblacksmith/checkout@v1
 
       - name: Install pnpm
         uses: pnpm/action-setup@v2
