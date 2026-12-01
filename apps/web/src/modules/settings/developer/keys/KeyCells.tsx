@@ -16,6 +16,17 @@ export const KeyNameCell = ({ apiKey }: { apiKey: ApiKey }) => (
   </RecordTableInlineCell>
 );
 
+/** The plugin whose agents act by the key, under its title. */
+export const KeyPluginCell = ({ apiKey }: { apiKey: ApiKey }) => {
+  const { titleOf } = useKeyPlugins();
+
+  return (
+    <RecordTableInlineCell>
+      <span className="truncate">{apiKey.plugin && titleOf(apiKey.plugin)}</span>
+    </RecordTableInlineCell>
+  );
+};
+
 export const KeyKindCell = ({ kind }: { kind: ApiKey['kind'] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
 
