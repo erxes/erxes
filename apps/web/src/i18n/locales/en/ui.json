@@ -152,7 +152,9 @@
       "wide": "Wide"
     },
     "loading-commands": "Loading commands…",
+    "loading-people": "Loading people…",
     "no-commands": "No commands found.",
+    "no-people": "No one found.",
     "no-upload": "Uploading images is not available here",
     "placeholder": "Type “/” for commands…",
     "preview-image": "Preview image",

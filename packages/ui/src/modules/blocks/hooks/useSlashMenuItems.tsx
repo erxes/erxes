@@ -43,3 +43,15 @@ export const useSlashMenuItems = (
     return Promise.resolve(filterSuggestionItems(items, query));
   };
 };
+
+/** The `@` menu's items for a query: the caller's people, narrowed by what follows `@`. */
+export const useMentionMenuItems = (
+  editor: BlockEditorProps['editor'],
+  mentionItems: BlockEditorProps['mentionItems'],
+) => {
+  return (query: string): Promise<DefaultReactSuggestionItem[]> => {
+    const items = typeof mentionItems === 'function' ? mentionItems(editor) : (mentionItems ?? []);
+
+    return Promise.resolve(filterSuggestionItems(items, query));
+  };
+};
