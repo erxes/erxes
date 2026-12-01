@@ -87,13 +87,11 @@ export const visibleKey = async (client: Db, id: string, userId: string) => {
   return row;
 };
 
-/**
- * An agent's key: a made agent's, or one made for a plugin's agents. It is the agent's, shown
- * where the agent is, not on the key list, and may open nothing (the agent then calls no API).
- */
-const agentsKey = sql`(${isNotNull(apiKeys.plugin)} or ${exists(sql`(select 1 from ${agents} where ${agents.keyId} = ${apiKeys.id})`)})`;
+/** A made agent's key: the agent's own, shown on the agent's page, not on the key list. */
+const madeAgentsKey = exists(sql`(select 1 from ${agents} where ${agents.keyId} = ${apiKeys.id})`);
 
-const notAnAgents = not(agentsKey);
+/** An agent's key, a made agent's or one made for a plugin's agents, may open nothing. */
+const agentsKey = sql`(${isNotNull(apiKeys.plugin)} or ${madeAgentsKey})`;
 
 export const listApiKeys = async (client: Db) => {
   const { userId } = keyManager();
@@ -101,7 +99,10 @@ export const listApiKeys = async (client: Db) => {
 
   return {
     data: await wholeList((limit) =>
-      withMember(client).where(and(own, notAnAgents)).orderBy(desc(apiKeys.createdAt)).limit(limit),
+      withMember(client)
+        .where(and(own, not(madeAgentsKey)))
+        .orderBy(desc(apiKeys.createdAt))
+        .limit(limit),
     ),
   };
 };

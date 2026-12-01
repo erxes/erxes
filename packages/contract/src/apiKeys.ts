@@ -96,10 +96,7 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
 
 export type ApiKeyRules = z.infer<typeof ApiKeyRules>;
 
-/**
- * A new key. `plugin`: an installed plugin that declares agents, whose agents act by it; such a
- * key stays off the key list, as made agents' keys do.
- */
+/** A new key. `plugin`: an installed plugin that declares agents, whose agents act by it. */
 export const NewApiKey = ApiKeyRules.extend({ plugin: PluginName.optional() });
 
 export type NewApiKey = z.infer<typeof NewApiKey>;
@@ -150,7 +147,8 @@ export const apiKeysContract = {
       method: 'GET',
       path: '/api-keys',
       summary: 'List API keys',
-      description: "Your API keys; everyone's with api_keys.manage",
+      description:
+        "Your API keys; everyone's with api_keys.manage. A key made for a plugin's agents names the plugin; a made agent's key is on its agent",
     })
     .output(listOf(ApiKey)),
   create: base

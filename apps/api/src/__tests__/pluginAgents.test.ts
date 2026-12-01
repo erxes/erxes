@@ -38,6 +38,10 @@ const conversation = (name: string, instance = 'bot-1') => ({
   conversation: name,
 });
 
+/** The model looks for the customer calls, then answers. */
+const searchCustomers = () =>
+  inSteps({ tool: 'searchApi', input: { query: 'customers' } }, { text: 'Done.' });
+
 /** What a refused call threw: its status, code and message. */
 const refusal = async (call: Promise<unknown>) => {
   const error = await call.then(
@@ -129,7 +133,6 @@ describe("plugins' own agents", () => {
       ),
     ).toEqual(['chat-1']);
     expect(sales.received).toEqual([]);
-    expect((await t.owner().apiKeys.list()).data.map((key) => key.id)).not.toContain(keyId);
 
     model.script(() => ({ text: 'Bat has 11 days now.' }));
     expect(
@@ -191,6 +194,37 @@ describe("plugins' own agents", () => {
         .owner()
         .apiKeys.create({ ...READ_CONTACTS, name: 'X', lifetimeDays: null, plugin: 'payroll' }),
     ).rejects.toMatchObject({ status: 404, code: 'PLUGIN_NOT_FOUND' });
+  });
+
+  it("lists a plugin's agents' keys under their plugin, and a revoked one stops its agent at once", async () => {
+    const keyId = await keyFor('hr');
+
+    const ids = async (client: ReturnType<typeof t.owner>) =>
+      (await client.apiKeys.list()).data.map((key) => key.id);
+
+    expect((await t.owner().apiKeys.list()).data.find((key) => key.id === keyId)).toMatchObject({
+      name: 'Helper',
+      plugin: 'hr',
+      areas: { contacts: 'read' },
+      expiresAt: null,
+    });
+    expect(await ids(t.member())).not.toContain(keyId);
+
+    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, keyId });
+    model.script(searchCustomers());
+    await t.hr().agents.pluginAsk({ ...conversation('revoked'), text: 'Customers?' });
+    expect(model.lastToolResult()).toContain('customers.list');
+
+    await t.owner().apiKeys.remove({ id: keyId });
+    expect(await ids(t.owner())).not.toContain(keyId);
+
+    model.script(searchCustomers());
+    await t.hr().agents.pluginAsk({ ...conversation('revoked'), text: 'And now?' });
+    expect(model.lastToolResult()).not.toContain('customers.list');
+
+    await expect(
+      t.hr().agents.pluginAsk({ ...conversation('after-revoke'), text: 'Hello' }),
+    ).rejects.toMatchObject({ status: 403, code: 'KEY_NOT_ALLOWED' });
   });
 
   it("keeps an organisation's conversations and keys from another's", async () => {

@@ -11,6 +11,8 @@ export interface KeyPlugin {
   title: string;
   description: string | null;
   usable: boolean;
+  /** It declares AI agents, which act by keys made for it. */
+  runsAgents: boolean;
   /** Its actions, as the roles page names them. */
   actions: { action: string; label: string }[];
 }
@@ -42,6 +44,7 @@ export const useKeyPlugins = () => {
             title: manifest?.title ?? name,
             description: manifest?.description ?? null,
             usable: !actions.length || actions.some(({ action }) => can(action)),
+            runsAgents: Boolean(manifest?.agents?.length),
             actions,
           },
         ];
@@ -53,6 +56,9 @@ export const useKeyPlugins = () => {
     return {
       plugins,
       usable: plugins.filter((plugin) => plugin.usable).map((plugin) => plugin.name),
+      /** The installed plugins whose agents may hold keys. */
+      withAgents: plugins.filter((plugin) => plugin.runsAgents),
+      titleOf: (name: string) => titles.get(name) ?? name,
       /** A key's plugins under their titles, for its sentence. */
       titled: (access: ApiKeyPlugins) =>
         Object.entries(access).map(([name, level]) => ({
