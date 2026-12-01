@@ -59,6 +59,7 @@ class AgentDatabase implements PostgresDatabase {
   private closing: Promise<void> | undefined;
   private failure: Error | undefined;
   private renewal: NodeJS.Timeout | undefined;
+  private renewing = false;
   private readonly owner = `${SERVER}:${newId()}`;
 
   constructor(
@@ -196,11 +197,17 @@ class AgentDatabase implements PostgresDatabase {
   }
 
   private async renew() {
+    if (this.renewing) return;
+
+    this.renewing = true;
+
     try {
       await this.enqueue(() => this.inTransaction('read committed', true, async () => undefined));
     } catch (error) {
-      clearInterval(this.renewal);
+      if (this.failure) clearInterval(this.renewal);
       log.warn({ err: error, storageKey: this.storageKey }, 'agents: could not renew a lease');
+    } finally {
+      this.renewing = false;
     }
   }
 
