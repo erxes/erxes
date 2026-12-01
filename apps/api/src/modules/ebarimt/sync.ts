@@ -224,7 +224,7 @@ const send = async (posApiUrl: string, plan: Plan) => {
 /** Records PosAPI's answer; a success makes the receipt it replaced or returned inactive. */
 const record = async (
   tx: Db,
-  invoice: { id: string; referenceType: string; referenceId: string },
+  invoice: { id: string; source: string; referenceType: string; referenceId: string },
   receipt: ReceiptRow,
   answer: NonNullable<Awaited<ReturnType<typeof send>>>,
 ) => {
@@ -269,6 +269,7 @@ const record = async (
       payload: {
         receiptId: row.id,
         invoiceId: invoice.id,
+        source: invoice.source,
         billId: row.billId,
         billDate: row.billDate,
         lottery: row.lottery,

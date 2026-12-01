@@ -71,6 +71,7 @@ export const RECEIPT_DATA = {
     totalVat: number('VAT'),
     totalCityTax: number('City tax'),
     previousId: maybeText('Replaces receipt'),
+    source: text('Invoice created by'),
     referenceType: text('For (record type)'),
     referenceId: text('For (record id)'),
   }),

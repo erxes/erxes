@@ -27,8 +27,8 @@ const paymentConcerns = (plugin: string, payload: unknown) => {
 };
 
 /**
- * May this plugin see this event? Payment events: its own invoices and those
- * with a line for it (`payments:read`); customers and companies:
+ * May this plugin see this event? Payment events: its own invoices and those with a line for
+ * it; eBarimt receipts: those of its own invoices (both `payments:read`); customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
  * `units:read`; an agent's (`core.agent.*`): the plugin it belongs to; anything else from core or
  * other plugins: `events:read`.
@@ -45,7 +45,7 @@ const pluginMaySee = (
     return z.object({ plugin: z.literal(plugin) }).safeParse(event.payload).success;
   }
 
-  if (event.type.startsWith('core.payment.')) {
+  if (event.type.startsWith('core.payment.') || event.type.startsWith('core.ebarimt.')) {
     return scopes.includes('payments:read') && paymentConcerns(plugin, event.payload);
   }
 
