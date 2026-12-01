@@ -276,6 +276,7 @@ export const Plugin = createSelectSchema(plugins, {
       search: true,
       pluginReads: true,
       connections: true,
+      agents: true,
     }),
 })
   .pick({ name: true, manifest: true })
