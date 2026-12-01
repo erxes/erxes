@@ -14,6 +14,7 @@ import { useCan } from '~/modules/auth/session';
 import { pluginApps } from '~/modules/plugins/pluginConfig';
 import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
+import { pluginReportsOf } from '~/modules/reports/pluginReports';
 
 /** Something the top bar can open: a core app or a plugin. */
 export interface NavApp {
@@ -71,7 +72,9 @@ export const useNavApps = (): NavApp[] => {
 
       if (app.id === 'objects') return can('objects.view');
 
-      return app.id === 'reports' ? can('contacts.view') : true;
+      return app.id === 'reports'
+        ? can('contacts.view') || pluginReportsOf(plugins, can).length > 0
+        : true;
     }).map((app) => ({ ...app, label: coreLabel(app) })),
     ...plugins.flatMap(({ remote, config, extends: extended }) =>
       pluginApps(config).map((app): NavApp => ({

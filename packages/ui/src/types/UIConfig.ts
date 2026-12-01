@@ -2,6 +2,7 @@ import type { Icon } from '@tabler/icons-react';
 import type { TContactContentType } from '../modules/records/contacts';
 import type { RecordRef } from '../modules/records/openRecord';
 import type { UseQueryOptions } from '@tanstack/react-query';
+import type { Crumb } from '../modules/layout/components/AppBreadcrumb';
 
 /** Every schematic the widget catalog can draw for a dashboard widget. */
 export const DASHBOARD_WIDGET_PREVIEWS = [
@@ -39,6 +40,28 @@ export type TDashboardWidget = {
    * A `lazy` one loads when the tile first shows.
    */
   component: React.ComponentType;
+};
+
+/** What a plugin report is given: the trail to it, for its breadcrumb. */
+export type TPluginReportProps = {
+  /** Reports, then the plugin's name; the report adds its own title last. */
+  crumbs: Crumb[];
+};
+
+/**
+ * A plugin's report in core's Reports app, at `/reports/<plugin>/<name>`. The app's sidebar lists
+ * it under the plugin's name, for members who may use the plugin and hold `permission`.
+ * The component draws the whole page: its header (the crumbs, its title, its filters) and body.
+ */
+export type TPluginReport = {
+  /** Unique within the plugin, e.g. `daily-sales`: the last part of its address. */
+  name: string;
+  title: string;
+  icon: React.ElementType;
+  /** The permission its data needs, e.g. `ecommerce.overview.view`; any member's when left out. */
+  permission?: string;
+  /** A `lazy` one loads when the report first opens. */
+  component: React.ComponentType<TPluginReportProps>;
 };
 
 /** What a record section is given: the customer or company it shows on. */
@@ -351,6 +374,8 @@ export type IUIConfig = {
   recordExtensions?: TRecordExtension[];
   /** Tiles in core's home dashboard catalog, for members who may use the plugin. */
   dashboardWidgets?: TDashboardWidget[];
+  /** Pages in core's Reports app, for members who may use the plugin. */
+  reports?: TPluginReport[];
   /**
    * One component web mounts once beside the app shell, on every page, for members who may use
    * the plugin, and keeps mounted across navigation (a softphone). It sits in the bottom-right

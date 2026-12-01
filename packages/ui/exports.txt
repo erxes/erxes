@@ -77,6 +77,8 @@ type TListViews
 type TPanelRecordType
 type TPluginIntegration
 type TPluginListType
+type TPluginReport
+type TPluginReportProps
 type TPluginSettingsPage
 type TRecordContacts
 type TRecordContactsChange

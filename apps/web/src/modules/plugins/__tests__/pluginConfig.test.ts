@@ -82,6 +82,7 @@ const FULL = {
       component: slot,
     },
   ],
+  reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
   floatingWidget: slot,
 };
 
@@ -221,6 +222,17 @@ describe('the other lists a plugin adds', () => {
       'dashboardWidgets',
       { name: 'occupancy', title: 'Occupancy', icon: slot, size: { w: 0, h: 1 }, component: slot },
       { name: 'arrivals', title: 'Arrivals', icon: slot, component: slot },
+    ],
+    [
+      'reports',
+      { name: 'Daily Revenue', title: 'Daily revenue', icon: slot, component: slot },
+      {
+        name: 'daily-revenue',
+        title: 'Daily revenue',
+        icon: slot,
+        permission: 'pms.reports.view',
+        component: slot,
+      },
     ],
   ])('leaves a broken entry out of %s and keeps the rest', async (key, broken, valid) => {
     const { parsed, logged } = await parseList(key, [broken, valid]);

@@ -2,6 +2,7 @@ import type {
   TDashboardWidget,
   TPanelRecordType,
   TPluginIntegration,
+  TPluginReport,
   TPluginSettingsPage,
   TRecordExtension,
   TRecordSection,
@@ -36,6 +37,8 @@ export interface LoadedPluginConfig extends PluginConfig {
   integrations: TPluginIntegration[];
   /** The well-formed ones of the plugin's tiles for the home dashboard. */
   dashboardWidgets: TDashboardWidget[];
+  /** The well-formed ones of the plugin's pages in core's Reports app. */
+  reports: TPluginReport[];
 }
 
 export interface LoadedPlugin {

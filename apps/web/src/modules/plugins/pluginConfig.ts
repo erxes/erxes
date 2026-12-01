@@ -5,6 +5,8 @@ import {
   type TDashboardWidget,
   type TPanelRecordType,
   type TPluginIntegration,
+  type TPluginReport,
+  type TPluginReportProps,
   type TPluginSettingsPage,
   type TFieldGroupLimit,
   type TRecordContacts,
@@ -70,6 +72,7 @@ const Config = z.object({
   settings: z.unknown().optional(),
   integrations: z.unknown().optional(),
   dashboardWidgets: z.unknown().optional(),
+  reports: z.unknown().optional(),
   floatingWidget: z.unknown().optional(),
 });
 
@@ -148,6 +151,14 @@ const DashboardWidget = z.object({
   size: z.object({ w: z.int().positive(), h: z.int().positive() }).optional(),
   component: component<object>(),
 }) satisfies z.ZodType<TDashboardWidget>;
+
+const Report = z.object({
+  name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,59}$/, 'is not lower-case-with-dashes'),
+  title: z.string().min(1),
+  icon: z.custom<ElementType>(isComponent),
+  permission: z.string().min(1).optional(),
+  component: component<TPluginReportProps>(),
+}) satisfies z.ZodType<TPluginReport>;
 
 const Integration = z.object({
   key: IntegrationKey,
@@ -271,6 +282,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     settings,
     integrations,
     dashboardWidgets,
+    reports,
     floatingWidget,
     ...rest
   } = config.data;
@@ -302,6 +314,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     settings: validEntries(remote, 'settings', settings, settingsPageSchema(bases)),
     integrations: validEntries(remote, 'integrations', integrations, Integration),
     dashboardWidgets: validEntries(remote, 'dashboardWidgets', dashboardWidgets, DashboardWidget),
+    reports: validEntries(remote, 'reports', reports, Report),
     floatingWidget: widget.success ? widget.data : undefined,
   };
 };

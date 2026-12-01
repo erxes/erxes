@@ -1,6 +1,6 @@
 import { paths } from '~/lib/paths';
 import type { LeadReport } from '@erxes/core-contract';
-import { IconChartFunnel, type TablerIcon } from '@tabler/icons-react';
+import { IconChartFunnel, IconChartPie, type TablerIcon } from '@tabler/icons-react';
 import {
   AppLayout,
   cn,
@@ -9,14 +9,21 @@ import {
   Select,
   Sidebar,
   Skeleton,
+  Spinner,
   Tooltip,
   PageHeader,
   AppBreadcrumb,
 } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
-import type { ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { type ElementType, type ReactNode, Suspense } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { messageOf } from '@erxes/core-contract/client';
+import { NotFoundPage } from '~/modules/app/NotFoundPage';
+import { useCan } from '~/modules/auth/session';
+import { PluginBoundary } from '~/modules/plugins/PluginBoundary';
+import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
+import { usePlugins } from '~/modules/plugins/usePlugins';
+import { type OpenableReport, pluginReportsOf, reportsByPlugin } from './pluginReports';
 import {
   LeadOwners,
   LeadReasons,
@@ -28,30 +35,116 @@ import {
 } from './leads/leadReportParts';
 import { useLeadsT } from '~/modules/leads/i18n';
 
-/** The reports the app lists; plugins will add theirs here. */
+const Waiting = () => (
+  <div className="flex h-full items-center justify-center">
+    <Spinner />
+  </div>
+);
+
+/** Opens the first report the member may see, once plugins have loaded. */
+const FirstReport = ({ to, loading }: { to: string | undefined; loading: boolean }) => {
+  if (to) return <Navigate to={to} replace />;
+
+  return loading ? <Waiting /> : <NotFoundPage />;
+};
+
+/** Core's reports, for members who may view contacts. */
 const REPORTS: { to: string; label: string; icon: TablerIcon }[] = [
   { to: paths.reports.leads, label: 'report.leads', icon: IconChartFunnel },
 ];
 
-const ReportsNavigation = () => {
+const ReportLink = ({
+  to,
+  label,
+  icon: Icon,
+}: {
+  to: string;
+  label: string;
+  icon: ElementType;
+}) => {
   const { pathname } = useLocation();
-  const t = useLeadsT();
 
   return (
-    <Sidebar.Group variant="flush">
-      <Sidebar.GroupContent>
-        <Sidebar.Menu>
-          {REPORTS.map(({ to, label, icon: Icon }) => (
-            <Sidebar.MenuItem key={to}>
-              <Sidebar.MenuButton isActive={pathname.startsWith(to)} render={<Link to={to} />}>
-                <Icon />
-                <span>{t(label)}</span>
-              </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
-          ))}
-        </Sidebar.Menu>
-      </Sidebar.GroupContent>
-    </Sidebar.Group>
+    <Sidebar.MenuItem>
+      <Sidebar.MenuButton isActive={pathname.startsWith(to)} render={<Link to={to} />}>
+        <Icon />
+        <span>{label}</span>
+      </Sidebar.MenuButton>
+    </Sidebar.MenuItem>
+  );
+};
+
+/** Core's reports, then each plugin's under its name. */
+const ReportsNavigation = ({ core, plugins }: { core: boolean; plugins: OpenableReport[] }) => {
+  const t = useLeadsT();
+  const text = usePluginText();
+
+  return (
+    <>
+      {core && (
+        <Sidebar.Group variant="flush">
+          <Sidebar.GroupContent>
+            <Sidebar.Menu>
+              {REPORTS.map(({ to, label, icon }) => (
+                <ReportLink key={to} to={to} label={t(label)} icon={icon} />
+              ))}
+            </Sidebar.Menu>
+          </Sidebar.GroupContent>
+        </Sidebar.Group>
+      )}
+      {reportsByPlugin(plugins).map(([name, reports]) => (
+        <Sidebar.Group key={name} variant="compact">
+          <Sidebar.GroupLabel>{pluginName(text, name)}</Sidebar.GroupLabel>
+          <Sidebar.GroupContent>
+            <Sidebar.Menu>
+              {reports.map(({ report, path }) => (
+                <ReportLink
+                  key={path}
+                  to={path}
+                  label={text(name, report.title)}
+                  icon={report.icon}
+                />
+              ))}
+            </Sidebar.Menu>
+          </Sidebar.GroupContent>
+        </Sidebar.Group>
+      ))}
+    </>
+  );
+};
+
+/** A plugin's report, with the trail Reports › the plugin; an unknown one is not found. */
+const PluginReportPage = ({
+  reports,
+  loading,
+}: {
+  reports: OpenableReport[];
+  loading: boolean;
+}) => {
+  const params = useParams();
+  const t = useLeadsT();
+  const text = usePluginText();
+
+  const found = reports.find(
+    ({ plugin, report }) => plugin.config.name === params.plugin && report.name === params.report,
+  );
+
+  if (!found) return loading ? <Waiting /> : <NotFoundPage />;
+
+  const { plugin, report, path } = found;
+  const Report = report.component;
+
+  const crumbs = [
+    { label: t('report.reports'), to: paths.reports.list, icon: IconChartPie },
+    { label: pluginName(text, plugin.config.name), to: path },
+  ];
+
+  return (
+    <PluginBoundary name={plugin.config.name} resetKey={path}>
+      <Suspense fallback={<Waiting />}>
+        <Report crumbs={crumbs} />
+      </Suspense>
+    </PluginBoundary>
   );
 };
 
@@ -192,15 +285,28 @@ export const LeadsReportPage = ({ inContacts = false }: { inContacts?: boolean }
 /** The Reports app, mounted at `reports/*`: one place for every module's reports. */
 export const ReportsRoutes = () => {
   const t = useLeadsT();
+  const can = useCan();
+  const { plugins, loading } = usePlugins();
+  const core = can('contacts.view');
+  const reports = pluginReportsOf(plugins, can);
+  const first = core ? paths.reports.leads : reports[0]?.path;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      <AppLayout id="reports" title={t('report.reports')} sidebar={<ReportsNavigation />}>
+      <AppLayout
+        id="reports"
+        title={t('report.reports')}
+        sidebar={<ReportsNavigation core={core} plugins={reports} />}
+      >
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <Routes>
-            <Route index element={<Navigate to={paths.reports.leads} replace />} />
-            <Route path="leads" element={<LeadsReportPage />} />
-            <Route path="*" element={<Navigate to={paths.reports.leads} replace />} />
+            <Route index element={<FirstReport to={first} loading={loading} />} />
+            <Route path="leads" element={core ? <LeadsReportPage /> : <NotFoundPage />} />
+            <Route
+              path=":plugin/:report"
+              element={<PluginReportPage reports={reports} loading={loading} />}
+            />
+            <Route path="*" element={<Navigate to={paths.reports.list} replace />} />
           </Routes>
         </div>
       </AppLayout>

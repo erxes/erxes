@@ -436,6 +436,8 @@ export {
   type TIntegrationUI,
   type TPanelRecordType,
   type TPluginIntegration,
+  type TPluginReport,
+  type TPluginReportProps,
   type TPluginSettingsPage,
   type TDataValue,
   type TFieldGroupLimit,
