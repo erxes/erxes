@@ -5,6 +5,7 @@ import {
 } from '@erxes/core-contract';
 import {
   actorOf,
+  agentKeyOf,
   caller,
   type Db,
   newId,
@@ -37,6 +38,8 @@ export type NotifyInput = Omit<NotificationInput, 'priority'> & {
    */
   collapseMinutes?: number;
   note?: { id: string; body: string };
+  /** Core only: the agent key behind an event's change; else the request's own (`agentKeyOf`). */
+  agentKeyId?: string | null;
 };
 
 /** `{ field: [before, after] }`, as core's `*.updated` notifications carry. */
@@ -69,6 +72,7 @@ const combineChanges = (first: Changes, then: Changes) => {
  */
 const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) => {
   const actor = actorOf(caller());
+  const agentKeyId = agentKeyOf(caller());
 
   const rows = await client
     .select({
@@ -132,6 +136,7 @@ const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) =
       emails,
       actorType: actorUserId ? ('user' as const) : actor.actorType,
       actorId: actorUserId ?? actor.actorId,
+      agentKeyId: input.agentKeyId ?? agentKeyId,
     };
   });
 };
@@ -234,7 +239,7 @@ const emailNotified = async (
 };
 
 const tellBots = async (client: Db, planned: Awaited<ReturnType<typeof recipientsOf>>) => {
-  const sent = planned.flatMap(({ input, bots, actorType, actorId }) =>
+  const sent = planned.flatMap(({ input, bots, actorType, actorId, agentKeyId }) =>
     bots.map((bot) => ({
       type: BOT_NOTIFICATION_EVENT,
       entityType: input.entityType,
@@ -243,12 +248,14 @@ const tellBots = async (client: Db, planned: Awaited<ReturnType<typeof recipient
       payload: BotNotification.parse({
         ...bot,
         kind: input.kind,
+        title: input.title,
         entityType: input.entityType ?? null,
         entityId: input.entityId ?? null,
         actorType,
         actorId,
         noteId: input.note?.id ?? null,
         noteBody: input.note?.body ?? null,
+        agentKeyId,
       }),
     })),
   );

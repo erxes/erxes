@@ -77,14 +77,25 @@ export const AgentAnswer = z.object({
   blocks: z.array(AgentBlock).max(AGENT_BLOCKS_MAX),
 });
 
+/**
+ * The tokens a run's model replies used, cached prompt tokens counted as input; null when the
+ * provider reported none.
+ */
+export const AgentRunUsage = z.object({
+  usage: z
+    .object({ inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative() })
+    .nullable()
+    .default(null),
+});
+
 /** The conversation a run event is about, and the plugin that talks in it (only it gets the event). */
 const AgentRunEvent = z.object({ agentId: Id, plugin: PluginName, key: AgentConversationKey });
 
-/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer. */
-export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape);
+/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer and tokens. */
+export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape).extend(AgentRunUsage.shape);
 
-/** What `core.agent.failed` carries to the plugin: why the run gave no answer. */
-export const AgentFailed = AgentRunEvent.extend({ reason: z.string() });
+/** What `core.agent.failed` carries to the plugin: why the run gave no answer, and its tokens. */
+export const AgentFailed = AgentRunEvent.extend({ reason: z.string() }).extend(AgentRunUsage.shape);
 
 /**
  * What `core.agent.handed_off` carries to the plugin: the agent gave the conversation to a person,

@@ -7,7 +7,7 @@ import { closeAgents } from '~/modules/agents/host';
 import { recoverAgents } from '~/modules/agents/recovery';
 import { READ_CONTACTS } from './apiKeySupport';
 import { adminDb, useTestDatabase } from './db';
-import { connectProvider, fakeModel, inSteps, systemOf } from './fakeModel';
+import { connectProvider, fakeModel, inSteps, systemOf, userTextOf } from './fakeModel';
 import { pluginApi } from './pluginApi';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -70,6 +70,42 @@ describe("plugins' own agents", () => {
       })
     ).apiKey.id;
 
+  /** The finished answers of two messages, the second sent while the first one's run works. */
+  const answersTo = async (name: string, whenBusy?: 'steer') => {
+    let asked = 0;
+
+    model.script((request) => {
+      asked += 1;
+
+      if (asked === 1) return { tool: 'searchApi', input: { query: 'leave' }, delayMs: 500 };
+
+      return {
+        text:
+          userTextOf(request) === 'And Dorj?'
+            ? 'Bat has 12 days and Dorj has 3.'
+            : 'Bat has 12 days.',
+      };
+    });
+    await t.hr().agents.pluginSubmit({ ...conversation(name), text: 'Leave for Bat?' });
+    await expect.poll(() => asked).toBe(1);
+    await t.hr().agents.pluginSubmit({
+      ...conversation(name),
+      text: 'And Dorj?',
+      ...(whenBusy ? { whenBusy } : {}),
+    });
+    await expect
+      .poll(
+        async () =>
+          (await t.hr().agents.pluginRuns(conversation(name))).data.map((run) => run.status),
+        { timeout: 15_000 },
+      )
+      .toEqual(['done', 'done']);
+
+    return (await runEvents('core.plugin_agent.finished', name))
+      .map((event) => String(event.answer))
+      .toSorted();
+  };
+
   beforeAll(async () => {
     model = await fakeModel(KEY);
     hr = await pluginApi(t.url(''), 'hr');
@@ -118,7 +154,13 @@ describe("plugins' own agents", () => {
     await t.hr().agents.pluginSubmit({ ...conversation('chat-1'), text: 'Leave for Bat?' });
 
     expect(await settledEvents('core.plugin_agent.finished', 'chat-1')).toEqual([
-      { plugin: 'hr', ...conversation('chat-1'), answer: 'Bat has 12 days.', blocks: [] },
+      {
+        plugin: 'hr',
+        ...conversation('chat-1'),
+        answer: 'Bat has 12 days.',
+        blocks: [],
+        usage: null,
+      },
     ]);
     expect(hr.agentSetups).toEqual([
       {
@@ -247,6 +289,46 @@ describe("plugins' own agents", () => {
     ).rejects.toMatchObject({ code: 'KEY_NOT_ALLOWED' });
     expect(hr.agentSetups.at(-1)).toMatchObject({ orgId: t.ids.otherOrg, instance: 'bot-9' });
     expect((await t.hr().agents.pluginRuns(conversation('shared', 'bot-9'))).data).toHaveLength(1);
+  });
+
+  it('answers a steered message in the run that is working, and a follow-up in a run of its own', async () => {
+    const keyId = await keyFor('hr');
+
+    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, keyId });
+
+    expect(await answersTo('steered', 'steer')).toEqual(['Bat has 12 days and Dorj has 3.']);
+    expect(await answersTo('followed')).toEqual([
+      'Bat has 12 days and Dorj has 3.',
+      'Bat has 12 days.',
+    ]);
+  });
+
+  it('tells the plugin the tokens a run used', async () => {
+    const keyId = await keyFor('hr');
+
+    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, keyId });
+    model.script(
+      inSteps(
+        {
+          tool: 'searchApi',
+          input: { query: 'customers' },
+          tokens: { prompt: 900, completion: 20 },
+        },
+        { text: 'Bat has 12 days.', tokens: { prompt: 1100, completion: 8 } },
+      ),
+    );
+
+    await t.hr().agents.pluginSubmit({ ...conversation('tokens'), text: 'Leave for Bat?' });
+
+    expect(await settledEvents('core.plugin_agent.finished', 'tokens')).toEqual([
+      {
+        plugin: 'hr',
+        ...conversation('tokens'),
+        answer: 'Bat has 12 days.',
+        blocks: [],
+        usage: { inputTokens: 2000, outputTokens: 28 },
+      },
+    ]);
   });
 
   it('resumes a run cut off mid-answer, asking the plugin for its setup again', async () => {

@@ -155,8 +155,8 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
           ...setup,
           actorId: name,
           member: userId ? () => Promise.resolve(userId) : runMember,
-          finished: async ({ answer, blocks, handOff }) => {
-            const finished = PluginAgentFinished.parse({ ...to, answer, blocks });
+          finished: async ({ answer, blocks, handOff, usage }) => {
+            const finished = PluginAgentFinished.parse({ ...to, answer, blocks, usage });
 
             await notifyRun(scope.orgId, 'core.plugin_agent.finished', finished);
 

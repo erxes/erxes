@@ -124,3 +124,6 @@ export const AGENT_RUN_STATUSES = ['running', 'done', 'failed'] as const;
 
 /** Who a plugin's agent talks with: the organisation's customers, or its team. */
 export const AGENT_AUDIENCES = ['team', 'customer'] as const;
+
+/** A message sent while a run works: joins that run after its tool round, or waits for the next. */
+export const AGENT_WHEN_BUSY = ['steer', 'followUp'] as const;
