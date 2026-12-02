@@ -1,10 +1,26 @@
 import type { CursorQuery } from '@erxes/core-contract';
-import { assistantThreads, caller, type Db } from '@erxes/core-db';
+import { assistantThreads, caller, type Db, newId } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 
 export const ownThread = () => eq(assistantThreads.userId, caller('user').userId);
+
+type NewThread = Pick<
+  typeof assistantThreads.$inferInsert,
+  'userId' | 'plugin' | 'agentKey' | 'instance' | 'title'
+>;
+
+export const openThread = async (client: Db, values: NewThread) => {
+  const [row] = await client
+    .insert(assistantThreads)
+    .values({ id: newId(), ...values })
+    .returning();
+
+  if (!row) throw new Error('The new thread was not returned');
+
+  return row;
+};
 
 export const findThread = async (client: Db, id: string) => {
   const [row] = await client

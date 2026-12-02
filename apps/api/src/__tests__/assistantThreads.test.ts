@@ -39,9 +39,12 @@ describe('assistant threads', () => {
     expect(owner.data[0]).toMatchObject({ id: ids.owner, title: 'Sales', pinned: false });
     expect(Object.keys(owner.data[0] ?? {}).toSorted()).toEqual([
       'actsAs',
+      'agentKey',
       'createdAt',
       'id',
+      'instance',
       'pinned',
+      'plugin',
       'title',
       'updatedAt',
     ]);

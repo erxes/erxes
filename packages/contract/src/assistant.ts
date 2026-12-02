@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { CursorQuery, cursorPageOf, Id, isoDate, listOf, QueryBoolean } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AssistantRecordType, ReferenceHandle } from './records';
-import { AssistantProvider, AssistantThinkingLevel } from './values';
+import {
+  AgentConversationKey,
+  AssistantProvider,
+  AssistantThinkingLevel,
+  IntegrationKey,
+  PluginName,
+} from './values';
 
 export const AssistantModelId = z
   .string()
@@ -40,7 +46,17 @@ export const AssistantThread = createSelectSchema(assistantThreads, {
   id: Id,
   createdAt: isoDate,
   updatedAt: isoDate,
-}).pick({ id: true, title: true, actsAs: true, pinned: true, createdAt: true, updatedAt: true });
+}).pick({
+  id: true,
+  title: true,
+  actsAs: true,
+  plugin: true,
+  agentKey: true,
+  instance: true,
+  pinned: true,
+  createdAt: true,
+  updatedAt: true,
+});
 
 export type AssistantThread = z.infer<typeof AssistantThread>;
 
@@ -79,13 +95,23 @@ export const AssistantAppearance = createSelectSchema(assistantAppearances).pick
 
 export type AssistantAppearance = z.infer<typeof AssistantAppearance>;
 
-export const AssistantSendRequest = z.object({
-  threadId: Id.optional(),
-  message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
-  provider: AssistantProvider.optional(),
-  model: AssistantModelId.optional(),
-  thinkingLevel: AssistantThinkingLevel.optional(),
-});
+export const AssistantSendRequest = z
+  .object({
+    threadId: Id.optional(),
+    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
+    provider: AssistantProvider.optional(),
+    model: AssistantModelId.optional(),
+    thinkingLevel: AssistantThinkingLevel.optional(),
+    plugin: PluginName.optional(),
+    agentKey: IntegrationKey.optional(),
+    instance: AgentConversationKey.optional(),
+  })
+  .refine(
+    ({ threadId, ...agent }) =>
+      [agent.plugin, agent.agentKey, agent.instance].filter(Boolean).length ===
+      (threadId || !agent.plugin ? 0 : 3),
+    { message: 'plugin, agentKey and instance go together, without a threadId', path: ['plugin'] },
+  );
 
 export type AssistantSendRequest = z.infer<typeof AssistantSendRequest>;
 
@@ -111,6 +137,8 @@ export type AssistantRecord = z.infer<typeof AssistantRecord>;
 const base = oc.errors(COMMON_ERRORS);
 
 const {
+  AGENT_REFUSED,
+  AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_FILE_BUSY,
   ASSISTANT_FILE_TOO_LARGE,
@@ -125,6 +153,8 @@ const {
 
 /** What sending a message answers with besides the common errors. */
 const sending = base.errors({
+  AGENT_REFUSED,
+  AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_FILE_BUSY,
   ASSISTANT_FILE_TOO_LARGE,
@@ -182,7 +212,7 @@ export const assistantContract = {
       path: '/assistant/send',
       summary: 'Send a message to the assistant',
       description:
-        'Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch',
+        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly. A first message that fails leaves no thread",
     })
     .input(AssistantSendRequest)
     .output(z.object({ threadId: Id })),

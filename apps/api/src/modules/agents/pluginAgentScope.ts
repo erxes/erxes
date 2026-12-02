@@ -1,8 +1,10 @@
 import type { EntryRecord, InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { AgentConversationKey, Id, type PluginAgentConversation } from '@erxes/core-contract';
-import type { Db } from '@erxes/core-db';
+import { assistantThreads, type Db } from '@erxes/core-db';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
+import { PLUGIN_ENTRY } from '~/modules/assistant/names';
 import { activeInstallation } from '~/modules/plugins/pluginDelivery';
 import type { AgentScope } from './agent';
 import type { AgentToolCall } from './tool';
@@ -34,11 +36,57 @@ const PLAIN_INPUT = 'pi.user';
 
 const ForMember = z.object({ forUserId: Id });
 
-export const pluginInput = (text: string, forUserId?: string): InputSubmissionDraft => ({
-  type: 'input',
-  content: text,
-  ...(forUserId ? { entry: { kind: MEMBER_INPUT, data: { forUserId } } } : {}),
-});
+interface PluginMessage {
+  plugin: string;
+  text: string;
+  forUserId?: string | undefined;
+  shown?: string | undefined;
+  inMemberChat: boolean;
+}
+
+const inputEntry = ({
+  plugin,
+  text,
+  forUserId,
+  shown,
+  inMemberChat,
+}: PluginMessage): InputSubmissionDraft['entry'] => {
+  if (inMemberChat) {
+    return {
+      kind: PLUGIN_ENTRY,
+      data: { postedBy: { plugin }, parts: [{ type: 'text', text: shown ?? text }], sent: text },
+    };
+  }
+
+  return forUserId ? { kind: MEMBER_INPUT, data: { forUserId } } : undefined;
+};
+
+export const pluginInput = (message: PluginMessage): InputSubmissionDraft => {
+  const entry = inputEntry(message);
+
+  return { type: 'input', content: message.text, ...(entry ? { entry } : {}) };
+};
+
+export const threadMember = async (
+  tx: Db,
+  plugin: string,
+  { key, instance, conversation }: PluginAgentConversation,
+) => {
+  const [thread] = await tx
+    .select({ userId: assistantThreads.userId })
+    .from(assistantThreads)
+    .where(
+      and(
+        eq(assistantThreads.id, conversation),
+        eq(assistantThreads.plugin, plugin),
+        eq(assistantThreads.agentKey, key),
+        eq(assistantThreads.instance, instance),
+      ),
+    )
+    .limit(1);
+
+  return thread?.userId ?? null;
+};
 
 const UNKNOWN_MEMBER = "Who this run is for can't be read, so it calls nothing";
 

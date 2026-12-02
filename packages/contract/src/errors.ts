@@ -291,6 +291,8 @@ export const ERRORS = {
   ASSISTANT_BUSY: { status: 409 },
   // An agent's run ended without an answer: the AI provider refused it, or it ran out of turns.
   AGENT_RUN_FAILED: { status: 502 },
+  // A plugin's agent setup refused this conversation (its member may not use it here).
+  AGENT_REFUSED: { status: 403, data: z.object({ plugin: z.string() }) },
 
   // Import and export.
   UNSUPPORTED_FILE: { status: 400 },

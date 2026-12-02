@@ -222,6 +222,16 @@
         }
       }
     },
+    "pluginThread": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugin-agents/{key}/{instance}/threads"
+        }
+      }
+    },
     "pluginSubmit": {
       "~orpc": {
         "errorMap": {},

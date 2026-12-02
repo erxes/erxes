@@ -33,12 +33,19 @@ export const assistantThreads = pgTable(
     orgId: orgIdColumn(),
     userId: text().notNull(),
     actsAs: text(),
+    plugin: text(),
+    agentKey: text(),
+    instance: text(),
     title: text(),
     pinned: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    check(
+      'core_assistant_threads_agent_check',
+      sql`(${table.plugin} IS NULL AND ${table.agentKey} IS NULL AND ${table.instance} IS NULL) OR (${table.plugin} IS NOT NULL AND ${table.agentKey} IS NOT NULL AND ${table.instance} IS NOT NULL)`,
+    ),
     foreignKey({
       columns: [table.actsAs],
       foreignColumns: [users.id],

@@ -1,16 +1,10 @@
 import { AGENT_AUDIENCES } from '@erxes/core-db/assistantEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import {
-  AGENT_RUNS_MAX,
-  AgentAnswer,
-  AgentConversationKey,
-  AgentRun,
-  AgentSettings,
-} from './agents';
+import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentSettings } from './agents';
 import { Id } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { IntegrationKey, PluginName } from './values';
+import { AgentConversationKey, IntegrationKey, PluginName } from './values';
 
 /** An agent's key in its plugin's manifest (`helper`), with an integration key's slug. */
 export const PluginAgentKey = IntegrationKey;
@@ -44,8 +38,19 @@ export const PluginAgentConversation = z.object({
 
 export type PluginAgentConversation = z.infer<typeof PluginAgentConversation>;
 
-/** What core POSTs to `<api.url>/agents/<key>/setup` when a server opens a conversation. */
-export const PluginAgentSetupRequest = PluginAgentConversation.extend({ orgId: Id });
+/**
+ * What core POSTs to `<api.url>/agents/<key>/setup` when a server opens a conversation; `userId`
+ * is the member whose chat it is (`pluginThread`, or one they started), null for a conversation
+ * of the plugin's own, and `permissions` that member's actions in this plugin. A member picks the
+ * `instance` of a chat they start, so the setup checks that `userId` may use it, and answers 403
+ * when they may not (the member then gets 403 `AGENT_REFUSED`). Any other answer but 200 is a
+ * failure (502 `AGENT_RUN_FAILED`).
+ */
+export const PluginAgentSetupRequest = PluginAgentConversation.extend({
+  orgId: Id,
+  userId: Id.nullable().optional(),
+  permissions: z.array(z.string()).optional(),
+});
 
 export type PluginAgentSetupRequest = z.infer<typeof PluginAgentSetupRequest>;
 
@@ -100,19 +105,36 @@ export const PluginAgentHandedOff = PluginAgentRunEvent.extend({ reason: z.strin
 
 const Text = z.string().trim().min(1).max(20_000);
 
-const Message = PluginAgentConversation.extend({ text: Text, forUserId: Id.optional() });
+const Message = PluginAgentConversation.extend({
+  text: Text,
+  forUserId: Id.optional(),
+  shown: Text.optional(),
+});
 
 const FOR_USER =
-  "forUserId: an active member of the organisation the run acts for: it may do only what both the key and the member may, and a refused call names who lacks the permission; 404 NOT_FOUND for anyone else (off, a bot, another organisation's). Plugin routes the agent calls get that member as the session's user, and the key in agentKey. Without forUserId the run has the key's own rights: that is for the plugin's own background work, so a run a person starts must always name them. A conversation that serves a portal takes none";
+  "forUserId: an active member of the organisation the run acts for: it may do only what both the key and the member may, and a refused call names who lacks the permission; 404 NOT_FOUND for anyone else (off, a bot, another organisation's). Plugin routes the agent calls get that member as the session's user, and the key in agentKey. Without forUserId the run has the key's own rights: that is for the plugin's own background work, so a run a person starts must always name them. A conversation that serves a portal takes none. In a member's chat (conversation: a pluginThread id) every run acts for that member, with or without forUserId, and forUserId may name only them. shown: in that chat, what the member sees of the message, marked as posted by the plugin (never as theirs), next to the text the agent got; 404 outside a member's chat";
+
+const PluginThreadInput = z.object({
+  key: PluginAgentKey,
+  instance: AgentConversationKey,
+  forUserId: Id,
+  title: z.string().trim().min(1).max(120).optional(),
+});
 
 const PATH = '/plugin-agents/{key}/{instance}/{conversation}';
 
-const { AGENT_RUN_FAILED, ASSISTANT_BUSY, ASSISTANT_KEY_UNREADABLE, ASSISTANT_NO_CONNECTION } =
-  ERRORS;
+const {
+  AGENT_REFUSED,
+  AGENT_RUN_FAILED,
+  ASSISTANT_BUSY,
+  ASSISTANT_KEY_UNREADABLE,
+  ASSISTANT_NO_CONNECTION,
+} = ERRORS;
 
 const base = oc.errors(COMMON_ERRORS);
 
 const running = base.errors({
+  AGENT_REFUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_KEY_UNREADABLE,
@@ -120,13 +142,23 @@ const running = base.errors({
 });
 
 const SETUP_FAILS =
-  "502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
+  "403 AGENT_REFUSED: the plugin's setup answered 403, refusing this conversation (data.plugin names it). 502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly; a plugin calling sees why, a member does not. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
 
 /**
  * A plugin runs its own agents (the manifest's `agents`, scope `agents:run`) in `agentsContract`.
  * 404 for an agent key the manifest doesn't declare.
  */
 export const pluginAgentsContract = {
+  pluginThread: base
+    .route({
+      method: 'POST',
+      path: '/plugin-agents/{key}/{instance}/threads',
+      summary: "Open a member's chat with the plugin's agent",
+      description:
+        "Open a conversation of the plugin's own agent about instance in core's assistant chat of one member, forUserId, an active member (else 404) who may use the assistant (else 403 NOT_ALLOWED, permission assistant.chat), who alone reads it. Every message the plugin sends there shows in the chat as posted by the plugin. Send to it with pluginSubmit or pluginAsk, the threadId as conversation: each run acts for that member",
+    })
+    .input(PluginThreadInput)
+    .output(z.object({ threadId: Id })),
   pluginSubmit: running
     .route({
       method: 'POST',

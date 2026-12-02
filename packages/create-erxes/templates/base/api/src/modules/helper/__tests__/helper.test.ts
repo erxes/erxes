@@ -66,6 +66,16 @@ describe('helper', () => {
     expect(setup).not.toHaveProperty('keyId');
   });
 
+  it('has a setup in a member’s chat only for one who may view items', async () => {
+    const item = await itemOf('org-d', 'Grey sofa', 'Linen');
+
+    const inChat = (permissions: string[]) =>
+      helperSetup({ ...request('org-d', item.id), userId: 'user-2', permissions });
+
+    expect(await inChat([])).toBeNull();
+    expect(await inChat([PERMISSIONS.view])).toMatchObject({ audience: 'team' });
+  });
+
   it("has no setup for another organisation's item or a missing one", async () => {
     const item = await itemOf('org-b', 'Red lamp', '');
 

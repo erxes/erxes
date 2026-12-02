@@ -18,7 +18,7 @@ import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
-import { type Agent, type AgentScope, madeAgentId, pluginAgentOf } from './agent';
+import { type Agent, type AgentScope, madeAgentId, pluginAgentOf, READ_ONLY_SETUP } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { handOffOf, modelOf, replyOf, runFailureText } from './runs';
 import { openAgentStorage, StorageBusy } from './storage';
@@ -87,7 +87,7 @@ const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
   const storage = await openAgentStorage(scope.orgId, storageKey, { readOnly });
 
   try {
-    const setup = await agent.setup(scope);
+    const setup = readOnly ? READ_ONLY_SETUP : await agent.setup(scope);
     const registry = createRegistry();
 
     for (const extension of setup.extensions) registry.install(extension);
@@ -285,7 +285,7 @@ export const askAgent = (
     };
   });
 
-/** Reads a conversation another server runs: a read-only Harness over what it committed. */
+/** Reads a conversation as stored: a read-only Harness over what was committed, with no setup. */
 const readView = async (agent: Agent, scope: AgentScope, conversationId: ConversationId) => {
   const harness = await open(agent, scope, true);
 
@@ -335,8 +335,8 @@ const followHere = (harness: Harness, conversationId: ConversationId, signal: Ab
 
 /**
  * Follows one conversation. The server running it streams each change as it commits, until the
- * client leaves or the Harness closes. Any other server sends what is stored and ends; the client
- * watches again a moment later.
+ * client leaves or the Harness closes. Another server, or one that can't set the agent up now,
+ * sends what is stored, without setup, and ends; the client watches again a moment later.
  */
 export async function* watchConversation(
   agent: Agent,
@@ -344,16 +344,13 @@ export async function* watchConversation(
   conversationId: ConversationId,
   signal: AbortSignal,
 ): AsyncGenerator<AgentWatchEvent> {
-  const held = await hold(agent, scope).catch((error: unknown) => {
-    if (error instanceof StorageBusy) return null;
+  const held = await hold(agent, scope).catch((error: unknown) => ({ error }));
 
-    throw error;
-  });
-
-  if (!held) {
+  if ('error' in held) {
     const value = await readView(agent, scope, conversationId);
 
     if (value) yield { value };
+    else if (!(held.error instanceof StorageBusy)) throw held.error;
 
     return;
   }

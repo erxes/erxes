@@ -121,7 +121,12 @@ describe("plugins' own agents", () => {
       { plugin: 'hr', ...conversation('chat-1'), answer: 'Bat has 12 days.', blocks: [] },
     ]);
     expect(hr.agentSetups).toEqual([
-      { orgId: t.ids.org, ...conversation('chat-1'), path: '/agents/helper/setup' },
+      {
+        orgId: t.ids.org,
+        ...conversation('chat-1'),
+        userId: null,
+        path: '/agents/helper/setup',
+      },
     ]);
     expect(systemOf(model.chats().at(-1) ?? { model: '', messages: [] })).toContain(INSTRUCTIONS);
     expect(model.lastToolResult()).toContain('customers.list');

@@ -1,13 +1,15 @@
 import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
 import { caller, db, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { can } from '~/http/access';
 import { memberOf } from '~/http/auth';
-import { notFound } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
 import { notifyRun } from './agents.service';
 import { agentNamed, askAgent, removeAgent, startRun, storageKeyOf } from './host';
-import { declaredAgent, pluginAgentScopeKey, pluginInput } from './pluginAgentScope';
+import { openThread } from '~/modules/assistant/threads.service';
+import { declaredAgent, pluginAgentScopeKey, pluginInput, threadMember } from './pluginAgentScope';
 import { conversationRuns, whenUnanswered } from './runs';
 import { busy } from './storage';
 
@@ -29,20 +31,80 @@ const conversationOf = async (client: Db, input: PluginAgentConversation) => {
 const conversationOutside = (input: PluginAgentConversation) =>
   withOrg(requestOrgId(), (tx) => conversationOf(tx, input));
 
-const ensureMember = async (forUserId: string | undefined) => {
-  if (forUserId && !(await memberOf(requestOrgId(), forUserId))) throw notFound('Member');
+const CHAT_PERMISSION = 'assistant.chat';
+
+type Message = PluginAgentConversation & { text: string; forUserId?: string; shown?: string };
+
+const messageOf = async ({ text, forUserId, shown, ...conversation }: Message) => {
+  const orgId = requestOrgId();
+
+  const { member, ...found } = await withOrg(orgId, async (tx) => ({
+    ...(await conversationOf(tx, conversation)),
+    member: await threadMember(tx, caller('plugin').plugin, conversation),
+  }));
+
+  if (shown && !member) throw notFound('Thread');
+
+  if (forUserId && member && forUserId !== member) throw notFound('Member');
+
+  const actsFor = member ?? forUserId;
+
+  if (actsFor && !(await memberOf(orgId, actsFor))) throw notFound('Member');
+
+  const input = pluginInput({
+    plugin: found.plugin,
+    text,
+    forUserId,
+    shown,
+    inMemberChat: member !== null,
+  });
+
+  return { ...found, conversation, input };
 };
 
 /** A plugin runs its own agents (the manifest's `agents`, scope `agents:run`). */
 export const pluginAgentsRouter = {
-  pluginSubmit: unscoped.agents.pluginSubmit.handler(async ({ input }) => {
-    const { text, requestId, forUserId, ...conversation } = input;
-    const { plugin, agent, scope } = await conversationOutside(conversation);
+  pluginThread: unscoped.agents.pluginThread.handler(async ({ input }) => {
+    const orgId = requestOrgId();
+    const { plugin } = caller('plugin');
 
-    await ensureMember(forUserId);
+    const member = await memberOf(orgId, input.forUserId);
+
+    if (!member) throw notFound('Member');
+
+    if (!can(member, CHAT_PERMISSION)) {
+      throw fail('NOT_ALLOWED', `The member can't use the assistant (${CHAT_PERMISSION})`, {
+        permission: CHAT_PERMISSION,
+      });
+    }
+
+    return withOrg(orgId, async (tx) => {
+      await declaredAgent(tx, plugin, input.key);
+
+      const thread = await openThread(tx, {
+        userId: input.forUserId,
+        plugin,
+        agentKey: input.key,
+        instance: input.instance,
+        title: input.title,
+      });
+
+      await recordAudit(tx, {
+        action: 'agent.thread_opened',
+        targetType: 'agent',
+        targetId: pluginAgentName(plugin, input.key),
+        targetLabel: thread.id,
+      });
+
+      return { threadId: thread.id };
+    });
+  }),
+  pluginSubmit: unscoped.agents.pluginSubmit.handler(async ({ input }) => {
+    const { requestId, ...message } = input;
+    const { plugin, agent, scope, conversation, input: draft } = await messageOf(message);
 
     const submission = await startRun(agent, scope, {
-      ...pluginInput(text, forUserId),
+      ...draft,
       ...(requestId ? { requestId } : {}),
     }).catch(busy);
 
@@ -56,15 +118,11 @@ export const pluginAgentsRouter = {
 
     return { ok: true as const };
   }),
-  pluginAsk: unscoped.agents.pluginAsk.handler(
-    async ({ input: { text, forUserId, ...conversation } }) => {
-      const { agent, scope } = await conversationOutside(conversation);
+  pluginAsk: unscoped.agents.pluginAsk.handler(async ({ input }) => {
+    const { agent, scope, input: draft } = await messageOf(input);
 
-      await ensureMember(forUserId);
-
-      return askAgent(agent, scope, pluginInput(text, forUserId)).catch(busy);
-    },
-  ),
+    return askAgent(agent, scope, draft).catch(busy);
+  }),
   pluginRuns: unscoped.agents.pluginRuns.handler(async ({ input }) => {
     const { agent, scope } = await conversationOutside(input);
 

@@ -12,6 +12,7 @@ import { ApiKey } from './apiKeys';
 import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import {
+  AgentConversationKey,
   ApiKeyActions,
   ApiKeyAreas,
   ApiKeyIntegrations,
@@ -36,11 +37,6 @@ export const Agent = createSelectSchema(agents, {
   .extend({ inTeam: z.boolean() });
 
 export type Agent = z.infer<typeof Agent>;
-
-/** The plugin's key for one conversation, such as its own conversation id. */
-export const AgentConversationKey = z
-  .string()
-  .regex(/^[A-Za-z0-9._-]{1,128}$/, 'letters, digits, dots, hyphens and underscores');
 
 const WebUrl = z.url({ protocol: /^https?$/ }).max(2000);
 

@@ -1,5 +1,6 @@
 import { connectionUseScope, PLUGIN_SCOPES, pluginReadScope } from '@erxes/core-contract';
 import {
+  type Caller,
   caller,
   type Db,
   db,
@@ -176,8 +177,17 @@ export const uninstallPlugin = async (name: string) => {
   return shownPlugin(tx, name);
 };
 
+/** The member's permissions within this plugin (`hr.leave.approve`, …), for its API to check. */
+export const pluginPermissionsOf = (
+  manifest: { permissions?: { action: string }[] | undefined } | null | undefined,
+  who: Extract<Caller, { type: 'user' }>,
+) =>
+  (manifest?.permissions ?? [])
+    .map((permission) => permission.action)
+    .filter((action) => can(who, action));
+
 /**
- * A member's 5-minute token for one plugin's API: the plugin verifies it with
+ * A member's 5-minute token for one plugin's API:the plugin verifies it with
  * core's public keys (JWKS), never sees core's session cookie, and can't use
  * it anywhere else (`aud` is the plugin). An API key gets one for a plugin it opens, with
  * its maker's actions there at most; a read-only key's token says `read_only`, so the
@@ -212,10 +222,7 @@ export const pluginSession = async (name: string) => {
 
   const access = me.key?.plugins[name] === 'read' ? 'read_only' : stricter(planAccess, licensed);
 
-  // The member's permissions within this plugin (`hr.leave.approve`, …), for its API to check.
-  const permissions = (plugin.manifest?.permissions ?? [])
-    .map((permission) => permission.action)
-    .filter((action) => can(me, action));
+  const permissions = pluginPermissionsOf(plugin.manifest, me);
 
   const token = await signJwt(
     {
