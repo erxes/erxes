@@ -1149,6 +1149,13 @@
       "when": 1796208347108,
       "tag": "0163_agent_key_on_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796245010219,
+      "tag": "0164_plugin_event_agent_key",
+      "breakpoints": true
     }
   ]
 }

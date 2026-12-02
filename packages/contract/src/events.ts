@@ -63,7 +63,11 @@ export const EventInput = createUpdateSchema(events, {
     entityId: true,
   })
   .required({ type: true })
-  .extend({ actorUserId: Id.optional() })
+  .extend({
+    actorUserId: Id.optional(),
+    /** An agent acting for the actor did it: the API key it called with (`PluginMember.agentKeyId`). */
+    agentKeyId: Id.optional(),
+  })
   .refine(
     (value) => (value.subjectType === undefined) === (value.subjectId === undefined),
     'subjectType and subjectId go together',

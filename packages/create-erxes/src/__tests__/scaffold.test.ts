@@ -141,7 +141,7 @@ describe('scaffold', () => {
       /CREATE EXTENSION IF NOT EXISTS btree_gist;[\s\S]*FUNCTION core_tenant_visible[\s\S]*FUNCTION core_enable_tenant_rls/,
     );
     expect(await read(dir, 'api/src/test/core-calls.sql')).toMatch(
-      /FUNCTION core_publish_event[\s\S]*CREATE TABLE "core_events"[\s\S]*CREATE TABLE "core_audit_logs"/,
+      /FUNCTION core_publish_event[\s\S]*CREATE TABLE "core_events"[\s\S]*CREATE TABLE "core_audit_logs"[\s\S]*CREATE TABLE "core_api_keys"/,
     );
   });
 
