@@ -114,6 +114,16 @@ const settledWith = (tx: Db, kind: string, paymentIds: string[], exceptId: strin
     );
 
 /**
+ * What a payment the gateway confirms settles: a pending invoice, and one that
+ * was cancelled or expired while the payer was still paying (a gateway's cancel
+ * is best effort). A payment the gateway took is recorded, never dropped.
+ */
+const SETTLEABLE: Invoice['status'][] = ['pending', 'cancelled', 'expired'];
+
+/** Not paid yet, so a payment the gateway confirms would settle it (`SETTLEABLE`). */
+export const settleable = (status: Invoice['status']) => SETTLEABLE.includes(status);
+
+/**
  * Settles the invoice with `paymentId` unless a gateway of the same kind
  * already settled another invoice with it. The lock, held to the end of the
  * transaction, makes checks of two invoices offered the same payment take
@@ -145,7 +155,7 @@ const settleWith = async (
     .where(
       and(
         eq(paymentInvoices.id, invoice.id),
-        eq(paymentInvoices.status, 'pending'),
+        inArray(paymentInvoices.status, SETTLEABLE),
         paymentId ? notExists(settledWith(tx, kind, [paymentId], invoice.id)) : undefined,
       ),
     )
@@ -202,6 +212,12 @@ const markPaid = async (
 
     return now;
   }
+
+  if (invoice.status !== 'pending')
+    log.warn(
+      { invoice: invoice.id, was: invoice.status },
+      'the payer paid an invoice that was no longer pending; recorded it as paid',
+    );
 
   await settledByGateway(() =>
     publishCoreEvents(tx, {
@@ -261,27 +277,33 @@ export const invoiceWithGateway = async (tx: Db, id: string, lock = false) => {
 /**
  * Asks the gateway about a pending invoice and records the answer. The call
  * sits between two short scopes, so no transaction waits on the gateway, and
- * marking paid or expired is conditional on the invoice still being pending:
- * checks running at once settle it once. Call it outside any scope.
+ * marking paid or expired is conditional on the invoice's status: checks
+ * running at once settle it once. Call it outside any scope.
  *
- * `callbackBody` is what the gateway's callback posted: what the gateway needs
- * from it (`payments.callback`) is kept for later checks without
- * replacing what an earlier callback brought, and replaces it once the
+ * `callback` is set when the gateway calls, or sends the payer back: then a
+ * cancelled or expired invoice is asked about too, because the payer may have
+ * paid after all and a payment the gateway took must be recorded. Reads and
+ * background checks leave those alone. `callback.body` is what the gateway
+ * posted: what it needs from it (`payments.callback`) is kept for later checks
+ * without replacing what an earlier callback brought, and replaces it once the
  * gateway confirms the payment.
  */
-export const refresh = async (orgId: string, id: string, callbackBody?: unknown) => {
+export const refresh = async (orgId: string, id: string, callback?: { body?: unknown }) => {
   const { invoice, gateway } = await withOrg(orgId, (tx) => invoiceWithGateway(tx, id));
 
-  if (invoice.status !== 'pending' || !invoice.gatewayInvoiceId || !gateway) {
+  const asked =
+    invoice.status === 'pending' || (callback !== undefined && settleable(invoice.status));
+
+  if (!asked || !invoice.gatewayInvoiceId || !gateway) {
     return { invoice, gateway };
   }
 
   const { payments, client } = await gatewayAt(gateway);
 
   const brought =
-    callbackBody === undefined
+    callback?.body === undefined
       ? null
-      : (payments.callback?.(callbackBody, { invoiceId: invoice.id, amount: invoice.amount }) ??
+      : (payments.callback?.(callback.body, { invoiceId: invoice.id, amount: invoice.amount }) ??
         null);
 
   if (brought)
