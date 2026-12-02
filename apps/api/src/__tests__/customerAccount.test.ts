@@ -205,4 +205,57 @@ describe('customer accounts (decision 42)', { timeout: 300_000 }, () => {
     await aMinuteLater();
     expect((await t.app().signIn('other-account@example.com')).customer.id).toBe(kept.customer.id);
   });
+
+  it('lets staff delete an account the customer asks to be rid of; the customer stays', async () => {
+    const acme = await t.signedIn('forget-me@example.com', 'acme');
+    const outlet = await t.signedIn('forget-me@example.com', 'outlet');
+    const customerId = acme.customer.id;
+    const accounts = await t.owner().customerAccounts.list({ customerId });
+    const onAcme = accounts.data.find((account) => account.portalId === t.sites.acme);
+
+    if (!onAcme) throw new Error('no account on acme');
+
+    // Members without contacts.delete may not, and another customer's id finds nothing.
+    await expect(
+      t.member().customerAccounts.remove({ customerId, id: onAcme.id }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    const someoneElse = await t.owner().customers.create({ firstName: 'Else' });
+
+    await expect(
+      t.owner().customerAccounts.remove({ customerId: someoneElse.id, id: onAcme.id }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(await t.owner().customerAccounts.remove({ customerId, id: onAcme.id })).toEqual({
+      ok: true,
+    });
+
+    // Signed out at once, refresh tokens too; the other portal's account carries on.
+    await expect(acme.me.customerAccount.me({})).rejects.toMatchObject({ status: 401 });
+    await expect(
+      t.app().api.customerAuth.refresh({ refreshToken: acme.refreshToken }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect((await outlet.me.customerAccount.me({})).id).toBe(customerId);
+
+    const left = await t.owner().customerAccounts.list({ customerId });
+
+    expect(left.data.map((account) => account.portalId)).toEqual([t.sites.outlet]);
+    expect((await t.owner().customers.get({ id: customerId })).primaryEmail).toBe(
+      'forget-me@example.com',
+    );
+
+    // Audited by portal, without the logins.
+    const [entry] = (await t.owner().audit.list({ targetId: onAcme.id })).data;
+
+    expect(entry).toMatchObject({
+      action: 'customer_account.deleted',
+      targetLabel: 'acme shop',
+      metadata: { portalId: t.sites.acme, customerId },
+    });
+    expect(JSON.stringify(entry)).not.toContain('forget-me@example.com');
+
+    // Signing in again finds no account; they may sign up afresh.
+    await aMinuteLater();
+    await expect(t.app().signIn('forget-me@example.com')).rejects.toBeTruthy();
+  });
 });

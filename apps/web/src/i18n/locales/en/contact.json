@@ -9,7 +9,11 @@
     "last-signed-in": "Last signed in {{when}}",
     "never-signed-in": "Never signed in",
     "sessions_one": "{{count}} signed in now",
-    "sessions_other": "{{count}} signed in now"
+    "sessions_other": "{{count}} signed in now",
+    "delete": "Delete account",
+    "deleted": "Account deleted",
+    "delete-failed": "Could not delete the account",
+    "confirm-delete": "Delete their account on {{portal}}? They are signed out and can no longer sign in with {{logins}}. The customer and their orders stay."
   },
   "lead": {
     "_": "Lead",

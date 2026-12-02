@@ -257,3 +257,24 @@ export const listCustomerAccounts = async (client: Db, customerId: string) => ({
       .limit(limit),
   ),
 });
+
+/**
+ * Deletes one of the customer's portal accounts; its logins and sessions go with it (cascade),
+ * so the customer is signed out at once. The customer record stays.
+ */
+export const removeCustomerAccount = async (
+  client: Db,
+  input: { customerId: string; id: string },
+) => {
+  const [account] = await accountRows(client)
+    .where(
+      and(eq(customerAccounts.id, input.id), eq(customerAccounts.customerId, input.customerId)),
+    )
+    .limit(1);
+
+  if (!account) throw notFound('Account');
+
+  await client.delete(customerAccounts).where(eq(customerAccounts.id, account.id));
+
+  return account;
+};
