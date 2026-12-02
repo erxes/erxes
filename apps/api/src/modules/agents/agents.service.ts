@@ -18,6 +18,7 @@ import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
 import { chosenModel } from '~/modules/assistant/connections.service';
+import { offers } from '~/modules/assistant/providers';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
@@ -166,7 +167,10 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
   const before = await agentOrThrow(client, id);
   const { inTeam, ...settings } = input;
 
-  await checkSettings(client, settings);
+  const keepsUnoffered =
+    before.provider !== null && settings.provider === before.provider && !offers(before.provider);
+
+  await checkSettings(client, keepsUnoffered ? { ...settings, provider: undefined } : settings);
 
   const [row] = await client
     .update(agents)

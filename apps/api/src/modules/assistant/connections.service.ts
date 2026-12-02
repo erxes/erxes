@@ -2,16 +2,11 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { type ConnectedProvider, connectedProviders } from './connectedProviders';
-import { DEFAULT_MODELS, unreadableKey } from './providers';
+import { DEFAULT_MODELS, noConnection, offers, unreadableKey } from './providers';
 import { getSettings } from './settings.service';
 
 const usable = (connected: ConnectedProvider | undefined) => {
-  if (!connected) {
-    throw fail(
-      'ASSISTANT_NO_CONNECTION',
-      'Connect an AI provider in Settings › Integrations › AI Provider to use the assistant',
-    );
-  }
+  if (!connected) throw fail('ASSISTANT_NO_CONNECTION', noConnection());
 
   if (!connected.key) throw fail('ASSISTANT_KEY_UNREADABLE', unreadableKey(connected.provider));
 
@@ -22,13 +17,15 @@ type Asked = { provider?: AssistantProvider | undefined; model?: string | undefi
 
 /**
  * The connection and model a run asks for, else the organisation's default provider and model;
- * no connection when that provider isn't connected.
+ * no connection when that provider isn't connected. A provider this deployment doesn't offer,
+ * with its model, counts as not asked.
  */
 export const chosenModel = async (client: Db, asked: Asked = {}) => {
   const connected = await connectedProviders(client);
   const settings = await getSettings(client);
+  const offered = asked.provider && !offers(asked.provider) ? {} : asked;
   const byDefault = connected.find((entry) => entry.provider === settings.defaultProvider);
-  const provider = asked.provider ?? (byDefault ?? connected[0])?.provider;
+  const provider = offered.provider ?? (byDefault ?? connected[0])?.provider;
 
   const fallback =
     provider && provider === settings.defaultProvider && settings.defaultModel
@@ -37,7 +34,7 @@ export const chosenModel = async (client: Db, asked: Asked = {}) => {
 
   return {
     connection: connected.find((entry) => entry.provider === provider),
-    model: asked.model ?? fallback,
+    model: offered.model ?? fallback,
   };
 };
 

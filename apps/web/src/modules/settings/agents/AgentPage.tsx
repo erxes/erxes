@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
-import { PROVIDER_LABELS } from '~/modules/assistant/providers';
+import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
 import { AgentFields } from './AgentFields';
@@ -44,11 +44,18 @@ const useRefresh = (id: string) => {
 const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { runsOn } = agent;
+  const erxesAiOnly = useErxesAiOnly();
+  const offered = useOffered();
 
   if (!runsOn) {
     return (
       <p className="text-sm text-destructive-text">
-        {t('runs-on-none', 'No AI provider is connected: connect one in Settings › Integrations.')}
+        {erxesAiOnly
+          ? t('runs-on-erxes-unavailable', 'erxes AI is not available right now.')
+          : t(
+              'runs-on-none',
+              'No AI provider is connected: connect one in Settings › Integrations.',
+            )}
       </p>
     );
   }
@@ -57,7 +64,7 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
 
   return (
     <p className="text-sm text-muted-foreground">
-      {agent.provider
+      {agent.provider && offered(agent.provider)
         ? t('runs-on', 'Answers with {{model}}.', { model })
         : t('runs-on-default', "Answers with {{model}}, the organisation's default.", { model })}
     </p>

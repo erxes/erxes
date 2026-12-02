@@ -1,5 +1,6 @@
 import type { ActionInfo, AutomationStep } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
+import { offeredHere } from '~/modules/assistant/providers';
 import { flowProblems, stepOutputFields } from '../flowChecks';
 import { armsOf, cloneStep } from '../flowModel';
 import { describeStep } from '../flowText';
@@ -195,7 +196,7 @@ describe('stepOutputFields', () => {
           ],
         },
       ],
-      actions,
+      { actions, known: actions, offered: (provider) => offeredHere(provider, false) },
     );
 
     expect(bad.get('bad')).toEqual([
@@ -207,5 +208,32 @@ describe('stepOutputFields', () => {
 
     expect(copy.id).not.toBe('dec');
     expect(copy.type === 'decide' && copy.otherwise[0]?.id).not.toBe('o1');
+  });
+
+  it('flags a decide step on OpenAI on SaaS, where only self-hosted erxes offers it', () => {
+    const onOpenAi: AutomationStep = {
+      id: 'ask',
+      type: 'decide',
+      provider: 'openai',
+      question: 'Is this a business customer?',
+      state: '',
+      paths: [
+        { label: 'Yes', steps: [] },
+        { label: 'No', steps: [] },
+      ],
+      otherwise: [],
+    };
+
+    const problemsWhere = (erxesAiOnly: boolean) =>
+      flowProblems([onOpenAi, { ...onOpenAi, id: 'safe', provider: 'typesafe' }], {
+        actions,
+        known: actions,
+        offered: (provider) => offeredHere(provider, erxesAiOnly),
+      });
+
+    expect(Object.fromEntries(problemsWhere(true))).toEqual({
+      ask: ['OpenAI comes with self-hosted erxes'],
+    });
+    expect(problemsWhere(false).size).toBe(0);
   });
 });

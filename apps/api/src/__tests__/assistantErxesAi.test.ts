@@ -5,10 +5,12 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { chat, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
-import { fakeModel } from './fakeModel';
+import { connectProvider, fakeModel } from './fakeModel';
 import { useTwoOrgs } from './support';
 
 const PLATFORM_TOKEN = 'erxes-io-platform-token-for-tests-0001';
+
+const OWN_KEY = 'own-openai-key-for-tests-0001';
 
 const BUY_URL = 'https://erxes.io/organizations/acme/credits';
 
@@ -109,6 +111,192 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
       expect((await t.member().assistant.models({})).data).toEqual([]);
     } finally {
       config.saas.enabled = true;
+    }
+  });
+
+  it("is the only provider on SaaS, where the organisation's own keys stay unused", async () => {
+    const own = await fakeModel(OWN_KEY);
+
+    Object.assign(config.assistant.endpoints, { openai: own.url });
+
+    const owner = t.owner();
+
+    const aiTiles = async () =>
+      (await owner.integrations.list()).data.flatMap((tile) =>
+        tile.category === 'ai' ? [tile.key] : [],
+      );
+
+    try {
+      config.saas.enabled = false;
+
+      const connection = await connectProvider(owner, OWN_KEY, 'openai');
+
+      await owner.assistant.updateSettings({ defaultProvider: 'openai', defaultModel: 'gpt-5.6' });
+
+      const { id } = await owner.agents.create({
+        name: 'Own key',
+        instructions: 'Answer.',
+        provider: 'openai',
+        model: 'gpt-5.6',
+        access: { areas: { products: 'read' } },
+      });
+
+      config.saas.enabled = true;
+
+      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'erxes' }]);
+      expect((await t.member().assistant.models({})).data.map((entry) => entry.provider)).toEqual([
+        'erxes',
+      ]);
+      expect(await owner.assistant.settings({})).toMatchObject({
+        defaultProvider: null,
+        defaultModel: null,
+      });
+      expect((await owner.agents.get({ id })).runsOn).toEqual({
+        provider: 'erxes',
+        model: 'anthropic/claude-sonnet-5.5',
+      });
+      expect(await aiTiles()).toEqual([]);
+
+      await expect(connectProvider(owner, OWN_KEY, 'openai', 'OpenAI again')).rejects.toMatchObject(
+        { status: 402, code: 'NOT_IN_PLAN' },
+      );
+      await expect(
+        owner.integrations.update({ key: 'openai', id: connection.id, keys: { apiKey: OWN_KEY } }),
+      ).rejects.toMatchObject({ status: 402, code: 'NOT_IN_PLAN' });
+      await expect(owner.automations.decisionModels({ provider: 'openai' })).rejects.toMatchObject({
+        status: 402,
+        code: 'NOT_IN_PLAN',
+      });
+      await expect(
+        owner.assistant.updateSettings({ defaultProvider: 'openai', defaultModel: 'gpt-5.6' }),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+
+      gateway.script(() => ({ text: 'Hello from erxes AI' }));
+
+      const { view } = await chat(t.member(), {
+        message: userMessage('Hi'),
+        provider: 'openai',
+        model: 'gpt-5.6',
+      });
+
+      expect(textOf(view)).toBe('Hello from erxes AI');
+      expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');
+      expect(own.chats()).toEqual([]);
+
+      config.saas.enabled = false;
+
+      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'openai' }]);
+      expect(await owner.assistant.settings({})).toMatchObject({
+        defaultProvider: 'openai',
+        defaultModel: 'gpt-5.6',
+      });
+      expect(await aiTiles()).toContain('openai');
+    } finally {
+      config.saas.enabled = true;
+      await own.close();
+    }
+  });
+
+  it('saves an agent kept on an own-key provider on SaaS, and lets no agent pick one', async () => {
+    const own = await fakeModel(OWN_KEY);
+
+    Object.assign(config.assistant.endpoints, { openai: own.url });
+
+    const owner = t.owner();
+
+    try {
+      config.saas.enabled = false;
+
+      await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI for agents');
+
+      const kept = await owner.agents.create({
+        name: 'Kept on OpenAI',
+        instructions: 'Answer.',
+        provider: 'openai',
+        model: 'gpt-5.6',
+        access: { areas: { products: 'read' } },
+      });
+
+      const plain = await owner.agents.create({
+        name: 'On the default',
+        instructions: 'Answer.',
+        access: { areas: { products: 'read' } },
+      });
+
+      config.saas.enabled = true;
+
+      const { provider, model, portalId, web, inTeam } = kept;
+
+      await expect(
+        owner.agents.update({
+          id: kept.id,
+          name: 'Renamed on SaaS',
+          instructions: 'Answer briefly.',
+          provider,
+          model,
+          portalId,
+          web,
+          inTeam,
+        }),
+      ).resolves.toMatchObject({ name: 'Renamed on SaaS', provider: 'openai', model: 'gpt-5.6' });
+      expect((await owner.agents.get({ id: kept.id })).runsOn).toEqual({
+        provider: 'erxes',
+        model: 'anthropic/claude-sonnet-5.5',
+      });
+
+      await expect(
+        owner.agents.update({ id: plain.id, provider: 'openai', model: 'gpt-5.6' }),
+      ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+
+      config.saas.enabled = false;
+
+      expect(await owner.agents.get({ id: kept.id })).toMatchObject({
+        provider: 'openai',
+        model: 'gpt-5.6',
+        runsOn: { provider: 'openai', model: 'gpt-5.6' },
+      });
+    } finally {
+      config.saas.enabled = true;
+      await own.close();
+    }
+  });
+
+  it('keeps own-key AI connections out of every integration read on SaaS, and lists them self-hosted', async () => {
+    const own = await fakeModel(OWN_KEY);
+
+    Object.assign(config.assistant.endpoints, { openai: own.url });
+
+    const owner = t.owner();
+
+    const connectionIds = async (key?: 'openai') =>
+      (await owner.integrations.connections(key ? { key } : {})).data.map(
+        (connection) => connection.id,
+      );
+
+    const notInPlan = { status: 402, code: 'NOT_IN_PLAN' };
+
+    try {
+      config.saas.enabled = false;
+
+      const { id } = await connectProvider(owner, OWN_KEY, 'openai', 'OpenAI listed');
+
+      expect(await connectionIds('openai')).toContain(id);
+      expect(await connectionIds()).toContain(id);
+      expect((await owner.integrations.subscriptions({ key: 'openai' })).data).toEqual([]);
+
+      config.saas.enabled = true;
+
+      expect(await connectionIds()).not.toContain(id);
+      await expect(connectionIds('openai')).rejects.toMatchObject(notInPlan);
+      await expect(owner.integrations.subscriptions({ key: 'openai' })).rejects.toMatchObject(
+        notInPlan,
+      );
+      await expect(
+        owner.integrations.records({ key: 'openai', recordType: 'models' }),
+      ).rejects.toMatchObject(notInPlan);
+    } finally {
+      config.saas.enabled = true;
+      await own.close();
     }
   });
 });
