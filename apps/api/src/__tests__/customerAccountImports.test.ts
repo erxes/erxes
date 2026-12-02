@@ -152,6 +152,56 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     );
   });
 
+  it('gives an account without a password the old one, and a retry that changes nothing is quiet', async () => {
+    await passwordsOn('acme');
+
+    const gan = await customer('Gan');
+
+    const input = {
+      customerId: gan.id,
+      portalId: t.sites.acme,
+      createdAt: CREATED_AT,
+      logins: [{ kind: 'email' as const, value: 'gan@example.com' }],
+    };
+
+    const first = await t.owner().customerAccounts.import(input);
+
+    // An id no record holds doesn't stop it: the account keeps the id it has.
+    const second = await t.owner().customerAccounts.import({
+      ...input,
+      id: 'oLdPoRtAlUsEr0000003',
+      passwordHash: await hash(sha256('kept'), 10),
+    });
+
+    expect(second.id).toBe(first.id);
+
+    const signedIn = await t.app().api.customerAuth.signInWithPassword({
+      kind: 'email',
+      value: 'gan@example.com',
+      password: 'kept',
+    });
+
+    expect(signedIn.accessToken).toBeTruthy();
+
+    await t.owner().customerAccounts.import(input);
+
+    const audit = await t.owner().audit.list({ action: 'customer_account.imported' });
+    const changes = audit.data.filter((entry) => entry.targetId === first.id);
+
+    expect(changes).toHaveLength(2);
+    expect(changes.map((entry) => entry.targetLabel)).toEqual([
+      'gan@example.com',
+      'gan@example.com',
+    ]);
+    expect(changes.map((entry) => entry.metadata)).toContainEqual(
+      expect.objectContaining({ created: false, passwordSet: true, loginsAdded: 0 }),
+    );
+
+    await expect(
+      t.owner().customerAccounts.import({ ...input, customerId: 'nOsUcHcUsToMeR00001' }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   it("refuses a login or id another account holds, another org's portal and members", async () => {
     const [chuluun, dorj] = await Promise.all([customer('Chuluun'), customer('Dorj')]);
 
@@ -173,7 +223,7 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     ).rejects.toMatchObject({
       status: 409,
       code: 'TAKEN',
-      data: { field: 'logins' },
+      data: { field: 'logins', values: ['shared@example.com'] },
     });
     await expect(
       t.owner().customerAccounts.import({
