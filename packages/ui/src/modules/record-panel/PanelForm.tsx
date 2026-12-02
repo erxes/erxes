@@ -71,9 +71,9 @@ export const PanelFormRow = ({
           )}
         </PanelLabel>
       </LabelTag>
-      <div className="group/panel-value relative flex min-h-7 min-w-0 flex-col justify-center text-xs [&_button:not([role=switch])]:text-xs [&_input]:text-xs [&_input:placeholder-shown]:pl-7">
+      <div className="group/panel-value relative flex min-h-7 min-w-0 flex-col justify-center text-xs [&_button:not([role=switch])]:text-xs [&_input]:text-xs [&_input:placeholder-shown:not([role=combobox])]:pl-7">
         <Icon
-          className="pointer-events-none absolute left-2 top-1/2 z-1 hidden size-3.5 -translate-y-1/2 text-muted-foreground group-has-[input:placeholder-shown]/panel-value:block"
+          className="pointer-events-none absolute left-2 top-1/2 z-1 hidden size-3.5 -translate-y-1/2 text-muted-foreground group-has-[input:placeholder-shown:not([role=combobox])]/panel-value:block"
           aria-hidden="true"
         />
         {/* Pickers in the row are named by the label, then their value ("Category No category"). */}
