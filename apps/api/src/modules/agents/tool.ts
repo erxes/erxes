@@ -1,15 +1,39 @@
-import { defineTool } from '@earendil-works/pi-durable';
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import {
+  defineTool,
+  type EntryRecord,
+  LiveDoc,
+  type ToolExecutionApi,
+} from '@earendil-works/pi-durable';
 import { z } from 'zod';
+
+export interface AgentToolCall {
+  callId: string;
+  runInputs: () => Promise<(EntryRecord | undefined)[]>;
+}
 
 interface AgentToolSpec<Input extends z.ZodObject> {
   name: string;
   description: string;
   input: Input;
   /** `callId` names this call in its conversation: the same after a restart, so work keyed by it runs once. */
-  execute: (input: z.output<Input>, call: { callId: string }) => unknown;
+  execute: (input: z.output<Input>, call: AgentToolCall) => unknown;
   /** End the run after this call: the member answers it with their next message. */
   terminate?: boolean;
 }
+
+const runInputs = async (api: ToolExecutionApi) => {
+  const live = await api.snapshot(LiveDoc, api.conversationId, BACKGROUND_CONTEXT);
+  const inputs = live?.run?.inputs ?? [];
+
+  return api.commit(async (tx) => {
+    const placed = await Promise.all(inputs.map((id) => tx.submission(id)));
+
+    return Promise.all(
+      placed.map(async (input) => (input?.entry === undefined ? undefined : tx.entry(input.entry))),
+    );
+  }, BACKGROUND_CONTEXT);
+};
 
 /** A tool whose arguments a zod schema checks; the model reads its result as JSON. */
 export const agentTool = <Input extends z.ZodObject>(spec: AgentToolSpec<Input>) =>
@@ -18,7 +42,10 @@ export const agentTool = <Input extends z.ZodObject>(spec: AgentToolSpec<Input>)
     description: spec.description,
     parameters: z.toJSONSchema(spec.input),
     execute: async (args, api) => {
-      const result: unknown = await spec.execute(spec.input.parse(args), { callId: api.callId });
+      const result: unknown = await spec.execute(spec.input.parse(args), {
+        callId: api.callId,
+        runInputs: () => runInputs(api),
+      });
 
       return {
         output: [{ type: 'text', text: JSON.stringify(result) ?? 'null' }],

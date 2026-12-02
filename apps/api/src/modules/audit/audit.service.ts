@@ -22,7 +22,7 @@ import type { AuditInput } from './alertRules';
 import { raiseAlerts } from './alerts';
 
 /** The actor columns of the entries and where they came from (`core` or the plugin). */
-type RecordedBy = ReturnType<typeof actorOf> & { source: string };
+type RecordedBy = ReturnType<typeof actorOf> & { source: string; agent?: { keyId: string } };
 
 const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => {
   if (!entries.length) {
@@ -42,13 +42,21 @@ const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => 
       targetId: entry.targetId ?? null,
       targetLabel: entry.targetLabel ?? null,
       changes: entry.changes ?? null,
-      // Done by an automation's action: say which, on every entry.
-      metadata: cause
-        ? {
-            ...entry.metadata,
-            automation: { id: cause.automationId, name: cause.automationName, run: cause.runId },
-          }
-        : (entry.metadata ?? null),
+      // Done by an automation's action, or by an agent for the actor: say which, on every entry.
+      metadata:
+        cause || by.agent
+          ? {
+              ...entry.metadata,
+              ...(cause && {
+                automation: {
+                  id: cause.automationId,
+                  name: cause.automationName,
+                  run: cause.runId,
+                },
+              }),
+              ...(by.agent && { agent: by.agent }),
+            }
+          : (entry.metadata ?? null),
       ip: entry.ip ?? ip,
       userAgent: entry.userAgent ?? userAgent,
       source: by.source,
@@ -76,9 +84,12 @@ const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => 
 export const recordAudit = (client: Db, input: AuditInput | AuditInput[]) => {
   const who = caller();
 
+  const agent =
+    who.type === 'user' && who.onBehalfOf && who.apiKeyId ? { keyId: who.apiKeyId } : undefined;
+
   return writeAudit(
     client,
-    { ...actorOf(who), source: sourceOf(who) },
+    { ...actorOf(who), source: sourceOf(who), ...(agent && { agent }) },
     Array.isArray(input) ? input : [input],
   );
 };

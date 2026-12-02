@@ -12,7 +12,7 @@ import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
-import { declaredAgent, pluginAgentConversation } from './pluginAgentScope';
+import { declaredAgent, pluginAgentConversation, runMember } from './pluginAgentScope';
 
 const CORE_AGENT_TYP = 'erxes-core-agent+jwt';
 
@@ -111,6 +111,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
         return agentSetup(tx, scope, {
           ...setup,
           actorId: name,
+          member: runMember,
           finished: async ({ answer, blocks, handOff }) => {
             const finished = PluginAgentFinished.parse({ ...to, answer, blocks });
 

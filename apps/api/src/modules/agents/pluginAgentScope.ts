@@ -1,9 +1,11 @@
+import type { EntryRecord, InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { AgentConversationKey, Id, type PluginAgentConversation } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { activeInstallation } from '~/modules/plugins/pluginDelivery';
 import type { AgentScope } from './agent';
+import type { AgentToolCall } from './tool';
 
 /**
  * A conversation's key in its agent's storage, `<org>:<instance>:<conversation>`. Storage keys
@@ -24,6 +26,42 @@ export const pluginAgentConversation = (key: string, scope: AgentScope) => {
   if (orgId !== scope.orgId) throw new Error(`${scope.key} is not ${scope.orgId}'s conversation`);
 
   return { key, instance, conversation };
+};
+
+const MEMBER_INPUT = 'agent.member';
+
+const PLAIN_INPUT = 'pi.user';
+
+const ForMember = z.object({ forUserId: Id });
+
+export const pluginInput = (text: string, forUserId?: string): InputSubmissionDraft => ({
+  type: 'input',
+  content: text,
+  ...(forUserId ? { entry: { kind: MEMBER_INPUT, data: { forUserId } } } : {}),
+});
+
+const UNKNOWN_MEMBER = "Who this run is for can't be read, so it calls nothing";
+
+const memberOfInput = (entry: EntryRecord | undefined) => {
+  if (entry?.kind === MEMBER_INPUT) return ForMember.parse(entry.data).forUserId;
+
+  if (entry?.kind === PLAIN_INPUT) return null;
+
+  throw new Error(UNKNOWN_MEMBER);
+};
+
+export const runMember = async (call: AgentToolCall) => {
+  const inputs = await call.runInputs();
+
+  if (!inputs.length) throw new Error(UNKNOWN_MEMBER);
+
+  const members = new Set(inputs.map(memberOfInput));
+
+  if (members.size > 1) throw new Error('One run answers messages for different members');
+
+  const [member = null] = members;
+
+  return member;
 };
 
 /**

@@ -14,7 +14,13 @@ import { bodyDigest, verifyCoreToken, type VerifyOptions } from './coreToken';
 
 /** The signed-in member a plugin UI calls the plugin's API for. */
 export interface PluginMember {
+  /** Who the call is for: the member, also when an agent acting for them calls (`agentKeyId`). */
   userId: string;
+  /**
+   * Set when an agent made the call for `userId`: the API key it acts by. Its `permissions` are
+   * what both the key and the member allow.
+   */
+  agentKeyId?: string;
   orgId: string;
   /** `owner`, `admin`, `member` or a custom role key. */
   role: string;
@@ -94,8 +100,10 @@ const member = (claims: {
   saas: boolean;
   bundles: string[];
   support?: boolean;
+  agentKey?: string;
 }): PluginMember => ({
   userId: claims.sub,
+  ...(claims.agentKey ? { agentKeyId: claims.agentKey } : {}),
   orgId: claims.org,
   role: claims.role,
   permissions: claims.permissions,
@@ -126,6 +134,7 @@ const SessionClaims = z.object({
   role: z.string(),
   permissions: z.array(z.string()),
   support: SupportClaim,
+  agentKey: z.string().min(1).optional(),
   ...PlanClaims,
 });
 

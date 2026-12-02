@@ -1,4 +1,8 @@
-import { AGENT_API_TOOLS, AGENT_RUN_STATUSES, AGENT_TEMPLATES } from '@erxes/core-db/enums';
+import {
+  AGENT_API_TOOLS,
+  AGENT_RUN_STATUSES,
+  AGENT_TEMPLATES,
+} from '@erxes/core-db/assistantEnums';
 import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';

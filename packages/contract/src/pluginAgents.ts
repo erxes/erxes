@@ -1,3 +1,4 @@
+import { AGENT_AUDIENCES } from '@erxes/core-db/assistantEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import {
@@ -49,10 +50,20 @@ export const PluginAgentSetupRequest = PluginAgentConversation.extend({ orgId: I
 export type PluginAgentSetupRequest = z.infer<typeof PluginAgentSetupRequest>;
 
 /**
+ * Who the agent talks with: `customer` (the default) keeps permissions and errors to itself and
+ * hands off to a person; `team` talks with members, names internal records and says which
+ * permission a refused call needs and who lacks it.
+ */
+export const PluginAgentAudience = z.enum(AGENT_AUDIENCES);
+
+export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
+
+/**
  * The plugin's answer to a setup request: what the run needs. Null provider and model: the
  * organisation's default. `keyId`: an API key made for this plugin (`apiKeys.create` with
  * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
- * `portalId` gives it the portal's guest routes, and `customerId` that customer's own.
+ * `portalId` gives it the portal's guest routes, and `customerId` that customer's own; a `team`
+ * agent takes neither.
  */
 export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
   .extend({
@@ -62,10 +73,15 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
     keyId: Id.nullable().default(null),
     portalId: AgentSettings.shape.portalId.default(null),
     customerId: Id.nullable().default(null),
+    audience: PluginAgentAudience.default('customer'),
   })
   .refine((setup) => setup.customerId === null || setup.portalId !== null, {
     message: 'a customer goes with a portal',
     path: ['customerId'],
+  })
+  .refine((setup) => setup.audience === 'customer' || setup.portalId === null, {
+    message: 'a team agent serves no portal',
+    path: ['portalId'],
   });
 
 export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
@@ -83,6 +99,11 @@ export const PluginAgentFailed = PluginAgentRunEvent.extend({ reason: z.string()
 export const PluginAgentHandedOff = PluginAgentRunEvent.extend({ reason: z.string() });
 
 const Text = z.string().trim().min(1).max(20_000);
+
+const Message = PluginAgentConversation.extend({ text: Text, forUserId: Id.optional() });
+
+const FOR_USER =
+  "forUserId: an active member of the organisation the run acts for: it may do only what both the key and the member may, and a refused call names who lacks the permission; 404 NOT_FOUND for anyone else (off, a bot, another organisation's). Plugin routes the agent calls get that member as the session's user, and the key in agentKey. Without forUserId the run has the key's own rights: that is for the plugin's own background work, so a run a person starts must always name them. A conversation that serves a portal takes none";
 
 const PATH = '/plugin-agents/{key}/{instance}/{conversation}';
 
@@ -111,23 +132,18 @@ export const pluginAgentsContract = {
       method: 'POST',
       path: `${PATH}/messages`,
       summary: "Send a message to the plugin's agent",
-      description: `Start a run in one conversation of the plugin's own agent and return at once. Core asks the plugin's setup route for what it runs with, and sends core.plugin_agent.finished or core.plugin_agent.failed to this plugin, then core.plugin_agent.handed_off when the agent gives the conversation to a person. requestId makes a retry land once. ${SETUP_FAILS}`,
+      description: `Start a run in one conversation of the plugin's own agent and return at once. Core asks the plugin's setup route for what it runs with, and sends core.plugin_agent.finished or core.plugin_agent.failed to this plugin, then core.plugin_agent.handed_off when the agent gives the conversation to a person. requestId makes a retry land once. ${FOR_USER}. ${SETUP_FAILS}`,
     })
-    .input(
-      PluginAgentConversation.extend({
-        text: Text,
-        requestId: z.string().min(1).max(128).optional(),
-      }),
-    )
+    .input(Message.extend({ requestId: z.string().min(1).max(128).optional() }))
     .output(z.object({ ok: z.literal(true) })),
   pluginAsk: running
     .route({
       method: 'POST',
       path: `${PATH}/ask`,
       summary: "Ask the plugin's agent and wait",
-      description: `Send a message into one conversation of the plugin's own agent and wait for the answer, with the model that gave it and why it handed off. ${SETUP_FAILS}; also when the run ends without an answer`,
+      description: `Send a message into one conversation of the plugin's own agent and wait for the answer, with the model that gave it and why it handed off. ${FOR_USER}. ${SETUP_FAILS}; also when the run ends without an answer`,
     })
-    .input(PluginAgentConversation.extend({ text: Text }))
+    .input(Message)
     .output(AgentAnswer.extend({ model: z.string(), handedOff: z.string().nullable() })),
   pluginRuns: base
     .route({

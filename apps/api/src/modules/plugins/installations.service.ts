@@ -181,7 +181,8 @@ export const uninstallPlugin = async (name: string) => {
  * core's public keys (JWKS), never sees core's session cookie, and can't use
  * it anywhere else (`aud` is the plugin). An API key gets one for a plugin it opens, with
  * its maker's actions there at most; a read-only key's token says `read_only`, so the
- * plugin refuses changes (`canChange()`).
+ * plugin refuses changes (`canChange()`). An agent acting for a member signs that member as
+ * `sub`, with what both allow, and names its key in `agentKey`.
  */
 export const pluginSession = async (name: string) => {
   const me = caller('user');
@@ -224,6 +225,7 @@ export const pluginSession = async (name: string) => {
       ...planOfPlugin(plan, name),
       access,
       support: me.support === true,
+      ...(me.onBehalfOf && me.apiKeyId ? { agentKey: me.apiKeyId } : {}),
     },
     {
       typ: PLUGIN_SESSION_TYP,

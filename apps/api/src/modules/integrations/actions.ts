@@ -13,7 +13,7 @@ import {
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { INVOICE_ACTIONS } from '~/modules/payments/invoiceActions';
 import { uses } from './connectable';
-import { allowsPersonal, assistantMayUse, ownFirst, usable, withinReach } from './scopes';
+import { allowsPersonal, callerMayUse, ownFirst, usable, withinReach } from './scopes';
 import { clientOf, connectionsWithSecret } from './connections';
 import {
   CONNECTION_FIELD,
@@ -170,7 +170,7 @@ export const connectedIntegrations = async (client: Db): Promise<Connections> =>
         (row) =>
           row.key === integration.key &&
           (row.ownerId !== null || uses(integration)) &&
-          assistantMayUse(row.ownerId),
+          callerMayUse(row.ownerId),
       );
 
       return own.length ? own.map((row) => ({ value: row.id, label: row.name })) : null;
