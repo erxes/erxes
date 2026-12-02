@@ -81,6 +81,12 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   `useOpenRecord().open({ contentType, contentId, tab: 'leave' })`. Forms are core's
   `PanelFormRow` rows with Cancel and Save at the bottom; nothing saves until
   Save. Dialogs are for confirmations, not forms.
+- An agent the API runs (the manifest's `agents`, `api/src/modules/helper`) talks in core's
+  one assistant chat, never a chat of the plugin's. `CONFIG.assistantAgents` gives each its
+  `icon` and a `Card` about what the conversation is about (`instance`), which core pins above
+  it; core adds the agent's name, summary and the plugin's badge. Open it with erxes-ui's
+  `assistantAgentPath({ plugin: PLUGIN, agentKey, instance })`, as the item panel's "Ask helper"
+  does (`src/modules/helper/Helper.tsx`).
 - Something that must outlive a page, such as a softphone during a call, is
   `CONFIG.floatingWidget`: one component core mounts once on every page and keeps
   across navigation, in the bottom-right corner above the page. Load it lazily,
