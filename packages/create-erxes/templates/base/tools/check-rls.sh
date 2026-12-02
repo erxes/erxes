@@ -5,6 +5,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+if ! command -v psql > /dev/null; then
+  echo 'check:rls needs psql, the Postgres client: brew install libpq && brew link --force libpq, or apt install postgresql-client' >&2
+  exit 1
+fi
+
 server=${DATA_TEST_URL:?Set DATA_TEST_URL to a Postgres superuser URL, as for vp run test}
 name="__id___rls_check_$$"
 # The same server and options, another database (a dbname option would override the path).
