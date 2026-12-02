@@ -49,6 +49,7 @@ const addEntry = async (
       link: event.link,
       actorType: event.actorType,
       actorId: event.actorId,
+      agentKeyId: event.agentKeyId,
       occurredAt: event.occurredAt,
     })
     .onConflictDoNothing()

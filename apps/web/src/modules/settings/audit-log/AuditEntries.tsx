@@ -30,37 +30,73 @@ const formatValue = (value: unknown) => {
   return JSON.stringify(value);
 };
 
-const EntryDetails = ({ entry }: { entry: AuditEntry }) => (
-  <div className="space-y-2 bg-muted/40 px-12 py-3 text-xs">
-    {entry.changes && (
-      <table className="w-full max-w-2xl">
-        <tbody>
-          {Object.entries(entry.changes).map(([field, [before, after]]) => (
-            <tr key={field} className="align-top">
-              <td className="w-40 py-0.5 pr-3 font-medium">{field}</td>
-              <td className="py-0.5 pr-3 text-muted-foreground line-through">
-                {formatValue(before)}
-              </td>
-              <td className="py-0.5">{formatValue(after)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )}
-    {entry.metadata && (
-      <pre className="max-w-2xl overflow-x-auto rounded bg-background p-2 text-2xs">
-        {JSON.stringify(entry.metadata, null, 2)}
-      </pre>
-    )}
-    <p className="text-muted-foreground">
-      <span className="font-mono">{entry.action}</span>
-      {[entry.ip && ` · IP ${entry.ip}`, entry.userAgent && ` · ${entry.userAgent}`]
-        .filter(Boolean)
-        .join('')}
-      {entry.targetId && ` · ${entry.targetType} ${entry.targetId}`}
-    </p>
-  </div>
-);
+const withoutAgent = (metadata: AuditEntry['metadata']) => {
+  const rest = Object.entries(metadata ?? {}).filter(([key]) => key !== 'agent');
+
+  return rest.length ? Object.fromEntries(rest) : null;
+};
+
+const EntryDetails = ({ entry }: { entry: AuditEntry }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'audit-log' });
+  const metadata = withoutAgent(entry.metadata);
+
+  return (
+    <div className="space-y-2 bg-muted/40 px-12 py-3 text-xs">
+      {entry.agentKeyId && (
+        <p>
+          <span className="font-medium">{t('agent-key', 'Agent key')}</span>{' '}
+          {entry.agentKeyName ?? t('removed-key', 'A removed key')}
+        </p>
+      )}
+      {entry.changes && (
+        <table className="w-full max-w-2xl">
+          <tbody>
+            {Object.entries(entry.changes).map(([field, [before, after]]) => (
+              <tr key={field} className="align-top">
+                <td className="w-40 py-0.5 pr-3 font-medium">{field}</td>
+                <td className="py-0.5 pr-3 text-muted-foreground line-through">
+                  {formatValue(before)}
+                </td>
+                <td className="py-0.5">{formatValue(after)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {metadata && (
+        <pre className="max-w-2xl overflow-x-auto rounded bg-background p-2 text-2xs">
+          {JSON.stringify(metadata, null, 2)}
+        </pre>
+      )}
+      <p className="text-muted-foreground">
+        <span className="font-mono">{entry.action}</span>
+        {[entry.ip && ` · IP ${entry.ip}`, entry.userAgent && ` · ${entry.userAgent}`]
+          .filter(Boolean)
+          .join('')}
+        {entry.targetId && ` · ${entry.targetType} ${entry.targetId}`}
+      </p>
+    </div>
+  );
+};
+
+const EntryBadges = ({ entry }: { entry: AuditEntry }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'audit-log' });
+
+  return (
+    <>
+      {entry.source !== 'core' && (
+        <Badge variant="secondary" size="sm">
+          {pluginLabel(entry.source)}
+        </Badge>
+      )}
+      {entry.agentKeyId && (
+        <Badge variant="secondary" size="sm">
+          {t('agent', 'Agent')}
+        </Badge>
+      )}
+    </>
+  );
+};
 
 const EntryRow = ({
   entry,
@@ -130,11 +166,7 @@ const EntryRow = ({
           >
             {auditSentence(entry, i18n.language)}
           </button>
-          {entry.source !== 'core' && (
-            <Badge variant="secondary" size="sm">
-              {pluginLabel(entry.source)}
-            </Badge>
-          )}
+          <EntryBadges entry={entry} />
         </span>
       </td>
       <td className="px-3 py-2 font-mono text-xs whitespace-nowrap text-muted-foreground">

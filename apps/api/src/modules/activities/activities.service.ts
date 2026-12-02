@@ -3,6 +3,8 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import {
   activities,
   actorOf,
+  agentKeyOf,
+  apiKeys,
   caller,
   type Db,
   files,
@@ -74,6 +76,7 @@ export const selectEntries = (client: Db) =>
       actorName: sql<string | null>`coalesce(nullif(${users.fullName}, ''), ${users.email})`,
       actorAvatarUrl: users.avatarUrl,
       actorKind: users.kind,
+      agentKeyName: apiKeys.name,
       note: {
         mentions: notes.mentions,
         body: sql<string>`case when ${viewerSees()} then ${notes.body} else '' end`,
@@ -89,7 +92,8 @@ export const selectEntries = (client: Db) =>
     })
     .from(activities)
     .leftJoin(notes, eq(notes.id, activities.id))
-    .leftJoin(users, and(eq(activities.actorType, 'user'), eq(users.id, activities.actorId)));
+    .leftJoin(users, and(eq(activities.actorType, 'user'), eq(users.id, activities.actorId)))
+    .leftJoin(apiKeys, eq(apiKeys.id, activities.agentKeyId));
 
 export const entryById = async (client: Db, id: string) =>
   oneRow(await selectEntries(client).where(eq(activities.id, id)).limit(1));
@@ -217,6 +221,7 @@ export const insertNote = async (
     source: 'core',
     type: `${input.targetType}.note`,
     ...actorOf(caller('user')),
+    agentKeyId: agentKeyOf(caller()),
   });
   await client.insert(notes).values({
     id,

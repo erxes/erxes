@@ -6,6 +6,7 @@ import { closeAgents } from '~/modules/agents/host';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
 import { pluginRest } from './pluginRest';
+import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0045';
@@ -36,7 +37,7 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
     keyId = (
       await t.owner().apiKeys.create({
         kind: 'regular',
-        areas: { products: 'write' },
+        areas: { products: 'write', contacts: 'write' },
         pluginAccess: { hr: 'read' },
         ownRecords: false,
         unitIds: [],
@@ -48,9 +49,10 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
       })
     ).apiKey.id;
 
-    const role = await t
-      .owner()
-      .roles.create({ name: 'Leave viewer', permissions: ['hr.leave.view', 'products.manage'] });
+    const role = await t.owner().roles.create({
+      name: 'Leave viewer',
+      permissions: ['hr.leave.view', 'products.manage', 'contacts.view', 'contacts.edit'],
+    });
 
     await adminDb().update(users).set({ role: role.key }).where(eq(users.id, t.ids.member));
     hr.agentSetup.answer = { instructions: 'You answer about leave.', keyId, audience: 'team' };
@@ -117,7 +119,49 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
         actorId: t.ids.member,
         targetLabel: 'Desk lamp',
         metadata: { agent: { keyId } },
+        agentKeyId: keyId,
+        agentKeyName: 'Leave helper',
       }),
     ]);
+  });
+
+  it("marks a member's timeline entry as done by an agent, with its key", async () => {
+    const customer = await t.owner().customers.create({ firstName: 'Nomin' });
+
+    model.script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'customers.update', input: { id: customer.id, lastName: 'Bold' } },
+        },
+        { text: 'Updated.' },
+      ),
+    );
+
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'contacts',
+      conversation: 'nomin',
+      text: 'Nomin’s last name is Bold',
+      forUserId: t.ids.member,
+    });
+    await settle();
+
+    const { data } = await t.owner().activities.list({
+      targetType: 'customer',
+      targetId: customer.id,
+    });
+
+    expect(data.find((entry) => entry.type === 'customer.updated')).toMatchObject({
+      actorType: 'user',
+      actorId: t.ids.member,
+      agentKeyId: keyId,
+      agentKeyName: 'Leave helper',
+    });
+    expect(data.find((entry) => entry.type === 'customer.created')).toMatchObject({
+      actorId: t.ids.owner,
+      agentKeyId: null,
+      agentKeyName: null,
+    });
   });
 });

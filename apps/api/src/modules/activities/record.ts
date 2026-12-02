@@ -1,5 +1,5 @@
 import type { ActivityTarget } from '@erxes/core-contract';
-import { activities, actorOf, caller, type Db, newId } from '@erxes/core-db';
+import { activities, actorOf, agentKeyOf, caller, type Db, newId } from '@erxes/core-db';
 
 export interface CoreActivity {
   /** A customer or company, or a record type's record (`custom.project`, `hr.employee`). */
@@ -19,7 +19,7 @@ export const recordActivity = async (client: Db, entries: CoreActivity | CoreAct
 
   if (!list.length) return;
 
-  const actor = actorOf(caller());
+  const actor = { ...actorOf(caller()), agentKeyId: agentKeyOf(caller()) };
 
   await client
     .insert(activities)

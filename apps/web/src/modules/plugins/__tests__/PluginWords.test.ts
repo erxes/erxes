@@ -264,10 +264,12 @@ describe('a plugin’s timeline entry in Mongolian', () => {
     entityId: null,
     actorType: 'plugin',
     actorId: 'sales',
+    agentKeyId: null,
     occurredAt: '2026-11-18T08:00:00.000Z',
     actorName: null,
     actorAvatarUrl: null,
     actorKind: null,
+    agentKeyName: null,
     note: null,
     reactions: {},
   };

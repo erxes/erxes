@@ -753,6 +753,9 @@
   },
   "audit-log": {
     "title": "Audit log",
+    "agent": "Agent",
+    "agent-key": "Agent key",
+    "removed-key": "A removed key",
     "verify-checkpoint-mismatch": "The log no longer matches signed checkpoint #{{position}}: entries were rewritten or removed outside erxes.",
     "verify-checkpoints": "{{count}} signed checkpoints checked. erxes signs the chain every 10 minutes with a key kept outside the database.",
     "verify-no-checkpoints": "No signed checkpoint yet: erxes signs the chain every 10 minutes.",

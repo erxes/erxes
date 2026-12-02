@@ -124,6 +124,16 @@ const PluginMeta = ({
   );
 };
 
+const AgentBadge = ({ activity }: { activity: Activity }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
+
+  return (
+    <Badge variant="info" title={activity.agentKeyName ?? undefined}>
+      {t('agent', 'Agent')}
+    </Badge>
+  );
+};
+
 /** Everything but notes: one line (marker, sentence, time), and details below when there are any. */
 const EventItem = ({
   activity,
@@ -169,6 +179,11 @@ const EventItem = ({
             <Sentence activity={activity} actor={actor} lookups={lookups} />
           ) : (
             <Skeleton className="mt-1 inline-block h-3.5 w-48" />
+          )}
+          {activity.agentKeyId && (
+            <span className="ml-2">
+              <AgentBadge activity={activity} />
+            </span>
           )}
           {onRelated}
           <When iso={activity.occurredAt} className="ml-2" />
@@ -249,7 +264,6 @@ export const ActivityItem = ({
   /** The record whose timeline this is; entries of related records say whose they are. */
   pageTarget: { type: string; id: string };
 }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'activity' });
   const actorLabel = useActorLabel();
 
   const actor =
@@ -292,7 +306,9 @@ export const ActivityItem = ({
             ) : (
               <Skeleton className="h-3.5 w-24" />
             )}
-            {activity.actorKind === 'agent' && <Badge variant="info">{t('agent', 'Agent')}</Badge>}
+            {(activity.actorKind === 'agent' || activity.agentKeyId) && (
+              <AgentBadge activity={activity} />
+            )}
             {onRelated}
           </>
         }

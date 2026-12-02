@@ -12,25 +12,31 @@ export const AuditEntry = createSelectSchema(auditLogs, {
   changes: () => z.record(z.string(), z.tuple([z.unknown(), z.unknown()])),
   metadata: () => z.record(z.string(), z.unknown()),
   createdAt: isoDate,
-}).pick({
-  id: true,
-  /** A team member (`actorId` = user id), a plugin (its name) or `system`. */
-  actorType: true,
-  actorId: true,
-  /** `<record>.<verb>`: `customer.deleted`, `user.role_changed`, `auth.signed_in`. */
-  action: true,
-  targetType: true,
-  targetId: true,
-  targetLabel: true,
-  /** `{ field: [before, after] }` */
-  changes: true,
-  metadata: true,
-  ip: true,
-  userAgent: true,
-  /** `core` or the plugin that recorded it. */
-  source: true,
-  createdAt: true,
-});
+})
+  .pick({
+    id: true,
+    /** A team member (`actorId` = user id), a plugin (its name) or `system`. */
+    actorType: true,
+    actorId: true,
+    /** `<record>.<verb>`: `customer.deleted`, `user.role_changed`, `auth.signed_in`. */
+    action: true,
+    targetType: true,
+    targetId: true,
+    targetLabel: true,
+    /** `{ field: [before, after] }` */
+    changes: true,
+    metadata: true,
+    ip: true,
+    userAgent: true,
+    /** `core` or the plugin that recorded it. */
+    source: true,
+    createdAt: true,
+  })
+  .extend({
+    /** Done by an agent for the actor: the API key it called with, and that key's name (null once removed). */
+    agentKeyId: z.string().nullable(),
+    agentKeyName: z.string().nullable(),
+  });
 
 export type AuditEntry = z.infer<typeof AuditEntry>;
 
