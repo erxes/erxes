@@ -1,10 +1,15 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import { defineTool, LiveDoc, type ToolExecutionApi } from '@earendil-works/pi-durable';
+import {
+  defineTool,
+  type EntryRecord,
+  LiveDoc,
+  type ToolExecutionApi,
+} from '@earendil-works/pi-durable';
 import { z } from 'zod';
 
 export interface AgentToolCall {
   callId: string;
-  runInputs: () => Promise<unknown[]>;
+  runInputs: () => Promise<(EntryRecord | undefined)[]>;
 }
 
 interface AgentToolSpec<Input extends z.ZodObject> {
@@ -25,9 +30,7 @@ const runInputs = async (api: ToolExecutionApi) => {
     const placed = await Promise.all(inputs.map((id) => tx.submission(id)));
 
     return Promise.all(
-      placed.map(async (input) =>
-        input?.entry === undefined ? undefined : (await tx.entry(input.entry))?.data,
-      ),
+      placed.map(async (input) => (input?.entry === undefined ? undefined : tx.entry(input.entry))),
     );
   }, BACKGROUND_CONTEXT);
 };

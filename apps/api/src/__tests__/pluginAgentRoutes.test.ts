@@ -1,0 +1,92 @@
+import { users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
+import { closeAgents } from '~/modules/agents/host';
+import { adminDb, useTestDatabase } from './db';
+import { connectProvider, fakeModel, inSteps } from './fakeModel';
+import { pluginRest } from './pluginRest';
+import { useTwoOrgs } from './support';
+
+const KEY = 'fake-kimi-key-for-tests-0045';
+
+describe("a plugin agent calling its plugin's routes for a member", () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  let model: Awaited<ReturnType<typeof fakeModel>>;
+  let hr: Awaited<ReturnType<typeof pluginRest>>;
+  let keyId = '';
+
+  beforeAll(async () => {
+    model = await fakeModel(KEY);
+    hr = await pluginRest(t.url(''));
+    Object.assign(config.assistant.endpoints, { kimi: model.url });
+
+    await t.client(await t.pluginToken()).plugins.registerManifest({
+      title: 'HR',
+      version: '3.0.0',
+      scopes: ['agents:run'],
+      api: { url: hr.url, docs: [{ audience: 'member', path: '/openapi/member.json' }] },
+      permissions: [{ action: 'hr.leave.view', label: 'View leave' }],
+      agents: [{ key: 'helper', name: 'Leave helper', summary: 'Answers questions about leave' }],
+    });
+    await connectProvider(t.owner(), KEY);
+
+    keyId = (
+      await t.owner().apiKeys.create({
+        kind: 'regular',
+        areas: {},
+        pluginAccess: { hr: 'read' },
+        ownRecords: false,
+        unitIds: [],
+        tagIds: [],
+        allowedIps: [],
+        name: 'Leave helper',
+        lifetimeDays: null,
+        plugin: 'hr',
+      })
+    ).apiKey.id;
+
+    const role = await t
+      .owner()
+      .roles.create({ name: 'Leave viewer', permissions: ['hr.leave.view'] });
+
+    await adminDb().update(users).set({ role: role.key }).where(eq(users.id, t.ids.member));
+    hr.agentSetup.answer = { instructions: 'You answer about leave.', keyId, audience: 'team' };
+  });
+
+  afterAll(async () => {
+    await closeAgents();
+    await Promise.all([model.close(), hr.close()]);
+  });
+
+  it('calls them as that member, never as the key’s maker, and names its key', async () => {
+    model.script(
+      inSteps(
+        { tool: 'callApi', input: { procedure: 'hr:leave.balances', input: {} } },
+        { text: 'You have 12 days.' },
+      ),
+    );
+
+    const before = hr.calls.length;
+
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'leave',
+      conversation: 'mine',
+      text: 'How many leave days do I have?',
+      forUserId: t.ids.member,
+    });
+
+    expect(hr.calls.slice(before)).toEqual([
+      {
+        procedure: 'leave.balances',
+        userId: t.ids.member,
+        orgId: t.ids.org,
+        input: {},
+        agentKeyId: keyId,
+      },
+    ]);
+  });
+});

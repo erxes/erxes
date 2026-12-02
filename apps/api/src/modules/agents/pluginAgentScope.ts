@@ -1,4 +1,4 @@
-import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
+import type { EntryRecord, InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { AgentConversationKey, Id, type PluginAgentConversation } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { z } from 'zod';
@@ -30,6 +30,8 @@ export const pluginAgentConversation = (key: string, scope: AgentScope) => {
 
 const MEMBER_INPUT = 'agent.member';
 
+const PLAIN_INPUT = 'pi.user';
+
 const ForMember = z.object({ forUserId: Id });
 
 export const pluginInput = (text: string, forUserId?: string): InputSubmissionDraft => ({
@@ -38,10 +40,22 @@ export const pluginInput = (text: string, forUserId?: string): InputSubmissionDr
   ...(forUserId ? { entry: { kind: MEMBER_INPUT, data: { forUserId } } } : {}),
 });
 
+const UNKNOWN_MEMBER = "Who this run is for can't be read, so it calls nothing";
+
+const memberOfInput = (entry: EntryRecord | undefined) => {
+  if (entry?.kind === MEMBER_INPUT) return ForMember.parse(entry.data).forUserId;
+
+  if (entry?.kind === PLAIN_INPUT) return null;
+
+  throw new Error(UNKNOWN_MEMBER);
+};
+
 export const runMember = async (call: AgentToolCall) => {
-  const members = new Set(
-    (await call.runInputs()).map((data) => ForMember.safeParse(data).data?.forUserId ?? null),
-  );
+  const inputs = await call.runInputs();
+
+  if (!inputs.length) throw new Error(UNKNOWN_MEMBER);
+
+  const members = new Set(inputs.map(memberOfInput));
 
   if (members.size > 1) throw new Error('One run answers messages for different members');
 

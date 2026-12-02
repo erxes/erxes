@@ -10,6 +10,7 @@ export const actingFor = async (client: Db, key: Member, member: Member): Promis
 
   return {
     ...key,
+    userId: member.userId,
     permissions: key.permissions.filter((action) => memberAllows.includes(action)),
     onBehalfOf: { userId: member.userId, agentAllows: key.permissions, memberAllows },
   };

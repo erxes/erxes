@@ -1,5 +1,10 @@
 import { forPeople, type PluginManifest } from '@erxes/core-contract';
-import { bearerOf, verifyPluginSession } from '@erxes/plugin-sdk';
+import {
+  bearerOf,
+  type PluginAgentSetupAnswer,
+  verifyCoreAgentSetup,
+  verifyPluginSession,
+} from '@erxes/plugin-sdk';
 import { checksPermission, pluginOpenApi } from '@erxes/plugin-sdk/openapi';
 import { oc } from '@orpc/contract';
 import { once } from 'node:events';
@@ -15,6 +20,7 @@ interface Call {
   userId: string;
   orgId: string;
   input: unknown;
+  agentKeyId?: string;
 }
 
 /** The refusal of a member without `hr.leave.view`, which the document names on the route. */
@@ -176,10 +182,12 @@ interface Caller {
   userId: string;
   orgId: string;
   mayView: boolean;
+  agentKeyId?: string;
 }
 
-const pluginRest = async (coreUrl: string, plugin = 'hr') => {
+export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
   const calls: Call[] = [];
+  const agentSetup: { answer: PluginAgentSetupAnswer } = { answer: { instructions: 'You help.' } };
   const portalCalls: PortalCall[] = [];
   const server = createServer().listen(0);
 
@@ -229,6 +237,7 @@ const pluginRest = async (coreUrl: string, plugin = 'hr') => {
       userId: member.userId,
       orgId: member.orgId,
       input: route.input,
+      ...(member.agentKeyId ? { agentKeyId: member.agentKeyId } : {}),
     });
 
     if (!member.mayView) {
@@ -261,6 +270,15 @@ const pluginRest = async (coreUrl: string, plugin = 'hr') => {
     }
 
     const raw = await text(req);
+
+    if (req.url === '/api/agents/helper/setup') {
+      const asked = await verifyCoreAgentSetup(req.headers.authorization, raw, options).catch(
+        () => null,
+      );
+
+      return asked ? send(res, 200, agentSetup.answer) : res.writeHead(401).end();
+    }
+
     const token = bearerOf(req.headers.authorization);
 
     const member = token ? await callerOf(token).catch(() => null) : null;
@@ -276,6 +294,7 @@ const pluginRest = async (coreUrl: string, plugin = 'hr') => {
     url,
     calls,
     portalCalls,
+    agentSetup,
     close: () => {
       server.closeAllConnections();
 

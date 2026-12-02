@@ -103,7 +103,7 @@ const Text = z.string().trim().min(1).max(20_000);
 const Message = PluginAgentConversation.extend({ text: Text, forUserId: Id.optional() });
 
 const FOR_USER =
-  "forUserId: an active member of the organisation the run acts for: it may do only what both the key and the member may, and a refused call names who lacks the permission; 404 NOT_FOUND for anyone else (off, a bot, another organisation's). A conversation that serves a portal takes none";
+  "forUserId: an active member of the organisation the run acts for: it may do only what both the key and the member may, and a refused call names who lacks the permission; 404 NOT_FOUND for anyone else (off, a bot, another organisation's). Plugin routes the agent calls get that member as the session's user, and the key in agentKey. Without forUserId the run has the key's own rights: that is for the plugin's own background work, so a run a person starts must always name them. A conversation that serves a portal takes none";
 
 const PATH = '/plugin-agents/{key}/{instance}/{conversation}';
 

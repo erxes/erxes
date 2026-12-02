@@ -200,8 +200,10 @@
  * conversation runs with whenever a server opens it; `keyId` is a key a member made for the plugin
  * (`apiKeys.create` with `plugin`), null for none; `audience: 'team'` for an agent members talk
  * with (it may name permissions and records), else `customer`. `forUserId` on a message acts for
- * that member: the run does only what both the key and the member may. Answers come back as
- * `core.plugin_agent.*` events:
+ * that member: the run does only what both the key and the member may, and the plugin's routes it
+ * calls get that member as `PluginMember.userId`, with `agentKeyId` set. Without `forUserId` the run
+ * has the key's own rights: only for the plugin's own background work; a run a person starts
+ * names them. Answers come back as `core.plugin_agent.*` events:
  *
  *   agents: [{ key: 'helper', name: 'Helper', summary: 'Answers questions about tickets' }],
  *   subscriptions: ['core.plugin_agent.*'],
