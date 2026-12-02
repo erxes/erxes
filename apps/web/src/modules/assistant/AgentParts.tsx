@@ -1,4 +1,10 @@
-import { type Icon, IconMessageOff, IconPlugConnectedX, IconRobot } from '@tabler/icons-react';
+import {
+  type Icon,
+  IconLock,
+  IconMessageOff,
+  IconPlugConnectedX,
+  IconRobot,
+} from '@tabler/icons-react';
 import { Badge, Button, buttonVariants, cn } from 'erxes-ui';
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -141,15 +147,28 @@ export const AgentOff = ({ agent }: { agent: ChatAgent }) => {
   );
 };
 
-/** The agent's plugin would not run this conversation (not this member's, or it failed). */
-export const AgentRefused = ({ agent, onRetry }: { agent: ChatAgent; onRetry: () => void }) => {
+/** The agent's plugin refused this member here (`AGENT_REFUSED`): trying again won't help. */
+export const AgentRefused = ({ agent }: { agent: ChatAgent }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <AgentLine
+      agent={agent}
+      icon={IconLock}
+      text={t('agent.refused', 'Not allowed for you here')}
+    />
+  );
+};
+
+/** The agent's plugin is down or answered badly (`AGENT_RUN_FAILED`). */
+export const AgentDown = ({ agent, onRetry }: { agent: ChatAgent; onRetry: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (
     <AgentLine
       agent={agent}
       icon={IconMessageOff}
-      text={t('agent.refused', "{{name}} can't answer here", { name: agent.name })}
+      text={t('agent.down', "{{name}} can't answer right now", { name: agent.name })}
     >
       <Button variant="outline" size="sm" className="shrink-0" onClick={onRetry}>
         {t('retry', 'Try again')}

@@ -60,6 +60,25 @@ const registry: { plugins: unknown[] } = { plugins: [SHOP] };
 /** The bodies `assistant.send` got. */
 const sent: unknown[] = [];
 
+/** What core answers a first message when the shop's setup is down, or refuses this member. */
+const SETUP_ANSWERS = {
+  down: {
+    defined: true,
+    code: 'AGENT_RUN_FAILED',
+    status: 502,
+    message: "shop's agent can't answer right now",
+  },
+  refused: {
+    defined: true,
+    code: 'AGENT_REFUSED',
+    status: 403,
+    message: "shop's agent doesn't take this conversation",
+    data: { plugin: 'shop' },
+  },
+};
+
+const setup: { answer: keyof typeof SETUP_ANSWERS } = { answer: 'down' };
+
 const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/plugins': () => ({ data: registry.plugins }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai' }] }),
@@ -91,15 +110,9 @@ const answer = async (input: RequestInfo | URL) => {
   if (pathname === '/core/v1/assistant/send') {
     sent.push(await request.json());
 
-    return Response.json(
-      {
-        defined: true,
-        code: 'AGENT_RUN_FAILED',
-        status: 502,
-        message: "shop's agent setup failed: it answered 404",
-      },
-      { status: 502 },
-    );
+    return Response.json(SETUP_ANSWERS[setup.answer], {
+      status: SETUP_ANSWERS[setup.answer].status,
+    });
   }
 
   const reply = ANSWERS[pathname];
@@ -122,6 +135,7 @@ beforeAll(async () => {
 beforeEach(() => {
   registry.plugins = [SHOP];
   shop.Card = ItemCard;
+  setup.answer = 'down';
   sent.length = 0;
 });
 
@@ -172,6 +186,26 @@ const AGENT_LINK = '/assistant?agent=shop.helper&instance=item-1';
 
 const composer = (container: HTMLElement) => container.querySelector('textarea');
 
+const button = (container: HTMLElement, label: string) =>
+  [...container.querySelectorAll('button')].find((each) => each.textContent.includes(label));
+
+/** Types `text` in the composer and sends it. */
+const ask = async (container: HTMLElement, text: string) => {
+  const textarea = composer(container);
+
+  if (!textarea) throw new Error('no composer');
+
+  await act(async () => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+
+    setValue?.set?.call(textarea, text);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    textarea.form?.requestSubmit();
+  });
+};
+
 const modelPicker = (container: HTMLElement) => container.querySelector('[aria-label^="Model:"]');
 
 describe("a plugin's agent in core's chat", () => {
@@ -185,21 +219,10 @@ describe("a plugin's agent in core's chat", () => {
     expect(modelPicker(chat)).toBeNull();
   });
 
-  it('sends the first message to the agent, without a model', async () => {
+  it('sends the first message to the agent, without a model; a down plugin offers Try again', async () => {
     const chat = await openChat(AGENT_LINK, 'Item card item-1');
-    const textarea = composer(chat);
 
-    if (!textarea) throw new Error('no composer');
-
-    await act(async () => {
-      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
-
-      setValue?.set?.call(textarea, 'What is it made of?');
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      textarea.form?.requestSubmit();
-    });
+    await ask(chat, 'What is it made of?');
 
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toEqual({
@@ -209,8 +232,24 @@ describe("a plugin's agent in core's chat", () => {
       message: { parts: [{ type: 'text', text: 'What is it made of?' }] },
     });
 
-    await vi.waitFor(() => expect(chat.textContent).toContain("Helper can't answer here"));
-    expect(chat.textContent).not.toContain('setup failed');
+    await vi.waitFor(() => expect(chat.textContent).toContain("Helper can't answer right now"));
+    expect(button(chat, 'Try again')).toBeDefined();
+
+    await act(async () => button(chat, 'Try again')?.click());
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual(sent[0]);
+  });
+
+  it('says the member is not allowed when the plugin refuses them, with nothing to try again', async () => {
+    setup.answer = 'refused';
+
+    const chat = await openChat(AGENT_LINK, 'Item card item-1');
+
+    await ask(chat, 'What is it made of?');
+
+    await vi.waitFor(() => expect(chat.textContent).toContain('Not allowed for you here'));
+    expect(button(chat, 'Try again')).toBeUndefined();
+    expect(chat.textContent).not.toContain("doesn't take this conversation");
   });
 
   it('keeps the chat working when the card throws', async () => {
@@ -234,11 +273,7 @@ describe("a plugin's agent in core's chat", () => {
   it('keeps "New chat" a chat with the assistant, as it was', async () => {
     const chat = await openChat('/assistant', 'New chat');
 
-    const newChat = [...chat.querySelectorAll('button')].find((button) =>
-      button.textContent.includes('New chat'),
-    );
-
-    await act(async () => newChat?.click());
+    await act(async () => button(chat, 'New chat')?.click());
     await vi.waitFor(() => expect(chat.textContent).toContain('How can I help?'));
 
     expect(composer(chat)?.placeholder).toBe('Ask anything, @ to mention a record');

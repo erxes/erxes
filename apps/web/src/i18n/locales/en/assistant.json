@@ -3,7 +3,8 @@
   "back": "Back",
   "agent": {
     "off": "{{name}} is off",
-    "refused": "{{name}} can't answer here",
+    "refused": "Not allowed for you here",
+    "down": "{{name}} can't answer right now",
     "plugins": "Plugins"
   },
   "composer": {

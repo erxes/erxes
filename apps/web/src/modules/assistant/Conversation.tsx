@@ -4,7 +4,7 @@ import { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { usePlan } from '~/modules/saas/usePlan';
-import { AgentBar, AgentHero, AgentOff, AgentRefused } from './AgentParts';
+import { AgentBar, AgentDown, AgentHero, AgentOff, AgentRefused } from './AgentParts';
 import type { AssistantTab } from './assistantState';
 import { type ChatAgent, ChatAgentContext, useChatAgent } from './chatAgent';
 import { Composer } from './Composer';
@@ -76,8 +76,10 @@ const SendFailure = ({ error, onRetry }: { error: Error; onRetry: () => void }) 
   const { t } = useTranslation('assistant');
   const agent = use(ChatAgentContext);
 
+  if (agent && isApiError(error, 'AGENT_REFUSED')) return <AgentRefused agent={agent} />;
+
   if (agent && (isApiError(error, 'AGENT_RUN_FAILED') || isApiError(error, 'NOT_FOUND'))) {
-    return <AgentRefused agent={agent} onRetry={onRetry} />;
+    return <AgentDown agent={agent} onRetry={onRetry} />;
   }
 
   if (
