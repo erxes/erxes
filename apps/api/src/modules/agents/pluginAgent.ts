@@ -6,9 +6,11 @@ import {
 } from '@erxes/core-contract';
 import { apiKeys, customers, type Db, newId, portals, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
+import { memberOf } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { jsonOf } from '~/modules/apiTools/results';
-import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
+import { pluginPermissionsOf } from '~/modules/plugins/installations.service';
+import { activeInstallation, deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
@@ -104,14 +106,23 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
     setup: async (scope) => {
       const conversation = pluginAgentConversation(key, scope);
 
-      const { url, userId } = await withOrg(scope.orgId, async (tx) => ({
+      const { url, userId, manifest } = await withOrg(scope.orgId, async (tx) => ({
         url: await declaredAgent(tx, plugin, key),
         userId: await threadMember(tx, plugin, conversation),
+        manifest: (await activeInstallation(tx, plugin))?.manifest,
       }));
 
       if (!url) throw setupFailed(plugin, 'its manifest has no API address');
 
-      const setup = await askSetup(plugin, url, { ...conversation, orgId: scope.orgId, userId });
+      const member = userId ? await memberOf(scope.orgId, userId) : null;
+
+      const setup = await askSetup(plugin, url, {
+        ...conversation,
+        orgId: scope.orgId,
+        userId,
+        ...(userId ? { permissions: member ? pluginPermissionsOf(manifest, member) : [] } : {}),
+      });
+
       const to = { ...conversation, plugin };
 
       if (userId && setup.portalId) {

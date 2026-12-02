@@ -4,7 +4,7 @@ import { assistantThreads, type Db } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
-import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { PLUGIN_ENTRY } from '~/modules/assistant/names';
 import { activeInstallation } from '~/modules/plugins/pluginDelivery';
 import type { AgentScope } from './agent';
 import type { AgentToolCall } from './tool';
@@ -36,20 +36,35 @@ const PLAIN_INPUT = 'pi.user';
 
 const ForMember = z.object({ forUserId: Id });
 
-const inputEntry = (forUserId?: string, shown?: string) => {
-  if (shown) return { kind: MEMBER_ENTRY, data: [{ type: 'text', text: shown }] };
+interface PluginMessage {
+  plugin: string;
+  text: string;
+  forUserId?: string | undefined;
+  shown?: string | undefined;
+  inMemberChat: boolean;
+}
+
+const inputEntry = ({
+  plugin,
+  text,
+  forUserId,
+  shown,
+  inMemberChat,
+}: PluginMessage): InputSubmissionDraft['entry'] => {
+  if (inMemberChat) {
+    return {
+      kind: PLUGIN_ENTRY,
+      data: { postedBy: { plugin }, parts: [{ type: 'text', text: shown ?? text }], sent: text },
+    };
+  }
 
   return forUserId ? { kind: MEMBER_INPUT, data: { forUserId } } : undefined;
 };
 
-export const pluginInput = (
-  text: string,
-  forUserId?: string,
-  shown?: string,
-): InputSubmissionDraft => {
-  const entry = inputEntry(forUserId, shown);
+export const pluginInput = (message: PluginMessage): InputSubmissionDraft => {
+  const entry = inputEntry(message);
 
-  return { type: 'input', content: text, ...(entry ? { entry } : {}) };
+  return { type: 'input', content: message.text, ...(entry ? { entry } : {}) };
 };
 
 export const threadMember = async (

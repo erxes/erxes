@@ -1,4 +1,4 @@
-import { assistantThreads, users } from '@erxes/core-db';
+import { assistantThreads, newId, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
@@ -86,6 +86,25 @@ describe("a plugin agent in a member's assistant chat", () => {
     await expect(
       t.hr().agents.pluginThread({ key: 'payroll', instance: 'x', forUserId: t.ids.member }),
     ).rejects.toMatchObject({ status: 404 });
+
+    const noChat = await t
+      .owner()
+      .roles.create({ name: 'No chat', permissions: ['contacts.view'] });
+
+    const quiet = newId();
+
+    await adminDb().insert(users).values({
+      id: quiet,
+      orgId: t.ids.org,
+      email: 'quiet@acme.mn',
+      role: noChat.key,
+      status: 'active',
+    });
+    await expect(openFor(quiet)).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+      data: { permission: 'assistant.chat' },
+    });
   });
 
   it("runs the member's message on the plugin's agent, whose setup names the member", async () => {
@@ -102,6 +121,7 @@ describe("a plugin agent in a member's assistant chat", () => {
       instance: 'item-1',
       conversation: threadId,
       userId: t.ids.member,
+      permissions: [],
     });
     expect(systemOf(model.chats().at(-1) ?? { model: '', messages: [] })).toContain(INSTRUCTIONS);
   });
@@ -136,7 +156,7 @@ describe("a plugin agent in a member's assistant chat", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it('lets the plugin speak in the chat, showing the member what it shows', async () => {
+  it('lets the plugin speak in the chat, marked as the plugin’s, never as the member’s words', async () => {
     const { threadId } = await openFor(t.ids.member);
     const conversation = { key: 'helper', instance: 'item-1', conversation: threadId };
 
@@ -149,7 +169,16 @@ describe("a plugin agent in a member's assistant chat", () => {
 
     const view = await follow(t.member(), threadId);
 
-    expect(userPartsOf(view)).toEqual([[{ type: 'text', text: 'What legs does it have?' }]]);
+    expect(userPartsOf(view)).toEqual([]);
+    expect(
+      view.entries.flatMap((entry) => (entry.kind === 'assistant.plugin' ? [entry.data] : [])),
+    ).toEqual([
+      {
+        postedBy: { plugin: 'hr' },
+        parts: [{ type: 'text', text: 'What legs does it have?' }],
+        sent: 'Answer the note about legs on item 1.',
+      },
+    ]);
     expect(userTextOf(model.chats().at(-1))).toContain('Answer the note about legs');
 
     await expect(
@@ -179,6 +208,20 @@ describe("a plugin agent in a member's assistant chat", () => {
     model.script(listCustomers);
     await t.member().assistant.send({ threadId, message: userMessage('Our customers?') });
     await follow(t.member(), threadId);
+
+    expect(jsonOf(model.lastToolResult() ?? '')).toMatchObject({
+      code: 'NOT_ALLOWED',
+      permission: 'contacts.view',
+      lacking: 'member',
+    });
+
+    model.script(listCustomers);
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'item-3',
+      conversation: threadId,
+      text: 'List our customers',
+    });
 
     expect(jsonOf(model.lastToolResult() ?? '')).toMatchObject({
       code: 'NOT_ALLOWED',

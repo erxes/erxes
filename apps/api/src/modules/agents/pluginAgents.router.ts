@@ -1,7 +1,8 @@
 import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
 import { caller, db, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { can } from '~/http/access';
 import { memberOf } from '~/http/auth';
-import { notFound } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
@@ -30,6 +31,8 @@ const conversationOf = async (client: Db, input: PluginAgentConversation) => {
 const conversationOutside = (input: PluginAgentConversation) =>
   withOrg(requestOrgId(), (tx) => conversationOf(tx, input));
 
+const CHAT_PERMISSION = 'assistant.chat';
+
 type Message = PluginAgentConversation & { text: string; forUserId?: string; shown?: string };
 
 const messageOf = async ({ text, forUserId, shown, ...conversation }: Message) => {
@@ -48,7 +51,15 @@ const messageOf = async ({ text, forUserId, shown, ...conversation }: Message) =
 
   if (actsFor && !(await memberOf(orgId, actsFor))) throw notFound('Member');
 
-  return { ...found, conversation, input: pluginInput(text, forUserId, shown) };
+  const input = pluginInput({
+    plugin: found.plugin,
+    text,
+    forUserId,
+    shown,
+    inMemberChat: member !== null,
+  });
+
+  return { ...found, conversation, input };
 };
 
 /** A plugin runs its own agents (the manifest's `agents`, scope `agents:run`). */
@@ -57,7 +68,15 @@ export const pluginAgentsRouter = {
     const orgId = requestOrgId();
     const { plugin } = caller('plugin');
 
-    if (!(await memberOf(orgId, input.forUserId))) throw notFound('Member');
+    const member = await memberOf(orgId, input.forUserId);
+
+    if (!member) throw notFound('Member');
+
+    if (!can(member, CHAT_PERMISSION)) {
+      throw fail('NOT_ALLOWED', `The member can't use the assistant (${CHAT_PERMISSION})`, {
+        permission: CHAT_PERMISSION,
+      });
+    }
 
     return withOrg(orgId, async (tx) => {
       await declaredAgent(tx, plugin, input.key);

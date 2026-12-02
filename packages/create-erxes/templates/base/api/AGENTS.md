@@ -53,7 +53,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `forUserId`, so the run does only what both its key and that member may; leave it out only for
   the plugin's own background work, which then has the key's rights. When the agent calls this
   plugin's routes, `context.member.userId` is that member and `agentKeyId` names the key, so
-  "my items" stays the member's.__botDoc__
+  "my items" stays the member's. In a member's assistant chat the setup request names them
+  (`userId`, with their `permissions` here) and they chose the `instance`: answer no setup for an
+  instance they may not use, as `helperSetup` does.__botDoc__
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it

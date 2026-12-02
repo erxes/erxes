@@ -40,11 +40,15 @@ export type PluginAgentConversation = z.infer<typeof PluginAgentConversation>;
 
 /**
  * What core POSTs to `<api.url>/agents/<key>/setup` when a server opens a conversation; `userId`
- * is the member whose chat it is (`pluginThread`), null for a conversation of the plugin's own.
+ * is the member whose chat it is (`pluginThread`, or one they started), null for a conversation
+ * of the plugin's own, and `permissions` that member's actions in this plugin. A member picks the
+ * `instance` of a chat they start, so the setup checks that `userId` may use it, and answers
+ * anything but 200 when they may not.
  */
 export const PluginAgentSetupRequest = PluginAgentConversation.extend({
   orgId: Id,
   userId: Id.nullable().optional(),
+  permissions: z.array(z.string()).optional(),
 });
 
 export type PluginAgentSetupRequest = z.infer<typeof PluginAgentSetupRequest>;
@@ -144,7 +148,7 @@ export const pluginAgentsContract = {
       path: '/plugin-agents/{key}/{instance}/threads',
       summary: "Open a member's chat with the plugin's agent",
       description:
-        "Open a conversation of the plugin's own agent about instance in core's assistant chat of one member, forUserId, an active member (else 404), who alone reads it. Send to it with pluginSubmit or pluginAsk, the threadId as conversation: each run acts for that member",
+        "Open a conversation of the plugin's own agent about instance in core's assistant chat of one member, forUserId, an active member (else 404) who may use the assistant (else 403 NOT_ALLOWED, permission assistant.chat), who alone reads it. Every message the plugin sends there shows in the chat as posted by the plugin. Send to it with pluginSubmit or pluginAsk, the threadId as conversation: each run acts for that member",
     })
     .input(PluginThreadInput)
     .output(z.object({ threadId: Id })),

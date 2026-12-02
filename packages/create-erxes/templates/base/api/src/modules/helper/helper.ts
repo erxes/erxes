@@ -12,7 +12,8 @@ import { callsCore } from '#/orpc.ts';
 /**
  * What the helper runs with in one conversation about item `instance`: core asks
  * `/api/agents/helper/setup` each time it opens the conversation. Null for an item this
- * organisation doesn't have. It talks with team members (`audience: 'team'`). It has no API
+ * organisation doesn't have, and in a member's chat (`userId`, who picks the item) for one who
+ * may not view items. It talks with team members (`audience: 'team'`). It has no API
  * key, so it answers from these instructions alone; name `keyId` (a key a member made for this
  * plugin) to let it call erxes' API, then only as far as both the key and the asking member may.
  */
@@ -23,7 +24,7 @@ export const helperSetup = async (
     tx.select().from(items).where(eq(items.id, request.instance)).limit(1),
   );
 
-  if (!item) return null;
+  if (!item || (request.userId && !request.permissions?.includes(PERMISSIONS.view))) return null;
 
   return {
     audience: 'team',
