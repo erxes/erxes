@@ -16,7 +16,7 @@ import {
 } from '@erxes/core-contract';
 import { z } from 'zod';
 import { logger } from '~/logger';
-import { jsonOf } from '~/modules/apiTools/results';
+import { Denial, jsonOf } from '~/modules/apiTools/results';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
 import type { startRun } from './host';
@@ -67,12 +67,14 @@ const BLOCKED = `${FAILURES_MAX} calls failed for this message, so no more calls
 
 const CallInput = z.object({ procedure: z.string().optional(), query: z.string().optional() });
 
-const Refused = z.object({
-  ok: z.literal(false),
-  code: z.string(),
-  message: z.string(),
-  status: z.int().optional(),
-});
+const Refused = z
+  .object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+    status: z.int().optional(),
+  })
+  .extend(Denial.partial().shape);
 
 type Message = NonNullable<EntryRecord['model']>[number];
 
@@ -112,6 +114,8 @@ const callsOf = (entries: readonly EntryRecord[]) => {
         code: refused?.code ?? (blocked ? 'BLOCKED' : failed ? 'ERROR' : null),
         message:
           refused?.message ?? (blocked ? BLOCKED : failed ? text.slice(0, MESSAGE_MAX) : null),
+        permission: refused?.permission ?? null,
+        lacking: refused?.lacking ?? null,
       },
     ];
   });

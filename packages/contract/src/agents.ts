@@ -3,6 +3,7 @@ import {
   AGENT_RUN_STATUSES,
   AGENT_TEMPLATES,
 } from '@erxes/core-db/assistantEnums';
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
@@ -120,6 +121,10 @@ export const AgentCall = z.object({
   status: z.int().nullable(),
   code: z.string().nullable(),
   message: z.string().nullable(),
+  /** The action a call was refused for lacking, so the plugin can tell its user who to ask. */
+  permission: z.string().nullable(),
+  /** Who lacks it when the agent acted for a member: that `member`, or the `agent`'s key. */
+  lacking: z.enum(PERMISSION_LACKING).nullable(),
 });
 
 /** One run of a conversation: the message it answered, the model, its calls and how it ended. */

@@ -41,7 +41,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
      `team` for an agent members talk with, which names permissions and records and serves no
      portal. A message's `forUserId` names an active member the run acts for: each call does only
-     what both the key and that member may, a refusal's `lacking` says which of them lacks it, and
+     what both the key and that member may, a refusal's `lacking` says which of them lacks it (also
+     on the run's listed call, `AgentCall`'s `permission` and `lacking`), and
      anyone else (off, a bot, another organisation's) is 404. The plugin routes it calls see that
      member as the session's `sub` (`PluginMember.userId`), with the key in the `agentKey` claim
      (`agentKeyId`). Without `forUserId` the run has the key's own rights: that is for the plugin's
