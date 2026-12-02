@@ -68,7 +68,10 @@ export default {
               return false;
             }
             if (filter.cycleId && task.cycleId !== filter.cycleId) return false;
-            if (filter.projectId && task.projectId !== filter.projectId)
+            if (
+              filter.projectId &&
+              (task.projectId ?? 'no-project') !== filter.projectId
+            )
               return false;
             if (
               filter.estimatePoint &&

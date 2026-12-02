@@ -120,7 +120,7 @@ export const taskQueries = {
 
     if (filter.projectId) {
       if (filter.projectId === 'no-project') {
-        filterQuery.projectId = { $exists: false };
+        filterQuery.projectId = null;
       } else {
         filterQuery.projectId = filter.projectId;
       }
