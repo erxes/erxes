@@ -349,12 +349,35 @@ export type TPluginIntegration = {
   tabs: TIntegrationTab[];
 };
 
+/** Props of a plugin agent's card in core's assistant chat. */
+export type TAssistantAgentCardProps = {
+  /** The manifest agent's key, e.g. `helper`. */
+  agentKey: string;
+  /** The plugin's id for what the conversation is about, e.g. an item's id. */
+  instance: string;
+  /** The conversation, or null before its first message. */
+  threadId: string | null;
+};
+
+/**
+ * How core's assistant chat shows one of the plugin's agents.
+ * One of its manifest's `agents`: the chat draws the agent's conversations with this icon, the manifest's name and summary and
+ * the plugin's title, and pins the `Card` above them. Open one with `assistantAgentPath`.
+ */
+export type TAssistantAgent = {
+  /** A manifest `agents[].key`, e.g. `helper`. */
+  key: string;
+  icon: React.ElementType;
+  /** What the conversation is about, such as the item: shown above it, hidden when it fails. */
+  Card?: React.ComponentType<TAssistantAgentCardProps>;
+};
+
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
  * web reads `name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
- * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets` and
- * `floatingWidget`; its first module renders under `/<path>/*`. The other fields come from
- * erxes 3.x and web ignores them.
+ * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`,
+ * `assistantAgents` and `floatingWidget`; its first module renders under `/<path>/*`. The other
+ * fields come from erxes 3.x and web ignores them.
  */
 export type IUIConfig = {
   name: string;
@@ -382,6 +405,8 @@ export type IUIConfig = {
    * corner above the page.
    */
   floatingWidget?: React.ComponentType;
+  /** Its agents' look in core's assistant chat, for members who may use the plugin. */
+  assistantAgents?: TAssistantAgent[];
   i18n?: boolean;
   i18nNamespace?: string;
   /**

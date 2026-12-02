@@ -1,4 +1,5 @@
 import type {
+  TAssistantAgent,
   TDashboardWidget,
   TPanelRecordType,
   TPluginIntegration,
@@ -39,11 +40,15 @@ export interface LoadedPluginConfig extends PluginConfig {
   dashboardWidgets: TDashboardWidget[];
   /** The well-formed ones of the plugin's pages in core's Reports app. */
   reports: TPluginReport[];
+  /** The well-formed ones of its agents' looks in core's assistant chat. */
+  assistantAgents: TAssistantAgent[];
 }
 
 export interface LoadedPlugin {
   /** Module Federation remote name, e.g. `hr_ui`. */
   remote: string;
+  /** The installed plugin's name, e.g. `hr`; none for a local build of one not installed here. */
+  plugin?: string;
   config: LoadedPluginConfig;
   /**
    * Whose part it is, by its manifest's `extends`: `core`, or the remote of the installed plugin

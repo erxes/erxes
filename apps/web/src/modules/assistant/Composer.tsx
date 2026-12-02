@@ -22,7 +22,7 @@ import { usePagePicker } from './usePagePicker';
 
 export type ComposerBlock = 'no-key' | null;
 
-const usePlaceholder = (block: ComposerBlock) => {
+const usePlaceholder = (block: ComposerBlock, agentName: string | null) => {
   const { t } = useTranslation('assistant');
   const erxesAiOnly = useErxesAiOnly();
 
@@ -32,7 +32,9 @@ const usePlaceholder = (block: ComposerBlock) => {
         ? t('erxes-ai-unavailable', 'erxes AI is not available right now')
         : t('composer.no-provider', 'Connect an AI provider to start');
     case null:
-      return t('composer.placeholder', 'Ask anything, @ to mention a record');
+      return agentName === null
+        ? t('composer.placeholder', 'Ask anything, @ to mention a record')
+        : t('composer.agent-placeholder', 'Message {{name}}', { name: agentName });
   }
 };
 
@@ -169,9 +171,11 @@ const composerKey = (
   }
 };
 
+/** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
 export const Composer = ({
   open,
   model,
+  agentName,
   busy,
   block,
   page,
@@ -181,6 +185,7 @@ export const Composer = ({
 }: {
   open: boolean;
   model: ModelRunState;
+  agentName: string | null;
   busy: boolean;
   block: ComposerBlock;
   page: AssistantPage | null;
@@ -189,7 +194,7 @@ export const Composer = ({
   onStop: () => void;
 }) => {
   const { t } = useTranslation('assistant');
-  const placeholder = usePlaceholder(block);
+  const placeholder = usePlaceholder(block, agentName);
   const locked = block !== null;
   const draft = useDraft(!busy && !locked, page, onSend);
   const { mentions, textarea } = draft;
@@ -241,7 +246,7 @@ export const Composer = ({
         <AttachButton attachments={draft.attachments} disabled={locked} />
         <PickButton picker={draft.picker} disabled={locked} />
         <span className="flex-1" />
-        <ModelPicker state={model} disabled={busy || block === 'no-key'} />
+        {agentName === null && <ModelPicker state={model} disabled={busy || block === 'no-key'} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
       </div>
     </form>

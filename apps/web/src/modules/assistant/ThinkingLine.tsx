@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
+import { AgentTile } from './AgentParts';
 import { AssistantAvatar } from './AssistantAvatar';
+import { ChatAgentContext } from './chatAgent';
 
 const HOLD_MS = 1500;
 
@@ -30,10 +32,15 @@ const useSteadyLabel = (label: string) => {
 
 export const ThinkingLine = ({ label }: { label: string }) => {
   const shown = useSteadyLabel(label);
+  const agent = use(ChatAgentContext);
 
   return (
     <span className="flex min-w-0 items-center gap-2 text-sm">
-      <AssistantAvatar size={20} state="thinking" />
+      {agent ? (
+        <AgentTile agent={agent} size="sm" className="animate-pulse" />
+      ) : (
+        <AssistantAvatar size={20} state="thinking" />
+      )}
       <span key={shown} className="flex min-w-0 animate-in fade-in slide-in-from-bottom-1">
         <span className="min-w-0 truncate shimmer-text">{shown}</span>
       </span>

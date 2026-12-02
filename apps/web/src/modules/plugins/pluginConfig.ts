@@ -1,6 +1,8 @@
 import type { Icon as TablerIcon } from '@tabler/icons-react';
 import {
   DASHBOARD_WIDGET_PREVIEWS,
+  type TAssistantAgent,
+  type TAssistantAgentCardProps,
   type TContactContentType,
   type TDashboardWidget,
   type TPanelRecordType,
@@ -22,7 +24,7 @@ import {
   type TRelationTab,
   type TRelationTabProps,
 } from 'erxes-ui';
-import { IntegrationKey, PluginRecordType } from '@erxes/core-contract';
+import { IntegrationKey, PluginAgentKey, PluginRecordType } from '@erxes/core-contract';
 import type { UseQueryOptions } from '@tanstack/react-query';
 import type { ComponentType, ElementType } from 'react';
 import { z } from 'zod';
@@ -73,6 +75,7 @@ const Config = z.object({
   integrations: z.unknown().optional(),
   dashboardWidgets: z.unknown().optional(),
   reports: z.unknown().optional(),
+  assistantAgents: z.unknown().optional(),
   floatingWidget: z.unknown().optional(),
 });
 
@@ -167,6 +170,12 @@ const Integration = z.object({
     .array(z.object({ value: z.string().min(1), label: z.string().min(1), component: component() }))
     .min(1),
 }) satisfies z.ZodType<TPluginIntegration>;
+
+const AssistantAgent = z.object({
+  key: PluginAgentKey,
+  icon: z.custom<ElementType>(isComponent),
+  Card: component<TAssistantAgentCardProps>().optional(),
+}) satisfies z.ZodType<TAssistantAgent>;
 
 /** The address a `detailPath` gives a sample id, if it gives one. */
 const samplePath = (detailPath: (id: string) => unknown) => {
@@ -266,8 +275,8 @@ const validEntries = <T>(
 
 /**
  * A plugin's `CONFIG`, with only its well-formed sections, record types, relation tabs, record
- * extensions, settings pages, integrations, dashboard widgets and floating widget; null when it
- * has no name or path.
+ * extensions, settings pages, integrations, dashboard widgets, reports, assistant agents and
+ * floating widget; null when it has no name or path.
  */
 export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginConfig | null => {
   const config = Config.safeParse(value);
@@ -283,6 +292,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     integrations,
     dashboardWidgets,
     reports,
+    assistantAgents,
     floatingWidget,
     ...rest
   } = config.data;
@@ -315,6 +325,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     integrations: validEntries(remote, 'integrations', integrations, Integration),
     dashboardWidgets: validEntries(remote, 'dashboardWidgets', dashboardWidgets, DashboardWidget),
     reports: validEntries(remote, 'reports', reports, Report),
+    assistantAgents: validEntries(remote, 'assistantAgents', assistantAgents, AssistantAgent),
     floatingWidget: widget.success ? widget.data : undefined,
   };
 };

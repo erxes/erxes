@@ -7,6 +7,7 @@ describe('sendRequest', () => {
   it('sends the message with the thread and the model that will run', () => {
     const body = sendRequest({
       threadId: 'thread-1',
+      agent: null,
       parts: [{ type: 'text', text: 'Second' }],
       run: { provider: 'kimi', model: 'kimi-k3', thinkingLevel: 'low' },
     });
@@ -22,8 +23,28 @@ describe('sendRequest', () => {
 
   it('leaves out what is not chosen yet, so the server uses its defaults', () => {
     expect(
-      sendRequest({ threadId: null, parts: [{ type: 'text', text: 'Hi' }], run: null }),
+      sendRequest({
+        threadId: null,
+        agent: null,
+        parts: [{ type: 'text', text: 'Hi' }],
+        run: null,
+      }),
     ).toEqual({ message: { parts: [{ type: 'text', text: 'Hi' }] } });
+  });
+
+  it('starts a chat with a plugin agent by naming it, and an existing one by its thread', () => {
+    const agent = { plugin: 'shop', agentKey: 'helper', instance: 'item-1' };
+    const parts = [{ type: 'text', text: 'Hi' }];
+
+    expect(sendRequest({ threadId: null, agent, parts, run: null })).toEqual({
+      ...agent,
+      message: { parts },
+    });
+
+    expect(sendRequest({ threadId: 'thread-1', agent, parts, run: null })).toEqual({
+      threadId: 'thread-1',
+      message: { parts },
+    });
   });
 });
 

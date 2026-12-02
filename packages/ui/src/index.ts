@@ -429,6 +429,8 @@ export { SexCode } from './types/SexCode';
 export {
   DASHBOARD_WIDGET_PREVIEWS,
   type IUIConfig,
+  type TAssistantAgent,
+  type TAssistantAgentCardProps,
   type TDashboardWidget,
   type TDashboardWidgetPreview,
   type TDraftExtensionHandle,
@@ -459,6 +461,8 @@ export {
 } from './types/UIConfig';
 
 export { isUndefinedOrNull } from './utils/IsUndefinedOrNull';
+
+export { assistantAgentPath } from './utils/assistant-agent';
 
 export { readImage } from './utils/core';
 
