@@ -1,5 +1,6 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
 import { agentsRouter } from '~/modules/agents/agents.router';
+import { pluginAgentsRouter } from '~/modules/agents/pluginAgents.router';
 import { assistantRouter } from '~/modules/assistant/assistant.router';
 import { assistantWorksRouter } from '~/modules/assistant/works/works.router';
 import { apiKeysRouter } from '~/modules/apiKeys/apiKeys.router';
@@ -73,7 +74,7 @@ import { unscoped } from '~/orpc';
 /** Implements `@erxes/core-contract`; inputs are already validated by its schemas. */
 export const coreRouter = unscoped.router({
   activities: activitiesRouter,
-  agents: agentsRouter,
+  agents: { ...agentsRouter, ...pluginAgentsRouter },
   assistant: assistantRouter,
   assistantWorks: assistantWorksRouter,
   audit: auditRouter,

@@ -14,6 +14,7 @@ import { PluginAssistant } from './pluginAssistant';
 import { PluginFields } from './dataPluginFields';
 import { PluginConnectionUse } from './connectionUse';
 import { PluginIntegrations } from './pluginIntegrations';
+import { PluginAgents } from './pluginAgents';
 import { PluginRelations } from './pluginRelations';
 import { PluginJobs } from './pluginJobs';
 import { PluginTransfers } from './pluginTransfer';
@@ -239,6 +240,12 @@ export const PluginManifest = z.object({
     .max(500)
     .optional(),
   assistant: PluginAssistant.optional(),
+  /**
+   * The kinds of agent it runs on core's engine (`PluginAgent`), with the organisation's AI
+   * provider, through `agents.pluginSubmit` and `agents.pluginAsk` (scope `agents:run`). Core
+   * asks `<api.url>/agents/<key>/setup` what each conversation runs with.
+   */
+  agents: PluginAgents.optional(),
 });
 
 export type PluginManifest = z.infer<typeof PluginManifest>;
@@ -269,6 +276,7 @@ export const Plugin = createSelectSchema(plugins, {
       search: true,
       pluginReads: true,
       connections: true,
+      agents: true,
     }),
 })
   .pick({ name: true, manifest: true })

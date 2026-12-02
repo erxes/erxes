@@ -196,6 +196,8 @@ export interface StoredPluginManifest {
   assistant?: {
     skills: { name: string; description: string; instructions: string }[];
   };
+  /** The kinds of agent it runs on core's engine; core asks `<api.url>/agents/<key>/setup` for each conversation's setup. */
+  agents?: { key: string; name: string; summary: string }[];
 }
 
 /**

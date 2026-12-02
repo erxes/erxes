@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { jsonOf } from '~/modules/apiTools/results';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
+import type { startRun } from './host';
 import { RUN_ENTRIES_MAX, runEntries } from './blocks';
 import { readAgentStorage } from './storage';
 import { agentTool } from './tool';
@@ -204,6 +205,20 @@ export const runFailureText = (reason: string, detail: unknown) => {
   }
 
   return `It ended without an answer (${reason}${said ? `: ${said}` : ''}).`;
+};
+
+/** Calls `failed` with why, once a run that goes on after its request ends without an answer. */
+export const whenUnanswered = (
+  submission: Awaited<ReturnType<typeof startRun>>,
+  failed: (reason: string) => unknown,
+) => {
+  void submission.wait(BACKGROUND_CONTEXT).then(
+    (settled) =>
+      settled.status === 'done'
+        ? undefined
+        : failed(runFailureText(settled.reason, settled.detail)),
+    (error: unknown) => failed(error instanceof Error ? error.message : 'failed'),
+  );
 };
 
 type Input = Extract<SubmissionRecord, { type: 'input' }>;

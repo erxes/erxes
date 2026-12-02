@@ -30,8 +30,8 @@ const paymentConcerns = (plugin: string, payload: unknown) => {
  * May this plugin see this event? Payment events: its own invoices and those with a line for
  * it; eBarimt receipts: those of its own invoices (both `payments:read`); customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
- * `units:read`; an agent's (`core.agent.*`): the plugin it belongs to; anything else from core or
- * other plugins: `events:read`.
+ * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`): the plugin it belongs to;
+ * anything else from core or other plugins: `events:read`.
  */
 const pluginMaySee = (
   plugin: string,
@@ -40,8 +40,8 @@ const pluginMaySee = (
 ) => {
   if (event.source === plugin) return false;
 
-  // An agent's runs go only to the plugin that talks in the conversation.
-  if (event.type.startsWith('core.agent.')) {
+  // An agent's runs go only to the plugin that talks in the conversation, or whose agent it is.
+  if (event.type.startsWith('core.agent.') || event.type.startsWith('core.plugin_agent.')) {
     return z.object({ plugin: z.literal(plugin) }).safeParse(event.payload).success;
   }
 

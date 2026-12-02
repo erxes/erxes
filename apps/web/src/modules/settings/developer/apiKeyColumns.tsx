@@ -1,6 +1,7 @@
 import type { ApiKey } from '@erxes/core-contract';
 import { memberQueries, messageOf, orpc } from '@erxes/core-contract/client';
 import {
+  IconApps,
   IconCalendarPlus,
   IconCategory,
   IconClock,
@@ -25,7 +26,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useMinuteClock } from '~/lib/useMinuteClock';
-import { KeyAccessCell, KeyKindCell, KeyNameCell } from './keys/KeyCells';
+import { KeyAccessCell, KeyKindCell, KeyNameCell, KeyPluginCell } from './keys/KeyCells';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -111,10 +112,13 @@ const revokeColumn: RecordTableColumnDef<ApiKey> = {
   size: 33,
 };
 
-/** The API key table's columns; managers see every member's keys, so also whose each one is. */
+/**
+ * The API key table's columns; managers see every member's keys, so also whose each one is, and
+ * plugin agents' keys say whose agents act by each.
+ */
 export const apiKeyColumns = (
   t: TFunction<'settings', 'api-keys'>,
-  everyone: boolean,
+  { everyone, plugins }: { everyone: boolean; plugins: boolean },
 ): RecordTableColumnDef<ApiKey>[] => [
   revokeColumn,
   {
@@ -124,6 +128,17 @@ export const apiKeyColumns = (
     cell: ({ row }) => <KeyNameCell apiKey={row.original} />,
     size: 220,
   },
+  ...(plugins
+    ? [
+        {
+          id: 'plugin',
+          accessorKey: 'plugin',
+          header: () => <RecordTable.InlineHead icon={IconApps} label={t('plugin', 'Plugin')} />,
+          cell: ({ row }) => <KeyPluginCell apiKey={row.original} />,
+          size: 180,
+        } satisfies RecordTableColumnDef<ApiKey>,
+      ]
+    : []),
   {
     id: 'kind',
     accessorKey: 'kind',

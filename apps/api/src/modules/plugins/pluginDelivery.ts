@@ -32,7 +32,7 @@ interface Delivery {
   path: string;
   orgId: string;
   /** The token's subject is `<kind>:<id>` and its claims carry `<kind>: <id>`; the id is the `Idempotency-Key`. */
-  kind: 'event' | 'job' | 'access' | 'transfer';
+  kind: 'event' | 'job' | 'access' | 'transfer' | 'agent';
   id: string;
   body: string;
   typ: string;

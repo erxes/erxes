@@ -1,4 +1,4 @@
-import type { ApiKeyRules } from '@erxes/core-contract';
+import type { NewApiKey } from '@erxes/core-contract';
 import {
   agents,
   apiKeys,
@@ -9,13 +9,27 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { and, count, desc, eq, getTableColumns, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  getTableColumns,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { callerCan } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { installedPlugin } from '~/modules/plugins/installedPlugin';
 import { type KeyRulesInput, keyRuleColumns, mustOpenSomething } from './keyRulesInput';
 
 /** Keys read `erxes_<id>.<secret>`: the prefix tells them from session and plugin tokens. */
@@ -73,8 +87,11 @@ export const visibleKey = async (client: Db, id: string, userId: string) => {
   return row;
 };
 
-/** An agent's key is the agent's: it shows and changes on the agent's page, not here. */
-const notAnAgents = notExists(sql`(select 1 from ${agents} where ${agents.keyId} = ${apiKeys.id})`);
+/** A made agent's key: the agent's own, shown on the agent's page, not on the key list. */
+const madeAgentsKey = exists(sql`(select 1 from ${agents} where ${agents.keyId} = ${apiKeys.id})`);
+
+/** An agent's key, a made agent's or one made for a plugin's agents, may open nothing. */
+const agentsKey = sql`(${isNotNull(apiKeys.plugin)} or ${madeAgentsKey})`;
 
 export const listApiKeys = async (client: Db) => {
   const { userId } = keyManager();
@@ -82,7 +99,10 @@ export const listApiKeys = async (client: Db) => {
 
   return {
     data: await wholeList((limit) =>
-      withMember(client).where(and(own, notAnAgents)).orderBy(desc(apiKeys.createdAt)).limit(limit),
+      withMember(client)
+        .where(and(own, not(madeAgentsKey)))
+        .orderBy(desc(apiKeys.createdAt))
+        .limit(limit),
     ),
   };
 };
@@ -102,14 +122,28 @@ const mustExpire = (kind: KeyRulesInput['kind'], lifetimeDays: number | null | u
 const auditRules = ({ permissions: _held, ...rules }: Awaited<ReturnType<typeof keyRuleColumns>>) =>
   rules;
 
-export const createApiKey = async (client: Db, input: ApiKeyRules, { forAgent = false } = {}) => {
+/** A plugin's agents may hold keys only where it is installed and declares agents. */
+const mustRunAgents = async (client: Db, plugin: string) => {
+  const installed = await installedPlugin(client, plugin);
+
+  if (!installed?.manifest?.agents?.length)
+    throw fail('PLUGIN_NOT_FOUND', `No plugin ${plugin} with agents is installed here`);
+};
+
+export const createApiKey = async (
+  client: Db,
+  { plugin, ...input }: NewApiKey,
+  { forAgent = false } = {},
+) => {
   const me = sessionMember();
 
   mustExpire(input.kind, input.lifetimeDays);
 
+  if (plugin) await mustRunAgents(client, plugin);
+
   const rules = await keyRuleColumns(client, me, input);
 
-  if (!forAgent) mustOpenSomething(rules);
+  if (!forAgent && !plugin) mustOpenSomething(rules);
 
   const [held] = await client
     .select({ total: count() })
@@ -129,6 +163,7 @@ export const createApiKey = async (client: Db, input: ApiKeyRules, { forAgent = 
     name: input.name,
     secretHash: sha256(secret),
     ...rules,
+    plugin,
     expiresAt: expiry(input.lifetimeDays),
   });
 
@@ -139,7 +174,11 @@ export const createApiKey = async (client: Db, input: ApiKeyRules, { forAgent = 
     targetType: 'api_key',
     targetId: id,
     targetLabel: input.name,
-    metadata: { ...auditRules(rules), expiresAt: apiKey.expiresAt?.toISOString() ?? null },
+    metadata: {
+      ...auditRules(rules),
+      plugin: apiKey.plugin,
+      expiresAt: apiKey.expiresAt?.toISOString() ?? null,
+    },
   });
 
   return { apiKey, key: `${KEY_PREFIX}${id}.${secret}` };
@@ -166,9 +205,9 @@ export const updateApiKey = async (
   const rules = await keyRuleColumns(client, me, input);
 
   const [agent] = await client
-    .select({ id: agents.id })
-    .from(agents)
-    .where(eq(agents.keyId, id))
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), agentsKey))
     .limit(1);
 
   if (!agent) mustOpenSomething(rules);

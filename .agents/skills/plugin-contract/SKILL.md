@@ -32,6 +32,15 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`PluginSignInRequest` in `src/pluginSignIn.ts`, checked by `verifyCoreSignIn`), answered
      200 with a `PluginSignInIdentity` or 401. Core links the identity's `subject` to a member,
      so a `subject` that changes signs the same person in as someone new.
+     The manifest's `agents` (`PluginAgent` in `src/pluginAgents.ts`: `key`, `name`, `summary`)
+     are agents the plugin runs on core's engine with scope `agents:run`: `agents.pluginSubmit`,
+     `pluginAsk`, `pluginRuns` and `pluginRestart` name the agent `key`, the plugin's `instance`
+     and `conversation`. Core POSTs `PluginAgentSetupRequest` to `/agents/<key>/setup` (checked by
+     `verifyCoreAgentSetup`) whenever a server opens a conversation and expects `PluginAgentSetup`
+     within 10 s; its `keyId` must be a key made with `apiKeys.create`'s `plugin` for that plugin
+     (403 `KEY_NOT_ALLOWED`). Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
+     (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
+     The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the

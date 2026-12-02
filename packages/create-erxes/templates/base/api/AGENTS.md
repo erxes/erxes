@@ -39,6 +39,16 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `@erxes/plugin-sdk`, so it exists only if the change commits. Core POSTs it
   to `/api/jobs/<name>`, which `src/server.ts` checks with `verifyCoreJob`, and
   retries until it answers 2xx. A job may run twice: key its effect by `jobId`.
+- An agent the plugin runs on core's engine, with the organisation's AI provider, is an entry
+  in the manifest's `agents` (`{ key, name, summary }`, scope `agents:run`), as
+  `src/modules/helper` does. Core POSTs `{ orgId, key, instance, conversation }` to
+  `/api/agents/<key>/setup` whenever it opens a conversation; `src/coreCalls.ts` checks it with
+  `verifyCoreAgentSetup` and answers `PluginAgentSetupAnswer` (instructions, and optionally
+  provider, model, `keyId`, `web`, `portalId`, `customerId`). `keyId` is a key a member made
+  for the plugin (`apiKeys.create` with `plugin`); without one the agent answers from its
+  instructions. Run it with `core.forOrg(orgId).agents.pluginAsk(...)` (waits for the answer)
+  or `pluginSubmit` (the answer comes to `/api/events` as `core.plugin_agent.finished`),
+  outside `context.tx`: build that procedure on `callsCore(action)`.
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it
