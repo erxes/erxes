@@ -1,9 +1,11 @@
+import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { AgentConversationKey, Id, type PluginAgentConversation } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { activeInstallation } from '~/modules/plugins/pluginDelivery';
 import type { AgentScope } from './agent';
+import type { AgentToolCall } from './tool';
 
 /**
  * A conversation's key in its agent's storage, `<org>:<instance>:<conversation>`. Storage keys
@@ -24,6 +26,28 @@ export const pluginAgentConversation = (key: string, scope: AgentScope) => {
   if (orgId !== scope.orgId) throw new Error(`${scope.key} is not ${scope.orgId}'s conversation`);
 
   return { key, instance, conversation };
+};
+
+const MEMBER_INPUT = 'agent.member';
+
+const ForMember = z.object({ forUserId: Id });
+
+export const pluginInput = (text: string, forUserId?: string): InputSubmissionDraft => ({
+  type: 'input',
+  content: text,
+  ...(forUserId ? { entry: { kind: MEMBER_INPUT, data: { forUserId } } } : {}),
+});
+
+export const runMember = async (call: AgentToolCall) => {
+  const members = new Set(
+    (await call.runInputs()).map((data) => ForMember.safeParse(data).data?.forUserId ?? null),
+  );
+
+  if (members.size > 1) throw new Error('One run answers messages for different members');
+
+  const [member = null] = members;
+
+  return member;
 };
 
 /**

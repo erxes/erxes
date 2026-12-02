@@ -31,7 +31,7 @@ export interface ToolScope {
    */
   unattended: boolean;
   plugins: InstalledPlugin[];
-  /** The assistant: also the connected apps' actions, on the member's own connection first. */
+  /** Also the connected apps' actions: a member's own connection first, a key's organisation's. */
   apps?: true;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;

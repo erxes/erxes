@@ -8,8 +8,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { ASSISTANT_PROVIDERS } from '../assistantEnums';
-import { AGENT_TEMPLATES } from '../enums';
+import { AGENT_TEMPLATES, ASSISTANT_PROVIDERS } from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';

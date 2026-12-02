@@ -112,3 +112,15 @@ export const ASSISTANT_WORK_STATUSES = [
 export const ASSISTANT_WORK_OUTCOMES = ['done', 'partly', 'not_done'] as const;
 
 export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;
+
+/** The templates an agent can start from (Settings › AI agents). */
+export const AGENT_TEMPLATES = ['shop', 'hotel', 'tours', 'support'] as const;
+
+/** The tools of an agent's calls its run log lists. */
+export const AGENT_API_TOOLS = ['searchApi', 'callApi'] as const;
+
+/** How an agent's run stands: still running, answered, or ended without an answer. */
+export const AGENT_RUN_STATUSES = ['running', 'done', 'failed'] as const;
+
+/** Who a plugin's agent talks with: the organisation's customers, or its team. */
+export const AGENT_AUDIENCES = ['team', 'customer'] as const;

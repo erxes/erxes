@@ -1,9 +1,8 @@
 import { agents, apiKeys, type Caller, type Db, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { can } from '~/http/access';
 import { memberOf } from '~/http/auth';
+import { actingFor } from '~/modules/apiKeys/actingFor';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
-import { permissionCatalog } from '~/modules/roles/roles.service';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
@@ -34,16 +33,10 @@ export const agentCaller = async (
 
     if (!decided || !('caller' in decided)) return null;
 
-    const agent = decided.caller;
-    const actions = (await permissionCatalog(tx)).map((permission) => permission.action);
-    const memberAllows = actions.filter((action) => can(member, action));
-
     return {
-      ...agent,
+      ...(await actingFor(tx, decided.caller, member)),
       userId: agentId,
-      permissions: agent.permissions.filter((action) => memberAllows.includes(action)),
       assistant: 'org',
-      onBehalfOf: { userId: member.userId, agentAllows: agent.permissions, memberAllows },
     } satisfies Member;
   });
 };

@@ -38,7 +38,13 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and `conversation`. Core POSTs `PluginAgentSetupRequest` to `/agents/<key>/setup` (checked by
      `verifyCoreAgentSetup`) whenever a server opens a conversation and expects `PluginAgentSetup`
      within 10 s; its `keyId` must be a key made with `apiKeys.create`'s `plugin` for that plugin
-     (403 `KEY_NOT_ALLOWED`). Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
+     (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
+     `team` for an agent members talk with, which names permissions and records and serves no
+     portal. A message's `forUserId` names an active member the run acts for: each call does only
+     what both the key and that member may, a refusal's `lacking` says which of them lacks it, and
+     anyone else (off, a bot, another organisation's) is 404. A key, an agent's too, uses only the
+     organisation's connections it opens (`core_api_keys.integrations`) or manages, never its
+     maker's personal ones. Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
      (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)

@@ -1,11 +1,13 @@
 import { type PluginAgentConversation, PluginAgentFailed } from '@erxes/core-contract';
 import { caller, db, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { memberOf } from '~/http/auth';
+import { notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
 import { notifyRun } from './agents.service';
 import { agentNamed, askAgent, removeAgent, startRun, storageKeyOf } from './host';
-import { declaredAgent, pluginAgentScopeKey } from './pluginAgentScope';
+import { declaredAgent, pluginAgentScopeKey, pluginInput } from './pluginAgentScope';
 import { conversationRuns, whenUnanswered } from './runs';
 import { busy } from './storage';
 
@@ -27,15 +29,20 @@ const conversationOf = async (client: Db, input: PluginAgentConversation) => {
 const conversationOutside = (input: PluginAgentConversation) =>
   withOrg(requestOrgId(), (tx) => conversationOf(tx, input));
 
+const ensureMember = async (forUserId: string | undefined) => {
+  if (forUserId && !(await memberOf(requestOrgId(), forUserId))) throw notFound('Member');
+};
+
 /** A plugin runs its own agents (the manifest's `agents`, scope `agents:run`). */
 export const pluginAgentsRouter = {
   pluginSubmit: unscoped.agents.pluginSubmit.handler(async ({ input }) => {
-    const { text, requestId, ...conversation } = input;
+    const { text, requestId, forUserId, ...conversation } = input;
     const { plugin, agent, scope } = await conversationOutside(conversation);
 
+    await ensureMember(forUserId);
+
     const submission = await startRun(agent, scope, {
-      type: 'input',
-      content: text,
+      ...pluginInput(text, forUserId),
       ...(requestId ? { requestId } : {}),
     }).catch(busy);
 
@@ -49,11 +56,15 @@ export const pluginAgentsRouter = {
 
     return { ok: true as const };
   }),
-  pluginAsk: unscoped.agents.pluginAsk.handler(async ({ input: { text, ...conversation } }) => {
-    const { agent, scope } = await conversationOutside(conversation);
+  pluginAsk: unscoped.agents.pluginAsk.handler(
+    async ({ input: { text, forUserId, ...conversation } }) => {
+      const { agent, scope } = await conversationOutside(conversation);
 
-    return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
-  }),
+      await ensureMember(forUserId);
+
+      return askAgent(agent, scope, pluginInput(text, forUserId)).catch(busy);
+    },
+  ),
   pluginRuns: unscoped.agents.pluginRuns.handler(async ({ input }) => {
     const { agent, scope } = await conversationOutside(input);
 

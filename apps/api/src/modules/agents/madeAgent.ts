@@ -20,6 +20,7 @@ export const madeAgent = (id: string): Agent => ({
       return agentSetup(tx, scope, {
         ...row,
         actorId: id,
+        audience: 'customer',
         customerId: chat?.customerId ?? null,
         ...(chat && {
           finished: async ({ answer, blocks, handOff }) => {
