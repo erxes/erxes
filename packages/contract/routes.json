@@ -4712,6 +4712,16 @@
         }
       }
     },
+    "remove": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/customers/{customerId}/accounts/{id}"
+        }
+      }
+    },
     "import": {
       "~orpc": {
         "errorMap": {},

@@ -153,9 +153,10 @@ const withheld = (scope: ToolScope, entry: Entry) =>
 
 /**
  * Would the call get past the caller's role or key rules? A plugin route that names its
- * permissions needs one of them. A key reaches a plugin's routes, a customer's too, only when
- * its rules open that plugin, and writes to it only when they open it for writing; the plugin
- * checks the rest.
+ * permissions needs one of them. A key reaches a plugin's routes only when its rules open that
+ * plugin, and writes to it only when they open it for writing; the plugin checks the rest. A
+ * portal's route that changes nothing needs nothing from the key: it runs with the portal's
+ * token, as the website's visitor calls it, never as the key's member.
  */
 const mayCall = (member: Member, entry: Entry) => {
   if (isAppEntry(entry)) return !member.key || member.key.integrations.includes(entry.integration);
@@ -165,6 +166,8 @@ const mayCall = (member: Member, entry: Entry) => {
       ? decideKeyCall({ ...member, key: member.key }, entry.name).allowed
       : memberMayCall(entry.name, member);
   }
+
+  if (entry.audience !== 'member' && !entry.changes) return true;
 
   const permitted =
     entry.permissions.length === 0 || entry.permissions.some((action) => can(member, action));

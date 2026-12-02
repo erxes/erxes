@@ -11,6 +11,7 @@ import {
   getPortal,
   listCustomerAccounts,
   listPortals,
+  removeCustomerAccount,
   removePortal,
   savePortal,
   updatePortal,
@@ -100,4 +101,14 @@ export const customerAccountsRouter = {
     listCustomerAccounts(db(), input.customerId),
   ),
   import: scoped.customerAccounts.import.handler(({ input }) => importCustomerAccount(db(), input)),
+  remove: scoped.customerAccounts.remove.handler(({ input }) =>
+    audited(
+      (tx) => removeCustomerAccount(tx, input),
+      // Labelled by its portal: the logins the customer asked to be rid of aren't kept.
+      (account) => ({
+        ...recordOf('customer_account', 'deleted', account.id, { name: account.portalName }),
+        metadata: { portalId: account.portalId, customerId: account.customerId },
+      }),
+    ).then(() => ok),
+  ),
 };
