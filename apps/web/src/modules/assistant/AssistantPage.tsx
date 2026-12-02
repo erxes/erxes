@@ -9,18 +9,25 @@ import {
   Spinner,
 } from 'erxes-ui';
 import { useSetAtom } from 'jotai';
-import { useQueryState } from 'nuqs';
+import { parseAsString, useQueryStates } from 'nuqs';
 import { Suspense, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { paths } from '~/lib/paths';
-import { assistantOpenState, openThreadAction, wantComposerFocus } from './assistantState';
+import {
+  assistantOpenState,
+  ChatAgentRef,
+  openAgentAction,
+  openThreadAction,
+  wantComposerFocus,
+} from './assistantState';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { PluginBadge } from './AgentParts';
 import { HistoryList } from './HistoryDialog';
 import { ThreadActions } from './ThreadActions';
 import { useAssistantTabs } from './useAssistantTabs';
-import { threadTitle, useThread } from './useThread';
+import { useTabTitle } from './useThread';
 
 const cameFrom = z.object({ from: z.string().startsWith('/') });
 
@@ -53,28 +60,39 @@ const ChatsRail = ({ tabs }: { tabs: ReturnType<typeof useAssistantTabs> }) => {
   );
 };
 
+const LINKS = { thread: parseAsString, agent: parseAsString, instance: parseAsString };
+
+/** Opens what the address names, then clears it: a thread, or a blank chat with a plugin's agent. */
+const useLinkedChat = () => {
+  const [linked, setLinked] = useQueryStates(LINKS);
+  const openThread = useSetAtom(openThreadAction);
+  const openAgent = useSetAtom(openAgentAction);
+
+  useEffect(() => {
+    if (!linked.thread && !linked.agent) return;
+
+    const [plugin, agentKey] = linked.agent?.split('.') ?? [];
+    const agent = ChatAgentRef.safeParse({ plugin, agentKey, instance: linked.instance });
+
+    if (linked.thread) openThread(linked.thread);
+    else if (agent.success) openAgent(agent.data);
+
+    void setLinked(null);
+  }, [linked, openThread, openAgent, setLinked]);
+};
+
 export const AssistantPage = () => {
   const { t } = useTranslation('assistant');
   const tabs = useAssistantTabs();
   const setPanelOpen = useSetAtom(assistantOpenState);
-  const thread = useThread(tabs.active?.threadId ?? null).data;
+  const { title, agent } = useTabTitle(tabs.active ?? { key: '', threadId: null });
 
   const navigate = useNavigate();
   const from = cameFrom.safeParse(useLocation().state).data?.from ?? paths.home;
 
   useEffect(() => setPanelOpen(false), [setPanelOpen]);
 
-  const [linked, setLinked] = useQueryState('thread');
-  const openThread = useSetAtom(openThreadAction);
-
-  useEffect(() => {
-    if (!linked) return;
-
-    openThread(linked);
-    void setLinked(null);
-  }, [linked, openThread, setLinked]);
-
-  const title = tabs.active?.threadId ? threadTitle(thread, t) : t('new-chat', 'New chat');
+  useLinkedChat();
 
   return (
     <PageContainer>
@@ -99,6 +117,7 @@ export const AssistantPage = () => {
               { label: title, to: paths.assistant },
             ]}
           />
+          {agent && <PluginBadge agent={agent} />}
         </PageHeader.Start>
         <PageHeader.End>
           <ThreadActions

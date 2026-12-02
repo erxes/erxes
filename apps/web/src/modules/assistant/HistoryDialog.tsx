@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { forwardPaging } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
+import { AgentTile, PluginBadge } from './AgentParts';
+import { agentRefOf, useChatAgent } from './chatAgent';
 import { threadTitle } from './useThread';
 
 const PAGE = 50;
@@ -40,12 +42,21 @@ const ThreadItem = ({ thread, onOpen }: { thread: AssistantThread; onOpen: () =>
   const { t } = useTranslation('assistant');
   const format = useFormat();
   const title = threadTitle(thread, t);
+  const agent = useChatAgent(agentRefOf(thread));
   const Icon = thread.pinned ? IconPin : IconMessage;
 
   return (
-    <Command.Item value={`${title} ${thread.id}`} onSelect={onOpen}>
-      <Icon aria-hidden className="text-muted-foreground" />
+    <Command.Item
+      value={`${title} ${agent ? `${agent.name} ${agent.pluginTitle}` : ''} ${thread.id}`}
+      onSelect={onOpen}
+    >
+      {agent ? (
+        <AgentTile agent={agent} size="sm" />
+      ) : (
+        <Icon aria-hidden className="text-muted-foreground" />
+      )}
       <span className="min-w-0 flex-1 truncate">{title}</span>
+      {agent && <PluginBadge agent={agent} />}
       <time dateTime={thread.updatedAt} className="shrink-0 text-xs text-muted-foreground">
         {format.date(thread.updatedAt, 'MMM d')}
       </time>

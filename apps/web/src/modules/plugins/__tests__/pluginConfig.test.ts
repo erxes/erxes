@@ -83,6 +83,7 @@ const FULL = {
     },
   ],
   reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
+  assistantAgents: [{ key: 'concierge', icon: slot, Card: slot }],
   floatingWidget: slot,
 };
 

@@ -53,6 +53,8 @@ type RecordPanelControls
 type RecordRef
 type RecordTableColumnDef
 type RecordTimelineProps
+type TAssistantAgent
+type TAssistantAgentCardProps
 type TCheckedListType
 type TConditionField
 type TConditionGroup
@@ -263,6 +265,7 @@ value Upload
 value ViewBar
 value addPluginStyles
 value amountStep
+value assistantAgentPath
 value badgeVariants
 value buttonVariants
 value cn

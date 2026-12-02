@@ -1,9 +1,16 @@
 {
   "title": "Assistant",
   "back": "Back",
+  "agent": {
+    "off": "{{name}} is off",
+    "refused": "Not allowed for you here",
+    "down": "{{name}} can't answer right now",
+    "plugins": "Plugins"
+  },
   "composer": {
     "label": "Message",
     "placeholder": "Ask anything, @ to mention a record",
+    "agent-placeholder": "Message {{name}}",
     "no-provider": "Connect an AI provider to start",
     "send": "Send",
     "stop": "Stop"

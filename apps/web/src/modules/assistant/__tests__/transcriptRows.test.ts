@@ -62,6 +62,35 @@ const changedBy = (output: Fields) =>
   }).changed;
 
 describe('transcriptOf', () => {
+  it("shows what a plugin posted in the member's chat as the plugin's, never as the member's", () => {
+    const { messages } = transcriptOf({
+      entries: [
+        {
+          id: 1,
+          kind: 'assistant.plugin',
+          data: {
+            postedBy: { plugin: 'inventory' },
+            parts: [{ type: 'text', text: 'What legs does it have?' }],
+            sent: 'Answer the note about legs.',
+          },
+        },
+        said(2, { type: 'text', text: 'Oak legs.' }),
+        member(3, 'Thanks'),
+      ],
+      docs: {},
+    });
+
+    expect(
+      messages.map((message) =>
+        message.role === 'user' ? [message.postedBy, message.parts] : message.role,
+      ),
+    ).toEqual([
+      ['inventory', [{ type: 'text', text: 'What legs does it have?' }]],
+      'assistant',
+      [null, [{ type: 'text', text: 'Thanks' }]],
+    ]);
+  });
+
   it('groups tool calls into one steps row whose count matches the rows it lists', () => {
     const rows = replyRows([
       member(1, 'Show me deals'),

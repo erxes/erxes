@@ -5,7 +5,7 @@ import {
   type coreContract,
 } from '@erxes/core-contract';
 import type { InferContractRouterOutputs } from '@orpc/contract';
-import type { PickedModel } from './assistantState';
+import type { ChatAgentRef, PickedModel } from './assistantState';
 
 type Catalog = InferContractRouterOutputs<typeof coreContract>['assistant']['models']['data'];
 
@@ -81,17 +81,22 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
   };
 };
 
-/** What `assistant.send` gets: the message, its thread, and the model that will run. */
+/**
+ * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent,
+ * that agent), and the model that will run.
+ */
 export const sendRequest = ({
   threadId,
+  agent,
   parts,
   run,
 }: {
   threadId: string | null;
+  agent: ChatAgentRef | null;
   parts: AssistantMessagePart[];
   run: Pick<ModelRun, 'provider' | 'model' | 'thinkingLevel'> | null;
 }) => ({
-  ...(threadId ? { threadId } : {}),
+  ...(threadId ? { threadId } : (agent ?? {})),
   message: { parts },
   ...(run ? { provider: run.provider } : {}),
   ...(run?.model ? { model: run.model } : {}),

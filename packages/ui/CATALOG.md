@@ -288,6 +288,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type PluginSession { token, expiresAt, apiUrl }` A member's short-lived token for one plugin's API, and its address.
 - `setFileStorage(next)` Sets where uploads go; web calls it at startup and plugins don't.
 - `setPluginRuntime(next)` Sets the plugin runtime; web calls it at startup and plugins don't.
+- `type TAssistantAgent { key, icon, Card }` How core's assistant chat shows one of the plugin's agents.
+- `type TAssistantAgentCardProps { agentKey, instance, threadId }` Props of a plugin agent's card in core's assistant chat.
 - `type TDashboardWidget { name, title, description, icon, preview, … }` A plugin's tile for core's home dashboard.
 - `type TDashboardWidgetPreview` The schematic a dashboard widget shows in the widget catalog.
 - `type TDataValue` A Data Extensions field's value, as JSON.
@@ -320,6 +322,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 ## Hooks and helpers
 
 - `amountStep(currency)` A number input's `step` for a currency: 0.01 for USD, 1 for JPY.
+- `assistantAgentPath({ plugin, agentKey, instance })` The address of core's chat with a plugin's agent about one thing.
 - `cn` Joins classes and drops the ones a later class overrides.
 - `type CurrencyCode` An ISO 4217 code `CURRENCY_CODES` lists (`'MNT'`, `'USD'`).
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).

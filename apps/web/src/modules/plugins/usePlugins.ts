@@ -100,7 +100,11 @@ export const usePlugins = () => {
 
   return {
     plugins: afterTheirHosts(
-      loaded.plugins.map((plugin) => ({ ...plugin, extends: hostOf(plugin.remote) })),
+      loaded.plugins.map((plugin) => ({
+        ...plugin,
+        plugin: installed.find((remote) => remote.name === plugin.remote)?.plugin,
+        extends: hostOf(plugin.remote),
+      })),
     ),
     loading: registry.isPending || loaded.pending,
   };
