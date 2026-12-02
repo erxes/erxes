@@ -231,7 +231,7 @@ export const detachPortal = async (client: Db, recordId: string) => {
 };
 
 /** Accounts as staff see them: the portal's name, the logins and the live sessions. */
-const accountRows = (client: Db) =>
+export const accountRows = (client: Db) =>
   client
     .select({
       ...getTableColumns(customerAccounts),

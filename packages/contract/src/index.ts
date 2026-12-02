@@ -50,6 +50,7 @@ import { usersContract } from './users';
 import { webhooksContract } from './webhooks';
 import { portalAuthContract } from './portalKeys';
 import { portalContactContract } from './portalContact';
+import { customerAccountImportRoutes } from './customerAccountImports';
 import { customerAccountsContract, portalsContract } from './portals';
 import { saasContract } from './saas';
 import { supportAccessContract } from './supportAccess';
@@ -121,7 +122,7 @@ export type CoreContract = {
   portals: typeof portalsContract;
   portalAuth: typeof portalAuthContract;
   portalContact: typeof portalContactContract;
-  customerAccounts: typeof customerAccountsContract;
+  customerAccounts: typeof customerAccountsContract & typeof customerAccountImportRoutes;
 };
 
 /** The whole core API. Core implements it; plugins call it with a typed client. */
@@ -187,7 +188,7 @@ export const coreContract: CoreContract = {
   portals: portalsContract,
   portalAuth: portalAuthContract,
   portalContact: portalContactContract,
-  customerAccounts: customerAccountsContract,
+  customerAccounts: { ...customerAccountsContract, ...customerAccountImportRoutes },
 };
 
 export * from './activities';
@@ -261,6 +262,8 @@ export * from './dataExtensionValues';
 export * from './dataRecords';
 
 export * from './customerAccount';
+
+export * from './customerAccountImports';
 
 export * from './customerAuth';
 
