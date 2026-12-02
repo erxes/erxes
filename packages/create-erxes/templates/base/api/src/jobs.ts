@@ -2,7 +2,6 @@ import type { PluginJobDelivery } from '@erxes/core-contract';
 import { withOrg } from '#/db/client.ts';
 import { items } from '#/db/schema.ts';
 import { logger } from '#/logger.ts';
-import { joinTeam } from '#/modules/bot/bot.ts';
 
 interface Job {
   /** A cron schedule in UTC: core runs the job for each organisation that has the plugin. */
@@ -18,10 +17,6 @@ interface Job {
  * `await enqueueJob(context.tx, { orgId, name: 'items.count', payload: {} })`.
  */
 const JOBS: Record<string, Job> = {
-  'bot.join': {
-    onInstall: true,
-    run: (job) => joinTeam(job.orgId),
-  },
   'items.count': {
     cron: '0 3 * * *',
     run: async (job) => {

@@ -48,14 +48,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   for the plugin (`apiKeys.create` with `plugin`); without one the agent answers from its
   instructions. Run it with `core.forOrg(orgId).agents.pluginAsk(...)` (waits for the answer)
   or `pluginSubmit` (the answer comes to `/api/events` as `core.plugin_agent.finished`),
-  outside `context.tx`: build that procedure on `callsCore(action)`.
-- A bot is the plugin's own team member, as `src/modules/bot` shows: the `bot.join` job
-  (`onInstall`) adds it with `users.add({ fullName, bot: true })` (scope `users:write`), or
-  turns it back on after a reinstall. People @mention it and assign it records; what it is
-  notified of comes to `/api/events` as `core.notification.created` (`BotNotification`, a
-  mention's `data.noteId`), never to an inbox. It writes on the record's timeline with
-  `activities.create` and `actorUserId` the bot; another plugin's record needs `timelines:write`.
-  Only this plugin changes the bot, and uninstalling disables it.
+  outside `context.tx`: build that procedure on `callsCore(action)`.__botDoc__
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it

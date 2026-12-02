@@ -19,7 +19,7 @@ export const manifest = {
     docs: [{ audience: 'member', path: '/openapi/member.json' }],
   },
   // Running the helper spends the organisation's AI provider, so the owner approves it.
-  scopes: ['agents:run', 'users:read', 'users:write', 'activities:write', 'timelines:write'],
+  scopes: ['agents:run'],
   agents: [
     {
       key: AGENTS.helper,
@@ -27,9 +27,8 @@ export const manifest = {
       summary: 'Answers questions about an item',
     },
   ],
-  // Runs started with `agents.pluginSubmit` end at `/api/events` (`onAgentEvent`), and so do
-  // the bot's notifications (`onBotEvent`).
-  subscriptions: ['core.plugin_agent.*', 'core.notification.created'],
+  // Runs started with `agents.pluginSubmit` end at `/api/events` (`onAgentEvent`).
+  subscriptions: ['core.plugin_agent.*'],
   permissions: [
     { action: PERMISSIONS.view, label: 'View items', group: '__title__' },
     { action: PERMISSIONS.manage, label: 'Create and change items', group: '__title__' },
