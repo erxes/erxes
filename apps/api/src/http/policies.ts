@@ -197,6 +197,7 @@ export const ACCESS = {
   'portals.removeKey': needs('portals.manage'),
   'portalAuth.token': PUBLIC,
   'customerAccounts.list': needs('contacts.view'),
+  'customerAccounts.import': needs('portals.manage'),
 
   'tags.list': { member: 'any', plugin: 'products:read' },
   'tags.create': needs('tags.manage'),

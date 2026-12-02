@@ -4711,6 +4711,16 @@
           "path": "/customers/{customerId}/accounts"
         }
       }
+    },
+    "import": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/customers/{customerId}/accounts/imported"
+        }
+      }
     }
   }
 }

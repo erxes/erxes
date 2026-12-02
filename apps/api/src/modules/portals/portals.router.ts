@@ -1,6 +1,7 @@
 import { db } from '@erxes/core-db';
 import { audited, httpOf, recordOf, scoped, unscoped } from '~/orpc';
 import { portalOfCall } from '~/modules/customerAuth/portalCalls';
+import { importCustomerAccount } from './customerAccountImports';
 import { sendContactMessage } from './portalContact';
 import { createPortalKey, listPortalKeys, portalToken, removePortalKey } from './portalKeys';
 import {
@@ -98,4 +99,5 @@ export const customerAccountsRouter = {
   list: scoped.customerAccounts.list.handler(({ input }) =>
     listCustomerAccounts(db(), input.customerId),
   ),
+  import: scoped.customerAccounts.import.handler(({ input }) => importCustomerAccount(db(), input)),
 };
