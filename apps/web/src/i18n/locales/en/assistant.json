@@ -41,6 +41,7 @@
   "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organisation uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
+  "erxes-ai-unavailable": "erxes AI is not available right now",
   "empty": {
     "title": "How can I help?",
     "description": "Ask about your workspace, or ask for a change.",
@@ -185,6 +186,7 @@
     "model-saved": "Default model saved",
     "model-chosen-help": "Members can still pick another model in the assistant. If this provider is disconnected, the oldest connected one is used.",
     "model-automatic-help": "Automatic uses the recommended model of the AI provider connected first. Members can still pick another model in the assistant.",
+    "model-erxes-help": "Members can still pick another model in the assistant.",
     "connected-providers": "Connected: {{providers}}.",
     "manage-providers": "Manage AI providers",
     "no-provider": "No AI provider is connected",

@@ -11,7 +11,7 @@ import { listenersOf } from './listeners';
 import { ownApp } from './githubApp';
 import { oauthFacts } from './oauth';
 import { pluginIntegrations } from './pluginIntegrations';
-import { INTEGRATIONS, keyedOf } from './registry';
+import { INTEGRATIONS, keyedOf, offeredHere } from './registry';
 import { listable, listed, scopesOf, withinReach } from './scopes';
 
 const activeCounts = async (client: Db) => {
@@ -45,31 +45,33 @@ export const listIntegrations = async (client: Db) => {
   const counts = await activeCounts(client);
 
   const own = await Promise.all(
-    INTEGRATIONS.filter(listed).map(async (integration) => {
-      const oauth = integration.oauth ? await oauthFacts(client, integration.key) : null;
+    INTEGRATIONS.filter((integration) => offeredHere(integration) && listed(integration)).map(
+      async (integration) => {
+        const oauth = integration.oauth ? await oauthFacts(client, integration.key) : null;
 
-      return {
-        ...integration,
-        scopes: [...scopesOf(integration)],
-        plugin: null,
-        connection: null,
-        dashboard: integration.dashboard ?? null,
-        keyed: Boolean(integration.keys),
-        fields: integration.keys && !integration.oauth ? fieldsOf(integration.keys) : [],
-        payments: integration.payments ?? null,
-        sms: Boolean(integration.smsSending),
-        oauth,
-        status: integration.status
-          ? await integration.status(client)
-          : connectionStatus(
-              counts.get(integration.key),
-              await ownAppSet(client, integration.key, oauth),
-            ),
-        actions: INTEGRATION_ACTIONS.filter(
-          (action) => action.integration?.key === integration.key,
-        ).map(({ type, label, description }) => ({ type, label, description })),
-      };
-    }),
+        return {
+          ...integration,
+          scopes: [...scopesOf(integration)],
+          plugin: null,
+          connection: null,
+          dashboard: integration.dashboard ?? null,
+          keyed: Boolean(integration.keys),
+          fields: integration.keys && !integration.oauth ? fieldsOf(integration.keys) : [],
+          payments: integration.payments ?? null,
+          sms: Boolean(integration.smsSending),
+          oauth,
+          status: integration.status
+            ? await integration.status(client)
+            : connectionStatus(
+                counts.get(integration.key),
+                await ownAppSet(client, integration.key, oauth),
+              ),
+          actions: INTEGRATION_ACTIONS.filter(
+            (action) => action.integration?.key === integration.key,
+          ).map(({ type, label, description }) => ({ type, label, description })),
+        };
+      },
+    ),
   );
 
   return { data: [...own, ...(await pluginIntegrations(client))] };
@@ -77,7 +79,7 @@ export const listIntegrations = async (client: Db) => {
 
 const listedKeys = () =>
   INTEGRATIONS.flatMap((integration) =>
-    integration.keys && listed(integration) ? [integration.key] : [],
+    integration.keys && offeredHere(integration) && listed(integration) ? [integration.key] : [],
   );
 
 /** The member's own connections, and the organisation's of the integrations their role manages. */

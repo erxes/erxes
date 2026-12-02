@@ -4,7 +4,7 @@ import type { Listing } from '@erxes/plugin-sdk/integrations';
 import { and, eq, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { manages, uses } from './connectable';
-import { keyedOf } from './registry';
+import { ensureOffered, keyedOf } from './registry';
 
 const ORG_ONLY: readonly IntegrationScope[] = ['org'];
 
@@ -89,6 +89,8 @@ export const listed = (integration: Listing) => manages(integration) || allowsPe
 
 export const listable = (key: string) => {
   const integration = keyedOf(key);
+
+  ensureOffered(integration);
 
   if (!listed(integration)) {
     throw fail('NOT_ALLOWED', "Your role doesn't allow this", {

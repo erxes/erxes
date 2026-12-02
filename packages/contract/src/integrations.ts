@@ -250,7 +250,7 @@ export const integrationsContract = {
       path: '/integrations/connections',
       summary: 'List connections',
       description:
-        'The connections the member may manage, of one integration or of all, with their settings and what uses them but never their secrets',
+        'The connections the member may manage, of one integration or of all, with their settings and what uses them but never their secrets. 402 NOT_IN_PLAN for an own-key AI provider on SaaS',
     })
     .input(z.object({ key: IntegrationKey.optional() }))
     .output(listOf(VaultConnection)),
@@ -261,7 +261,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/subscriptions',
       summary: 'List trigger subscriptions',
       description:
-        "How the app's connections listen for automation triggers: each one's state, the triggers in use and the active automations listening",
+        "How the app's connections listen for automation triggers: each one's state, the triggers in use and the active automations listening. 402 NOT_IN_PLAN for an own-key AI provider on SaaS",
     })
     .input(z.object({ key: IntegrationKey }))
     .output(listOf(AppSubscription)),
@@ -271,7 +271,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/records/{recordType}',
       summary: 'List an app’s records',
       description:
-        "The records of one type an app lists for the automation builder's pickers (the Facebook pages, a repository's workflows), read with `connection`, else the default one. `parents`: the values of the inputs the picker depends on, nearest first. A type the app doesn't list answers none. 409 NOT_CONNECTED; 400 GATEWAY_REFUSED with the service's own message",
+        "The records of one type an app lists for the automation builder's pickers (the Facebook pages, a repository's workflows), read with `connection`, else the default one. `parents`: the values of the inputs the picker depends on, nearest first. A type the app doesn't list answers none. 409 NOT_CONNECTED; 400 GATEWAY_REFUSED with the service's own message; 402 NOT_IN_PLAN for an own-key AI provider on SaaS",
     })
     .input(
       z.object({
@@ -290,7 +290,7 @@ export const integrationsContract = {
       successStatus: 201,
       summary: 'Add a connection',
       description:
-        'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED',
+        'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED; 402 NOT_IN_PLAN for an own-key AI provider on SaaS, which runs on erxes AI',
     })
     .input(AuthorizeInput.extend({ name: ConnectionName, keys: ConnectionKeys }))
     .output(IntegrationConnection),
@@ -300,7 +300,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/connections/{id}',
       summary: 'Change a connection',
       description:
-        'Rename, turn off or on, or change the values `keys` names: a setting, or a secret typed anew. A value left out stays as kept, `null` empties an optional one, and the whole set is checked with the service first. 400 GATEWAY_REFUSED; 400 KIND_CHANGED when the connection is of another integration',
+        'Rename, turn off or on, or change the values `keys` names: a setting, or a secret typed anew. A value left out stays as kept, `null` empties an optional one, and the whole set is checked with the service first. 400 GATEWAY_REFUSED; 400 KIND_CHANGED when the connection is of another integration; 402 NOT_IN_PLAN for an own-key AI provider on SaaS',
     })
     .input(
       z.object({

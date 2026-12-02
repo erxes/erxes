@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { connectionFor, refused } from '~/modules/integrations/actions';
 import { manages } from '~/modules/integrations/connectable';
+import { ensureOffered, offeredHere } from '~/modules/integrations/registry';
 import { clientOf } from '~/modules/integrations/connections';
 import { allowsPersonal, pickable } from '~/modules/integrations/scopes';
 import { eachStep } from './cursor';
@@ -133,6 +134,8 @@ const ASK: Record<
 const allowed = (provider: Provider) => {
   const integration = DECISION_INTEGRATIONS[provider];
 
+  ensureOffered(integration);
+
   if (!manages(integration))
     throw fail(
       'NOT_ALLOWED',
@@ -214,7 +217,9 @@ export const decisionProblems = async (client: Db, steps: AutomationStep[]) => {
         `Step ${step.id}: ${step.model} can't make decisions, pick ${[...OPENAI_DECISION_MODELS].join(' or ')}`,
       );
 
-    if (!manages(integration) && !allowsPersonal(integration))
+    if (!offeredHere(integration))
+      problems.push(`Step ${step.id}: ${integration.name} comes with self-hosted erxes`);
+    else if (!manages(integration) && !allowsPersonal(integration))
       problems.push(`Step ${step.id}: your role can't use ${integration.name}`);
     else if (mine.length === 0)
       problems.push(`Step ${step.id}: connect ${integration.name} in Settings › Integrations`);

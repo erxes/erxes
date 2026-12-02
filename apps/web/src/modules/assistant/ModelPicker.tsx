@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { PROVIDER_LABELS } from './providers';
+import { PROVIDER_LABELS, useErxesAiOnly } from './providers';
 import type { ModelRunState } from './useModelRun';
 
 const LEVEL_LABELS: Record<AssistantThinkingLevel, string> = {
@@ -59,6 +59,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
   const { t } = useTranslation('assistant');
   const navigate = useNavigate();
   const canManage = useCan()('assistant.manage');
+  const erxesAiOnly = useErxesAiOnly();
   const { run, entries, setPicked, picked } = state;
 
   return (
@@ -74,7 +75,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
             onDone();
           }}
         />
-        {canManage && (
+        {canManage && !erxesAiOnly && (
           <>
             <Command.Separator />
             <Command.Group>

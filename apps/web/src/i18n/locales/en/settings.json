@@ -1642,6 +1642,7 @@
   "agents": {
     "team": "Team",
     "in-team": "In Team: takes assignments and @mentions",
-    "in-team-badge": "In Team"
+    "in-team-badge": "In Team",
+    "runs-on-erxes-unavailable": "erxes AI is not available right now."
   }
 }

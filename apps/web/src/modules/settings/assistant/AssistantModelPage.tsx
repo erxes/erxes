@@ -9,13 +9,32 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
-import { PROVIDER_LABELS } from '~/modules/assistant/providers';
+import { PROVIDER_LABELS, useErxesAiOnly } from '~/modules/assistant/providers';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
 
+const ErxesAiUnavailable = () => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <Empty variant="outline" size="sm">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <IconPlugConnected />
+        </Empty.Media>
+        <Empty.Title>
+          {t('erxes-ai-unavailable', 'erxes AI is not available right now')}
+        </Empty.Title>
+      </Empty.Header>
+    </Empty>
+  );
+};
+
 const NoProvider = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
+
+  if (useErxesAiOnly()) return <ErxesAiUnavailable />;
 
   return (
     <Empty variant="outline" size="sm">
@@ -63,6 +82,7 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
   const valueId = useId();
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const save = useSaveDefault();
+  const erxesAiOnly = useErxesAiOnly();
 
   const pick = (next: Chosen) => {
     save.mutate(
@@ -123,15 +143,17 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
         </Popover.Content>
       </Popover>
       <p className="text-sm text-muted-foreground">
-        {chosen
-          ? t(
-              'model-chosen-help',
-              'Members can still pick another model in the assistant. If this provider is disconnected, the oldest connected one is used.',
-            )
-          : t(
-              'model-automatic-help',
-              'Automatic uses the recommended model of the AI provider connected first. Members can still pick another model in the assistant.',
-            )}
+        {erxesAiOnly
+          ? t('model-erxes-help', 'Members can still pick another model in the assistant.')
+          : chosen
+            ? t(
+                'model-chosen-help',
+                'Members can still pick another model in the assistant. If this provider is disconnected, the oldest connected one is used.',
+              )
+            : t(
+                'model-automatic-help',
+                'Automatic uses the recommended model of the AI provider connected first. Members can still pick another model in the assistant.',
+              )}
       </p>
     </section>
   );
@@ -139,6 +161,8 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
 
 const Connected = ({ providers }: { providers: AssistantProvider[] }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
+
+  if (useErxesAiOnly()) return null;
 
   return (
     <p className="text-sm text-muted-foreground">

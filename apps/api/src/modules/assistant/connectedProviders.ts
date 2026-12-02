@@ -1,8 +1,7 @@
 import { MODEL_PROVIDERS, type ModelClient } from '@erxes/integrations/server';
-import { AssistantProvider } from '@erxes/core-contract';
+import type { AssistantProvider } from '@erxes/core-contract';
 import { type Db, integrationConnections, requestOrgId } from '@erxes/core-db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import type { z } from 'zod';
 import { config } from '~/config';
 import { hmacSha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
@@ -13,6 +12,7 @@ import {
   type ConnectionRow,
   connectionsWithSecret,
 } from '~/modules/integrations/connections';
+import { KeyedProvider, offers } from './providers';
 
 const log = logger.child({ component: 'assistant' });
 
@@ -25,16 +25,12 @@ export interface ConnectedProvider {
   key: ProviderKey | null;
 }
 
-const KeyedProvider = AssistantProvider.exclude(['erxes']);
-
-type KeyedProvider = z.infer<typeof KeyedProvider>;
-
-const activeRows = (client: Db) =>
+const activeRows = (client: Db, keyed: KeyedProvider[]) =>
   wholeList((limit) =>
     connectionsWithSecret(
       client,
       and(
-        inArray(integrationConnections.key, KeyedProvider.options),
+        inArray(integrationConnections.key, keyed),
         eq(integrationConnections.status, 'active'),
         pickable(),
       ),
@@ -78,13 +74,15 @@ const erxesAiKey = (orgId: string, token: string): ProviderKey => {
 const erxesAi = (): ConnectedProvider[] => {
   const token = config.saas.platformToken;
 
-  return config.saas.enabled && token
+  return offers('erxes') && token
     ? [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token) }]
     : [];
 };
 
+/** The providers this deployment offers that the organisation can run on now. */
 export const connectedProviders = async (client: Db) => {
-  const rows = await activeRows(client);
+  const keyed = KeyedProvider.options.filter(offers);
+  const rows = keyed.length ? await activeRows(client, keyed) : [];
   const seen = new Set<KeyedProvider>();
 
   const firsts = rows.flatMap((row) => {
