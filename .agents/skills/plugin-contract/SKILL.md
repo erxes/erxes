@@ -162,7 +162,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
      `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `floatingWidget`), and its first module
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
      renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
@@ -214,7 +214,17 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      runs every section's save and toasts each that fails. A `Card` is a line of text on the card
      (a click on the card opens the record), left off the card when it crashes, and reads its data
      in batches (`apps/web/src/modules/plugins/PluginRecordExtensions.tsx`). A section's `name` and
-     the props are the contract. web validates these and `dashboardWidgets` when it
+     the props are the contract. `assistantAgents` (`TAssistantAgent`: `key` of a manifest
+     `agents` entry, `icon`, `Card` with `TAssistantAgentCardProps` `agentKey`, `instance`,
+     `threadId`) are how core's one assistant chat draws that agent's conversations: its icon
+     tile, the manifest's `name` and `summary` and the plugin's title as a badge on its tab,
+     history row and header, the `Card` pinned above the transcript (hidden when it fails), and no
+     model picker. erxes-ui's `assistantAgentPath({ plugin, agentKey, instance })` is
+     `/assistant?agent=<plugin>.<key>&instance=<id>`, a blank chat bound to the agent; its first
+     message starts the thread. While the plugin is off, uninstalled, or lacks `agents:run`, the
+     transcript stays and one line replaces the composer
+     (`apps/web/src/modules/assistant/chatAgent.ts`). The `key`, the props and the path are the
+     contract. web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the
