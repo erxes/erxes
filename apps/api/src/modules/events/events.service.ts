@@ -5,7 +5,7 @@ import {
   type CursorQuery,
   type WithCorePayload,
 } from '@erxes/core-contract';
-import { actorOf, caller, type Db, events, newId } from '@erxes/core-db';
+import { actorOf, agentKeyOf, caller, type Db, events, newId } from '@erxes/core-db';
 import { and, eq, like, sql } from 'drizzle-orm';
 import type { ZodObject } from 'zod';
 import { currentRunCause, currentImport } from '~/lib/causation';
@@ -37,7 +37,7 @@ const publishCore = async (client: Db, list: EventRow[]) => {
 
   const cause = currentRunCause();
   const imported = currentImport();
-  const actor = actorOf(caller());
+  const actor = { ...actorOf(caller()), agentKeyId: agentKeyOf(caller()) };
 
   await client
     .insert(events)

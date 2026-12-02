@@ -1142,6 +1142,13 @@
       "when": 1796206644497,
       "tag": "0162_assistant_thread_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796208347108,
+      "tag": "0163_agent_key_on_entries",
+      "breakpoints": true
     }
   ]
 }

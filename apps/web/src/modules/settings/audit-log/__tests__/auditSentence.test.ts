@@ -16,6 +16,8 @@ const entry = (row: Partial<AuditEntry>): AuditEntry => ({
   userAgent: null,
   source: 'core',
   createdAt: '2026-11-22T00:00:00.000Z',
+  agentKeyId: null,
+  agentKeyName: null,
   ...row,
 });
 

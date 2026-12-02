@@ -141,6 +141,10 @@ export const actorOf = (who: Caller): { actorType: ActorType; actorId: string | 
   }
 };
 
+/** The API key an agent acting for the member (`onBehalfOf`) calls with; null for anyone else. */
+export const agentKeyOf = (who: Caller) =>
+  who.type === 'user' && who.onBehalfOf ? (who.apiKeyId ?? null) : null;
+
 /** `core`, the plugin that is calling, or `mcp` for a member's call through the MCP server. */
 export const sourceOf = (who: Caller) => {
   if (who.type === 'plugin') return who.plugin;

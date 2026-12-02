@@ -42,6 +42,8 @@ export const events = pgTable(
     entityId: text(),
     actorType: text({ enum: ACTOR_TYPES }).notNull(),
     actorId: text(),
+    /** The API key an agent acting for the actor called with. */
+    agentKeyId: text(),
     payload: jsonb().$type<Record<string, unknown>>().default({}).notNull(),
     /** With a subject: the timeline line (`Paid order #1042`). */
     summary: text(),

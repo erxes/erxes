@@ -1,6 +1,8 @@
 import type { CursorQuery } from '@erxes/core-contract';
 import {
   actorOf,
+  agentKeyOf,
+  apiKeys,
   auditLogs,
   caller,
   type Db,
@@ -8,7 +10,7 @@ import {
   organizations,
   sourceOf,
 } from '@erxes/core-db';
-import { and, eq, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { assertActors, assertPluginNamespace } from '~/lib/guards';
@@ -84,8 +86,8 @@ const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => 
 export const recordAudit = (client: Db, input: AuditInput | AuditInput[]) => {
   const who = caller();
 
-  const agent =
-    who.type === 'user' && who.onBehalfOf && who.apiKeyId ? { keyId: who.apiKeyId } : undefined;
+  const keyId = agentKeyOf(who);
+  const agent = keyId ? { keyId } : undefined;
 
   return writeAudit(
     client,
@@ -136,6 +138,8 @@ export const auditFilters = (query: AuditFilters) => {
   );
 };
 
+const agentKeyColumn = sql<string | null>`${auditLogs.metadata} -> 'agent' ->> 'keyId'`;
+
 export const listAudit = async (client: Db, query: CursorQuery & AuditFilters) => {
   const filters = auditFilters(query);
 
@@ -153,8 +157,13 @@ export const listAudit = async (client: Db, query: CursorQuery & AuditFilters) =
     async (where, orderBy, limit) =>
       (
         await client
-          .select()
+          .select({
+            ...getTableColumns(auditLogs),
+            agentKeyId: agentKeyColumn,
+            agentKeyName: apiKeys.name,
+          })
           .from(auditLogs)
+          .leftJoin(apiKeys, sql`${apiKeys.id} = ${agentKeyColumn}`)
           .where(where)
           .orderBy(...orderBy)
           .limit(limit)

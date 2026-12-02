@@ -80,6 +80,8 @@ export const Activity = createSelectSchema(activities, {
     /** Who did it: a team member (`actorId` = user id), a plugin (its name) or `system`. */
     actorType: true,
     actorId: true,
+    /** Done by an agent for the actor: the API key it called with. */
+    agentKeyId: true,
     occurredAt: true,
   })
   .extend({
@@ -87,6 +89,8 @@ export const Activity = createSelectSchema(activities, {
     actorName: z.string().nullable(),
     actorAvatarUrl: z.string().nullable(),
     actorKind: z.enum(USER_KINDS).nullable(),
+    /** That key's name; null without an agent or once the key is removed. */
+    agentKeyName: z.string().nullable(),
     /** Notes (`<target>.note`) only. */
     note: Note.extend({
       waiting: z.boolean(),
