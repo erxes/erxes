@@ -38,6 +38,7 @@
     "plugin-no-types": "This plugin doesn't use tags yet.",
     "add-company-tag": "Add company tag",
     "add-customer-tag": "Add customer tag",
+    "add-product-tag": "Add product tag",
     "color": "Color",
     "count_one": "{{count}} tag",
     "count_other": "{{count}} tags",

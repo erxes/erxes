@@ -38,6 +38,7 @@
     "plugin-no-types": "Энэ плагин одоогоор шошго ашигладаггүй.",
     "add-company-tag": "Байгууллагын шошго нэмэх",
     "add-customer-tag": "Харилцагчийн шошго нэмэх",
+    "add-product-tag": "Бүтээгдэхүүний шошго нэмэх",
     "color": "Өнгө",
     "count_one": "{{count}} шошго",
     "count_other": "{{count}} шошго",

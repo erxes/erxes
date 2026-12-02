@@ -44,6 +44,7 @@ export const paths = {
     product: (productId: string) => `/products/${id(productId)}`,
     settings: productSettings,
     categories: `${productSettings}/categories`,
+    tags: `${productSettings}/tags`,
   },
   automations: {
     list: '/automations',
