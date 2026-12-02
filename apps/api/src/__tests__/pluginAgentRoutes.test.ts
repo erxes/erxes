@@ -36,7 +36,7 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
     keyId = (
       await t.owner().apiKeys.create({
         kind: 'regular',
-        areas: {},
+        areas: { products: 'write' },
         pluginAccess: { hr: 'read' },
         ownRecords: false,
         unitIds: [],
@@ -50,7 +50,7 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
 
     const role = await t
       .owner()
-      .roles.create({ name: 'Leave viewer', permissions: ['hr.leave.view'] });
+      .roles.create({ name: 'Leave viewer', permissions: ['hr.leave.view', 'products.manage'] });
 
     await adminDb().update(users).set({ role: role.key }).where(eq(users.id, t.ids.member));
     hr.agentSetup.answer = { instructions: 'You answer about leave.', keyId, audience: 'team' };
@@ -87,6 +87,37 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
         input: {},
         agentKeyId: keyId,
       },
+    ]);
+  });
+
+  it('audits a write it makes for a member as theirs, done by its key', async () => {
+    model.script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'products.create', input: { kind: 'goods', name: 'Desk lamp' } },
+        },
+        { text: 'Created.' },
+      ),
+    );
+
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'products',
+      conversation: 'lamp',
+      text: 'Add a desk lamp',
+      forUserId: t.ids.member,
+    });
+
+    const { data } = await t.owner().audit.list({ action: 'product.created' });
+
+    expect(data).toEqual([
+      expect.objectContaining({
+        actorType: 'user',
+        actorId: t.ids.member,
+        targetLabel: 'Desk lamp',
+        metadata: { agent: { keyId } },
+      }),
     ]);
   });
 });
