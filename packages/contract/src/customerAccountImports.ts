@@ -5,21 +5,18 @@ import { addressWith } from './customerAuthShapes';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { CustomerAccount } from './portals';
 
-const { UNKNOWN_PORTAL } = ERRORS;
+const { UNKNOWN_PORTAL, OWNER_ONLY } = ERRORS;
 
-const base = oc.errors({ ...COMMON_ERRORS, UNKNOWN_PORTAL });
+const base = oc.errors({ ...COMMON_ERRORS, UNKNOWN_PORTAL, OWNER_ONLY });
 
 /**
- * A password hash sign-in checks: argon2id, core's earlier scrypt, or old erxes' bcrypt of the
- * password's SHA-256. The password itself never travels.
+ * Old erxes' password hash: bcrypt of the password's SHA-256, which sign-in checks. Only that
+ * format and a cost of 4 to 12, so an import can't store a hash that never matches or one that
+ * costs every sign-in attempt too much. The password itself never travels.
  */
 export const PasswordHash = z
   .string()
-  .max(512)
-  .regex(
-    /^(\$argon2id\$|scrypt\$|\$2[ab]\$\d\d\$[./A-Za-z0-9]{53}$)/,
-    'Not a password hash core reads',
-  );
+  .regex(/^\$2[ab]\$(0[4-9]|1[0-2])\$[./A-Za-z0-9]{53}$/, 'Not an old erxes password hash');
 
 /** A customer's account on a portal, brought over from old erxes with its password. */
 export const ImportedCustomerAccount = z.object({
@@ -46,7 +43,7 @@ export const customerAccountImportRoutes = {
       successStatus: 201,
       summary: 'Import an old portal account',
       description:
-        "Bring a customer's portal account over from old erxes with its logins and password hash, so they sign in as before. Nothing is sent to the customer. Retry-safe: an account the customer already has on the portal gets the missing logins, and a password only when it has none. 409 TAKEN when a login belongs to another account or the id to another record",
+        "Bring a customer's portal account over from old erxes with its logins and password hash, so they sign in as before. Owners only: the logins become verified sign-in addresses (403 OWNER_ONLY). Nothing is sent to the customer. Retry-safe: an account the customer already has on the portal gets the missing logins, and a password only when it has none. 409 TAKEN when a login belongs to another account or the id to another record",
     })
     .input(ImportedCustomerAccount)
     .output(CustomerAccount),

@@ -1,9 +1,10 @@
 import { ImportedCustomerAccount } from '@erxes/core-contract';
+import { newId, users } from '@erxes/core-db';
 import { hash } from 'bcryptjs';
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { sha256 } from '~/lib/crypto';
 import { useCustomers } from './customerAuth.fixture';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 
 const OLD_PASSWORD = 'old-erxes-Pa55';
 const CREATED_AT = '2025-03-04T05:06:07.000Z';
@@ -13,6 +14,17 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
   useTestDatabase();
 
   const t = useCustomers();
+  const adminId = newId();
+
+  beforeAll(async () => {
+    await adminDb().insert(users).values({
+      id: adminId,
+      orgId: t.ids.org,
+      email: 'admin@acme.mn',
+      role: 'admin',
+      status: 'active',
+    });
+  });
 
   const customer = (firstName: string) => t.owner().customers.create({ firstName });
 
@@ -74,6 +86,14 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     });
 
     expect(signedIn.accessToken).toBeTruthy();
+
+    const viaPhone = await t.app().api.customerAuth.signInWithPassword({
+      kind: 'phone',
+      value: '+97699112233',
+      password: OLD_PASSWORD,
+    });
+
+    expect(viaPhone.accessToken).toBeTruthy();
     await expect(
       t.app().api.customerAuth.signInWithPassword({
         kind: 'phone',
@@ -84,6 +104,7 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
 
     const audit = await t.owner().audit.list({ action: 'customer_account.imported' });
 
+    // The retry changed nothing, so nothing more is audited.
     expect(audit.data).toHaveLength(1);
     expect(audit.data[0]).toMatchObject({
       targetId: account.id,
@@ -120,6 +141,15 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     });
 
     expect(viaPhone.accessToken).toBeTruthy();
+
+    // Adding to an account already there is audited too.
+    const audit = await t.owner().audit.list({ action: 'customer_account.imported' });
+    const changes = audit.data.filter((entry) => entry.targetId === first.id);
+
+    expect(changes).toHaveLength(2);
+    expect(changes.map((entry) => entry.metadata)).toContainEqual(
+      expect.objectContaining({ created: false, passwordSet: false, loginsAdded: 1 }),
+    );
   });
 
   it("refuses a login or id another account holds, another org's portal and members", async () => {
@@ -162,6 +192,23 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     // The refused import left nothing behind.
     expect((await t.owner().customerAccounts.list({ customerId: dorj.id })).data).toHaveLength(0);
 
+    // Nor does a customer's own account let another one's id through.
+    await t.owner().customerAccounts.import({
+      customerId: dorj.id,
+      portalId: t.sites.acme,
+      createdAt: CREATED_AT,
+      logins: [{ kind: 'email', value: 'dorj@example.com' }],
+    });
+    await expect(
+      t.owner().customerAccounts.import({
+        customerId: dorj.id,
+        portalId: t.sites.acme,
+        id: 'oLdPoRtAlUsEr0000002',
+        createdAt: CREATED_AT,
+        logins: [{ kind: 'email', value: 'dorj@example.com' }],
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'TAKEN', data: { field: 'id' } });
+
     await expect(
       t.owner().customerAccounts.import({
         customerId: dorj.id,
@@ -178,9 +225,19 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
         logins: [{ kind: 'email', value: 'dorj@example.com' }],
       }),
     ).rejects.toMatchObject({ status: 403 });
+
+    // Only the owner: an admin who manages portals could otherwise add an address they hold.
+    await expect(
+      t.client({ user: adminId, org: t.ids.org }).customerAccounts.import({
+        customerId: dorj.id,
+        portalId: t.sites.acme,
+        createdAt: CREATED_AT,
+        logins: [{ kind: 'email', value: 'admin-held@example.com' }],
+      }),
+    ).rejects.toMatchObject({ status: 403, code: 'OWNER_ONLY' });
   });
 
-  it('takes only password hashes core reads', () => {
+  it("takes only old erxes' bcrypt hashes at a sane cost", () => {
     const base = {
       customerId: 'c1',
       portalId: 'p1',
@@ -191,11 +248,14 @@ describe('importing old portal accounts', { timeout: 300_000 }, () => {
     expect(ImportedCustomerAccount.safeParse({ ...base, passwordHash: 'plain-text' }).success).toBe(
       false,
     );
-    expect(
-      ImportedCustomerAccount.safeParse({
-        ...base,
-        passwordHash: `$2b$10$${'a'.repeat(53)}`,
-      }).success,
-    ).toBe(true);
+
+    const takes = (passwordHash: string) =>
+      ImportedCustomerAccount.safeParse({ ...base, passwordHash }).success;
+
+    expect(takes(`$2b$10$${'a'.repeat(53)}`)).toBe(true);
+    expect(takes(`$2b$31$${'a'.repeat(53)}`)).toBe(false);
+    expect(takes(`$2b$10$${'a'.repeat(52)}`)).toBe(false);
+    expect(takes('$argon2id$v=19$m=4194304,t=100,p=1$c2FsdA$aGFzaA')).toBe(false);
+    expect(takes('scrypt$16384$8$1$c2FsdA$aGFzaA')).toBe(false);
   });
 });

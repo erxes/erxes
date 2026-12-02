@@ -1,6 +1,6 @@
 import type { ImportedCustomerAccount } from '@erxes/core-contract';
-import { customerAccounts, customers, type Db, newId, portals } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { caller, customerAccounts, customers, type Db, newId, portals } from '@erxes/core-db';
+import { and, eq, isNull } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -33,12 +33,25 @@ const accountOf = (client: Db, portalId: string, customerId: string) =>
     )
     .then(([row]) => row);
 
+const idTaken = (client: Db, id: string) =>
+  client
+    .select({ id: customerAccounts.id })
+    .from(customerAccounts)
+    .where(eq(customerAccounts.id, id))
+    .then((rows) => rows.length > 0);
+
 /**
  * Keeps a customer's portal account from old erxes: its id, times, password hash and proven
  * emails and phones, so they sign in as before. Nothing is sent to them. Retry-safe: an account
  * already there gets the missing logins, and the password only when it has none.
  */
 export const importCustomerAccount = async (client: Db, input: ImportedCustomerAccount) => {
+  // The logins become verified sign-in addresses, so whoever imports could sign in as the
+  // customer with an address they hold: an owner only, as with plugins and support access.
+  if (caller('user').role !== 'owner') {
+    throw fail('OWNER_ONLY', 'Only an owner can import portal accounts');
+  }
+
   const [portal] = await client
     .select({ id: portals.id })
     .from(portals)
@@ -74,17 +87,24 @@ export const importCustomerAccount = async (client: Db, input: ImportedCustomerA
   const account = created ?? (await accountOf(client, portal.id, customer.id));
 
   // Its kept id belongs to another account.
-  if (!account)
+  if (!account || (input.id && account.id !== input.id && (await idTaken(client, input.id))))
     throw fail('TAKEN', `Another account already has the id ${input.id}`, {
       field: 'id',
       id: input.id,
     });
 
-  if (!account.passwordHash && input.passwordHash)
-    await client
-      .update(customerAccounts)
-      .set({ passwordHash: input.passwordHash })
-      .where(eq(customerAccounts.id, account.id));
+  // Only while it has none, so a password set meanwhile stays.
+  const passwordSet =
+    !created && input.passwordHash
+      ? await client
+          .update(customerAccounts)
+          .set({ passwordHash: input.passwordHash })
+          .where(and(eq(customerAccounts.id, account.id), isNull(customerAccounts.passwordHash)))
+          .returning({ id: customerAccounts.id })
+          .then((rows) => rows.length > 0)
+      : false;
+
+  let loginsAdded = 0;
 
   // Each login also adds its address to the customer, which the next one reads.
   await inOrder(addresses, async (address) => {
@@ -97,16 +117,26 @@ export const importCustomerAccount = async (client: Db, input: ImportedCustomerA
         values: [address.value],
       });
 
-    if (!login) await addLogin(client, account, address);
+    if (login) return;
+
+    await addLogin(client, account, address);
+    loginsAdded += 1;
   });
 
-  if (created)
+  // Also when it only added to an account already there.
+  if (created || passwordSet || loginsAdded > 0)
     await recordAudit(client, {
       action: 'customer_account.imported',
       targetType: 'customer_account',
       targetId: account.id,
       targetLabel: addresses[0]?.value ?? account.id,
-      metadata: { portalId: portal.id, customerId: customer.id, logins: addresses.length },
+      metadata: {
+        portalId: portal.id,
+        customerId: customer.id,
+        created: Boolean(created),
+        passwordSet,
+        loginsAdded: created ? addresses.length : loginsAdded,
+      },
     });
 
   const [shown] = await accountRows(client).where(eq(customerAccounts.id, account.id));
