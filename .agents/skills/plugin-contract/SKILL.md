@@ -223,8 +223,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `/assistant?agent=<plugin>.<key>&instance=<id>`, a blank chat bound to the agent; its first
      message starts the thread. While the plugin is off, uninstalled, or lacks `agents:run`, the
      transcript stays and one line replaces the composer
-     (`apps/web/src/modules/assistant/chatAgent.ts`). The `key`, the props and the path are the
-     contract. web validates these and `dashboardWidgets` when it
+     (`apps/web/src/modules/assistant/chatAgent.ts`). The starter's helper is the example: an
+     item's "Ask helper" opens it and its card shows the item
+     (`packages/create-erxes/templates/base/ui/src/modules/helper/Helper.tsx`). The `key`, the
+     props and the path are the contract. web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the
