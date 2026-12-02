@@ -6,6 +6,7 @@ import { logger } from '#/logger.ts';
 interface Job {
   /** A cron schedule in UTC: core runs the job for each organisation that has the plugin. */
   cron?: string;
+  onInstall?: boolean;
   /** Throws to retry. A job can run more than once, so make it safe to repeat. */
   run: (job: PluginJobDelivery) => Promise<void>;
 }
@@ -27,9 +28,11 @@ const JOBS: Record<string, Job> = {
 };
 
 /** The manifest's `jobs`. */
-export const manifestJobs = Object.entries(JOBS).map(([name, { cron }]) =>
-  cron ? { name, cron } : { name },
-);
+export const manifestJobs = Object.entries(JOBS).map(([name, { cron, onInstall }]) => ({
+  name,
+  ...(cron ? { cron } : {}),
+  ...(onInstall ? { onInstall } : {}),
+}));
 
 export const runJob = async (job: PluginJobDelivery) => {
   const found = JOBS[job.name];

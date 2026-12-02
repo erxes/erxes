@@ -58,6 +58,17 @@
  *
  *   const worker = await core.forOrg(orgId).users.add({ fullName, employeeId, phone });
  *
+ * A bot (scope `users:write`; subscribe to `core.notification.created`): the plugin's own team member
+ * people @mention in notes and assign records to, shown with the plugin's name. Only the plugin
+ * edits it; people switch it off and on, and uninstalling switches it off until a reinstall. What
+ * it is notified of comes to `/events` as `core.notification.created` (`BotNotification`: `userId`,
+ * `kind`, `entityType`, `entityId`, and a mention's `noteId` and `noteBody`), never to an inbox or
+ * email. `users.list` returns bots only with `kind: 'bot'`. With `timelines:write` it writes on
+ * other plugins' record timelines too, as the plugin or its bot, dated now.
+ *
+ *   const bot = await core.forOrg(orgId).users.add({ fullName: 'Helper', bot: true });
+ *   await core.forOrg(orgId).activities.create({ targetType, targetId, type: 'hr.bot.replied', summary, actorUserId: bot.id });
+ *
  * Branches and departments (scopes `units:read`, `units:write`; subscribe to `core.unit.*`): core's,
  * shared by plugins. Keep a read-only copy for your own visibility queries and refresh it whenever
  * a `core.unit.*` event arrives (the event names the unit in `entityId`); bring your old units in

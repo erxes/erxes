@@ -185,20 +185,21 @@ export const permissionsFor = (
   can: (action: string) => boolean,
 ) => {
   const self = user.id === me.id;
-  const manager = can('team.manage');
+  const manages = can('team.manage');
+  const manager = manages && user.kind !== 'bot';
   const ownerRights = user.role !== 'owner' || me.role === 'owner';
-  const agent = user.kind === 'agent';
+  const notPerson = user.kind !== 'member';
 
   return {
     canEdit: self || manager,
-    canEditEmail: !agent && (self || (manager && ownerRights)),
-    canChangeRole: manager && !self && ownerRights && !agent,
-    canToggle: manager && !self && ownerRights,
+    canEditEmail: !notPerson && (self || (manager && ownerRights)),
+    canChangeRole: manager && !self && ownerRights && !notPerson,
+    canToggle: manages && !self && ownerRights,
     canSetPassword: manager && !self && ownerRights && user.canSignIn,
     /** Owners always sign in. */
-    canChangeSignIn: manager && !self && !agent && user.role !== 'owner',
+    canChangeSignIn: manager && !self && !notPerson && user.role !== 'owner',
     /** Only owners grant owner rights (the API also refuses roles wider than yours). */
-    canGrantOwner: me.role === 'owner' && !agent,
+    canGrantOwner: me.role === 'owner' && !notPerson,
   };
 };
 

@@ -194,6 +194,7 @@
   },
   "member": {
     "add": "Add",
+    "bot": "Bot",
     "change": "Change",
     "inactive": "Inactive",
     "none": "Not specified",

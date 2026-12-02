@@ -11,7 +11,7 @@ import {
 import { and, eq, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { assertMembers, assertPluginNamespace } from '~/lib/guards';
+import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { requestInfo } from '~/http/requestContext';
 import { currentRunCause } from '~/lib/causation';
 import { keysetPage } from '~/lib/keyset';
@@ -220,7 +220,7 @@ export const recordPluginAudit = async (
 
   for (const entry of entries) assertPluginNamespace(plugin, entry.action);
 
-  await assertMembers(
+  await assertActors(
     client,
     entries.map((entry) => entry.actorUserId),
   );

@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { organizations } from './organizations';
+import { plugins } from './plugins';
 import { secrets } from './secrets';
 
 /**
@@ -85,6 +86,8 @@ export const users = pgTable(
     role: text().default('member').notNull(),
     status: text({ enum: USER_STATUSES }).default('invited').notNull(),
     kind: text({ enum: USER_KINDS }).default('member').notNull(),
+    plugin: text(),
+    offWithPlugin: boolean().default(false).notNull(),
     /** Set by the sign-in slice; never returned by the API. */
     passwordHash: text(),
     /**
@@ -129,6 +132,18 @@ export const users = pgTable(
       'core_users_agent_check',
       sql`${table.kind} = 'member' OR (NOT ${table.canSignIn} AND ${table.role} <> 'owner')`,
     ),
+    check(
+      'core_users_bot_check',
+      sql`(${table.kind} = 'bot') = (${table.plugin} IS NOT NULL) AND (${table.kind} <> 'bot' OR ${table.role} = 'member') AND (NOT ${table.offWithPlugin} OR (${table.kind} = 'bot' AND ${table.status} = 'disabled'))`,
+    ),
+    index('core_users_org_plugin_idx')
+      .on(table.orgId, table.plugin)
+      .where(sql`${table.plugin} is not null`),
+    foreignKey({
+      columns: [table.plugin],
+      foreignColumns: [plugins.name],
+      name: 'core_users_plugin_fkey',
+    }),
     // Keyset paging, newest first.
     index('core_users_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
     index('core_users_totp_secret_idx')

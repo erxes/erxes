@@ -236,6 +236,8 @@ export {
 
 export { MemberInline, SelectMember } from './modules/pickers/SelectMember';
 
+export { BotBadge } from './modules/pickers/BotBadge';
+
 export {
   LookupPicker,
   type Tag,

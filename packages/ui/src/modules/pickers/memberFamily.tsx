@@ -11,6 +11,7 @@ import {
   useMeId,
   useMembersById,
 } from './members';
+import { BotBadge } from './BotBadge';
 import { pickerFamily } from './selectFamilyParts';
 
 const MemberItem = ({ item }: { item: Member }) => (
@@ -20,6 +21,7 @@ const MemberItem = ({ item }: { item: Member }) => (
       <Avatar.Fallback>{memberName(item).charAt(0)}</Avatar.Fallback>
     </Avatar>
     <span className="truncate">{memberName(item)}</span>
+    {item.plugin && <BotBadge plugin={item.plugin} />}
   </span>
 );
 

@@ -5,7 +5,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/main.ts` starts in this order: migrations, `core.registerManifest(manifest)`,
   then the server. Core installs the plugin itself in development
   (`PLUGINS_AUTO_INSTALL`).
-- `src/core.ts` holds the core client and the manifest. Every permission, event
+- `src/core.ts` holds the core client, `src/manifest.ts` the manifest. Every permission, event
   and kind in the manifest starts with `__id__.`. A new scope waits for the
   owner's approval, so ask for one only when a procedure needs it. Owners and
   admins hold every permission; a permission set with `defaultRoles: ['member']`
@@ -48,7 +48,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   for the plugin (`apiKeys.create` with `plugin`); without one the agent answers from its
   instructions. Run it with `core.forOrg(orgId).agents.pluginAsk(...)` (waits for the answer)
   or `pluginSubmit` (the answer comes to `/api/events` as `core.plugin_agent.finished`),
-  outside `context.tx`: build that procedure on `callsCore(action)`.
+  outside `context.tx`: build that procedure on `callsCore(action)`.__botDoc__
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it

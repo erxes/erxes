@@ -137,6 +137,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 ## Fields and pickers
 
+- `<BotBadge plugin>` A bot's mark beside its name: a robot and its plugin's name.
 - `<BranchBadge>` A branch as a badge: its code and name.
 - `<BranchesInline>` Branches by id as their names, joined.
 - `<CompaniesInline>` Companies by id: their avatars, and the name.

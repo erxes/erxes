@@ -5,10 +5,10 @@ import {
   getUser,
   listUsers,
   manageMember,
-  setUserDisabled,
   setUserPassword,
   updateUser,
 } from '~/modules/users/users.service';
+import { setUserDisabled } from '~/modules/users/userStatus.service';
 import { addMember, allowSignIn, stopSignIn } from '~/modules/users/withoutSignIn.service';
 import { scoped } from '~/orpc';
 

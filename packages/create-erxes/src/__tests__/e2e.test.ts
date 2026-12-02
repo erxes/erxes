@@ -114,6 +114,7 @@ afterAll(async () => {
 
 describe.each([
   ['a new plugin', ['--no-migrate']],
+  ['a plugin with the example bot', ['--no-migrate', '--bot']],
   // No install, so the inventory doesn't run and any git checkout will do.
   ['a migrated plugin', ['--migrate', '--plugin', 'operation', '--from', repo]],
 ])('%s', (flow, flags) => {

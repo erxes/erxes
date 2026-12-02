@@ -2,6 +2,7 @@ import { CoreEvent } from '@erxes/core-contract';
 import { events, plugins, pluginInstallations, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { isAddressed } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { defineJob } from '~/modules/jobs/jobs';
 import { matchesPattern } from '~/modules/webhooks/webhooks.service';
@@ -30,7 +31,8 @@ const paymentConcerns = (plugin: string, payload: unknown) => {
  * May this plugin see this event? Payment events: its own invoices and those with a line for
  * it; eBarimt receipts: those of its own invoices (both `payments:read`); customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
- * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`): the plugin it belongs to;
+ * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`) and a bot's notification
+ * (`core.notification.created`): the plugin it belongs to;
  * anything else from core or other plugins: `events:read`.
  */
 const pluginMaySee = (
@@ -41,7 +43,7 @@ const pluginMaySee = (
   if (event.source === plugin) return false;
 
   // An agent's runs go only to the plugin that talks in the conversation, or whose agent it is.
-  if (event.type.startsWith('core.agent.') || event.type.startsWith('core.plugin_agent.')) {
+  if (isAddressed(event.type)) {
     return z.object({ plugin: z.literal(plugin) }).safeParse(event.payload).success;
   }
 

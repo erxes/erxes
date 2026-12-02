@@ -810,6 +810,8 @@
       "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
       "uses": "Use the organisation’s {{integration}} connections: {{reason}}",
       "sms-write": "Send texts from erxes",
+      "timelines-write": "Add entries to other plugins' record timelines",
+      "users-write": "Add team members who don't sign in and its own bots, and change them",
       "portals-write": "Put its stores and sites on portals customers sign in to",
       "activities-write": "Add entries to customer and company timelines",
       "audit-write": "Record its changes in the audit log",

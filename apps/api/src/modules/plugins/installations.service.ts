@@ -1,6 +1,14 @@
 import { connectionUseScope, PLUGIN_SCOPES, pluginReadScope } from '@erxes/core-contract';
-import { caller, type Db, db, pluginInstallations, plugins, requestOrgId } from '@erxes/core-db';
-import { and, eq, type SQL, sql } from 'drizzle-orm';
+import {
+  caller,
+  type Db,
+  db,
+  pluginInstallations,
+  plugins,
+  requestOrgId,
+  users,
+} from '@erxes/core-db';
+import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { can, refuseKeyCall } from '~/http/access';
@@ -111,8 +119,13 @@ export const installPlugin = async (name: string) => {
 
   await syncPluginDataFields(tx, name, row.manifest?.fields);
 
-  if (before?.status !== 'active')
+  if (before?.status !== 'active') {
     await grantDefaultPermissions(tx, name, row.manifest?.permissionSets);
+    await tx
+      .update(users)
+      .set({ status: 'active', offWithPlugin: false, updatedAt: sql`now()` })
+      .where(and(eq(users.plugin, name), eq(users.offWithPlugin, true)));
+  }
 
   await queueInstallJobs(tx, installed.orgId, name, row.manifest?.jobs, installed.updatedAt);
 
@@ -141,11 +154,23 @@ export const uninstallPlugin = async (name: string) => {
 
   if (!installation) throw fail('NOT_INSTALLED', `${name} is not installed`);
 
+  const bots = await tx
+    .update(users)
+    .set({
+      status: 'disabled',
+      offWithPlugin: true,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(users.plugin, name), ne(users.status, 'disabled')))
+    .returning({ id: users.id });
+
   await recordAudit(tx, {
     action: 'plugin.uninstalled',
     targetType: 'plugin',
     targetId: name,
     targetLabel: row.manifest?.title ?? name,
+    ...(bots.length ? { metadata: { botsDisabled: bots.map((bot) => bot.id) } } : {}),
   });
 
   return shownPlugin(tx, name);

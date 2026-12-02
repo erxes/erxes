@@ -10,6 +10,7 @@ export interface Member {
   username: string | null;
   avatarUrl: string | null;
   status: string;
+  plugin?: string | null;
 }
 
 type MemberQuery = UseQueryOptions<{ data: Member[] }, Error, { data: Member[] }>;

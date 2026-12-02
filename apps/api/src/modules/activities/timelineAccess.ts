@@ -25,6 +25,10 @@ import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 export const isCoreTarget = (targetType: string): targetType is ActivityTarget =>
   targetType === 'customer' || targetType === 'company';
 
+/** Another plugin's record type: a plugin reaches it with `timelines:write`. */
+export const isOtherPlugins = (plugin: string, targetType: string) =>
+  !isCoreTarget(targetType) && !targetType.startsWith(`${plugin}.`);
+
 const anyMissing = async (
   client: Db,
   table: typeof customers | typeof companies,
@@ -140,7 +144,7 @@ export const onTimeline = async <T>(
  * May this caller see (and note on) this timeline? Customers and companies
  * need `contacts.view` and must exist; a plugin's record type must be one an
  * installed plugin declared, with its permission (if any). Plugins reach
- * customers, companies and their own types.
+ * customers, companies and their own types, and with `timelines:write` other plugins' types.
  */
 export const assertTimelineAccess = async (client: Db, targetType: string, targetId: string) => {
   const who = caller();
@@ -151,10 +155,15 @@ export const assertTimelineAccess = async (client: Db, targetType: string, targe
     return assertTargets(client, [{ type: targetType, id: targetId }]);
   }
 
-  if (who.type === 'plugin' && !targetType.startsWith(`${who.plugin}.`)) {
+  if (
+    who.type === 'plugin' &&
+    isOtherPlugins(who.plugin, targetType) &&
+    !who.scopes.includes('timelines:write')
+  ) {
     throw fail(
       'NOT_ALLOWED',
-      'A plugin writes to customers, companies and its own record types only',
+      'A plugin writes to customers, companies and its own record types; other plugins’ need timelines:write',
+      { permission: 'timelines:write' },
     );
   }
 
