@@ -42,15 +42,16 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)
-     gives `kind: 'bot'` and `plugin` its name. Only that plugin changes it or names it as an
-     `actorUserId`; uninstalling the plugin disables it. People mention it and assign it records,
-     and what it is notified of reaches that plugin alone at `/events` as
-     `core.notification.created` (`BotNotification` in `src/notifications.ts`; a mention carries
-     `data.noteId`) when the manifest subscribes, never an inbox or email. `users.list` gives a
-     plugin bots only with `kind: 'bot'`. With `timelines:write` a plugin adds entries on other
-     installed plugins' record types (`activities.create`, `activities.importNote`), shown under
-     that record's own permission and record access. The event name, its payload, the `kind` and
-     `plugin` fields and the scope are the contract.
+     gives `kind: 'bot'` and `plugin` its name. Only that plugin edits it or names it as an
+     `actorUserId`; people who manage the team switch it off and on, and uninstalling the plugin
+     switches it off until a reinstall. People mention it and assign it records, and what it is
+     notified of reaches that plugin alone at `/events` as `core.notification.created`
+     (`BotNotification` in `src/notifications.ts`: kind, record, actor, and a mention's `noteId`
+     and `noteBody`) when the manifest subscribes, never an inbox, email or webhook. `users.list`
+     gives a plugin bots only with `kind: 'bot'`. With `timelines:write` a plugin adds entries on
+     other installed plugins' record types with `activities.create`, as itself or its own bot and
+     without `occurredAt`, shown under that record's own permission and record access. The event
+     name, its payload, the `kind` and `plugin` fields and the scope are the contract.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the

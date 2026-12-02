@@ -1,7 +1,8 @@
-import { BOT_NOTIFICATION_EVENT, CoreEvent } from '@erxes/core-contract';
+import { CoreEvent } from '@erxes/core-contract';
 import { events, plugins, pluginInstallations, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { isAddressed } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { defineJob } from '~/modules/jobs/jobs';
 import { matchesPattern } from '~/modules/webhooks/webhooks.service';
@@ -42,11 +43,7 @@ const pluginMaySee = (
   if (event.source === plugin) return false;
 
   // An agent's runs go only to the plugin that talks in the conversation, or whose agent it is.
-  if (
-    event.type.startsWith('core.agent.') ||
-    event.type.startsWith('core.plugin_agent.') ||
-    event.type === BOT_NOTIFICATION_EVENT
-  ) {
+  if (isAddressed(event.type)) {
     return z.object({ plugin: z.literal(plugin) }).safeParse(event.payload).success;
   }
 

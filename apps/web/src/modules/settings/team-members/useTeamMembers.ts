@@ -185,7 +185,8 @@ export const permissionsFor = (
   can: (action: string) => boolean,
 ) => {
   const self = user.id === me.id;
-  const manager = can('team.manage') && user.kind !== 'bot';
+  const manages = can('team.manage');
+  const manager = manages && user.kind !== 'bot';
   const ownerRights = user.role !== 'owner' || me.role === 'owner';
   const notPerson = user.kind !== 'member';
 
@@ -193,7 +194,7 @@ export const permissionsFor = (
     canEdit: self || manager,
     canEditEmail: !notPerson && (self || (manager && ownerRights)),
     canChangeRole: manager && !self && ownerRights && !notPerson,
-    canToggle: manager && !self && ownerRights,
+    canToggle: manages && !self && ownerRights,
     canSetPassword: manager && !self && ownerRights && user.canSignIn,
     /** Owners always sign in. */
     canChangeSignIn: manager && !self && !notPerson && user.role !== 'owner',

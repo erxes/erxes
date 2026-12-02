@@ -36,6 +36,7 @@ export type NotifyInput = Omit<NotificationInput, 'priority'> & {
    * adding another (`data.changes` are combined, first "before" kept).
    */
   collapseMinutes?: number;
+  note?: { id: string; body: string };
 };
 
 /** `{ field: [before, after] }`, as core's `*.updated` notifications carry. */
@@ -232,11 +233,7 @@ const emailNotified = async (
   );
 };
 
-const tellBots = async (
-  client: Db,
-  source: string,
-  planned: Awaited<ReturnType<typeof recipientsOf>>,
-) => {
+const tellBots = async (client: Db, planned: Awaited<ReturnType<typeof recipientsOf>>) => {
   const sent = planned.flatMap(({ input, bots, actorType, actorId }) =>
     bots.map((bot) => ({
       type: BOT_NOTIFICATION_EVENT,
@@ -245,17 +242,13 @@ const tellBots = async (
       dedupeKey: input.dedupeKey && `${input.dedupeKey}:${bot.userId}`,
       payload: BotNotification.parse({
         ...bot,
-        source,
         kind: input.kind,
-        title: input.title,
-        body: input.body ?? null,
-        link: input.link ?? null,
-        data: input.data ?? {},
-        priority: input.priority ?? 'normal',
         entityType: input.entityType ?? null,
         entityId: input.entityId ?? null,
         actorType,
         actorId,
+        noteId: input.note?.id ?? null,
+        noteBody: input.note?.body ?? null,
       }),
     })),
   );
@@ -357,7 +350,7 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
     created.flatMap(({ input: one, email }) => (email ? [{ to: email, input: one }] : [])),
   );
 
-  const toBots = await tellBots(client, source, planned);
+  const toBots = await tellBots(client, planned);
 
   // Skipped: wanted, but neither notified anew nor folded into an unread one.
   const uncollapsed = planned.reduce(

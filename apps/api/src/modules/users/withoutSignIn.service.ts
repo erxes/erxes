@@ -68,6 +68,8 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
 
   if (target.canSignIn) return target;
 
+  assertNotBot(target);
+
   if (target.kind === 'agent')
     throw fail('NOT_ALLOWED', `${target.fullName ?? 'The agent'} is an agent: it never signs in`);
 

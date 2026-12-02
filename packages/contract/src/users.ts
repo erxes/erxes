@@ -273,7 +273,7 @@ export const usersContract = {
       successStatus: 201,
       summary: 'Add a member who doesn’t sign in',
       description:
-        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as HR’s. Members with team.invite; plugins with users:write. A plugin adds its own bot with bot: true: people mention it and assign it records, only that plugin changes it, and its notifications go to the plugin as core.notification.created. 409 TAKEN when the email is a member’s',
+        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as HR’s. Members with team.invite; plugins with users:write. A plugin adds its own bot with bot: true: people mention it and assign it records, only that plugin edits it, people who manage the team switch it off and on, and its notifications go to the plugin as core.notification.created. 409 TAKEN when the email is a member’s',
     })
     .input(NewMember)
     .output(User),

@@ -119,8 +119,13 @@ export const installPlugin = async (name: string) => {
 
   await syncPluginDataFields(tx, name, row.manifest?.fields);
 
-  if (before?.status !== 'active')
+  if (before?.status !== 'active') {
     await grantDefaultPermissions(tx, name, row.manifest?.permissionSets);
+    await tx
+      .update(users)
+      .set({ status: 'active', offWithPlugin: false, updatedAt: sql`now()` })
+      .where(and(eq(users.plugin, name), eq(users.offWithPlugin, true)));
+  }
 
   await queueInstallJobs(tx, installed.orgId, name, row.manifest?.jobs, installed.updatedAt);
 
@@ -153,6 +158,7 @@ export const uninstallPlugin = async (name: string) => {
     .update(users)
     .set({
       status: 'disabled',
+      offWithPlugin: true,
       sessionVersion: sql`${users.sessionVersion} + 1`,
       updatedAt: sql`now()`,
     })

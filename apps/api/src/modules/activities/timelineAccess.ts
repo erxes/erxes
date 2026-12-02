@@ -25,6 +25,10 @@ import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 export const isCoreTarget = (targetType: string): targetType is ActivityTarget =>
   targetType === 'customer' || targetType === 'company';
 
+/** Another plugin's record type: a plugin reaches it with `timelines:write`. */
+export const isOtherPlugins = (plugin: string, targetType: string) =>
+  !isCoreTarget(targetType) && !targetType.startsWith(`${plugin}.`);
+
 const anyMissing = async (
   client: Db,
   table: typeof customers | typeof companies,
@@ -153,7 +157,7 @@ export const assertTimelineAccess = async (client: Db, targetType: string, targe
 
   if (
     who.type === 'plugin' &&
-    !targetType.startsWith(`${who.plugin}.`) &&
+    isOtherPlugins(who.plugin, targetType) &&
     !who.scopes.includes('timelines:write')
   ) {
     throw fail(

@@ -87,6 +87,7 @@ export const users = pgTable(
     status: text({ enum: USER_STATUSES }).default('invited').notNull(),
     kind: text({ enum: USER_KINDS }).default('member').notNull(),
     plugin: text(),
+    offWithPlugin: boolean().default(false).notNull(),
     /** Set by the sign-in slice; never returned by the API. */
     passwordHash: text(),
     /**
@@ -133,7 +134,7 @@ export const users = pgTable(
     ),
     check(
       'core_users_bot_check',
-      sql`(${table.kind} = 'bot') = (${table.plugin} IS NOT NULL) AND (${table.kind} <> 'bot' OR ${table.role} = 'member')`,
+      sql`(${table.kind} = 'bot') = (${table.plugin} IS NOT NULL) AND (${table.kind} <> 'bot' OR ${table.role} = 'member') AND (NOT ${table.offWithPlugin} OR (${table.kind} = 'bot' AND ${table.status} = 'disabled'))`,
     ),
     index('core_users_org_plugin_idx')
       .on(table.orgId, table.plugin)

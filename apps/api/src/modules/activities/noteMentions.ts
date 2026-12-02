@@ -101,8 +101,8 @@ export const notifyMentions = async (
     entityType: note.targetType,
     entityId: note.targetId,
     dedupeKey: `note:${note.id}:${recipients.join(',')}`,
+    note: { id: note.id, body: note.body },
     data: {
-      noteId: note.id,
       record: record.label ?? null,
       context,
       ...(agentName ? { agent: agentName } : {}),
