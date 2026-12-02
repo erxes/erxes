@@ -44,7 +44,7 @@ export type PluginAgentConversation = z.infer<typeof PluginAgentConversation>;
  */
 export const PluginAgentSetupRequest = PluginAgentConversation.extend({
   orgId: Id,
-  userId: Id.nullable().default(null),
+  userId: Id.nullable().optional(),
 });
 
 export type PluginAgentSetupRequest = z.infer<typeof PluginAgentSetupRequest>;
