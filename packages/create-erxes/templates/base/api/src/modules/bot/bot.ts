@@ -6,7 +6,7 @@ import { core } from '#/core.ts';
 
 const BOT_NAME = '__title__ bot';
 
-export const BOT_REPLY = 'Thanks for the mention. I am an example bot: I only say this.';
+const BOT_REPLY = 'Thanks for the mention. I am an example bot: I only say this.';
 
 export const joinTeam = async (orgId: string) => {
   const users = core.forOrg(orgId).users;
