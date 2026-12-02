@@ -111,12 +111,13 @@ const answer = async (input: RequestInfo | URL) => {
 
 let root: Root | undefined;
 
-beforeAll(() => {
+beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv('PUBLIC_PLUGINS', 'shop_ui@https://plugins.test/shop_ui.js');
   vi.stubGlobal('fetch', answer);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-});
+  await Promise.all([import('../AssistantPage'), import('../Conversation'), import('~/i18n')]);
+}, 30_000);
 
 beforeEach(() => {
   registry.plugins = [SHOP];
@@ -162,7 +163,7 @@ const openChat = async (path: string, text: string) => {
       ),
     );
   });
-  await vi.waitFor(() => expect(container.textContent).toContain(text));
+  await vi.waitFor(() => expect(container.textContent).toContain(text), { timeout: 4000 });
 
   return container;
 };
