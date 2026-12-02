@@ -7,7 +7,7 @@ import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
-import { manifest } from '#/core.ts';
+import { manifest } from '#/manifest.ts';
 import { coreCalls } from '#/coreCalls.ts';
 import { logger } from '#/logger.ts';
 import { router } from '#/router.ts';

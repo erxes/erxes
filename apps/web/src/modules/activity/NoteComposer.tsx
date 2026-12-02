@@ -1,6 +1,6 @@
 import type { NoteInput, User } from '@erxes/core-contract';
 import { IconCommand, IconCornerDownLeft } from '@tabler/icons-react';
-import { Button, cn, memberName, Spinner, Textarea } from 'erxes-ui';
+import { BotBadge, Button, cn, memberName, Spinner, Textarea } from 'erxes-ui';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
@@ -77,6 +77,7 @@ const memberOption = (member: User) => (
   <>
     <UserAvatar name={memberName(member)} src={member.avatarUrl} className="size-5" />
     <span className="truncate">{memberName(member)}</span>
+    {member.plugin && <BotBadge plugin={member.plugin} className="ml-auto" />}
   </>
 );
 

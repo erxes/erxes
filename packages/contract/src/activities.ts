@@ -207,7 +207,7 @@ export const activitiesContract = {
       successStatus: 201,
       summary: 'Add a plugin entry to a timeline',
       description:
-        'Add to a customer’s or company’s timeline (plugins only). 404 when the record does not exist',
+        'Add to a customer’s or company’s timeline, the plugin’s own record types’, and with timelines:write another installed plugin’s (plugins only). Members see it as they see the record. actorUserId may name the plugin’s own bot. 404 when the customer or company does not exist',
     })
     .input(ActivityInput)
     .output(z.object({ activity: Activity, created: z.boolean() })),

@@ -37,6 +37,24 @@ export const Notification = createSelectSchema(notifications, {
 
 export type Notification = z.infer<typeof Notification>;
 
+export const BOT_NOTIFICATION_EVENT = 'core.notification.created';
+
+export const BotNotification = Notification.pick({
+  source: true,
+  kind: true,
+  title: true,
+  body: true,
+  link: true,
+  data: true,
+  priority: true,
+  entityType: true,
+  entityId: true,
+  actorType: true,
+  actorId: true,
+}).extend({ userId: Id, plugin: z.string() });
+
+export type BotNotification = z.infer<typeof BotNotification>;
+
 export const NotificationInput = createUpdateSchema(notifications, {
   kind: () => EventType,
   title: (title) => title.trim().min(1).max(200),
@@ -230,7 +248,7 @@ export const notificationsContract = {
       successStatus: 201,
       summary: 'Notify team members',
       description:
-        'Notify team members (plugins only). `kind` starts with the plugin name. 400 INVALID_RECIPIENT for unknown or inactive members',
+        'Notify team members (plugins only). `kind` starts with the plugin name. A bot gets it at its plugin’s /events as core.notification.created, never in an inbox or by email. 400 INVALID_RECIPIENT for unknown or inactive members',
     })
     .input(NotificationInput)
     .output(z.object({ created: z.int(), skipped: z.int() })),

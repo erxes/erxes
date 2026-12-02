@@ -22,6 +22,7 @@ import {
   IconPlus,
   IconProgress,
   IconReceipt,
+  IconRobot,
   IconShoppingCart,
   IconStar,
   IconTag,
@@ -109,7 +110,12 @@ const PluginMeta = ({
 
   return (
     <>
-      {activity.actorType === 'user' && <span>{actor}</span>}
+      {activity.actorType === 'user' && (
+        <span className="inline-flex items-center gap-1">
+          {activity.actorKind === 'bot' && <IconRobot className="size-3" aria-label="Bot" />}
+          {actor}
+        </span>
+      )}
       <Badge variant="secondary" size="sm">
         {pluginTitle(activity.source)}
         {label ? ` · ${text(activity.source, label)}` : ''}

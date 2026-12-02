@@ -3,6 +3,7 @@ import express, { type Request } from 'express';
 import { config, PLUGIN } from '#/config.ts';
 import { AGENTS } from '#/core.ts';
 import { runJob } from '#/jobs.ts';
+import { onBotEvent } from '#/modules/bot/bot.ts';
 import { helperSetup, onAgentEvent } from '#/modules/helper/helper.ts';
 
 const options = { coreUrl: config.coreUrl, plugin: PLUGIN };
@@ -66,5 +67,6 @@ coreCalls.post('/events', async (req, res) => {
 
   // Anything but 2xx is retried; handle each event id once.
   onAgentEvent(event);
+  await onBotEvent(event);
   res.sendStatus(204);
 });

@@ -41,6 +41,16 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (403 `KEY_NOT_ALLOWED`). Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
      (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
+     A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)
+     gives `kind: 'bot'` and `plugin` its name. Only that plugin changes it or names it as an
+     `actorUserId`; uninstalling the plugin disables it. People mention it and assign it records,
+     and what it is notified of reaches that plugin alone at `/events` as
+     `core.notification.created` (`BotNotification` in `src/notifications.ts`; a mention carries
+     `data.noteId`) when the manifest subscribes, never an inbox or email. `users.list` gives a
+     plugin bots only with `kind: 'bot'`. With `timelines:write` a plugin adds entries on other
+     installed plugins' record types (`activities.create`, `activities.importNote`), shown under
+     that record's own permission and record access. The event name, its payload, the `kind` and
+     `plugin` fields and the scope are the contract.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the

@@ -226,7 +226,7 @@ export const CONDITION_OPERATORS = [
 
 export const USER_STATUSES = ['invited', 'active', 'disabled'] as const;
 
-export const USER_KINDS = ['member', 'agent'] as const;
+export const USER_KINDS = ['member', 'agent', 'bot'] as const;
 
 export const PERMISSION_LACKING = ['member', 'agent'] as const;
 
@@ -367,6 +367,7 @@ export const PLUGIN_SCOPES = [
   'products:write',
   'secrets:write',
   'sms:write',
+  'timelines:write',
   'units:read',
   'units:write',
   'users:read',

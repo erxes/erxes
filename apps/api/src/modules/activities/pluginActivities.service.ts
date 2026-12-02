@@ -5,7 +5,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
 import { notFound } from '~/http/errors';
 import { guardDeletions } from '~/lib/deletionGuard';
-import { assertMembers, assertPluginNamespace } from '~/lib/guards';
+import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { oneRow } from '~/lib/rows';
 import { notify } from '~/modules/notifications/notifications.service';
 import { entryById } from './activities.service';
@@ -80,7 +80,7 @@ export const createPluginActivity = async (client: Db, input: ActivityInput) => 
 
   assertPluginNamespace(plugin, input.type);
   await assertTimelineAccess(client, input.targetType, input.targetId);
-  await assertMembers(client, [input.actorUserId]);
+  await assertActors(client, [input.actorUserId]);
 
   const entry = await insertOnce(client, {
     id: newId(),
@@ -116,7 +116,7 @@ export const importPluginNote = async (
   const { plugin } = caller('plugin');
 
   await assertTimelineAccess(client, input.targetType, input.targetId);
-  await assertMembers(client, [input.authorId]);
+  await assertActors(client, [input.authorId]);
 
   const entry = await insertOnce(client, {
     id: newId(),

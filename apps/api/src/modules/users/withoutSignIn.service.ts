@@ -13,10 +13,20 @@ import { findUser, type UserRow } from './userRows';
 const labelOf = (row: UserRow) => row.email ?? row.fullName ?? row.id;
 
 /** Someone on the team who doesn't sign in: no invitation, no password, no seat. */
-export const addMember = async (client: Db, input: NewMember) => {
-  const role = input.role ?? 'member';
+const botPlugin = (bot: boolean | undefined) => {
+  const who = caller();
 
-  // A plugin gives the default role only; a member gives what their own role allows.
+  if (!bot) return null;
+
+  if (who.type !== 'plugin') throw fail('NOT_ALLOWED', 'Only a plugin adds a bot');
+
+  return who.plugin;
+};
+
+export const addMember = async (client: Db, { bot, ...input }: NewMember) => {
+  const role = input.role ?? 'member';
+  const plugin = botPlugin(bot);
+
   if (caller().type === 'plugin') {
     if (role !== 'member') throw fail('NOT_ALLOWED', 'Plugins add members with the member role');
   } else {
@@ -33,6 +43,8 @@ export const addMember = async (client: Db, input: NewMember) => {
         role,
         status: 'active',
         canSignIn: false,
+        kind: plugin ? 'bot' : 'member',
+        plugin,
         invitedBy: callerUserId(),
       })
       .returning(),
@@ -43,7 +55,7 @@ export const addMember = async (client: Db, input: NewMember) => {
     targetType: 'user',
     targetId: row.id,
     targetLabel: labelOf(row),
-    metadata: { role, canSignIn: false },
+    metadata: { role, canSignIn: false, ...(plugin ? { bot: plugin } : {}) },
   });
 
   return row;
@@ -140,5 +152,15 @@ export const asPlugin = async <T>(id: string, fn: (target: UserRow) => Promise<T
     throw fail('NOT_ALLOWED', 'Plugins change only the members who don’t sign in');
   }
 
+  if (target.plugin !== caller('plugin').plugin) assertNotBot(target);
+
   return fn(target);
+};
+
+export const assertNotBot = (target: UserRow) => {
+  if (target.kind === 'bot')
+    throw fail(
+      'NOT_ALLOWED',
+      `${target.fullName ?? 'This bot'} belongs to the ${target.plugin ?? ''} plugin: only it changes the bot`,
+    );
 };

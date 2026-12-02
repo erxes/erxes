@@ -12,6 +12,7 @@ import type { TFunction } from 'i18next';
 import {
   Avatar,
   Badge,
+  BotBadge,
   FullNameField,
   FullNameValue,
   MEMBER_CONTENT_TYPE,
@@ -94,7 +95,14 @@ const NameCell = ({ user }: { user: User }) => {
  * don't sign in say so. */
 const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
   <RecordTableInlineCell>
-    {user.status === 'disabled' ? (
+    {user.plugin ? (
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <BotBadge plugin={user.plugin} className="h-6" />
+        {user.status === 'disabled' && (
+          <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
+        )}
+      </span>
+    ) : user.status === 'disabled' ? (
       <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
     ) : user.kind === 'agent' ? (
       <Badge variant="info">{t('agent', 'Agent')}</Badge>

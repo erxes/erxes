@@ -109,6 +109,7 @@ value Avatar
 value BackgroundGradientAnimation
 value Badge
 value Board
+value BotBadge
 value BranchBadge
 value BranchesInline
 value Breadcrumb

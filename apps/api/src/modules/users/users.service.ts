@@ -20,7 +20,7 @@ import {
   type UserRow,
 } from './userRows';
 import { compileUserFilter } from './userFilter';
-import { asPlugin } from './withoutSignIn.service';
+import { asPlugin, assertNotBot } from './withoutSignIn.service';
 
 type Status = UserRow['status'];
 
@@ -233,6 +233,7 @@ export const updateUser = async (id: string, input: UserFields) => {
   return lockTeam(tx, async () => {
     const target = await findUser(tx, id, true);
 
+    assertNotBot(target);
     await checkUserChange(tx, target, {
       email: input.email?.trim().toLowerCase(),
       role: input.role,
@@ -257,6 +258,8 @@ export const manageMember = <T>(
 
     const me = caller('user');
     const target = await findUser(tx, id, true);
+
+    assertNotBot(target);
 
     if (target.id === me.userId) {
       throw fail('OWN_ACCOUNT', refusals.self);

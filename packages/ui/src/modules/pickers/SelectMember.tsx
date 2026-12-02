@@ -12,6 +12,7 @@ import { readImage } from '../../utils/core';
 import { PopoverScoped } from '../hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
 import { MemberLink } from '../records/MemberLink';
+import { BotBadge } from './BotBadge';
 import { EntityPicker } from './EntityPicker';
 import { lazyFamily } from './lazyPickers';
 
@@ -31,14 +32,17 @@ import {
 const MemberLabel = ({ member }: { member: Member }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'member' });
 
-  return member.status === 'active' ? (
+  return member.status === 'active' && !member.plugin ? (
     <>{memberName(member)}</>
   ) : (
-    <span className="inline-flex items-center gap-1">
-      <span>{memberName(member)}</span>
-      <Badge variant="destructive" size="sm" className="h-5 shrink-0">
-        {t('inactive', 'Inactive')}
-      </Badge>
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <span className="truncate">{memberName(member)}</span>
+      {member.plugin && <BotBadge plugin={member.plugin} />}
+      {member.status !== 'active' && (
+        <Badge variant="destructive" size="sm" className="h-5 shrink-0">
+          {t('inactive', 'Inactive')}
+        </Badge>
+      )}
     </span>
   );
 };

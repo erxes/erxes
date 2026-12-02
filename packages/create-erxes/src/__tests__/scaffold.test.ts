@@ -80,10 +80,10 @@ describe('scaffold', () => {
     expect(pkg.packageManager).toBe('pnpm@11.5.2');
     expect(pkg.scripts['migrate:inventory']).toBeUndefined();
 
-    const core = await read(dir, 'api/src/core.ts');
+    const manifest = await read(dir, 'api/src/manifest.ts');
 
-    expect(core).toMatch(/remote: 'erxes_agent_v2_ui'/);
-    expect(core).toContain("title: 'Agent\\'s desk'");
+    expect(manifest).toMatch(/remote: 'erxes_agent_v2_ui'/);
+    expect(manifest).toContain("title: 'Agent\\'s desk'");
     expect(await read(dir, 'api/src/config.ts')).toMatch(/PLUGIN = 'erxes_agent_v2'/);
     expect(await read(dir, 'api/drizzle/0000_items.sql')).toMatch(
       /core_enable_tenant_rls\('erxes_agent_v2_items'\)/,
