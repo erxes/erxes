@@ -92,7 +92,12 @@ test('a paid order is left alone', async () => {
 test('an invoice the webshop already recorded is not recorded again', async () => {
   for (const paid of [
     { _id: 'invoice', type: 'golomt', amount: 100 },
-    { _id: 'other', type: 'golomt', amount: 100, info: { invoiceId: 'invoice' } },
+    {
+      _id: 'other',
+      type: 'golomt',
+      amount: 100,
+      info: { invoiceId: 'invoice' },
+    },
   ]) {
     const { updates, run } = fixture({ paidAmounts: [paid] });
     await run();

@@ -30,7 +30,10 @@ function loadSource(relativePath, dependencies) {
   return module.exports;
 }
 
-const legacyContentTypes = loadSource('../../../../utils/legacyContentTypes.ts', {});
+const legacyContentTypes = loadSource(
+  '../../../../utils/legacyContentTypes.ts',
+  {},
+);
 
 // Notifies one paid invoice and returns the worker jobs it queued
 async function notify(contentType) {

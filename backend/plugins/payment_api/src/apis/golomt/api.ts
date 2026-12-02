@@ -7,11 +7,7 @@ import { PAYMENTS, PAYMENT_STATUS } from '~/constants';
 import { IGolomtInvoice } from '~/apis/types';
 import { ITransactionDocument } from '~/modules/payment/@types/transactions';
 import { notifyPaidInvoice } from '~/modules/payment/services/paidInvoiceNotify';
-import {
-  graphqlPubsub,
-  isEnabled,
-  random,
-} from 'erxes-api-shared/utils';
+import { graphqlPubsub, isEnabled, random } from 'erxes-api-shared/utils';
 import { splitType } from 'erxes-api-shared/core-modules';
 import { sendTransactionCallbackOnce } from '~/utils/transactionCallback';
 import { resolveContentType } from '~/utils/legacyContentTypes';

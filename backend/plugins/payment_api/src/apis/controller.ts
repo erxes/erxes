@@ -1,9 +1,5 @@
 import { splitType } from 'erxes-api-shared/core-modules';
-import {
-  getSubdomain,
-  graphqlPubsub,
-  isEnabled,
-} from 'erxes-api-shared/utils';
+import { getSubdomain, graphqlPubsub, isEnabled } from 'erxes-api-shared/utils';
 
 import {
   golomtCallbackHandler,
