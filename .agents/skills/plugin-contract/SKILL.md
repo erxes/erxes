@@ -206,7 +206,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`TRecordExtension`: `name`, `hosts` of plugin record types, `title`, `icon`, `Detail`, `New`,
      `Card`) are a plugin's sections on another plugin's records: the host type's plugin draws them
      where it wants, on its Detail slot with erxes-ui's `RecordExtensions`, in its `New` slot with
-     `useDraftExtensions(type, defaults, contacts)` and on its cards with `RecordCardExtensions`. A
+     `useDraftExtensions(type, defaults, contacts)` and on its cards with `RecordCardExtensions`.
+     `hosts: 'all'` puts one on every record: core draws its `Detail` under each plugin record's
+     Detail and on customers and companies (`EveryRecordSections` in
+     `apps/web/src/modules/plugins/PluginRecordSections.tsx`), and a host's `RecordExtensions`
+     leaves it out, so it shows once; its `New` and `Card` go where hosts place them. A
      host may share the record's or the draft's customer and company as `contacts`
      (`TRecordExtensionContacts`), with an `onChange` that lets a section set them. A draft section
      gets the opener's `defaults` and sets its save on its `ref` (`TDraftExtensionProps`,
