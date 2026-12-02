@@ -2,7 +2,7 @@ import {
   AgentConversationKey,
   AssistantProvider,
   AssistantThinkingLevel,
-  PluginAgentKey,
+  IntegrationKey,
   PluginName,
 } from '@erxes/core-contract';
 import { stored } from 'erxes-ui';
@@ -12,7 +12,7 @@ import { z } from 'zod';
 /** A plugin's agent and what its conversation is about, as `assistant.send` names them. */
 export const ChatAgentRef = z.object({
   plugin: PluginName,
-  agentKey: PluginAgentKey,
+  agentKey: IntegrationKey,
   instance: AgentConversationKey,
 });
 

@@ -24,7 +24,7 @@ import {
   type TRelationTab,
   type TRelationTabProps,
 } from 'erxes-ui';
-import { IntegrationKey, PluginAgentKey, PluginRecordType } from '@erxes/core-contract';
+import { IntegrationKey, PluginRecordType } from '@erxes/core-contract';
 import type { UseQueryOptions } from '@tanstack/react-query';
 import type { ComponentType, ElementType } from 'react';
 import { z } from 'zod';
@@ -172,7 +172,7 @@ const Integration = z.object({
 }) satisfies z.ZodType<TPluginIntegration>;
 
 const AssistantAgent = z.object({
-  key: PluginAgentKey,
+  key: IntegrationKey,
   icon: z.custom<ElementType>(isComponent),
   Card: component<TAssistantAgentCardProps>().optional(),
 }) satisfies z.ZodType<TAssistantAgent>;

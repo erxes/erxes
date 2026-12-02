@@ -232,6 +232,7 @@ describe("a plugin's agent in core's chat", () => {
 
   it('keeps "New chat" a chat with the assistant, as it was', async () => {
     const chat = await openChat('/assistant', 'New chat');
+
     const newChat = [...chat.querySelectorAll('button')].find((button) =>
       button.textContent.includes('New chat'),
     );
