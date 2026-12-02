@@ -16,9 +16,15 @@ const ownerColumn = integrationConnections.ownerId;
 
 const own = (userId: string) => eq(ownerColumn, userId);
 
+const personOf = () => {
+  const who = caller();
+
+  return who.type === 'user' && !who.key ? who.userId : null;
+};
+
 /**
  * The connections the caller reaches: core's own work all of them, a member the organisation's
- * and their own, a plugin or a customer only the organisation's.
+ * and their own, a key, a plugin or a customer only the organisation's.
  */
 const reachable = (): SQL | undefined => (caller().type === 'system' ? undefined : pickable());
 
@@ -30,17 +36,18 @@ export const withinReach = (where?: SQL) => and(reachable(), where);
 
 /**
  * The connections a pick by integration may land on: a member's own and the organisation's;
- * for anyone else, core's own work included, only the organisation's.
+ * for anyone else, a key and core's own work included, only the organisation's.
  */
 export const pickable = (): SQL | undefined => {
-  const who = caller();
+  const person = personOf();
 
-  return who.type === 'user' ? or(isNull(ownerColumn), own(who.userId)) : isNull(ownerColumn);
+  return person ? or(isNull(ownerColumn), own(person)) : isNull(ownerColumn);
 };
 
 /**
  * The integration's connections the caller may use: a member their own, and the organisation's
- * while their role manages it; anyone else only the organisation's.
+ * while their role manages it; a key the organisation's it opens or manages; anyone else only
+ * the organisation's.
  */
 export const usable = (integration: Listing): SQL | undefined => {
   const who = caller();
@@ -49,17 +56,19 @@ export const usable = (integration: Listing): SQL | undefined => {
 
   if (who.assistant === 'personal') return own(who.userId);
 
-  if (who.assistant === 'org') return uses(integration) ? isNull(ownerColumn) : sql`false`;
+  if (who.key) return uses(integration) ? isNull(ownerColumn) : sql`false`;
 
   return manages(integration) ? pickable() : own(who.userId);
 };
 
-export const assistantMayUse = (ownerId: string | null) => {
+export const callerMayUse = (ownerId: string | null) => {
   const who = caller();
 
-  if (who.type !== 'user' || !who.assistant) return true;
+  if (who.type !== 'user') return true;
 
-  return who.assistant === 'org' ? ownerId === null : ownerId === who.userId;
+  if (who.key) return ownerId === null;
+
+  return who.assistant === 'personal' ? ownerId === who.userId : true;
 };
 
 /** The owner a new connection gets: the member for a personal one, none for the organisation's. */
@@ -73,7 +82,13 @@ export const ownerFor = (integration: Listing, scope: IntegrationScope) => {
     );
   }
 
-  if (scope === 'personal') return caller('user').userId;
+  if (scope === 'personal') {
+    const person = personOf();
+
+    if (!person) throw fail('NOT_ALLOWED', 'A key connects for the organisation only');
+
+    return person;
+  }
 
   if (!manages(integration)) {
     throw fail('NOT_ALLOWED', "Your role doesn't allow this", {
@@ -103,7 +118,7 @@ export const listable = (key: string) => {
 
 /** Refuses a change to a connection that is neither the member's own nor one their role manages. */
 export const ensureEditable = (integration: Listing, row: { ownerId: string | null }) => {
-  if (row.ownerId === null ? manages(integration) : row.ownerId === caller('user').userId) return;
+  if (row.ownerId === null ? manages(integration) : row.ownerId === personOf()) return;
 
   throw fail('NOT_ALLOWED', "Your role doesn't allow this", { permission: integration.permission });
 };
