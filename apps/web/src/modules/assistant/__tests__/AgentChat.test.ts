@@ -122,7 +122,6 @@ beforeEach(() => {
   registry.plugins = [SHOP];
   shop.Card = ItemCard;
   sent.length = 0;
-  localStorage.clear();
 });
 
 afterEach(() => {
@@ -231,8 +230,14 @@ describe("a plugin's agent in core's chat", () => {
     expect(composer(chat)).toBeNull();
   });
 
-  it('leaves a new chat with the assistant as it was', async () => {
-    const chat = await openChat('/assistant', 'How can I help?');
+  it('keeps "New chat" a chat with the assistant, as it was', async () => {
+    const chat = await openChat('/assistant', 'New chat');
+    const newChat = [...chat.querySelectorAll('button')].find((button) =>
+      button.textContent.includes('New chat'),
+    );
+
+    await act(async () => newChat?.click());
+    await vi.waitFor(() => expect(chat.textContent).toContain('How can I help?'));
 
     expect(composer(chat)?.placeholder).toBe('Ask anything, @ to mention a record');
     expect(modelPicker(chat)).not.toBeNull();

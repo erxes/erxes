@@ -1,17 +1,8 @@
-import { AssistantArtifact, type AssistantMessagePart, outOfAiCredits } from '@erxes/core-contract';
+import { AssistantArtifact, type AssistantMessagePart } from '@erxes/core-contract';
 import { z } from 'zod';
+import { memberSide } from './memberSide';
+import { failureOf, RunFailure } from './runFailure';
 import { withoutUi } from './ui/blocks';
-
-/** The entry kind the server writes for a member's message; its `data` is the parts as sent. */
-const MEMBER_ENTRY = 'assistant.user';
-
-/**
- * A member message's parts. The contract's `AssistantMessagePart` has this shape, but its module
- * builds schemas from tables, which stay out of the browser bundle.
- */
-const MemberParts = z.array(z.looseObject({ type: z.string() }));
-
-const Stamped = z.array(z.looseObject({ timestamp: z.number() }));
 
 const Timestamp = z.number().optional();
 
@@ -81,28 +72,8 @@ const Entry = z.object({
 const Live = z.object({
   run: z.looseObject({}).optional(),
   generation: z.object({ message: z.unknown().optional() }).optional(),
-  runFailure: z.object({ reason: z.string(), detail: z.string().optional() }).optional(),
+  runFailure: RunFailure.optional(),
 });
-
-type RunFailure = NonNullable<z.infer<typeof Live>['runFailure']>;
-
-/** What the panel says about a run that ended without an answer; `turn_limit`'s detail is `N turns`. */
-const failureText = ({ reason, detail }: RunFailure) =>
-  reason === 'turn_limit'
-    ? `Stopped after ${detail ?? 'too many turns'}, the most one reply may take. Send a message to go on.`
-    : (detail ?? reason);
-
-export type TranscriptFailure =
-  | { kind: 'credits'; buyUrl: string | null }
-  | { kind: 'error'; message: string };
-
-const failureOf = (failure: RunFailure): TranscriptFailure => {
-  const credits = failure.reason === 'model_error' ? outOfAiCredits(failure.detail ?? '') : null;
-
-  return credits
-    ? { kind: 'credits', ...credits }
-    : { kind: 'error', message: failureText(failure) };
-};
 
 type StepStatus = 'running' | 'done' | 'failed';
 
@@ -125,8 +96,9 @@ export type TranscriptRow =
   | { kind: 'steps'; key: string; steps: Step[] }
   | { kind: 'artifact'; key: string; artifact: AssistantArtifact };
 
+/** A message on the member's side: theirs, or one a plugin posted there (`postedBy`). */
 export type TranscriptMessage =
-  | { role: 'user'; key: string; parts: AssistantMessagePart[] }
+  | { role: 'user'; key: string; parts: AssistantMessagePart[]; postedBy: string | null }
   | {
       role: 'assistant';
       key: string;
@@ -266,7 +238,13 @@ interface ReplyMessage {
 }
 
 type Item =
-  | { role: 'user'; key: string; parts: AssistantMessagePart[]; at: number | null }
+  | {
+      role: 'user';
+      key: string;
+      parts: AssistantMessagePart[];
+      at: number | null;
+      postedBy: string | null;
+    }
   | { role: 'assistant'; key: string; messages: ReplyMessage[]; endedAt: number | null };
 
 const replyParts = (key: string, messages: ReplyMessage[]) =>
@@ -306,12 +284,10 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
   for (const raw of view.entries) {
     const entry = Entry.safeParse(raw).data;
+    const side = entry ? memberSide(entry) : null;
 
-    if (entry?.kind === MEMBER_ENTRY) {
-      const parts = MemberParts.safeParse(entry.data).data ?? [];
-      const at = Stamped.safeParse(entry.model).data?.[0]?.timestamp ?? null;
-
-      items.push({ role: 'user', key: entry.id, parts, at });
+    if (entry && side) {
+      items.push({ role: 'user', key: entry.id, ...side });
     } else {
       for (const message of entry?.model ?? []) {
         const parsed = ModelMessage.safeParse(message).data;
@@ -371,7 +347,7 @@ export const transcriptOf = (view: ViewLike) => {
     if (item.role === 'user') {
       askedAt = item.at;
 
-      return [{ role: 'user', key: item.key, parts: item.parts }];
+      return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
     const rows = rowsOf(replyParts(item.key, item.messages), results);

@@ -11,7 +11,7 @@ import { Composer } from './Composer';
 import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
 import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
-import type { TranscriptFailure } from './transcriptRows';
+import type { TranscriptFailure } from './runFailure';
 import type { AssistantTabs } from './useAssistantTabs';
 import { useConversation } from './useConversation';
 

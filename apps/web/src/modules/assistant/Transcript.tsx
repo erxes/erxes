@@ -94,7 +94,7 @@ export const Transcript = ({
           {messages.map((message, index) => (
             <li key={message.key} className="animate-in fade-in slide-in-from-bottom-1">
               {message.role === 'user' ? (
-                <UserMessage parts={message.parts} />
+                <UserMessage parts={message.parts} postedBy={message.postedBy} />
               ) : (
                 <AssistantTurn
                   message={message}
