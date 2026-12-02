@@ -23,7 +23,7 @@
     "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
-    "@__id__/api": "workspace:*",
+    "@__id__/api": "link:../api",
     "@module-federation/rsbuild-plugin": "2.9.3",
     "@rsbuild/core": "^2.3.2",
     "@rsbuild/plugin-babel": "^2.1.0",
