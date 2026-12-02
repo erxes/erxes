@@ -14,14 +14,14 @@ import {
   fail,
   isEmptyDir,
 } from './ask';
-import { cloneErxes, DEFAULT_REF, erxesCacheDir, type OldPlugin } from './existing-plugins';
+import { cloneErxes, DEFAULT_REF, erxesCacheDir, oldPluginsIn } from './existing-plugins';
 import { derivePluginNames, type PluginNames, validateLine } from './naming';
 import { scaffold } from './scaffold';
 
 const API_PORT = 3399;
 const UI_PORT = 3099;
 
-type Migration = { plugin: OldPlugin; from: string | undefined; ref: string };
+type Migration = { plugin: string; from: string; ref: string };
 
 type Plan = {
   targetDir: string;
@@ -55,12 +55,22 @@ const pnpmVersion = async () => {
     : fail('erxes plugins use pnpm. Install it with `corepack enable pnpm` and run again.');
 };
 
-/** Every question, before anything is written. */
+/**
+ * The old erxes checkout, cloned now when one is asked for, then which of its plugins to
+ * migrate: the checkout lists them.
+ */
+const askMigration = async (cli: CliOptions): Promise<Migration> => {
+  const ref = cli.ref ?? DEFAULT_REF;
+  const from = (await askCheckout(cli)) ?? (await cloneOld());
+
+  return { plugin: await askOldPlugin(cli, await oldPluginsIn(from, ref)), from, ref };
+};
+
+/** Every question, before anything in the plugin's directory is written. */
 const ask = async (directory: string | undefined, cli: CliOptions): Promise<Plan> => {
   const migrate = await askMigrate(cli);
-  const plugin = migrate ? await askOldPlugin(cli) : undefined;
-  const migration = plugin && { plugin, from: await askCheckout(cli), ref: cli.ref ?? DEFAULT_REF };
-  const name = await askName(cli, directory, plugin);
+  const migration = migrate ? await askMigration(cli) : undefined;
+  const name = await askName(cli, directory, migration?.plugin);
   const targetDir = resolve(directory ?? name);
 
   if (!isEmptyDir(targetDir)) fail(`${targetDir} already exists and is not empty.`);
@@ -118,6 +128,13 @@ const clone = async () => {
   }
 };
 
+/** Clones old erxes into the cache, where its plugins are read from; a failure ends the run. */
+const cloneOld = async () => {
+  const cloned = await step('Cloning erxes/erxes', `Old erxes is in ${erxesCacheDir()}`, clone);
+
+  return cloned.ok ? cloned.output : fail('Could not clone erxes/erxes; see its output above.');
+};
+
 const create = async (plan: Plan) => {
   const { targetDir, names, migration } = plan;
 
@@ -137,12 +154,7 @@ const create = async (plan: Plan) => {
     if (!git.ok) p.log.warn(`git init failed: ${git.output}`);
   }
 
-  const cloned =
-    migration && !migration.from
-      ? await step('Cloning erxes/erxes', `Old erxes is in ${erxesCacheDir()}`, clone)
-      : undefined;
-
-  const from = migration?.from ?? (cloned?.ok ? cloned.output : undefined);
+  const from = migration?.from;
 
   const installed =
     plan.install &&
