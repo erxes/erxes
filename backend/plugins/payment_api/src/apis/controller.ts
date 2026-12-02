@@ -10,6 +10,7 @@ import {
   notificationHandler as golomtNotificationHandler,
 } from '~/apis/golomt/api';
 import { minupayCallbackHandler } from '~/apis/minupay/api';
+import { resolveContentType } from '~/utils/legacyContentTypes';
 import { monpayCallbackHandler } from '~/apis/monpay/api';
 import { pocketCallbackHandler } from '~/apis/pocket/api';
 import { qpayCallbackHandler } from '~/apis/qpay/api';
@@ -159,7 +160,7 @@ export const callbackHandler = async (req, res) => {
 
       if (invoice.contentType) {
         const [pluginName, moduleName, collectionType] = splitType(
-          invoice.contentType,
+          resolveContentType(invoice.contentType),
         );
 
         if (await isEnabled(pluginName)) {

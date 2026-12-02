@@ -41,6 +41,10 @@ function cancellationFixture(overrides = {}) {
   let success = false;
   let pending = false;
   let remoteResult = { cancelled: true };
+  // payment plugin: off unless a test turns it on
+  let paymentEnabled = false;
+  let paidInvoices = [];
+  let invoiceQuery = null;
   const models = {
     Orders: {
       getOrder: async () => order,
@@ -69,7 +73,13 @@ function cancellationFixture(overrides = {}) {
   const auditHelpers = loadSource('../orderChangeLogs.ts', {});
   const { cancelPosOrder } = loadSource('../cancelOrder.ts', {
     'erxes-api-shared/utils': {
+      isEnabled: async (name) => name === 'payment' && paymentEnabled,
       sendTRPCMessage: async (request) => {
+        if (request.pluginName === 'payment') {
+          events.push('invoice-check');
+          invoiceQuery = request;
+          return paidInvoices;
+        }
         events.push('remote');
         assert.equal(request.throwOnError, true);
         assert.equal(request.action, 'cancelOrder');
@@ -84,6 +94,7 @@ function cancellationFixture(overrides = {}) {
       }),
     },
     './orderReceipts': loadSource('../orderReceipts.ts', {}),
+    './orderVoucher': { releaseOrderVouchers: async () => undefined },
   });
   return {
     events,
@@ -96,8 +107,41 @@ function cancellationFixture(overrides = {}) {
     remote: (result) => {
       remoteResult = result;
     },
+    payment: (enabled, invoices = []) => {
+      paymentEnabled = enabled;
+      paidInvoices = invoices;
+    },
+    invoiceQuery: () => invoiceQuery,
   };
 }
+
+test('order with a paid invoice cannot be cancelled', async () => {
+  const fixture = cancellationFixture();
+  fixture.payment(true, [{ _id: 'invoice', status: 'paid' }]);
+  await assert.rejects(fixture.run(), /paid invoice/);
+  assert.deepEqual(fixture.events, ['invoice-check']);
+
+  const query = fixture.invoiceQuery();
+  assert.equal(query.module, 'invoices');
+  assert.equal(query.action, 'find');
+  assert.equal(query.method, 'query');
+  assert.equal(query.throwOnError, true);
+  assert.equal(query.input.contentTypeId, 'order');
+  assert.equal(query.input.status, 'paid');
+});
+
+test('order without a paid invoice is still cancelled when payment is enabled', async () => {
+  const fixture = cancellationFixture();
+  fixture.payment(true, []);
+  await fixture.run();
+  assert.deepEqual(fixture.events, [
+    'invoice-check',
+    'audit',
+    'receipts-delete',
+    'items-delete',
+    'order-delete',
+  ]);
+});
 
 test('unpaid, unsynced order without successful receipt can be cancelled', async () => {
   const fixture = cancellationFixture();

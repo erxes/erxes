@@ -73,6 +73,32 @@ export const updateMobileAmount = async (
     return;
   }
 
+  const existing = await models.Orders.findOne(orderSelector).lean();
+
+  if (!existing) {
+    throw new Error(`Order not found`);
+  }
+
+  // The webshop may already have recorded this payment itself (paidAmounts
+  // carrying the invoice id) or settled the order. Don't record it twice.
+  const recordedInvoiceIds = new Set<string>();
+
+  for (const paid of existing.paidAmounts || []) {
+    if (paid._id) {
+      recordedInvoiceIds.add(paid._id);
+    }
+    if (paid.info?.invoiceId) {
+      recordedInvoiceIds.add(paid.info.invoiceId);
+    }
+  }
+
+  if (
+    existing.paidDate ||
+    paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))
+  ) {
+    return;
+  }
+
   for (const payData of paymentParams) {
     const { contentTypeId, amount, _id } = payData;
     const { posToken } = payData.data;

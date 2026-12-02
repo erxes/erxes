@@ -14,6 +14,7 @@ import {
 } from 'erxes-api-shared/utils';
 import { splitType } from 'erxes-api-shared/core-modules';
 import { sendTransactionCallbackOnce } from '~/utils/transactionCallback';
+import { resolveContentType } from '~/utils/legacyContentTypes';
 
 export const hmac256 = (key, message) => {
   const hash = crypto.createHmac('sha256', key).update(message);
@@ -181,7 +182,7 @@ const sendTransactionCallback = async (
     }
 
     const [pluginName, moduleName, collectionType] = splitType(
-      invoice.contentType,
+      resolveContentType(invoice.contentType),
     );
 
     if (!(await isEnabled(pluginName))) {
