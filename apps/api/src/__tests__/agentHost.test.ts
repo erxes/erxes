@@ -91,6 +91,38 @@ const watchUntil = async (
   return view;
 };
 
+const ask = async (scope: AgentScope, content: string, answer: string) => {
+  faux.setResponses([fauxAssistantMessage(answer)]);
+
+  const submission = await startRun(agent, scope, { type: 'input', content });
+
+  return (await submission.wait(BACKGROUND_CONTEXT)).status;
+};
+
+const { agentDurableMetadata: metadata } = schema;
+
+const leaseOf = async (scope: AgentScope) => {
+  const [row] = await withSystem('test: read the lease', (tx) =>
+    tx
+      .select({ owner: metadata.leaseOwner, until: metadata.leaseUntil })
+      .from(metadata)
+      .where(eq(metadata.storageKey, `probe:${scope.key}`)),
+  );
+
+  return { owner: row?.owner, until: row?.until?.getTime() ?? 0 };
+};
+
+const leaseUntil = (scope: AgentScope, until: Date) =>
+  withSystem('test: move the lease', (tx) =>
+    tx
+      .update(metadata)
+      .set({ leaseUntil: until })
+      .where(eq(metadata.storageKey, `probe:${scope.key}`)),
+  );
+
+const sawParis = (view: ConversationView | undefined) =>
+  JSON.stringify(view?.entries ?? []).includes('Paris');
+
 describe('agent host', () => {
   useTestDatabase();
 
@@ -145,12 +177,7 @@ describe('agent host', () => {
     await asked;
 
     // The server dies while the model answers: its lease runs out with the run unfinished.
-    await withSystem('test: a server crashed', (tx) =>
-      tx
-        .update(schema.agentDurableMetadata)
-        .set({ leaseUntil: new Date(Date.now() - 1000) })
-        .where(eq(schema.agentDurableMetadata.storageKey, storageKey)),
-    );
+    await leaseUntil(scope, new Date(Date.now() - 1000));
 
     expect(await recoverAgents()).toContain(storageKey);
     expect(answered(await watchUntil(scope, root.id, answered))).toBe(true);
@@ -220,51 +247,40 @@ describe('agent host', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 
     const scope = { orgId: t.ids.org, key: newId() };
-    const leaseOf = eq(schema.agentDurableMetadata.storageKey, `probe:${scope.key}`);
-
-    const leaseUntil = async () => {
-      const [row] = await withSystem('test: read the lease', (tx) =>
-        tx
-          .select({ until: schema.agentDurableMetadata.leaseUntil })
-          .from(schema.agentDurableMetadata)
-          .where(leaseOf),
-      );
-
-      return row?.until?.getTime() ?? 0;
-    };
-
-    const ask = async (content: string, answer: string) => {
-      faux.setResponses([fauxAssistantMessage(answer)]);
-
-      const submission = await startRun(agent, scope, { type: 'input', content });
-
-      return (await submission.wait(BACKGROUND_CONTEXT)).status;
-    };
 
     try {
-      expect(await ask('Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
+      expect(await ask(scope, 'Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
 
-      const watched = watchUntil(scope, ROOT_CONVERSATION_ID, (view) =>
-        JSON.stringify(view?.entries ?? []).includes('Paris'),
-      );
-
+      const watched = watchUntil(scope, ROOT_CONVERSATION_ID, sawParis);
       const nearlyIdle = Date.now() + 2000;
 
-      await withSystem('test: the thread sat idle', (tx) =>
-        tx
-          .update(schema.agentDurableMetadata)
-          .set({ leaseUntil: new Date(nearlyIdle) })
-          .where(leaseOf),
-      );
-
+      await leaseUntil(scope, new Date(nearlyIdle));
       await vi.advanceTimersByTimeAsync(100_000);
-      await expect.poll(leaseUntil).toBeGreaterThan(nearlyIdle + 60_000);
+      await expect
+        .poll(async () => (await leaseOf(scope)).until)
+        .toBeGreaterThan(nearlyIdle + 60_000);
       await new Promise((resolve) => setTimeout(resolve, 2500));
 
-      expect(await ask('Capital of France?', 'Paris.')).toBe('done');
-      expect(JSON.stringify((await watched)?.entries)).toContain('Paris');
+      expect(await ask(scope, 'Capital of France?', 'Paris.')).toBe('done');
+      expect(sawParis(await watched)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('runs the next message of a watched conversation whose lease ran out while no other server took it', async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    expect(await ask(scope, 'Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
+
+    const watched = watchUntil(scope, ROOT_CONVERSATION_ID, sawParis);
+    const { owner } = await leaseOf(scope);
+
+    await leaseUntil(scope, new Date(Date.now() - 1000));
+
+    expect(await ask(scope, 'Capital of France?', 'Paris.')).toBe('done');
+    expect(sawParis(await watched)).toBe(true);
+    expect((await leaseOf(scope)).owner).toBe(owner);
+    expect((await leaseOf(scope)).until).toBeGreaterThan(Date.now());
   });
 });

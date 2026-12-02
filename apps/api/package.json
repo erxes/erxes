@@ -30,7 +30,6 @@
     "@erxes/core-db": "workspace:*",
     "@erxes/integrations": "workspace:*",
     "@extractus/article-extractor": "^9.0.1",
-    "@gscode1/pi-durable-postgres": "0.3.0",
     "@jitl/quickjs-wasmfile-release-sync": "^0.32.0",
     "@maily-to/render": "2.0.0-beta.19",
     "@maily-to/shared": "2.0.0-beta.19",

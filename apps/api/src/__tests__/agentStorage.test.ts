@@ -1,6 +1,8 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { registerStorageConformance } from '@earendil-works/pi-durable/testing';
-import { newId } from '@erxes/core-db';
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
+import { newId, schema, withSystem } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { openAgentStorage, StorageBusy } from '~/modules/agents/storage';
 import { useTestDatabase } from './db';
@@ -33,5 +35,30 @@ describe('agent storage', () => {
 
     await again.close(BACKGROUND_CONTEXT);
     await expect(openAgentStorage(t.ids.otherOrg, key)).rejects.toBeInstanceOf(StorageBusy);
+  });
+
+  it('lets only the server that took a run-out lease write the storage', async () => {
+    const key = `taken:${newId()}`;
+    const root = [[{ type: 'conversation' as const, value: { id: ROOT_CONVERSATION_ID } }]];
+    const first = await openAgentStorage(t.ids.org, key);
+
+    await withSystem('test: run a lease out', (tx) =>
+      tx
+        .update(schema.agentDurableMetadata)
+        .set({ leaseUntil: new Date(Date.now() - 1000) })
+        .where(eq(schema.agentDurableMetadata.storageKey, key)),
+    );
+
+    const second = await openAgentStorage(t.ids.org, key);
+
+    await expect(first.commit(root, () => undefined, BACKGROUND_CONTEXT)).rejects.toBeInstanceOf(
+      StorageBusy,
+    );
+    await expect(second.commit(root, () => undefined, BACKGROUND_CONTEXT)).resolves.toEqual({
+      stored: 1,
+    });
+
+    await first.close(BACKGROUND_CONTEXT);
+    await second.close(BACKGROUND_CONTEXT);
   });
 });
