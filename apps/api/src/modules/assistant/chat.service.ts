@@ -1,7 +1,7 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import type { AssistantSendRequest } from '@erxes/core-contract';
-import { assistantThreads, caller, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
+import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
@@ -13,13 +13,15 @@ import {
   stopAgent,
   watchConversation,
 } from '~/modules/agents/host';
+import { pluginAgentName } from '~/modules/agents/agent';
+import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
 import { StorageBusy } from '~/modules/agents/storage';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { modelKey } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { modelOf, sanitizeProviderMessage } from './providers';
-import { findThread, removeThread } from './threads.service';
+import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
 const TITLE_INSTRUCTIONS =
@@ -32,16 +34,25 @@ const log = logger.child({ component: 'assistant' });
 /** The message's parts as the transcript keeps them, for the panel to show. */
 const StoredParts = z.array(z.json());
 
-const createThread = async (client: Db) => {
-  const [row] = await client
-    .insert(assistantThreads)
-    .values({ id: newId(), userId: caller('user').userId })
-    .returning();
+type Thread = typeof assistantThreads.$inferSelect;
 
-  if (!row) throw new Error('The new thread was not returned');
+const createThread = async (client: Db, { plugin, agentKey, instance }: AssistantSendRequest) => {
+  const userId = caller('user').userId;
 
-  return row;
+  if (!plugin || !agentKey || !instance) return openThread(client, { userId });
+
+  await declaredAgent(client, plugin, agentKey);
+
+  return openThread(client, { userId, plugin, agentKey, instance });
 };
+
+const threadAgent = ({ id, orgId, plugin, agentKey, instance }: Thread) =>
+  plugin && agentKey && instance
+    ? {
+        agent: agentNamed(pluginAgentName(plugin, agentKey)),
+        scope: { orgId, key: pluginAgentScopeKey(orgId, { instance, conversation: id }) },
+      }
+    : { agent: agentNamed(ASSISTANT_AGENT), scope: { orgId, key: id } };
 
 const cleanTitle = (text: string) =>
   text
@@ -107,7 +118,10 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
   const { thread, key, parts } = await withOrg(orgId, async (tx) => {
     const usable = await modelKey(tx, { provider: request.provider, model: request.model });
-    const row = request.threadId ? await findThread(tx, request.threadId) : await createThread(tx);
+
+    const row = request.threadId
+      ? await findThread(tx, request.threadId)
+      : await createThread(tx, request);
 
     await tx
       .update(assistantThreads)
@@ -122,16 +136,22 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   });
 
   const modelId = key.model;
+  const { agent, scope } = threadAgent(thread);
 
   await startRun(
-    agentNamed(ASSISTANT_AGENT),
-    { orgId, key: thread.id },
+    agent,
+    scope,
     {
       type: 'input',
       content: modelInput(parts, contents),
       entry: { kind: MEMBER_ENTRY, data: StoredParts.parse(parts) },
     },
-    { model: { provider: key.provider, modelId }, thinkingLevel: request.thinkingLevel ?? 'off' },
+    thread.plugin
+      ? undefined
+      : {
+          model: { provider: key.provider, modelId },
+          thinkingLevel: request.thinkingLevel ?? 'off',
+        },
   ).catch((error: unknown) => {
     if (error instanceof StorageBusy) {
       throw fail('ASSISTANT_BUSY', 'Another server is writing in this thread; try again shortly');
@@ -158,32 +178,26 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
 /** The thread's conversation as it commits; see `watchConversation`. */
 export async function* watchThread(id: string, signal: AbortSignal) {
-  const orgId = requestOrgId();
+  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
+  const { agent, scope } = threadAgent(thread);
 
-  await withOrg(orgId, (tx) => findThread(tx, id));
-
-  yield* watchConversation(
-    agentNamed(ASSISTANT_AGENT),
-    { orgId, key: id },
-    ROOT_CONVERSATION_ID,
-    signal,
-  );
+  yield* watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal);
 }
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
 export const stopThread = async (client: Db, id: string) => {
-  const thread = await findThread(client, id);
+  const { agent, scope } = threadAgent(await findThread(client, id));
 
-  await stopAgent(client, agentNamed(ASSISTANT_AGENT), { orgId: thread.orgId, key: thread.id });
+  await stopAgent(client, agent, scope);
 
   return { ok: true as const };
 };
 
 /** Deletes a thread with its conversation. */
 export const deleteThread = async (client: Db, id: string) => {
-  const thread = await findThread(client, id);
+  const { agent, scope } = threadAgent(await findThread(client, id));
 
-  await removeAgent(client, agentNamed(ASSISTANT_AGENT), { orgId: thread.orgId, key: thread.id });
+  await removeAgent(client, agent, scope);
 
   return removeThread(client, id);
 };

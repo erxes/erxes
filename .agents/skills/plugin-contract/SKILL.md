@@ -47,7 +47,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`agentKeyId`). Without `forUserId` the run has the key's own rights: that is for the plugin's
      own background work, and a run a person starts always names them. A key, an agent's too, uses only the
      organisation's connections it opens (`core_api_keys.integrations`) or manages, never its
-     maker's personal ones. Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
+     maker's personal ones. `agents.pluginThread` opens a conversation in one member's assistant
+     chat (`core_assistant_threads` with `plugin`, `agentKey`, `instance`; a member starts one with
+     `assistant.send`'s same fields): its id is the `conversation`, the setup request names the
+     member as `userId`, every run there acts for them, a portal setup fails it, and a message's
+     `shown` is what the member sees as theirs. Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
      (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)

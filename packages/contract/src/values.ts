@@ -364,6 +364,11 @@ export const IntegrationScope = z.enum(INTEGRATION_SCOPES);
 
 export type IntegrationScope = z.infer<typeof IntegrationScope>;
 
+/** The plugin's key for one conversation, such as its own conversation id. */
+export const AgentConversationKey = z
+  .string()
+  .regex(/^[A-Za-z0-9._-]{1,128}$/, 'letters, digits, dots, hyphens and underscores');
+
 /** An integration's key, core's (`qpay`) or one a plugin declares (`facebook`). */
 export const IntegrationKey = z
   .string()

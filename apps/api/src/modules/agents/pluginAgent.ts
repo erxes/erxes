@@ -12,7 +12,12 @@ import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
-import { declaredAgent, pluginAgentConversation, runMember } from './pluginAgentScope';
+import {
+  declaredAgent,
+  pluginAgentConversation,
+  runMember,
+  threadMember,
+} from './pluginAgentScope';
 
 const CORE_AGENT_TYP = 'erxes-core-agent+jwt';
 
@@ -98,12 +103,20 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
     name,
     setup: async (scope) => {
       const conversation = pluginAgentConversation(key, scope);
-      const url = await withOrg(scope.orgId, (tx) => declaredAgent(tx, plugin, key));
+
+      const { url, userId } = await withOrg(scope.orgId, async (tx) => ({
+        url: await declaredAgent(tx, plugin, key),
+        userId: await threadMember(tx, plugin, conversation),
+      }));
 
       if (!url) throw setupFailed(plugin, 'its manifest has no API address');
 
-      const setup = await askSetup(plugin, url, { ...conversation, orgId: scope.orgId });
+      const setup = await askSetup(plugin, url, { ...conversation, orgId: scope.orgId, userId });
       const to = { ...conversation, plugin };
+
+      if (userId && setup.portalId) {
+        throw setupFailed(plugin, "it named a portal for a member's chat");
+      }
 
       return withOrg(scope.orgId, async (tx) => {
         await checkSetup(tx, plugin, setup);
@@ -111,7 +124,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
         return agentSetup(tx, scope, {
           ...setup,
           actorId: name,
-          member: runMember,
+          member: userId ? () => Promise.resolve(userId) : runMember,
           finished: async ({ answer, blocks, handOff }) => {
             const finished = PluginAgentFinished.parse({ ...to, answer, blocks });
 

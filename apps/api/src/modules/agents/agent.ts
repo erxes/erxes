@@ -5,6 +5,7 @@ import type {
   Extension,
   HarnessSettings,
 } from '@earendil-works/pi-durable';
+import { modelsFor } from '~/modules/assistant/providers';
 
 /** One conversation of an agent: its organisation, and the key the agent names it by, such as a thread id. */
 export interface AgentScope {
@@ -20,6 +21,9 @@ interface AgentSetup {
   /** The root conversation's agent when the conversation is new. */
   agent?: AgentChange;
 }
+
+/** What a read-only view opens with: no models or tools, so it needs no agent's setup. */
+export const READ_ONLY_SETUP: AgentSetup = { models: modelsFor([]), extensions: [] };
 
 /**
  * An agent core runs on pi-durable. Its name prefixes its storages (`<name>:<key>`). `setup` runs

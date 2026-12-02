@@ -43,6 +43,7 @@ export const ACCESS = {
   'agents.runs': { member: 'assistant.manage', plugin: 'installed' },
   'agents.restart': { member: 'assistant.manage', plugin: 'installed' },
   // A plugin runs its own agents, with the owner's approval to spend the AI provider's credit.
+  'agents.pluginThread': { plugin: 'agents:run' },
   'agents.pluginSubmit': { plugin: 'agents:run' },
   'agents.pluginAsk': { plugin: 'agents:run' },
   'agents.pluginRuns': { plugin: 'agents:run' },

@@ -214,6 +214,9 @@
  *   });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
  *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
+ *   // In a member's assistant chat: the setup request's userId is theirs, and shown is what they see.
+ *   const { threadId } = await core.forOrg(orgId).agents.pluginThread({ key: 'helper', instance: botId, forUserId });
+ *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: threadId, text, shown });
  *
  * A timeline whose records not every member may read declares `recordAccess: true`; core asks the
  * plugin before a member reads or notes on one, and anything but `{ allowed: true }` within 5 s is no:
