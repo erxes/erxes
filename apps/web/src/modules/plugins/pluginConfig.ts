@@ -121,19 +121,22 @@ const RelationTab = z.object({
 
 /**
  * Sections on plugins' record types, on the Detail tab, in a draft or both, and lines on their
- * cards. Core's customers and companies take `recordSections` instead.
+ * cards. Core's customers and companies take `recordSections` instead, or `hosts: 'all'`.
  */
 const RecordExtension = z
   .object({
     name: z.string().min(1),
-    hosts: z
-      .array(
-        z
-          .string()
-          .regex(/^[^\s/:]+:[^\s/:]+$/, 'is not <plugin>:<thing>')
-          .refine((type) => !type.startsWith('core:'), 'is core’s: use recordSections'),
-      )
-      .min(1),
+    hosts: z.union([
+      z.literal('all'),
+      z
+        .array(
+          z
+            .string()
+            .regex(/^[^\s/:]+:[^\s/:]+$/, 'is not <plugin>:<thing>')
+            .refine((type) => !type.startsWith('core:'), 'is core’s: use recordSections'),
+        )
+        .min(1),
+    ]),
     title: z.string().min(1),
     icon: z.custom<ElementType>(isComponent),
     Detail: component<TRecordExtensionProps>().optional(),
