@@ -50,7 +50,7 @@ coreCalls.post('/agents/:key/setup', async (req, res) => {
   const answer = request.key === AGENTS.helper ? await helperSetup(request) : null;
 
   if (answer) res.json(answer);
-  else res.sendStatus(404);
+  else res.sendStatus(403);
 });
 
 coreCalls.post('/events', async (req, res) => {

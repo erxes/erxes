@@ -33,6 +33,17 @@ describe("a plugin agent in a member's assistant chat", () => {
 
   const lastSetup = () => hr.agentSetups.at(-1);
 
+  const threadIds = async () =>
+    (await t.owner().assistant.threads({ limit: 100 })).data.map((thread) => thread.id);
+
+  const start = () =>
+    t.owner().assistant.send({
+      plugin: 'hr',
+      agentKey: 'helper',
+      instance: 'item-9',
+      message: userMessage('Hi'),
+    });
+
   beforeAll(async () => {
     model = await fakeModel(KEY);
     hr = await pluginApi(t.url(''), 'hr');
@@ -256,6 +267,34 @@ describe("a plugin agent in a member's assistant chat", () => {
     hr.answers.agentSetup = () => 500;
 
     expect(textOf(await follow(t.owner(), threadId, () => true))).toBe('Kept answer.');
+
+    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, audience: 'team' });
+  });
+
+  it('tells a refusal from an outage, and leaves no chat when the first message fails', async () => {
+    const before = await threadIds();
+
+    hr.answers.agentSetup = () => 403;
+    await expect(start()).rejects.toMatchObject({
+      status: 403,
+      code: 'AGENT_REFUSED',
+      data: { plugin: 'hr' },
+    });
+    await expect(start()).rejects.toMatchObject({ code: 'AGENT_REFUSED' });
+
+    hr.answers.agentSetup = () => 500;
+
+    const down = await start().then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(down).toMatchObject({
+      status: 502,
+      code: 'AGENT_RUN_FAILED',
+      message: "hr's agent can't answer right now",
+    });
+    expect(await threadIds()).toEqual(before);
 
     hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, audience: 'team' });
   });

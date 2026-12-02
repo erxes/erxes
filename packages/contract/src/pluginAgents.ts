@@ -42,8 +42,9 @@ export type PluginAgentConversation = z.infer<typeof PluginAgentConversation>;
  * What core POSTs to `<api.url>/agents/<key>/setup` when a server opens a conversation; `userId`
  * is the member whose chat it is (`pluginThread`, or one they started), null for a conversation
  * of the plugin's own, and `permissions` that member's actions in this plugin. A member picks the
- * `instance` of a chat they start, so the setup checks that `userId` may use it, and answers
- * anything but 200 when they may not.
+ * `instance` of a chat they start, so the setup checks that `userId` may use it, and answers 403
+ * when they may not (the member then gets 403 `AGENT_REFUSED`). Any other answer but 200 is a
+ * failure (502 `AGENT_RUN_FAILED`).
  */
 export const PluginAgentSetupRequest = PluginAgentConversation.extend({
   orgId: Id,
@@ -122,12 +123,18 @@ const PluginThreadInput = z.object({
 
 const PATH = '/plugin-agents/{key}/{instance}/{conversation}';
 
-const { AGENT_RUN_FAILED, ASSISTANT_BUSY, ASSISTANT_KEY_UNREADABLE, ASSISTANT_NO_CONNECTION } =
-  ERRORS;
+const {
+  AGENT_REFUSED,
+  AGENT_RUN_FAILED,
+  ASSISTANT_BUSY,
+  ASSISTANT_KEY_UNREADABLE,
+  ASSISTANT_NO_CONNECTION,
+} = ERRORS;
 
 const base = oc.errors(COMMON_ERRORS);
 
 const running = base.errors({
+  AGENT_REFUSED,
   AGENT_RUN_FAILED,
   ASSISTANT_BUSY,
   ASSISTANT_KEY_UNREADABLE,
@@ -135,7 +142,7 @@ const running = base.errors({
 });
 
 const SETUP_FAILS =
-  "502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
+  "403 AGENT_REFUSED: the plugin's setup answered 403, refusing this conversation (data.plugin names it). 502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly; a plugin calling sees why, a member does not. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
 
 /**
  * A plugin runs its own agents (the manifest's `agents`, scope `agents:run`) in `agentsContract`.

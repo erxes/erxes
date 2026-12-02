@@ -447,7 +447,9 @@ export type PluginAgentSetupAnswer = z.input<typeof PluginAgentSetup>;
  * declares (`POST <api.url>/agents/<key>/setup`) and returns it: the token is core's, for this
  * plugin, unexpired, and signs this exact body (pass the raw body text). Throws if anything is off.
  * Answer 200 with a `PluginAgentSetupAnswer` for `orgId`, `instance` and `conversation` within
- * 10 seconds; anything else fails the run. Core asks again whenever a server opens the conversation.
+ * 10 seconds, or 403 to refuse the conversation (a member who may not use `instance`: they get
+ * `AGENT_REFUSED`); anything else fails the run. Core asks again whenever a server opens the
+ * conversation.
  */
 export const verifyCoreAgentSetup = async (
   authorization: string | undefined | null,

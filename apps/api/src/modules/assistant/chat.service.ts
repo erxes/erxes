@@ -152,7 +152,14 @@ export const sendMessage = async (request: AssistantSendRequest) => {
           model: { provider: key.provider, modelId },
           thinkingLevel: request.thinkingLevel ?? 'off',
         },
-  ).catch((error: unknown) => {
+  ).catch(async (error: unknown) => {
+    if (!request.threadId) {
+      await withOrg(orgId, async (tx) => {
+        await removeAgent(tx, agent, scope);
+        await tx.delete(assistantThreads).where(eq(assistantThreads.id, thread.id));
+      });
+    }
+
     if (error instanceof StorageBusy) {
       throw fail('ASSISTANT_BUSY', 'Another server is writing in this thread; try again shortly');
     }

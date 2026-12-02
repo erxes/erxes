@@ -52,7 +52,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `instance`; a member starts one with `assistant.send`'s same fields, typing any `instance`):
      its id is the `conversation`, the setup request names the member as `userId` with their
      actions in the plugin as `permissions`, and the setup must refuse an `instance` that member
-     may not use. Every run there acts for them, with or without `forUserId`, and a portal setup
+     may not use by answering 403: the member gets 403 `AGENT_REFUSED` (`data.plugin`), while
+     any other failure is 502 `AGENT_RUN_FAILED`, whose message says why only to a plugin calling.
+     A first message that fails leaves no thread. Every run there acts for them, with or without `forUserId`, and a portal setup
      fails it. Every message the plugin sends there is an `assistant.plugin` entry,
      `{ postedBy: { plugin }, parts, sent }`: `parts` what the chat shows (`shown`, else the text),
      `sent` the text the agent got, so the chat shows it as the plugin's, never as the member's

@@ -214,8 +214,9 @@
  *   });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
  *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
- *   // In a member's assistant chat: the setup request's userId and permissions are theirs (refuse an
- *   // instance they may not use), and shown is what the chat shows, as posted by the plugin.
+ *   // In a member's assistant chat: the setup request's userId and permissions are theirs; answer
+ *   // 403 for an instance they may not use (they get AGENT_REFUSED, not an outage), and shown is
+ *   // what the chat shows, as posted by the plugin.
  *   const { threadId } = await core.forOrg(orgId).agents.pluginThread({ key: 'helper', instance: botId, forUserId });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: threadId, text, shown });
  *

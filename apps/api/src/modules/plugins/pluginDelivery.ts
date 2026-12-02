@@ -42,6 +42,16 @@ interface Delivery {
   maxBytes?: number;
 }
 
+export class PluginAnswered extends Error {
+  constructor(
+    plugin: string,
+    readonly status: number,
+    body: string,
+  ) {
+    super(`${plugin} answered ${status}: ${body.slice(0, 300)}`);
+  }
+}
+
 /**
  * POSTs `body` to the plugin's API with a 5-minute core token: `aud` the
  * plugin, `sha` the body's digest, so the body can't be swapped under the
@@ -71,9 +81,7 @@ export const deliverToPlugin = async (delivery: Delivery) => {
   );
 
   if (response.status < 200 || response.status >= 300) {
-    throw new Error(
-      `${delivery.plugin} answered ${response.status}: ${response.body.slice(0, 300)}`,
-    );
+    throw new PluginAnswered(delivery.plugin, response.status, response.body);
   }
 
   return response.body;

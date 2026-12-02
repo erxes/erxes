@@ -4,13 +4,18 @@ import {
   PluginAgentSetup,
   PluginAgentSetupRequest,
 } from '@erxes/core-contract';
-import { apiKeys, customers, type Db, newId, portals, withOrg } from '@erxes/core-db';
+import { apiKeys, currentScope, customers, type Db, newId, portals, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { memberOf } from '~/http/auth';
 import { fail } from '~/http/errors';
+import { logger } from '~/logger';
 import { jsonOf } from '~/modules/apiTools/results';
 import { pluginPermissionsOf } from '~/modules/plugins/installations.service';
-import { activeInstallation, deliverToPlugin } from '~/modules/plugins/pluginDelivery';
+import {
+  activeInstallation,
+  deliverToPlugin,
+  PluginAnswered,
+} from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
@@ -28,8 +33,18 @@ const SETUP_MAX_BYTES = 64_000;
 
 const SETUP_TIMEOUT_MS = 10_000;
 
-const setupFailed = (plugin: string, why: string) =>
-  fail('AGENT_RUN_FAILED', `${plugin}'s agent setup failed: ${why}`);
+const log = logger.child({ component: 'agents' });
+
+const setupFailed = (plugin: string, why: string) => {
+  log.warn({ plugin, why }, 'agents: a plugin agent setup failed');
+
+  return fail(
+    'AGENT_RUN_FAILED',
+    currentScope()?.caller.type === 'plugin'
+      ? `${plugin}'s agent setup failed: ${why}`
+      : `${plugin}'s agent can't answer right now`,
+  );
+};
 
 /** Asks the plugin what the conversation runs with, outside any transaction. */
 const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRequest) => {
@@ -46,6 +61,10 @@ const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRe
     timeoutMs: SETUP_TIMEOUT_MS,
     maxBytes: SETUP_MAX_BYTES,
   }).catch((error: unknown) => {
+    if (error instanceof PluginAnswered && error.status === 403) {
+      throw fail('AGENT_REFUSED', `${plugin}'s agent doesn't take this conversation`, { plugin });
+    }
+
     throw setupFailed(plugin, error instanceof Error ? error.message : String(error));
   });
 
