@@ -42,7 +42,7 @@ export const taskQueries = {
       filterQuery.statusType = filter.statusType;
     }
 
-    if (filter.priority) {
+    if (filter.priority != null) {
       filterQuery.priority = filter.priority;
     }
 
