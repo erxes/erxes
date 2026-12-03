@@ -87,6 +87,10 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   it; core adds the agent's name, summary and the plugin's badge. Open it with erxes-ui's
   `assistantAgentPath({ plugin: PLUGIN, agentKey, instance })`, as the item panel's "Ask helper"
   does (`src/modules/helper/Helper.tsx`).
+- A made agent's page in core's Settings › Agents hosts the plugin's part for it, the record type
+  `core:agent`: a `recordExtensions` entry with that host draws its `Detail` under Setup, and a
+  `relationTabs` entry its tab, both given the agent's id as `contentId`
+  (`src/modules/teammate/Teammate.tsx`).
 - Something that must outlive a page, such as a softphone during a call, is
   `CONFIG.floatingWidget`: one component core mounts once on every page and keeps
   across navigation, in the bottom-right corner above the page. Load it lazily,

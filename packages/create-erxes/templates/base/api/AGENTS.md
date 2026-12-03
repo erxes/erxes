@@ -59,6 +59,13 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   (`userId`, with their `permissions` here) and they chose the `instance`: answer 403 for an
   instance they may not use, as `src/coreCalls.ts` does when `helperSetup` has none; the member
   then reads "not allowed", not an outage.__botDoc__
+- The organisation's own agents, made in core's Settings › Agents, are run by this plugin while
+  In Team (`runsTeamAgents: true`, as `src/modules/teammate` does): each one's team account is
+  this plugin's bot, so what it is assigned or mentioned in comes to `/api/events` as
+  `core.notification.created` (`BotNotification`). `agents.pluginTeam` lists the agents it runs,
+  with the bot's `userId`; a setup that answers `{ audience: 'team', agentId }` runs that agent's
+  own instructions, model and key (core answers 404 for an agent the plugin doesn't run). Keep
+  the plugin's own settings for an agent by its id, never a second agent list.
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it

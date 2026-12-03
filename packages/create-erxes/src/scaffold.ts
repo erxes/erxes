@@ -129,11 +129,6 @@ const BOT_WIRING: [file: string, from: string, to: string][] = [
     "scopes: ['agents:run', 'users:read', 'users:write', 'activities:write', 'timelines:write'],",
   ],
   [
-    'api/src/manifest.ts',
-    "subscriptions: ['core.plugin_agent.*'],",
-    "subscriptions: ['core.plugin_agent.*', 'core.notification.created'],",
-  ],
-  [
     'api/src/jobs.ts',
     "import { logger } from '#/logger.ts';",
     "import { logger } from '#/logger.ts';\nimport { joinTeam } from '#/modules/bot/bot.ts';",
