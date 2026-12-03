@@ -7,6 +7,7 @@
 - **Layer:** `Backend API`
 - **Path:** `backend/plugins/payment_api`
 - **Last synchronized:** `2026-11-18`
+
 ## Scope
 
 ### Owns
@@ -79,8 +80,8 @@
     `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
     creates the QR with `payment-request/merchant-qr`. A QR failure is returned
     as `qrError` next to the still-valid `miniProgram` data.
-  The widget's `TokiForm` uses the bridge when the Toki app injected it,
-  otherwise shows the QR, otherwise tells the customer to open the shop in Toki.
+    The widget's `TokiForm` uses the bridge when the Toki app injected it,
+    otherwise shows the QR, otherwise tells the customer to open the shop in Toki.
 
 - Settles Khanbank (Corporate Gateway) invoices from the account statement:
   the customer transfers by hand, and `apis/khanbank/api.ts` `checkInvoice`
@@ -92,20 +93,20 @@
 
 ## Architecture
 
-| Area             | Path                                                  | Responsibility                                                       |
-| ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
-| Bootstrap        | `src/main.ts`                                         | `startPlugin({ name: 'payment', port: 3310 })`, widget static host   |
-| Gateway adapters | `src/apis/`                                           | Per-provider invoice creation, status checks, callback parsing       |
-| Callback handler | `src/apis/controller.ts`                              | Verifies gateway callbacks, marks paid, enqueues the host callback job |
-| Data model       | `src/modules/payment/db/`                             | `Invoices`, `Transactions`, `PaymentMethods` schemas and models      |
-| GraphQL          | `src/modules/payment/graphql/`, `src/apollo/`         | `payment*` queries, mutations, custom resolvers, subscriptions       |
-| tRPC             | `src/trpc/`                                           | Service-to-service payment/invoice procedures                        |
-| Workers          | `src/workers/payments.ts`                             | BullMQ consumer for this plugin's `payments` queue                   |
-| Invoice re-check | `src/workers/invoiceRecheck.ts`                       | Per-invoice delayed provider re-checks and paid-notification retries |
-| Permissions      | `src/meta/permissions.ts`                             | `invoice` permission module, actions, and default permission groups  |
-| Widget Pocket UI | `src/widget/src/components/payments/PocketForm.tsx`   | Pocket QR; phone-only deeplink auto-open with fallback buttons       |
-| Widget Toki UI   | `src/widget/src/components/payments/TokiForm.tsx`     | Toki app `buy()` bridge inside Toki, QR elsewhere, retry on failure  |
-| Paid hand-off    | `src/utils/transactionCallback.ts`                    | Once-per-transaction claim for `transactionCallback`                 |
+| Area             | Path                                                | Responsibility                                                         |
+| ---------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| Bootstrap        | `src/main.ts`                                       | `startPlugin({ name: 'payment', port: 3310 })`, widget static host     |
+| Gateway adapters | `src/apis/`                                         | Per-provider invoice creation, status checks, callback parsing         |
+| Callback handler | `src/apis/controller.ts`                            | Verifies gateway callbacks, marks paid, enqueues the host callback job |
+| Data model       | `src/modules/payment/db/`                           | `Invoices`, `Transactions`, `PaymentMethods` schemas and models        |
+| GraphQL          | `src/modules/payment/graphql/`, `src/apollo/`       | `payment*` queries, mutations, custom resolvers, subscriptions         |
+| tRPC             | `src/trpc/`                                         | Service-to-service payment/invoice procedures                          |
+| Workers          | `src/workers/payments.ts`                           | BullMQ consumer for this plugin's `payments` queue                     |
+| Invoice re-check | `src/workers/invoiceRecheck.ts`                     | Per-invoice delayed provider re-checks and paid-notification retries   |
+| Permissions      | `src/meta/permissions.ts`                           | `invoice` permission module, actions, and default permission groups    |
+| Widget Pocket UI | `src/widget/src/components/payments/PocketForm.tsx` | Pocket QR; phone-only deeplink auto-open with fallback buttons         |
+| Widget Toki UI   | `src/widget/src/components/payments/TokiForm.tsx`   | Toki app `buy()` bridge inside Toki, QR elsewhere, retry on failure    |
+| Paid hand-off    | `src/utils/transactionCallback.ts`                  | Once-per-transaction claim for `transactionCallback`                   |
 
 ## Contracts
 
@@ -176,7 +177,7 @@
   substring: the description that reaches the statement can lose characters
   such as "—", and a substring match would let `Installment 1` settle
   `Installment 10`. The sender suffix the bank appends (`<BANK>ААС: <6-digit
-  bank code> <sender>`) is cut off first, and the invoice words must appear
+bank code> <sender>`) is cut off first, and the invoice words must appear
   in it in order without gaps, so sender details can never supply a missing
   invoice word.
 - One Khanbank statement line settles one transaction. A line is skipped when
