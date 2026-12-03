@@ -201,6 +201,8 @@ export * from './assistant';
 
 export * from './assistantParts';
 
+export * from './assistantThreads';
+
 export * from './assistantWorks';
 
 export * from './activityEntries';

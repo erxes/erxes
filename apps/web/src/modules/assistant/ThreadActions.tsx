@@ -25,14 +25,17 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { saveFile } from '~/lib/files';
-import { threadMarkdown } from './exportMarkdown';
 import { paths } from '~/lib/paths';
-import { type TranscriptMessage, transcriptOf } from './transcriptRows';
+import { threadMarkdown } from './exportMarkdown';
+import { transcriptOf } from './transcriptRows';
 import { conversationOptions, threadTitle, useThread } from './useThread';
 
-const useThreadMutations = (onDeleted: (threadId: string) => void) => {
+/** Rename, pin, export and delete a conversation, with an error toast for each that fails. */
+export const useThreadActions = (onDeleted: (threadId: string) => void) => {
+  const { t } = useTranslation('assistant');
   const client = useQueryClient();
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const onError = (error: Error) => toast({ variant: 'destructive', title: messageOf(error) });
 
   const refresh = (id: string) =>
@@ -41,23 +44,89 @@ const useThreadMutations = (onDeleted: (threadId: string) => void) => {
       client.invalidateQueries({ queryKey: orpc.assistant.thread.key({ input: { id } }) }),
     ]);
 
+  const update = useMutation(
+    orpc.assistant.updateThread.mutationOptions({
+      onSuccess: (_result, { id }) => refresh(id),
+      onError,
+    }),
+  );
+
+  const remove = useMutation(
+    orpc.assistant.removeThread.mutationOptions({
+      onSuccess: (_result, { id }) => {
+        onDeleted(id);
+        void refresh(id);
+      },
+      onError,
+    }),
+  );
+
   return {
-    update: useMutation(
-      orpc.assistant.updateThread.mutationOptions({
-        onSuccess: (_result, { id }) => refresh(id),
-        onError,
-      }),
-    ),
-    remove: useMutation(
-      orpc.assistant.removeThread.mutationOptions({
-        onSuccess: (_result, { id }) => {
-          onDeleted(id);
-          void refresh(id);
-        },
-        onError,
-      }),
-    ),
+    rename: (thread: AssistantThread, title: string, onDone?: () => void) =>
+      update.mutate({ id: thread.id, title }, { onSuccess: onDone }),
+    togglePin: (thread: AssistantThread) =>
+      update.mutate({ id: thread.id, pinned: !thread.pinned }),
+    exportMarkdown: (thread: AssistantThread) =>
+      void client
+        .query({ ...conversationOptions(thread.id), staleTime: 'static' })
+        .then((view) => {
+          const title = threadTitle(thread, t);
+          const messages = view ? transcriptOf(view).messages : [];
+          const text = threadMarkdown(title, messages, window.location.origin);
+
+          return saveFile(new Blob([text], { type: 'text/markdown' }), `${title}.md`);
+        })
+        .catch(onError),
+    remove: (thread: AssistantThread) =>
+      void confirm({
+        message: t('delete-confirm', 'Delete this conversation? This cannot be undone.'),
+        options: { okLabel: t('delete', 'Delete'), variants: { ok: 'destructive' } },
+      }).then(() => remove.mutate({ id: thread.id })),
   };
+};
+
+export type ThreadActionsApi = ReturnType<typeof useThreadActions>;
+
+export type ThreadMenuParts = Pick<typeof DropdownMenu, 'Item' | 'Separator'>;
+
+/** A conversation's menu items, for a dropdown or a right-click menu; `children` go above Delete. */
+export const ThreadMenuItems = ({
+  menu: Menu,
+  thread,
+  actions,
+  onRename,
+  children,
+}: {
+  menu: ThreadMenuParts;
+  thread: AssistantThread;
+  actions: ThreadActionsApi;
+  onRename: () => void;
+  children?: React.ReactNode;
+}) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <>
+      <Menu.Item onClick={onRename}>
+        <IconPencil />
+        {t('rename', 'Rename')}
+      </Menu.Item>
+      <Menu.Item onClick={() => actions.togglePin(thread)}>
+        {thread.pinned ? <IconPinnedOff /> : <IconPin />}
+        {thread.pinned ? t('unpin', 'Unpin') : t('pin', 'Pin')}
+      </Menu.Item>
+      <Menu.Item onClick={() => actions.exportMarkdown(thread)}>
+        <IconDownload />
+        {t('export', 'Export as Markdown')}
+      </Menu.Item>
+      {children}
+      <Menu.Separator />
+      <Menu.Item variant="destructive" onClick={() => actions.remove(thread)}>
+        <IconTrash />
+        {t('delete', 'Delete')}
+      </Menu.Item>
+    </>
+  );
 };
 
 const RenameDialog = ({
@@ -107,97 +176,37 @@ const RenameDialog = ({
   );
 };
 
-const exportThread = (messages: TranscriptMessage[], title: string) =>
-  saveFile(
-    new Blob([threadMarkdown(title, messages, window.location.origin)], {
-      type: 'text/markdown',
-    }),
-    `${title}.md`,
-  );
-
-const ThreadMenu = ({
-  thread,
-  onRename,
-  onPin,
-  onCloseTab,
-  onDelete,
-}: {
-  thread: AssistantThread | undefined;
-  onRename: () => void;
-  onPin: () => void;
-  onCloseTab: () => void;
-  onDelete: () => void;
-}) => {
+const SettingsItem = () => {
   const { t } = useTranslation('assistant');
   const navigate = useNavigate();
-  const client = useQueryClient();
-
-  const exportMessages = (id: string) => {
-    const view = client.getQueryData(conversationOptions(id).queryKey);
-
-    return view ? transcriptOf(view).messages : null;
-  };
 
   return (
-    <DropdownMenu.Content align="end" className="min-w-48">
-      {thread && (
-        <>
-          <DropdownMenu.Item onClick={onRename}>
-            <IconPencil />
-            {t('rename', 'Rename')}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onClick={onPin}>
-            {thread.pinned ? <IconPinnedOff /> : <IconPin />}
-            {thread.pinned ? t('unpin', 'Unpin') : t('pin', 'Pin')}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            onClick={() => {
-              const messages = exportMessages(thread.id);
-
-              if (messages) exportThread(messages, threadTitle(thread, t));
-            }}
-          >
-            <IconDownload />
-            {t('export', 'Export as Markdown')}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onClick={onCloseTab}>
-            <IconX />
-            {t('close-tab-short', 'Close tab')}
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator />
-        </>
-      )}
-      <DropdownMenu.Item onClick={() => void navigate(paths.settings.assistantAppearance)}>
-        <IconSettings />
-        {t('open-settings', 'Assistant settings')}
-      </DropdownMenu.Item>
-      {thread && (
-        <>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item variant="destructive" onClick={onDelete}>
-            <IconTrash />
-            {t('delete', 'Delete')}
-          </DropdownMenu.Item>
-        </>
-      )}
-    </DropdownMenu.Content>
+    <DropdownMenu.Item onClick={() => void navigate(paths.settings.assistantAppearance)}>
+      <IconSettings />
+      {t('open-settings', 'Assistant settings')}
+    </DropdownMenu.Item>
   );
 };
 
+/**
+ * The open conversation's menu. `onRename` renames in place where the title is shown; without
+ * it a dialog asks. `onCloseTab` adds Close tab, for the side panel's tabs.
+ */
 export const ThreadActions = ({
   threadId,
   onCloseTab,
+  onRename,
   onDeleted,
 }: {
   threadId: string | null;
-  onCloseTab: () => void;
+  onCloseTab?: () => void;
+  onRename?: () => void;
   onDeleted: (threadId: string) => void;
 }) => {
   const { t } = useTranslation('assistant');
-  const { confirm } = useConfirm();
   const thread = useThread(threadId).data;
   const [renaming, setRenaming] = useState(false);
-  const { update, remove } = useThreadMutations(onDeleted);
+  const actions = useThreadActions(onDeleted);
 
   return (
     <>
@@ -210,28 +219,33 @@ export const ThreadActions = ({
             <IconDots className="size-4" />
           </DropdownMenu.Trigger>
         </IconTip>
-        <ThreadMenu
-          thread={thread}
-          onRename={() => setRenaming(true)}
-          onPin={() => thread && update.mutate({ id: thread.id, pinned: !thread.pinned })}
-          onCloseTab={onCloseTab}
-          onDelete={() =>
-            thread &&
-            void confirm({
-              message: t('delete-confirm', 'Delete this conversation? This cannot be undone.'),
-              options: { okLabel: t('delete', 'Delete'), variants: { ok: 'destructive' } },
-            }).then(() => remove.mutate({ id: thread.id }))
-          }
-        />
+        <DropdownMenu.Content align="end" className="min-w-48">
+          {thread ? (
+            <ThreadMenuItems
+              menu={DropdownMenu}
+              thread={thread}
+              actions={actions}
+              onRename={onRename ?? (() => setRenaming(true))}
+            >
+              {onCloseTab && (
+                <DropdownMenu.Item onClick={onCloseTab}>
+                  <IconX />
+                  {t('close-tab-short', 'Close tab')}
+                </DropdownMenu.Item>
+              )}
+              <SettingsItem />
+            </ThreadMenuItems>
+          ) : (
+            <SettingsItem />
+          )}
+        </DropdownMenu.Content>
       </DropdownMenu>
       {thread && renaming && (
         <RenameDialog
           thread={thread}
           open={renaming}
           onOpenChange={setRenaming}
-          onSave={(next) =>
-            update.mutate({ id: thread.id, title: next }, { onSuccess: () => setRenaming(false) })
-          }
+          onSave={(next) => actions.rename(thread, next, () => setRenaming(false))}
         />
       )}
     </>

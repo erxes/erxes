@@ -17,9 +17,9 @@ import { useErxesAiOnly } from './providers';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 
-type Suggestion = readonly [key: string, text: string, icon: Icon];
+export type Suggestion = readonly [key: string, text: string, icon: Icon];
 
-const GENERAL: Suggestion[] = [
+export const GENERAL: Suggestion[] = [
   ['suggestion.new-customers', 'Which customers were added this week?', IconUserPlus],
   ['suggestion.top-companies', 'List our five most recent companies', IconBuilding],
   ['suggestion.tag', 'Which tags do we use for customers?', IconTag],

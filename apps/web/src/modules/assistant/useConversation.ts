@@ -14,7 +14,6 @@ import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
 import { transcriptOf } from './transcriptRows';
-import type { AssistantTabs } from './useAssistantTabs';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, useThread } from './useThread';
 
@@ -66,7 +65,7 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
 
 export const useConversation = (
   tab: AssistantTab,
-  tabs: AssistantTabs,
+  onThreadId: (threadId: string) => void,
   open: boolean,
   page: AssistantPage | null,
 ) => {
@@ -88,7 +87,7 @@ export const useConversation = (
 
     stopWanted.current = false;
 
-    if (threadId !== tab.threadId) tabs.setThreadId(tab.key, threadId);
+    if (threadId !== tab.threadId) onThreadId(threadId);
     else void watch.refetch({ cancelRefetch: false });
   };
 
