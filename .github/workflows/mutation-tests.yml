@@ -7,15 +7,16 @@ name: Mutation tests
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths:
       ['apps/*/src/**', 'packages/*/src/**', 'tools/mutation/**', '.github/workflows/mutation*.yml']
   push:
     branches: [postgre]
 
 concurrency:
-  # A pull request event that runs nothing gets its own group, so it never cancels a running one.
-  group: mutation-${{ github.ref }}-${{ github.event_name == 'pull_request' && (!contains(github.event.pull_request.labels.*.name, 'mutation') || github.event.action == 'labeled' && github.event.label.name != 'mutation') && github.run_id || 'run' }}
+  # A pull request event that runs nothing gets its own group, so it never cancels a running one;
+  # removing the `mutation` label joins the shared group to cancel the run it started.
+  group: mutation-${{ github.ref }}-${{ github.event_name == 'pull_request' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'mutation' && github.run_id || github.event_name == 'pull_request' && github.event.action != 'unlabeled' && !contains(github.event.pull_request.labels.*.name, 'mutation') && github.run_id || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

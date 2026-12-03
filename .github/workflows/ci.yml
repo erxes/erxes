@@ -16,11 +16,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request supersedes its whole run. A push to postgre supersedes only the
+# checks of the run before it (each check job's own concurrency group), so the org's 20 job slots
+# go to the newest commit while a run that already passed still pushes both images.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  # A new push supersedes the running checks of a pull request or postgre, so the org's 20 job
-  # slots go to the newest commit, whose images replace the older ones. Merge queue runs finish.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/postgre' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # CI never commits, so `pnpm install` skips installing the git hooks.
@@ -31,6 +32,9 @@ jobs:
     name: Static checks and builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-static' || format('ci-static-{0}', github.run_id) }}
+      cancel-in-progress: true
     env:
       # What the applied-migrations check compares with: the pull request's or merge group's base, or the push's previous head.
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
@@ -88,6 +92,9 @@ jobs:
     name: Tests on Postgres (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && format('ci-postgre-tests-{0}', matrix.shard) || format('ci-tests-{0}-{1}', matrix.shard, github.run_id) }}
+      cancel-in-progress: true
     # The tests are the longest job; two runners halve them.
     strategy:
       matrix:
@@ -128,6 +135,9 @@ jobs:
     name: Images, scan, smoke test and daily flows in Chromium
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-images' || format('ci-images-{0}', github.run_id) }}
+      cancel-in-progress: true
     env:
       # docker-bake.hcl's tags; the compose stacks run them.
       API_IMAGE: erxes-api:local
@@ -215,6 +225,9 @@ jobs:
     name: Packed packages install and work outside the workspace
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-packages' || format('ci-packages-{0}', github.run_id) }}
+      cancel-in-progress: true
     # A plugin create-erxes generates runs its own tests and tenancy guard.
     services:
       postgres:
