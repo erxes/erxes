@@ -59,7 +59,7 @@ export const buildFormSubmissionExportRow = (
   }
 
   if (selectedFields?.length) {
-    const result: IExportRow = {};
+    const result: IExportRow = { _id: staticFields._id };
     for (const key of selectedFields) {
       if (key in staticFields) {
         result[key] = staticFields[key];
