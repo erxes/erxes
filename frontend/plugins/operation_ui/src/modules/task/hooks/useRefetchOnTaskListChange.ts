@@ -21,6 +21,7 @@ export const useRefetchOnTaskListChange = ({
   useSubscription(TASK_LIST_CHANGED, {
     variables: { filter },
     skip,
+    fetchPolicy: 'no-cache',
     ignoreResults: true,
     onData: () => refetchDebounced(),
   });
