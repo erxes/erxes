@@ -126,7 +126,7 @@ const PrivateKeyInput = ({
         id={id}
         rows={4}
         spellCheck={false}
-        placeholder="-----BEGIN RSA PRIVATE KEY-----"
+        placeholder="-----BEGIN RSA PRIVATE KEY …"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
