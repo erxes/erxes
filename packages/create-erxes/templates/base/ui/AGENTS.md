@@ -91,6 +91,10 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   `core:agent`: a `recordExtensions` entry with that host draws its `Detail` under Setup, and a
   `relationTabs` entry its tab, both given the agent's id as `contentId`
   (`src/modules/teammate/Teammate.tsx`).
+- A plugin that only draws inside other screens (record extensions, relation tabs, the agent
+  page) sets `CONFIG.page: false`: core then gives it no app tab, apps-menu entry or route, and
+  the remote needs no `./__id__`. Its `recordTypes` and `settings` need a page, so core leaves
+  them out.
 - Something that must outlive a page, such as a softphone during a call, is
   `CONFIG.floatingWidget`: one component core mounts once on every page and keeps
   across navigation, in the bottom-right corner above the page. Load it lazily,

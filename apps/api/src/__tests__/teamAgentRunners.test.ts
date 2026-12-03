@@ -299,4 +299,29 @@ describe('plugins that run In Team agents', { timeout: 120_000 }, () => {
       }),
     ).rejects.toMatchObject({ status: 502, code: 'AGENT_RUN_FAILED' });
   });
+
+  it('runs a made agent without API tools when the setup answer asks for none', async () => {
+    const reader = await madeAgent(t.owner(), 'Reader');
+
+    const offered = async (conversation: string, answer: { apiTools?: boolean } = {}) => {
+      hr.answers.agentSetup = (request) => ({
+        ...answer,
+        audience: 'team',
+        agentId: request.instance,
+      });
+      model.script(() => ({ text: 'Read.' }));
+
+      await t.hr().agents.pluginAsk({
+        key: 'teammate',
+        instance: reader.id,
+        conversation,
+        text: 'Sum up this note.',
+      });
+
+      return (model.chats().at(-1)?.tools ?? []).map((tool) => tool.function.name);
+    };
+
+    expect(await offered('text-only', { apiTools: false })).toEqual(['show', 'handOff']);
+    expect(await offered('with-key')).toEqual(expect.arrayContaining(['searchApi', 'callApi']));
+  });
 });

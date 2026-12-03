@@ -88,8 +88,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      core. `agents.pluginTeam` (scope `agents:run`) lists the agents it runs (`Agent`, with the bot
      as `userId` and `keyRules`: the key's `areas`, `pluginAccess` and `actions`), and a setup answer's `agentId` runs one with its own model, key and web, naming
      none of them itself, and its own instructions followed by the answer's `instructions`, if
-     any (404 `NOT_FOUND` for an agent it doesn't run). The flag,
-     the procedure, `agentId` and `runner` are the contract.
+     any (404 `NOT_FOUND` for an agent it doesn't run); `apiTools: false` beside it runs the agent
+     without API tools, whatever its key (default `true`). The flag, the procedure, `agentId`,
+     `apiTools` and `runner` are the contract.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the
@@ -179,9 +180,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      are the contract;
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
-     `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
+     `CONFIG` (`name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
      `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
-     renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
+     renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
+     apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
+     its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
+     its apps. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
      (`apps/web/src/modules/settings/components/SettingsSidebar.tsx`). `integrations`

@@ -79,12 +79,15 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * agent takes neither. `agentId` instead runs one of the organisation's made agents the plugin
  * runs In Team (`runsTeamAgents`, `agents.pluginTeam`) with its own model, key and web, which the
  * answer doesn't name, and its own instructions followed by the answer's `instructions`, if any;
- * another agent fails the run with 404 NOT_FOUND.
+ * another agent fails the run with 404 NOT_FOUND. `apiTools: false` runs it without API tools,
+ * whatever its key, for a run that only reads the text it is given; it then takes no `keyId` or
+ * `portalId`.
  */
 export const PluginAgentSetup = z
   .object({
     instructions: AgentSettings.shape.instructions.optional(),
     agentId: Id.nullable().default(null),
+    apiTools: z.boolean().default(true),
     provider: AgentSettings.shape.provider.default(null),
     model: AgentSettings.shape.model.default(null),
     web: AgentSettings.shape.web.default(false),
@@ -106,6 +109,10 @@ export const PluginAgentSetup = z
       path: ['agentId'],
     },
   )
+  .refine((setup) => setup.apiTools || (setup.keyId === null && setup.portalId === null), {
+    message: 'a run without API tools takes no key or portal',
+    path: ['apiTools'],
+  })
   .refine((setup) => setup.customerId === null || setup.portalId !== null, {
     message: 'a customer goes with a portal',
     path: ['customerId'],

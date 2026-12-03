@@ -383,7 +383,7 @@ export type TAssistantAgent = {
 
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
- * web reads `name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
+ * web reads `name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
  * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`,
  * `assistantAgents` and `floatingWidget`; its first module renders under `/<path>/*`. The other
  * fields come from erxes 3.x and web ignores them.
@@ -439,6 +439,13 @@ export type IUIConfig = {
      */
     subGroup?: () => React.ReactNode;
   };
+  /**
+   * `false`: the plugin has no page of its own, only parts it draws in other screens (record
+   * extensions, relation tabs, a made agent's page). Web gives it no app tab, apps-menu entry or
+   * route, and ignores `modules`; its record types and settings pages, which need a page, are left
+   * out. Left out: it has its apps.
+   */
+  page?: boolean;
   /**
    * Its apps: each gets its own tab and mounts at `/<path>/*`, rendering the remote's
    * `./<name>`. Record and settings pages go under one of them. None: one app at `path`.

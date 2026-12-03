@@ -44,14 +44,18 @@ export const pluginBasePath = (path: string) => `/${path.replace(/^\/+|\/+$/g, '
 
 /**
  * A plugin's apps: each of its `modules`, a page module (`./<name>`) at its own `/<path>` with its
- * own tab; without modules, one at the plugin's `path`, loaded as `./<plugin name>`.
+ * own tab; without modules, one at the plugin's `path`, loaded as `./<plugin name>`; none with
+ * `page: false`.
  */
 export const pluginApps = (
-  config: Pick<LoadedPluginConfig, 'name' | 'path' | 'icon' | 'modules'>,
-) =>
-  config.modules?.length
+  config: Pick<LoadedPluginConfig, 'name' | 'path' | 'icon' | 'page' | 'modules'>,
+) => {
+  if (config.page === false) return [];
+
+  return config.modules?.length
     ? config.modules
     : [{ name: config.name, path: config.path, icon: config.icon }];
+};
 
 /** Whether `path` is a page of one of the plugin's apps. */
 const underApps = (bases: string[], path: string | null | undefined) =>
@@ -65,6 +69,7 @@ const Config = z.object({
   name: z.string().min(1),
   path: z.string().min(1),
   icon: Icon.optional(),
+  page: z.boolean().optional(),
   modules: z
     .array(z.object({ name: z.string(), path: z.string(), icon: Icon.optional() }))
     .optional(),

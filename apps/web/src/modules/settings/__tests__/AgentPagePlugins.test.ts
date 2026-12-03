@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import type { TRecordExtensionProps, TRelationTabProps } from 'erxes-ui';
 import { act, createElement } from 'react';
+import { Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { renderSettingsRoutes, setUpSettings, unmount } from './settingsHarness';
+import { mount, renderSettingsRoutes, setUpSettings, unmount } from './settingsHarness';
 
 const Icon = () => null;
 
@@ -14,42 +15,55 @@ const Activity = ({ contentId }: TRelationTabProps) =>
 
 const Booking = () => createElement('p', null, 'A booking section');
 
+const Trips = () => createElement('p', null, 'Trips page');
+
+const REMOTES: Record<string, unknown> = {
+  'pms_ui/config': {
+    CONFIG: {
+      name: 'pms',
+      path: 'pms',
+      page: false,
+      recordExtensions: [
+        { name: 'payroll', hosts: ['core:agent'], title: 'Payroll', icon: Icon, Detail: Payroll },
+      ],
+      relationTabs: [
+        {
+          name: 'payroll',
+          title: 'Payroll activity',
+          icon: Icon,
+          hosts: ['core:agent'],
+          component: Activity,
+        },
+      ],
+    },
+  },
+  'tms_ui/config': {
+    CONFIG: {
+      name: 'tms',
+      path: 'tms',
+      recordExtensions: [
+        { name: 'booking', hosts: ['pms:room'], title: 'Bookings', icon: Icon, Detail: Booking },
+      ],
+      relationTabs: [{ name: 'trips', title: 'Trips', icon: Icon, component: Activity }],
+    },
+  },
+  'tms_ui/tms': { default: Trips },
+};
+
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
-  loadRemote: async (id: string) => ({
-    CONFIG: {
-      'pms_ui/config': {
-        name: 'pms',
-        path: 'pms',
-        recordExtensions: [
-          { name: 'payroll', hosts: ['core:agent'], title: 'Payroll', icon: Icon, Detail: Payroll },
-        ],
-        relationTabs: [
-          {
-            name: 'payroll',
-            title: 'Payroll activity',
-            icon: Icon,
-            hosts: ['core:agent'],
-            component: Activity,
-          },
-        ],
-      },
-      'tms_ui/config': {
-        name: 'tms',
-        path: 'tms',
-        recordExtensions: [
-          { name: 'booking', hosts: ['pms:room'], title: 'Bookings', icon: Icon, Detail: Booking },
-        ],
-        relationTabs: [{ name: 'trips', title: 'Trips', icon: Icon, component: Activity }],
-      },
-    }[id],
-  }),
+  loadRemote: async (id: string) => REMOTES[id] ?? {},
 }));
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
-  useSession: () => ({ organization: { country: 'MN', currency: 'MNT' } }),
+  useSession: () => ({
+    organization: { country: 'MN', currency: 'MNT' },
+    user: { onboardedAt: AT },
+  }),
 }));
+
+vi.mock('~/modules/app/MainLayout', () => ({ MainLayout: () => createElement(Outlet) }));
 
 const AT = '2026-11-20T08:00:00.000Z';
 
@@ -122,5 +136,41 @@ describe("a made agent's page", () => {
     await vi.waitFor(() =>
       expect(container.textContent).toContain(`What payroll did as ${AGENT.id}`),
     );
+  });
+});
+
+describe('a plugin without a page of its own', () => {
+  it('gets no app or route while its agent section draws, and a plugin that says nothing keeps both', async () => {
+    const { HomeApps } = await import('~/modules/home/components/HomeApps');
+    const { SettingsRoutes } = await import('../SettingsRoutes');
+
+    const container = await mount(
+      `/settings/agents/${AGENT.id}`,
+      `Payroll settings of ${AGENT.id}`,
+      [
+        createElement(
+          'nav',
+          { key: 'apps', 'aria-label': 'Apps' },
+          createElement(HomeApps, { kind: 'plugin', title: 'Plugins', emptyLabel: 'No plugins' }),
+        ),
+        createElement(
+          Routes,
+          { key: 'page' },
+          createElement(Route, { path: '/settings/*', element: createElement(SettingsRoutes) }),
+        ),
+      ],
+    );
+
+    const apps = container.querySelector('nav[aria-label="Apps"]');
+
+    expect([...(apps?.querySelectorAll('a') ?? [])].map((app) => app.textContent)).toEqual(['Tms']);
+
+    unmount();
+
+    const { AppRoutes } = await import('~/modules/app/AppRoutes');
+
+    await mount('/pms', 'This page does not exist.', createElement(AppRoutes));
+    unmount();
+    await mount('/tms', 'Trips page', createElement(AppRoutes));
   });
 });
