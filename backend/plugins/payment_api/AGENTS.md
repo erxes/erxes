@@ -42,6 +42,11 @@
   through `checkInvoiceAndClaim` + `notifyPaidInvoice` like `invoicesCheck`, so
   a push racing the widget or redirect callback cannot notify twice. A
   `contentType` whose plugin is not enabled is logged, not silently dropped.
+- Routes invoices still using the old `pos:orders` contentType (e.g. MSM's
+  webshop) to sales as `sales:pos.orders` (`utils/legacyContentTypes.ts`).
+  There is no `pos` plugin, so their paid callbacks used to reach nobody. That
+  `callback` job is delayed 60s, because those shops record the payment on the
+  order themselves first; posclient skips a payment the order already has.
 - Filters `invoices` / `cpInvoices` / `invoicesTotalCount` by `kind` with an indexed match on the
   invoice's `paymentKinds` field (`buildKindQuery` in `graphql/resolvers/queries/invoices.ts`).
 - Keeps `Invoice.paymentKinds` (distinct `paymentKind` of the invoice's own transactions) in sync
@@ -114,7 +119,8 @@
 - Permission actions `paymentInvoiceView` / `paymentInvoiceEdit` and the
   default groups `payment:admin` and `payment:viewer`, published through
   `startPlugin({ meta: { permissions } })`.
-- Worker jobs it emits: `callback` on `<contentType plugin>:payments`.
+- Worker jobs it emits: `callback` on `<contentType plugin>:payments`
+  (`pos:orders` invoices go to `sales:payments` as `sales:pos.orders`, delayed 60s).
 
 ### Consumes
 
@@ -222,6 +228,7 @@
 - `pnpm nx run payment_api:schema:print` - prints this subgraph's SDL to `generated/schema.graphql` (gitignored) offline, for `gateway:schema:compose`.
 - `pnpm nx lint payment_api`
 - `pnpm nx build payment_api`
+- `node --test backend/plugins/payment_api/src/utils/__tests__/legacyContentTypes.test.cjs`
 - Smoke: pay a test invoice with a `contentType`, confirm the owning plugin's
   `payments` queue receives one `callback` job with `status: paid`.
 - Smoke: call `invoiceEdit` as a user in `payment:admin` (succeeds) and as a

@@ -135,6 +135,9 @@
 
 - Internal sales `pos.cancelOrder({_id, posToken, userId?})` returns
   `{cancelled: true}` only after token-scoped cancellation; failures propagate.
+- Payment `invoices.find({ contentTypeId, status: 'paid' })` before an order is
+  cancelled, when payment is enabled. It is called with `throwOnError`, so
+  cancelling fails if payment cannot be reached.
 - Synced `isShowRemainder`, `isCheckRemainder`, and `checkExcludeCategoryIds`
   from sales POS configuration.
 - Loyalty `score.checkSpend` validates point payment amounts against the order
@@ -256,6 +259,12 @@
 - Any order with `paidDate` must be returned, never cancelled, even without
   eBarimt or with `billType: '9'` (internal/temporary receipt). Receipt type
   alone does not close an unpaid draft; non-fiscal returns need no eBarimt config.
+- An order whose invoice is already paid is never cancelled, even before the
+  payment is recorded on it (`cancelPosOrder` asks payment first).
+- A payment callback (`updateMobileAmount`) does nothing for an order that is
+  already paid or already has that invoice in `paidAmounts` (`_id` or
+  `info.invoiceId`), so a shop's own recording and the callback never count
+  one payment twice.
 - Any successful receipt, including inactive originals and return rows,
   forbids deletion. Unresolved receipt requests must be reconciled first.
 - eBarimt return failure leaves order payment/status unchanged. Successful

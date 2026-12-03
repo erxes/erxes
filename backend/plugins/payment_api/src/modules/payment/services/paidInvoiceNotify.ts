@@ -3,10 +3,7 @@ import { graphqlPubsub, sendWorkerQueue } from 'erxes-api-shared/utils';
 import { IModels } from '~/connectionResolvers';
 import { PAYMENT_STATUS } from '~/constants';
 import { enqueueInvoiceCallback } from '~/modules/payment/services/invoiceCallbackQueue';
-import {
-  LEGACY_CALLBACK_DELAY_MS,
-  resolveContentType,
-} from '~/utils/legacyContentTypes';
+import { paidCallbackRoute } from '~/utils/legacyContentTypes';
 
 /**
  * Sends the "invoice paid" notifications: the owning plugin's callback job
@@ -33,7 +30,7 @@ export const notifyPaidInvoice = async (
   let firstError: unknown;
 
   if (invoice.contentType) {
-    const contentType = resolveContentType(invoice.contentType);
+    const { contentType, delay } = paidCallbackRoute(invoice.contentType);
     const [pluginName, moduleName, collectionType] = splitType(contentType);
 
     try {
@@ -59,9 +56,7 @@ export const notifyPaidInvoice = async (
           // Clients still on "pos:orders" record the payment themselves right
           // after paying. This routed callback is only their backup, so give
           // them time to finish first instead of racing them.
-          ...(contentType !== invoice.contentType
-            ? { delay: LEGACY_CALLBACK_DELAY_MS }
-            : {}),
+          delay,
         },
       );
     } catch (e) {
