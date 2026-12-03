@@ -14,13 +14,16 @@ import { PluginSection } from './PluginRecordSections';
 import { usePluginText } from './pluginText';
 import { usePlugins } from './usePlugins';
 
-/** The extensions of `contentType` from the plugins the member may use, each with its plugin. */
-const useExtensions = (contentType: string) => {
+/**
+ * The extensions of `contentType` from the plugins the member may use, each with its plugin;
+ * with `everyRecord`, also those for every record.
+ */
+const useExtensions = (contentType: string, everyRecord: boolean) => {
   const { plugins } = usePlugins();
 
   return plugins.flatMap(({ remote, config }) =>
     config.recordExtensions
-      .filter((extension) => extension.hosts.includes(contentType))
+      .filter(({ hosts }) => (hosts === 'all' ? everyRecord : hosts.includes(contentType)))
       .map((extension) => ({ key: `${remote}:${extension.name}`, plugin: config.name, extension })),
   );
 };
@@ -28,13 +31,14 @@ const useExtensions = (contentType: string) => {
 /**
  * Other plugins' sections on a record's Detail tab, where its type's plugin renders erxes-ui's
  * `RecordExtensions`: a repair shop's vehicle on a deal, given the deal's customer and company.
+ * Those for every record are core's to draw, so they show once.
  */
 export const PluginRecordExtensions = ({
   contentType,
   contentId,
   contacts,
 }: RecordExtensionsProps) =>
-  useExtensions(contentType).flatMap(({ key, plugin, extension: { title, icon, Detail } }) =>
+  useExtensions(contentType, false).flatMap(({ key, plugin, extension: { title, icon, Detail } }) =>
     Detail
       ? [
           <PluginSection key={key} plugin={plugin} title={title} icon={icon} resetKey={contentId}>
@@ -50,7 +54,7 @@ export const PluginRecordExtensions = ({
  * rather than filling every card on the board with the error.
  */
 export const PluginCardExtensions = ({ contentType, contentId }: RecordRef) =>
-  useExtensions(contentType).flatMap(({ key, extension: { Card } }) =>
+  useExtensions(contentType, true).flatMap(({ key, extension: { Card } }) =>
     Card
       ? [
           <ErrorBoundary key={key} fallback={null} resetKeys={[contentId]}>
@@ -125,7 +129,7 @@ export const PluginDraftExtensions = ({
   contacts,
   onSave,
 }: DraftExtensionsProps) =>
-  useExtensions(contentType).flatMap(({ key, plugin, extension }) => {
+  useExtensions(contentType, true).flatMap(({ key, plugin, extension }) => {
     const { New } = extension;
 
     return New
