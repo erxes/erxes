@@ -10,10 +10,17 @@ export const TeammateSection = ({ contentId }: TRecordSlotProps) => {
 
   if (team.isPending) return <Skeleton className="h-5 w-24" />;
 
-  return team.data?.some((agent) => agent.id === contentId) ? (
-    <Badge variant="info">{t('teammate-runs', 'Runs here')}</Badge>
-  ) : (
-    <Badge variant="secondary">{t('teammate-not-run', 'Not run here')}</Badge>
+  const agent = team.data?.find((one) => one.id === contentId);
+
+  if (!agent) return <Badge variant="secondary">{t('teammate-not-run', 'Not run here')}</Badge>;
+
+  return (
+    <div className="flex gap-2">
+      <Badge variant="info">{t('teammate-runs', 'Runs here')}</Badge>
+      {agent.readsOnly && (
+        <Badge variant="secondary">{t('teammate-reads-only', 'Reads only')}</Badge>
+      )}
+    </div>
   );
 };
 

@@ -266,7 +266,23 @@ export const pluginTeamAgents = async (client: Db) => {
 
   return {
     data: await wholeList((limit) =>
-      withTeam(client).where(runBy(plugin)).orderBy(desc(agents.createdAt)).limit(limit),
+      client
+        .select({
+          ...getTableColumns(agents),
+          inTeam: sql<boolean>`true`,
+          runner: users.plugin,
+          keyRules: {
+            areas: apiKeys.areas,
+            pluginAccess: apiKeys.pluginAccess,
+            actions: apiKeys.actions,
+          },
+        })
+        .from(agents)
+        .innerJoin(users, eq(users.id, agents.userId))
+        .innerJoin(apiKeys, eq(apiKeys.id, agents.keyId))
+        .where(runBy(plugin))
+        .orderBy(desc(agents.createdAt))
+        .limit(limit),
     ),
   };
 };

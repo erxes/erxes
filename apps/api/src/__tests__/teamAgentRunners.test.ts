@@ -232,6 +232,32 @@ describe('plugins that run In Team agents', { timeout: 120_000 }, () => {
     );
   });
 
+  it("gives each agent it runs what the agent's key may do, and nothing of who made it", async () => {
+    const writer = await t.owner().agents.create({
+      name: 'Writer',
+      instructions: 'You are Writer.',
+      access: { areas: { contacts: 'write' }, pluginAccess: { sales: 'read' } },
+      inTeam: true,
+      runner: 'hr',
+    });
+
+    const { data } = await t.hr().agents.pluginTeam();
+    const rulesOf = (id: string) => data.find((agent) => agent.id === id)?.keyRules;
+    const clerk = data.find((agent) => agent.name === 'Clerk');
+
+    expect(rulesOf(writer.id)).toEqual({
+      areas: { contacts: 'write' },
+      pluginAccess: { sales: 'read' },
+      actions: {},
+    });
+    expect(clerk && rulesOf(clerk.id)).toEqual({
+      areas: { contacts: 'read' },
+      pluginAccess: {},
+      actions: {},
+    });
+    expect(JSON.stringify(data)).not.toMatch(/memberName|memberEmail|secret|@/);
+  });
+
   it("runs a made agent with its own instructions first, then the plugin's brief", async () => {
     const scout = await madeAgent(t.owner(), 'Scout');
     const brief = 'This run: list the customers added today.';

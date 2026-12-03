@@ -46,11 +46,18 @@ export const onNotification = async (event: DeliveredEvent) => {
 
 const list = callsCore(PERMISSIONS.view)
   .route({ summary: 'List the team agents this plugin runs' })
-  .output(z.array(z.object({ id: z.string(), name: z.string() })))
+  .output(z.array(z.object({ id: z.string(), name: z.string(), readsOnly: z.boolean() })))
   .handler(async ({ context: { member } }) => {
     const { data } = await core.forOrg(member.orgId).agents.pluginTeam();
 
-    return data.map(({ id, name }) => ({ id, name }));
+    return data.map(({ id, name, keyRules }) => ({
+      id,
+      name,
+      readsOnly: ![
+        ...Object.values(keyRules.areas),
+        ...Object.values(keyRules.pluginAccess),
+      ].includes('write'),
+    }));
   });
 
 const ask = callsCore(PERMISSIONS.view)

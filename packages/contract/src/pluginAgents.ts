@@ -9,6 +9,7 @@ import {
   AgentRunUsage,
   AgentSettings,
 } from './agents';
+import { ApiKey } from './apiKeys';
 import { Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AgentConversationKey, IntegrationKey, PluginName } from './values';
@@ -236,7 +237,13 @@ export const pluginAgentsContract = {
       path: '/plugin-agents/team',
       summary: 'List the team agents the plugin runs',
       description:
-        "The organisation's made agents that are In Team with the plugin's bot as their account (a manifest with runsTeamAgents): userId is the bot that what they are assigned or mentioned in reaches. A setup answer's agentId runs one",
+        "The organisation's made agents that are In Team with the plugin's bot as their account (a manifest with runsTeamAgents): userId is the bot that what they are assigned or mentioned in reaches, and keyRules what the agent's key may do. A setup answer's agentId runs one",
     })
-    .output(listOf(Agent)),
+    .output(
+      listOf(
+        Agent.extend({
+          keyRules: ApiKey.pick({ areas: true, pluginAccess: true, actions: true }),
+        }),
+      ),
+    ),
 };

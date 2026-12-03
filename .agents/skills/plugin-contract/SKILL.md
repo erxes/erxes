@@ -86,7 +86,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      runners: the agent's `runner` (`agents.update`, 400 `INVALID_INPUT` for one that isn't) picks;
      installing a runner moves the agents core ran to it, uninstalling one to the next or back to
      core. `agents.pluginTeam` (scope `agents:run`) lists the agents it runs (`Agent`, with the bot
-     as `userId`), and a setup answer's `agentId` runs one with its own model, key and web, naming
+     as `userId` and `keyRules`: the key's `areas`, `pluginAccess` and `actions`), and a setup answer's `agentId` runs one with its own model, key and web, naming
      none of them itself, and its own instructions followed by the answer's `instructions`, if
      any (404 `NOT_FOUND` for an agent it doesn't run). The flag,
      the procedure, `agentId` and `runner` are the contract.
