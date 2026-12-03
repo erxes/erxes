@@ -2,6 +2,7 @@ import {
   GetExportData,
   IImportExportContext,
 } from 'erxes-api-shared/core-modules';
+import type { PipelineStage } from 'mongoose';
 import { IModels } from '~/connectionResolvers';
 import { buildFormSubmissionExportRow } from './buildFormSubmissionExportRow';
 
@@ -21,15 +22,22 @@ export async function getFormSubmissionExportData(
   if (filters?.customerId) match.customerId = filters.customerId;
   if (ids?.length) match.groupId = { $in: ids };
 
-  const page: any[] = [];
+  const page: PipelineStage[] = [];
   if (cursor && ids?.length) {
     page.push({ $skip: Number.parseInt(cursor, 10) || 0 });
   } else if (cursor) {
-    const last = await models.FormSubmissions.findOne({ groupId: cursor })
+    const last = await models.FormSubmissions.findOne({
+      ...match,
+      groupId: cursor,
+    })
       .sort({ submittedAt: 1 })
       .select('submittedAt')
       .lean();
-    if (!last) return [];
+    if (!last) {
+      throw new Error(
+        'A response was removed while the export was running. Start the export again.',
+      );
+    }
     const lastSortAt = last.submittedAt ?? new Date(0);
     page.push({
       $match: {
@@ -48,7 +56,7 @@ export async function getFormSubmissionExportData(
         .lean()
     : [];
 
-  const pipeline: any[] = [
+  const pipeline: PipelineStage[] = [
     { $match: match },
     {
       $group: {
