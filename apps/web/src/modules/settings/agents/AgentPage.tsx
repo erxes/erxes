@@ -132,6 +132,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
       <NoPortal agent={agent} />
       <RunsOn agent={agent} />
       <AgentFields draft={draft} onChange={setDraft} runners={agent.runners} />
+      <AgentPluginSections agentId={agent.id} />
       <div className="flex justify-between gap-2">
         <Button
           variant="ghost"
@@ -162,7 +163,6 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
           {t('save', 'Save')}
         </Button>
       </div>
-      <AgentPluginSections agentId={agent.id} />
     </div>
   );
 };

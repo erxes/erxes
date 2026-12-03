@@ -121,7 +121,20 @@ describe("a made agent's page", () => {
       `Payroll settings of ${AGENT.id}`,
     );
 
-    expect(container.textContent).toContain('Payroll');
+    const cards = [...container.querySelectorAll('section')].filter(
+      (card) => card.querySelector('h2')?.textContent,
+    );
+
+    const titles = cards.map((card) => card.querySelector('h2')?.textContent);
+    const payroll = cards.find((card) => card.querySelector('h2')?.textContent === 'Payroll');
+
+    const save = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Save',
+    );
+
+    expect(titles.slice(-2)).toEqual(['Team', 'Payroll']);
+    expect(payroll?.textContent).toBe(`PayrollPayroll settings of ${AGENT.id}`);
+    expect(save && payroll?.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(container.textContent).not.toContain('A booking section');
     expect(tabs(container)).toEqual(['Setup', 'Access', 'Payroll activity', 'Try it']);
 

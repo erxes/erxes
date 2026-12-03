@@ -6,7 +6,7 @@ import { PluginRecordExtensions } from '~/modules/plugins/PluginRecordExtensions
 import { usePluginTabsOn } from '~/modules/plugins/PluginRelationTabs';
 
 export const AgentPluginSections = ({ agentId }: { agentId: string }) => (
-  <PluginRecordExtensions contentType={AGENT_RECORD_TYPE} contentId={agentId} />
+  <PluginRecordExtensions contentType={AGENT_RECORD_TYPE} contentId={agentId} frame="card" />
 );
 
 export const useAgentPluginTabs = (agentId: string) =>

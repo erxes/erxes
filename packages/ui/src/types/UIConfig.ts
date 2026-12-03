@@ -287,8 +287,9 @@ export type TDraftExtensionProps = {
  * under its title; each part is kept apart if it crashes. With `hosts: 'all'` core draws its
  * `Detail` on every record itself, under each plugin record's Detail and on customers and
  * companies; its `New` and `Card` go wherever a type's plugin places them. With `core:agent`
- * among its hosts, core draws its `Detail` under a made agent's Setup in Settings › Agents,
- * below the Save button: the plugin's own settings for that agent, which it saves itself.
+ * among its hosts, core draws its `Detail` as a card of a made agent's Setup in Settings › Agents,
+ * under its title, after the Team card and before Save: the plugin's own settings for that agent,
+ * which it saves itself.
  */
 export type TRecordExtension = {
   /** Unique within the plugin, e.g. `vehicle`. */
