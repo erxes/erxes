@@ -51,6 +51,12 @@ export const CONFIG: IUIConfig = {
     },
   ],
   relationTabs: [
-    { name: 'teammate', title: '__title__', icon: IconBox, hosts: ['core:agent'], component: TeammateTab },
+    {
+      name: 'teammate',
+      title: '__title__',
+      icon: IconBox,
+      hosts: ['core:agent'],
+      component: TeammateTab,
+    },
   ],
 };

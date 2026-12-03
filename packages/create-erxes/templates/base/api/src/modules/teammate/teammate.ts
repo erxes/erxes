@@ -30,10 +30,12 @@ export const onNotification = async (event: DeliveredEvent) => {
 
   if (!agent) return;
 
+  const record = AgentConversationKey.safeParse(notice.entityId);
+
   await agents.pluginSubmit({
     key: AGENTS.teammate,
     instance: agent.id,
-    conversation: AgentConversationKey.catch('inbox').parse(notice.entityId ?? 'inbox'),
+    conversation: record.success ? record.data : 'inbox',
     text: taskOf(notice),
     requestId: event.id,
     ...(notice.actorType === 'user' && notice.actorId ? { forUserId: notice.actorId } : {}),
