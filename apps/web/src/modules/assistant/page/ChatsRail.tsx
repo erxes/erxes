@@ -7,7 +7,7 @@ import {
   IconSettings,
   IconX,
 } from '@tabler/icons-react';
-import { Button, IconTip, InputGroup, stored } from 'erxes-ui';
+import { Button, buttonVariants, cn, IconTip, InputGroup, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -102,23 +102,28 @@ const SettingsLink = ({ compact }: { compact: boolean }) => {
   const { t } = useTranslation('assistant');
   const label = t('open-settings', 'Assistant settings');
 
-  const to = <Link to={paths.settings.assistantAppearance} />;
-
   if (compact) {
     return (
       <IconTip label={label}>
-        <Button variant="ghost" tone="muted" size="icon" aria-label={label} render={to}>
+        <Link
+          to={paths.settings.assistantAppearance}
+          aria-label={label}
+          className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
+        >
           <IconSettings />
-        </Button>
+        </Link>
       </IconTip>
     );
   }
 
   return (
-    <Button variant="ghost" tone="muted" className="w-full justify-start" render={to}>
+    <Link
+      to={paths.settings.assistantAppearance}
+      className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'w-full justify-start')}
+    >
       <IconSettings />
       {label}
-    </Button>
+    </Link>
   );
 };
 

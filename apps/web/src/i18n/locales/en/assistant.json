@@ -167,7 +167,7 @@
     "download-docx": "Word document (.docx)",
     "download-md": "Markdown file",
     "show": "View",
-    "shown": "Open",
+    "shown": "Showing",
     "files": "Files in this chat",
     "close": "Close"
   },

@@ -169,7 +169,12 @@ export const AssistantPage = () => {
         <ChatsRail {...rail} />
       ) : (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-          <Sheet.View side="left" aria-label={t('history', 'Conversations')} className="w-72">
+          <Sheet.View
+            side="left"
+            aria-label={t('history', 'Conversations')}
+            className="w-72"
+            initialFocus
+          >
             <RailContent {...rail} focusSearch={false} />
           </Sheet.View>
         </Sheet>

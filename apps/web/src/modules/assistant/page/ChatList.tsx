@@ -75,6 +75,11 @@ const ChatRow = ({
   const agent = useChatAgent(agentRefOf(thread));
   const title = threadTitle(thread, t);
   const menuLabel = t('actions', 'Conversation actions');
+  const link = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    if (current) link.current?.scrollIntoView({ block: 'nearest' });
+  }, [current]);
 
   if (renaming) {
     return (
@@ -102,12 +107,14 @@ const ChatRow = ({
       <ContextMenu>
         <ContextMenu.Trigger>
           <Link
+            ref={link}
             to={paths.assistantThread(thread.id)}
             aria-current={current ? 'page' : undefined}
             onClick={onOpen}
             className={cn(
-              'flex h-8 min-w-0 items-center gap-2 rounded-md pr-9 pl-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:shadow-focus',
-              current && 'bg-accent font-medium text-foreground',
+              'relative flex h-8 min-w-0 items-center gap-2 rounded-md pr-9 pl-3 text-sm text-muted-foreground outline-none hover:bg-accent/60 hover:text-foreground focus-visible:shadow-focus',
+              current &&
+                'bg-accent font-medium text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary hover:bg-accent',
             )}
           >
             {agent && <AgentTile agent={agent} size="sm" />}

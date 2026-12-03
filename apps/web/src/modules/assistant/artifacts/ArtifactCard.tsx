@@ -122,7 +122,7 @@ const ArtifactLine = ({
       </span>
       <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
         <IconLayoutSidebarRight aria-hidden className="size-4" />
-        {shown ? t('artifact.shown', 'Open') : t('artifact.show', 'View')}
+        {shown ? t('artifact.shown', 'Showing') : t('artifact.show', 'View')}
       </span>
     </button>
   );

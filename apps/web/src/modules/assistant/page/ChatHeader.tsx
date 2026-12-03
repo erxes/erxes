@@ -62,7 +62,9 @@ export const ChatHeader = ({
             </button>
           </IconTip>
         ) : (
-          <h1 className="truncate px-1.5 text-sm font-semibold text-muted-foreground">{title}</h1>
+          <span className="truncate px-1.5 text-sm font-semibold text-muted-foreground">
+            {title}
+          </span>
         )}
         {agent && <PluginBadge agent={agent} />}
         {thread && !editing && (
