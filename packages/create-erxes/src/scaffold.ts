@@ -115,8 +115,9 @@ const BOT_DOC = `
 - A bot is the plugin's own team member, as \`src/modules/bot\` shows: the \`bot.join\` job
   (\`onInstall\`) adds it with \`users.add({ fullName, bot: true })\` (scope \`users:write\`).
   People @mention it and assign it records; what it is notified of comes to \`/api/events\` as
-  \`core.notification.created\` (\`BotNotification\`: the kind and the record, and a mention's
-  \`noteId\` and \`noteBody\`), never to an inbox. It writes on the record's timeline with
+  \`core.notification.created\` (\`BotNotification\`: the kind, the title and the record, a mention's
+  \`noteId\` and \`noteBody\`, and \`agentKeyId\` when an agent acting for someone caused it, which
+  the bot leaves alone), never to an inbox. It writes on the record's timeline with
   \`activities.create\` and \`actorUserId\` the bot, dated now; another plugin's record needs
   \`timelines:write\`. Only this plugin edits the bot; people switch it off and on, and
   uninstalling switches it off until the plugin is installed again.`;

@@ -1,3 +1,4 @@
+import { BotNotification } from '@erxes/core-contract';
 import { users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -27,8 +28,9 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '3.0.0',
-      scopes: ['agents:run'],
+      scopes: ['agents:run', 'users:write'],
       api: { url: hr.url, docs: [{ audience: 'member', path: '/openapi/member.json' }] },
+      subscriptions: ['core.notification.created'],
       permissions: [{ action: 'hr.leave.view', label: 'View leave' }],
       agents: [{ key: 'helper', name: 'Leave helper', summary: 'Answers questions about leave' }],
     });
@@ -163,5 +165,53 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
       agentKeyId: null,
       agentKeyName: null,
     });
+  });
+
+  it("tells a bot the change's title, and the agent key when an agent made it for a member", async () => {
+    const bot = await t.hr().users.add({ fullName: 'Scout', bot: true });
+    const byPerson = await t.owner().customers.create({ firstName: 'Saran' });
+    const byAgent = await t.owner().customers.create({ firstName: 'Tuya' });
+
+    await t.member().customers.update({ id: byPerson.id, ownerId: bot.id });
+    model.script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'customers.update', input: { id: byAgent.id, ownerId: bot.id } },
+        },
+        { text: 'Assigned.' },
+      ),
+    );
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'contacts',
+      conversation: 'tuya',
+      text: 'Give Tuya to Scout',
+      forUserId: t.ids.member,
+    });
+    await settle();
+
+    const assigned = {
+      userId: bot.id,
+      plugin: 'hr',
+      kind: 'core.customer.assigned',
+      title: 'A customer was assigned to you',
+      entityType: 'customer',
+      actorType: 'user',
+      actorId: t.ids.member,
+      noteId: null,
+      noteBody: null,
+    };
+
+    expect(
+      hr.received.flatMap((event) =>
+        event.type === 'core.notification.created'
+          ? [BotNotification.strict().parse(event.payload)]
+          : [],
+      ),
+    ).toEqual([
+      { ...assigned, entityId: byPerson.id, agentKeyId: null },
+      { ...assigned, entityId: byAgent.id, agentKeyId: keyId },
+    ]);
   });
 });

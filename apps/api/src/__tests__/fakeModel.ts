@@ -24,9 +24,21 @@ const ChatRequest = z.looseObject({
 
 export type ChatRequest = z.infer<typeof ChatRequest>;
 
+/** The tokens a streamed reply reports, as a provider's last chunk does. */
+interface Tokens {
+  prompt: number;
+  completion: number;
+}
+
 export type Reply =
-  | { text: string; delayMs?: number; reasoning?: string }
-  | { tool: string; input: Record<string, unknown>; reasoning?: string }
+  | { text: string; delayMs?: number; reasoning?: string; tokens?: Tokens }
+  | {
+      tool: string;
+      input: Record<string, unknown>;
+      delayMs?: number;
+      reasoning?: string;
+      tokens?: Tokens;
+    }
   /** The provider refuses the request, as with no credit left (402). */
   | { status: number; error: string; details?: Record<string, string> };
 
@@ -97,6 +109,8 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
   if (reply.reasoning) res.write(chunk({ role: 'assistant', reasoning_content: reply.reasoning }));
 
   if ('tool' in reply) {
+    if (reply.delayMs) await sleep(reply.delayMs);
+
     res.write(
       chunk({
         role: 'assistant',
@@ -119,6 +133,13 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
     }
 
     res.write(chunk({}, 'stop'));
+  }
+
+  if (reply.tokens) {
+    const { prompt, completion } = reply.tokens;
+    const usage = { prompt_tokens: prompt, completion_tokens: completion };
+
+    res.write(`data: ${JSON.stringify({ id: 'chatcmpl-test', choices: [], usage })}\n\n`);
   }
 
   res.end('data: [DONE]\n\n');

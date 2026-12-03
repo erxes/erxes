@@ -1,4 +1,4 @@
-import type { coreContract } from '@erxes/core-contract';
+import { AgentFailed, type coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
@@ -24,7 +24,7 @@ import {
   startRun,
   storageKeyOf,
 } from './host';
-import { conversationRuns, whenUnanswered } from './runs';
+import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
@@ -40,18 +40,23 @@ const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) =
   });
 
   const scope = { orgId, key };
+  const agent = agentNamed(madeAgentName(id));
 
-  const submission = await startRun(agentNamed(madeAgentName(id)), scope, {
+  const submission = await startRun(agent, scope, {
     type: 'input',
     content: text,
     ...(requestId ? { requestId } : {}),
   }).catch(busy);
 
   // An answer reaches the plugin from the run (madeAgent); a run that ends without one, from here.
-  const failed = (reason: string) =>
-    notifyRun(orgId, 'core.agent.failed', { agentId: id, plugin: chat.plugin, key, reason });
+  const failed = (reason: string, usage: RunUsage) =>
+    notifyRun(
+      orgId,
+      'core.agent.failed',
+      AgentFailed.parse({ agentId: id, plugin: chat.plugin, key, reason, usage }),
+    );
 
-  whenUnanswered(submission, failed);
+  whenUnanswered(submission, { orgId, storageKey: storageKeyOf(agent, key) }, failed);
 
   return { ok: true as const };
 };

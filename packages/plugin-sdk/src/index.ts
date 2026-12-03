@@ -62,8 +62,9 @@
  * people @mention in notes and assign records to, shown with the plugin's name. Only the plugin
  * edits it; people switch it off and on, and uninstalling switches it off until a reinstall. What
  * it is notified of comes to `/events` as `core.notification.created` (`BotNotification`: `userId`,
- * `kind`, `entityType`, `entityId`, and a mention's `noteId` and `noteBody`), never to an inbox or
- * email. `users.list` returns bots only with `kind: 'bot'`. With `timelines:write` it writes on
+ * `kind`, `title`, `entityType`, `entityId`, a mention's `noteId` and `noteBody`, and `agentKeyId`
+ * when an agent acting for the actor caused it, so a bot need not answer agents), never to an
+ * inbox or email. `users.list` returns bots only with `kind: 'bot'`. With `timelines:write` it writes on
  * other plugins' record timelines too, as the plugin or its bot, dated now.
  *
  *   const bot = await core.forOrg(orgId).users.add({ fullName: 'Helper', bot: true });
@@ -200,10 +201,13 @@
  * conversation runs with whenever a server opens it; `keyId` is a key a member made for the plugin
  * (`apiKeys.create` with `plugin`), null for none; `audience: 'team'` for an agent members talk
  * with (it may name permissions and records), else `customer`. `forUserId` on a message acts for
- * that member: the run does only what both the key and the member may, and the plugin's routes it
+ * that member: the run does only what both the key and the member may (a refused call in
+ * `pluginRuns` names its `permission` and who is `lacking` it), and the plugin's routes it
  * calls get that member as `PluginMember.userId`, with `agentKeyId` set. Without `forUserId` the run
  * has the key's own rights: only for the plugin's own background work; a run a person starts
- * names them. Answers come back as `core.plugin_agent.*` events:
+ * names them. `whenBusy: 'steer'` adds a message to the run that is working, which answers both;
+ * else it waits for the next run. Answers come back as `core.plugin_agent.*` events, `finished` and
+ * `failed` with the run's `usage` (`inputTokens`, `outputTokens`; null when unknown):
  *
  *   agents: [{ key: 'helper', name: 'Helper', summary: 'Answers questions about tickets' }],
  *   subscriptions: ['core.plugin_agent.*'],

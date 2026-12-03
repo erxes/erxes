@@ -24,7 +24,7 @@ import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
 import { agentPortalToken } from '~/modules/portals/portalKeys';
 import type { AgentScope } from './agent';
 import { runEntries, showTool, shownBlocks } from './blocks';
-import { failureGuard, handOffOf, handOffTool, replyOf } from './runs';
+import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
 import type { AgentToolCall } from './tool';
 
 const API_GUIDE = `Use searchApi to find what you can do and callApi to do it. Never make up prices, stock, dates or order details: read them from the API or your instructions. Money from the API is in its currency's smallest unit, as erxes keeps it: divide by 100 before you show it, so 150000 MNT is ₮1,500 and 134000 USD is $1,340. To show a product, a picture or a payment link, call show with what they gave you. When a call is refused or fails and no other call does the job, don't try it again: call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
@@ -143,11 +143,15 @@ const portalAccess = (
   };
 };
 
-/** What a run ended with: the reply, what it showed, and why it gave the conversation to a person. */
+/**
+ * What a run ended with: the reply, what it showed, why it gave the conversation to a person, and
+ * the tokens it used.
+ */
 interface AgentRunEnd {
   answer: string;
   blocks: AgentBlock[];
   handOff: { reason: string } | null;
+  usage: RunUsage;
 }
 
 /**
@@ -245,6 +249,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
             answer: replyOf(entries, run.answer),
             blocks: shownBlocks(entries),
             handOff: handOffOf(entries),
+            usage: usageOf(entries),
           });
 
           return undefined;

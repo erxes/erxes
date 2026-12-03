@@ -1,4 +1,4 @@
-import { AgentHandedOff } from '@erxes/core-contract';
+import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup } from './agentSetup';
@@ -23,10 +23,11 @@ export const madeAgent = (id: string): Agent => ({
         audience: 'customer',
         customerId: chat?.customerId ?? null,
         ...(chat && {
-          finished: async ({ answer, blocks, handOff }) => {
+          finished: async ({ answer, blocks, handOff, usage }) => {
             const to = { agentId: id, plugin: chat.plugin, key: scope.key };
+            const finished = AgentFinished.parse({ ...to, answer, blocks, usage });
 
-            await notifyRun(scope.orgId, 'core.agent.finished', { ...to, answer, blocks });
+            await notifyRun(scope.orgId, 'core.agent.finished', finished);
 
             if (handOff) {
               const payload = AgentHandedOff.parse({ ...to, reason: handOff.reason });

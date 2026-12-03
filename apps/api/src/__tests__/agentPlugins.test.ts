@@ -73,6 +73,7 @@ describe('agents that plugins send their conversations to', () => {
         key: 'chat-1',
         answer: 'Bat-Erdene has 12 days.',
         blocks: [{ kind: 'link', title: 'Request leave', url: LEAVE_URL }],
+        usage: null,
       },
     ]);
     expect(hr.calls.slice(before)).toEqual([

@@ -119,6 +119,7 @@ const addSubjectEntry = async (tx: Db, event: EventRow) => {
         entityId: event.entityId ?? subjectId,
         data: { targetType: subjectType, targetId: subjectId },
         actorUserId: actorUserOf(event),
+        agentKeyId: event.agentKeyId,
         dedupeKey: `event:${event.id}:owner`,
       }),
     );
@@ -183,6 +184,7 @@ export const notificationsConsumer: EventConsumer = {
         entityType: event.entityType ?? undefined,
         entityId: event.entityId ?? undefined,
         actorUserId: actorUserOf(event),
+        agentKeyId: event.agentKeyId,
         dedupeKey: `event:${event.id}`,
       }),
     );

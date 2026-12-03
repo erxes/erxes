@@ -3,6 +3,7 @@ import {
   AGENT_RUN_STATUSES,
   AGENT_TEMPLATES,
 } from '@erxes/core-db/assistantEnums';
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
@@ -77,14 +78,25 @@ export const AgentAnswer = z.object({
   blocks: z.array(AgentBlock).max(AGENT_BLOCKS_MAX),
 });
 
+/**
+ * The tokens a run's model replies used, cached prompt tokens counted as input; null when the
+ * provider reported none.
+ */
+export const AgentRunUsage = z.object({
+  usage: z
+    .object({ inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative() })
+    .nullable()
+    .default(null),
+});
+
 /** The conversation a run event is about, and the plugin that talks in it (only it gets the event). */
 const AgentRunEvent = z.object({ agentId: Id, plugin: PluginName, key: AgentConversationKey });
 
-/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer. */
-export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape);
+/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer and tokens. */
+export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape).extend(AgentRunUsage.shape);
 
-/** What `core.agent.failed` carries to the plugin: why the run gave no answer. */
-export const AgentFailed = AgentRunEvent.extend({ reason: z.string() });
+/** What `core.agent.failed` carries to the plugin: why the run gave no answer, and its tokens. */
+export const AgentFailed = AgentRunEvent.extend({ reason: z.string() }).extend(AgentRunUsage.shape);
 
 /**
  * What `core.agent.handed_off` carries to the plugin: the agent gave the conversation to a person,
@@ -109,6 +121,10 @@ export const AgentCall = z.object({
   status: z.int().nullable(),
   code: z.string().nullable(),
   message: z.string().nullable(),
+  /** The action a call was refused for lacking, so the plugin can tell its user who to ask. */
+  permission: z.string().nullable(),
+  /** Who lacks it when the agent acted for a member: that `member`, or the `agent`'s key. */
+  lacking: z.enum(PERMISSION_LACKING).nullable(),
 });
 
 /** One run of a conversation: the message it answered, the model, its calls and how it ended. */

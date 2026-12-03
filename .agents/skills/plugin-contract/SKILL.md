@@ -41,7 +41,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
      `team` for an agent members talk with, which names permissions and records and serves no
      portal. A message's `forUserId` names an active member the run acts for: each call does only
-     what both the key and that member may, a refusal's `lacking` says which of them lacks it, and
+     what both the key and that member may, a refusal's `lacking` says which of them lacks it (also
+     on the run's listed call, `AgentCall`'s `permission` and `lacking`), and
      anyone else (off, a bot, another organisation's) is 404. The plugin routes it calls see that
      member as the session's `sub` (`PluginMember.userId`), with the key in the `agentKey` claim
      (`agentKeyId`). Without `forUserId` the run has the key's own rights: that is for the plugin's
@@ -59,15 +60,17 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `{ postedBy: { plugin }, parts, sent }`: `parts` what the chat shows (`shown`, else the text),
      `sent` the text the agent got, so the chat shows it as the plugin's, never as the member's
      words. Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
-     (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone.
+     (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone;
+     `finished` and `failed` carry the run's `usage`. `pluginSubmit`'s `whenBusy: 'steer'` joins
+     a working run, which answers once.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)
      gives `kind: 'bot'` and `plugin` its name. Only that plugin edits it or names it as an
      `actorUserId`; people who manage the team switch it off and on, and uninstalling the plugin
      switches it off until a reinstall. People mention it and assign it records, and what it is
      notified of reaches that plugin alone at `/events` as `core.notification.created`
-     (`BotNotification` in `src/notifications.ts`: kind, record, actor, and a mention's `noteId`
-     and `noteBody`) when the manifest subscribes, never an inbox, email or webhook. `users.list`
+     (`BotNotification` in `src/notifications.ts`: kind, title, record, actor, `agentKeyId` when an
+     agent acting for the actor caused it, and a mention's `noteId` and `noteBody`) when the manifest subscribes, never an inbox, email or webhook. `users.list`
      gives a plugin bots only with `kind: 'bot'`. With `timelines:write` a plugin adds entries on
      other installed plugins' record types with `activities.create`, as itself or its own bot and
      without `occurredAt`, shown under that record's own permission and record access. The event

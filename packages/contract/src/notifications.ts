@@ -41,6 +41,8 @@ export const BOT_NOTIFICATION_EVENT = 'core.notification.created';
 
 export const BotNotification = Notification.pick({
   kind: true,
+  /** As a member reads it in their inbox. */
+  title: true,
   entityType: true,
   entityId: true,
   actorType: true,
@@ -50,6 +52,8 @@ export const BotNotification = Notification.pick({
   plugin: z.string(),
   noteId: Id.nullable(),
   noteBody: z.string().nullable(),
+  /** The API key an agent acting for the actor called with; null when the actor did it. */
+  agentKeyId: z.string().nullable(),
 });
 
 export type BotNotification = z.infer<typeof BotNotification>;

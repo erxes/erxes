@@ -182,15 +182,23 @@ describe('plugin bots and writing on other plugins’ timelines', { timeout: 300
     });
     await settle();
 
-    const record = { entityType: 'customer', entityId: customer.id };
+    const record = { entityType: 'customer', entityId: customer.id, agentKeyId: null };
     const from = { userId: bot.id, plugin: 'hr', actorType: 'user', actorId: t.ids.owner };
 
     expect(notified(bot.id).toSorted((a, b) => a.kind.localeCompare(b.kind))).toEqual([
-      { ...from, ...record, kind: 'core.customer.assigned', noteId: null, noteBody: null },
+      {
+        ...from,
+        ...record,
+        kind: 'core.customer.assigned',
+        title: 'A customer was assigned to you',
+        noteId: null,
+        noteBody: null,
+      },
       {
         ...from,
         ...record,
         kind: 'core.note.mentioned',
+        title: 'You were mentioned in a note on Bold',
         noteId: note.id,
         noteBody: '@Scout can you check?',
       },
@@ -198,6 +206,7 @@ describe('plugin bots and writing on other plugins’ timelines', { timeout: 300
         ...from,
         ...record,
         kind: 'hr.leave.approved',
+        title: 'Leave approved for Bold',
         actorType: 'plugin',
         actorId: 'hr',
         noteId: null,

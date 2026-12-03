@@ -3,6 +3,7 @@ import {
   bearerOf,
   type PluginAgentSetupAnswer,
   verifyCoreAgentSetup,
+  verifyCoreEvent,
   verifyPluginSession,
 } from '@erxes/plugin-sdk';
 import { checksPermission, pluginOpenApi } from '@erxes/plugin-sdk/openapi';
@@ -189,6 +190,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
   const calls: Call[] = [];
   const agentSetup: { answer: PluginAgentSetupAnswer } = { answer: { instructions: 'You help.' } };
   const portalCalls: PortalCall[] = [];
+  const received: { type: string; payload: Record<string, unknown> }[] = [];
   const server = createServer().listen(0);
 
   await once(server, 'listening');
@@ -279,6 +281,16 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
       return asked ? send(res, 200, agentSetup.answer) : res.writeHead(401).end();
     }
 
+    if (req.url === '/api/events') {
+      const event = await verifyCoreEvent(req.headers.authorization, raw, options).catch(
+        () => null,
+      );
+
+      if (event) received.push({ type: event.type, payload: event.data.payload });
+
+      return res.writeHead(event ? 204 : 401).end();
+    }
+
     const token = bearerOf(req.headers.authorization);
 
     const member = token ? await callerOf(token).catch(() => null) : null;
@@ -295,6 +307,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
     calls,
     portalCalls,
     agentSetup,
+    received,
     close: () => {
       server.closeAllConnections();
 

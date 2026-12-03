@@ -100,19 +100,22 @@ export const pluginAgentsRouter = {
     });
   }),
   pluginSubmit: unscoped.agents.pluginSubmit.handler(async ({ input }) => {
-    const { requestId, ...message } = input;
+    const { requestId, whenBusy, ...message } = input;
     const { plugin, agent, scope, conversation, input: draft } = await messageOf(message);
 
     const submission = await startRun(agent, scope, {
       ...draft,
       ...(requestId ? { requestId } : {}),
+      ...(whenBusy ? { whenBusy } : {}),
     }).catch(busy);
 
-    whenUnanswered(submission, (reason) =>
+    const stored = { orgId: scope.orgId, storageKey: storageKeyOf(agent, scope.key) };
+
+    whenUnanswered(submission, stored, (reason, usage) =>
       notifyRun(
         scope.orgId,
         'core.plugin_agent.failed',
-        PluginAgentFailed.parse({ ...conversation, plugin, reason }),
+        PluginAgentFailed.parse({ ...conversation, plugin, reason, usage }),
       ),
     );
 

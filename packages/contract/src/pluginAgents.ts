@@ -1,7 +1,7 @@
-import { AGENT_AUDIENCES } from '@erxes/core-db/assistantEnums';
+import { AGENT_AUDIENCES, AGENT_WHEN_BUSY } from '@erxes/core-db/assistantEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentSettings } from './agents';
+import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentRunUsage, AgentSettings } from './agents';
 import { Id } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AgentConversationKey, IntegrationKey, PluginName } from './values';
@@ -94,11 +94,15 @@ export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
 /** The conversation a plugin agent's run event is about; only `plugin` receives it. */
 const PluginAgentRunEvent = PluginAgentConversation.extend({ plugin: PluginName });
 
-/** `core.plugin_agent.finished`: the run's answer. */
-export const PluginAgentFinished = AgentAnswer.extend(PluginAgentRunEvent.shape);
+/** `core.plugin_agent.finished`: the run's answer and the tokens it used. */
+export const PluginAgentFinished = AgentAnswer.extend(PluginAgentRunEvent.shape).extend(
+  AgentRunUsage.shape,
+);
 
-/** `core.plugin_agent.failed`: why a run started with `pluginSubmit` gave no answer. */
-export const PluginAgentFailed = PluginAgentRunEvent.extend({ reason: z.string() });
+/** `core.plugin_agent.failed`: why a run started with `pluginSubmit` gave no answer, and the tokens it used. */
+export const PluginAgentFailed = PluginAgentRunEvent.extend({ reason: z.string() }).extend(
+  AgentRunUsage.shape,
+);
 
 /** `core.plugin_agent.handed_off`: the agent gave the conversation to a person, after `finished`. */
 export const PluginAgentHandedOff = PluginAgentRunEvent.extend({ reason: z.string() });
@@ -164,9 +168,14 @@ export const pluginAgentsContract = {
       method: 'POST',
       path: `${PATH}/messages`,
       summary: "Send a message to the plugin's agent",
-      description: `Start a run in one conversation of the plugin's own agent and return at once. Core asks the plugin's setup route for what it runs with, and sends core.plugin_agent.finished or core.plugin_agent.failed to this plugin, then core.plugin_agent.handed_off when the agent gives the conversation to a person. requestId makes a retry land once. ${FOR_USER}. ${SETUP_FAILS}`,
+      description: `Start a run in one conversation of the plugin's own agent and return at once. Core asks the plugin's setup route for what it runs with, and sends core.plugin_agent.finished or core.plugin_agent.failed to this plugin, then core.plugin_agent.handed_off when the agent gives the conversation to a person. requestId makes a retry land once. whenBusy, while a run is working: steer adds the message to that run after its current tool round, so it answers both in one finished event; followUp (the default) starts the next run once it answers. ${FOR_USER}. ${SETUP_FAILS}`,
     })
-    .input(Message.extend({ requestId: z.string().min(1).max(128).optional() }))
+    .input(
+      Message.extend({
+        requestId: z.string().min(1).max(128).optional(),
+        whenBusy: z.enum(AGENT_WHEN_BUSY).optional(),
+      }),
+    )
     .output(z.object({ ok: z.literal(true) })),
   pluginAsk: running
     .route({

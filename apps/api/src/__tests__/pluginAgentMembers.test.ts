@@ -156,6 +156,32 @@ describe('a plugin agent acting for a member', () => {
     expect(toolResult(model.lastToolResult())).toMatchObject({ ok: true });
   });
 
+  it('lists a refused call with the permission and who lacks it, and a done call with neither', async () => {
+    const callsIn = async (name: string, forUserId: string) => {
+      model.script(listCustomers);
+      await ask(name, forUserId);
+
+      return (await t.hr().agents.pluginRuns(conversation(name))).data.flatMap((run) => run.calls);
+    };
+
+    expect(await callsIn('listed-refused', t.ids.member)).toEqual([
+      expect.objectContaining({
+        procedure: 'customers.list',
+        ok: false,
+        permission: 'contacts.view',
+        lacking: 'member',
+      }),
+    ]);
+    expect(await callsIn('listed-done', t.ids.owner)).toEqual([
+      expect.objectContaining({
+        procedure: 'customers.list',
+        ok: true,
+        permission: null,
+        lacking: null,
+      }),
+    ]);
+  });
+
   it('acts for the member of each message, in one conversation', async () => {
     model.script(listCustomers);
     await ask('shared', t.ids.owner);
