@@ -9,15 +9,17 @@ import {
 } from '@tabler/icons-react';
 import { Button, buttonVariants, cn, IconTip, InputGroup, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 import { z } from 'zod';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { AssistantAvatar } from '../AssistantAvatar';
-import type { ThreadActionsApi } from '../ThreadActions';
-import { ChatList } from './ChatList';
+import { RailSkeleton } from './RailSkeleton';
+
+const ChatList = lazyNamed(() => import('./ChatList'), 'ChatList');
 
 const railCollapsedState = stored({
   key: 'erxes:assistant:rail-collapsed',
@@ -27,7 +29,7 @@ const railCollapsedState = stored({
 
 export interface RailProps {
   currentId: string | null;
-  actions: ThreadActionsApi;
+  onDeleted: (threadId: string) => void;
   onBack: () => void;
   onNewChat: () => void;
   onOpen: () => void;
@@ -160,7 +162,7 @@ const CollapsedRail = ({
 /** The page's chats: back, new chat, a search that asks the server, the list and settings. */
 export const RailContent = ({
   currentId,
-  actions,
+  onDeleted,
   onBack,
   onNewChat,
   onOpen,
@@ -209,7 +211,9 @@ export const RailContent = ({
       </Button>
       <SearchBox value={text} focus={focusSearch} onChange={setText} />
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
-        <ChatList search={search} currentId={currentId} actions={actions} onOpen={onOpen} />
+        <Suspense fallback={<RailSkeleton />}>
+          <ChatList search={search} currentId={currentId} onDeleted={onDeleted} onOpen={onOpen} />
+        </Suspense>
       </div>
       <div className="border-t pt-2">
         <SettingsLink compact={false} />

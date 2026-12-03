@@ -4,23 +4,22 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
 import type { AssistantTab } from '../assistantState';
-import { ThreadActions, type ThreadActionsApi } from '../ThreadActions';
+import { ThreadActions, useThreadActions } from '../ThreadActions';
 import { useTabTitle, useThread } from '../useThread';
-import { RenameInput } from './ChatList';
+import { RenameInput } from './RenameInput';
 
 /** The open chat's title, renamed in place, its pin and its menu; on a phone, the way to the chats. */
 export const ChatHeader = ({
   chat,
-  actions,
   onShowChats,
   onDeleted,
 }: {
   chat: AssistantTab;
-  actions: ThreadActionsApi;
   onShowChats: (() => void) | null;
   onDeleted: (threadId: string) => void;
 }) => {
   const { t } = useTranslation('assistant');
+  const actions = useThreadActions(onDeleted);
   const { title, agent } = useTabTitle(chat);
   const thread = useThread(chat.threadId).data;
   const [editing, setEditing] = useState(false);

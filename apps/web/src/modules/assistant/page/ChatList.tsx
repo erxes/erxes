@@ -1,6 +1,6 @@
 import type { AssistantThread } from '@erxes/core-contract';
 import { IconDots, IconHistory, IconMessages, IconSearch } from '@tabler/icons-react';
-import { Button, cn, ContextMenu, DropdownMenu, Empty, Input, Skeleton } from 'erxes-ui';
+import { Button, cn, ContextMenu, DropdownMenu, Empty } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -14,50 +14,15 @@ import {
   usePeriodHeadings,
   useThreadPages,
 } from '../HistoryDialog';
-import { type ThreadActionsApi, ThreadMenuItems, type ThreadMenuParts } from '../ThreadActions';
+import {
+  type ThreadActionsApi,
+  ThreadMenuItems,
+  type ThreadMenuParts,
+  useThreadActions,
+} from '../ThreadActions';
 import { threadTitle } from '../useThread';
-
-export const RenameInput = ({
-  thread,
-  onDone,
-  onSave,
-}: {
-  thread: AssistantThread;
-  onDone: () => void;
-  onSave: (title: string) => void;
-}) => {
-  const { t } = useTranslation('assistant');
-  const [title, setTitle] = useState(() => threadTitle(thread, t));
-  const input = useRef<HTMLInputElement>(null);
-  const cancelled = useRef(false);
-
-  useEffect(() => input.current?.select(), []);
-
-  return (
-    <Input
-      ref={input}
-      aria-label={t('title-label', 'Title')}
-      value={title}
-      maxLength={120}
-      className="h-8"
-      onChange={(event) => setTitle(event.target.value)}
-      onBlur={() => {
-        const next = title.trim();
-
-        if (!cancelled.current && next && next !== thread.title) onSave(next);
-
-        onDone();
-      }}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
-
-        if (event.key === 'Escape') cancelled.current = true;
-
-        if (event.key === 'Enter' || event.key === 'Escape') event.currentTarget.blur();
-      }}
-    />
-  );
-};
+import { RailSkeleton } from './RailSkeleton';
+import { RenameInput } from './RenameInput';
 
 const ChatRow = ({
   thread,
@@ -139,15 +104,6 @@ const ChatRow = ({
   );
 };
 
-const Loading = () => (
-  <div className="flex flex-col gap-2 px-2 pt-2">
-    <Skeleton className="h-4 w-20" />
-    <Skeleton className="h-6 w-full" />
-    <Skeleton className="h-6 w-4/5" />
-    <Skeleton className="h-6 w-3/5" />
-  </div>
-);
-
 const Nothing = ({ searching }: { searching: boolean }) => {
   const { t } = useTranslation('assistant');
   const Glyph = searching ? IconSearch : IconMessages;
@@ -172,20 +128,21 @@ const Nothing = ({ searching }: { searching: boolean }) => {
 export const ChatList = ({
   search,
   currentId,
-  actions,
+  onDeleted,
   onOpen,
 }: {
   search: string;
   currentId: string | null;
-  actions: ThreadActionsApi;
+  onDeleted: (threadId: string) => void;
   onOpen: () => void;
 }) => {
   const { t } = useTranslation('assistant');
   const query = useThreadPages(search);
   const headings = usePeriodHeadings();
+  const actions = useThreadActions(onDeleted);
   const threads = query.data?.pages.flatMap((page) => page.data) ?? [];
 
-  if (query.isPending) return <Loading />;
+  if (query.isPending) return <RailSkeleton />;
 
   if (query.isError) return <HistoryFailed onRetry={() => void query.refetch()} />;
 
