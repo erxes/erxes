@@ -2,7 +2,7 @@ import type { EventInput } from '@erxes/core-contract';
 import { caller, type Db, events, newId } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { assertActors, assertPluginNamespace } from '~/lib/guards';
+import { assertActors, assertAgentKeys, assertPluginNamespace } from '~/lib/guards';
 import { assertTargets } from '~/modules/activities/timelineAccess';
 
 /**
@@ -34,6 +34,10 @@ export const publishPluginEvents = async (client: Db, inputs: EventInput[]) => {
     client,
     inputs.map((input) => input.actorUserId),
   );
+  await assertAgentKeys(
+    client,
+    inputs.map((input) => input.agentKeyId),
+  );
 
   const inserted = await client
     .insert(events)
@@ -49,6 +53,7 @@ export const publishPluginEvents = async (client: Db, inputs: EventInput[]) => {
         entityId: input.entityId ?? null,
         actorType: input.actorUserId ? ('user' as const) : ('plugin' as const),
         actorId: input.actorUserId ?? plugin,
+        agentKeyId: input.agentKeyId ?? null,
         payload: input.payload,
         summary: input.summary ?? null,
         link: input.link ?? null,

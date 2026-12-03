@@ -203,7 +203,9 @@
  * with (it may name permissions and records), else `customer`. `forUserId` on a message acts for
  * that member: the run does only what both the key and the member may (a refused call in
  * `pluginRuns` names its `permission` and who is `lacking` it), and the plugin's routes it
- * calls get that member as `PluginMember.userId`, with `agentKeyId` set. Without `forUserId` the run
+ * calls get that member as `PluginMember.userId`, with `agentKeyId` set; an event the plugin
+ * publishes for that member passes it next to the actor (`agentKeyId`, `p_agent_key_id`), so its
+ * timeline entry and a notified bot show an agent did it. Without `forUserId` the run
  * has the key's own rights: only for the plugin's own background work; a run a person starts
  * names them. `whenBusy: 'steer'` adds a message to the run that is working, which answers both;
  * else it waits for the next run. Answers come back as `core.plugin_agent.*` events, `finished` and
@@ -298,7 +300,8 @@
  *
  * The client secret is only ever sent to `POST /plugins/token`; API calls use
  * 15-minute tokens, fetched and renewed here. Plugins on core's database can
- * also call `core_publish_event()`, `core_record_audit()` and
+ * also call `core_publish_event()` (the member as `p_actor_user_id`, and their
+ * `agentKeyId` as `p_agent_key_id`), `core_record_audit()` and
  * `core_live_signal()` inside their own transactions.
  */
 

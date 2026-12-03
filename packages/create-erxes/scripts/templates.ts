@@ -43,8 +43,8 @@ const TENANT_FUNCTIONS = ['core_tenant_visible', 'core_enable_tenant_rls'];
 /** Core's functions a plugin's code calls in its own transactions. */
 const PLUGIN_FUNCTIONS = ['core_publish_event', 'core_record_audit', 'core_live_signal'];
 
-/** The core tables those functions write, which a plugin's tests read back. */
-const CORE_TABLES = ['core_events', 'core_audit_logs'];
+/** The core tables those functions write, which a plugin's tests read back, and the keys `core_publish_event` checks. */
+const CORE_TABLES = ['core_events', 'core_audit_logs', 'core_api_keys'];
 
 /**
  * A test database has no core plugin registry, so `core_enter_org()` keeps core's

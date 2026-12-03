@@ -13,7 +13,8 @@ has a flag (`src/cli.ts`); `-y` takes the defaults.
   the quality section of the root `AGENTS.md`, the extensions (`btree_gist`, `pg_trgm`) and tenant
   functions from `packages/db/drizzle` (`api/src/test/core-functions.sql`) and, for its tests only, the functions its code calls
   (`core_publish_event`, `core_record_audit`, `core_live_signal`) with the `core_events` and
-  `core_audit_logs` tables they write (`api/src/test/core-calls.sql`),
+  `core_audit_logs` tables they write and `core_api_keys`, where `core_publish_event` checks an
+  agent key (`api/src/test/core-calls.sql`),
   and `doctor.config.jsonc` with `ui` as its one project and without core's `ignore` block.
   `scripts/templates.ts` copies them into `dist/templates` at build time, so `templates/` holds no
   copy. Change them in core.

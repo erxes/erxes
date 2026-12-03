@@ -1,9 +1,11 @@
+import { BotNotification } from '@erxes/core-contract';
 import { pluginInstallations, plugins } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { consumerJob } from '~/modules/events/consumers';
 import { timelineConsumer } from '~/modules/events/coreConsumers';
-import { adminDb, useTestDatabase } from './db';
+import { adminDb, dbError, useTestDatabase } from './db';
+import { pluginApi } from './pluginApi';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
@@ -13,6 +15,7 @@ describe('record timelines from plugin events', () => {
 
   const t = useTwoOrgs();
   const emp1 = { targetType: 'hr.employee', targetId: 'emp-1' };
+  let hr: Awaited<ReturnType<typeof pluginApi>>;
 
   const summaries = async (targetType: string, targetId: string) =>
     (await t.owner().activities.list({ targetType, targetId, kind: 'plugins' })).data.map(
@@ -24,7 +27,13 @@ describe('record timelines from plugin events', () => {
     source: string,
     type: string,
     entity: { type: string; id: string },
-    extra: { summary?: string; subjectId?: string } = {},
+    extra: {
+      summary?: string;
+      subjectId?: string;
+      actorUserId?: string;
+      agentKeyId?: string;
+      notify?: { userIds: string[]; title: string };
+    } = {},
   ) => {
     const { rows } = await adminDb().execute<{ id: string }>(
       sql`select core_publish_event(
@@ -32,14 +41,36 @@ describe('record timelines from plugin events', () => {
         p_payload => '{"days":3}'::jsonb,
         p_subject_type => ${extra.subjectId ? 'customer' : null}, p_subject_id => ${extra.subjectId ?? null},
         p_summary => ${extra.summary ?? null}, p_link => ${`/hr/employees/${entity.id}`},
-        p_entity_type => ${entity.type}, p_entity_id => ${entity.id}
+        p_entity_type => ${entity.type}, p_entity_id => ${entity.id},
+        p_notify => ${extra.notify ? JSON.stringify(extra.notify) : null}::jsonb,
+        p_actor_user_id => ${extra.actorUserId ?? null}, p_agent_key_id => ${extra.agentKeyId ?? null}
       ) as id`,
     );
 
     return rows[0]?.id ?? '';
   };
 
+  const newKey = async (client: ReturnType<typeof t.owner>) =>
+    (
+      await client.apiKeys.create({
+        kind: 'regular',
+        areas: { contacts: 'read' },
+        pluginAccess: {},
+        ownRecords: false,
+        unitIds: [],
+        tagIds: [],
+        allowedIps: [],
+        name: 'Leave helper',
+        lifetimeDays: null,
+      })
+    ).apiKey.id;
+
+  afterAll(async () => {
+    await hr.close();
+  });
+
   beforeAll(async () => {
+    hr = await pluginApi(t.url(''));
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '1',
@@ -143,5 +174,106 @@ describe('record timelines from plugin events', () => {
     await settle();
 
     expect(await summaries('hr.employee', 'emp-3')).toEqual(['Leave approved: 1 day']);
+  });
+
+  it('marks what an agent did for a member, on the timeline and to a notified bot', async () => {
+    await t.client(await t.pluginToken()).plugins.registerManifest({
+      title: 'HR',
+      version: '3',
+      scopes: ['events:write', 'users:write', 'notifications:write'],
+      api: { url: hr.url },
+      subscriptions: ['core.notification.created'],
+      timelines: [{ type: 'hr.employee', label: 'Employee' }],
+    });
+
+    const bot = await t.hr().users.add({ fullName: 'Scout', bot: true });
+    const keyId = await newKey(t.owner());
+
+    const byMember = {
+      summary: 'Leave approved',
+      actorUserId: t.ids.member,
+      notify: { userIds: [bot.id], title: 'Leave approved' },
+    };
+
+    await publish(
+      'hr',
+      'hr.leave.approved',
+      { type: 'hr.employee', id: 'sql-agent' },
+      {
+        ...byMember,
+        agentKeyId: keyId,
+      },
+    );
+    await publish('hr', 'hr.leave.approved', { type: 'hr.employee', id: 'sql-person' }, byMember);
+    await t.hr().events.publish({
+      events: [
+        {
+          type: 'hr.leave.approved',
+          entityType: 'hr.employee',
+          entityId: 'http-agent',
+          ...byMember,
+          agentKeyId: keyId,
+        },
+        {
+          type: 'hr.leave.approved',
+          entityType: 'hr.employee',
+          entityId: 'http-person',
+          ...byMember,
+        },
+      ],
+    });
+    await settle();
+
+    const timelineMark = async (targetId: string) =>
+      (await t.owner().activities.list({ targetType: 'hr.employee', targetId })).data.map(
+        ({ actorId, agentKeyId }) => ({ actorId, agentKeyId }),
+      );
+
+    const botMarks = hr.received
+      .flatMap((event) =>
+        event.type === 'core.notification.created' ? [BotNotification.parse(event.payload)] : [],
+      )
+      .map(({ entityId, actorId, agentKeyId }) => ({ entityId, actorId, agentKeyId }))
+      .toSorted((a, b) => String(a.entityId).localeCompare(String(b.entityId)));
+
+    const marked = { actorId: t.ids.member, agentKeyId: keyId };
+    const unmarked = { actorId: t.ids.member, agentKeyId: null };
+
+    expect(await timelineMark('sql-agent')).toEqual([marked]);
+    expect(await timelineMark('http-agent')).toEqual([marked]);
+    expect(await timelineMark('sql-person')).toEqual([unmarked]);
+    expect(await timelineMark('http-person')).toEqual([unmarked]);
+    expect(botMarks).toEqual([
+      { entityId: 'http-agent', ...marked },
+      { entityId: 'http-person', ...unmarked },
+      { entityId: 'sql-agent', ...marked },
+      { entityId: 'sql-person', ...unmarked },
+    ]);
+  });
+
+  it("refuses another organisation's agent key", async () => {
+    const foreignKey = await newKey(t.other());
+
+    const event = {
+      type: 'hr.leave.approved',
+      entityType: 'hr.employee',
+      entityId: 'emp-4',
+      summary: 'Leave approved',
+      actorUserId: t.ids.member,
+      agentKeyId: foreignKey,
+    };
+
+    await expect(t.hr().events.publish({ events: [event] })).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_ACTOR',
+    });
+    expect(
+      await dbError(
+        publish('hr', event.type, { type: event.entityType, id: event.entityId }, event),
+      ),
+    ).toMatch(/is not an API key of organisation/);
+    await settle();
+
+    expect(await summaries('hr.employee', 'emp-4')).toEqual([]);
   });
 });

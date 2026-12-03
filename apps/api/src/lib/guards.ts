@@ -1,4 +1,4 @@
-import { caller, type Db, users } from '@erxes/core-db';
+import { apiKeys, caller, type Db, users } from '@erxes/core-db';
 import { inArray } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
@@ -44,6 +44,21 @@ export const assertActors = async (client: Db, userIds: (string | null | undefin
 
   if (plugins.some((plugin) => who.type !== 'plugin' || who.plugin !== plugin))
     throw fail('INVALID_ACTOR', 'A bot acts only through its own plugin');
+};
+
+/** 400 INVALID_ACTOR unless every agent key is an API key of the organisation. */
+export const assertAgentKeys = async (client: Db, keyIds: (string | null | undefined)[]) => {
+  const wanted = unique(keyIds);
+
+  if (!wanted.length) return;
+
+  const rows = await client
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(inArray(apiKeys.id, wanted));
+
+  if (rows.length !== wanted.length)
+    throw fail('INVALID_ACTOR', 'The agent key is not an API key of this organisation');
 };
 
 /** 400 INVALID_OWNER unless a record's new owner is a team member of the organisation. */
