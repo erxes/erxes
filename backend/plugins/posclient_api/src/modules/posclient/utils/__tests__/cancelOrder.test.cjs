@@ -41,6 +41,10 @@ function cancellationFixture(overrides = {}) {
   let success = false;
   let pending = false;
   let remoteResult = { cancelled: true };
+  // payment plugin: off unless a test turns it on
+  let paymentEnabled = false;
+  let paidInvoices = [];
+  let invoiceQuery = null;
   const models = {
     Orders: {
       getOrder: async () => order,
@@ -69,7 +73,13 @@ function cancellationFixture(overrides = {}) {
   const auditHelpers = loadSource('../orderChangeLogs.ts', {});
   const { cancelPosOrder } = loadSource('../cancelOrder.ts', {
     'erxes-api-shared/utils': {
+      isEnabled: async (name) => name === 'payment' && paymentEnabled,
       sendTRPCMessage: async (request) => {
+        if (request.pluginName === 'payment') {
+          events.push('invoice-check');
+          invoiceQuery = request;
+          return paidInvoices;
+        }
         events.push('remote');
         assert.equal(request.throwOnError, true);
         assert.equal(request.action, 'cancelOrder');
@@ -84,6 +94,7 @@ function cancellationFixture(overrides = {}) {
       }),
     },
     './orderReceipts': loadSource('../orderReceipts.ts', {}),
+    './orderVoucher': { releaseOrderVouchers: async () => undefined },
   });
   return {
     events,
@@ -96,8 +107,41 @@ function cancellationFixture(overrides = {}) {
     remote: (result) => {
       remoteResult = result;
     },
+    payment: (enabled, invoices = []) => {
+      paymentEnabled = enabled;
+      paidInvoices = invoices;
+    },
+    invoiceQuery: () => invoiceQuery,
   };
 }
+
+test('order with a paid invoice cannot be cancelled', async () => {
+  const fixture = cancellationFixture();
+  fixture.payment(true, [{ _id: 'invoice', status: 'paid' }]);
+  await assert.rejects(fixture.run(), /paid invoice/);
+  assert.deepEqual(fixture.events, ['invoice-check']);
+
+  const query = fixture.invoiceQuery();
+  assert.equal(query.module, 'invoices');
+  assert.equal(query.action, 'find');
+  assert.equal(query.method, 'query');
+  assert.equal(query.throwOnError, true);
+  assert.equal(query.input.contentTypeId, 'order');
+  assert.equal(query.input.status, 'paid');
+});
+
+test('order without a paid invoice is still cancelled when payment is enabled', async () => {
+  const fixture = cancellationFixture();
+  fixture.payment(true, []);
+  await fixture.run();
+  assert.deepEqual(fixture.events, [
+    'invoice-check',
+    'audit',
+    'receipts-delete',
+    'items-delete',
+    'order-delete',
+  ]);
+});
 
 test('unpaid, unsynced order without successful receipt can be cancelled', async () => {
   const fixture = cancellationFixture();
@@ -687,3 +731,85 @@ for (const afterCount of [0, 1]) {
     );
   });
 }
+
+// A paid invoice's callback (`updateMobileAmount`) must not count a payment
+// the shop already recorded, nor touch an order that is already paid.
+function paymentCallbackFixture(order) {
+  const { updateMobileAmount } = loadSource('../../utils.ts', {
+    '~/modules/posclient/db/definitions/constants': {
+      BILL_TYPES: { CITIZEN: '1', ENTITY: '3', INNER: '9' },
+    },
+    'erxes-api-shared/utils': {
+      graphqlPubsub: { publish: () => undefined },
+      sendTRPCMessage: async () => undefined,
+    },
+    '~/modules/posclient/debugError': { debugError: () => undefined },
+  });
+  const updates = [];
+  const state = {
+    _id: 'order',
+    posToken: 'pos',
+    totalAmount: 200,
+    mobileAmounts: [],
+    paidAmounts: [],
+    ...order,
+  };
+  const models = {
+    Configs: { findOne: async () => ({ token: 'pos' }) },
+    Orders: {
+      findOne: () => ({ lean: async () => state }),
+      updateOne: async (_selector, update) => {
+        updates.push(update);
+        if (update.$addToSet) {
+          state.mobileAmounts = [
+            ...state.mobileAmounts,
+            update.$addToSet.mobileAmounts,
+          ];
+        }
+        if (update.$set) {
+          Object.assign(state, update.$set);
+        }
+      },
+    },
+  };
+  const paidInvoice = {
+    _id: 'invoice',
+    contentTypeId: 'order',
+    amount: 100,
+    data: { posToken: 'pos' },
+  };
+  return {
+    updates,
+    run: () => updateMobileAmount('tenant', models, [paidInvoice]),
+  };
+}
+
+test('a paid invoice callback leaves a paid order alone', async () => {
+  const { updates, run } = paymentCallbackFixture({ paidDate: new Date() });
+  await run();
+  assert.equal(updates.length, 0);
+});
+
+test('a paid invoice callback skips a payment the shop already recorded', async () => {
+  for (const paid of [
+    { _id: 'invoice', type: 'golomt', amount: 100 },
+    {
+      _id: 'other',
+      type: 'golomt',
+      amount: 100,
+      info: { invoiceId: 'invoice' },
+    },
+  ]) {
+    const { updates, run } = paymentCallbackFixture({ paidAmounts: [paid] });
+    await run();
+    assert.equal(updates.length, 0);
+  }
+});
+
+test('a paid invoice callback records a payment the order does not have yet', async () => {
+  const { updates, run } = paymentCallbackFixture();
+  await run();
+  assert.equal(updates[0].$addToSet.mobileAmounts._id, 'invoice');
+  assert.equal(updates[0].$addToSet.mobileAmounts.amount, 100);
+  assert.equal(updates[1].$set.mobileAmount, 100);
+});
