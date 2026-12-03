@@ -1,4 +1,10 @@
-import { PanelSection, Spinner, type TContactContentType, type TRecordSection } from 'erxes-ui';
+import {
+  PanelSection,
+  type RecordRef,
+  Spinner,
+  type TContactContentType,
+  type TRecordSection,
+} from 'erxes-ui';
 import {
   type ElementType,
   type ReactNode,
@@ -93,8 +99,36 @@ const PluginRecordSection = ({
 };
 
 /**
+ * The sections the plugins the member may use put on every record (`hosts: 'all'` in their
+ * `recordExtensions`), which core draws under a plugin record's Detail and on customers and
+ * companies.
+ */
+export const EveryRecordSections = ({ contentType, contentId }: RecordRef) => {
+  const { plugins } = usePlugins();
+
+  return plugins.flatMap(({ remote, config }) =>
+    config.recordExtensions.flatMap(({ name, hosts, title, icon, Detail }) =>
+      hosts === 'all' && Detail
+        ? [
+            <PluginSection
+              key={`${remote}:${name}`}
+              plugin={config.name}
+              title={title}
+              icon={icon}
+              resetKey={contentId}
+            >
+              <Detail contentType={contentType} contentId={contentId} />
+            </PluginSection>,
+          ]
+        : [],
+    ),
+  );
+};
+
+/**
  * What the plugins the member may use add to a customer or company (`recordSections` in their
- * `CONFIG`): the customer's deals, its orders, …, under core's own sections.
+ * `CONFIG`): the customer's deals, its orders, …, under core's own sections, then those for every
+ * record.
  */
 export const PluginRecordSections = ({
   contentType,
@@ -105,17 +139,20 @@ export const PluginRecordSections = ({
 }) => {
   const { plugins } = usePlugins();
 
-  return plugins.flatMap(({ remote, config }) =>
-    config.recordSections
-      .filter((section) => section.contentType === contentType)
-      .map((section) => (
-        <PluginRecordSection
-          key={`${remote}:${section.title}`}
-          plugin={config.name}
-          section={section}
-          contentType={contentType}
-          contentId={contentId}
-        />
-      )),
-  );
+  return [
+    ...plugins.flatMap(({ remote, config }) =>
+      config.recordSections
+        .filter((section) => section.contentType === contentType)
+        .map((section) => (
+          <PluginRecordSection
+            key={`${remote}:${section.title}`}
+            plugin={config.name}
+            section={section}
+            contentType={contentType}
+            contentId={contentId}
+          />
+        )),
+    ),
+    <EveryRecordSections key="every-record" contentType={contentType} contentId={contentId} />,
+  ];
 };

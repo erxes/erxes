@@ -15,6 +15,7 @@ import {
 import { act, createElement, type ReactNode, useImperativeHandle } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { render as renderApp, unmount as unmountApp } from './pluginRecordHarness';
 
 const Icon = () => null;
 
@@ -73,12 +74,41 @@ const FailingNew = ({ ref }: TDraftExtensionProps) => {
 // A section with nothing to draw for this record.
 const Nothing = () => null;
 
+const Crew = ({ contentType, contentId }: TRecordExtensionProps) =>
+  createElement('p', null, `crew of ${contentType} ${contentId}`);
+
+const Name = ({ contentId }: TRecordSlotProps) => createElement('span', null, contentId);
+
+/** A deal's Detail, which places other plugins' sections itself. */
+const DealDetail = ({ contentType, contentId }: TRecordSlotProps) =>
+  createElement(RecordExtensions, { contentType, contentId });
+
+const recordType = (contentType: string, Detail: (props: TRecordSlotProps) => ReactNode) => ({
+  contentType,
+  title: contentType,
+  icon: Icon,
+  Title: Name,
+  Detail,
+  detailPath: (id: string) => `/${contentType.split(':')[0]}/${id}`,
+});
+
 // The `./config` each plugin remote exposes.
 const CONFIGS: Record<string, unknown> = {
+  'tasks_ui/config': {
+    name: 'Tasks',
+    path: 'tasks',
+    recordTypes: [recordType('tasks:task', Name)],
+  },
+  'sales_ui/config': {
+    name: 'Sales',
+    path: 'sales',
+    recordTypes: [recordType('sales:deal', DealDetail)],
+  },
   'garage_ui/config': {
     name: 'Garage',
     path: 'garage',
     recordExtensions: [
+      { name: 'crew', title: 'Crew', icon: Icon, hosts: 'all', Detail: Crew },
       {
         name: 'vehicle',
         title: 'Vehicle',
@@ -112,6 +142,7 @@ const CONFIGS: Record<string, unknown> = {
     path: 'hr',
     checkAccess: async () => false,
     recordExtensions: [
+      { name: 'payroll', title: 'Payroll', icon: Icon, hosts: 'all', Detail: Crew },
       {
         name: 'staff',
         title: 'Staff',
@@ -135,7 +166,7 @@ beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubEnv(
     'PUBLIC_PLUGINS',
-    ['garage_ui', 'shop_ui', 'hr_ui']
+    ['tasks_ui', 'sales_ui', 'garage_ui', 'shop_ui', 'hr_ui']
       .map((name) => `${name}@http://plugins.test/${name}.js`)
       .join(),
   );
@@ -154,6 +185,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  unmountApp();
   act(() => root?.unmount());
   document.body.innerHTML = '';
   saved.length = 0;
@@ -225,6 +257,38 @@ describe('other plugins’ sections on a record', () => {
       'Shop stopped working',
     );
     expect(container.textContent).not.toContain('Task car');
+  });
+});
+
+/** The section headings on the record the side panel shows at `url`. */
+const panelHeadings = async (url: string, record: string) => {
+  const container = await renderApp(url);
+
+  await vi.waitFor(() => expect(container.textContent).toContain(`crew of ${record}`));
+
+  return headings(container);
+};
+
+describe('a plugin’s section on every record', () => {
+  it('shows once on any record, its plugin placing it or not, to members who may use it', async () => {
+    expect(await panelHeadings('/tasks?panel=/detail/tasks:task/t1', 'tasks:task t1')).toEqual([
+      'Crew',
+    ]);
+    unmountApp();
+    expect(await panelHeadings('/sales?panel=/detail/sales:deal/d1', 'sales:deal d1')).toEqual([
+      'Vehicle',
+      'Orders',
+      'Crew',
+    ]);
+
+    const { PluginRecordSections } = await import('../PluginRecordSections');
+
+    const customer = await render(
+      createElement(PluginRecordSections, { contentType: 'core:customer', contentId: 'c1' }),
+      (container) => container.textContent?.includes('crew of core:customer c1') ?? false,
+    );
+
+    expect(headings(customer)).toEqual(['Crew']);
   });
 });
 

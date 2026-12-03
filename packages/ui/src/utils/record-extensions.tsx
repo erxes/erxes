@@ -19,7 +19,7 @@ export const setRecordExtensions = detail.set;
  * A repair shop's vehicle on a deal. A record type's Detail slot renders
  * `<RecordExtensions contentType="sales:deal" contentId={id} contacts={…} />` where they go:
  * each installed plugin the member may use draws its `recordExtensions` for the type under its
- * title. `contacts` shares the record's customer and company, and with `onChange` lets a section
+ * title, all but those for every record, which core draws. `contacts` shares the record's customer and company, and with `onChange` lets a section
  * set them. Outside erxes it draws nothing.
  */
 export const RecordExtensions = detail.Host;

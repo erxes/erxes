@@ -23,6 +23,7 @@ import { useSidePanel, useSidePanelDraft } from '~/modules/side-panel/useSidePan
 import { PluginBoundary } from './PluginBoundary';
 import { dataFieldsOf } from './pluginDataFields';
 import { PluginRecordFields } from './PluginRecordFields';
+import { EveryRecordSections } from './PluginRecordSections';
 import { usePluginRelationTabs } from './PluginRelationTabs';
 import { pluginName, usePluginText } from './pluginText';
 import { usePluginRecordType } from './usePluginRecordType';
@@ -97,6 +98,7 @@ const useRecordTabs = (
       content: (
         <ContactDetailScroll fill>
           <Slot plugin={plugin} component={type.Detail} record={record} />
+          <EveryRecordSections contentType={record.contentType} contentId={record.contentId} />
         </ContactDetailScroll>
       ),
     },

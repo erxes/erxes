@@ -282,13 +282,15 @@ export type TDraftExtensionProps = {
  * A repair shop's vehicle on a deal. The type's plugin chooses where they go: on the record's
  * Detail tab with `RecordExtensions`, in its draft with `useDraftExtensions`, which saves each
  * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
- * under its title; each part is kept apart if it crashes.
+ * under its title; each part is kept apart if it crashes. With `hosts: 'all'` core draws its
+ * `Detail` on every record itself, under each plugin record's Detail and on customers and
+ * companies; its `New` and `Card` go wherever a type's plugin places them.
  */
 export type TRecordExtension = {
   /** Unique within the plugin, e.g. `vehicle`. */
   name: string;
-  /** The record types it extends, e.g. `sales:deal`. */
-  hosts: string[];
+  /** The record types it extends, e.g. `sales:deal`, or `'all'` for every record. */
+  hosts: string[] | 'all';
   title: string;
   icon: React.ElementType;
   /** Its section on the record's Detail tab. */
