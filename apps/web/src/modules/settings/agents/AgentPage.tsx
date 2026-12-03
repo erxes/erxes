@@ -22,7 +22,8 @@ import { paths } from '~/lib/paths';
 import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
-import { AgentFields } from './AgentFields';
+import { AgentFields, runnerOf } from './AgentFields';
+import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
 import { TEMPLATES } from './agentTemplates';
 import { TryAgent } from './TryAgent';
@@ -130,7 +131,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
     <div className="space-y-4">
       <NoPortal agent={agent} />
       <RunsOn agent={agent} />
-      <AgentFields draft={draft} onChange={setDraft} />
+      <AgentFields draft={draft} onChange={setDraft} runners={agent.runners} />
       <div className="flex justify-between gap-2">
         <Button
           variant="ghost"
@@ -153,6 +154,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
               portalId,
               web,
               inTeam,
+              runner: runnerOf(draft, agent.runners)?.plugin ?? null,
             })
           }
         >
@@ -160,6 +162,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
           {t('save', 'Save')}
         </Button>
       </div>
+      <AgentPluginSections agentId={agent.id} />
     </div>
   );
 };
@@ -171,6 +174,7 @@ export const AgentPage = () => {
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id } }));
   const refresh = useRefresh(id);
   const { loading } = useKeyPlugins();
+  const pluginTabs = useAgentPluginTabs(id);
 
   return (
     <PageContainer>
@@ -195,6 +199,7 @@ export const AgentPage = () => {
                   <Tabs.List variant="underline" className="mb-4">
                     <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
                     <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
+                    {pluginTabs.map((tab) => tab.trigger)}
                     <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
                   </Tabs.List>
                   <Tabs.Content value="setup">
@@ -208,6 +213,7 @@ export const AgentPage = () => {
                       onSaved={() => void refresh()}
                     />
                   </Tabs.Content>
+                  {pluginTabs.map((tab) => tab.content)}
                   <Tabs.Content value="try">
                     <div className="flex flex-col gap-8">
                       <TryAgent agentId={saved.id} />

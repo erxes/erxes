@@ -37,6 +37,8 @@ const isFunction = (value: unknown) => typeof value === 'function';
 
 const component = <P>() => z.custom<ComponentType<P>>(isComponent);
 
+export const AGENT_RECORD_TYPE = 'core:agent';
+
 /** Where a plugin's pages mount: `/<path>`, however its `path` is written. */
 export const pluginBasePath = (path: string) => `/${path.replace(/^\/+|\/+$/g, '')}`;
 
@@ -121,7 +123,8 @@ const RelationTab = z.object({
 
 /**
  * Sections on plugins' record types, on the Detail tab, in a draft or both, and lines on their
- * cards. Core's customers and companies take `recordSections` instead, or `hosts: 'all'`.
+ * cards, and on a made agent's Setup (`core:agent`). Core's customers and companies take
+ * `recordSections` instead, or `hosts: 'all'`.
  */
 const RecordExtension = z
   .object({
@@ -133,7 +136,10 @@ const RecordExtension = z
           z
             .string()
             .regex(/^[^\s/:]+:[^\s/:]+$/, 'is not <plugin>:<thing>')
-            .refine((type) => !type.startsWith('core:'), 'is core’s: use recordSections'),
+            .refine(
+              (type) => type === AGENT_RECORD_TYPE || !type.startsWith('core:'),
+              'is core’s: use recordSections',
+            ),
         )
         .min(1),
     ]),

@@ -216,7 +216,9 @@ export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
  * It lists the plugin's own records of the same customers and companies: a customer's deals.
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
- * on top in the same panel (`useOpenRecord().open`), and Back returns.
+ * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a
+ * tab of a made agent's page in Settings › Agents, between Access and Try it, with no contacts:
+ * what the plugin did as that agent.
  */
 export type TRelationTab = {
   /** Unique within the plugin, e.g. `deals`. */
@@ -224,8 +226,8 @@ export type TRelationTab = {
   title: string;
   icon: Icon;
   /**
-   * The record types it shows on (`core:customer` alone, `tasks:task`); none: customers and
-   * companies.
+   * The record types it shows on (`core:customer` alone, `tasks:task`, `core:agent`); none:
+   * customers and companies.
    */
   hosts?: string[];
   component: React.ComponentType<TRelationTabProps>;
@@ -284,12 +286,17 @@ export type TDraftExtensionProps = {
  * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
  * under its title; each part is kept apart if it crashes. With `hosts: 'all'` core draws its
  * `Detail` on every record itself, under each plugin record's Detail and on customers and
- * companies; its `New` and `Card` go wherever a type's plugin places them.
+ * companies; its `New` and `Card` go wherever a type's plugin places them. With `core:agent`
+ * among its hosts, core draws its `Detail` under a made agent's Setup in Settings › Agents,
+ * below the Save button: the plugin's own settings for that agent, which it saves itself.
  */
 export type TRecordExtension = {
   /** Unique within the plugin, e.g. `vehicle`. */
   name: string;
-  /** The record types it extends, e.g. `sales:deal`, or `'all'` for every record. */
+  /**
+   * The record types it extends, e.g. `sales:deal` or `core:agent` (a made agent's Setup), or
+   * `'all'` for every record.
+   */
   hosts: string[] | 'all';
   title: string;
   icon: React.ElementType;

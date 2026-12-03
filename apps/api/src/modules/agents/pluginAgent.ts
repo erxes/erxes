@@ -18,7 +18,7 @@ import {
 } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup } from './agentSetup';
-import { notifyRun } from './agents.service';
+import { agentRunBy, notifyRun } from './agents.service';
 import {
   declaredAgent,
   pluginAgentConversation,
@@ -81,18 +81,33 @@ const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRe
   return parsed.data;
 };
 
-/** The setup's key is one made for this plugin's agents, and its portal and customer are here. */
-const checkSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
-  const [key] = setup.keyId
-    ? await tx.select({ plugin: apiKeys.plugin }).from(apiKeys).where(eq(apiKeys.id, setup.keyId))
+const ownSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
+  const { instructions, provider, model, web, keyId } = setup;
+
+  if (instructions === undefined) throw setupFailed(plugin, 'it named no instructions');
+
+  const [key] = keyId
+    ? await tx.select({ plugin: apiKeys.plugin }).from(apiKeys).where(eq(apiKeys.id, keyId))
     : [{ plugin }];
 
   if (key?.plugin !== plugin) {
-    throw fail('KEY_NOT_ALLOWED', `API key ${setup.keyId} is not one made for ${plugin}'s agents`, {
+    throw fail('KEY_NOT_ALLOWED', `API key ${keyId} is not one made for ${plugin}'s agents`, {
       rule: 'plugin',
     });
   }
 
+  return { instructions, provider, model, web, keyId };
+};
+
+const runsWith = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
+  if (!setup.agentId) return ownSetup(tx, plugin, setup);
+
+  const { instructions, provider, model, web, keyId } = await agentRunBy(tx, plugin, setup.agentId);
+
+  return { instructions, provider, model, web, keyId };
+};
+
+const checkSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
   const [portal] = setup.portalId
     ? await tx.select({ id: portals.id }).from(portals).where(eq(portals.id, setup.portalId))
     : [{ id: null }];
@@ -153,6 +168,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
 
         return agentSetup(tx, scope, {
           ...setup,
+          ...(await runsWith(tx, plugin, setup)),
           actorId: name,
           member: userId ? () => Promise.resolve(userId) : runMember,
           finished: async ({ answer, blocks, handOff, usage }) => {

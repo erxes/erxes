@@ -17,6 +17,7 @@ import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
+import { placeTeamAgents } from '~/modules/agents/teamAccounts';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
@@ -113,6 +114,8 @@ const reconcilePlugins = async (tx: Db, row: EntitlementRow, now = new Date()) =
 
   await setStatus(tx, named('resumed'), { status: 'active', statusReason: null });
   await setStatus(tx, named('removed'), { status: 'disabled', statusReason: NOT_IN_PLAN });
+
+  if (changes.length) await placeTeamAgents(tx);
 
   return changes.map((item) => ({ plugin: item.plugin.name, change: item.change }));
 };
