@@ -99,6 +99,8 @@ export const CoreEvent = createSelectSchema(events, {
   /** A team member (`actorId` = user id), a plugin (its name) or `system`. */
   actorType: true,
   actorId: true,
+  /** An agent acting for the actor caused it: the API key it called with; null for a person's own change. */
+  agentKeyId: true,
   payload: true,
   summary: true,
   link: true,

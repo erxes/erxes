@@ -1,6 +1,7 @@
 import { forPeople, type PluginManifest } from '@erxes/core-contract';
 import {
   bearerOf,
+  type DeliveredEvent,
   type PluginAgentSetupAnswer,
   verifyCoreAgentSetup,
   verifyCoreEvent,
@@ -190,7 +191,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
   const calls: Call[] = [];
   const agentSetup: { answer: PluginAgentSetupAnswer } = { answer: { instructions: 'You help.' } };
   const portalCalls: PortalCall[] = [];
-  const received: { type: string; payload: Record<string, unknown> }[] = [];
+  const received: DeliveredEvent['data'][] = [];
   const server = createServer().listen(0);
 
   await once(server, 'listening');
@@ -286,7 +287,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
         () => null,
       );
 
-      if (event) received.push({ type: event.type, payload: event.data.payload });
+      if (event) received.push(event.data);
 
       return res.writeHead(event ? 204 : 401).end();
     }
