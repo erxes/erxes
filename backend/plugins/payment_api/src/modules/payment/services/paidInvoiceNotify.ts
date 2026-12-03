@@ -3,6 +3,7 @@ import { graphqlPubsub, sendWorkerQueue } from 'erxes-api-shared/utils';
 import { IModels } from '~/connectionResolvers';
 import { PAYMENT_STATUS } from '~/constants';
 import { enqueueInvoiceCallback } from '~/modules/payment/services/invoiceCallbackQueue';
+import { paidCallbackRoute } from '~/utils/legacyContentTypes';
 
 /**
  * Sends the "invoice paid" notifications: the owning plugin's callback job
@@ -29,9 +30,8 @@ export const notifyPaidInvoice = async (
   let firstError: unknown;
 
   if (invoice.contentType) {
-    const [pluginName, moduleName, collectionType] = splitType(
-      invoice.contentType,
-    );
+    const { contentType, delay } = paidCallbackRoute(invoice.contentType);
+    const [pluginName, moduleName, collectionType] = splitType(contentType);
 
     try {
       await sendWorkerQueue(pluginName, 'payments').add(
@@ -40,6 +40,8 @@ export const notifyPaidInvoice = async (
           subdomain,
           data: {
             ...invoice,
+            // the receiving plugin matches on contentType, so send the routed one
+            contentType,
             status: PAYMENT_STATUS.PAID,
             moduleName,
             collectionType,
@@ -51,6 +53,10 @@ export const notifyPaidInvoice = async (
           attempts: 3,
           backoff: { type: 'exponential', delay: 2000 },
           removeOnComplete: { age: 24 * 3600 },
+          // Clients still on "pos:orders" record the payment themselves right
+          // after paying. This routed callback is only their backup, so give
+          // them time to finish first instead of racing them.
+          delay,
         },
       );
     } catch (e) {

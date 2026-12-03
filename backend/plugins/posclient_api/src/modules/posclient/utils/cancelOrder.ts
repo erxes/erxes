@@ -1,4 +1,4 @@
-import { sendTRPCMessage } from 'erxes-api-shared/utils';
+import { isEnabled, sendTRPCMessage } from 'erxes-api-shared/utils';
 import { IModels } from '~/connectionResolvers';
 import {
   getOrderChangeSnapshot,
@@ -47,6 +47,26 @@ export const cancelPosOrder = async (
   ) {
     throw new Error('Card payment exists for this order');
   }
+
+  // An invoice can be paid before its payment is recorded on the order (the
+  // webshop records it itself, the payment callback may come later).
+  // Deleting the order then loses the payment, so ask payment directly.
+  if (await isEnabled('payment')) {
+    const paidInvoices = await sendTRPCMessage({
+      subdomain,
+      pluginName: 'payment',
+      module: 'invoices',
+      action: 'find',
+      method: 'query',
+      input: { contentTypeId: _id, status: 'paid' },
+      throwOnError: true,
+    });
+
+    if ((paidInvoices || []).length) {
+      throw new Error('This order has a paid invoice and cannot be cancelled');
+    }
+  }
+
   if (
     order.isPre &&
     (order.cashAmount || order.mobileAmount || order.paidAmounts?.length)
