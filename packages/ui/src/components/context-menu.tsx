@@ -30,26 +30,11 @@ const ContextMenuContent = ({
   />
 );
 
-const ContextMenuItem = ({
-  className,
-  inset,
-  ...props
-}: MenuPrimitive.Item.Props & { inset?: boolean }) => (
-  <MenuPrimitive.Item
-    className={cn(
-      'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 font-medium text-sm outline-hidden transition-colors data-highlighted:bg-accent data-disabled:pointer-events-none data-disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0',
-      inset && 'pl-8',
-      className,
-    )}
-    {...props}
-  />
-);
-
 /** A menu that opens on right-click, beside the pointer. */
 export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: ContextMenuPrimitive.Trigger,
   Content: ContextMenuContent,
-  Item: ContextMenuItem,
+  Item: DropdownMenu.Item,
   Group: MenuPrimitive.Group,
   Label: DropdownMenu.Label,
   Separator: DropdownMenu.Separator,

@@ -7,8 +7,8 @@ import type { ActivityRow } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
 import { replyText, type TranscriptMessage, type TranscriptRow } from './transcriptRows';
 
-const ArtifactCard = lazy(() =>
-  import('./artifacts/ArtifactCard').then((module) => ({ default: module.ArtifactCard })),
+const ArtifactRow = lazy(() =>
+  import('./artifacts/ArtifactCard').then((module) => ({ default: module.ArtifactRow })),
 );
 
 export interface TranscriptActions extends ReplyActions {
@@ -48,7 +48,7 @@ const Row = ({
     case 'artifact':
       return (
         <Suspense fallback={<Spinner />}>
-          <ArtifactCard artifact={row.artifact} />
+          <ArtifactRow artifact={row.artifact} rowKey={row.key} />
         </Suspense>
       );
   }

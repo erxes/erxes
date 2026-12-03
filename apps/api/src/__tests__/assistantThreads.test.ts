@@ -59,6 +59,27 @@ describe('assistant threads', () => {
     expect(page.pageInfo.hasNextPage).toBe(true);
   });
 
+  it("finds the member's own threads whose title has every word searched", async () => {
+    const report = newId();
+
+    const found = async (client: ReturnType<typeof t.owner>, search: string) =>
+      (await client.assistant.threads({ search })).data.map((row) => row.id);
+
+    await adminDb().insert(assistantThreads).values({
+      id: report,
+      orgId: t.ids.org,
+      userId: t.ids.member,
+      title: 'September sales report',
+    });
+
+    expect(await found(t.member(), 'SALES sept')).toEqual([report]);
+    expect(await found(t.member(), 'sales mine')).toEqual([]);
+    expect(await found(t.owner(), 'sales')).toEqual([ids.owner]);
+    expect(await found(t.owner(), '%')).toEqual([]);
+    expect(await found(t.owner(), 'globex')).toEqual([]);
+    expect(await found(t.other(), 'globex')).toEqual([ids.other]);
+  });
+
   it('opens a thread and follows its conversation, empty before the first message', async () => {
     await expect(t.owner().assistant.thread({ id: ids.owner })).resolves.toMatchObject({
       id: ids.owner,
