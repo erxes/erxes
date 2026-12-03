@@ -4,9 +4,13 @@ import { addToCartAtom } from "@/store/cart.store"
 import { isShowRemainderAtom } from "@/store/config.store"
 import { useAtomValue, useSetAtom } from "jotai"
 
-import { IProduct, IProductRemainder } from "@/types/product.types"
+import { IProduct } from "@/types/product.types"
 import { blockNoteToPlainText } from "@/lib/richText"
 import { cn } from "@/lib/utils"
+import {
+  formatRemainderLocation,
+  getRemainderLocationKey,
+} from "@/modules/products/utils/remainder"
 import { AspectRatio } from "@/components/ui/aspect-ratio"
 import { Button } from "@/components/ui/button"
 import { CardTitle } from "@/components/ui/card"
@@ -167,7 +171,7 @@ export const ProductItemPriceWithWrapper = ({
   className?: string
   unitPrice?: number
   remainder?: number
-  remainders?: IProductRemainder[]
+  remainders?: IProduct["remainders"]
 }) => {
   const isShowRemainder = useAtomValue(isShowRemainderAtom)
   return (
@@ -182,16 +186,16 @@ export const ProductItemPriceWithWrapper = ({
               <HoverCardContent className="w-48">
                 <div className="flex flex-col border border-b-0">
                   {remainders?.map(
-                    ({ branchId, departmentId, remainder }) => (
+                    (location) => (
                       <div
-                        key={`${branchId}-${departmentId}`}
+                        key={getRemainderLocationKey(location)}
                         className="flex items-center border-b font-semibold"
                       >
                         <span className="flex-1 border-r p-1 text-left text-neutral-600">
-                          {`${branchId} / ${departmentId}`}
+                          {formatRemainderLocation(location)}
                         </span>
                         <span className="flex-1 p-1 text-right ">
-                          {remainder}
+                          {location.remainder}
                         </span>
                       </div>
                     ),

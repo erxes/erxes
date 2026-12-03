@@ -89,6 +89,24 @@ const calcRemainderFromInventories = (
   return result;
 };
 
+type RemainderLocation = {
+  branchId: string;
+  departmentId: string;
+  branchCode?: string;
+  branchName?: string;
+  departmentCode?: string;
+  departmentName?: string;
+  remainder: number;
+  soonIn: number;
+  soonOut: number;
+};
+
+type StructureLabel = {
+  _id: string;
+  code?: string;
+  title?: string;
+};
+
 type ErkhetRemainderItem = {
   account: string;
   location: string;
@@ -115,7 +133,7 @@ type RemainderBulkOperation = {
 };
 
 export type ProductWithRemainder = IProductDocument & {
-  remainders?: unknown[];
+  remainders?: (RemainderLocation | ErkhetRemainderItem)[];
   remainder?: number;
   soonIn?: number;
   soonOut?: number;
@@ -690,6 +708,74 @@ export const checkRemainders = async (
         },
       },
     });
+  }
+
+  if (config.isShowRemainder) {
+    const remainderLocations = products
+      .flatMap((product) => product.remainders || [])
+      .filter(
+        (location): location is RemainderLocation => 'branchId' in location,
+      );
+    const branchIdsWithRemainders = Array.from(
+      new Set(remainderLocations.map((location) => location.branchId)),
+    );
+    const departmentIdsWithRemainders = Array.from(
+      new Set(remainderLocations.map((location) => location.departmentId)),
+    );
+    const [branches, departments]: [StructureLabel[], StructureLabel[]] =
+      await Promise.all([
+        branchIdsWithRemainders.length
+          ? sendTRPCMessage({
+              subdomain,
+              pluginName: 'core',
+              module: 'branches',
+              action: 'find',
+              input: {
+                query: { _id: { $in: branchIdsWithRemainders } },
+                fields: { _id: 1, code: 1, title: 1 },
+              },
+              defaultValue: [],
+            })
+          : [],
+        departmentIdsWithRemainders.length
+          ? sendTRPCMessage({
+              subdomain,
+              pluginName: 'core',
+              module: 'departments',
+              action: 'find',
+              input: {
+                query: { _id: { $in: departmentIdsWithRemainders } },
+                fields: { _id: 1, code: 1, title: 1 },
+              },
+              defaultValue: [],
+            })
+          : [],
+      ]);
+    const branchById = new Map(
+      branches.map((branch) => [branch._id, branch]),
+    );
+    const departmentById = new Map(
+      departments.map((department) => [department._id, department]),
+    );
+
+    for (const product of products) {
+      product.remainders = (product.remainders || []).map((location) => {
+        if (!('branchId' in location)) {
+          return location;
+        }
+
+        const branch = branchById.get(location.branchId);
+        const department = departmentById.get(location.departmentId);
+
+        return {
+          ...location,
+          branchCode: branch?.code,
+          branchName: branch?.title,
+          departmentCode: department?.code,
+          departmentName: department?.title,
+        };
+      });
+    }
   }
 
   if (bulkOps?.length) {

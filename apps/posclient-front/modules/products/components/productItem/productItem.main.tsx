@@ -7,6 +7,10 @@ import { useAtomValue, useSetAtom } from "jotai"
 
 import { IProduct } from "@/types/product.types"
 import { cn, formatNum } from "@/lib/utils"
+import {
+  formatRemainderLocation,
+  getRemainderLocationKey,
+} from "@/modules/products/utils/remainder"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import {
   HoverCard,
@@ -106,16 +110,16 @@ const ProductItem = (props: IProduct) => {
                   <HoverCardContent className="w-48">
                     <div className="flex flex-col border border-b-0">
                       {remainders?.map(
-                        ({ branchId, departmentId, remainder }) => (
+                        (location) => (
                           <div
-                            key={`${branchId}-${departmentId}`}
+                            key={getRemainderLocationKey(location)}
                             className="flex items-center border-b font-semibold"
                           >
                             <span className="flex-1 border-r p-1 text-left text-neutral-600">
-                              {`${branchId} / ${departmentId}`}
+                              {formatRemainderLocation(location)}
                             </span>
                             <span className="flex-1 p-1 text-right ">
-                              {remainder}
+                              {location.remainder}
                             </span>
                           </div>
                         ),
