@@ -1,4 +1,5 @@
 import type { ViewRecordType } from '@erxes/core-contract';
+import type { ChatAgentRef } from '~/modules/assistant/assistantState';
 
 /*
  * Every address in core. Links, redirects and navigate() take them from here; the route files
@@ -22,6 +23,9 @@ export const paths = {
   notifications: '/notifications',
   assistant: '/assistant',
   assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
+  /** A blank chat with a plugin's agent about one of the plugin's instances. */
+  assistantAgent: (agent: ChatAgentRef) =>
+    `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
   contacts: {
     customers: '/contacts/customers',

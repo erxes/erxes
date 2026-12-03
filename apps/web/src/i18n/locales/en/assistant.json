@@ -165,7 +165,11 @@
     "download-xlsx": "Excel workbook (.xlsx)",
     "download-csv": "CSV file",
     "download-docx": "Word document (.docx)",
-    "download-md": "Markdown file"
+    "download-md": "Markdown file",
+    "show": "View",
+    "shown": "Open",
+    "files": "Files in this chat",
+    "close": "Close"
   },
   "actions": "Conversation actions",
   "rename": "Rename",
@@ -269,5 +273,27 @@
     "week": "Last 7 days",
     "older": "Older"
   },
-  "latest": "Latest"
+  "latest": "Latest",
+  "show-chats": "Show chats",
+  "hide-chats": "Hide chats",
+  "clear-search": "Clear search",
+  "search-results": "Results",
+  "job": {
+    "ask": "Ask",
+    "report": "Report",
+    "change": "Change",
+    "automate": "Automate"
+  },
+  "starter": {
+    "report-customers": "Make a report of new customers by month",
+    "report-companies": "Make a spreadsheet of our companies by industry",
+    "report-tags": "Show how many customers each tag has",
+    "report-team": "Write a document that lists our team",
+    "change-vip": "Create a VIP tag for customers",
+    "change-tag-new": "Tag this week's new customers as New",
+    "change-broadcast": "Draft a welcome broadcast for new customers",
+    "automate-tag": "Tag new customers as New when they are added",
+    "automate-notify": "Notify me when a company is added",
+    "automate-explain": "Explain what our automations do"
+  }
 }

@@ -1,0 +1,243 @@
+import {
+  IconArrowLeft,
+  IconEdit,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand,
+  IconSearch,
+  IconSettings,
+  IconX,
+} from '@tabler/icons-react';
+import { Button, IconTip, InputGroup, stored } from 'erxes-ui';
+import { useAtom } from 'jotai';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useDebounce } from 'use-debounce';
+import { z } from 'zod';
+import { paths } from '~/lib/paths';
+import { AssistantAvatar } from '../AssistantAvatar';
+import type { ThreadActionsApi } from '../ThreadActions';
+import { ChatList } from './ChatList';
+
+const railCollapsedState = stored({
+  key: 'erxes:assistant:rail-collapsed',
+  schema: z.boolean(),
+  initial: false,
+});
+
+export interface RailProps {
+  currentId: string | null;
+  actions: ThreadActionsApi;
+  onBack: () => void;
+  onNewChat: () => void;
+  onOpen: () => void;
+}
+
+const SearchBox = ({
+  value,
+  focus,
+  onChange,
+}: {
+  value: string;
+  focus: boolean;
+  onChange: (value: string) => void;
+}) => {
+  const { t } = useTranslation('assistant');
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (focus) input.current?.focus();
+  }, [focus]);
+
+  return (
+    <InputGroup>
+      <InputGroup.Addon>
+        <IconSearch />
+      </InputGroup.Addon>
+      <InputGroup.Input
+        ref={input}
+        type="search"
+        aria-label={t('search-history', 'Search conversations')}
+        placeholder={t('search-history', 'Search conversations')}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onChange('');
+        }}
+      />
+      {value && (
+        <InputGroup.Addon align="end">
+          <Button
+            variant="ghost"
+            size="icon"
+            tone="muted"
+            aria-label={t('clear-search', 'Clear search')}
+            onClick={() => onChange('')}
+          >
+            <IconX />
+          </Button>
+        </InputGroup.Addon>
+      )}
+    </InputGroup>
+  );
+};
+
+const RailIcon = ({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) => (
+  <IconTip label={label}>
+    <Button variant="ghost" size="icon" tone="muted" aria-label={label} onClick={onClick}>
+      {children}
+    </Button>
+  </IconTip>
+);
+
+const SettingsLink = ({ compact }: { compact: boolean }) => {
+  const { t } = useTranslation('assistant');
+  const label = t('open-settings', 'Assistant settings');
+
+  const to = <Link to={paths.settings.assistantAppearance} />;
+
+  if (compact) {
+    return (
+      <IconTip label={label}>
+        <Button variant="ghost" tone="muted" size="icon" aria-label={label} render={to}>
+          <IconSettings />
+        </Button>
+      </IconTip>
+    );
+  }
+
+  return (
+    <Button variant="ghost" tone="muted" className="w-full justify-start" render={to}>
+      <IconSettings />
+      {label}
+    </Button>
+  );
+};
+
+const CollapsedRail = ({
+  onBack,
+  onNewChat,
+  onExpand,
+}: Pick<RailProps, 'onBack' | 'onNewChat'> & { onExpand: (search: boolean) => void }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <nav
+      aria-label={t('history', 'Conversations')}
+      className="flex w-12 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-2"
+    >
+      <RailIcon label={t('back', 'Back')} onClick={onBack}>
+        <IconArrowLeft />
+      </RailIcon>
+      <RailIcon label={t('show-chats', 'Show chats')} onClick={() => onExpand(false)}>
+        <IconLayoutSidebarLeftExpand />
+      </RailIcon>
+      <RailIcon label={t('new-chat', 'New chat')} onClick={onNewChat}>
+        <IconEdit />
+      </RailIcon>
+      <RailIcon label={t('search-history', 'Search conversations')} onClick={() => onExpand(true)}>
+        <IconSearch />
+      </RailIcon>
+      <span className="flex-1" />
+      <SettingsLink compact />
+    </nav>
+  );
+};
+
+/** The page's chats: back, new chat, a search that asks the server, the list and settings. */
+export const RailContent = ({
+  currentId,
+  actions,
+  onBack,
+  onNewChat,
+  onOpen,
+  onCollapse,
+  focusSearch,
+}: RailProps & { onCollapse?: () => void; focusSearch: boolean }) => {
+  const { t } = useTranslation('assistant');
+  const [text, setText] = useState('');
+  const [search] = useDebounce(text.trim(), 250);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-2">
+      <div className="flex items-center gap-1">
+        <IconTip label={t('back', 'Back')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            tone="muted"
+            aria-label={t('back', 'Back')}
+            onClick={onBack}
+          >
+            <IconArrowLeft />
+          </Button>
+        </IconTip>
+        <AssistantAvatar size={22} state="idle" label={t('title', 'Assistant')} />
+        <span className="flex-1 truncate pl-1 text-sm font-semibold">
+          {t('title', 'Assistant')}
+        </span>
+        {onCollapse && (
+          <IconTip label={t('hide-chats', 'Hide chats')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              tone="muted"
+              aria-label={t('hide-chats', 'Hide chats')}
+              onClick={onCollapse}
+            >
+              <IconLayoutSidebarLeftCollapse />
+            </Button>
+          </IconTip>
+        )}
+      </div>
+      <Button variant="outline" className="w-full justify-start" onClick={onNewChat}>
+        <IconEdit />
+        {t('new-chat', 'New chat')}
+      </Button>
+      <SearchBox value={text} focus={focusSearch} onChange={setText} />
+      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+        <ChatList search={search} currentId={currentId} actions={actions} onOpen={onOpen} />
+      </div>
+      <div className="border-t pt-2">
+        <SettingsLink compact={false} />
+      </div>
+    </div>
+  );
+};
+
+/** The rail beside the chat on a wide screen; it folds to a strip of icons. */
+export const ChatsRail = (props: RailProps) => {
+  const { t } = useTranslation('assistant');
+  const [collapsed, setCollapsed] = useAtom(railCollapsedState);
+  const [focusSearch, setFocusSearch] = useState(false);
+
+  if (collapsed) {
+    return (
+      <CollapsedRail
+        onBack={props.onBack}
+        onNewChat={props.onNewChat}
+        onExpand={(search) => {
+          setFocusSearch(search);
+          setCollapsed(false);
+        }}
+      />
+    );
+  }
+
+  return (
+    <nav
+      aria-label={t('history', 'Conversations')}
+      className="flex w-72 shrink-0 flex-col border-r bg-sidebar"
+    >
+      <RailContent {...props} focusSearch={focusSearch} onCollapse={() => setCollapsed(true)} />
+    </nav>
+  );
+};
