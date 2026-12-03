@@ -15,7 +15,18 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
+import { companies } from './companies';
 import { organizations } from './organizations';
+
+/**
+ * Another unit the product is counted in, and how many of the product's own unit one of it
+ * holds: a box of 12 pieces is `{ unit: 'box', ratio: 12 }`, 500 g of a kilogram product is
+ * `{ unit: 'g', ratio: 0.001 }`.
+ */
+export interface ProductSubUnit {
+  unit: string;
+  ratio: number;
+}
 
 /** Groups of products, nested by `parentId`. */
 export const productCategories = pgTable(
@@ -71,13 +82,23 @@ export const products = pgTable(
     kind: text({ enum: PRODUCT_KINDS }).notNull(),
     status: text({ enum: PRODUCT_STATUSES }).default('active').notNull(),
     name: text().notNull(),
+    /** A shorter name for receipts and small screens. */
+    shortName: text(),
     /** The organisation's own code (SKU), unique when set. */
     code: text(),
-    barcode: text(),
+    /** Every barcode the product is sold under; none is on two products. */
+    barcodes: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     categoryId: text(),
     description: text(),
     /** `pcs`, `kg`, `night`, `km` … */
     unit: text().default('pcs').notNull(),
+    /** Other units it is counted in, each with how many of `unit` one holds. */
+    subUnits: jsonb().$type<ProductSubUnit[]>().default([]).notNull(),
+    /** The company that supplies it. */
+    vendorId: text(),
     price: bigint({ mode: 'number' }).default(0).notNull(),
     /** ISO 4217; the organisation's currency when the product was made. */
     currency: text().notNull(),
@@ -112,9 +133,11 @@ export const products = pgTable(
     uniqueIndex('core_products_org_code_key')
       .on(table.orgId, sql`lower(${table.code})`)
       .where(sql`${table.code} IS NOT NULL`),
-    uniqueIndex('core_products_org_barcode_key')
-      .on(table.orgId, table.barcode)
-      .where(sql`${table.barcode} IS NOT NULL`),
+    // Finds a product by any of its barcodes (`barcodes @> array[...]`).
+    index('core_products_barcodes_idx').using('gin', table.barcodes),
+    index('core_products_org_vendor_idx')
+      .on(table.orgId, table.vendorId)
+      .where(sql`${table.vendorId} IS NOT NULL`),
     // In the list's order (newest first, as keysetPage sorts), so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
     // Search: "contains" on the name and the code.
@@ -140,6 +163,11 @@ export const products = pgTable(
       foreignColumns: [table.orgId, table.id],
       name: 'core_products_parent_fkey',
     }),
+    foreignKey({
+      columns: [table.vendorId],
+      foreignColumns: [companies.id],
+      name: 'core_products_vendor_id_fkey',
+    }).onDelete('set null'),
     check('core_products_parent_check', sql`${table.parentId} <> ${table.id}`),
     check('core_products_kind_check', inList(table.kind, PRODUCT_KINDS)),
     check('core_products_status_check', inList(table.status, PRODUCT_STATUSES)),

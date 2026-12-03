@@ -1156,6 +1156,13 @@
       "when": 1796245010219,
       "tag": "0164_plugin_event_agent_key",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796294600617,
+      "tag": "0165_product_units_barcodes",
+      "breakpoints": true
     }
   ]
 }

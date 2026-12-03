@@ -135,7 +135,6 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
-  core_products_org_barcode_key: { field: 'barcode', message: 'Another product has this barcode' },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',
@@ -150,6 +149,7 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
   core_companies_lead_stage_id_fkey: { field: 'leadStageId', message: 'No such lead stage' },
   core_fields_group_id_fkey: { field: 'groupId', message: 'No such field group' },
   core_products_category_fkey: { field: 'categoryId', message: 'No such category' },
+  core_products_vendor_id_fkey: { field: 'vendorId', message: 'No such company' },
   core_product_categories_parent_fkey: { field: 'parentId', message: 'No such category' },
   core_users_role_fkey: { field: 'role', message: 'No such role' },
   core_assistant_messages_pkey: {

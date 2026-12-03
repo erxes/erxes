@@ -1,12 +1,12 @@
 import { PRODUCT_STATUSES } from '@erxes/core-db/enums';
-import { productCategories, products } from '@erxes/core-db/schema';
+import { products } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { ProductId } from './records';
 import { ProductKind, PluginName } from './values';
-import { CursorQuery, cursorPageOf, Id, IdList, isoDate, listOf, QueryBoolean } from './common';
+import { CursorQuery, cursorPageOf, Id, IdList, isoDate, QueryBoolean } from './common';
 import { Currency } from './money';
 import {
   DataExtensionValues,
@@ -25,10 +25,21 @@ export type ProductStatus = z.infer<typeof ProductStatus>;
  */
 const int = () => z.int();
 
+/** Another unit the product is counted in: one `unit` holds `ratio` of the product's own unit. */
+export const ProductSubUnit = z.object({
+  unit: z.string().trim().min(1).max(20),
+  ratio: z.number().positive().max(1_000_000_000),
+});
+
+export type ProductSubUnit = z.infer<typeof ProductSubUnit>;
+
 export const Product = createSelectSchema(products, {
   id: ProductId,
   categoryId: () => Id,
   parentId: () => Id,
+  vendorId: () => Id,
+  barcodes: () => z.array(z.string()),
+  subUnits: () => z.array(ProductSubUnit),
   variantOptions: () => z.record(z.string(), z.string()),
   price: int,
   imageIds: () => z.array(Id),
@@ -45,11 +56,17 @@ export const Product = createSelectSchema(products, {
     kind: true,
     status: true,
     name: true,
+    shortName: true,
     code: true,
-    barcode: true,
+    /** Every barcode it is sold under; none is on two products. */
+    barcodes: true,
     categoryId: true,
     description: true,
     unit: true,
+    /** Other units it is counted in: a box of 12 is `{ unit: 'box', ratio: 12 }`. */
+    subUnits: true,
+    /** The company that supplies it. */
+    vendorId: true,
     /** In the currency's smallest unit ($12.50 → 1250, ₮1,500 → 150000), like invoices. */
     price: true,
     /** ISO 4217; the organisation's currency unless set. */
@@ -71,6 +88,8 @@ export const Product = createSelectSchema(products, {
     archivedAt: true,
   })
   .extend({
+    /** Deprecated: the first of `barcodes`, or null. Read `barcodes`. */
+    barcode: z.string().nullable().meta({ deprecated: true }),
     /** Product tags (`tags.list({ type: 'product' })`), in the order they were added. */
     tagIds: z.array(Id),
   });
@@ -82,22 +101,9 @@ export const ProductWithValues = Product.extend({ values: DataExtensionValues })
 
 export type ProductWithValues = z.infer<typeof ProductWithValues>;
 
-export const ProductCategory = createSelectSchema(productCategories, {
-  id: Id,
-  parentId: () => Id,
-  createdAt: isoDate,
-}).pick({
-  id: true,
-  name: true,
-  /** The organisation's own code, unique when set (3.x's category code). */
-  code: true,
-  parentId: true,
-  createdAt: true,
-});
-
-export type ProductCategory = z.infer<typeof ProductCategory>;
-
 const size = () => z.int().min(0).max(100_000_000);
+
+const Barcode = z.string().trim().min(1).max(100);
 
 /** At most 10 options, each a short name and value. */
 const VariantOptions = z
@@ -107,8 +113,18 @@ const VariantOptions = z
 /** What a create or update may set; every field is optional here. */
 const ProductFields = createUpdateSchema(products, {
   name: (name) => name.trim().min(1).max(200),
+  shortName: (name) => name.trim().min(1).max(100),
   code: (code) => code.trim().min(1).max(100),
-  barcode: (barcode) => barcode.trim().min(1).max(100),
+  barcodes: () => z.array(Barcode).max(50),
+  subUnits: () =>
+    z
+      .array(ProductSubUnit)
+      .max(20)
+      .refine(
+        (units) => new Set(units.map((item) => item.unit.toLowerCase())).size === units.length,
+        'each unit once',
+      ),
+  vendorId: () => Id,
   categoryId: () => Id,
   parentId: () => Id,
   variantOptions: () => VariantOptions,
@@ -127,14 +143,20 @@ const ProductFields = createUpdateSchema(products, {
   .pick({
     kind: true,
     name: true,
+    shortName: true,
     code: true,
-    barcode: true,
+    /** The barcodes it has after the change, in order. 409 TAKEN when another product has one. */
+    barcodes: true,
     categoryId: true,
     /** Makes it a variant of that item (not itself a variant, of the same kind); `null` makes it an item again. 400 INVALID_PRODUCT. */
     parentId: true,
     variantOptions: true,
     description: true,
     unit: true,
+    /** The other units it has after the change; none is `unit`. 400 INVALID_INPUT. */
+    subUnits: true,
+    /** One of the organisation's companies. 400 INVALID_REFERENCE. */
+    vendorId: true,
     price: true,
     currency: true,
     imageIds: true,
@@ -145,6 +167,8 @@ const ProductFields = createUpdateSchema(products, {
     plugins: true,
   })
   .extend({
+    /** Deprecated: sets the first of `barcodes` (`null` removes it). Send `barcodes`. */
+    barcode: Barcode.nullable().optional().meta({ deprecated: true }),
     /** The product tags it has after the change. 400 INVALID_TAG. */
     tagIds: z.array(Id).max(50).optional(),
     /**
@@ -154,19 +178,13 @@ const ProductFields = createUpdateSchema(products, {
     values: DataExtensionValuesInput.optional(),
   });
 
-const CategoryFields = createUpdateSchema(productCategories, {
-  name: (name) => name.trim().min(1).max(100),
-  code: (code) => code.trim().min(1).max(100),
-  parentId: () => Id,
-}).pick({ name: true, code: true, parentId: true });
-
 /**
  * The organisation's catalog of goods and services, shared by every plugin.
  * Products are archived, never deleted: orders and invoices keep pointing at
  * them. Plugins read with `products:read` and write with `products:write`.
- * `base` adds what these procedures answer with besides the common errors.
+ * `productsBase` adds what these and the category procedures answer with besides the common errors.
  */
-const base = oc.errors({
+export const productsBase = oc.errors({
   ...COMMON_ERRORS,
   CATEGORY_HAS_CHILDREN: ERRORS.CATEGORY_HAS_CHILDREN,
   INVALID_CATEGORY: ERRORS.INVALID_CATEGORY,
@@ -181,7 +199,7 @@ const base = oc.errors({
 });
 
 export const productsContract = {
-  list: base
+  list: productsBase
     .route({
       method: 'GET',
       path: '/products',
@@ -211,10 +229,22 @@ export const productsContract = {
         minRemainder: z.coerce.number().optional(),
         /** Stock at most this, read as `minRemainder` is. */
         maxRemainder: z.coerce.number().optional(),
+        /** Products that company supplies. */
+        vendorId: Id.optional(),
       }).extend(DataSortQuery.shape),
     )
     .output(cursorPageOf(ProductWithValues)),
-  get: base
+  nextCode: productsBase
+    .route({
+      method: 'GET',
+      path: '/products/next-code',
+      summary: 'Suggest the next product code',
+      description:
+        "The code after the category's highest one (the longest, then the greatest, over its subcategories too) with its last number plus 1: `A-009` → `A-010`. Null when the category has no coded product",
+    })
+    .input(z.object({ categoryId: Id }))
+    .output(z.object({ code: z.string().nullable() })),
+  get: productsBase
     .route({
       method: 'GET',
       path: '/products/{id}',
@@ -223,7 +253,7 @@ export const productsContract = {
     })
     .input(z.object({ id: Id }))
     .output(ProductWithValues),
-  lookup: base
+  lookup: productsBase
     .route({
       method: 'GET',
       path: '/products/lookup',
@@ -233,7 +263,7 @@ export const productsContract = {
     })
     .input(z.object({ ids: IdList }))
     .output(z.object({ data: z.array(ProductWithValues).max(100) })),
-  create: base
+  create: productsBase
     .route({
       method: 'POST',
       path: '/products',
@@ -244,7 +274,7 @@ export const productsContract = {
     })
     .input(ProductFields.required({ kind: true, name: true }))
     .output(ProductWithValues),
-  update: base
+  update: productsBase
     .route({
       method: 'PATCH',
       path: '/products/{id}',
@@ -258,7 +288,7 @@ export const productsContract = {
       ),
     )
     .output(ProductWithValues),
-  use: base
+  use: productsBase
     .route({
       method: 'POST',
       path: '/products/use',
@@ -268,7 +298,7 @@ export const productsContract = {
     })
     .input(z.object({ ids: z.array(Id).min(1).max(100), used: z.boolean() }))
     .output(z.object({ data: z.array(Product).max(100) })),
-  archive: base
+  archive: productsBase
     .route({
       method: 'POST',
       path: '/products/{id}/archive',
@@ -277,7 +307,7 @@ export const productsContract = {
     })
     .input(z.object({ id: Id }))
     .output(ProductWithValues),
-  restore: base
+  restore: productsBase
     .route({
       method: 'POST',
       path: '/products/{id}/restore',
@@ -286,51 +316,4 @@ export const productsContract = {
     })
     .input(z.object({ id: Id }))
     .output(ProductWithValues),
-};
-
-/** Groups of products, nested by `parentId`. */
-export const productCategoriesContract = {
-  list: base
-    .route({
-      method: 'GET',
-      path: '/product-categories',
-      summary: 'List product categories',
-      description: 'Every category, by name',
-    })
-    .output(listOf(ProductCategory)),
-  create: base
-    .route({
-      method: 'POST',
-      path: '/product-categories',
-      successStatus: 201,
-      summary: 'Add a product category',
-      description:
-        '409 TAKEN (same name under the same parent, or a code another category has); 400 INVALID_CATEGORY',
-    })
-    .input(CategoryFields.required({ name: true }))
-    .output(ProductCategory),
-  update: base
-    .route({
-      method: 'PATCH',
-      path: '/product-categories/{id}',
-      summary: 'Change a product category',
-      description: '409 TAKEN; 400 INVALID_CATEGORY (unknown parent, or one of its own)',
-    })
-    .input(
-      CategoryFields.extend({ id: Id }).refine(
-        (value) => Object.keys(value).some((key) => key !== 'id'),
-        'nothing to update',
-      ),
-    )
-    .output(ProductCategory),
-  remove: base
-    .route({
-      method: 'DELETE',
-      path: '/product-categories/{id}',
-      summary: 'Delete a product category',
-      description:
-        'Delete an empty category; its products lose it. 409 CATEGORY_HAS_CHILDREN while it has subcategories',
-    })
-    .input(z.object({ id: Id }))
-    .output(z.object({ ok: z.literal(true) })),
 };

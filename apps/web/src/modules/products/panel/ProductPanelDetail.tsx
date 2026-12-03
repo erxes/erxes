@@ -20,7 +20,9 @@ import {
 import { ProductPanelData } from './ProductPanelData';
 import { ProductPanelVariants } from './ProductPanelVariants';
 import { ProductPanelImages } from './ProductPanelImages';
-import { ProductPriceRows, ProductSizeRows } from './ProductPanelMeasures';
+import { ProductPriceRow, ProductSizeRows } from './ProductPanelMeasures';
+import { AddSubUnitButton, ProductSubUnitsRow } from './ProductPanelSubUnits';
+import { ProductBarcodesRow, ProductVendorRow } from './ProductPanelBarcodes';
 import { useProductEdit } from './useProductEdit';
 
 /**
@@ -65,24 +67,31 @@ export const ProductPanelDetail = ({ product }: { product: ProductWithValues }) 
       <ProductFieldset>
         <div className="border-b px-3 pb-2">
           <PanelSection title={t('panel.general', 'General')} nested>
+            <ProductCategoryRow product={product} />
             <ProductKindRow product={product} />
             <ProductTextRow product={product} code="code" label={t('fields.code', 'Code')} />
+            <ProductTextRow product={product} code="name" label={t('fields.name', 'Name')} />
             <ProductTextRow
               product={product}
-              code="barcode"
-              label={t('fields.barcode', 'Barcode')}
+              code="shortName"
+              label={t('fields.short-name', 'Short name')}
             />
-            <ProductCategoryRow product={product} />
-            <ProductTextRow product={product} code="unit" label={t('fields.unit', 'Unit')} />
-          </PanelSection>
-          <PanelSection title={t('panel.pricing', 'Pricing')} nested>
-            <ProductPriceRows product={product} />
+            <ProductBarcodesRow product={product} />
+            <ProductTextRow
+              product={product}
+              code="unit"
+              label={t('fields.unit', 'Unit')}
+              action={<AddSubUnitButton product={product} />}
+            />
+            <ProductSubUnitsRow product={product} />
+            <ProductPriceRow product={product} />
           </PanelSection>
           {product.kind === 'goods' && (
             <PanelSection title={t('panel.size', 'Size and weight')} nested>
               <ProductSizeRows product={product} />
             </PanelSection>
           )}
+          <ProductVendorRow product={product} />
           <ProductPanelVariants product={product} />
           <PanelSection title={t('panel.usage', 'Apps')} nested>
             <ProductPluginsRow product={product} />

@@ -1,6 +1,6 @@
 import type { CursorQuery, ProductKind, ProductStatus } from '@erxes/core-contract';
 import { caller, type Db, productCategories, products } from '@erxes/core-db';
-import { and, arrayContains, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, arrayContains, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { unique } from '~/lib/contacts';
 import { containsPattern, keysetPage } from '~/lib/keyset';
 import { hasAnyTag } from '~/modules/tags/tagLinks';
@@ -23,6 +23,7 @@ interface ProductQuery {
   departmentId?: string;
   minRemainder?: number;
   maxRemainder?: number;
+  vendorId?: string;
 }
 
 /** Products in a category or any of its subcategories. */
@@ -43,14 +44,15 @@ const usedBy = (query: ProductQuery) => {
   return plugin ? arrayContains(products.plugins, [plugin]) : undefined;
 };
 
-/** Name or code contains the text, or the barcode is it. */
+/** Name, short name or code contains the text, or one of the barcodes is it. */
 export const productSearch = (search: string) => {
   const pattern = containsPattern(search);
 
   return or(
     ilike(products.name, pattern),
+    ilike(products.shortName, pattern),
     ilike(products.code, pattern),
-    eq(products.barcode, search),
+    arrayContains(products.barcodes, [search]),
   );
 };
 
@@ -74,6 +76,7 @@ export const listProducts = async (
       query.kind ? eq(products.kind, query.kind) : undefined,
       query.categoryId ? inCategory(query.categoryId) : undefined,
       query.parentId ? eq(products.parentId, query.parentId) : undefined,
+      query.vendorId ? eq(products.vendorId, query.vendorId) : undefined,
       query.tagIds?.length ? hasAnyTag('product', products.id, query.tagIds) : undefined,
       usedBy(query),
       remainderFilter(query),
@@ -88,6 +91,37 @@ export const listProducts = async (
         .orderBy(...orderBy)
         .limit(limit),
   );
+};
+
+/**
+ * The code after this one: its last number plus 1, as long as it was (`A-009` → `A-010`,
+ * `A-99` → `A-100`); without a number, its last character's next (`AB` → `AC`).
+ */
+const followingCode = (code: string): string | null => {
+  const digits = /\d+$/.exec(code)?.[0];
+
+  if (digits) {
+    return `${code.slice(0, -digits.length)}${(BigInt(digits) + 1n).toString().padStart(digits.length, '0')}`;
+  }
+
+  const characters = Array.from(code);
+  const last = characters.at(-1)?.codePointAt(0);
+
+  if (last === undefined || last >= 0x10ffff) return null;
+
+  return [...characters.slice(0, -1), String.fromCodePoint(last + 1)].join('');
+};
+
+/** The code after the highest in the category and its subcategories: the longest, then the greatest. */
+export const nextProductCode = async (client: Db, categoryId: string) => {
+  const [last] = await client
+    .select({ code: products.code })
+    .from(products)
+    .where(and(inCategory(categoryId), isNotNull(products.code)))
+    .orderBy(desc(sql`char_length(${products.code})`), desc(products.code))
+    .limit(1);
+
+  return { code: last?.code ? followingCode(last.code) : null };
 };
 
 /** The given products in the order asked, archived ones too; unknown ids are left out. */

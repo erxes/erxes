@@ -7,6 +7,7 @@ import {
   products,
 } from '@erxes/core-db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { firstBarcode } from '~/modules/products/productChecks';
 import { type ProductInfo } from './build';
 import { ownReceiptPlugins } from './plugins';
 
@@ -83,7 +84,7 @@ const productInfo = async (tx: Db, ids: string[]) => {
     .select({
       id: products.id,
       code: products.code,
-      barcode: products.barcode,
+      barcode: firstBarcode,
       unit: products.unit,
       categoryId: products.categoryId,
     })

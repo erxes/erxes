@@ -1,8 +1,9 @@
 import { type Product, ProductKind } from '@erxes/core-contract';
 import {
-  IconBarcode,
   IconCategory,
   IconHash,
+  IconLetterCase,
+  IconPackage,
   IconPlug,
   IconPlus,
   IconRuler,
@@ -109,30 +110,34 @@ export const ProductKindRow = ({ product }: { product: Product }) => {
   );
 };
 
-type TTextCode = 'code' | 'barcode' | 'unit';
+type TTextCode = 'name' | 'code' | 'shortName' | 'unit';
 
 const TEXT_FIELD_ICONS: Record<TTextCode, typeof IconHash> = {
+  name: IconPackage,
   code: IconHash,
-  barcode: IconBarcode,
+  shortName: IconLetterCase,
   unit: IconRuler,
 };
 
-/** One text field of the product, saved without touching the others; the unit can't be empty. */
+/** One text field of the product, saved without touching the others; the name and unit can't be empty. */
 export const ProductTextRow = ({
   product,
   code,
   label,
+  action,
 }: {
   product: Product;
   code: TTextCode;
   label: string;
+  /** A button after the value, like the unit's `+` for a sub unit. */
+  action?: ReactNode;
 }) => {
   const edit = useProductEdit();
   const empty = useEmptyText();
 
   const save = (next: string | null) => {
-    if (code === 'unit') {
-      if (next) edit.mutate({ id: product.id, unit: next });
+    if (code === 'name' || code === 'unit') {
+      if (next) edit.mutate({ id: product.id, [code]: next });
 
       return;
     }
@@ -140,15 +145,26 @@ export const ProductTextRow = ({
     edit.mutate({ id: product.id, [code]: next });
   };
 
+  const field = (
+    <ContactTextField
+      scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.${code}`}
+      value={product[code] ?? ''}
+      placeholder={empty}
+      icon={TEXT_FIELD_ICONS[code]}
+      onSave={save}
+    />
+  );
+
   return (
     <PanelField icon={TEXT_FIELD_ICONS[code]} label={label}>
-      <ContactTextField
-        scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.${code}`}
-        value={product[code] ?? ''}
-        placeholder={empty}
-        icon={TEXT_FIELD_ICONS[code]}
-        onSave={save}
-      />
+      {action ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 flex-1">{field}</div>
+          {action}
+        </div>
+      ) : (
+        field
+      )}
     </PanelField>
   );
 };

@@ -6,7 +6,7 @@ import {
   updateCategory,
 } from '~/modules/products/productCategories.service';
 import { findProduct } from '~/modules/products/productChecks';
-import { listProducts, lookupProducts } from '~/modules/products/productList';
+import { listProducts, lookupProducts, nextProductCode } from '~/modules/products/productList';
 import {
   increaseInventories,
   listInventories,
@@ -38,6 +38,9 @@ export const productsRouter = {
   lookup: scoped.products.lookup.handler(async ({ input }) => ({
     data: await withDataValues(db(), TYPE, (await lookupProducts(db(), input.ids)).data),
   })),
+  nextCode: scoped.products.nextCode.handler(({ input }) =>
+    nextProductCode(db(), input.categoryId),
+  ),
   create: scoped.products.create.handler(async ({ input }) =>
     withDataValuesOf(db(), TYPE, await createProduct(db(), input)),
   ),

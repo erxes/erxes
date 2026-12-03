@@ -153,6 +153,7 @@ describe('products', { timeout: 120_000 }, () => {
     for (const event of events.data)
       expect(Object.keys(event.payload).toSorted()).toEqual([
         'barcode',
+        'barcodes',
         'categoryId',
         'changed',
         'code',
@@ -163,6 +164,7 @@ describe('products', { timeout: 120_000 }, () => {
         'productId',
         'status',
         'unit',
+        'vendorId',
       ]);
   });
 

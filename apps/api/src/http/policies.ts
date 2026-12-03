@@ -274,6 +274,7 @@ export const ACCESS = {
   'products.list': { member: 'any', plugin: 'products:read' },
   'products.get': { member: 'any', plugin: 'products:read' },
   'products.lookup': { member: 'any', plugin: 'products:read' },
+  'products.nextCode': { member: 'any', plugin: 'products:read' },
   'products.create': { member: 'products.manage', plugin: 'products:write' },
   'products.update': { member: 'products.manage', plugin: 'products:write' },
   'products.use': { plugin: 'products:write' },

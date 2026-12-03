@@ -1,24 +1,34 @@
-import type { ProductKind } from '@erxes/core-contract';
+import type { ProductKind, ProductSubUnit } from '@erxes/core-contract';
 import {
   caller,
+  companies,
+  currentScope,
   type Db,
   files,
   pluginInstallations,
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import { tagIdsColumn } from '~/modules/tags/tagLinks';
 import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
+import { lockKeys } from '~/lib/locks';
 
-/** A product's columns and its tag ids. */
+/** A product's first barcode: the deprecated `barcode`, and the one a receipt shows. */
+export const firstBarcode = sql<string | null>`(${products.barcodes})[1]`;
+
+/** A product's columns, its first barcode and its tag ids. */
 export const productColumns = {
   ...getTableColumns(products),
+  barcode: firstBarcode,
   tagIds: tagIdsColumn('product', products.id),
 };
 
-export type ProductRow = typeof products.$inferSelect & { tagIds: string[] };
+export type ProductRow = typeof products.$inferSelect & {
+  barcode: string | null;
+  tagIds: string[];
+};
 
 export const findProduct = async (client: Db, id: string): Promise<ProductRow> => {
   const [row] = await client
@@ -101,15 +111,41 @@ export const pluginsFor = async (
   return wanted;
 };
 
+/** 400 INVALID_REFERENCE unless the vendor is one of the organisation's companies. */
+export const checkVendor = async (client: Db, id: string | null | undefined) => {
+  if (!id) return;
+
+  const [row] = await client
+    .select({ id: companies.id })
+    .from(companies)
+    .where(eq(companies.id, id))
+    .limit(1);
+
+  if (!row) throw fail('INVALID_REFERENCE', 'No such company', { field: 'vendorId' });
+};
+
+/** 400 INVALID_INPUT when a sub unit is the product's own unit. */
+export const checkSubUnits = (unit: string, subUnits: ProductSubUnit[]) => {
+  const own = unit.trim().toLowerCase();
+
+  if (subUnits.some((item) => item.unit.trim().toLowerCase() === own)) {
+    const message = 'A sub unit is the product’s own unit';
+
+    throw fail('INVALID_INPUT', message, { issues: [{ path: ['subUnits'], message }] });
+  }
+};
+
 /**
- * 409 TAKEN when another product has the code or barcode, with its id
- * (`data.id`): a plugin syncing its
- * own catalog starts using that product instead of making a copy.
+ * 409 TAKEN when another product has the code or one of the barcodes, with its id
+ * (`data.id`): a plugin syncing its own catalog starts using that product instead of
+ * making a copy. Barcodes are locked first, so two saves of the same one take turns.
  */
 export const checkUnique = async (
   client: Db,
-  input: { code?: string | null; barcode?: string | null },
+  input: { code?: string | null; barcodes?: string[] },
   self?: string,
+  /** The input field a taken barcode is reported under: `barcode` when sent the deprecated way. */
+  barcodeField: 'barcodes' | 'barcode' = 'barcodes',
 ) => {
   const same = (match: SQL) =>
     client
@@ -127,10 +163,31 @@ export const checkUnique = async (
     throw fail('TAKEN', 'Another product has this code', { field: 'code', id: byCode });
   }
 
-  const byBarcode = input.barcode ? await same(eq(products.barcode, input.barcode)) : undefined;
+  const barcodes = unique(input.barcodes ?? []);
 
-  if (byBarcode) {
-    throw fail('TAKEN', 'Another product has this barcode', { field: 'barcode', id: byBarcode });
+  if (!barcodes.length) return;
+
+  const orgId = currentScope()?.orgId ?? '';
+
+  await lockKeys(
+    client,
+    barcodes.map((barcode) => `core:product-barcode:${orgId}:${barcode}`),
+  );
+
+  const [taken] = await client
+    .select({ id: products.id, barcodes: products.barcodes })
+    .from(products)
+    .where(
+      and(arrayOverlaps(products.barcodes, barcodes), self ? ne(products.id, self) : undefined),
+    )
+    .limit(1);
+
+  if (taken) {
+    throw fail('TAKEN', 'Another product has this barcode', {
+      field: barcodeField,
+      id: taken.id,
+      values: barcodes.filter((barcode) => taken.barcodes.includes(barcode)),
+    });
   }
 };
 

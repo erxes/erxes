@@ -68,8 +68,11 @@ const distinctOf = async (client: Db, column: SQL<string>) =>
 /** What the products list filters by (its Data Extensions fields come with every list's). */
 export const productFields = async (client: Db): Promise<FieldSpec[]> => [
   field('name', 'Name', 'text', sql`${products.name}`),
+  field('shortName', 'Short name', 'text', sql`${products.shortName}`),
   field('code', 'Code', 'text', sql`${products.code}`),
-  field('barcode', 'Barcode', 'text', sql`${products.barcode}`),
+  // Every barcode, space separated: "contains" finds any of them.
+  field('barcode', 'Barcode', 'text', sql`array_to_string(${products.barcodes}, ' ')`),
+  field('vendorId', 'Vendor', 'company', sql`${products.vendorId}`),
   field('kind', 'Type', 'select', sql`${products.kind}`, { options: [...PRODUCT_KINDS] }),
   await categoryField(client),
   field('price', 'Price', 'number', sql`${products.price}`),

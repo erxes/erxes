@@ -55,6 +55,14 @@ const RESULT: Record<string, DataResultType> = {
 
 const at = (row: SQL, column: string) => sql`${row}.${sql.identifier(column)}`;
 
+/** Native fields read some other way than their own column, by record type and key. */
+const COMPUTED: Record<string, Record<string, (row: SQL) => SQL>> = {
+  'core.product': {
+    price: (row) => majorUnits(at(row, 'price'), at(row, 'currency')),
+    barcode: (row) => sql`(${at(row, 'barcodes')})[1]`,
+  },
+};
+
 /** Currencies whose amounts don't have 2 decimals, so a minor-unit amount divides right. */
 const ODD_DIGITS = Intl.supportedValuesOf('currency')
   .map((code) => [code, currencyDigits(code)] as const)
@@ -85,10 +93,7 @@ const coreSource = (recordType: string): NativeSource | null => {
       key,
       {
         type: RESULT[type] ?? 'text',
-        read:
-          recordType === 'core.product' && key === 'price'
-            ? (row) => majorUnits(at(row, 'price'), at(row, 'currency'))
-            : (row) => at(row, snake(key)),
+        read: COMPUTED[recordType]?.[key] ?? ((row) => at(row, snake(key))),
       },
     ]),
   );

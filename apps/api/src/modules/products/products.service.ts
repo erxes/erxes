@@ -14,8 +14,10 @@ import { checkTagIds } from '~/modules/tags/tags.service';
 import {
   checkCategory,
   checkImages,
+  checkSubUnits,
   checkUnique,
   checkVariant,
+  checkVendor,
   findProduct,
   pluginsFor,
   productColumns,
@@ -27,9 +29,32 @@ type ProductFields = Omit<
   Partial<typeof products.$inferInsert>,
   'id' | 'orgId' | 'status' | 'createdBy' | 'createdAt' | 'updatedAt' | 'archivedAt'
 > & {
+  /** Deprecated: the first barcode; `null` removes it. */
+  barcode?: string | null;
   tagIds?: string[];
   /** Data Extensions values by field key. */
   values?: Record<string, unknown>;
+};
+
+/**
+ * The barcodes to save and the input field a taken one is reported under: `barcodes` as sent,
+ * or the deprecated `barcode` in place of the first.
+ */
+const barcodesOf = (
+  barcodes: string[] | undefined,
+  barcode: string | null | undefined,
+  before?: ProductRow,
+) => {
+  if (barcodes !== undefined || barcode === undefined) {
+    return { barcodes: barcodes && unique(barcodes), field: 'barcodes' as const };
+  }
+
+  const rest = (before?.barcodes ?? []).slice(1);
+
+  return {
+    barcodes: unique(barcode === null ? rest : [barcode, ...rest]),
+    field: 'barcode' as const,
+  };
 };
 
 /**
@@ -38,11 +63,20 @@ type ProductFields = Omit<
  */
 const writable = async (
   client: Db,
-  { tagIds: tags, values: _values, ...input }: ProductFields,
+  { tagIds: tags, values: _values, barcode, ...fields }: ProductFields,
   before?: ProductRow,
 ) => {
+  const { barcodes, field } = barcodesOf(fields.barcodes, barcode, before);
+  // Drizzle skips an undefined `barcodes`: the stored ones stay.
+  const input = { ...fields, barcodes };
+
   await checkCategory(client, input.categoryId);
-  await checkUnique(client, input, before?.id);
+  await checkVendor(client, input.vendorId);
+  await checkUnique(client, input, before?.id, field);
+
+  if (input.subUnits !== undefined || input.unit !== undefined) {
+    checkSubUnits(input.unit ?? before?.unit ?? 'pcs', input.subUnits ?? before?.subUnits ?? []);
+  }
 
   if (input.parentId !== undefined || input.kind !== undefined) {
     const kind = input.kind ?? before?.kind;
@@ -100,10 +134,12 @@ const announce = async (
         name: row.name,
         code: row.code,
         barcode: row.barcode,
+        barcodes: row.barcodes,
         kind: row.kind,
         status: row.status,
         categoryId: row.categoryId,
         unit: row.unit,
+        vendorId: row.vendorId,
         price: row.price,
         currency: row.currency,
         changed: Object.keys(changes ?? {}),

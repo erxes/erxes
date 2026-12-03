@@ -3388,6 +3388,16 @@
         }
       }
     },
+    "nextCode": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/products/next-code"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

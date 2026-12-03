@@ -1,5 +1,5 @@
 import type { CompanyMerge } from '@erxes/core-contract';
-import { companies, customerCompanies, db, type Db } from '@erxes/core-db';
+import { companies, customerCompanies, db, type Db, products } from '@erxes/core-db';
 import { COMPANY_MERGE_FIELDS } from '@erxes/core-db/enums';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
@@ -15,8 +15,12 @@ const MERGE_FILLED = COMPANY_MERGE_FIELDS.filter(
   (field) => field !== 'primaryName' && field !== 'primaryEmail' && field !== 'primaryPhone',
 );
 
-/** People links and tags move to the kept company before the others go. */
+/** People links, tags and the products they supply move to the kept company before the others go. */
 const moveRelations = async (tx: Db, keepId: string, otherIds: string[]) => {
+  await tx
+    .update(products)
+    .set({ vendorId: keepId, updatedAt: sql`now()` })
+    .where(inArray(products.vendorId, otherIds));
   await tx.execute(sql`
     INSERT INTO ${customerCompanies} (customer_id, company_id)
     SELECT customer_id, ${keepId} FROM ${customerCompanies}
