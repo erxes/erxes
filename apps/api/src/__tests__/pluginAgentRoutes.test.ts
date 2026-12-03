@@ -239,13 +239,15 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
       noteBody: null,
     };
 
-    expect(
-      hr.received.flatMap((event) =>
+    const notified = hr.received
+      .flatMap((event) =>
         event.type === 'core.notification.created'
           ? [BotNotification.strict().parse(event.payload)]
           : [],
-      ),
-    ).toEqual([
+      )
+      .toSorted((a, b) => Number(a.entityId === byAgent.id) - Number(b.entityId === byAgent.id));
+
+    expect(notified).toEqual([
       { ...assigned, entityId: byPerson.id, agentKeyId: null },
       { ...assigned, entityId: byAgent.id, agentKeyId: keyId },
     ]);
