@@ -231,4 +231,46 @@ describe('plugins that run In Team agents', { timeout: 120_000 }, () => {
       new Set(own.map((agent) => agent.userId)),
     );
   });
+
+  it("runs a made agent with its own instructions first, then the plugin's brief", async () => {
+    const scout = await madeAgent(t.owner(), 'Scout');
+    const brief = 'This run: list the customers added today.';
+
+    hr.answers.agentSetup = (request) => ({
+      audience: 'team',
+      agentId: request.instance,
+      instructions: brief,
+    });
+    model.script(() => ({ text: 'Listed.' }));
+
+    expect(
+      await t.hr().agents.pluginAsk({
+        key: 'teammate',
+        instance: scout.id,
+        conversation: 'brief',
+        text: 'Go.',
+      }),
+    ).toMatchObject({ answer: 'Listed.' });
+
+    const system = systemOf(model.chats().at(-1) ?? { model: '', messages: [] });
+
+    expect(system).toContain('You are Scout.');
+    expect(system.indexOf(brief)).toBeGreaterThan(system.indexOf('You are Scout.'));
+
+    hr.answers.agentSetup = (request) => ({
+      audience: 'team',
+      agentId: request.instance,
+      instructions: brief,
+      model: CLERK_MODEL,
+    });
+
+    await expect(
+      t.hr().agents.pluginAsk({
+        key: 'teammate',
+        instance: scout.id,
+        conversation: 'brief-model',
+        text: 'Go.',
+      }),
+    ).rejects.toMatchObject({ status: 502, code: 'AGENT_RUN_FAILED' });
+  });
 });

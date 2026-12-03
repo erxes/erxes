@@ -64,7 +64,8 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   this plugin's bot, so what it is assigned or mentioned in comes to `/api/events` as
   `core.notification.created` (`BotNotification`). `agents.pluginTeam` lists the agents it runs,
   with the bot's `userId`; a setup that answers `{ audience: 'team', agentId }` runs that agent's
-  own instructions, model and key (core answers 404 for an agent the plugin doesn't run). Keep
+  own instructions, model and key, and `instructions` beside `agentId` add this run's brief after
+  the agent's own (core answers 404 for an agent the plugin doesn't run). Keep
   the plugin's own settings for an agent by its id, never a second agent list.
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.

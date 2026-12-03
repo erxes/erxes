@@ -76,8 +76,9 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
  * `portalId` gives it the portal's guest routes, and `customerId` that customer's own; a `team`
  * agent takes neither. `agentId` instead runs one of the organisation's made agents the plugin
- * runs In Team (`runsTeamAgents`, `agents.pluginTeam`) with its own instructions, model, key
- * and web, so the answer names none of them; another agent fails the run with 404 NOT_FOUND.
+ * runs In Team (`runsTeamAgents`, `agents.pluginTeam`) with its own model, key and web, which the
+ * answer doesn't name, and its own instructions followed by the answer's `instructions`, if any;
+ * another agent fails the run with 404 NOT_FOUND.
  */
 export const PluginAgentSetup = z
   .object({
@@ -98,13 +99,9 @@ export const PluginAgentSetup = z
   .refine(
     (setup) =>
       setup.agentId === null ||
-      (setup.instructions === undefined &&
-        setup.provider === null &&
-        setup.model === null &&
-        setup.keyId === null &&
-        !setup.web),
+      (setup.provider === null && setup.model === null && setup.keyId === null && !setup.web),
     {
-      message: 'a made agent runs with its own instructions, model, key and web',
+      message: 'a made agent runs with its own model, key and web',
       path: ['agentId'],
     },
   )

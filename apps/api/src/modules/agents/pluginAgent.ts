@@ -102,7 +102,9 @@ const ownSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
 const runsWith = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
   if (!setup.agentId) return ownSetup(tx, plugin, setup);
 
-  const { instructions, provider, model, web, keyId } = await agentRunBy(tx, plugin, setup.agentId);
+  const agent = await agentRunBy(tx, plugin, setup.agentId);
+  const { provider, model, web, keyId } = agent;
+  const instructions = [agent.instructions, setup.instructions ?? []].flat().join('\n\n');
 
   return { instructions, provider, model, web, keyId };
 };
