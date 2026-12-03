@@ -20,6 +20,11 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
   let hr: Awaited<ReturnType<typeof pluginRest>>;
   let keyId = '';
 
+  const updated = (subjectId: string) =>
+    hr.received
+      .filter((event) => event.type === 'core.customer.updated' && event.subjectId === subjectId)
+      .map(({ actorType, actorId, agentKeyId }) => ({ actorType, actorId, agentKeyId }));
+
   beforeAll(async () => {
     model = await fakeModel(KEY);
     hr = await pluginRest(t.url(''));
@@ -28,9 +33,9 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '3.0.0',
-      scopes: ['agents:run', 'users:write'],
+      scopes: ['agents:run', 'users:write', 'customers:read'],
       api: { url: hr.url, docs: [{ audience: 'member', path: '/openapi/member.json' }] },
-      subscriptions: ['core.notification.created'],
+      subscriptions: ['core.notification.created', 'core.customer.updated'],
       permissions: [{ action: 'hr.leave.view', label: 'View leave' }],
       agents: [{ key: 'helper', name: 'Leave helper', summary: 'Answers questions about leave' }],
     });
@@ -165,6 +170,37 @@ describe("a plugin agent calling its plugin's routes for a member", () => {
       agentKeyId: null,
       agentKeyName: null,
     });
+  });
+
+  it('names the agent key on an event it delivers, and null for a person’s own change', async () => {
+    const byPerson = await t.owner().customers.create({ firstName: 'Oyun' });
+    const byAgent = await t.owner().customers.create({ firstName: 'Gerel' });
+
+    await t.member().customers.update({ id: byPerson.id, lastName: 'Bat' });
+    model.script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'customers.update', input: { id: byAgent.id, lastName: 'Bat' } },
+        },
+        { text: 'Updated.' },
+      ),
+    );
+    await t.hr().agents.pluginAsk({
+      key: 'helper',
+      instance: 'contacts',
+      conversation: 'gerel',
+      text: 'Gerel’s last name is Bat',
+      forUserId: t.ids.member,
+    });
+    await settle();
+
+    expect(updated(byPerson.id)).toEqual([
+      { actorType: 'user', actorId: t.ids.member, agentKeyId: null },
+    ]);
+    expect(updated(byAgent.id)).toEqual([
+      { actorType: 'user', actorId: t.ids.member, agentKeyId: keyId },
+    ]);
   });
 
   it("tells a bot the change's title, and the agent key when an agent made it for a member", async () => {

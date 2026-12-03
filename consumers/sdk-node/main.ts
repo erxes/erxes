@@ -111,6 +111,7 @@ try {
     entityId: null,
     actorType: 'system',
     actorId: null,
+    agentKeyId: null,
     payload: {},
     summary: null,
     link: null,

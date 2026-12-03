@@ -47,7 +47,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      member as the session's `sub` (`PluginMember.userId`), with the key in the `agentKey` claim
      (`agentKeyId`), which an event the plugin publishes for them names next to the actor
      (`core_publish_event`'s `p_agent_key_id`, `EventInput.agentKeyId`; another organisation's
-     key is refused) so its timeline entry and a notified bot carry it. Without `forUserId` the run has the key's own rights: that is for the plugin's
+     key is refused) so its timeline entry and a notified bot carry it. Every event core hands
+     out (`CoreEvent`: a plugin's `/events`, a webhook, `events.list`, an automation's `event`)
+     names it as `agentKeyId`, core's own changes too, and null for a person's own. Without `forUserId` the run has the key's own rights: that is for the plugin's
      own background work, and a run a person starts always names them. A key, an agent's too, uses only the
      organisation's connections it opens (`core_api_keys.integrations`) or manages, never its
      maker's personal ones. `agents.pluginThread` opens a conversation in the assistant chat of an

@@ -20,6 +20,7 @@ const notice = (kind: string, noteId: string | null): DeliveredEvent => ({
     entityId: 'customer-1',
     actorType: 'user',
     actorId: 'user-1',
+    agentKeyId: null,
     payload: {
       userId: 'bot-1',
       plugin: '__id__',
