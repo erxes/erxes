@@ -92,26 +92,32 @@ export const listProducts = async (
   );
 };
 
+/** How many codes after the highest are tried before giving up on a suggestion. */
+const NEXT_CODE_TRIES = 50;
+
 /**
- * The code after this one: its last number plus 1, as long as it was (`A-009` → `A-010`,
- * `A-99` → `A-100`); without a number, its last character's next (`AB` → `AC`).
+ * The codes after this one: its last number plus 1, 2 …, as long as it was (`A-009` → `A-010`,
+ * `A-99` → `A-100`). None when it doesn't end in a number.
  */
-const followingCode = (code: string): string | null => {
+const followingCodes = (code: string): string[] => {
   const digits = /\d+$/.exec(code)?.[0];
 
-  if (digits) {
-    return `${code.slice(0, -digits.length)}${(BigInt(digits) + 1n).toString().padStart(digits.length, '0')}`;
-  }
+  if (!digits) return [];
 
-  const characters = Array.from(code);
-  const last = characters.at(-1)?.codePointAt(0);
+  const prefix = code.slice(0, -digits.length);
 
-  if (last === undefined || last >= 0x10ffff) return null;
-
-  return [...characters.slice(0, -1), String.fromCodePoint(last + 1)].join('');
+  return Array.from(
+    { length: NEXT_CODE_TRIES },
+    (_, step) =>
+      `${prefix}${(BigInt(digits) + BigInt(step + 1)).toString().padStart(digits.length, '0')}`,
+  );
 };
 
-/** The code after the highest in the category and its subcategories: the longest, then the greatest. */
+/**
+ * The first free code after the highest in the category and its subcategories (the longest,
+ * then the greatest). Codes are unique across the catalog, so one another category took is
+ * skipped. Null when the highest doesn't end in a number.
+ */
 export const nextProductCode = async (client: Db, categoryId: string) => {
   const [last] = await client
     .select({ code: products.code })
@@ -120,7 +126,25 @@ export const nextProductCode = async (client: Db, categoryId: string) => {
     .orderBy(desc(sql`char_length(${products.code})`), desc(products.code))
     .limit(1);
 
-  return { code: last?.code ? followingCode(last.code) : null };
+  const candidates = last?.code ? followingCodes(last.code) : [];
+
+  if (!candidates.length) return { code: null };
+
+  const taken = new Set(
+    (
+      await client
+        .select({ code: sql<string>`lower(${products.code})` })
+        .from(products)
+        .where(
+          inArray(
+            sql`lower(${products.code})`,
+            candidates.map((code) => code.toLowerCase()),
+          ),
+        )
+    ).map((row) => row.code),
+  );
+
+  return { code: candidates.find((code) => !taken.has(code.toLowerCase())) ?? null };
 };
 
 /** The given products in the order asked, archived ones too; unknown ids are left out. */

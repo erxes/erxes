@@ -122,6 +122,27 @@ describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
     expect(await t.owner().products.nextCode({ categoryId: juice.id })).toEqual({ code: 'A-0101' });
   });
 
+  it('skips a code another category took, and suggests none after a code without a number', async () => {
+    const owner = t.owner();
+    const snacks = await owner.productCategories.create({ name: 'Snacks' });
+    const sweets = await owner.productCategories.create({ name: 'Sweets' });
+    const gifts = await owner.productCategories.create({ name: 'Gifts' });
+
+    await owner.products.create({
+      kind: 'goods',
+      name: 'Chips',
+      code: 'S-1',
+      categoryId: snacks.id,
+    });
+    // Codes are unique whatever the case, so `s-2` takes `S-2`.
+    await owner.products.create({ kind: 'goods', name: 'Gum', code: 's-2', categoryId: sweets.id });
+    await owner.products.create({ kind: 'goods', name: 'Bar', code: 'S-3' });
+    expect(await owner.products.nextCode({ categoryId: snacks.id })).toEqual({ code: 'S-4' });
+
+    await owner.products.create({ kind: 'goods', name: 'Box', code: 'GIFT', categoryId: gifts.id });
+    expect(await owner.products.nextCode({ categoryId: gifts.id })).toEqual({ code: null });
+  });
+
   it('filters products by fractional stock between bounds', async () => {
     const owner = t.owner();
     const { id: categoryId } = await owner.productCategories.create({ name: 'Pantry' });

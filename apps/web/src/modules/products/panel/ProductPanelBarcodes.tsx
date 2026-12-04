@@ -34,20 +34,33 @@ export const RemoveButton = ({ label, onClick }: { label: string; onClick: () =>
  */
 export const ProductBarcodesRow = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
-  const edit = useProductEdit();
+  const edit = useProductEdit(product.id);
   const empty = useEmptyText();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [first, ...rest] = product.barcodes;
+  // The list being saved: a barcode scanned before the last save answers builds on it, not on
+  // the stored list. Null once the stored list caught up (or a save failed), showing that one.
+  const [edited, setEdited] = useState<string[] | null>(null);
+  const barcodes = edited ?? product.barcodes;
+  const [first, ...rest] = barcodes;
 
-  const save = (barcodes: string[]) => edit.mutate({ id: product.id, barcodes });
+  const save = (next: string[]) => {
+    setEdited(next);
+    edit.mutate(
+      { id: product.id, barcodes: next },
+      {
+        onSuccess: () => setEdited((current) => (current === next ? null : current)),
+        onError: () => setEdited(null),
+      },
+    );
+  };
 
   const add = () => {
     const next = draft.trim();
 
     if (!next) return;
 
-    if (!product.barcodes.includes(next)) save([...product.barcodes, next]);
+    if (!barcodes.includes(next)) save([...barcodes, next]);
 
     setDraft('');
   };
@@ -73,12 +86,12 @@ export const ProductBarcodesRow = ({ product }: { product: Product }) => {
         </PanelFieldTrigger>
         <RecordTableInlineCell.Content className="w-64">
           <div className="flex flex-col gap-1 p-1">
-            {product.barcodes.map((barcode) => (
+            {barcodes.map((barcode) => (
               <div key={barcode} className="flex h-7 items-center gap-1 pl-2 text-sm">
                 <span className="truncate font-mono">{barcode}</span>
                 <RemoveButton
                   label={t('barcodes.remove', 'Remove {{barcode}}', { barcode })}
-                  onClick={() => save(product.barcodes.filter((item) => item !== barcode))}
+                  onClick={() => save(barcodes.filter((item) => item !== barcode))}
                 />
               </div>
             ))}

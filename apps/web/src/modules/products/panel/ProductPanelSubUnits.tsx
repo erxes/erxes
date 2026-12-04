@@ -179,7 +179,7 @@ const SubUnitsEditor = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('product');
-  const edit = useProductEdit();
+  const edit = useProductEdit(product.id);
 
   const [drafts, setDrafts] = useState(() => [
     ...product.subUnits.map(({ unit, ratio }) => draftOf(unit, ratio)),

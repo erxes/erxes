@@ -128,8 +128,10 @@ export const products = pgTable(
       .where(sql`${table.code} IS NOT NULL`),
     // In the list's order (newest first, as keysetPage sorts), so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
-    // Search: "contains" on the name and the code.
+    // Search: "contains" on the names and the code. Each branch of the search has an index, so
+    // Postgres ORs them instead of reading every product.
     index('core_products_name_trgm_idx').using('gin', table.name.op('gin_trgm_ops')),
+    index('core_products_short_name_trgm_idx').using('gin', table.shortName.op('gin_trgm_ops')),
     index('core_products_code_trgm_idx').using('gin', table.code.op('gin_trgm_ops')),
     index('core_products_org_category_idx').on(table.orgId, table.categoryId),
     index('core_products_org_parent_idx')

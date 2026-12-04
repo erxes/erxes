@@ -1,5 +1,5 @@
 {
-  "id": "2e60dabc-1a8f-477d-96b1-df6dbd5b5f1c",
+  "id": "e2f38950-8b71-4e46-98a0-a8b61815ff06",
   "prevId": "8c50f51b-5310-46bb-8038-fdd6f1504e93",
   "version": "7",
   "dialect": "postgresql",
@@ -9206,6 +9206,22 @@
           "columns": [
             {
               "expression": "name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "gin_trgm_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "core_products_short_name_trgm_idx": {
+          "name": "core_products_short_name_trgm_idx",
+          "columns": [
+            {
+              "expression": "short_name",
               "isExpression": false,
               "asc": true,
               "nulls": "last",

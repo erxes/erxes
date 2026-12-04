@@ -233,7 +233,7 @@ export const productsContract = {
       path: '/products/next-code',
       summary: 'Suggest the next product code',
       description:
-        "The code after the category's highest one (the longest, then the greatest, over its subcategories too) with its last number plus 1: `A-009` → `A-010`. Null when the category has no coded product",
+        "The first free code after the category's highest one (the longest, then the greatest, over its subcategories too), counting up its last number: `A-009` → `A-010`, or `A-011` when another category has `A-010`. Null when the category has no coded product or its highest code doesn't end in a number",
     })
     .input(z.object({ categoryId: Id }))
     .output(z.object({ code: z.string().nullable() })),

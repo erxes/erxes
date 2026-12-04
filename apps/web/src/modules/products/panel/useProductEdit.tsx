@@ -8,8 +8,9 @@ import { productFieldError } from './productErrors';
 /**
  * Saves the fields a member changed in the panel (only those). A failure shows
  * in a toast; a code or barcode another product has links to that product.
+ * `productId`: its saves run one after another, so a later one never lands first.
  */
-export const useProductEdit = () => {
+export const useProductEdit = (productId?: string) => {
   const { t } = useTranslation('product');
   const { toast } = useToast();
   const { openProduct } = useOpenProduct();
@@ -17,6 +18,7 @@ export const useProductEdit = () => {
 
   return useMutation(
     orpc.products.update.mutationOptions({
+      ...(productId && { scope: { id: `product:${productId}` } }),
       onSuccess: store,
       onError: (error) => {
         const fieldError = productFieldError(error, t);
