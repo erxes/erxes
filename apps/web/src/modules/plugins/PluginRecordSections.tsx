@@ -1,4 +1,5 @@
 import {
+  Form,
   PanelSection,
   type RecordRef,
   Spinner,
@@ -41,24 +42,26 @@ const useHiddenWhileEmpty = (body: RefObject<HTMLElement | null>) =>
     return () => observer.disconnect();
   }, [body]);
 
+export type PluginSectionFrame = 'panel' | 'nested' | 'card';
+
 /**
  * One plugin's section in a page core or another plugin draws: its heading in the member's
  * language, then what it draws, kept apart if it crashes and hidden while empty. `nested` for a
- * section among a form's rows.
+ * section among a form's rows, `card` for one of a settings page's cards.
  */
 export const PluginSection = ({
   plugin,
   title,
   icon,
   resetKey,
-  nested,
+  frame = 'panel',
   children,
 }: {
   plugin: string;
   title: string;
   icon: ElementType;
   resetKey: string;
-  nested?: boolean;
+  frame?: PluginSectionFrame;
   children: ReactNode;
 }) => {
   const text = usePluginText();
@@ -66,13 +69,19 @@ export const PluginSection = ({
 
   useHiddenWhileEmpty(body);
 
-  return (
-    <PanelSection title={text(plugin, title)} icon={icon} nested={nested}>
-      <div ref={body} className="contents">
-        <PluginBoundary name={plugin} compact resetKey={resetKey}>
-          <Suspense fallback={<Spinner size="sm" />}>{children}</Suspense>
-        </PluginBoundary>
-      </div>
+  const content = (
+    <div ref={body} className="contents">
+      <PluginBoundary name={plugin} compact resetKey={resetKey}>
+        <Suspense fallback={<Spinner size="sm" />}>{children}</Suspense>
+      </PluginBoundary>
+    </div>
+  );
+
+  return frame === 'card' ? (
+    <Form.Section title={text(plugin, title)}>{content}</Form.Section>
+  ) : (
+    <PanelSection title={text(plugin, title)} icon={icon} nested={frame === 'nested'}>
+      {content}
     </PanelSection>
   );
 };

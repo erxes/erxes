@@ -79,6 +79,18 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      other installed plugins' record types with `activities.create`, as itself or its own bot and
      without `occurredAt`, shown under that record's own permission and record access. The event
      name, its payload, the `kind` and `plugin` fields and the scope are the contract.
+     A manifest with `runsTeamAgents: true`, installed with `agents:run`, runs the organisation's
+     made agents that are In Team (`apps/api/src/modules/agents/teamAccounts.ts`): each one's team
+     account becomes its bot with the same user id, so what the agent is assigned or mentioned in
+     reaches it as `core.notification.created` and core's own replies leave it alone. Several
+     runners: the agent's `runner` (`agents.update`, 400 `INVALID_INPUT` for one that isn't) picks;
+     installing a runner moves the agents core ran to it, uninstalling one to the next or back to
+     core. `agents.pluginTeam` (scope `agents:run`) lists the agents it runs (`Agent`, with the bot
+     as `userId` and `keyRules`: the key's `areas`, `pluginAccess` and `actions`), and a setup answer's `agentId` runs one with its own model, key and web, naming
+     none of them itself, and its own instructions followed by the answer's `instructions`, if
+     any (404 `NOT_FOUND` for an agent it doesn't run); `apiTools: false` beside it runs the agent
+     without API tools, whatever its key (default `true`). The flag, the procedure, `agentId`,
+     `apiTools` and `runner` are the contract.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the
@@ -168,9 +180,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      are the contract;
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
-     `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
+     `CONFIG` (`name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
      `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
-     renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
+     renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
+     apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
+     its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
+     its apps. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"
      (`apps/web/src/modules/settings/components/SettingsSidebar.tsx`). `integrations`
@@ -217,7 +232,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `hosts: 'all'` puts one on every record: core draws its `Detail` under each plugin record's
      Detail and on customers and companies (`EveryRecordSections` in
      `apps/web/src/modules/plugins/PluginRecordSections.tsx`), and a host's `RecordExtensions`
-     leaves it out, so it shows once; its `New` and `Card` go where hosts place them. A
+     leaves it out, so it shows once; its `New` and `Card` go where hosts place them. The host
+     `core:agent` is a made agent's page in Settings › Agents
+     (`apps/web/src/modules/settings/agents/AgentPluginParts.tsx`): an extension's `Detail` shows
+     under Setup and a `relationTabs` entry with that host is a tab, each given the agent's id as
+     `contentId` (no contacts). A
      host may share the record's or the draft's customer and company as `contacts`
      (`TRecordExtensionContacts`), with an `onChange` that lets a section set them. A draft section
      gets the opener's `defaults` and sets its save on its `ref` (`TDraftExtensionProps`,

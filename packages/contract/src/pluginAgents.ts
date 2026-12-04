@@ -1,8 +1,16 @@
 import { AGENT_AUDIENCES, AGENT_WHEN_BUSY } from '@erxes/core-db/assistantEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentRunUsage, AgentSettings } from './agents';
-import { Id } from './common';
+import {
+  AGENT_RUNS_MAX,
+  Agent,
+  AgentAnswer,
+  AgentRun,
+  AgentRunUsage,
+  AgentSettings,
+} from './agents';
+import { ApiKey } from './apiKeys';
+import { Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AgentConversationKey, IntegrationKey, PluginName } from './values';
 
@@ -68,10 +76,18 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * organisation's default. `keyId`: an API key made for this plugin (`apiKeys.create` with
  * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
  * `portalId` gives it the portal's guest routes, and `customerId` that customer's own; a `team`
- * agent takes neither.
+ * agent takes neither. `agentId` instead runs one of the organisation's made agents the plugin
+ * runs In Team (`runsTeamAgents`, `agents.pluginTeam`) with its own model, key and web, which the
+ * answer doesn't name, and its own instructions followed by the answer's `instructions`, if any;
+ * another agent fails the run with 404 NOT_FOUND. `apiTools: false` runs it without API tools,
+ * whatever its key, for a run that only reads the text it is given; it then takes no `keyId` or
+ * `portalId`.
  */
-export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
-  .extend({
+export const PluginAgentSetup = z
+  .object({
+    instructions: AgentSettings.shape.instructions.optional(),
+    agentId: Id.nullable().default(null),
+    apiTools: z.boolean().default(true),
     provider: AgentSettings.shape.provider.default(null),
     model: AgentSettings.shape.model.default(null),
     web: AgentSettings.shape.web.default(false),
@@ -79,6 +95,23 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
     portalId: AgentSettings.shape.portalId.default(null),
     customerId: Id.nullable().default(null),
     audience: PluginAgentAudience.default('customer'),
+  })
+  .refine((setup) => setup.agentId !== null || setup.instructions !== undefined, {
+    message: 'instructions, or the agentId of a made agent it runs',
+    path: ['instructions'],
+  })
+  .refine(
+    (setup) =>
+      setup.agentId === null ||
+      (setup.provider === null && setup.model === null && setup.keyId === null && !setup.web),
+    {
+      message: 'a made agent runs with its own model, key and web',
+      path: ['agentId'],
+    },
+  )
+  .refine((setup) => setup.apiTools || (setup.keyId === null && setup.portalId === null), {
+    message: 'a run without API tools takes no key or portal',
+    path: ['apiTools'],
   })
   .refine((setup) => setup.customerId === null || setup.portalId !== null, {
     message: 'a customer goes with a portal',
@@ -146,7 +179,7 @@ const running = base.errors({
 });
 
 const SETUP_FAILS =
-  "403 AGENT_REFUSED: the plugin's setup answered 403, refusing this conversation (data.plugin names it). 502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly; a plugin calling sees why, a member does not. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's";
+  "403 AGENT_REFUSED: the plugin's setup answered 403, refusing this conversation (data.plugin names it). 502 AGENT_RUN_FAILED: the plugin's setup failed or answered badly; a plugin calling sees why, a member does not. 403 KEY_NOT_ALLOWED: the setup named a key that isn't this plugin's. 404 NOT_FOUND: the setup named an agentId the plugin doesn't run";
 
 /**
  * A plugin runs its own agents (the manifest's `agents`, scope `agents:run`) in `agentsContract`.
@@ -205,4 +238,19 @@ export const pluginAgentsContract = {
     })
     .input(PluginAgentConversation)
     .output(z.object({ ok: z.literal(true) })),
+  pluginTeam: base
+    .route({
+      method: 'GET',
+      path: '/plugin-agents/team',
+      summary: 'List the team agents the plugin runs',
+      description:
+        "The organisation's made agents that are In Team with the plugin's bot as their account (a manifest with runsTeamAgents): userId is the bot that what they are assigned or mentioned in reaches, and keyRules what the agent's key may do. A setup answer's agentId runs one",
+    })
+    .output(
+      listOf(
+        Agent.extend({
+          keyRules: ApiKey.pick({ areas: true, pluginAccess: true, actions: true }),
+        }),
+      ),
+    ),
 };
