@@ -11,7 +11,18 @@ import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
-import { msdOrderJob } from './sync';
+import { CUT_OFF, msdOrderJob } from './sync';
+
+/**
+ * A pending order nobody is sending any more: the send was cut off (a restart)
+ * before it finished. It reads as failed, so a person can see and settle it.
+ */
+const cutOff = sql`(${msdOrders.status} = 'pending' and ${msdOrders.updatedAt} < ${CUT_OFF})`;
+
+/** The order's state as a person sees it: a cut-off send is failed. */
+const shownStatus = sql<
+  MsdOrder['status']
+>`(case when ${cutOff} then 'failed' else ${msdOrders.status} end)`;
 
 const selectOrders = (client: Db) =>
   client
@@ -23,10 +34,12 @@ const selectOrders = (client: Db) =>
       amount: paymentInvoices.amount,
       currency: paymentInvoices.currency,
       paidAt: paymentInvoices.paidAt,
-      status: msdOrders.status,
+      status: shownStatus,
       orderNo: msdOrders.orderNo,
-      error: msdOrders.error,
-      mayExist: sql<boolean>`(${msdOrders.status} = 'failed' and ${msdOrders.orderNo} is null and ${msdOrders.postedAt} is not null)`,
+      error: sql<
+        string | null
+      >`coalesce(${msdOrders.error}, case when ${cutOff} then 'Cut off while it was being sent' end)`,
+      mayExist: sql<boolean>`(${shownStatus} = 'failed' and ${msdOrders.orderNo} is null and ${msdOrders.postedAt} is not null)`,
       sentAt: msdOrders.sentAt,
       createdAt: msdOrders.createdAt,
     })
@@ -38,7 +51,7 @@ export const listOrders = (client: Db, query: CursorQuery & { status?: MsdOrder[
   keysetPage(
     client,
     { table: msdOrders, id: msdOrders.id, createdAt: msdOrders.createdAt },
-    query.status ? eq(msdOrders.status, query.status) : undefined,
+    query.status ? sql`${shownStatus} = ${query.status}` : undefined,
     query,
     (where, orderBy, limit) =>
       selectOrders(client)
@@ -74,10 +87,10 @@ export const resendOrder = async (client: Db, invoiceId: string, confirmed = fal
     );
   }
 
-  // Looked for and not there: free it for the job.
+  // Looked for and not there: free it for the job (a cut-off send becomes failed, which it claims).
   await client
     .update(msdOrders)
-    .set({ postedAt: null, updatedAt: sql`now()` })
+    .set({ status: 'failed', postedAt: null, updatedAt: sql`now()` })
     .where(eq(msdOrders.invoiceId, invoiceId));
   await msdOrderJob.enqueue(client, { orgId: requestOrgId(), payload: { invoiceId } });
 

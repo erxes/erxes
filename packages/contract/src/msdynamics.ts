@@ -61,10 +61,11 @@ export const MsdOrder = z.object({
   amount: z.int(),
   currency: z.string(),
   paidAt: isoDate().nullable(),
+  /** A send cut off midway (a restart) reads as `failed`. */
   status: MsdOrderStatus,
   orderNo: z.string().nullable(),
   error: z.string().nullable(),
-  /** Failed after it was sent, with no answer: it may exist in Microsoft Dynamics. */
+  /** Failed or cut off after it was sent, with no answer: it may exist in Microsoft Dynamics. */
   mayExist: z.boolean(),
   sentAt: isoDate().nullable(),
   createdAt: isoDate(),

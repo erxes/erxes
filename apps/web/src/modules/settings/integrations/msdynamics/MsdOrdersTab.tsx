@@ -8,6 +8,7 @@ import {
   RelativeDateDisplay,
   Spinner,
   ToggleGroup,
+  useConfirm,
   useMoney,
   useToast,
 } from 'erxes-ui';
@@ -26,6 +27,7 @@ const STATUS_BADGE = {
 const Resend = ({ invoiceId, mayExist }: { invoiceId: string; mayExist: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.msdynamics' });
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const client = useQueryClient();
 
   const resend = useMutation(
@@ -49,7 +51,16 @@ const Resend = ({ invoiceId, mayExist }: { invoiceId: string; mayExist: boolean 
       size="sm"
       variant="outline"
       disabled={resend.isPending}
-      onClick={() => resend.mutate({ invoiceId, ...(mayExist && { confirmed: true }) })}
+      onClick={() =>
+        mayExist
+          ? void confirm({
+              message: t(
+                'resend-confirm',
+                'Send it again? Do this only after looking in Microsoft Dynamics: if the order is there, this makes a second one.',
+              ),
+            }).then(() => resend.mutate({ invoiceId, confirmed: true }))
+          : resend.mutate({ invoiceId })
+      }
     >
       {resend.isPending ? (
         <Spinner size="sm" />

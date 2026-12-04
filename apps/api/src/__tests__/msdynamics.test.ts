@@ -1,3 +1,5 @@
+import { msdOrders } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { msdOrderJob } from '~/modules/msdynamics/sync';
 import { adminDb, useTestDatabase } from './db';
@@ -185,5 +187,60 @@ describe('Microsoft Dynamics', { timeout: 240_000 }, () => {
         (row) => row.invoiceId === invoice.id && row.orderNo === 'SO2',
       ),
     ).toBe(true);
+  });
+
+  it('shows a send cut off after it went out as failed, sent again once confirmed', async () => {
+    const vodka = await t.owner().products.create({ kind: 'goods', name: 'Vodka', code: 'V1' });
+    const invoice = await paidInvoice([{ productId: vodka.id, quantity: 1, unitPrice: 41_000 }]);
+    const sent = fake.orders.length;
+
+    // A restart while Microsoft Dynamics was making it: pending, posted, never answered.
+    await adminDb()
+      .update(msdOrders)
+      .set({
+        status: 'pending',
+        orderNo: null,
+        postedAt: sql`now() - interval '10 minutes'`,
+        updatedAt: sql`now() - interval '10 minutes'`,
+      })
+      .where(eq(msdOrders.invoiceId, invoice.id));
+
+    const order = (await t.owner().msdynamics.orders({ status: 'failed' })).data.find(
+      (row) => row.invoiceId === invoice.id,
+    );
+
+    expect(order).toMatchObject({ status: 'failed', orderNo: null, mayExist: true });
+    expect(order?.error).toContain('Cut off');
+    await expect(t.owner().msdynamics.resendOrder({ invoiceId: invoice.id })).rejects.toMatchObject(
+      { code: 'NOT_FAILED' },
+    );
+
+    await t.owner().msdynamics.resendOrder({ invoiceId: invoice.id, confirmed: true });
+    await settle();
+
+    expect(fake.orders).toHaveLength(sent + 1);
+    expect(
+      (await t.owner().msdynamics.orders({ status: 'success' })).data.some(
+        (row) => row.invoiceId === invoice.id,
+      ),
+    ).toBe(true);
+  });
+
+  it('makes no order for an invoice that sells no products', async () => {
+    const invoice = await t.hr().payments.createInvoice({
+      amount: 4_000,
+      currency: 'MNT',
+      description: 'Delivery',
+      referenceType: 'order',
+      referenceId: 'delivery-1',
+      lines: [{ name: 'Delivery', quantity: 1, unitPrice: 4_000 }],
+    });
+
+    await t.owner().payments.payTestInvoice({ id: invoice.id });
+    await settle();
+
+    expect(
+      (await t.owner().msdynamics.orders({})).data.some((row) => row.invoiceId === invoice.id),
+    ).toBe(false);
   });
 });

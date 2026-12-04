@@ -1,5 +1,5 @@
 import { companies, customers, type Db } from '@erxes/core-db';
-import { inArray } from 'drizzle-orm';
+import { isNotNull } from 'drizzle-orm';
 import { createCompany, updateCompany } from '~/modules/companies/companies.service';
 import { createCustomer, updateCustomer } from '~/modules/customers/customers.service';
 import type { MsdCustomer } from './catalog';
@@ -10,8 +10,12 @@ const digits = (value: string | null | undefined) => (value ?? '').replace(/\D/g
 /** A company in Business Central is a company here; anyone else is a customer (a person). */
 const isCompany = (customer: MsdCustomer) => customer.Partner_Type?.toLowerCase() === 'company';
 
-/** The customers and companies whose codes are Business Central's numbers. */
-const contactsOf = async (tx: Db, codes: string[]) => {
+/**
+ * The customers and companies with a code, what Business Central's numbers are
+ * matched with. All of them, not by a list of numbers: a list as long as a
+ * large customer page passes Postgres' limit on a query's parameters.
+ */
+const contactsOf = async (tx: Db) => {
   const [people, firms] = await Promise.all([
     tx
       .select({
@@ -23,7 +27,7 @@ const contactsOf = async (tx: Db, codes: string[]) => {
         primaryEmail: customers.primaryEmail,
       })
       .from(customers)
-      .where(inArray(customers.code, codes)),
+      .where(isNotNull(customers.code)),
     tx
       .select({
         id: companies.id,
@@ -33,7 +37,7 @@ const contactsOf = async (tx: Db, codes: string[]) => {
         primaryEmail: companies.primaryEmail,
       })
       .from(companies)
-      .where(inArray(companies.code, codes)),
+      .where(isNotNull(companies.code)),
   ]);
 
   return {
@@ -119,10 +123,7 @@ const rowOf = (
 export const planCustomers = async (tx: Db, rows: MsdCustomer[]): Promise<Plan> => {
   const plan = emptyPlan();
 
-  const contacts = await contactsOf(
-    tx,
-    rows.map((row) => row.No),
-  );
+  const contacts = await contactsOf(tx);
 
   for (const row of rows) {
     const found = rowOf(row, contacts);

@@ -137,18 +137,26 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
     await t.owner().exchangeRates.create({ rateCurrency: 'EUR', rate: 1.25, date: '2026-01-01' });
     await t.owner().products.create({ kind: 'goods', name: 'Lager', code: 'PR-1', price: 100 });
     await t.owner().products.create({ kind: 'goods', name: 'Gin', code: 'PR-2', price: 100 });
+    await t.owner().products.create({ kind: 'goods', name: 'Rum', code: 'PR-3', price: 100 });
+    await t.owner().products.create({ kind: 'goods', name: 'Cider', code: 'PR-4', price: 100 });
 
     fake.prices.push(
       { Item_No: 'PR-1', Sales_Code: 'RETAIL', Unit_Price: 60 },
       { Item_No: 'PR-1', Sales_Code: 'ONLINE', Unit_Price: 55 },
       { Item_No: 'PR-1', Sales_Code: 'ONLINE', Unit_Price: 40, Ending_Date: '2001-01-01' },
       { Item_No: 'PR-2', Sales_Code: '', Unit_Price: 20, Currency_Code: 'EUR' },
+      // EUR 22 is 27.50 here: the 25 in the organisation's own currency is cheaper.
+      { Item_No: 'PR-3', Sales_Code: '', Unit_Price: 22, Currency_Code: 'EUR' },
+      { Item_No: 'PR-3', Sales_Code: '', Unit_Price: 25 },
+      // From 12 up is a bulk price: the price for one is 15.
+      { Item_No: 'PR-4', Sales_Code: '', Unit_Price: 10, Minimum_Quantity: 12 },
+      { Item_No: 'PR-4', Sales_Code: '', Unit_Price: 15, Minimum_Quantity: 0 },
     );
 
     const check = await t.owner().msdynamics.check({ kind: 'prices' });
 
     expect(check.update.map(({ code, msd }) => `${code} ${String(msd?.price)}`).toSorted()).toEqual(
-      ['PR-1 55', 'PR-2 25'],
+      ['PR-1 55', 'PR-2 25', 'PR-3 25', 'PR-4 15'],
     );
     expect(fake.priceFilters).toEqual([
       "Sales_Code eq 'ONLINE' or Sales_Code eq 'RETAIL' or Sales_Code eq ''",
@@ -160,7 +168,7 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
       (await t.owner().products.list({ search: 'PR-' })).data
         .map(({ code, price }) => `${code} ${price}`)
         .toSorted(),
-    ).toEqual(['PR-1 5500', 'PR-2 2500']);
+    ).toEqual(['PR-1 5500', 'PR-2 2500', 'PR-3 100', 'PR-4 100']);
 
     // The prices check owns prices: the products check doesn't undo them with the item's own.
     fake.items.push({ No: 'PR-1', Description: 'Lager', Type: 'Inventory', Unit_Price: 999 });

@@ -19,8 +19,12 @@ import { buildOrder } from './order';
 
 const log = logger.child({ component: 'msdynamics' });
 
-/** An order pending this long was cut off before Microsoft Dynamics made it: it frees the invoice. */
-const STUCK = sql`now() - interval '5 minutes'`;
+/**
+ * An order pending since before this was cut off (a restart mid-send): a send
+ * calls out for at most a minute a request. Unposted, the job takes it again;
+ * posted, it reads as failed and waits for a person (`listOrders`).
+ */
+export const CUT_OFF = sql`now() - interval '5 minutes'`;
 
 const SalesOrderAnswer = z.object({ No: z.string().min(1) });
 
@@ -56,6 +60,9 @@ const readForOrder = async (tx: Db, invoiceId: string) => {
     .limit(1);
 
   if (invoice?.status !== 'paid') return null;
+
+  // Nothing it sells is an item there (a subscription, a booking): no order, no row.
+  if (!invoice.lines.some((line) => line.productId)) return null;
 
   const connection = await msdConnection(tx);
 
@@ -96,7 +103,7 @@ const claim = (tx: Db, invoiceId: string, connectionId: string) =>
         isNull(msdOrders.postedAt),
         or(
           eq(msdOrders.status, 'failed'),
-          and(eq(msdOrders.status, 'pending'), lt(msdOrders.updatedAt, STUCK)),
+          and(eq(msdOrders.status, 'pending'), lt(msdOrders.updatedAt, CUT_OFF)),
         ),
       ),
     })
@@ -187,6 +194,13 @@ const sendOrder = async (orgId: string, invoiceId: string): Promise<Outcome | nu
             Quantity: line.Quantity,
             Location_Code: client.keys.locationCode,
           }),
+        );
+        // Still being sent: a long order isn't taken for a cut-off one.
+        await withOrg(orgId, (tx) =>
+          tx
+            .update(msdOrders)
+            .set({ updatedAt: sql`now()` })
+            .where(eq(msdOrders.id, claimed.id)),
         );
       });
 

@@ -8,7 +8,7 @@ import {
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconRefresh, IconScan } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Checkbox, Empty, Spinner, ToggleGroup, useToast } from 'erxes-ui';
+import { Button, Checkbox, Empty, Spinner, ToggleGroup, useConfirm, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -118,6 +118,31 @@ const RowsTable = ({
   );
 };
 
+/** Rows per sync request: one request reads the whole page again, then syncs its rows one by one. */
+const BATCH = 500;
+
+type SyncResult = Awaited<ReturnType<typeof orpc.msdynamics.sync.call>>;
+
+/**
+ * Syncs the picked rows a batch at a time, one batch after another, so a whole
+ * catalog stays under the request's limit and each request stays short.
+ */
+const syncInBatches = async (
+  kind: MsdSyncKind,
+  action: MsdSyncAction,
+  codes: string[],
+  sum: SyncResult = { done: 0, failed: [] },
+): Promise<SyncResult> => {
+  if (!codes.length) return sum;
+
+  const next = await orpc.msdynamics.sync.call({ kind, action, codes: codes.slice(0, BATCH) });
+
+  return syncInBatches(kind, action, codes.slice(BATCH), {
+    done: sum.done + next.done,
+    failed: [...sum.failed, ...next.failed],
+  });
+};
+
 /** Which actions a kind's check offers: prices only change, customers are never deleted. */
 const actionsOf = (kind: MsdSyncKind): readonly MsdSyncAction[] => MSD_SYNC_ACTIONS_OF[kind];
 
@@ -125,6 +150,7 @@ const actionsOf = (kind: MsdSyncKind): readonly MsdSyncAction[] => MSD_SYNC_ACTI
 const useMsdCheck = (kind: MsdSyncKind) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.msdynamics' });
   const { toast } = useToast();
+  const { confirm } = useConfirm();
   const client = useQueryClient();
   const [result, setResult] = useState<MsdCheck | null>(null);
   const [action, setAction] = useState<MsdSyncAction>(() => actionsOf(kind)[0] ?? 'create');
@@ -147,32 +173,50 @@ const useMsdCheck = (kind: MsdSyncKind) => {
     }),
   );
 
-  const sync = useMutation(
-    orpc.msdynamics.sync.mutationOptions({
-      onSuccess: ({ done, failed: rows }) => {
-        toast({
-          variant: rows.length ? 'destructive' : 'default',
-          title: t('synced', '{{count}} synced', { count: done }),
-          ...(rows.length && {
-            description: rows
-              .slice(0, 5)
-              .map(({ code, error }) => `${code}: ${error}`)
-              .join('\n'),
-          }),
-        });
-        void client.invalidateQueries({ queryKey: orpc.msdynamics.history.key() });
-        check.mutate({ kind });
-      },
-      onError: failed,
-    }),
-  );
+  const sync = useMutation({
+    mutationFn: (codes: string[]) => syncInBatches(kind, action, codes),
+    onSuccess: ({ done, failed: rows }) => {
+      toast({
+        variant: rows.length ? 'destructive' : 'default',
+        title: t('synced', '{{count}} synced', { count: done }),
+        ...(rows.length && {
+          description: rows
+            .slice(0, 5)
+            .map(({ code, error }) => `${code}: ${error}`)
+            .join('\n'),
+        }),
+      });
+    },
+    onError: failed,
+    // A batch that failed midway still synced the ones before it.
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: orpc.msdynamics.history.key() });
+      check.mutate({ kind });
+    },
+  });
 
   const pickAction = (next: MsdSyncAction) => {
     setAction(next);
     setPicked(new Set());
   };
 
-  return { result, action, pickAction, picked, setPicked, check, sync };
+  /** Syncs the picked rows; a delete asks first, since a picked row may not come from Microsoft Dynamics. */
+  const syncPicked = () => {
+    const codes = [...picked];
+
+    if (action !== 'delete') return sync.mutate(codes);
+
+    void confirm({
+      message: t(
+        'delete-confirm',
+        'Delete {{count}} in erxes? Products are archived and categories removed, whether or not they came from Microsoft Dynamics.',
+        { count: codes.length },
+      ),
+      options: { variants: { ok: 'destructive' } },
+    }).then(() => sync.mutate(codes));
+  };
+
+  return { result, action, pickAction, picked, setPicked, check, sync, syncPicked };
 };
 
 /**
@@ -181,7 +225,10 @@ const useMsdCheck = (kind: MsdSyncKind) => {
  */
 export const MsdCheckTab = ({ kind }: { kind: MsdSyncKind }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.msdynamics' });
-  const { result, action, pickAction, picked, setPicked, check, sync } = useMsdCheck(kind);
+
+  const { result, action, pickAction, picked, setPicked, check, sync, syncPicked } =
+    useMsdCheck(kind);
+
   const rows = result?.[action] ?? [];
   const busy = check.isPending || sync.isPending;
 
@@ -215,10 +262,7 @@ export const MsdCheckTab = ({ kind }: { kind: MsdSyncKind }) => {
             {check.isPending ? <Spinner size="sm" /> : <IconScan />}
             {t('check', 'Check')}
           </Button>
-          <Button
-            disabled={!picked.size || busy}
-            onClick={() => sync.mutate({ kind, action, codes: [...picked] })}
-          >
+          <Button disabled={!picked.size || busy} onClick={syncPicked}>
             {sync.isPending ? <Spinner size="sm" /> : <IconRefresh />}
             {t('sync', 'Sync {{count}}', { count: picked.size })}
           </Button>
