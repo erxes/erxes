@@ -10,7 +10,7 @@ import {
 import { Suspense } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
-import { PluginSection } from './PluginRecordSections';
+import { PluginSection, type PluginSectionFrame } from './PluginRecordSections';
 import { usePluginText } from './pluginText';
 import { usePlugins } from './usePlugins';
 
@@ -31,17 +31,26 @@ const useExtensions = (contentType: string, everyRecord: boolean) => {
 /**
  * Other plugins' sections on a record's Detail tab, where its type's plugin renders erxes-ui's
  * `RecordExtensions`: a repair shop's vehicle on a deal, given the deal's customer and company.
- * Those for every record are core's to draw, so they show once.
+ * Those for every record are core's to draw, so they show once. `card` draws each as one of a
+ * settings page's cards: a made agent's Setup.
  */
 export const PluginRecordExtensions = ({
   contentType,
   contentId,
   contacts,
-}: RecordExtensionsProps) =>
+  frame,
+}: RecordExtensionsProps & { frame?: Extract<PluginSectionFrame, 'panel' | 'card'> }) =>
   useExtensions(contentType, false).flatMap(({ key, plugin, extension: { title, icon, Detail } }) =>
     Detail
       ? [
-          <PluginSection key={key} plugin={plugin} title={title} icon={icon} resetKey={contentId}>
+          <PluginSection
+            key={key}
+            plugin={plugin}
+            title={title}
+            icon={icon}
+            resetKey={contentId}
+            frame={frame}
+          >
             <Detail contentType={contentType} contentId={contentId} contacts={contacts} />
           </PluginSection>,
         ]
@@ -103,7 +112,7 @@ const DraftSection = ({
     };
 
   return (
-    <PluginSection plugin={plugin} title={title} icon={icon} resetKey={sectionKey} nested>
+    <PluginSection plugin={plugin} title={title} icon={icon} resetKey={sectionKey} frame="nested">
       <New
         contentType={contentType}
         defaults={defaults}

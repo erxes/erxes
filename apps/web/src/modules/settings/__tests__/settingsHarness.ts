@@ -265,7 +265,8 @@ export const unmount = () => {
   document.body.innerHTML = '';
 };
 
-const mount = async (path: string, text: string, routes: ReactNode) => {
+/** `routes` at `path`, inside web's router and providers, once `text` shows. */
+export const mount = async (path: string, text: string, routes: ReactNode) => {
   const { i18n, i18nReady } = await import('~/i18n');
 
   await i18nReady;

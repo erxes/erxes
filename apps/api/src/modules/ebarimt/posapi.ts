@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { requestOutbound } from '~/lib/outbound';
 
@@ -20,9 +19,16 @@ const PutAnswer = z.object({
 
 const Message = z.object({ message: z.string().nullish() });
 
+// getTinInfo answers the TIN as a number (`"data": 57001065354`), getInfo the company.
 const TaxpayerAnswer = z.object({
   status: z.number().optional(),
-  data: z.union([z.string(), z.object({ name: z.string().nullish() })]).nullish(),
+  data: z
+    .union([
+      z.string(),
+      z.number().transform(String),
+      z.object({ name: z.string().nullish() }).loose(),
+    ])
+    .nullish(),
 });
 
 const describe = (error: unknown) =>
@@ -119,9 +125,9 @@ export const posApiInfo = async (posApiUrl: string) => {
 
 const TIN = /^(\d{11}|\d{12}|\d{14})$/;
 
-const askTaxOffice = async (path: string) => {
+const askTaxOffice = async (taxpayerUrl: string, path: string) => {
   try {
-    const answer = await requestOutbound(`${config.ebarimt.taxpayerUrl}/${path}`, {
+    const answer = await requestOutbound(`${taxpayerUrl.replace(/\/+$/, '')}/${path}`, {
       method: 'GET',
       body: '',
       headers: { Accept: 'application/json' },
@@ -136,13 +142,14 @@ const askTaxOffice = async (path: string) => {
 
 /**
  * A company's tax number (TIN) and name, from its registration or tax number,
- * as the tax office knows it. 404 COMPANY_NOT_FOUND, 503 TAX_OFFICE_UNAVAILABLE.
+ * as the tax office's lookup at `taxpayerUrl` (a config's) knows it.
+ * 404 COMPANY_NOT_FOUND, 503 TAX_OFFICE_UNAVAILABLE.
  */
-export const findCompany = async (no: string) => {
+export const findCompany = async (taxpayerUrl: string, no: string) => {
   let tin = no.trim();
 
   if (!TIN.test(tin)) {
-    const found = await askTaxOffice(`getTinInfo?regNo=${encodeURIComponent(tin)}`);
+    const found = await askTaxOffice(taxpayerUrl, `getTinInfo?regNo=${encodeURIComponent(tin)}`);
 
     if (found.status !== 200 || typeof found.data !== 'string') {
       throw fail('COMPANY_NOT_FOUND', `The tax office knows no company ${no}`);
@@ -151,7 +158,7 @@ export const findCompany = async (no: string) => {
     tin = found.data;
   }
 
-  const info = await askTaxOffice(`getInfo?tin=${encodeURIComponent(tin)}`);
+  const info = await askTaxOffice(taxpayerUrl, `getInfo?tin=${encodeURIComponent(tin)}`);
 
   if (info.status !== 200 || typeof info.data !== 'object' || !info.data) {
     throw fail('COMPANY_NOT_FOUND', `The tax office knows no company ${no}`);

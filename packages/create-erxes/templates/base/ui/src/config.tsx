@@ -13,6 +13,9 @@ const ItemNew = lazy(async () => ({ default: (await panel()).ItemNew }));
 const helper = () => import('@/helper/Helper.tsx');
 const AskHelper = lazy(async () => ({ default: (await helper()).AskHelper }));
 const ItemCard = lazy(async () => ({ default: (await helper()).ItemCard }));
+const teammate = () => import('@/teammate/Teammate.tsx');
+const TeammateSection = lazy(async () => ({ default: (await teammate()).TeammateSection }));
+const TeammateTab = lazy(async () => ({ default: (await teammate()).TeammateTab }));
 
 /**
  * What web reads from `./config`: the app tab, the page module under `/__id__/*`, and the
@@ -38,4 +41,22 @@ export const CONFIG: IUIConfig = {
     },
   ],
   assistantAgents: [{ key: HELPER, icon: IconMessageQuestion, Card: ItemCard }],
+  recordExtensions: [
+    {
+      name: 'teammate',
+      hosts: ['core:agent'],
+      title: '__title__',
+      icon: IconBox,
+      Detail: TeammateSection,
+    },
+  ],
+  relationTabs: [
+    {
+      name: 'teammate',
+      title: '__title__',
+      icon: IconBox,
+      hosts: ['core:agent'],
+      component: TeammateTab,
+    },
+  ],
 };

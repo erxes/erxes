@@ -78,6 +78,7 @@ const AgentForm = ({
     portalId,
     web: false,
     inTeam: false,
+    runner: null,
   });
 
   const [access, setAccess] = useState<KeyDraft>(() => ({

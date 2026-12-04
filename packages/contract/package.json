@@ -1,6 +1,6 @@
 {
   "name": "@erxes/core-contract",
-  "version": "0.1.0-v2.55",
+  "version": "0.1.0-v2.58",
   "private": false,
   "description": "erxes core API contract (/core/v1) and event schemas, shared by core and plugins",
   "license": "AGPL-3.0-only",
@@ -23,6 +23,7 @@
     "./apiKeys": "./src/apiKeys.ts",
     "./assistant": "./src/assistant.ts",
     "./assistantParts": "./src/assistantParts.ts",
+    "./assistantThreads": "./src/assistantThreads.ts",
     "./assistantWorks": "./src/assistantWorks.ts",
     "./audit": "./src/audit.ts",
     "./auth": "./src/auth.ts",
@@ -145,6 +146,7 @@
       "./apiKeys": "./dist/apiKeys.js",
       "./assistant": "./dist/assistant.js",
       "./assistantParts": "./dist/assistantParts.js",
+      "./assistantThreads": "./dist/assistantThreads.js",
       "./assistantWorks": "./dist/assistantWorks.js",
       "./audit": "./dist/audit.js",
       "./auth": "./dist/auth.js",

@@ -22,9 +22,9 @@ import { offers } from '~/modules/assistant/providers';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
-import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
 import { agentNamed, removeAgent as removeConversation } from './host';
+import { nameOf, placeInTeam, teamRunners } from './teamAccounts';
 
 const log = logger.child({ component: 'agents' });
 
@@ -39,6 +39,7 @@ const withTeam = (client: Db) =>
     .select({
       ...getTableColumns(agents),
       inTeam: sql<boolean>`coalesce(${users.status} = 'active', false)`,
+      runner: users.plugin,
     })
     .from(agents)
     .leftJoin(users, eq(users.id, agents.userId));
@@ -53,37 +54,6 @@ export const agentOrThrow = async (client: Db, id: string) => {
   if (!row) throw notFound('Agent');
 
   return row;
-};
-
-const nameOf = (name: string) => ({ ...splitFullName(name), fullName: name });
-
-const placeInTeam = async (
-  client: Db,
-  agent: { id: string; name: string; userId: string | null },
-  inTeam: boolean,
-) => {
-  if (agent.userId) {
-    await client
-      .update(users)
-      .set({ status: inTeam ? 'active' : 'disabled', updatedAt: sql`now()` })
-      .where(eq(users.id, agent.userId));
-
-    return;
-  }
-
-  if (!inTeam) return;
-
-  const userId = newId();
-
-  await client.insert(users).values({
-    id: userId,
-    ...nameOf(agent.name),
-    canSignIn: false,
-    role: 'member',
-    status: 'active',
-    kind: 'agent',
-  });
-  await client.update(agents).set({ userId }).where(eq(agents.id, agent.id));
 };
 
 /** A provider it runs on is connected in Integrations, and a portal it serves is the organisation's. */
@@ -151,7 +121,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
   const agent = oneRow(row ? [row] : []);
 
-  await placeInTeam(client, agent, input.inTeam);
+  await placeInTeam(client, agent, input);
 
   await recordAudit(client, {
     action: 'agent.created',
@@ -165,7 +135,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
 export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
   const before = await agentOrThrow(client, id);
-  const { inTeam, ...settings } = input;
+  const { inTeam, runner, ...settings } = input;
 
   const keepsUnoffered =
     before.provider !== null && settings.provider === before.provider && !offers(before.provider);
@@ -193,7 +163,8 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
         .where(eq(users.id, before.userId));
   }
 
-  if (inTeam !== undefined) await placeInTeam(client, agent, inTeam);
+  if (inTeam !== undefined || runner !== undefined)
+    await placeInTeam(client, agent, { inTeam: inTeam ?? before.inTeam, runner: runner ?? null });
 
   await recordAudit(client, {
     action: 'agent.updated',
@@ -209,7 +180,7 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
 export const removeAgent = async (client: Db, id: string) => {
   const row = await agentOrThrow(client, id);
 
-  await placeInTeam(client, row, false);
+  await placeInTeam(client, row, { inTeam: false, runner: null });
 
   await client.delete(apiKeys).where(eq(apiKeys.id, row.keyId));
 
@@ -284,7 +255,46 @@ export const agentDetails = async (client: Db, id: string) => {
     key: await agentKey(client, agent.keyId),
     runsOn: connection && model ? { provider: connection.provider, model } : null,
     plugins: senders.map((sender) => sender.plugin),
+    runners: await teamRunners(client),
   };
+};
+
+const runBy = (plugin: string) => and(eq(users.plugin, plugin), eq(users.status, 'active'));
+
+export const pluginTeamAgents = async (client: Db) => {
+  const { plugin } = caller('plugin');
+
+  return {
+    data: await wholeList((limit) =>
+      client
+        .select({
+          ...getTableColumns(agents),
+          inTeam: sql<boolean>`true`,
+          runner: users.plugin,
+          keyRules: {
+            areas: apiKeys.areas,
+            pluginAccess: apiKeys.pluginAccess,
+            actions: apiKeys.actions,
+          },
+        })
+        .from(agents)
+        .innerJoin(users, eq(users.id, agents.userId))
+        .innerJoin(apiKeys, eq(apiKeys.id, agents.keyId))
+        .where(runBy(plugin))
+        .orderBy(desc(agents.createdAt))
+        .limit(limit),
+    ),
+  };
+};
+
+export const agentRunBy = async (client: Db, plugin: string, id: string) => {
+  const [row] = await withTeam(client)
+    .where(and(eq(agents.id, id), runBy(plugin)))
+    .limit(1);
+
+  if (!row) throw notFound('Agent');
+
+  return row;
 };
 
 /** A member's own conversation with an agent from its page. */

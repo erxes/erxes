@@ -1,11 +1,12 @@
 import type { Op } from '@earendil-works/chord/delta';
 import type { ConversationView } from '@earendil-works/pi-durable';
 import { ASSISTANT_THINKING_KINDS } from '@erxes/core-db/assistantEnums';
-import { assistantAppearances, assistantSettings, assistantThreads } from '@erxes/core-db/schema';
+import { assistantAppearances, assistantSettings } from '@erxes/core-db/schema';
 import { eventIterator, oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate, listOf, QueryBoolean } from './common';
+import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
+import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AssistantRecordType, ReferenceHandle } from './records';
 import {
@@ -41,24 +42,6 @@ export const AssistantProviderModels = z.object({
 });
 
 export type AssistantProviderModels = z.infer<typeof AssistantProviderModels>;
-
-export const AssistantThread = createSelectSchema(assistantThreads, {
-  id: Id,
-  createdAt: isoDate,
-  updatedAt: isoDate,
-}).pick({
-  id: true,
-  title: true,
-  actsAs: true,
-  plugin: true,
-  agentKey: true,
-  instance: true,
-  pinned: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export type AssistantThread = z.infer<typeof AssistantThread>;
 
 export const AssistantMessagePart = z.looseObject({ type: z.string() });
 
@@ -193,9 +176,10 @@ export const assistantContract = {
       method: 'GET',
       path: '/assistant/threads',
       summary: 'List my conversations',
-      description: "The signed-in member's conversations, most recently active first",
+      description:
+        "The signed-in member's conversations, most recently active first; `search` keeps those whose title has every word",
     })
-    .input(CursorQuery.extend({ pinned: QueryBoolean.optional() }))
+    .input(AssistantThreadsQuery)
     .output(cursorPageOf(AssistantThread)),
   thread: base
     .route({

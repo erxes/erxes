@@ -1,0 +1,1 @@
+ALTER TABLE "core_ebarimt_settings" ADD COLUMN "taxpayer_url" text DEFAULT 'https://ebarimt-bridge.erkhet.biz' NOT NULL;

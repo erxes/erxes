@@ -193,10 +193,6 @@ export const config = {
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
   },
-  ebarimt: {
-    /** The tax office's taxpayer lookup (`getTinInfo`, `getInfo`): company receipts check the number there. */
-    taxpayerUrl: env.EBARIMT_TAXPAYER_URL,
-  },
   /**
    * SaaS (erxes.io): core reads each organisation's plugins, tiers and
    * bundles from its Stripe customer and enforces them. Off: self-hosted,

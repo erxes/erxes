@@ -268,6 +268,7 @@ describe('payments', { timeout: 240_000 }, () => {
         entityId: 'i1',
         actorType: 'system',
         actorId: null,
+        agentKeyId: null,
         payload: { amount: 150_000 },
         summary: null,
         link: null,

@@ -1,8 +1,9 @@
 import type { CursorQuery } from '@erxes/core-contract';
 import { assistantThreads, caller, type Db, newId } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ilike, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
+import { matchEveryWord } from '~/lib/search';
 
 export const ownThread = () => eq(assistantThreads.userId, caller('user').userId);
 
@@ -34,7 +35,10 @@ export const findThread = async (client: Db, id: string) => {
   return row;
 };
 
-export const listThreads = (client: Db, query: CursorQuery & { pinned?: boolean }) =>
+export const listThreads = (
+  client: Db,
+  query: CursorQuery & { pinned?: boolean; search?: string },
+) =>
   keysetPage(
     client,
     {
@@ -43,7 +47,12 @@ export const listThreads = (client: Db, query: CursorQuery & { pinned?: boolean 
       createdAt: assistantThreads.updatedAt,
       scope: ownThread(),
     },
-    query.pinned === undefined ? undefined : eq(assistantThreads.pinned, query.pinned),
+    and(
+      query.pinned === undefined ? undefined : eq(assistantThreads.pinned, query.pinned),
+      query.search
+        ? matchEveryWord(query.search, (pattern) => ilike(assistantThreads.title, pattern))
+        : undefined,
+    ),
     query,
     (where, orderBy, limit) =>
       client

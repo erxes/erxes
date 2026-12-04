@@ -6,7 +6,7 @@ import {
   type AssistantSelection,
 } from '@erxes/core-contract';
 import { IconPlayerStopFilled, IconSend2 } from '@tabler/icons-react';
-import { Button, IconTip, Textarea } from 'erxes-ui';
+import { Button, cn, IconTip, Textarea } from 'erxes-ui';
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { takeComposerFocus } from './assistantState';
@@ -174,6 +174,7 @@ const composerKey = (
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
 export const Composer = ({
   open,
+  roomy,
   model,
   agentName,
   busy,
@@ -184,6 +185,7 @@ export const Composer = ({
   onStop,
 }: {
   open: boolean;
+  roomy: boolean;
   model: ModelRunState;
   agentName: string | null;
   busy: boolean;
@@ -229,9 +231,9 @@ export const Composer = ({
         placeholder={over ? t('attach.drop', 'Drop files to attach them') : placeholder}
         disabled={locked}
         value={draft.text}
-        rows={2}
+        rows={roomy ? 4 : 2}
         maxLength={ASSISTANT_TEXT_MAX}
-        className="max-h-48 min-h-14 resize-none"
+        className={cn('max-h-48 min-h-14 resize-none', roomy && 'min-h-24')}
         onPaste={onPaste}
         onChange={(event) => {
           draft.setText(event.target.value);

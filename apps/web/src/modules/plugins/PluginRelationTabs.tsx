@@ -64,31 +64,42 @@ export const usePluginRelationTabs = ({
   contentId: string;
   contacts: TRecordContacts | undefined;
 }): IRecordSidePanelTab[] => {
-  const { plugins } = usePlugins();
-  const text = usePluginText();
   const order = useRelationTabOrder();
+  const shown = usePluginTabsOn(contentType);
 
   if (!contacts) return [];
 
-  const tabs = plugins.flatMap(({ remote, config }) =>
+  const tabs = shown.map(({ value, label, plugin, tab }) => ({
+    value,
+    label,
+    icon: tab.icon,
+    sortable: true,
+    content: (
+      <RelationTabContent
+        plugin={plugin}
+        tab={tab}
+        contentType={contentType}
+        contentId={contentId}
+        contacts={contacts}
+      />
+    ),
+  }));
+
+  return order.sort(tabs, (tab) => tab.value);
+};
+
+export const usePluginTabsOn = (contentType: string) => {
+  const { plugins } = usePlugins();
+  const text = usePluginText();
+
+  return plugins.flatMap(({ remote, config }) =>
     config.relationTabs
       .filter((tab) => showsOn(tab, contentType))
       .map((tab) => ({
         value: `${remote}:${tab.name}`,
         label: text(config.name, tab.title),
-        icon: tab.icon,
-        sortable: true,
-        content: (
-          <RelationTabContent
-            plugin={config.name}
-            tab={tab}
-            contentType={contentType}
-            contentId={contentId}
-            contacts={contacts}
-          />
-        ),
+        plugin: config.name,
+        tab,
       })),
   );
-
-  return order.sort(tabs, (tab) => tab.value);
 };

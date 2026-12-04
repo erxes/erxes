@@ -1,3 +1,4 @@
+import type { AssistantRecordType } from '@erxes/core-contract';
 import { IconAlertTriangle, IconCoins } from '@tabler/icons-react';
 import { Alert, Button, buttonVariants, cn, Spinner } from 'erxes-ui';
 import { use, useState } from 'react';
@@ -11,8 +12,8 @@ import { Composer } from './Composer';
 import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
 import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
+import { PageGreeting, Starters } from './page/Welcome';
 import type { TranscriptFailure } from './runFailure';
-import type { AssistantTabs } from './useAssistantTabs';
 import { useConversation } from './useConversation';
 
 const ChatFailure = ({
@@ -137,12 +138,14 @@ const ChatFoot = ({
   context,
   empty,
   open,
+  roomy,
 }: {
   view: View;
   agent: ChatAgent | null;
   context: PageContext;
   empty: boolean;
   open: boolean;
+  roomy: boolean;
 }) => (
   <div
     className={cn(
@@ -156,6 +159,7 @@ const ChatFoot = ({
     ) : (
       <Composer
         open={open}
+        roomy={roomy}
         model={view.model}
         agentName={agent?.name ?? null}
         busy={view.busy}
@@ -179,32 +183,73 @@ const AgentBelow = ({ noKey }: { noKey: boolean }) => (
   </div>
 );
 
+const Gone = ({ onPage, onGone }: { onPage: boolean; onGone: () => void }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <Centered>
+      <p>{t('gone', 'This conversation was deleted.')}</p>
+      <Button variant="outline" size="sm" onClick={onGone}>
+        {onPage ? t('new-chat', 'New chat') : t('close-tab-short', 'Close tab')}
+      </Button>
+    </Centered>
+  );
+};
+
+interface BlankBelow {
+  noKey: boolean;
+  record: AssistantRecordType | null;
+  onWink: (winking: boolean) => void;
+  onPick: (text: string) => void;
+}
+
+/** A blank chat: the agent's hero, the page's greeting or the panel's, and what goes under the box. */
+const blankParts = ({
+  agent,
+  welcome,
+  winking,
+  below,
+}: {
+  agent: ChatAgent | null;
+  welcome: boolean;
+  winking: boolean;
+  below: BlankBelow;
+}) => {
+  if (agent) {
+    return { hero: <AgentHero agent={agent} />, after: <AgentBelow noKey={below.noKey} /> };
+  }
+
+  if (welcome) {
+    return {
+      hero: <PageGreeting winking={winking} />,
+      after: <Starters noKey={below.noKey} onWink={below.onWink} onPick={below.onPick} />,
+    };
+  }
+
+  return { hero: <EmptyHero winking={winking} />, after: <Suggestions {...below} /> };
+};
+
 export const Conversation = ({
   tab,
-  tabs,
   open,
+  onPage,
+  onThreadId,
+  onGone,
 }: {
   tab: AssistantTab;
-  tabs: AssistantTabs;
   open: boolean;
+  /** On the assistant page, which greets a blank chat with its own welcome; else the side panel. */
+  onPage: boolean;
+  onThreadId: (threadId: string) => void;
+  onGone: () => void;
 }) => {
-  const { t } = useTranslation('assistant');
   const context = usePageContext();
-  const view = useConversation(tab, tabs, open, context.page);
+  const view = useConversation(tab, onThreadId, open, context.page);
   const { model, transcript } = view;
   const agent = useChatAgent(view.agent);
   const [winking, setWinking] = useState(false);
 
-  if (isApiError(view.thread.error, 'NOT_FOUND')) {
-    return (
-      <Centered>
-        <p>{t('gone', 'This conversation was deleted.')}</p>
-        <Button variant="outline" size="sm" onClick={() => tabs.closeTab(tab.key)}>
-          {t('close-tab-short', 'Close tab')}
-        </Button>
-      </Centered>
-    );
-  }
+  if (isApiError(view.thread.error, 'NOT_FOUND')) return <Gone onPage={onPage} onGone={onGone} />;
 
   if (!view.loaded) {
     return (
@@ -217,14 +262,27 @@ export const Conversation = ({
   const empty =
     transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
 
-  const hero = agent ? <AgentHero agent={agent} /> : <EmptyHero winking={winking} />;
+  const welcome = empty && !agent && onPage;
+
+  const blank = blankParts({
+    agent,
+    welcome,
+    winking,
+    below: {
+      noKey: model.noKey,
+      record: context.page?.record?.type ?? null,
+      onWink: setWinking,
+      onPick: (text) =>
+        view.send({ text, mentions: [], page: context.page, files: [], selections: [] }),
+    },
+  });
 
   return (
     <ChatAgentContext value={agent}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {empty ? (
-          hero
+          blank.hero
         ) : (
           <Transcript
             messages={transcript.messages}
@@ -232,18 +290,15 @@ export const Conversation = ({
             actions={view.actions}
           />
         )}
-        <ChatFoot view={view} agent={agent} context={context} empty={empty} open={open} />
-        {empty && agent && <AgentBelow noKey={model.noKey} />}
-        {empty && !agent && (
-          <Suggestions
-            noKey={model.noKey}
-            record={context.page?.record?.type ?? null}
-            onWink={setWinking}
-            onPick={(text) =>
-              view.send({ text, mentions: [], page: context.page, files: [], selections: [] })
-            }
-          />
-        )}
+        <ChatFoot
+          view={view}
+          agent={agent}
+          context={context}
+          empty={empty}
+          open={open}
+          roomy={welcome}
+        />
+        {empty && blank.after}
       </div>
     </ChatAgentContext>
   );

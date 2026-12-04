@@ -531,6 +531,12 @@ export const EBARIMT_PRINT_BLOCKS = [
 /** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
 export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
 
+/**
+ * Where a config looks companies up (`getTinInfo`, `getInfo`) unless set otherwise: Erkhet's
+ * bridge to the tax office, which also answers servers outside Mongolia.
+ */
+export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
+
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
