@@ -64,6 +64,11 @@ export const EbarimtSettings = createSelectSchema(ebarimtSettings, {
    */
   status: true,
   posApiUrl: true,
+  /**
+   * The tax office's taxpayer lookup (`getTinInfo`, `getInfo`) this config checks a company
+   * buyer's number with; by default Erkhet's bridge (`EBARIMT_TAXPAYER_URL`).
+   */
+  taxpayerUrl: true,
   companyName: true,
   merchantTin: true,
   posNo: true,
@@ -83,6 +88,7 @@ export type EbarimtSettings = z.infer<typeof EbarimtSettings>;
 const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
   name: (name) => name.trim().min(1).max(100),
   posApiUrl: (url) => url.trim().min(1).max(500),
+  taxpayerUrl: (url) => url.trim().min(1).max(500),
   companyName: (name) => name.trim().min(1).max(200),
   merchantTin: (tin) => tin.trim().regex(/^\d{11,14}$/, '11 to 14 digits'),
   posNo: code(20),
@@ -98,6 +104,7 @@ const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
     isDefault: true,
     status: true,
     posApiUrl: true,
+    taxpayerUrl: true,
     companyName: true,
     merchantTin: true,
     posNo: true,
@@ -251,9 +258,9 @@ export const ebarimtContract = {
       path: '/ebarimt/companies/{no}',
       summary: 'Find a company by tax number',
       description:
-        'A company’s tax number and name from its registration or tax number. 404 COMPANY_NOT_FOUND, 503 TAX_OFFICE_UNAVAILABLE',
+        'A company’s tax number and name from its registration or tax number, asked at the taxpayer lookup of eBarimt config `ebarimtId`, else of the default config (Erkhet’s bridge when none is set up). 404 COMPANY_NOT_FOUND or an unknown config, 503 TAX_OFFICE_UNAVAILABLE',
     })
-    .input(z.object({ no: z.string().trim().min(7).max(14) }))
+    .input(z.object({ no: z.string().trim().min(7).max(14), ebarimtId: Id.optional() }))
     .output(z.object({ tin: z.string(), name: z.string().nullable() })),
   ...ebarimtRecordContract,
   ...ebarimtPrintContract,

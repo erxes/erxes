@@ -1145,9 +1145,11 @@
       "active": "Send receipts",
       "remove-confirm": "Remove {{name}}?",
       "remove": "Remove",
+      "taxpayer-url-help": "Where a company buyer’s registration number is checked and its name found.",
       "field": {
         "name": "Name",
         "posApiUrl": "PosAPI address",
+        "taxpayerUrl": "Taxpayer lookup address",
         "companyName": "Company name",
         "merchantTin": "Merchant tax number (TIN)",
         "districtCode": "District code",

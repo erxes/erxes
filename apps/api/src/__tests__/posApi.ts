@@ -2,7 +2,6 @@ import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { afterAll, beforeAll } from 'vite-plus/test';
-import { config } from '~/config';
 import type { CoreClient } from './support';
 
 const Body = z.record(z.string(), z.unknown());
@@ -87,7 +86,6 @@ export const usePosApi = () => {
     const address = server.address();
 
     base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
-    config.ebarimt.taxpayerUrl = `${base}/tax`;
   });
 
   afterAll(() => server.close());
@@ -98,6 +96,7 @@ export const usePosApi = () => {
     settings: () => ({
       name: 'Main shop',
       posApiUrl: `${base}/posapi`,
+      taxpayerUrl: `${base}/tax`,
       companyName: 'Acme Shop',
       merchantTin: '37900846788',
       districtCode: '3505',
