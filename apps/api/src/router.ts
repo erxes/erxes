@@ -6,6 +6,7 @@ import { assistantWorksRouter } from '~/modules/assistant/works/works.router';
 import { apiKeysRouter } from '~/modules/apiKeys/apiKeys.router';
 import { auditRouter } from '~/modules/audit/audit.router';
 import { emailsRouter } from '~/modules/email/emails.router';
+import { msdynamicsRouter } from '~/modules/msdynamics/msdynamics.router';
 import { emailTemplatesRouter } from '~/modules/emailTemplates/emailTemplates.router';
 import { smsRouter } from '~/modules/sms/sms.router';
 import { eventsRouter } from '~/modules/events/events.router';
@@ -79,6 +80,7 @@ export const coreRouter = unscoped.router({
   assistantWorks: assistantWorksRouter,
   audit: auditRouter,
   emails: emailsRouter,
+  msdynamics: msdynamicsRouter,
   emailTemplates: emailTemplatesRouter,
   sms: smsRouter,
   events: eventsRouter,

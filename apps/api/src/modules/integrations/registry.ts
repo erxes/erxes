@@ -22,6 +22,7 @@ import { toki } from './gateways/toki';
 import { golomtTransfer, khanbankTransfer, tdbTransfer } from './gateways/transfers';
 import { wechatpay } from './gateways/wechatpay';
 import { MAIL_INTEGRATIONS } from './mail';
+import { msdynamics } from './msdynamics';
 import { TERMINAL_INTEGRATIONS } from './terminals';
 
 export const INTEGRATIONS: readonly Integration[] = [
@@ -43,6 +44,7 @@ export const INTEGRATIONS: readonly Integration[] = [
   paypal,
   wechatpay,
   ...TERMINAL_INTEGRATIONS,
+  msdynamics,
   github,
   telegram,
   googleSheets,

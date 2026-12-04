@@ -12,6 +12,7 @@ import { auditContract } from './audit';
 import { authContract } from './auth';
 import { companiesContract } from './companies';
 import { emailsContract } from './emails';
+import { msdynamicsContract } from './msdynamics';
 import { emailTemplatesContract } from './emailTemplates';
 import { smsContract } from './sms';
 import { eventsContract } from './events';
@@ -85,6 +86,7 @@ export type CoreContract = {
   customerAuth: typeof customerAuthContract;
   customerNotifications: typeof customerNotificationsContract;
   emails: typeof emailsContract;
+  msdynamics: typeof msdynamicsContract;
   emailTemplates: typeof emailTemplatesContract;
   sms: typeof smsContract;
   events: typeof eventsContract;
@@ -151,6 +153,7 @@ export const coreContract: CoreContract = {
   customerAuth: customerAuthContract,
   customerNotifications: customerNotificationsContract,
   emails: emailsContract,
+  msdynamics: msdynamicsContract,
   emailTemplates: emailTemplatesContract,
   sms: smsContract,
   events: eventsContract,
@@ -272,6 +275,8 @@ export * from './customerAuth';
 export * from './customerNotifications';
 
 export * from './emails';
+
+export * from './msdynamics';
 
 export * from './sms';
 

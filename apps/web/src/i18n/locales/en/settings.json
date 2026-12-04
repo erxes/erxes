@@ -1007,6 +1007,7 @@
       "messaging": "Messaging",
       "email": "Mail service",
       "government": "Government",
+      "accounting": "Accounting and ERP",
       "developer": "Developer tools",
       "productivity": "Productivity",
       "ai": "AI Provider",
@@ -1439,6 +1440,44 @@
       "sign-in-again": "Sign in again",
       "one-per-account": "Each account connects once, named after the account. Signing in again with an account renews its connection.",
       "your-app": "Your {{name}} app"
+    },
+    "msdynamics": {
+      "tab": {
+        "products": "Check products",
+        "categories": "Check categories",
+        "prices": "Check prices",
+        "customers": "Check customers",
+        "orders": "Check orders",
+        "history": "Sync history"
+      },
+      "action": {
+        "create": "Create",
+        "update": "Update",
+        "delete": "Delete"
+      },
+      "column": {
+        "code": "Code",
+        "name": "Name",
+        "kind": "Kind",
+        "unit": "Unit",
+        "price": "Price",
+        "category": "Category",
+        "parent": "Parent",
+        "type": "Type",
+        "phone": "Phone",
+        "email": "Email"
+      },
+      "status": {
+        "pending": "Sending",
+        "success": "Sent",
+        "failed": "Failed"
+      },
+      "kind": {
+        "products": "Products",
+        "categories": "Categories",
+        "prices": "Prices",
+        "customers": "Customers"
+      }
     }
   },
   "team-member": {
