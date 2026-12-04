@@ -1,6 +1,5 @@
 import type { Product } from '@erxes/core-contract';
-import { contactSearchQueries } from '@erxes/core-contract/client';
-import { IconBarcode, IconBuilding, IconX } from '@tabler/icons-react';
+import { IconBarcode, IconX } from '@tabler/icons-react';
 import {
   Button,
   Input,
@@ -8,7 +7,6 @@ import {
   PanelFieldTrigger,
   PopoverScoped,
   RecordTableInlineCell,
-  SelectCompany,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -102,28 +100,6 @@ export const ProductBarcodesRow = ({ product }: { product: Product }) => {
           </div>
         </RecordTableInlineCell.Content>
       </PopoverScoped>
-    </PanelField>
-  );
-};
-
-/** The company that supplies the product, picked from the organisation's companies. */
-export const ProductVendorRow = ({ product }: { product: Product }) => {
-  const { t } = useTranslation('product');
-  const edit = useProductEdit();
-
-  return (
-    <PanelField icon={IconBuilding} label={t('fields.vendor', 'Vendor')}>
-      <SelectCompany.InlineCell
-        contacts={contactSearchQueries}
-        scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.vendor`}
-        value={product.vendorId}
-        placeholder={t('form.choose-vendor', 'Choose a company')}
-        onValueChange={(value) => {
-          const vendorId = typeof value === 'string' && value ? value : null;
-
-          if (vendorId !== product.vendorId) edit.mutate({ id: product.id, vendorId });
-        }}
-      />
     </PanelField>
   );
 };

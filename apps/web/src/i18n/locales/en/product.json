@@ -47,7 +47,6 @@
     "invalid-category": "This category no longer exists. Pick another.",
     "invalid-file": "An image did not finish uploading. Add it again.",
     "invalid-parent": "Pick another parent: this one is gone or under this category.",
-    "invalid-vendor": "This company no longer exists. Pick another.",
     "plugin-not-installed": "A chosen plugin is not installed here."
   },
   "fields": {
@@ -67,14 +66,12 @@
     "tags": "Tags",
     "unit": "Unit",
     "unit-default": "pcs",
-    "vendor": "Vendor",
     "weight": "Weight (g)",
     "width": "Width (mm)"
   },
   "form": {
     "add-tags": "Add tags",
     "all-plugins-chosen": "Every installed app is chosen",
-    "choose-vendor": "Choose a company",
     "name-required": "Enter a name",
     "no-plugins": "No apps installed",
     "open-existing": "Open that product",

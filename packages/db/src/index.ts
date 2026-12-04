@@ -93,6 +93,7 @@ export {
   fileBuckets,
   pluginInstallations,
   pluginIntegrationStates,
+  productBarcodes,
   productCategories,
   productInventories,
   products,

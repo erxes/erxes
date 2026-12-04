@@ -22,7 +22,7 @@ import { ProductPanelVariants } from './ProductPanelVariants';
 import { ProductPanelImages } from './ProductPanelImages';
 import { ProductPriceRow, ProductSizeRows } from './ProductPanelMeasures';
 import { AddSubUnitButton, ProductSubUnitsRow } from './ProductPanelSubUnits';
-import { ProductBarcodesRow, ProductVendorRow } from './ProductPanelBarcodes';
+import { ProductBarcodesRow } from './ProductPanelBarcodes';
 import { useProductEdit } from './useProductEdit';
 
 /**
@@ -91,7 +91,6 @@ export const ProductPanelDetail = ({ product }: { product: ProductWithValues }) 
               <ProductSizeRows product={product} />
             </PanelSection>
           )}
-          <ProductVendorRow product={product} />
           <ProductPanelVariants product={product} />
           <PanelSection title={t('panel.usage', 'Apps')} nested>
             <ProductPluginsRow product={product} />

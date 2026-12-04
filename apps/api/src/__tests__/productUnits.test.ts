@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
-describe('product barcodes, units, vendor and codes', { timeout: 120_000 }, () => {
+describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -77,32 +77,26 @@ describe('product barcodes, units, vendor and codes', { timeout: 120_000 }, () =
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it('names a vendor company of the organisation and follows it through a merge', async () => {
-    const nomad = await t.owner().companies.create({ primaryName: 'Nomad LLC' });
-    const nomin = await t.owner().companies.create({ primaryName: 'Nomin LLC' });
-    const elsewhere = await t.other().companies.create({ primaryName: 'Elsewhere LLC' });
+  it('gives a barcode to one product when two saves race for it', async () => {
+    const saves = await Promise.allSettled(
+      ['Cola', 'Fanta', 'Sprite'].map((name) =>
+        t.owner().products.create({ kind: 'goods', name, barcodes: ['4800001'] }),
+      ),
+    );
 
-    const milk = await t
+    expect(saves.filter((save) => save.status === 'fulfilled')).toHaveLength(1);
+
+    for (const save of saves.filter((one) => one.status === 'rejected'))
+      expect(save.reason).toMatchObject({ status: 409, code: 'TAKEN' });
+
+    // A product reorders its own barcodes: the first is the receipt's.
+    const juice = await t
       .owner()
-      .products.create({ kind: 'goods', name: 'Milk', vendorId: nomin.id });
+      .products.create({ kind: 'goods', name: 'Juice', barcodes: ['501', '502'] });
 
-    await t.owner().products.create({ kind: 'goods', name: 'Bread' });
-    await expect(
-      t.owner().products.update({ id: milk.id, vendorId: elsewhere.id }),
-    ).rejects.toMatchObject({
-      status: 400,
-      code: 'INVALID_REFERENCE',
-      data: { field: 'vendorId' },
-    });
-
-    const byVendor = async (vendorId: string) =>
-      (await t.owner().products.list({ vendorId })).data.map((p) => p.name);
-
-    expect(await byVendor(nomin.id)).toEqual(['Milk']);
-
-    await t.owner().companies.merge({ ids: [nomad.id, nomin.id], keepId: nomad.id });
-    expect((await t.owner().products.get({ id: milk.id })).vendorId).toBe(nomad.id);
-    expect(await byVendor(nomad.id)).toEqual(['Milk']);
+    expect(
+      (await t.owner().products.update({ id: juice.id, barcodes: ['502', '501'] })).barcodes,
+    ).toEqual(['502', '501']);
   });
 
   it('suggests the next code in a category, its subcategories included', async () => {

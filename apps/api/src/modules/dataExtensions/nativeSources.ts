@@ -16,6 +16,7 @@ import {
   objectsPlugins,
   type PluginObject,
 } from '~/modules/recordTypes/recordTypes.service';
+import { firstBarcode } from '~/modules/products/productBarcodes';
 import { snake } from './columns';
 import { customKeyOf } from './definitions';
 
@@ -59,7 +60,7 @@ const at = (row: SQL, column: string) => sql`${row}.${sql.identifier(column)}`;
 const COMPUTED: Record<string, Record<string, (row: SQL) => SQL>> = {
   'core.product': {
     price: (row) => majorUnits(at(row, 'price'), at(row, 'currency')),
-    barcode: (row) => sql`(${at(row, 'barcodes')})[1]`,
+    barcode: (row) => firstBarcode(at(row, 'id')),
   },
 };
 

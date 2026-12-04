@@ -37,8 +37,6 @@ export const Product = createSelectSchema(products, {
   id: ProductId,
   categoryId: () => Id,
   parentId: () => Id,
-  vendorId: () => Id,
-  barcodes: () => z.array(z.string()),
   subUnits: () => z.array(ProductSubUnit),
   variantOptions: () => z.record(z.string(), z.string()),
   price: int,
@@ -58,15 +56,11 @@ export const Product = createSelectSchema(products, {
     name: true,
     shortName: true,
     code: true,
-    /** Every barcode it is sold under; none is on two products. */
-    barcodes: true,
     categoryId: true,
     description: true,
     unit: true,
     /** Other units it is counted in: a box of 12 is `{ unit: 'box', ratio: 12 }`. */
     subUnits: true,
-    /** The company that supplies it. */
-    vendorId: true,
     /** In the currency's smallest unit ($12.50 → 1250, ₮1,500 → 150000), like invoices. */
     price: true,
     /** ISO 4217; the organisation's currency unless set. */
@@ -88,6 +82,11 @@ export const Product = createSelectSchema(products, {
     archivedAt: true,
   })
   .extend({
+    /**
+     * Every barcode it is sold under, the receipt's first; none is on two products. Packs or
+     * flavours that share its stock and price; a version with its own is a variant.
+     */
+    barcodes: z.array(z.string()),
     /** Deprecated: the first of `barcodes`, or null. Read `barcodes`. */
     barcode: z.string().nullable().meta({ deprecated: true }),
     /** Product tags (`tags.list({ type: 'product' })`), in the order they were added. */
@@ -115,7 +114,6 @@ const ProductFields = createUpdateSchema(products, {
   name: (name) => name.trim().min(1).max(200),
   shortName: (name) => name.trim().min(1).max(100),
   code: (code) => code.trim().min(1).max(100),
-  barcodes: () => z.array(Barcode).max(50),
   subUnits: () =>
     z
       .array(ProductSubUnit)
@@ -124,7 +122,6 @@ const ProductFields = createUpdateSchema(products, {
         (units) => new Set(units.map((item) => item.unit.toLowerCase())).size === units.length,
         'each unit once',
       ),
-  vendorId: () => Id,
   categoryId: () => Id,
   parentId: () => Id,
   variantOptions: () => VariantOptions,
@@ -145,8 +142,6 @@ const ProductFields = createUpdateSchema(products, {
     name: true,
     shortName: true,
     code: true,
-    /** The barcodes it has after the change, in order. 409 TAKEN when another product has one. */
-    barcodes: true,
     categoryId: true,
     /** Makes it a variant of that item (not itself a variant, of the same kind); `null` makes it an item again. 400 INVALID_PRODUCT. */
     parentId: true,
@@ -155,8 +150,6 @@ const ProductFields = createUpdateSchema(products, {
     unit: true,
     /** The other units it has after the change; none is `unit`. 400 INVALID_INPUT. */
     subUnits: true,
-    /** One of the organisation's companies. 400 INVALID_REFERENCE. */
-    vendorId: true,
     price: true,
     currency: true,
     imageIds: true,
@@ -167,6 +160,8 @@ const ProductFields = createUpdateSchema(products, {
     plugins: true,
   })
   .extend({
+    /** The barcodes it has after the change, in order. 409 TAKEN when another product has one. */
+    barcodes: z.array(Barcode).max(50).optional(),
     /** Deprecated: sets the first of `barcodes` (`null` removes it). Send `barcodes`. */
     barcode: Barcode.nullable().optional().meta({ deprecated: true }),
     /** The product tags it has after the change. 400 INVALID_TAG. */
@@ -229,8 +224,6 @@ export const productsContract = {
         minRemainder: z.coerce.number().optional(),
         /** Stock at most this, read as `minRemainder` is. */
         maxRemainder: z.coerce.number().optional(),
-        /** Products that company supplies. */
-        vendorId: Id.optional(),
       }).extend(DataSortQuery.shape),
     )
     .output(cursorPageOf(ProductWithValues)),

@@ -1,31 +1,28 @@
 import type { ProductKind, ProductSubUnit } from '@erxes/core-contract';
 import {
   caller,
-  companies,
-  currentScope,
   type Db,
   files,
   pluginInstallations,
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, arrayOverlaps, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-orm';
 import { tagIdsColumn } from '~/modules/tags/tagLinks';
 import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
-import { lockKeys } from '~/lib/locks';
+import { barcodeOwner, barcodesColumn, firstBarcode } from './productBarcodes';
 
-/** A product's first barcode: the deprecated `barcode`, and the one a receipt shows. */
-export const firstBarcode = sql<string | null>`(${products.barcodes})[1]`;
-
-/** A product's columns, its first barcode and its tag ids. */
+/** A product's columns, its barcodes (and the first, deprecated) and its tag ids. */
 export const productColumns = {
   ...getTableColumns(products),
-  barcode: firstBarcode,
+  barcodes: barcodesColumn(products.id),
+  barcode: firstBarcode(products.id),
   tagIds: tagIdsColumn('product', products.id),
 };
 
 export type ProductRow = typeof products.$inferSelect & {
+  barcodes: string[];
   barcode: string | null;
   tagIds: string[];
 };
@@ -111,19 +108,6 @@ export const pluginsFor = async (
   return wanted;
 };
 
-/** 400 INVALID_REFERENCE unless the vendor is one of the organisation's companies. */
-export const checkVendor = async (client: Db, id: string | null | undefined) => {
-  if (!id) return;
-
-  const [row] = await client
-    .select({ id: companies.id })
-    .from(companies)
-    .where(eq(companies.id, id))
-    .limit(1);
-
-  if (!row) throw fail('INVALID_REFERENCE', 'No such company', { field: 'vendorId' });
-};
-
 /** 400 INVALID_INPUT when a sub unit is the product's own unit. */
 export const checkSubUnits = (unit: string, subUnits: ProductSubUnit[]) => {
   const own = unit.trim().toLowerCase();
@@ -138,7 +122,7 @@ export const checkSubUnits = (unit: string, subUnits: ProductSubUnit[]) => {
 /**
  * 409 TAKEN when another product has the code or one of the barcodes, with its id
  * (`data.id`): a plugin syncing its own catalog starts using that product instead of
- * making a copy. Barcodes are locked first, so two saves of the same one take turns.
+ * making a copy. When two saves of the same barcode race, the table's unique key stops the second.
  */
 export const checkUnique = async (
   client: Db,
@@ -167,27 +151,10 @@ export const checkUnique = async (
 
   if (!barcodes.length) return;
 
-  const orgId = currentScope()?.orgId ?? '';
-
-  await lockKeys(
-    client,
-    barcodes.map((barcode) => `core:product-barcode:${orgId}:${barcode}`),
-  );
-
-  const [taken] = await client
-    .select({ id: products.id, barcodes: products.barcodes })
-    .from(products)
-    .where(
-      and(arrayOverlaps(products.barcodes, barcodes), self ? ne(products.id, self) : undefined),
-    )
-    .limit(1);
+  const taken = await barcodeOwner(client, barcodes, self);
 
   if (taken) {
-    throw fail('TAKEN', 'Another product has this barcode', {
-      field: barcodeField,
-      id: taken.id,
-      values: barcodes.filter((barcode) => taken.barcodes.includes(barcode)),
-    });
+    throw fail('TAKEN', 'Another product has this barcode', { field: barcodeField, ...taken });
   }
 };
 

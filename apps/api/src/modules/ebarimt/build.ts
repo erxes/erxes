@@ -32,6 +32,8 @@ export interface Buyer {
 /** What the builder reads about a core product. */
 export interface ProductInfo {
   code: string | null;
+  /** Printed in place of the line's name when set. */
+  shortName: string | null;
   barcode: string | null;
   unit: string;
   /** The product's category and every category above it. */
@@ -150,9 +152,10 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
 
 const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Settings) => {
   const barcode = product?.barcode || line.barcode || '';
+  const name = product?.shortName || line.name;
 
   return {
-    name: product?.code ? `${product.code} - ${line.name}` : line.name,
+    name: product?.code ? `${product.code} - ${name}` : name,
     barCode: barcode,
     barCodeType: isGs1Barcode(barcode) ? 'GS1' : 'UNDEFINED',
     classificationCode: settings.classificationCode,

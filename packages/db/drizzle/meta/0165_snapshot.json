@@ -1,5 +1,5 @@
 {
-  "id": "22888604-e359-4aff-81d6-c0a72cdd2120",
+  "id": "2e60dabc-1a8f-477d-96b1-df6dbd5b5f1c",
   "prevId": "8c50f51b-5310-46bb-8038-fdd6f1504e93",
   "version": "7",
   "dialect": "postgresql",
@@ -8561,6 +8561,103 @@
       },
       "isRLSEnabled": false
     },
+    "public.core_product_barcodes": {
+      "name": "core_product_barcodes",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "core_product_barcodes_org_barcode_key": {
+          "name": "core_product_barcodes_org_barcode_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "barcode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "core_product_barcodes_org_id_fkey": {
+          "name": "core_product_barcodes_org_id_fkey",
+          "tableFrom": "core_product_barcodes",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_product_barcodes_product_fkey": {
+          "name": "core_product_barcodes_product_fkey",
+          "tableFrom": "core_product_barcodes",
+          "tableTo": "core_products",
+          "columnsFrom": [
+            "org_id",
+            "product_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "core_product_barcodes_pkey": {
+          "name": "core_product_barcodes_pkey",
+          "columns": [
+            "product_id",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.core_product_categories": {
       "name": "core_product_categories",
       "schema": "",
@@ -8916,13 +9013,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "barcodes": {
-          "name": "barcodes",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "category_id": {
           "name": "category_id",
           "type": "text",
@@ -8948,12 +9038,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
-        },
-        "vendor_id": {
-          "name": "vendor_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "price": {
           "name": "price",
@@ -9086,43 +9170,6 @@
           ],
           "isUnique": true,
           "where": "\"core_products\".\"code\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_products_barcodes_idx": {
-          "name": "core_products_barcodes_idx",
-          "columns": [
-            {
-              "expression": "barcodes",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "core_products_org_vendor_idx": {
-          "name": "core_products_org_vendor_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_products\".\"vendor_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9287,19 +9334,6 @@
             "id"
           ],
           "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "core_products_vendor_id_fkey": {
-          "name": "core_products_vendor_id_fkey",
-          "tableFrom": "core_products",
-          "tableTo": "core_companies",
-          "columnsFrom": [
-            "vendor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

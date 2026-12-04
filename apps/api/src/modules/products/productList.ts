@@ -6,6 +6,7 @@ import { containsPattern, keysetPage } from '~/lib/keyset';
 import { hasAnyTag } from '~/modules/tags/tagLinks';
 import { type DataSortInput, dataSort } from '~/modules/views/dataFilterFields';
 import { compileRecordFilter } from '~/modules/views/recordFilter';
+import { hasBarcode } from './productBarcodes';
 import { productColumns } from './productChecks';
 import { remainderFilter } from './productInventories.service';
 
@@ -23,7 +24,6 @@ interface ProductQuery {
   departmentId?: string;
   minRemainder?: number;
   maxRemainder?: number;
-  vendorId?: string;
 }
 
 /** Products in a category or any of its subcategories. */
@@ -52,7 +52,7 @@ export const productSearch = (search: string) => {
     ilike(products.name, pattern),
     ilike(products.shortName, pattern),
     ilike(products.code, pattern),
-    arrayContains(products.barcodes, [search]),
+    hasBarcode(products.id, search),
   );
 };
 
@@ -76,7 +76,6 @@ export const listProducts = async (
       query.kind ? eq(products.kind, query.kind) : undefined,
       query.categoryId ? inCategory(query.categoryId) : undefined,
       query.parentId ? eq(products.parentId, query.parentId) : undefined,
-      query.vendorId ? eq(products.vendorId, query.vendorId) : undefined,
       query.tagIds?.length ? hasAnyTag('product', products.id, query.tagIds) : undefined,
       usedBy(query),
       remainderFilter(query),

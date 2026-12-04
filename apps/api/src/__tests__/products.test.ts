@@ -164,7 +164,6 @@ describe('products', { timeout: 120_000 }, () => {
         'productId',
         'status',
         'unit',
-        'vendorId',
       ]);
   });
 

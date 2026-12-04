@@ -5,7 +5,7 @@ type Translate = TFunction<'product'>;
 
 /** A save failure about one field; `productId` is the product that already has the code. */
 interface ProductFieldError {
-  field: 'code' | 'barcodes' | 'categoryId' | 'vendorId' | 'plugins' | 'imageIds';
+  field: 'code' | 'barcodes' | 'categoryId' | 'plugins' | 'imageIds';
   message: string;
   productId?: string;
 }
@@ -27,13 +27,6 @@ export const productFieldError = (error: unknown, t: Translate): ProductFieldErr
         barcodes: error.data.values?.join(', ') ?? '',
       }),
       productId: error.data.id,
-    };
-  }
-
-  if (isApiError(error, 'INVALID_REFERENCE') && error.data.field === 'vendorId') {
-    return {
-      field: 'vendorId',
-      message: t('errors.invalid-vendor', 'This company no longer exists. Pick another.'),
     };
   }
 

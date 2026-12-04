@@ -17,18 +17,20 @@ import {
   checkSubUnits,
   checkUnique,
   checkVariant,
-  checkVendor,
   findProduct,
   pluginsFor,
   productColumns,
   type ProductRow,
 } from './productChecks';
+import { setProductBarcodes } from './productBarcodes';
 import { lookupProducts } from './productList';
 
 type ProductFields = Omit<
   Partial<typeof products.$inferInsert>,
   'id' | 'orgId' | 'status' | 'createdBy' | 'createdAt' | 'updatedAt' | 'archivedAt'
 > & {
+  /** Every barcode, in order; left out, the stored ones stay. */
+  barcodes?: string[];
   /** Deprecated: the first barcode; `null` removes it. */
   barcode?: string | null;
   tagIds?: string[];
@@ -63,16 +65,14 @@ const barcodesOf = (
  */
 const writable = async (
   client: Db,
-  { tagIds: tags, values: _values, barcode, ...fields }: ProductFields,
+  { tagIds: tags, values: _values, barcode, barcodes: sent, ...input }: ProductFields,
   before?: ProductRow,
 ) => {
-  const { barcodes, field } = barcodesOf(fields.barcodes, barcode, before);
-  // Drizzle skips an undefined `barcodes`: the stored ones stay.
-  const input = { ...fields, barcodes };
+  // Undefined `barcodes`: the stored ones stay.
+  const { barcodes, field } = barcodesOf(sent, barcode, before);
 
   await checkCategory(client, input.categoryId);
-  await checkVendor(client, input.vendorId);
-  await checkUnique(client, input, before?.id, field);
+  await checkUnique(client, { code: input.code, barcodes }, before?.id, field);
 
   if (input.subUnits !== undefined || input.unit !== undefined) {
     checkSubUnits(input.unit ?? before?.unit ?? 'pcs', input.subUnits ?? before?.subUnits ?? []);
@@ -99,7 +99,7 @@ const writable = async (
 
   const plugins = await pluginsFor(client, input.plugins);
 
-  return { columns: { ...input, ...(imageIds ? { imageIds } : {}), plugins }, tagIds };
+  return { columns: { ...input, ...(imageIds ? { imageIds } : {}), plugins }, tagIds, barcodes };
 };
 
 /** What core events and audit entries say about a product change. */
@@ -139,7 +139,6 @@ const announce = async (
         status: row.status,
         categoryId: row.categoryId,
         unit: row.unit,
-        vendorId: row.vendorId,
         price: row.price,
         currency: row.currency,
         changed: Object.keys(changes ?? {}),
@@ -157,7 +156,7 @@ export const createProduct = async (
 
   if (input.parentId) await lockRows(client, 'core_products', [input.parentId]);
 
-  const { columns, tagIds } = await writable(client, input);
+  const { columns, tagIds, barcodes } = await writable(client, input);
   const plugins = who.type === 'plugin' ? [who.plugin] : (columns.plugins ?? []);
 
   // Row level security shows only the caller's organisation.
@@ -178,6 +177,8 @@ export const createProduct = async (
   });
 
   await writeCoreValues(client, 'core.product', id, input.values ?? {}, true);
+
+  if (barcodes?.length) await setProductBarcodes(client, id, barcodes);
 
   if (tagIds?.length) await setRecordTags(client, 'product', id, tagIds);
 
@@ -222,12 +223,14 @@ export const updateProduct = async (client: Db, id: string, changes: ProductFiel
   await lockRows(client, 'core_products', changes.parentId ? [id, changes.parentId] : [id]);
 
   const before = await findProduct(client, id);
-  const { columns, tagIds } = await writable(client, changes, before);
+  const { columns, tagIds, barcodes } = await writable(client, changes, before);
 
   await client
     .update(products)
     .set({ ...columns, updatedAt: sql`now()` })
     .where(eq(products.id, id));
+
+  if (barcodes) await setProductBarcodes(client, id, barcodes);
 
   if (changes.values) await writeCoreValues(client, 'core.product', id, changes.values);
 

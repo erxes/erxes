@@ -143,7 +143,6 @@ export const PRODUCT_DATA = {
     status: text('Status'),
     categoryId: maybeText('Category'),
     unit: text('Unit'),
-    vendorId: maybeText('Vendor'),
     price: number('Price'),
     currency: text('Currency'),
     changed: z.array(z.string()).meta({ title: 'Changed fields' }),

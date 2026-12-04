@@ -7,7 +7,7 @@ import {
   products,
 } from '@erxes/core-db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { firstBarcode } from '~/modules/products/productChecks';
+import { firstBarcode } from '~/modules/products/productBarcodes';
 import { type ProductInfo } from './build';
 import { ownReceiptPlugins } from './plugins';
 
@@ -76,7 +76,7 @@ export const anyActive = async (tx: Db) => {
 export const keptAmount = (invoice: InvoiceRow) =>
   invoice.status === 'paid' ? (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount : 0;
 
-/** The products of the lines: code, barcode, unit and the categories they sit in. */
+/** The products of the lines: code, short name, barcode, unit and the categories they sit in. */
 const productInfo = async (tx: Db, ids: string[]) => {
   if (!ids.length) return new Map<string, ProductInfo>();
 
@@ -84,7 +84,8 @@ const productInfo = async (tx: Db, ids: string[]) => {
     .select({
       id: products.id,
       code: products.code,
-      barcode: firstBarcode,
+      shortName: products.shortName,
+      barcode: firstBarcode(products.id),
       unit: products.unit,
       categoryId: products.categoryId,
     })
@@ -113,6 +114,7 @@ const productInfo = async (tx: Db, ids: string[]) => {
       row.id,
       {
         code: row.code,
+        shortName: row.shortName,
         barcode: row.barcode,
         unit: row.unit,
         categoryPath: (row.categoryId && paths.get(row.categoryId)) || [],
