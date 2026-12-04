@@ -467,7 +467,7 @@ export type BroadcastPlaceholder = (typeof BROADCAST_PLACEHOLDERS)[number];
 export { EMAIL_MARK_TYPES, EMAIL_NODE_TYPES } from '@erxes/core-db/emailEnums';
 
 /** Who traded a portal token (`knd`): a portal key's kind, or core's agent. */
-export { PORTAL_KEY_KINDS, PORTAL_TOKEN_KINDS } from '@erxes/core-db/enums';
+export { EBARIMT_TAXPAYER_URL, PORTAL_KEY_KINDS, PORTAL_TOKEN_KINDS } from '@erxes/core-db/enums';
 
 export { AutomationDefinition } from '@erxes/core-db/automationDefinition';
 

@@ -1,4 +1,8 @@
-import { MSD_ORDER_STATUSES, MSD_SYNC_ACTIONS, MSD_SYNC_KINDS } from '@erxes/core-db/enums';
+import {
+  MSD_ORDER_STATUSES,
+  MSD_SYNC_ACTIONS,
+  MSD_SYNC_KINDS,
+} from '@erxes/core-db/integrationEnums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { CursorQuery, cursorPageOf, Id, isoDate } from './common';

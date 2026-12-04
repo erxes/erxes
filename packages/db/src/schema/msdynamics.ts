@@ -9,7 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { MSD_ORDER_STATUSES, MSD_SYNC_ACTIONS, MSD_SYNC_KINDS } from '../enums';
+import { MSD_ORDER_STATUSES, MSD_SYNC_ACTIONS, MSD_SYNC_KINDS } from '../integrationEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { integrationConnections } from './integrations';

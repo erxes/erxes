@@ -1,5 +1,6 @@
 import type { EbarimtSettings } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
+import { EBARIMT_TAXPAYER_URL } from '@erxes/core-contract/values';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
@@ -24,6 +25,7 @@ const TAX_FIELDS = [
 type TextKey =
   | 'name'
   | 'posApiUrl'
+  | 'taxpayerUrl'
   | (typeof BUSINESS_FIELDS)[number]['key']
   | (typeof TAX_FIELDS)[number]['key'];
 
@@ -31,6 +33,7 @@ const draftOf = (saved: EbarimtSettings | null) => ({
   text: {
     name: saved?.name ?? '',
     posApiUrl: saved?.posApiUrl ?? '',
+    taxpayerUrl: saved?.taxpayerUrl ?? EBARIMT_TAXPAYER_URL,
     companyName: saved?.companyName ?? '',
     merchantTin: saved?.merchantTin ?? '',
     districtCode: saved?.districtCode ?? '',
@@ -152,6 +155,15 @@ const FormSections = ({
         {field('name', 'Name', 'Main shop')}
         {field('posApiUrl', 'PosAPI address', 'https://posapi.example.mn')}
         <TestConnection posApiUrl={text.posApiUrl} />
+        <div className="space-y-1.5">
+          {field('taxpayerUrl', 'Taxpayer lookup address', EBARIMT_TAXPAYER_URL)}
+          <p className="text-muted-foreground text-xs">
+            {t(
+              'taxpayer-url-help',
+              'Where a company buyer’s registration number is checked and its name found.',
+            )}
+          </p>
+        </div>
       </FormSection>
       <FormSection
         title={t('section.business', 'Business')}
@@ -194,7 +206,12 @@ export const EbarimtForm = ({
   const { text } = draft;
 
   const incomplete =
-    !text.name || !text.posApiUrl || !text.companyName || !text.merchantTin || !text.districtCode;
+    !text.name ||
+    !text.posApiUrl ||
+    !text.taxpayerUrl ||
+    !text.companyName ||
+    !text.merchantTin ||
+    !text.districtCode;
 
   const submit = () => {
     const input = inputOf(draft, draft.rules);

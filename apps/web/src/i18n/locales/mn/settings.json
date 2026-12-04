@@ -1197,9 +1197,11 @@
       "active": "Баримт илгээх",
       "remove-confirm": "{{name}}-г устгах уу?",
       "remove": "Устгах",
+      "taxpayer-url-help": "Худалдан авагч байгууллагын регистрийг шалгаж, нэрийг нь авах хаяг.",
       "field": {
         "name": "Нэр",
         "posApiUrl": "PosAPI хаяг",
+        "taxpayerUrl": "Татвар төлөгч шалгах хаяг",
         "companyName": "Байгууллагын нэр",
         "merchantTin": "Татвар төлөгчийн дугаар (ТТД)",
         "districtCode": "Дүүргийн код",

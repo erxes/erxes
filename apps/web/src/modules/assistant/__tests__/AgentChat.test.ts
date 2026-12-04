@@ -10,7 +10,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
-  useSession: () => ({ organization: { country: 'MN' }, permissions: [] }),
+  useSession: () => ({
+    user: { fullName: 'Saraa Bold', username: null, email: 'saraa@example.com' },
+    organization: { country: 'MN' },
+    permissions: [],
+  }),
 }));
 
 const Icon = () => null;
@@ -270,11 +274,13 @@ describe("a plugin's agent in core's chat", () => {
     expect(composer(chat)).toBeNull();
   });
 
-  it('keeps "New chat" a chat with the assistant, as it was', async () => {
-    const chat = await openChat('/assistant', 'New chat');
+  it('leaves an agent chat for a chat with the assistant on "New chat"', async () => {
+    const chat = await openChat(AGENT_LINK, 'Item card item-1');
 
     await act(async () => button(chat, 'New chat')?.click());
-    await vi.waitFor(() => expect(chat.textContent).toContain('How can I help?'));
+    await vi.waitFor(() =>
+      expect(chat.textContent).toMatch(/Good (morning|afternoon|evening), Saraa/),
+    );
 
     expect(composer(chat)?.placeholder).toBe('Ask anything, @ to mention a record');
     expect(modelPicker(chat)).not.toBeNull();

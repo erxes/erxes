@@ -19,4 +19,4 @@ export const PERMISSIONS = {
 } as const;
 
 /** The agents it runs on core's engine (`modules/helper`): core asks `/api/agents/<key>/setup`. */
-export const AGENTS = { helper: 'helper' } as const;
+export const AGENTS = { helper: 'helper', teammate: 'teammate' } as const;

@@ -16,6 +16,8 @@ interface PluginConfig {
   name: string;
   path: string;
   icon?: ComponentType<{ className?: string }>;
+  /** `false`: no page of its own, so no app tab, apps-menu entry or route. */
+  page?: boolean;
   modules?: { name: string; path: string; icon?: ComponentType<{ className?: string }> }[];
   /** Hides the plugin from people it is not for (e.g. HR: linked employees). */
   checkAccess?: () => Promise<boolean>;

@@ -1,5 +1,4 @@
 import { db } from '@erxes/core-db';
-import { findCompany } from '~/modules/ebarimt/posapi';
 import {
   listPrintTemplates,
   previewPrint,
@@ -13,6 +12,7 @@ import { recordReceipt } from '~/modules/ebarimt/recordReceipt.service';
 import {
   configs,
   createConfig,
+  lookUpCompany,
   removeConfig,
   testConnection,
   updateConfig,
@@ -31,7 +31,7 @@ export const ebarimtRouter = {
   recordReceipt: scoped.ebarimt.recordReceipt.handler(({ input }) => recordReceipt(db(), input)),
   sync: scoped.ebarimt.sync.handler(({ input }) => requestSync(db(), input.invoiceId)),
   setBuyer: unscoped.ebarimt.setBuyer.handler(({ input }) => setBuyer(input)),
-  findCompany: unscoped.ebarimt.findCompany.handler(({ input }) => findCompany(input.no)),
+  findCompany: unscoped.ebarimt.findCompany.handler(({ input }) => lookUpCompany(input)),
   printTemplates: scoped.ebarimt.printTemplates.handler(() => listPrintTemplates(db())),
   savePrintTemplate: scoped.ebarimt.savePrintTemplate.handler(({ input }) =>
     savePrintTemplate(db(), input),

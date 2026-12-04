@@ -37,19 +37,25 @@ const isFunction = (value: unknown) => typeof value === 'function';
 
 const component = <P>() => z.custom<ComponentType<P>>(isComponent);
 
+export const AGENT_RECORD_TYPE = 'core:agent';
+
 /** Where a plugin's pages mount: `/<path>`, however its `path` is written. */
 export const pluginBasePath = (path: string) => `/${path.replace(/^\/+|\/+$/g, '')}`;
 
 /**
  * A plugin's apps: each of its `modules`, a page module (`./<name>`) at its own `/<path>` with its
- * own tab; without modules, one at the plugin's `path`, loaded as `./<plugin name>`.
+ * own tab; without modules, one at the plugin's `path`, loaded as `./<plugin name>`; none with
+ * `page: false`.
  */
 export const pluginApps = (
-  config: Pick<LoadedPluginConfig, 'name' | 'path' | 'icon' | 'modules'>,
-) =>
-  config.modules?.length
+  config: Pick<LoadedPluginConfig, 'name' | 'path' | 'icon' | 'page' | 'modules'>,
+) => {
+  if (config.page === false) return [];
+
+  return config.modules?.length
     ? config.modules
     : [{ name: config.name, path: config.path, icon: config.icon }];
+};
 
 /** Whether `path` is a page of one of the plugin's apps. */
 const underApps = (bases: string[], path: string | null | undefined) =>
@@ -63,6 +69,7 @@ const Config = z.object({
   name: z.string().min(1),
   path: z.string().min(1),
   icon: Icon.optional(),
+  page: z.boolean().optional(),
   modules: z
     .array(z.object({ name: z.string(), path: z.string(), icon: Icon.optional() }))
     .optional(),
@@ -121,7 +128,8 @@ const RelationTab = z.object({
 
 /**
  * Sections on plugins' record types, on the Detail tab, in a draft or both, and lines on their
- * cards. Core's customers and companies take `recordSections` instead, or `hosts: 'all'`.
+ * cards, and on a made agent's Setup (`core:agent`). Core's customers and companies take
+ * `recordSections` instead, or `hosts: 'all'`.
  */
 const RecordExtension = z
   .object({
@@ -133,7 +141,10 @@ const RecordExtension = z
           z
             .string()
             .regex(/^[^\s/:]+:[^\s/:]+$/, 'is not <plugin>:<thing>')
-            .refine((type) => !type.startsWith('core:'), 'is core’s: use recordSections'),
+            .refine(
+              (type) => type === AGENT_RECORD_TYPE || !type.startsWith('core:'),
+              'is core’s: use recordSections',
+            ),
         )
         .min(1),
     ]),

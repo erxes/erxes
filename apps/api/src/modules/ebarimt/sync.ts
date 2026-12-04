@@ -41,11 +41,17 @@ const person = (consumerNo: string | null): Buyer => ({
   consumerNo,
 });
 
-/** Who the receipt is for: a company the tax office knows, or a person. Calls out. */
-const buyerOf = async (taxBuyer: { companyNo?: string; consumerNo?: string } | null) => {
+/**
+ * Who the receipt is for: a company the tax office knows (asked at the config's lookup), or a
+ * person. Calls out.
+ */
+const buyerOf = async (
+  taxpayerUrl: string,
+  taxBuyer: { companyNo?: string; consumerNo?: string } | null,
+) => {
   if (!taxBuyer?.companyNo) return person(taxBuyer?.consumerNo ?? null);
 
-  const company = await findCompany(taxBuyer.companyNo);
+  const company = await findCompany(taxpayerUrl, taxBuyer.companyNo);
 
   return {
     type: 'B2B_RECEIPT' as const,
@@ -73,7 +79,7 @@ const planFor = async (read: Read) => {
   let buyer: Buyer;
 
   try {
-    buyer = await buyerOf(invoice.taxBuyer);
+    buyer = await buyerOf(settings.taxpayerUrl, invoice.taxBuyer);
   } catch (error) {
     if (!(error instanceof ORPCError && error.code === 'COMPANY_NOT_FOUND')) throw error;
 

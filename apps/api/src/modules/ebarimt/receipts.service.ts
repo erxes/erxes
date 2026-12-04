@@ -89,7 +89,10 @@ export const listReceipts = (
   );
 };
 
-/** The caller's invoice (a plugin's own), with its eBarimt config on. 404, 409 EBARIMT_NOT_SET_UP. */
+/**
+ * The caller's invoice (a plugin's own) and its eBarimt config, which must be on.
+ * 404, 409 EBARIMT_NOT_SET_UP.
+ */
 const invoiceToSync = async (tx: Db, invoiceId: string) => {
   const [invoice] = await tx
     .select()
@@ -101,16 +104,18 @@ const invoiceToSync = async (tx: Db, invoiceId: string) => {
 
   if (!invoice || (source && invoice.source !== source)) throw notFound('Invoice');
 
-  if ((await configOf(tx, invoice.ebarimtId))?.status !== 'active') {
+  const settings = await configOf(tx, invoice.ebarimtId);
+
+  if (settings?.status !== 'active') {
     throw fail('EBARIMT_NOT_SET_UP', 'Turn eBarimt on first (Settings › Integrations)');
   }
 
-  return invoice;
+  return { invoice, settings };
 };
 
 /** Queues a sync of the invoice's receipt: a failed one goes again, a missing one is issued. */
 export const requestSync = async (client: Db, invoiceId: string) => {
-  const invoice = await invoiceToSync(client, invoiceId);
+  const { invoice } = await invoiceToSync(client, invoiceId);
 
   await queueReceiptSync(client, invoice);
 
@@ -133,12 +138,14 @@ export const setBuyer = async ({
 }) => {
   const orgId = requestOrgId();
 
-  await withOrg(orgId, (tx) => invoiceToSync(tx, invoiceId));
+  const { settings } = await withOrg(orgId, (tx) => invoiceToSync(tx, invoiceId));
 
-  if (change.taxBuyer?.companyNo) await findCompany(change.taxBuyer.companyNo);
+  if (change.taxBuyer?.companyNo) {
+    await findCompany(settings.taxpayerUrl, change.taxBuyer.companyNo);
+  }
 
   return withOrg(orgId, async (tx) => {
-    const invoice = await invoiceToSync(tx, invoiceId);
+    const { invoice } = await invoiceToSync(tx, invoiceId);
 
     await tx
       .update(paymentInvoices)

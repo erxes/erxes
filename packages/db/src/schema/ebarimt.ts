@@ -19,6 +19,7 @@ import {
   EBARIMT_RECEIPT_KINDS,
   EBARIMT_RECEIPT_STATUSES,
   EBARIMT_STATUSES,
+  EBARIMT_TAXPAYER_URL,
 } from '../enums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
@@ -58,6 +59,8 @@ export const ebarimtSettings = pgTable(
     status: text({ enum: EBARIMT_STATUSES }).default('active').notNull(),
     /** The merchant's PosAPI 3.0, for example `https://posapi.example.mn`. */
     posApiUrl: text().notNull(),
+    /** The tax office's taxpayer lookup a company receipt checks the buyer's number with. */
+    taxpayerUrl: text().default(EBARIMT_TAXPAYER_URL).notNull(),
     companyName: text().notNull(),
     merchantTin: text().notNull(),
     posNo: text().default('').notNull(),

@@ -1,7 +1,7 @@
 # erxes core: static checks, tests on Postgres, builds, TLA+ model checks, container
 # images with a vulnerability scan, a smoke test of the whole stack and the daily
 # flows in Chromium on it, and the packed shared packages checked outside the
-# workspace. The five run side by side; images go to GHCR and Docker Hub on pushes
+# workspace. The four run side by side; images go to GHCR and Docker Hub on pushes
 # to postgre only after all of them pass.
 # Require the `Check` job in branch protection.
 name: CI
@@ -16,9 +16,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request supersedes its whole run. A push to postgre supersedes only the
+# checks of the run before it (each check job's own concurrency group), so the org's 20 job slots
+# go to the newest commit while a run that already passed still pushes both images.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  # A new push to a pull request supersedes its running checks; branch runs always finish.
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -30,6 +32,9 @@ jobs:
     name: Static checks and builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-static' || format('ci-static-{0}', github.run_id) }}
+      cancel-in-progress: true
     env:
       # What the applied-migrations check compares with: the pull request's or merge group's base, or the push's previous head.
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
@@ -65,11 +70,31 @@ jobs:
         run: pnpm audit --prod --audit-level critical
       - name: Build the API and the UI
         run: pnpm build
+      # TLA+ models run here, not in a job of their own, to spare one of the org's 20 job slots.
+      # The pinned Java and tla2tools.jar; the script checks their checksums either way.
+      - uses: actions/cache@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ~/.cache/erxes-verify
+          key: tla-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/verify-models.sh') }}
+      - name: 'TLA+ models: real designs pass, broken designs fail'
+        if: ${{ !cancelled() }}
+        run: tools/verify-models.sh
+      - name: Keep TLC's output and counterexample traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tlc-traces
+          path: .scratch/tlc/*.log
+          if-no-files-found: ignore
 
   integration:
     name: Tests on Postgres (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && format('ci-postgre-tests-{0}', matrix.shard) || format('ci-tests-{0}-{1}', matrix.shard, github.run_id) }}
+      cancel-in-progress: true
     # The tests are the longest job; two runners halve them.
     strategy:
       matrix:
@@ -102,27 +127,6 @@ jobs:
       - name: Tests (API test files run in parallel, each on its own database as a role without BYPASSRLS)
         run: pnpm exec vp run test --shard=${{ matrix.shard }}/2
 
-  models:
-    name: TLA+ models
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      # The pinned Java and tla2tools.jar; the script checks their checksums either way.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/erxes-verify
-          key: tla-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/verify-models.sh') }}
-      - name: Real designs pass, broken designs fail
-        run: tools/verify-models.sh
-      - name: Keep TLC's output and counterexample traces
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: tlc-traces
-          path: .scratch/tlc/*.log
-          if-no-files-found: ignore
-
   images:
     # Builds the two images once. The scan, the smoke test and the daily flows
     # (e2e/*.spec.ts in Chromium with an axe check on every page they visit) all use
@@ -131,6 +135,9 @@ jobs:
     name: Images, scan, smoke test and daily flows in Chromium
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-images' || format('ci-images-{0}', github.run_id) }}
+      cancel-in-progress: true
     env:
       # docker-bake.hcl's tags; the compose stacks run them.
       API_IMAGE: erxes-api:local
@@ -218,6 +225,9 @@ jobs:
     name: Packed packages install and work outside the workspace
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/postgre' && 'ci-postgre-packages' || format('ci-packages-{0}', github.run_id) }}
+      cancel-in-progress: true
     # A plugin create-erxes generates runs its own tests and tenancy guard.
     services:
       postgres:
@@ -255,7 +265,7 @@ jobs:
   check:
     # The job to require. It fails when any job above failed, was cancelled or was skipped.
     name: Check
-    needs: [static, integration, models, images, packages]
+    needs: [static, integration, images, packages]
     if: always()
     runs-on: ubuntu-latest
     steps:

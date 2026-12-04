@@ -1,24 +1,55 @@
 # Whether core's tests catch changes to the code they run over (mutation.yml says how). It reports
-# and opens `false-test` issues; it is not part of the required Check. Branch runs go on every push
-# to postgre: scheduled and manual runs only start from the default branch.
+# and opens `false-test` issues; it is not part of the required Check. Its shards held most of the
+# org's 20 job slots and left everyone's CI queued, so a pull request runs it only with the
+# `mutation` label, and postgre at most once a day: the first push a day after the last full run.
+# Scheduled and manual runs only start from the default branch, which is main.
 name: Mutation tests
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths:
       ['apps/*/src/**', 'packages/*/src/**', 'tools/mutation/**', '.github/workflows/mutation*.yml']
   push:
     branches: [postgre]
 
 concurrency:
-  group: mutation-${{ github.ref }}
+  # A pull request event that runs nothing gets its own group, so it never cancels a running one;
+  # removing the `mutation` label joins the shared group to cancel the run it started.
+  group: mutation-${{ github.ref }}-${{ github.event_name == 'pull_request' && (github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'mutation' && github.run_id || github.event_name == 'pull_request' && github.event.action != 'unlabeled' && !contains(github.event.pull_request.labels.*.name, 'mutation') && github.run_id || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  due:
+    name: Due
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      # A full run saves its results as the newest `mutation-` cache; the next is due 20 hours later.
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=mutation-&sort=created_at&direction=desc&per_page=1" \
+            --jq '.actions_caches[0].created_at // empty')
+          age=$(( $(date +%s) - $(date -d "${last:-1970-01-01T00:00:00Z}" +%s) ))
+          echo "last full run saved ${last:-never}, $((age / 3600)) hours ago"
+          echo "run=$([ "$age" -ge 72000 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   mutation:
+    needs: due
+    if: >-
+      !cancelled() && (needs.due.outputs.run == 'true' ||
+      github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'mutation') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'mutation'))
     uses: ./.github/workflows/mutation.yml
     permissions:
       contents: read

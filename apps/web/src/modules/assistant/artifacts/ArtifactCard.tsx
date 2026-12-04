@@ -1,143 +1,19 @@
-import type { AssistantArtifact, AssistantArtifactFormat } from '@erxes/core-contract';
-import {
-  IconArrowsMaximize,
-  IconChartBar,
-  IconDownload,
-  IconFileText,
-  IconTable,
-  type Icon,
-} from '@tabler/icons-react';
-import { Button, Dialog, DropdownMenu, IconTip, useToast } from 'erxes-ui';
-import type { TFunction } from 'i18next';
-import { type RefObject, useRef, useState } from 'react';
+import type { AssistantArtifact } from '@erxes/core-contract';
+import { IconArrowsMaximize, IconLayoutSidebarRight } from '@tabler/icons-react';
+import { Button, cn, Dialog, IconTip } from 'erxes-ui';
+import { use, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Markdown } from '../Markdown';
-import { CsvTable, HtmlFrame } from './ArtifactPreview';
-import { csvRows } from './csvRows';
 import {
-  type ArtifactDownload,
-  DOWNLOADS,
-  downloadArtifact,
-  type ReadyArtifact,
-} from './downloads';
-import { escapeHtml } from './reportDocument';
-import { useReferenceLabels } from './useReferenceLabels';
-
-const ICONS: Record<AssistantArtifactFormat, Icon> = {
-  html: IconChartBar,
-  csv: IconTable,
-  markdown: IconFileText,
-};
+  ARTIFACT_ICONS,
+  ArtifactPreview,
+  DownloadMenu,
+  kindLabel,
+  useArtifactKind,
+  useReadyArtifact,
+} from './artifactParts';
+import { type ArtifactCanvasControl, ArtifactCanvasContext } from './canvasContext';
 
 const CARD_ROWS = 6;
-
-const kindLabel = (format: AssistantArtifactFormat, t: TFunction<'assistant'>) =>
-  ({
-    html: t('artifact.html', 'Report'),
-    csv: t('artifact.csv', 'Table'),
-    markdown: t('artifact.markdown', 'Document'),
-  })[format];
-
-const downloadLabel = (kind: ArtifactDownload, t: TFunction<'assistant'>) =>
-  ({
-    pdf: t('artifact.pdf', 'Print or save as PDF'),
-    html: t('artifact.download-html', 'HTML file'),
-    xlsx: t('artifact.download-xlsx', 'Excel workbook (.xlsx)'),
-    csv: t('artifact.download-csv', 'CSV file'),
-    docx: t('artifact.download-docx', 'Word document (.docx)'),
-    md: t('artifact.download-md', 'Markdown file'),
-  })[kind];
-
-const csvCell = (cell: string) =>
-  /[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
-
-const useReadyArtifact = (artifact: AssistantArtifact, printed: RefObject<HTMLElement | null>) => {
-  const resolve = useReferenceLabels(artifact.content);
-
-  const rows =
-    artifact.format === 'csv'
-      ? csvRows(artifact.content).map((row) => row.map((cell) => resolve(cell)))
-      : [];
-
-  const html = artifact.format === 'html' ? resolve(artifact.content, escapeHtml) : '';
-
-  const ready: ReadyArtifact = {
-    title: artifact.title,
-    filename: artifact.filename,
-    content:
-      artifact.format === 'csv'
-        ? rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
-        : resolve(artifact.content),
-    html: () => (artifact.format === 'html' ? html : (printed.current?.innerHTML ?? '')),
-  };
-
-  return { ready, rows, html };
-};
-
-const DownloadMenu = ({
-  artifact,
-  ready,
-}: {
-  artifact: AssistantArtifact;
-  ready: ReadyArtifact;
-}) => {
-  const { t } = useTranslation('assistant');
-  const { toast } = useToast();
-  const label = t('artifact.download', 'Download');
-
-  const save = (kind: ArtifactDownload) =>
-    void downloadArtifact(kind, ready).catch(() =>
-      toast({
-        variant: 'destructive',
-        title: t('artifact.download-failed', 'Could not create the file'),
-      }),
-    );
-
-  return (
-    <DropdownMenu>
-      <IconTip label={label}>
-        <DropdownMenu.Trigger
-          aria-label={label}
-          render={<Button variant="ghost" size="icon" tone="muted" />}
-        >
-          <IconDownload className="size-4" />
-        </DropdownMenu.Trigger>
-      </IconTip>
-      <DropdownMenu.Content align="end" className="min-w-48">
-        {DOWNLOADS[artifact.format].map((kind) => (
-          <DropdownMenu.Item key={kind} onClick={() => save(kind)}>
-            {downloadLabel(kind, t)}
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  );
-};
-
-const Preview = ({
-  artifact,
-  rows,
-  html,
-  limit,
-}: {
-  artifact: AssistantArtifact;
-  rows: string[][];
-  html: string;
-  limit?: number;
-}) => {
-  switch (artifact.format) {
-    case 'html':
-      return <HtmlFrame title={artifact.title} html={html} />;
-    case 'csv':
-      return <CsvTable rows={rows} limit={limit} label={artifact.title} />;
-    case 'markdown':
-      return (
-        <div className="p-3">
-          <Markdown text={artifact.content} streaming={false} />
-        </div>
-      );
-  }
-};
 
 const FullView = ({
   artifact,
@@ -165,14 +41,14 @@ const FullView = ({
   );
 };
 
-export const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
+const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
   const { t } = useTranslation('assistant');
   const printed = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const { ready, rows, html } = useReadyArtifact(artifact, printed);
-  const FormatIcon = ICONS[artifact.format];
+  const FormatIcon = ARTIFACT_ICONS[artifact.format];
+  const kind = useArtifactKind(artifact);
   const openLabel = t('artifact.open', 'Open');
-  const rowCount = Math.max(0, rows.length - 1);
 
   return (
     <section
@@ -183,14 +59,7 @@ export const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
         <FormatIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">{artifact.title}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {artifact.format === 'csv'
-              ? t('artifact.rows', '{{kind}} · {{count}} rows', {
-                  kind: kindLabel('csv', t),
-                  count: rowCount,
-                })
-              : kindLabel(artifact.format, t)}
-          </span>
+          <span className="truncate text-xs text-muted-foreground">{kind}</span>
         </span>
         <IconTip label={openLabel}>
           <Button
@@ -206,7 +75,7 @@ export const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
         <DownloadMenu artifact={artifact} ready={ready} />
       </header>
       <div ref={printed} className="max-h-64 overflow-hidden">
-        <Preview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
+        <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
       </div>
       <FullView
         artifact={artifact}
@@ -214,8 +83,64 @@ export const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
         onOpenChange={setOpen}
         actions={<DownloadMenu artifact={artifact} ready={ready} />}
       >
-        <Preview artifact={artifact} rows={rows} html={html} />
+        <ArtifactPreview artifact={artifact} rows={rows} html={html} />
       </FullView>
     </section>
+  );
+};
+
+const ArtifactLine = ({
+  artifact,
+  rowKey,
+  canvas,
+}: {
+  artifact: AssistantArtifact;
+  rowKey: string;
+  canvas: ArtifactCanvasControl;
+}) => {
+  const { t } = useTranslation('assistant');
+  const FormatIcon = ARTIFACT_ICONS[artifact.format];
+  const kind = useArtifactKind(artifact);
+  const shown = canvas.shown === rowKey;
+
+  return (
+    <button
+      type="button"
+      aria-pressed={shown}
+      onClick={() => canvas.show(rowKey)}
+      className={cn(
+        'group/file flex w-full max-w-md items-center gap-3 rounded-xl border bg-background p-2 pr-3 text-left transition-colors outline-none hover:bg-accent focus-visible:shadow-focus',
+        shown && 'border-primary bg-accent',
+      )}
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <FormatIcon aria-hidden className="size-4" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-medium">{artifact.title}</span>
+        <span className="truncate text-xs text-muted-foreground">{kind}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+        <IconLayoutSidebarRight aria-hidden className="size-4" />
+        {shown ? t('artifact.shown', 'Showing') : t('artifact.show', 'View')}
+      </span>
+    </button>
+  );
+};
+
+/** A file the reply made: a line that opens it in the page's canvas, or a card in the side panel. */
+export const ArtifactRow = ({
+  artifact,
+  rowKey,
+}: {
+  artifact: AssistantArtifact;
+  rowKey: string;
+}) => {
+  const canvas = use(ArtifactCanvasContext);
+
+  return canvas ? (
+    <ArtifactLine artifact={artifact} rowKey={rowKey} canvas={canvas} />
+  ) : (
+    <ArtifactCard artifact={artifact} />
   );
 };

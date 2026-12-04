@@ -1,10 +1,11 @@
 import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconUsersGroup, IconWorld } from '@tabler/icons-react';
+import { IconPlug, IconUsersGroup, IconWorld } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Form, Input, Select, Switch, Textarea } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
+import { usePluginText } from '~/modules/plugins/pluginText';
 
 const DEFAULT = 'default';
 
@@ -100,12 +101,91 @@ const PortalSelect = ({
   );
 };
 
-export const AgentFields = ({
+export type TeamRunner = { plugin: string; title: string };
+
+export const runnerOf = (draft: AgentSettings, runners: TeamRunner[]) =>
+  runners.find((runner) => runner.plugin === draft.runner) ?? runners[0];
+
+const RunnerSelect = ({
   draft,
+  runners,
   onChange,
 }: {
   draft: AgentSettings;
+  runners: TeamRunner[];
   onChange: (draft: AgentSettings) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const text = usePluginText();
+  const runner = runnerOf(draft, runners);
+
+  if (!runner) return null;
+
+  return (
+    <div className="mt-2 flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+      <span className="flex items-center gap-2">
+        <IconPlug className="size-4 text-muted-foreground" />
+        {t('run-by', 'Run by')}
+      </span>
+      {runners.length > 1 ? (
+        <Select
+          value={runner.plugin}
+          onValueChange={(plugin) => onChange({ ...draft, runner: plugin })}
+        >
+          <Select.Trigger aria-label={t('run-by', 'Run by')} className="w-48">
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            {runners.map((option) => (
+              <Select.Item key={option.plugin} value={option.plugin}>
+                {text(option.plugin, option.title)}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      ) : (
+        <span className="font-medium">{text(runner.plugin, runner.title)}</span>
+      )}
+    </div>
+  );
+};
+
+const TeamSection = ({
+  draft,
+  onChange,
+  runners,
+}: {
+  draft: AgentSettings;
+  onChange: (draft: AgentSettings) => void;
+  runners: TeamRunner[];
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+
+  return (
+    <Form.Section title={t('team', 'Team')}>
+      <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+        <span className="flex items-center gap-2">
+          <IconUsersGroup className="size-4 text-muted-foreground" />
+          {t('in-team', 'In Team: takes assignments and @mentions')}
+        </span>
+        <Switch
+          checked={draft.inTeam}
+          onCheckedChange={(inTeam) => onChange({ ...draft, inTeam })}
+        />
+      </label>
+      {draft.inTeam && <RunnerSelect draft={draft} runners={runners} onChange={onChange} />}
+    </Form.Section>
+  );
+};
+
+export const AgentFields = ({
+  draft,
+  onChange,
+  runners = [],
+}: {
+  draft: AgentSettings;
+  onChange: (draft: AgentSettings) => void;
+  runners?: TeamRunner[];
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const erxesAiOnly = useErxesAiOnly();
@@ -164,18 +244,7 @@ export const AgentFields = ({
           <Switch checked={draft.web} onCheckedChange={(web) => onChange({ ...draft, web })} />
         </label>
       </Form.Section>
-      <Form.Section title={t('team', 'Team')}>
-        <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
-          <span className="flex items-center gap-2">
-            <IconUsersGroup className="size-4 text-muted-foreground" />
-            {t('in-team', 'In Team: takes assignments and @mentions')}
-          </span>
-          <Switch
-            checked={draft.inTeam}
-            onCheckedChange={(inTeam) => onChange({ ...draft, inTeam })}
-          />
-        </label>
-      </Form.Section>
+      <TeamSection draft={draft} onChange={onChange} runners={runners} />
     </div>
   );
 };

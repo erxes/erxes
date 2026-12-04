@@ -511,17 +511,6 @@ export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed'] as cons
 /** A receipt for a person (B2C) or a company (B2B, with its tax number). */
 export const EBARIMT_BUYER_TYPES = ['B2C_RECEIPT', 'B2B_RECEIPT'] as const;
 
-// ─── Microsoft Dynamics (an organisation's ERP) ─────────────────────────────
-
-/** A paid invoice's sales order in Microsoft Dynamics: being sent, sent, or refused. */
-export const MSD_ORDER_STATUSES = ['pending', 'success', 'failed'] as const;
-
-/** What the check pages compare with Microsoft Dynamics. */
-export const MSD_SYNC_KINDS = ['products', 'categories', 'prices', 'customers'] as const;
-
-/** What a sync does to the rows picked on a check page. */
-export const MSD_SYNC_ACTIONS = ['create', 'update', 'delete'] as const;
-
 /**
  * The parts of a printed receipt, in their default order: the merchant, the
  * header text, the bill (number and date), the buyer, the lines, the totals,
@@ -541,6 +530,12 @@ export const EBARIMT_PRINT_BLOCKS = [
 
 /** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
 export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
+
+/**
+ * Where a config looks companies up (`getTinInfo`, `getInfo`) unless set otherwise: Erkhet's
+ * bridge to the tax office, which also answers servers outside Mongolia.
+ */
+export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
 
 // ─── Settings ───────────────────────────────────────────────────────────────
 
