@@ -84,6 +84,8 @@ export {
   ebarimtSettings,
   ebarimtReceipts,
   ebarimtPrintTemplates,
+  msdOrders,
+  msdSyncLogs,
   emailSettings,
   emailReplyTos,
   emailTemplates,

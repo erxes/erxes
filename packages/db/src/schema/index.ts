@@ -76,6 +76,8 @@ export * from './broadcastSchedules';
 
 export * from './ebarimt';
 
+export * from './msdynamics';
+
 export * from './email';
 
 export * from './favorites';

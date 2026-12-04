@@ -1,5 +1,5 @@
 {
-  "id": "7a6cdc72-5a57-498d-aeb0-d7dac973c995",
+  "id": "7910f1d1-f1ec-4574-9ed9-7c146f5aeaf5",
   "prevId": "e9fd02d7-c4e6-4c48-8130-09352b5e1865",
   "version": "7",
   "dialect": "postgresql",
@@ -8561,103 +8561,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.core_product_barcodes": {
-      "name": "core_product_barcodes",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "product_id": {
-          "name": "product_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "barcode": {
-          "name": "barcode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "core_product_barcodes_org_barcode_key": {
-          "name": "core_product_barcodes_org_barcode_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "barcode",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_product_barcodes_org_id_fkey": {
-          "name": "core_product_barcodes_org_id_fkey",
-          "tableFrom": "core_product_barcodes",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "core_product_barcodes_product_fkey": {
-          "name": "core_product_barcodes_product_fkey",
-          "tableFrom": "core_product_barcodes",
-          "tableTo": "core_products",
-          "columnsFrom": [
-            "org_id",
-            "product_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "core_product_barcodes_pkey": {
-          "name": "core_product_barcodes_pkey",
-          "columns": [
-            "product_id",
-            "position"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.core_product_categories": {
       "name": "core_product_categories",
       "schema": "",
@@ -9001,12 +8904,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "short_name": {
-          "name": "short_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "code": {
           "name": "code",
           "type": "text",
@@ -9037,13 +8934,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pcs'"
-        },
-        "sub_units": {
-          "name": "sub_units",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "price": {
           "name": "price",
@@ -9234,22 +9124,6 @@
           "columns": [
             {
               "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last",
-              "opclass": "gin_trgm_ops"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
-          "with": {}
-        },
-        "core_products_short_name_trgm_idx": {
-          "name": "core_products_short_name_trgm_idx",
-          "columns": [
-            {
-              "expression": "short_name",
               "isExpression": false,
               "asc": true,
               "nulls": "last",
@@ -16345,6 +16219,352 @@
         "core_ebarimt_settings_percent_check": {
           "name": "core_ebarimt_settings_percent_check",
           "value": "\"core_ebarimt_settings\".\"vat_percent\" >= 0 AND \"core_ebarimt_settings\".\"vat_percent\" <= 100 AND \"core_ebarimt_settings\".\"city_tax_percent\" >= 0 AND \"core_ebarimt_settings\".\"city_tax_percent\" <= 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.core_msd_orders": {
+      "name": "core_msd_orders",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "order_no": {
+          "name": "order_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request": {
+          "name": "request",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "response": {
+          "name": "response",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "core_msd_orders_org_id_id_key": {
+          "name": "core_msd_orders_org_id_id_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_msd_orders_invoice_key": {
+          "name": "core_msd_orders_invoice_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_msd_orders_status_idx": {
+          "name": "core_msd_orders_status_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "core_msd_orders_org_id_fkey": {
+          "name": "core_msd_orders_org_id_fkey",
+          "tableFrom": "core_msd_orders",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_msd_orders_invoice_fkey": {
+          "name": "core_msd_orders_invoice_fkey",
+          "tableFrom": "core_msd_orders",
+          "tableTo": "core_payment_invoices",
+          "columnsFrom": [
+            "org_id",
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_msd_orders_connection_id_fkey": {
+          "name": "core_msd_orders_connection_id_fkey",
+          "tableFrom": "core_msd_orders",
+          "tableTo": "core_integration_connections",
+          "columnsFrom": [
+            "connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "core_msd_orders_status_check": {
+          "name": "core_msd_orders_status_check",
+          "value": "\"core_msd_orders\".\"status\" IN ('pending', 'success', 'failed')"
+        },
+        "core_msd_orders_success_check": {
+          "name": "core_msd_orders_success_check",
+          "value": "\"core_msd_orders\".\"status\" <> 'success' or \"core_msd_orders\".\"order_no\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.core_msd_sync_logs": {
+      "name": "core_msd_sync_logs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "done": {
+          "name": "done",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failed": {
+          "name": "failed",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "core_msd_sync_logs_org_id_id_key": {
+          "name": "core_msd_sync_logs_org_id_id_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_msd_sync_logs_created_idx": {
+          "name": "core_msd_sync_logs_created_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "core_msd_sync_logs_org_id_fkey": {
+          "name": "core_msd_sync_logs_org_id_fkey",
+          "tableFrom": "core_msd_sync_logs",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "core_msd_sync_logs_kind_check": {
+          "name": "core_msd_sync_logs_kind_check",
+          "value": "\"core_msd_sync_logs\".\"kind\" IN ('products', 'categories', 'prices', 'customers')"
+        },
+        "core_msd_sync_logs_action_check": {
+          "name": "core_msd_sync_logs_action_check",
+          "value": "\"core_msd_sync_logs\".\"action\" IN ('create', 'update', 'delete')"
         }
       },
       "isRLSEnabled": false

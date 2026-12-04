@@ -76,6 +76,7 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   organizations: { lookup: true, writes: 'settings' },
   payments: 'payments',
   ebarimt: 'payments',
+  msdynamics: 'settings',
   plugins: 'plugins',
   productCategories: 'products',
   productInventories: 'products',

@@ -10,6 +10,7 @@ export const INTEGRATION_CATEGORIES = [
   'messaging',
   'email',
   'government',
+  'accounting',
   'developer',
   'productivity',
   'ai',
@@ -94,3 +95,14 @@ export const TELEGRAM_ALBUM_KINDS = ['photo', 'video', 'document', 'audio'] as c
 export const TELEGRAM_JOIN_DECISIONS = ['approve', 'decline'] as const;
 
 export const FACEBOOK_ATTACHMENT_KINDS = ['image', 'video', 'audio', 'file'] as const;
+
+// ─── Microsoft Dynamics (an organisation's ERP) ─────────────────────────────
+
+/** A paid invoice's sales order in Microsoft Dynamics: being sent, sent, or refused. */
+export const MSD_ORDER_STATUSES = ['pending', 'success', 'failed'] as const;
+
+/** What the check pages compare with Microsoft Dynamics. */
+export const MSD_SYNC_KINDS = ['products', 'categories', 'prices', 'customers'] as const;
+
+/** What a sync does to the rows picked on a check page. */
+export const MSD_SYNC_ACTIONS = ['create', 'update', 'delete'] as const;
