@@ -31,6 +31,11 @@ const en = {
     'At least 8 characters with a lower-case letter, an upper-case letter and a digit',
   'password-mismatch': 'The passwords differ',
   'password-failed': 'Could not set the password',
+  'member-welcome': 'Welcome to {{organization}}',
+  'member-welcome-name': 'Welcome to {{organization}}, {{name}}',
+  'member-welcome-description':
+    'Your account is ready. You can change your profile and theme any time in settings.',
+  'member-open': 'Open workspace',
 };
 
 const mn: typeof en = {
@@ -60,6 +65,11 @@ const mn: typeof en = {
   'password-rule': 'Дор хаяж 8 тэмдэгт, нэг жижиг үсэг, нэг том үсэг, нэг тоо оруулна уу',
   'password-mismatch': 'Нууц үг таарахгүй байна',
   'password-failed': 'Нууц үгийг тохируулж чадсангүй',
+  'member-welcome': '{{organization}}-д тавтай морил',
+  'member-welcome-name': '{{name}}, {{organization}}-д тавтай морил',
+  'member-welcome-description':
+    'Таны бүртгэл бэлэн боллоо. Профайл, загвараа тохиргооноос хүссэн үедээ өөрчилж болно.',
+  'member-open': 'Ажлын орчин руу орох',
 };
 
 i18n.addResourceBundle('en', ONBOARDING_NS, en, true, false);
