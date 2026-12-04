@@ -157,7 +157,7 @@ export function InfoPage(): ReactElement {
     <section className="wrap section info-grid">
       <article id="contact"><h2>Холбоо барих</h2><p><a href={phoneHref(phone)}>{phone}</a><br /><a href={`mailto:${email}`}>{email}</a></p><TextLink href="#stores">Дэлгүүрийн салбарууд</TextLink></article>
       <article id="delivery"><h2>Хүргэлт</h2><p>{shop.deliveryPolicy ?? 'Хүргэлтийн бүс, төлбөр, хугацааг дэлгүүрээс лавлана уу.'}</p><TextLink href={phoneHref(phone)}>Хүргэлт лавлах</TextLink></article>
-      <article id="payment"><h2>Төлбөр, баримт</h2><p>{shop.paymentPolicy ?? 'Онлайн төлбөр идэвхгүй байна. Төлбөрийн боломжийг дэлгүүрээс лавлана уу.'}</p></article>
+      <article id="payment"><h2>Төлбөр, баримт</h2><p>{shop.paymentPolicy ?? 'Онлайн төлбөр идэвхгүй байна. Төлбөрийн боломжийг дэлгүүрээс лавлана уу.'}</p><p>Хувь хүн, байгууллагын eBarimt-ийн мэдээллийг дэлгүүр баталгаажуулна.</p></article>
       <article id="faq"><h2>Түгээмэл асуулт</h2>
         <details><summary>Нөөцөө яаж шалгах вэ?</summary><p>Барааны хуудсан дээр нийтлэгдсэн нөөцийн төлөв харагдана. «Нөөц лавлах» төлөвтэй барааг салбараас асуугаарай.</p></details>
         <details><summary>Өмнөх захиалгаа яаж шалгах вэ?</summary><p><a href="/account">Миний бүртгэл</a> хэсгээр дамжин эх сайтад нэвтэрнэ.</p></details>

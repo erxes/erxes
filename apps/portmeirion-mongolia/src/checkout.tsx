@@ -28,6 +28,8 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
       setStatus('Нэр болон 8 оронтой утасны дугаараа шалгана уу.');
       return;
     }
+    const receipt = fields.get('receipt');
+    const receiptLabel = receipt === 'organization' ? 'Байгууллагын eBarimt' : receipt === 'individual' ? 'Хувь хүний eBarimt' : '';
     const body = [
       'Сайн байна уу? Дараах барааны нөөц болон захиалгын нөхцөлийг лавлаж байна.',
       '',
@@ -36,6 +38,7 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
       '',
       `Нэр: ${customer}`,
       `Холбоо барих утас: ${contact}`,
+      ...(receiptLabel ? [`Баримтын төрөл: ${receiptLabel}`] : []),
       'Нөөц, төлбөр, хүргэлтийн нөхцөлийг баталгаажуулж өгнө үү.',
     ].join('\n');
     setDraft(body);
@@ -47,6 +50,10 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
     <form className="inquiry-form" onSubmit={prepare} onChange={() => { setDraft(''); setStatus(''); }}>
       <label>Таны нэр<Input className="store-input" name="customer" autoComplete="name" required minLength={2} maxLength={70} /></label>
       <label>Утасны дугаар<Input className="store-input" name="phone" type="tel" inputMode="numeric" pattern="[0-9]{8}" autoComplete="tel-national" required maxLength={8} /></label>
+      <label>eBarimt-ийн төрөл<select name="receipt" defaultValue="">
+        <option value="">Дараа нь лавлах</option><option value="individual">Хувь хүн</option><option value="organization">Байгууллага</option>
+      </select></label>
+      <small>Баримтын төрлийг дэлгүүрт мэдээлнэ. Төлбөр баталгаажсаны дараа дэлгүүр бодит баримт олгоно.</small>
       <Button type="submit" className="action solid" variant="ghost">Лавлагаа бэлтгэх</Button>
     </form>
     {draft && <div className="inquiry-actions">
