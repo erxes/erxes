@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { IconArrowDownRight, IconArrowRight, IconBrandYoutube, IconMapPin, IconPhone } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
-import { about, collectionPath, collectionProducts, collections, email, featured, lifestyles, listingPrice, locations, newest, origin, phone, phoneHref, popular, products, shop, stories } from './catalog';
+import { about, collectionPath, collectionProducts, collections, deliveryOptions, email, featured, lifestyles, listingPrice, locations, money, newest, origin, phone, phoneHref, popular, products, shop, stories } from './catalog';
 import { ProductGrid, RecentProducts } from './shop';
 import { ActionLink, Heading, PageIntro, Photo, TextLink } from './ui';
 
@@ -156,7 +156,8 @@ export function InfoPage(): ReactElement {
   return <><PageIntro label="PORTMEIRION MONGOLIA" title="Үйлчилгээ ба холбоо" />
     <section className="wrap section info-grid">
       <article id="contact"><h2>Холбоо барих</h2><p><a href={phoneHref(phone)}>{phone}</a><br /><a href={`mailto:${email}`}>{email}</a></p><TextLink href="#stores">Дэлгүүрийн салбарууд</TextLink></article>
-      <article id="delivery"><h2>Хүргэлт</h2><p>{shop.deliveryPolicy ?? 'Хүргэлтийн бүс, төлбөр, хугацааг дэлгүүрээс лавлана уу.'}</p><TextLink href={phoneHref(phone)}>Хүргэлт лавлах</TextLink></article>
+      <article id="delivery"><h2>Хүргэлт</h2><p>{shop.deliveryPolicy ?? 'Хүргэлтийн бүс, төлбөр, хугацааг дэлгүүрээс лавлана уу.'}</p>{deliveryOptions.length > 0 && <dl className="specs">{deliveryOptions.map((option) => <div key={option.id}><dt>{option.title}{option.details && <small>{option.details}</small>}</dt><dd>{option.fee === null ? 'Үнэ лавлах' : money(option.fee)}</dd></div>)}</dl>}
+        <TextLink href={phoneHref(phone)}>Хүргэлт лавлах</TextLink></article>
       <article id="payment"><h2>Төлбөр, баримт</h2><p>{shop.paymentPolicy ?? 'Онлайн төлбөр идэвхгүй байна. Төлбөрийн боломжийг дэлгүүрээс лавлана уу.'}</p><p>Хувь хүн, байгууллагын eBarimt-ийн мэдээллийг дэлгүүр баталгаажуулна.</p></article>
       <article id="faq"><h2>Түгээмэл асуулт</h2>
         <details><summary>Нөөцөө яаж шалгах вэ?</summary><p>Барааны хуудсан дээр нийтлэгдсэн нөөцийн төлөв харагдана. «Нөөц лавлах» төлөвтэй барааг салбараас асуугаарай.</p></details>

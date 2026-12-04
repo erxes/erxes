@@ -35,6 +35,15 @@ export interface Product extends Price {
 
 export const products: Product[] = snapshot.products;
 export const { categories, bestsellerIds, stories, about, shop } = snapshot;
+interface DeliveryOption {
+  id: number;
+  title: string;
+  details: string;
+  fee: number | null;
+  threshold: number | null;
+}
+
+export const deliveryOptions: DeliveryOption[] = shop.delivery;
 export const origin = 'https://portmeirion.mn';
 export const facebook = shop.facebook;
 export const phone = shop.phone;
