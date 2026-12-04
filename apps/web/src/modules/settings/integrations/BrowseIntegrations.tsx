@@ -11,6 +11,7 @@ import {
   IconLogin2,
   IconMail,
   IconMessageCircle,
+  IconReportMoney,
   IconShare3,
   IconSparkles,
 } from '@tabler/icons-react';
@@ -49,6 +50,7 @@ const useCategoryLabel = () => {
       messaging: t('messaging', 'Messaging'),
       email: t('email', 'Mail service'),
       government: t('government', 'Government'),
+      accounting: t('accounting', 'Accounting and ERP'),
       developer: t('developer', 'Developer tools'),
       productivity: t('productivity', 'Productivity'),
       ai: t('ai', 'AI Provider'),
@@ -123,6 +125,7 @@ const CATEGORY_ICONS: Record<Category, Icon> = {
   messaging: IconMessageCircle,
   email: IconMail,
   government: IconBuildingCommunity,
+  accounting: IconReportMoney,
   developer: IconCode,
   productivity: IconChecklist,
   ai: IconSparkles,

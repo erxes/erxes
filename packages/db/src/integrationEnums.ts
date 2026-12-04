@@ -10,6 +10,7 @@ export const INTEGRATION_CATEGORIES = [
   'messaging',
   'email',
   'government',
+  'accounting',
   'developer',
   'productivity',
   'ai',

@@ -1156,6 +1156,20 @@
       "when": 1796245010219,
       "tag": "0164_plugin_event_agent_key",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796293760178,
+      "tag": "0165_msd_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796353806914,
+      "tag": "0166_msd_sync_logs",
+      "breakpoints": true
     }
   ]
 }

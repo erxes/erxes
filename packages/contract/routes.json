@@ -2417,6 +2417,58 @@
       }
     }
   },
+  "msdynamics": {
+    "check": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/msdynamics/{kind}/check"
+        }
+      }
+    },
+    "sync": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/msdynamics/{kind}/sync"
+        }
+      }
+    },
+    "orders": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/msdynamics/orders"
+        }
+      }
+    },
+    "resendOrder": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/msdynamics/orders/{invoiceId}/resend"
+        }
+      }
+    },
+    "history": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/msdynamics/history"
+        }
+      }
+    }
+  },
   "emailTemplates": {
     "list": {
       "~orpc": {
