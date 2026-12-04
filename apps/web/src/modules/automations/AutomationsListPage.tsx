@@ -22,6 +22,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
+import { KindTabs, NewAiWorkflow, NoAutomations, useKind } from './AutomationKinds';
 import { DescribeAutomation } from './DescribeAutomation';
 import { automationsQuery, catalogQuery } from './automationQueries';
 import { countSteps } from './builder/flowChecks';
@@ -90,10 +91,12 @@ const AutomationRow = ({
         <p className="truncate font-medium">{automation.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {triggerLabel} ·{' '}
-          {t('steps-count', {
-            count: countSteps(automation.definition.steps),
-            defaultValue: '{{count}} steps',
-          })}
+          {automation.kind === 'ai'
+            ? t('ai-employee', 'AI employee')
+            : t('steps-count', {
+                count: countSteps(automation.definition.steps),
+                defaultValue: '{{count}} steps',
+              })}
         </p>
       </Link>
       <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -214,24 +217,41 @@ const AutomationList = ({ automations }: { automations: Automation[] }) => {
   );
 };
 
-const NoAutomations = () => {
+const FlowActions = ({
+  disabled,
+  onCreate,
+}: {
+  disabled: boolean;
+  onCreate: (input: { name: string; definition: AutomationDefinition }) => void;
+}) => {
   const { t } = useTranslation('automations');
+  const [picking, setPicking] = useState(false);
 
   return (
-    <Empty>
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconBolt />
-        </Empty.Media>
-        <Empty.Title>{t('empty', 'No automations yet')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'empty-description',
-            'When something happens — a customer is created, a plugin event fires — do the busywork for you.',
-          )}
-        </Empty.Description>
-      </Empty.Header>
-    </Empty>
+    <>
+      <DescribeAutomation />
+      <Button variant="outline" disabled={disabled} onClick={() => setPicking(true)}>
+        <IconTemplate />
+        {t('from-template', 'From a template')}
+      </Button>
+      <Button
+        disabled={disabled}
+        onClick={() =>
+          onCreate({ name: t('untitled', 'Untitled automation'), definition: STARTER })
+        }
+      >
+        <IconPlus />
+        {t('new', 'New automation')}
+      </Button>
+      <TemplatePicker
+        open={picking}
+        onOpenChange={setPicking}
+        onPick={(picked) => {
+          setPicking(false);
+          onCreate(picked);
+        }}
+      />
+    </>
   );
 };
 
@@ -241,8 +261,12 @@ export const AutomationsListPage = () => {
   const canManage = useCan()('automations.manage');
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [picking, setPicking] = useState(false);
-  const automations = useQuery(automationsQuery());
+  const [kind, setKind] = useKind();
+
+  const automations = useQuery({
+    ...automationsQuery(),
+    select: (list) => list.data.filter((automation) => automation.kind === kind),
+  });
 
   const create = useMutation(
     orpc.automations.create.mutationOptions({
@@ -267,47 +291,24 @@ export const AutomationsListPage = () => {
           />
         </PageHeader.Start>
         <PageHeader.End>
-          {canManage && (
-            <>
-              <DescribeAutomation />
-              <Button
-                variant="outline"
-                disabled={create.isPending}
-                onClick={() => setPicking(true)}
-              >
-                <IconTemplate />
-                {t('from-template', 'From a template')}
-              </Button>
-              <Button
-                disabled={create.isPending}
-                onClick={() =>
-                  create.mutate({ name: t('untitled', 'Untitled automation'), definition: STARTER })
-                }
-              >
-                <IconPlus />
-                {t('new', 'New automation')}
-              </Button>
-            </>
+          {canManage && kind === 'ai' && (
+            <NewAiWorkflow disabled={create.isPending} onCreate={create.mutate} />
           )}
-          <TemplatePicker
-            open={picking}
-            onOpenChange={setPicking}
-            onPick={({ name, definition }) => {
-              setPicking(false);
-              create.mutate({ name, definition });
-            }}
-          />
+          {canManage && kind === 'flow' && (
+            <FlowActions disabled={create.isPending} onCreate={create.mutate} />
+          )}
         </PageHeader.End>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-5xl p-6">
+        <div className="mx-auto max-w-5xl space-y-4 p-6">
+          <KindTabs kind={kind} onKind={(next) => void setKind(next)} />
           <QueryState
             query={automations}
             className="py-12"
-            isEmpty={({ data }) => !data.length}
-            empty={<NoAutomations />}
+            isEmpty={(data) => !data.length}
+            empty={<NoAutomations kind={kind} />}
           >
-            {({ data }) => <AutomationList automations={data} />}
+            {(data) => <AutomationList automations={data} />}
           </QueryState>
         </div>
       </ScrollArea>

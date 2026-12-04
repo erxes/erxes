@@ -18,6 +18,7 @@ import { resolveAppTrigger } from '~/modules/integrations/subscriptions';
 import { subjectCompiler } from '~/modules/views/recordFilter';
 import { coreAction } from './actions/catalog';
 import { REPLY_ACTION } from './actions/reply';
+import { aiProblems } from './aiStep';
 import { automationCatalog } from './automationCatalog';
 import { render } from './templates';
 import { triggerConditions } from './conditions';
@@ -222,6 +223,8 @@ const templateProblems = (definition: AutomationDefinition) => {
     if (step.type === 'action') templates.push(step.input);
 
     if (step.type === 'decide') templates.push(step.question, step.state);
+
+    if (step.type === 'ai') templates.push(step.goal);
   });
 
   try {
@@ -375,6 +378,7 @@ export const definitionProblems = async (client: Db, definition: AutomationDefin
   });
   problems.push(...templateProblems(definition));
   problems.push(...(await decisionProblems(client, definition.steps)));
+  problems.push(...(await aiProblems(client, definition.steps)));
   problems.push(...(await conditionProblems(client, definition, subject)));
 
   return problems;

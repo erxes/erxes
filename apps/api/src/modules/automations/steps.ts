@@ -171,6 +171,7 @@ export const runStep = async (state: StepState, step: AutomationStep): Promise<S
     }
 
     case 'decide':
+    case 'ai':
       return { kind: 'call' };
 
     case 'split': {

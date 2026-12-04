@@ -11,9 +11,7 @@ export const askThroughAutomation = async (
     name,
     definition: {
       trigger: { kind: 'manual' },
-      steps: [
-        { id: 'ask', type: 'action', action: 'core.assistant.ask', input: { agentId, prompt } },
-      ],
+      steps: [{ id: 'ask', type: 'ai', agentId, goal: prompt }],
     },
   });
 

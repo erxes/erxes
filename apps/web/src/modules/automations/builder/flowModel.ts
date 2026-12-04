@@ -205,6 +205,7 @@ const STEP_TYPES = [
   'split',
   'decide',
   'stop',
+  'ai',
 ] as const;
 
 export type StepType = (typeof STEP_TYPES)[number];
@@ -218,6 +219,7 @@ export const STEP_TITLES: Record<StepType, string> = {
   split: 'A/B split',
   decide: 'Decision model',
   stop: 'Stop',
+  ai: 'AI employee',
 };
 
 /** A new action's starting inputs: an email goes to the record itself until told otherwise. */
@@ -286,6 +288,8 @@ export const newStep = (
         ],
         otherwise: [],
       };
+    case 'ai':
+      return { id, type, agentId: '', goal: '' };
     default:
       return { id, type: 'stop' };
   }

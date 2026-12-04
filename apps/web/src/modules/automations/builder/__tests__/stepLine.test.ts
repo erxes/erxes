@@ -15,29 +15,35 @@ const action = (type: string, label: string, fields: ActionInfo['fields']): Acti
 });
 
 const actions = [
-  action('core.assistant.ask', 'Ask an agent', [
-    { key: 'agentId', label: 'Agent', type: 'team_agent', required: true },
-    { key: 'prompt', label: 'Task', type: 'longtext', required: true },
-  ]),
   action('hr.leave.approve', 'Approve leave', [
     { key: 'leaveId', label: 'Leave', type: 'plugin_record', required: true },
     { key: 'note', label: 'Note', type: 'text', required: false },
   ]),
 ];
 
-const lineOf = (type: string, input: Record<string, unknown>) =>
-  describeStep(
-    { id: 'x', type: 'action', action: type, input },
-    { actions, events: [], fields: [] },
-  ).detail;
+const context = { actions, events: [], fields: [] };
 
 describe('a step’s line on its card', () => {
-  it('leaves out the ids of agents and plugin records', () => {
-    expect(lineOf('core.assistant.ask', { agentId: 'agent-17', prompt: 'Weekly report' })).toBe(
-      'Task: Weekly report',
+  it('leaves out the ids of plugin records', () => {
+    const line = describeStep(
+      {
+        id: 'x',
+        type: 'action',
+        action: 'hr.leave.approve',
+        input: { leaveId: 'leave-3', note: 'Approved' },
+      },
+      context,
     );
-    expect(lineOf('hr.leave.approve', { leaveId: 'leave-3', note: 'Approved' })).toBe(
-      'Note: Approved',
+
+    expect(line.detail).toBe('Note: Approved');
+  });
+
+  it('shows an AI employee step by its goal, never the employee’s id', () => {
+    const line = describeStep(
+      { id: 'ai', type: 'ai', agentId: 'agent-17', goal: 'Weekly report' },
+      context,
     );
+
+    expect(line).toEqual({ title: 'Weekly report', detail: 'AI employee' });
   });
 });

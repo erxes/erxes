@@ -1184,6 +1184,13 @@
       "when": 1796427956509,
       "tag": "0168_ai_employees",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796441182420,
+      "tag": "0169_automation_kind",
+      "breakpoints": true
     }
   ]
 }

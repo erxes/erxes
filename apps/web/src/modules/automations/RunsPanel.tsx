@@ -1,7 +1,7 @@
 import { Listening } from '~/components/Listening';
 import { paths } from '~/lib/paths';
 import type { AutomationRun, RunStep } from '@erxes/core-contract';
-import { IconPlayerStop, IconRefresh } from '@tabler/icons-react';
+import { IconMessage, IconPlayerStop, IconRefresh } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { z } from 'zod';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan } from '~/modules/auth/session';
@@ -64,12 +65,16 @@ const When = ({ value }: { value: string }) => (
   </RelativeDateDisplay>
 );
 
+const AiOutput = z.object({ link: z.string().startsWith('/assistant') });
+
 const StepEntry = ({ step }: { step: RunStep }) => {
   const { t } = useTranslation('automations');
   const { steps } = useContext(BuilderContext);
 
   const title =
     useStepText(findStep(steps, step.stepId))?.title ?? t(`step-type.${step.type}`, step.type);
+
+  const chat = step.type === 'ai' ? AiOutput.safeParse(step.output).data?.link : undefined;
 
   return (
     <li className="rounded-md border p-2 text-sm">
@@ -92,6 +97,12 @@ const StepEntry = ({ step }: { step: RunStep }) => {
         <span className="ml-auto text-xs text-muted-foreground">
           <When value={step.finishedAt} />
         </span>
+        {chat && (
+          <Button variant="outline" size="sm" nativeButton={false} render={<Link to={chat} />}>
+            <IconMessage />
+            {t('open-chat', 'Open chat')}
+          </Button>
+        )}
       </div>
       {step.error && <p className="mt-1 font-mono text-xs text-destructive-text">{step.error}</p>}
       {(step.input !== null || step.output !== null) && (

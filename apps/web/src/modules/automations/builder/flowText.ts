@@ -279,7 +279,7 @@ const actionDetail = (
     }
 
     // Saved by id; its name lives in the plugin.
-    if (field.type === 'plugin_record' || field.type === 'team_agent') return [];
+    if (field.type === 'plugin_record') return [];
 
     const named = namedValue(field.type, value, context);
 
@@ -357,6 +357,15 @@ export const describeStep = (
       return {
         title: step.label || (question ? truncate(question) : 'No question yet'),
         detail: `${provider} · ${paths}`,
+      };
+    }
+
+    case 'ai': {
+      const goal = readableTemplate(step.goal, context.fields).trim();
+
+      return {
+        title: step.label || (goal ? truncate(goal) : 'No goal yet'),
+        detail: 'AI employee',
       };
     }
 

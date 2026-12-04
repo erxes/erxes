@@ -29,7 +29,9 @@ export interface InspectorProps {
   trigger: { title: string };
 }
 
-const TriggerPanel = (props: InspectorProps) => {
+export const TriggerPanel = (
+  props: Pick<InspectorProps, 'automation' | 'draft' | 'mutations' | 'editable' | 'catalog'>,
+) => {
   const { automation, draft, mutations, editable } = props;
   const { definition } = draft;
 

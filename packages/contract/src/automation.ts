@@ -25,6 +25,7 @@ export const Automation = createSelectSchema(automations, {
     name: true,
     description: true,
     status: true,
+    kind: true,
     definition: true,
     /** The version runs start with (null until first activated). */
     activeVersion: true,

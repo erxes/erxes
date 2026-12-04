@@ -133,6 +133,14 @@ const probeStep = (step: AutomationStep, cursor: Cursor, dry: DryRun, arms: bool
 
   if (step.type === 'action') return { ...probeAction(step, dry), next };
 
+  if (step.type === 'ai')
+    return {
+      outcome: 'Would hand the goal to the AI employee',
+      input: render({ agentId: step.agentId, goal: step.goal }, dry.context),
+      output: { answer: null, link: null, threadId: null },
+      next,
+    };
+
   const wait = probeWait(step, dry);
 
   if (wait !== null)

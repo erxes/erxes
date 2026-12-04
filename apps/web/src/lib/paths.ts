@@ -52,6 +52,7 @@ export const paths = {
   },
   automations: {
     list: '/automations',
+    aiList: '/automations?kind=ai',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {

@@ -138,7 +138,8 @@ export type AutomationStep =
       otherwise: AutomationStep[];
       label?: string;
     }
-  | { id: string; type: 'stop'; label?: string };
+  | { id: string; type: 'stop'; label?: string }
+  | { id: string; type: 'ai'; agentId: string; goal: string; label?: string };
 
 const decideStep = (step: z.ZodType<AutomationStep>) =>
   z.object({
@@ -330,9 +331,24 @@ export type AutomationTrigger = z.infer<typeof AutomationTrigger>;
  */
 export const Reentry = z.enum(REENTRY_RULES);
 
+const AiStep = z.object({
+  id: StepId,
+  type: z.literal('ai'),
+  agentId: z.string().max(64),
+  goal: z.string().trim().max(4000),
+  label: Label,
+});
+
 export const AutomationDefinition = z.object({
   trigger: AutomationTrigger,
-  steps: z.array(AutomationStep).min(1).max(100),
+  steps: z
+    .array(z.union([AiStep, AutomationStep]))
+    .min(1)
+    .max(100)
+    .refine(
+      (steps) => steps.length === 1 || steps.every((step) => step.type !== 'ai'),
+      'An AI employee step runs alone',
+    ),
   reentry: Reentry.default('always'),
   /** Once these hold, the record leaves the automation (checked before each step and while waiting). */
   goal: ConditionGroup.optional(),

@@ -169,10 +169,9 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
 
     expect(model.lastToolResult()).toContain('no longer active');
 
-    const { run } = await askThroughAutomation(t.owner(), agent.userId, 'After', 'Anything new?');
-
-    expect(run.status).toBe('failed');
-    expect(run.error).toContain('The AI employee or its member is not active');
+    await expect(
+      askThroughAutomation(t.owner(), agent.userId, 'After', 'Anything new?'),
+    ).rejects.toMatchObject({ code: 'INVALID_AUTOMATION' });
   });
 
   it('keeps working inside erxes when its key only takes calls from one address', async () => {
