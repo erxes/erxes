@@ -33,7 +33,7 @@ export function CartPage({ checkout, clock }: { checkout: boolean; clock: number
           <h2>Сагсны дүн</h2>
           <div className="total"><span>Барааны дүн</span><strong>{money(total)}</strong></div>
           <p>Барааны нөөц болон хүргэлтийн нөхцөлийг дэлгүүр баталгаажуулна.</p>
-          {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ? <CheckoutInquiry items={entries.map(({ product, option, line, price }) => ({ name: option === product ? product.name : product.name + " ? " + option.name, quantity: line.quantity, price }))} total={total} /> : <ActionLink href="/checkout">Захиалга лавлах <IconArrowRight size={17} /></ActionLink>}
+          {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ? <CheckoutInquiry items={entries.map(({ product, option, line, price }) => ({ name: option === product ? product.name : product.name + ' - ' + option.name, quantity: line.quantity, price }))} total={total} /> : <ActionLink href="/checkout">Захиалга лавлах <IconArrowRight size={17} /></ActionLink>}
         </aside></div>}
       {entries.length > 0 && <a className="text-link back-link" href={checkout ? '/shopping-cart' : '/products'}><IconArrowLeft size={17} />{checkout ? 'Сагс руу буцах' : 'Үргэлжлүүлэн үзэх'}</a>}
     </section>

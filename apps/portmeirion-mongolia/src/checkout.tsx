@@ -11,8 +11,9 @@ interface InquiryItem {
   price: number | null;
 }
 
+const publishedMethods: { provider: string; status: string | null }[] = shop.methods;
 export const hasPublishedQPay = shop.checkout === 'enabled' &&
-  shop.methods.some((method) => ['qpay', 'qpay2'].includes(method.provider) && method.status === 'enabled');
+  publishedMethods.some((method) => ['qpay', 'qpay2'].includes(method.provider) && method.status === 'enabled');
 
 export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total: number }): ReactElement {
   const [fulfillment, setFulfillment] = useState('');

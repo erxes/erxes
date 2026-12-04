@@ -36,7 +36,7 @@ export function Photo({ url, alt = '', large = false, eager = false, className }
 
   if (!url || failed === url) return <span className="photo-empty" role={alt ? 'img' : undefined} aria-label={alt || undefined}><IconPhoto stroke={1} size={36} /></span>;
   return <img ref={ref} className={className} src={source ?? url}
-    srcSet={cached && backup !== url ? `${cached.small} 480w, ${cached.large} 1150w` : undefined}
+    srcSet={cached && cached.small !== cached.large && backup !== url ? `${cached.small} 480w, ${cached.large} 1150w` : undefined}
     sizes={large ? '(max-width: 700px) 94vw, 55vw' : '(max-width: 700px) 47vw, 25vw'}
     alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" {...(eager ? { fetchpriority: 'high' } : {})}
     onError={() => source !== url ? setBackup(url) : setFailed(url)} />;
