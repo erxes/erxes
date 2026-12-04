@@ -17,3 +17,6 @@ Run `corepack pnpm import:catalog` to refresh the merchant snapshot. Import uses
 Run `python scripts/optimize-media.py` with Pillow installed after importing to regenerate uncropped WebP images and their manifest. Lifestyle and editorial photography comes from the merchant's collection and article pages. The guide articles are editorial content written for this storefront. Merchant articles and video channel are linked separately.
 
 Wishlist, recently viewed items and cart use browser storage. Customer accounts and order history open on the merchant origin.
+## Manual steps
+
+1. **QPay.** The published Zochil checkout at `https://portmeirion.mn/checkout` is disabled and publishes no payment methods. Obtain access to the authorized test merchant and confirm the store's commerce adapter. For erxes, go to **Payment → Settings → Payment methods** (`/payment/settings/methods`), add the QPay method with test credentials and configure it for the actual store channel. Use **Payment → Invoices** (`/payment/invoices`) to verify invoice amount, reference, expiration, and provider-paid status. Configure secrets only on the authorized server. Wire the approved order and payment endpoints before enabling the transaction UI. A return redirect alone cannot confirm a payment.
