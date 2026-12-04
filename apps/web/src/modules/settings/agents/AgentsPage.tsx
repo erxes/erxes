@@ -59,7 +59,7 @@ const AgentRow = ({ agent }: { agent: Agent }) => {
           {agent.model ? ` · ${agent.model}` : ''}
         </span>
       </span>
-      {agent.inTeam && <Badge variant="info">{t('in-team-badge', 'In Team')}</Badge>}
+      {agent.inTeam && <Badge variant="info">{t('in-team-badge', 'AI employee')}</Badge>}
       {agent.portalId && <Badge variant="secondary">{t('for-customers', 'Customers')}</Badge>}
     </Link>
   );

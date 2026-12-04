@@ -1177,6 +1177,13 @@
       "when": 1796370778274,
       "tag": "0167_product_units_barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796427956509,
+      "tag": "0168_ai_employees",
+      "breakpoints": true
     }
   ]
 }

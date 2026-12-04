@@ -1765,9 +1765,12 @@
     "rate-positive": "Ханш 0-ээс их байх ёстой"
   },
   "agents": {
-    "team": "Баг",
-    "in-team": "Багт: даалгавар болон @дурдалтыг хүлээн авна",
-    "in-team-badge": "Багт",
-    "runs-on-erxes-unavailable": "erxes AI одоогоор ажиллахгүй байна."
+    "in-team": "Даалгавар болон @дурдалтыг хүлээн авна",
+    "in-team-badge": "AI ажилтан",
+    "runs-on-erxes-unavailable": "erxes AI одоогоор ажиллахгүй байна.",
+    "ai-employee": "AI ажилтан",
+    "monthly-tokens": "Сарын токен",
+    "no-limit": "Хязгааргүй",
+    "used-this-month": "{{used}} ашигласан"
   }
 }

@@ -64,6 +64,7 @@ const answer = (orgId: string, askerId: string, note: Asked): Promise<Reply> =>
   askTeamAgent(orgId, askerId, {
     agentId: note.agentId,
     title: note.body.slice(0, 80),
+    background: true,
     content: task(note),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: note.body }] },
     check: (tx) => assertTimelineAccess(tx, note.targetType, note.targetId),

@@ -1,0 +1,167 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
+import { useTestDatabase } from './db';
+import { connectProvider, fakeModel, lastToolResult, type Script, userTextOf } from './fakeModel';
+import { settle } from './settle';
+import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
+
+const KEY = 'fake-kimi-key-for-tests-0071';
+
+const refusedThenDone: Script = (request) => {
+  if (userTextOf(request).includes('answered the request'))
+    return {
+      tool: 'finishWork',
+      input: { outcome: 'done', summary: 'Went on with what was shared.' },
+    };
+
+  return lastToolResult(request) === null
+    ? { tool: 'callApi', input: { procedure: 'automations.list', input: {} } }
+    : { tool: 'finishWork', input: { outcome: 'not_done', summary: 'I may not see automations.' } };
+};
+
+const workOn = async (api: CoreClient, recordId: string) => {
+  const work = await api.assistantWorks.get({ recordType: 'hr.employee', recordId });
+
+  if (!work) throw new Error(`No work on ${recordId}`);
+
+  return work;
+};
+
+describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  let model: Awaited<ReturnType<typeof fakeModel>>;
+  let agent: Awaited<ReturnType<typeof teamAgent>>;
+
+  beforeAll(async () => {
+    model = await fakeModel(KEY);
+    Object.assign(config.assistant.endpoints, { kimi: model.url });
+    await connectProvider(t.owner(), KEY);
+    await t.client(await t.pluginToken()).plugins.registerManifest({
+      title: 'HR',
+      version: '1',
+      scopes: ['activities:write', 'events:write'],
+      timelines: [{ type: 'hr.employee', label: 'Employee' }],
+    });
+    agent = await teamAgent(t.owner(), 'Onboarder', {
+      areas: { contacts: 'read', automations: 'read' },
+    });
+  });
+
+  afterAll(() => model.close());
+
+  const assign = (recordId: string, by: string) =>
+    t.hr().events.publish({
+      events: [
+        {
+          type: 'hr.employee.assigned',
+          entityType: 'hr.employee',
+          entityId: recordId,
+          actorUserId: by,
+          notify: {
+            userIds: [agent.userId],
+            title: 'Onboard Bat is assigned to you',
+            assigns: true,
+            recordName: 'Onboard Bat',
+          },
+        },
+      ],
+    });
+
+  const refusedFor = async (recordId: string) => {
+    model.script(refusedThenDone);
+    await assign(recordId, t.ids.member);
+    await settle();
+
+    return workOn(t.member(), recordId);
+  };
+
+  it('lets the giver ask who holds it, and goes on with what a holder shares', async () => {
+    const work = await refusedFor('emp-31');
+
+    expect(work).toMatchObject({
+      status: 'blocked',
+      denied: { permission: 'automations.view', lacking: 'member' },
+      canEscalate: true,
+      escalation: null,
+    });
+    expect(await workOn(t.owner(), 'emp-31')).toMatchObject({ canEscalate: false });
+    await expect(t.owner().assistantWorks.escalate({ id: work.id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+
+    const asked = await t.member().assistantWorks.escalate({ id: work.id });
+
+    expect(asked).toMatchObject({
+      canEscalate: false,
+      escalation: { status: 'open', permission: 'automations.view', canDecide: false },
+    });
+    await expect(t.member().assistantWorks.escalate({ id: work.id })).rejects.toMatchObject({
+      status: 403,
+    });
+
+    const told = await t.owner().notifications.list({ kind: 'core.assistant.escalation' });
+
+    expect(told.data).toHaveLength(1);
+    expect(told.data[0]?.title).toContain('needs your help on Onboard Bat');
+
+    const id = asked.escalation?.id ?? '';
+
+    expect((await workOn(t.owner(), 'emp-31')).escalation).toMatchObject({ canDecide: true });
+    await expect(
+      t.member().assistantWorks.share({ id, text: 'Two automations.' }),
+    ).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(
+      t.other().assistantWorks.share({ id, text: 'Two automations.' }),
+    ).rejects.toMatchObject({
+      status: 404,
+    });
+
+    await t
+      .owner()
+      .assistantWorks.share({ id, text: 'There are two automations: Welcome and Payday.' });
+    await settle();
+
+    expect(userTextOf(model.chats().at(-1))).toContain(
+      'There are two automations: Welcome and Payday.',
+    );
+    expect(await workOn(t.member(), 'emp-31')).toMatchObject({
+      status: 'done',
+      result: 'Went on with what was shared.',
+      escalation: {
+        status: 'shared',
+        sharedText: 'There are two automations: Welcome and Payday.',
+      },
+    });
+    await expect(t.owner().assistantWorks.decline({ id, note: 'Too late.' })).rejects.toMatchObject(
+      {
+        status: 403,
+      },
+    );
+
+    const answered = await t.member().notifications.list({ kind: 'core.assistant.escalation' });
+
+    expect(answered.data[0]?.title).toContain('answered your request');
+  });
+
+  it('keeps the work as it ended when a holder declines, and the giver may not ask again', async () => {
+    const work = await refusedFor('emp-32');
+    const asked = await t.member().assistantWorks.escalate({ id: work.id });
+    const chats = model.chats().length;
+
+    await t.owner().assistantWorks.decline({ id: asked.escalation?.id ?? '', note: 'Ask Saraa.' });
+    await settle();
+
+    expect(model.chats()).toHaveLength(chats);
+    expect(await workOn(t.member(), 'emp-32')).toMatchObject({
+      status: 'blocked',
+      canEscalate: false,
+      escalation: { status: 'declined', note: 'Ask Saraa.' },
+    });
+  });
+});

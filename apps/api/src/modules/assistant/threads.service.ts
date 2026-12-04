@@ -5,7 +5,9 @@ import { notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 import { matchEveryWord } from '~/lib/search';
 
-export const ownThread = () => eq(assistantThreads.userId, caller('user').userId);
+/** The member's own chats; an AI employee's work and @mention replies run in none of them. */
+export const ownThread = () =>
+  and(eq(assistantThreads.userId, caller('user').userId), eq(assistantThreads.background, false));
 
 type NewThread = Pick<
   typeof assistantThreads.$inferInsert,

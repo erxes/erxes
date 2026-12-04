@@ -11,7 +11,7 @@ export const joinTeam = async (orgId: string) => {
   const users = core.forOrg(orgId).users;
   const { data } = await users.list({ kind: 'bot', limit: 100 });
 
-  if (!data.some((user) => user.plugin === PLUGIN && user.fullName === BOT_NAME))
+  if (!data.some((user) => user.plugin === PLUGIN))
     await users.add({ fullName: BOT_NAME, bot: true });
 };
 
@@ -23,12 +23,7 @@ export const onBotEvent = async (event: DeliveredEvent) => {
 
   if (kind !== 'core.note.mentioned' || agentKeyId || !noteId || !entityType || !entityId) return;
 
-  const calls = core.forOrg(event.organizationId);
-  const team = await calls.agents.pluginTeam();
-
-  if (team.data.some((agent) => agent.userId === notice.userId)) return;
-
-  await calls.activities.create({
+  await core.forOrg(event.organizationId).activities.create({
     targetType: entityType,
     targetId: entityId,
     type: `${PLUGIN}.bot.replied`,

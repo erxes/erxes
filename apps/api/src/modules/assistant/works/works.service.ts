@@ -9,7 +9,9 @@ import { agentAmong, nameOfAgent, recordRef } from '~/modules/activities/noteMen
 import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
+import { permissionCatalog } from '~/modules/roles/roles.service';
 import { WORK_QUEUE } from '../names';
+import { escalationView, latestEscalation, mayEscalate } from './escalationView';
 import type { TurnPayload } from './turnPayload';
 
 export type WorkRow = typeof assistantWorks.$inferSelect;
@@ -17,7 +19,7 @@ export type WorkRow = typeof assistantWorks.$inferSelect;
 const ofRecord = (recordType: string, recordId: string) =>
   and(eq(assistantWorks.recordType, recordType), eq(assistantWorks.recordId, recordId));
 
-const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
+export const queueTurn = (client: Db, orgId: string, payload: TurnPayload) =>
   enqueueJob(client, { orgId, queue: WORK_QUEUE, payload });
 
 /** An agent was assigned a record: its work and chat begin, unless one is open. */
@@ -55,6 +57,7 @@ const startWork = async (
     userId: work.askedBy,
     actsAs: work.agentId,
     title: work.recordName ?? title,
+    background: true,
   });
   await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
   await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
@@ -67,6 +70,20 @@ const titles = {
   blocked: 'is blocked',
 } as const;
 
+const refusalOf = async (tx: Db, denied: NonNullable<WorkRow['denied']>) => {
+  const label =
+    (await permissionCatalog(tx)).find((entry) => entry.action === denied.permission)?.label ??
+    denied.permission;
+
+  return denied.lacking === 'agent' ? `Its access lacks: ${label}` : `Needs: ${label}`;
+};
+
+const bodyOf = async (tx: Db, work: WorkRow, status: keyof typeof titles) => {
+  if (status === 'needs_you') return work.question?.text;
+
+  return work.result ?? (work.denied ? refusalOf(tx, work.denied) : undefined);
+};
+
 /** Whoever assigned it hears when it needs someone, finishes or is blocked. */
 export const announce = async (tx: Db, work: WorkRow, status: keyof typeof titles) => {
   const record = await recordRef(tx, work.recordType, work.recordId);
@@ -78,7 +95,7 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
     userIds: [work.askedBy],
     kind: 'core.assistant.work',
     title: `${agent} ${titles[status]}${where}`,
-    body: status === 'needs_you' ? (work.question?.text ?? undefined) : (work.result ?? undefined),
+    body: await bodyOf(tx, work, status),
     link: record.link,
     entityType: work.recordType,
     entityId: work.recordId,
@@ -87,8 +104,9 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
   });
 };
 
-const viewOf = (work: WorkRow): z.input<typeof AssistantWork> => {
+export const viewOf = async (tx: Db, work: WorkRow): Promise<z.input<typeof AssistantWork>> => {
   const me = caller('user');
+  const latest = await latestEscalation(tx, work.id);
   const permission = work.question?.permission;
   const hidden = work.visibleWith ? !work.visibleWith.every((action) => can(me, action)) : false;
 
@@ -106,7 +124,8 @@ const viewOf = (work: WorkRow): z.input<typeof AssistantWork> => {
     agentId: work.agentId,
     askedBy: work.askedBy,
     answeredBy: work.answeredBy,
-    threadId: work.askedBy === me.userId ? work.threadId : null,
+    canEscalate: mayEscalate(work, latest),
+    escalation: latest ? escalationView(latest) : null,
     updatedAt: work.updatedAt,
   };
 };
@@ -121,7 +140,7 @@ export const getWork = async (tx: Db, record: { recordType: string; recordId: st
     .orderBy(desc(assistantWorks.createdAt))
     .limit(1);
 
-  return work ? viewOf(work) : null;
+  return work ? viewOf(tx, work) : null;
 };
 
 export const workTarget = async (tx: Db, id: string) => {
@@ -184,7 +203,7 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
 
   if (!row) throw notFound('Work');
 
-  return viewOf(row);
+  return viewOf(tx, row);
 };
 
 const closeWork = async (tx: Db, record: { recordType: string; recordId: string }) => {

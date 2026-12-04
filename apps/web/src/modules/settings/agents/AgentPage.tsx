@@ -22,7 +22,7 @@ import { paths } from '~/lib/paths';
 import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
-import { AgentFields, runnerOf } from './AgentFields';
+import { AgentFields } from './AgentFields';
 import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
 import { TEMPLATES } from './agentTemplates';
@@ -125,13 +125,13 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
     }),
   );
 
-  const { name, instructions, provider, model, portalId, web, inTeam } = draft;
+  const { name, instructions, provider, model, portalId, web, inTeam, monthlyTokenLimit } = draft;
 
   return (
     <div className="space-y-4">
       <NoPortal agent={agent} />
       <RunsOn agent={agent} />
-      <AgentFields draft={draft} onChange={setDraft} runners={agent.runners} />
+      <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
       <AgentPluginSections agentId={agent.id} />
       <div className="flex justify-between gap-2">
         <Button
@@ -155,7 +155,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
               portalId,
               web,
               inTeam,
-              runner: runnerOf(draft, agent.runners)?.plugin ?? null,
+              monthlyTokenLimit,
             })
           }
         >

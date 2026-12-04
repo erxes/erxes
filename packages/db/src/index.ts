@@ -19,7 +19,9 @@ export * as schema from './schema';
 export {
   activities,
   agentChats,
+  agentEscalations,
   agents,
+  agentUsage,
   assistantAppearances,
   assistantReferences,
   assistantSettings,

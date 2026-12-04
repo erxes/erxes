@@ -2,6 +2,7 @@ import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { agentNamed, askAgent } from '~/modules/agents/host';
+import { countUsage, overLimit } from '~/modules/agents/usage';
 import { modelKey } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -16,32 +17,44 @@ export const askTeamAgent = async (
     entry: InputSubmissionDraft['entry'];
     check?: (tx: Db) => Promise<unknown>;
     threadId?: string;
+    background?: boolean;
   },
 ) => {
   const assistant = await agentCaller(orgId, task.agentId, memberId);
 
-  if (!assistant) throw fail('UNAUTHORIZED', 'The agent or its member is not active');
+  if (!assistant) throw fail('UNAUTHORIZED', 'The AI employee or its member is not active');
 
-  const key = await enterScope(assistant, orgId, () =>
-    withOrg(orgId, async (tx) => {
-      await task.check?.(tx);
+  const inScope = <T>(work: (tx: Db) => Promise<T>) =>
+    enterScope(assistant, orgId, () => withOrg(orgId, work));
 
-      const found = await teamAgentOf(tx, task.agentId);
+  const agent = await inScope(async (tx) => {
+    const found = await teamAgentOf(tx, task.agentId);
 
-      return modelKey(tx, {
-        provider: found?.agent.provider ?? undefined,
-        model: found?.agent.model ?? undefined,
-      });
-    }),
-  );
+    return found && { ...found.agent, over: await overLimit(tx, found.agent) };
+  });
+
+  if (agent?.over) throw fail('LIMIT_EXCEEDED', `${agent.name} reached its monthly token limit`);
+
+  const key = await inScope(async (tx) => {
+    await task.check?.(tx);
+
+    return modelKey(tx, {
+      provider: agent?.provider ?? undefined,
+      model: agent?.model ?? undefined,
+    });
+  });
 
   const threadId = task.threadId ?? newId();
 
   if (!task.threadId)
     await withOrg(orgId, (tx) =>
-      tx
-        .insert(assistantThreads)
-        .values({ id: threadId, userId: memberId, actsAs: task.agentId, title: task.title }),
+      tx.insert(assistantThreads).values({
+        id: threadId,
+        userId: memberId,
+        actsAs: task.agentId,
+        title: task.title,
+        background: task.background ?? false,
+      }),
     );
 
   const reply = await askAgent(
@@ -49,6 +62,7 @@ export const askTeamAgent = async (
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
+    async (usage) => agent && withOrg(orgId, (tx) => countUsage(tx, agent.id, usage)),
   );
 
   return { answer: reply.answer, threadId, permissions: assistant.permissions };

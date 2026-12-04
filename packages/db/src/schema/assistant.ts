@@ -1,4 +1,5 @@
 import {
+  AGENT_ESCALATION_STATUSES,
   ASSISTANT_AVATAR_BODIES,
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
@@ -17,6 +18,7 @@ import {
   jsonb,
   primaryKey,
   text,
+  timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
@@ -38,6 +40,8 @@ export const assistantThreads = pgTable(
     instance: text(),
     title: text(),
     pinned: boolean().default(false).notNull(),
+    /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
+    background: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -207,6 +211,63 @@ export const assistantWorks = pgTable(
       columns: [table.orgId],
       foreignColumns: [organizations.id],
       name: 'core_assistant_works_org_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * An AI employee's work was refused a permission the member who gave it lacks, and they asked
+ * who holds it: one holder shares an answer the work goes on with, or declines.
+ */
+export const agentEscalations = pgTable(
+  'agent_escalations',
+  {
+    id: text().primaryKey(),
+    orgId: orgIdColumn(),
+    workId: text().notNull(),
+    agentId: text().notNull(),
+    askerId: text().notNull(),
+    permission: text().notNull(),
+    question: text().notNull(),
+    status: text({ enum: AGENT_ESCALATION_STATUSES }).default('open').notNull(),
+    decidedBy: text(),
+    decidedAt: timestamp({ withTimezone: true, mode: 'date' }),
+    sharedText: text(),
+    note: text(),
+    expiresAt: timestamp({ withTimezone: true, mode: 'date' }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex('core_agent_escalations_open_key')
+      .on(table.orgId, table.workId, table.permission)
+      .where(sql`${table.status} = 'open'`),
+    index('core_agent_escalations_work_idx').on(table.orgId, table.workId, table.createdAt.desc()),
+    check('core_agent_escalations_status_check', inList(table.status, AGENT_ESCALATION_STATUSES)),
+    foreignKey({
+      columns: [table.workId],
+      foreignColumns: [assistantWorks.id],
+      name: 'core_agent_escalations_work_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.agentId],
+      foreignColumns: [users.id],
+      name: 'core_agent_escalations_agent_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.askerId],
+      foreignColumns: [users.id],
+      name: 'core_agent_escalations_asker_id_fkey',
+    }),
+    foreignKey({
+      columns: [table.decidedBy],
+      foreignColumns: [users.id],
+      name: 'core_agent_escalations_decided_by_fkey',
+    }),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_agent_escalations_org_id_fkey',
     }).onDelete('cascade'),
   ],
 );

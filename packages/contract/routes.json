@@ -271,16 +271,6 @@
           "path": "/plugin-agents/{key}/{instance}/{conversation}/restart"
         }
       }
-    },
-    "pluginTeam": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/plugin-agents/team"
-        }
-      }
     }
   },
   "assistant": {
@@ -463,6 +453,36 @@
         "route": {
           "method": "POST",
           "path": "/assistant/works/stop"
+        }
+      }
+    },
+    "escalate": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/works/{id}/escalate"
+        }
+      }
+    },
+    "share": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/escalations/{id}/share"
+        }
+      }
+    },
+    "decline": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/escalations/{id}/decline"
         }
       }
     }

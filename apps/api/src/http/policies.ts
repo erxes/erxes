@@ -48,7 +48,6 @@ export const ACCESS = {
   'agents.pluginAsk': { plugin: 'agents:run' },
   'agents.pluginRuns': { plugin: 'agents:run' },
   'agents.pluginRestart': { plugin: 'agents:run' },
-  'agents.pluginTeam': { plugin: 'agents:run' },
   ...ASSISTANT_ACCESS,
   ...MESSAGING_ACCESS,
   // Each member's own keys; api_keys.manage reaches everyone's (apiKeys.service).

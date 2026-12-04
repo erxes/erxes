@@ -10,7 +10,6 @@ import {
   setPluginRuntime,
   setRecordPage,
   setReceiptPrintSettings,
-  setRecordAgentWork,
   setRecordCardExtensions,
   setRecordExtensions,
   setRecordTimeline,
@@ -48,8 +47,6 @@ setDraftExtensions(
 setRecordCardExtensions(
   lazyNamed(() => import('./modules/plugins/PluginRecordExtensions'), 'PluginCardExtensions'),
 );
-
-setRecordAgentWork(lazyNamed(() => import('./modules/assistant/works/AgentWork'), 'AgentWork'));
 
 // A plugin record's own page draws like a customer's; it loads the first time a plugin page
 // shows it.

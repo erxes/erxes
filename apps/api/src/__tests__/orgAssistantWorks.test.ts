@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { follow, userPartsOf } from './assistantChat';
 import { useTestDatabase } from './db';
 import {
   type ChatRequest,
@@ -129,14 +128,9 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     });
 
     const seenByMember = await workOn(t.member(), 'emp-1');
-    const asked = await workOn(t.owner(), 'emp-1');
 
-    const thread = (await t.owner().assistant.threads({})).data.find(
-      (row) => row.id === asked?.threadId,
-    );
-
-    expect(thread).toMatchObject({ title: 'Onboard Bat', actsAs: agent.userId });
-    expect(seenByMember).toMatchObject({ canAnswer: false, threadId: null });
+    expect((await t.owner().assistant.threads({})).data).toEqual([]);
+    expect(seenByMember).toMatchObject({ canAnswer: false, canEscalate: false, escalation: null });
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Later' }),
     ).rejects.toMatchObject({
@@ -163,10 +157,6 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       hidden: false,
     });
     expect(await workOn(t.member(), 'emp-1')).toMatchObject({ result: null, hidden: true });
-    expect(userPartsOf(await follow(t.owner(), asked?.threadId ?? ''))).toEqual([
-      [{ type: 'text', text: userTextOf(turn[0]) }],
-      [{ type: 'text', text: 'Oyun Bat answered "Close the task?": Close' }],
-    ]);
     await expect(
       t.owner().assistantWorks.answer({ id: seenByMember?.id ?? '', option: 'Close' }),
     ).rejects.toMatchObject({
@@ -311,9 +301,6 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     const work = await workOn(t.owner(), 'emp-10');
 
     expect(work).toMatchObject({ status: 'done', agentId: greeter.userId });
-    await expect(t.owner().assistant.thread({ id: work?.threadId ?? '' })).resolves.toMatchObject({
-      actsAs: greeter.userId,
-    });
 
     const system = systemOf(model.chats().at(-1) ?? { model: '', messages: [] });
 
@@ -346,7 +333,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
 
     expect(await workOn(t.owner(), 'emp-3')).toMatchObject({
       status: 'blocked',
-      result: "The agent's access doesn't allow hr.employee.view",
+      result: null,
       denied: { permission: 'hr.employee.view', lacking: 'agent' },
     });
 
@@ -354,7 +341,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
 
     expect(data[0]).toMatchObject({
       title: 'Onboarder is blocked on Onboard Bat',
-      body: "The agent's access doesn't allow hr.employee.view",
+      body: 'Its access lacks: See employees',
     });
   });
 });

@@ -37,8 +37,8 @@ export const Agent = createSelectSchema(agents, {
   .omit({ orgId: true })
   .extend({
     inTeam: z.boolean(),
-    /** The plugin whose bot its team account is, which runs it on the team; null: core does. */
-    runner: PluginName.nullable(),
+    /** Tokens it used this UTC month as an AI employee. */
+    usedThisMonth: z.number(),
   });
 
 export type Agent = z.infer<typeof Agent>;
@@ -175,11 +175,8 @@ export const AgentSettings = z.object({
   portalId: Id.nullable(),
   web: z.boolean(),
   inTeam: z.boolean(),
-  /**
-   * In Team, the installed plugin that runs it (`runners`, a manifest with `runsTeamAgents`).
-   * Null: the one that runs it now, else the first; core runs it only while none is installed.
-   */
-  runner: PluginName.nullable(),
+  /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
+  monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
@@ -199,7 +196,7 @@ export const NewAgent = AgentSettings.extend({
   portalId: AgentSettings.shape.portalId.default(null),
   web: AgentSettings.shape.web.default(false),
   inTeam: AgentSettings.shape.inTeam.default(false),
-  runner: AgentSettings.shape.runner.default(null),
+  monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
   template: AgentTemplate.nullable().default(null),
   access: AgentAccess,
 });
@@ -208,9 +205,6 @@ export type NewAgent = z.infer<typeof NewAgent>;
 
 /** The provider and model an agent runs on now: its own, or the organisation's default. */
 const AgentModel = z.object({ provider: AssistantProvider, model: z.string() });
-
-/** An installed plugin that runs In Team agents, with its manifest's title. */
-const TeamRunner = z.object({ plugin: PluginName, title: z.string() });
 
 const ConversationRef = z.object({ id: Id, key: AgentConversationKey });
 
@@ -251,7 +245,7 @@ export const agentsContract = {
       path: '/agents/{id}',
       summary: 'Get an agent',
       description:
-        'One agent, with the key whose rules it acts by, the model it runs on now (null with no AI provider connected), the plugins that send it messages and the installed plugins that may run it In Team',
+        'One agent, with the key whose rules it acts by, the model it runs on now (null with no AI provider connected) and the plugins that send it messages',
     })
     .input(z.object({ id: Id }))
     .output(
@@ -259,7 +253,6 @@ export const agentsContract = {
         key: ApiKey,
         runsOn: AgentModel.nullable(),
         plugins: z.array(PluginName),
-        runners: z.array(TeamRunner),
       }),
     ),
   create: base
@@ -280,7 +273,7 @@ export const agentsContract = {
       path: '/agents/{id}',
       summary: 'Change an agent',
       description:
-        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there, or the plugin that runs it there. 400 INVALID_INPUT: a runner that is not one of the installed plugins that run team agents',
+        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),

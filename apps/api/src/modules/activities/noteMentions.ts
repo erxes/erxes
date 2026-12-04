@@ -57,7 +57,7 @@ export const nameOfAgent = async (client: Db, id: string) => {
     .where(eq(users.id, id))
     .limit(1);
 
-  return row?.name ?? 'The agent';
+  return row?.name ?? 'The AI employee';
 };
 
 const contextOf = (answered: boolean, label?: string) => {
