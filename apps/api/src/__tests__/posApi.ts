@@ -64,8 +64,8 @@ export const usePosApi = () => {
 
     if (url.pathname === '/tax/getTinInfo') {
       return url.searchParams.get('regNo') === '1234567'
-        ? answer(res, 200, { status: 200, data: '12345678901' })
-        : answer(res, 200, { status: 400, data: null });
+        ? answer(res, 200, { status: 200, data: 12345678901 })
+        : answer(res, 200, { status: 500, data: null });
     }
 
     if (url.pathname === '/tax/getInfo')

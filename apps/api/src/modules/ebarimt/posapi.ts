@@ -20,9 +20,16 @@ const PutAnswer = z.object({
 
 const Message = z.object({ message: z.string().nullish() });
 
+// getTinInfo answers the TIN as a number (`"data": 57001065354`), getInfo the company.
 const TaxpayerAnswer = z.object({
   status: z.number().optional(),
-  data: z.union([z.string(), z.object({ name: z.string().nullish() })]).nullish(),
+  data: z
+    .union([
+      z.string(),
+      z.number().transform(String),
+      z.object({ name: z.string().nullish() }).loose(),
+    ])
+    .nullish(),
 });
 
 const describe = (error: unknown) =>
