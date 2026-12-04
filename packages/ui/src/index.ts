@@ -494,12 +494,6 @@ export { addPluginStyles } from './utils/plugin-styles';
 export { printElement, printHtml } from './utils/print';
 
 export {
-  RecordAgentWork,
-  type RecordAgentWorkProps,
-  setRecordAgentWork,
-} from './utils/record-agent-work';
-
-export {
   type DraftExtensionsProps,
   RecordCardExtensions,
   RecordExtensions,

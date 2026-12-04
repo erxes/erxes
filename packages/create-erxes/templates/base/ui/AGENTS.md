@@ -87,10 +87,9 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   it; core adds the agent's name, summary and the plugin's badge. Open it with erxes-ui's
   `assistantAgentPath({ plugin: PLUGIN, agentKey, instance })`, as the item panel's "Ask helper"
   does (`src/modules/helper/Helper.tsx`).
-- A made agent's page in core's Settings › Agents hosts the plugin's part for it, the record type
+- A made agent's page in core's Settings › Agents hosts a plugin's part for it, the record type
   `core:agent`: a `recordExtensions` entry with that host draws its `Detail` under Setup, and a
-  `relationTabs` entry its tab, both given the agent's id as `contentId`
-  (`src/modules/teammate/Teammate.tsx`).
+  `relationTabs` entry its tab, both given the agent's id as `contentId`.
 - A plugin that only draws inside other screens (record extensions, relation tabs, the agent
   page) sets `CONFIG.page: false`: core then gives it no app tab, apps-menu entry or route, and
   the remote needs no `./__id__`. Its `recordTypes` and `settings` need a page, so core leaves

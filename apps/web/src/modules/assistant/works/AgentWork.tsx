@@ -5,7 +5,6 @@ import {
   IconCircleHalf2,
   IconCheck,
   IconLock,
-  IconMessageCircle,
   IconPlayerStop,
   IconQuestionMark,
   IconShieldCog,
@@ -18,7 +17,6 @@ import {
   Collapsible,
   IconTip,
   memberName,
-  type RecordAgentWorkProps,
   RelativeDateDisplay,
   useMembersById,
 } from 'erxes-ui';
@@ -31,6 +29,7 @@ import { paths } from '~/lib/paths';
 import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
 import { Markdown } from '../Markdown';
 import { LiveDot, Progress, Segments, StepList } from './AgentSteps';
+import { Escalation, PermissionLabel } from './Escalation';
 
 type T = ReturnType<typeof useTranslation<'common', 'assistant-work'>>['t'];
 
@@ -76,10 +75,6 @@ const StatusPill = ({ work, t }: { work: AssistantWork; t: T }) => {
 
 const Question = ({ work, t }: { work: AssistantWork; t: T }) => {
   const client = useQueryClient();
-  const catalog = useQuery(orpc.roles.permissions.queryOptions());
-
-  const labelOf = (action: string) =>
-    catalog.data?.data.find((entry) => entry.action === action)?.label ?? action;
 
   const answer = useMutation(
     orpc.assistantWorks.answer.mutationOptions({
@@ -108,7 +103,7 @@ const Question = ({ work, t }: { work: AssistantWork; t: T }) => {
       {!work.canAnswer && work.question.permission && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <IconLock aria-hidden className="size-3" />
-          {labelOf(work.question.permission)}
+          <PermissionLabel action={work.question.permission} t={t} />
         </p>
       )}
       {answer.isError && <p className="text-xs text-destructive-text">{messageOf(answer.error)}</p>}
@@ -170,6 +165,16 @@ const Outcome = ({ work, t }: { work: AssistantWork; t: T }) => {
   return (
     <>
       {work.result && <Result key={work.result} text={work.result} t={t} />}
+      {work.denied && (
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <IconLock aria-hidden className="size-3.5 flex-none" />
+          {work.denied.lacking === 'agent'
+            ? t('agent-lacks', 'Its access lacks')
+            : t('member-lacks', 'Needs')}
+          <span aria-hidden>·</span>
+          <PermissionLabel action={work.denied.permission} t={t} />
+        </p>
+      )}
       {work.denied?.lacking === 'agent' && agent && (
         <Button
           variant="outline"
@@ -198,20 +203,6 @@ const Actions = ({ work, t }: { work: AssistantWork; t: T }) => {
 
   return (
     <div className="ml-auto flex items-center">
-      {work.threadId && (
-        <IconTip label={t('open-chat', 'Chat')}>
-          <Button
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={t('open-chat', 'Chat')}
-            nativeButton={false}
-            render={<Link to={paths.assistantThread(work.threadId)} />}
-          >
-            <IconMessageCircle />
-          </Button>
-        </IconTip>
-      )}
       {open && (
         <IconTip label={t('stop', 'Stop')}>
           <Button
@@ -257,7 +248,8 @@ const Footer = ({ work, t }: { work: AssistantWork; t: T }) => {
   );
 };
 
-export const AgentWork = ({ type, id }: RecordAgentWorkProps) => {
+/** An AI employee's work on a record: its steps, question, request and outcome. */
+export const AgentWork = ({ type, id }: { type: string; id: string }) => {
   const { t } = useTranslation('common', { keyPrefix: 'assistant-work' });
 
   const query = useQuery(
@@ -272,7 +264,7 @@ export const AgentWork = ({ type, id }: RecordAgentWorkProps) => {
 
   if (!work) return null;
 
-  const name = agent ? memberName(agent) : t('title', 'Agent');
+  const name = agent ? memberName(agent) : t('title', 'AI employee');
   const finished = work.status === 'done' || work.status === 'partial' || work.status === 'blocked';
   const live = work.status === 'working' || work.status === 'needs_you';
 
@@ -305,6 +297,7 @@ export const AgentWork = ({ type, id }: RecordAgentWorkProps) => {
           <Segments steps={work.steps} />
         )}
         {finished && <Outcome work={work} t={t} />}
+        <Escalation work={work} t={t} />
         <Footer work={work} t={t} />
       </div>
     </section>

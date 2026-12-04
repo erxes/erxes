@@ -236,7 +236,7 @@ const AssistantStatus = ({
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
       <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
-      {t('assistant-working', 'The agent is working…')}
+      {t('assistant-working', 'The AI employee is working…')}
     </p>
   );
 };

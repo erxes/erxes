@@ -45,7 +45,6 @@ type ProductQueries
 type ProductRecord
 type ProductSearchQueries
 type ReceiptPrintSettingsProps
-type RecordAgentWorkProps
 type RecordExtensionsProps
 type RecordListGroup
 type RecordPageProps
@@ -209,7 +208,6 @@ value PopoverScoped
 value ProductsInline
 value RadioGroup
 value ReceiptPrintSettings
-value RecordAgentWork
 value RecordCardExtensions
 value RecordChip
 value RecordExtensions
@@ -304,7 +302,6 @@ value setFileStorage
 value setIntegrationLogo
 value setPluginRuntime
 value setReceiptPrintSettings
-value setRecordAgentWork
 value setRecordCardExtensions
 value setRecordExtensions
 value setRecordPage

@@ -57,7 +57,12 @@ export const CORE_NOTIFICATION_GROUPS = [
   {
     key: 'mentions',
     label: 'Mentions',
-    kinds: ['core.note.mentioned', 'core.assistant.work'],
+    kinds: [
+      'core.note.mentioned',
+      'core.assistant.work',
+      'core.assistant.escalation',
+      'core.assistant.limit',
+    ],
     default: 'email',
   },
   {

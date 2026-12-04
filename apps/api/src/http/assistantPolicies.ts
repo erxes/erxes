@@ -20,4 +20,7 @@ export const ASSISTANT_ACCESS = {
   'assistantWorks.get': MEMBER,
   'assistantWorks.answer': MEMBER,
   'assistantWorks.stop': MEMBER,
+  'assistantWorks.escalate': MEMBER,
+  'assistantWorks.share': MEMBER,
+  'assistantWorks.decline': MEMBER,
 } as const;

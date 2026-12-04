@@ -172,7 +172,7 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     const { run } = await askThroughAutomation(t.owner(), agent.userId, 'After', 'Anything new?');
 
     expect(run.status).toBe('failed');
-    expect(run.error).toContain('The agent or its member is not active');
+    expect(run.error).toContain('The AI employee or its member is not active');
   });
 
   it('keeps working inside erxes when its key only takes calls from one address', async () => {

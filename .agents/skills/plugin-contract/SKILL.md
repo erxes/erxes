@@ -79,18 +79,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      other installed plugins' record types with `activities.create`, as itself or its own bot and
      without `occurredAt`, shown under that record's own permission and record access. The event
      name, its payload, the `kind` and `plugin` fields and the scope are the contract.
-     A manifest with `runsTeamAgents: true`, installed with `agents:run`, runs the organisation's
-     made agents that are In Team (`apps/api/src/modules/agents/teamAccounts.ts`): each one's team
-     account becomes its bot with the same user id, so what the agent is assigned or mentioned in
-     reaches it as `core.notification.created` and core's own replies leave it alone. Several
-     runners: the agent's `runner` (`agents.update`, 400 `INVALID_INPUT` for one that isn't) picks;
-     installing a runner moves the agents core ran to it, uninstalling one to the next or back to
-     core. `agents.pluginTeam` (scope `agents:run`) lists the agents it runs (`Agent`, with the bot
-     as `userId` and `keyRules`: the key's `areas`, `pluginAccess` and `actions`), and a setup answer's `agentId` runs one with its own model, key and web, naming
-     none of them itself, and its own instructions followed by the answer's `instructions`, if
-     any (404 `NOT_FOUND` for an agent it doesn't run); `apiTools: false` beside it runs the agent
-     without API tools, whatever its key (default `true`). The flag, the procedure, `agentId`,
-     `apiTools` and `runner` are the contract.
+     A made agent In Team is an AI employee core runs itself: its team account stays
+     `kind: 'agent'`, and no plugin runs it or hears what it is assigned or mentioned in.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the

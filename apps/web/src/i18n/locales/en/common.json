@@ -752,7 +752,14 @@
           "work_needs_you": "{{agent}} needs you on {{record}}",
           "work_done": "{{agent}} finished {{record}}",
           "work_partial": "{{agent}} finished part of {{record}}",
-          "work_blocked": "{{agent}} is blocked on {{record}}"
+          "work_blocked": "{{agent}} is blocked on {{record}}",
+          "escalation": "A request about an AI employee",
+          "escalation_asked": "{{asker}} needs your help",
+          "escalation_asked_on": "{{asker}} needs your help on {{record}}",
+          "escalation_shared": "{{holder}} answered your request",
+          "escalation_declined": "{{holder}} declined your request",
+          "escalation_expired": "Nobody answered your request in 7 days",
+          "limit": "{{agent}} reached its monthly token limit"
         }
       }
     },
@@ -800,7 +807,7 @@
       "hints": {
         "assigned": "A customer or company is given to you",
         "records": "Someone changes, merges or deletes a customer or company you own, or a plugin adds to its timeline",
-        "mentions": "Someone mentions you in a note",
+        "mentions": "Someone mentions you in a note, or an AI employee has news for you",
         "automations": "Messages from automations, and automations you turned on that fail",
         "transfer": "Your imports finish and your exports are ready",
         "security": "Your role or password changes, new sign-ins, and security alerts for owners"
@@ -915,7 +922,7 @@
     "updated-hint": "Reload to load the new version."
   },
   "assistant-work": {
-    "title": "Agent",
+    "title": "AI employee",
     "working": "Working",
     "needs-you": "Needs you",
     "cant-approve": "You can’t approve",
@@ -925,11 +932,28 @@
     "stopped": "Stopped",
     "answer-hidden": "Hidden: it used access your role doesn’t have",
     "open-access": "Open its access",
-    "open-chat": "Chat",
     "stop": "Stop",
     "steps_one": "{{count}} step",
     "steps_other": "{{count}} steps",
     "show-more": "Show more",
-    "show-less": "Show less"
+    "show-less": "Show less",
+    "ask-who-can": "Ask who can",
+    "waiting": "Waiting",
+    "labels-failed": "Couldn’t load",
+    "retry": "Retry",
+    "unknown-permission": "A permission no longer offered",
+    "decline-note": "Note",
+    "decline-placeholder": "Why not, for {{name}}",
+    "decline": "Decline",
+    "cancel": "Cancel",
+    "answer": "Answer",
+    "answer-placeholder": "What {{name}} gets",
+    "share": "Share",
+    "expired": "Nobody answered in 7 days",
+    "shared-by": "{{name}} shared",
+    "declined-by": "{{name}} declined",
+    "someone": "A teammate",
+    "agent-lacks": "Its access lacks",
+    "member-lacks": "Needs"
   }
 }

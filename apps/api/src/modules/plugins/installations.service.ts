@@ -16,7 +16,6 @@ import { can, refuseKeyCall } from '~/http/access';
 import { fail } from '~/http/errors';
 import { decidePluginKey } from '~/http/keyRules';
 import { signJwt } from '~/lib/signing';
-import { placeTeamAgents } from '~/modules/agents/teamAccounts';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
@@ -129,7 +128,6 @@ export const installPlugin = async (name: string) => {
       .where(and(eq(users.plugin, name), eq(users.offWithPlugin, true)));
   }
 
-  await placeTeamAgents(tx);
   await queueInstallJobs(tx, installed.orgId, name, row.manifest?.jobs, installed.updatedAt);
 
   await recordAudit(tx, {
@@ -156,8 +154,6 @@ export const uninstallPlugin = async (name: string) => {
     .returning();
 
   if (!installation) throw fail('NOT_INSTALLED', `${name} is not installed`);
-
-  await placeTeamAgents(tx);
 
   const bots = await tx
     .update(users)

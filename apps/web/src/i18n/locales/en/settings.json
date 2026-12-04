@@ -1693,9 +1693,12 @@
     "rate-positive": "Rate must be greater than 0"
   },
   "agents": {
-    "team": "Team",
-    "in-team": "In Team: takes assignments and @mentions",
-    "in-team-badge": "In Team",
-    "runs-on-erxes-unavailable": "erxes AI is not available right now."
+    "in-team": "Takes assignments and @mentions",
+    "in-team-badge": "AI employee",
+    "runs-on-erxes-unavailable": "erxes AI is not available right now.",
+    "ai-employee": "AI employee",
+    "monthly-tokens": "Monthly tokens",
+    "no-limit": "No limit",
+    "used-this-month": "{{used}} used"
   }
 }

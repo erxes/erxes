@@ -198,8 +198,6 @@ export interface StoredPluginManifest {
   };
   /** The kinds of agent it runs on core's engine; core asks `<api.url>/agents/<key>/setup` for each conversation's setup. */
   agents?: { key: string; name: string; summary: string }[];
-  /** It runs the organisation's In Team agents: their team accounts are its bots. */
-  runsTeamAgents?: boolean;
 }
 
 /**
