@@ -18,6 +18,15 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+/** The next page as OData gives it: the same query, further on. */
+const nextLink = (url: URL, origin: string, skip: number) => {
+  const next = new URL(`${url.pathname}${url.search}`, origin);
+
+  next.searchParams.set('$skip', String(skip));
+
+  return next.toString();
+};
+
 const BASIC = `Basic ${Buffer.from('erxes:secret').toString('base64')}`;
 
 /**
@@ -38,6 +47,14 @@ export const useDynamics = () => {
     priceFilters: [] as (string | null)[],
     /** Its customers. */
     customers: [] as Record<string, unknown>[],
+    /** Its items' next page goes to this origin instead of its own. */
+    nextOrigin: null as string | null,
+    /** Its items never end: every page has a next one. */
+    endless: false,
+    /** It takes a sales order, then drops the connection before answering. */
+    dropOrders: false,
+    /** The `Host` of each request it got. */
+    hosts: [] as (string | undefined)[],
   };
 
   let base = '';
@@ -49,6 +66,8 @@ export const useDynamics = () => {
       });
     }
 
+    fake.hosts.push(req.headers.host);
+
     const url = new URL(req.url ?? '/', 'http://local');
 
     if (url.pathname === '/SalesOrder' && req.method === 'GET')
@@ -56,13 +75,20 @@ export const useDynamics = () => {
 
     if (url.pathname === '/Item' && req.method === 'GET') {
       const skip = Number(url.searchParams.get('$skip') ?? 0);
+      const filter = url.searchParams.get('$filter');
 
-      fake.filters.push(url.searchParams.get('$filter'));
+      // The filter the tests use, done as Business Central does it.
+      const items =
+        filter === 'Blocked ne true'
+          ? fake.items.filter((item) => item.Blocked !== true)
+          : fake.items;
+
+      fake.filters.push(filter);
 
       return answer(res, 200, {
-        value: fake.items.slice(skip, skip + 2),
-        ...(skip + 2 < fake.items.length && {
-          '@odata.nextLink': `${base}/Item?$skip=${skip + 2}`,
+        value: items.slice(skip, skip + 2),
+        ...((fake.endless || skip + 2 < items.length) && {
+          '@odata.nextLink': nextLink(url, fake.nextOrigin ?? base, fake.endless ? 0 : skip + 2),
         }),
       });
     }
@@ -83,6 +109,8 @@ export const useDynamics = () => {
 
     if (url.pathname === '/SalesOrder' && req.method === 'POST') {
       fake.orders.push(await readBody(req));
+
+      if (fake.dropOrders) return req.socket.destroy();
 
       return answer(res, 201, { No: `SO${fake.orders.length}` });
     }
@@ -127,10 +155,16 @@ export const useDynamics = () => {
     fake.prices.length = 0;
     fake.priceFilters.length = 0;
     fake.customers.length = 0;
+    fake.nextOrigin = null;
+    fake.endless = false;
+    fake.dropOrders = false;
+    fake.hosts.length = 0;
   });
 
   return {
     fake,
+    /** The fake's address by another name: another origin, the same server. */
+    otherOrigin: () => base.replace('127.0.0.1', 'localhost'),
     keys: (password = 'secret') => ({
       salesApi: `${base}/SalesOrder`,
       salesLineApi: `${base}/SalesLine`,

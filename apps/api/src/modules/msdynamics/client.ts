@@ -96,6 +96,36 @@ export const msdClient = (keys: MsdKeys): MsdClient => ({
   },
 });
 
+/** Network errors raised before a request can reach the server. */
+const UNSENT_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+]);
+
+const codeOf = (error: unknown) =>
+  error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : '';
+
+/**
+ * True when a failed call certainly did nothing there: Microsoft Dynamics
+ * answered with a refusal, or the request never reached it (no connection, no
+ * address, a bad certificate). A timeout or a lost answer is not: the request
+ * may have been done.
+ */
+export const nothingDone = (error: unknown) => {
+  const code = codeOf(error);
+
+  return (
+    error instanceof MsdRefused ||
+    UNSENT_CODES.has(code) ||
+    code.startsWith('CERT_') ||
+    code.startsWith('ERR_TLS_') ||
+    code.includes('CERT')
+  );
+};
+
 /** Reads one sales order: the address and the user work. */
 export const verifyMsd = async (client: MsdClient) => {
   const url = new URL(client.keys.salesApi);

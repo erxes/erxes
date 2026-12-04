@@ -22,7 +22,8 @@ const STATUS_BADGE = {
   failed: 'destructive',
 } as const satisfies Record<MsdOrder['status'], string>;
 
-const Resend = ({ invoiceId }: { invoiceId: string }) => {
+/** Send again; an order that may already be there goes only once someone says it isn't. */
+const Resend = ({ invoiceId, mayExist }: { invoiceId: string; mayExist: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.msdynamics' });
   const { toast } = useToast();
   const client = useQueryClient();
@@ -48,9 +49,15 @@ const Resend = ({ invoiceId }: { invoiceId: string }) => {
       size="sm"
       variant="outline"
       disabled={resend.isPending}
-      onClick={() => resend.mutate({ invoiceId })}
+      onClick={() => resend.mutate({ invoiceId, ...(mayExist && { confirmed: true }) })}
     >
-      {resend.isPending ? <Spinner size="sm" /> : t('resend', 'Send again')}
+      {resend.isPending ? (
+        <Spinner size="sm" />
+      ) : mayExist ? (
+        t('resend-confirmed', 'Not in MSD, send again')
+      ) : (
+        t('resend', 'Send again')
+      )}
     </Button>
   );
 };
@@ -79,7 +86,9 @@ const OrderRow = ({ order }: { order: MsdOrder }) => {
             <RelativeDateDisplay.Value value={order.createdAt} />
           </RelativeDateDisplay>
         </span>
-        {order.status === 'failed' && !order.orderNo && <Resend invoiceId={order.invoiceId} />}
+        {order.status === 'failed' && !order.orderNo && (
+          <Resend invoiceId={order.invoiceId} mayExist={order.mayExist} />
+        )}
       </div>
       {order.error && <p className="text-xs text-destructive">{order.error}</p>}
     </li>

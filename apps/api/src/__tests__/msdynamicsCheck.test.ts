@@ -9,7 +9,7 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { fake, keys } = useDynamics();
+  const { fake, keys, otherOrigin } = useDynamics();
 
   beforeAll(async () => {
     await t.owner().integrations.connect({ key: 'msdynamics', name: 'Betastar', keys: keys() });
@@ -18,6 +18,7 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
   it('checks products against the items and syncs the rows picked', async () => {
     await t.owner().products.create({ kind: 'goods', name: 'Old name', code: 'cp-2', price: 100 });
     await t.owner().products.create({ kind: 'goods', name: 'Gone from MSD', code: 'CP-OLD' });
+    await t.owner().products.create({ kind: 'goods', name: 'Blocked', code: 'CP-B' });
     await t
       .owner()
       .products.create({ kind: 'goods', name: 'Same', code: 'CP-3', unit: 'pcs', price: 500 });
@@ -26,9 +27,14 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
       { No: 'CP-1', Description: 'Reposado', Type: 'Inventory', Unit_Price: 178_000 },
       { No: 'CP-2', Description: 'Anchovy', Type: 'Inventory', Unit_Price: 29_000 },
       { No: 'CP-3', Description: 'Same', Type: 'Inventory', Unit_Price: 5 },
+      { No: 'CP-B', Description: 'Blocked', Type: 'Inventory', Unit_Price: 5, Blocked: true },
     );
 
     const check = await t.owner().msdynamics.check({ kind: 'products' });
+
+    // Items by the filter, then every item's number: a blocked item is filtered out, not gone.
+    expect(fake.filters).toContain('Blocked ne true');
+    expect(fake.filters).toContain(null);
 
     expect(codesOf(check.create)).toEqual(['CP-1']);
     expect(codesOf(check.update)).toEqual(['CP-2']);
@@ -59,6 +65,47 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
     expect(
       (await t.owner().products.list({ search: 'Gone from MSD', status: 'archived' })).data,
     ).toHaveLength(1);
+
+    // Back in Microsoft Dynamics: the archived product is restored, not made twice.
+    fake.items.push({ No: 'CP-OLD', Description: 'Back again', Type: 'Inventory' });
+
+    const back = await t.owner().msdynamics.check({ kind: 'products' });
+
+    expect(back.create).toEqual([]);
+    expect(codesOf(back.update)).toEqual(['CP-OLD']);
+
+    await t.owner().msdynamics.sync({ kind: 'products', action: 'update', codes: ['CP-OLD'] });
+
+    expect((await t.owner().products.list({ search: 'Back again' })).data).toMatchObject([
+      { code: 'CP-OLD', status: 'active' },
+    ]);
+  });
+
+  it('refuses a catalog it cannot read whole, or a next page on another host', async () => {
+    fake.items.push({ No: 'CP-1' }, { No: 'CP-2' }, { No: 'CP-3' });
+    fake.nextOrigin = otherOrigin();
+
+    await expect(t.owner().msdynamics.check({ kind: 'products' })).rejects.toMatchObject({
+      code: 'GATEWAY_REFUSED',
+    });
+    // The credentials never went to the other host.
+    expect(fake.hosts.every((host) => host?.startsWith('127.0.0.1'))).toBe(true);
+
+    fake.nextOrigin = null;
+    fake.endless = true;
+
+    await expect(t.owner().msdynamics.check({ kind: 'products' })).rejects.toMatchObject({
+      code: 'GATEWAY_REFUSED',
+    });
+  });
+
+  it('refuses an action a kind does not have', async () => {
+    await expect(
+      t.owner().msdynamics.sync({ kind: 'prices', action: 'create', codes: ['PR-1'] }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(
+      t.owner().msdynamics.sync({ kind: 'customers', action: 'delete', codes: ['CU-1'] }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
   });
 
   it('checks categories, making parents before their children', async () => {
@@ -164,12 +211,13 @@ describe('Microsoft Dynamics check pages', { timeout: 240_000 }, () => {
     const { data } = await t.owner().msdynamics.history({ kind: 'products' });
 
     expect(data.map(({ action, done }) => [action, done])).toEqual([
+      ['update', 1],
       ['delete', 1],
       ['update', 1],
       ['create', 1],
     ]);
-    expect(data[2]?.failed.map(({ code }) => code)).toEqual(['NOPE']);
-    expect(data[2]?.memberName).toBeTruthy();
+    expect(data[3]?.failed.map(({ code }) => code)).toEqual(['NOPE']);
+    expect(data[3]?.memberName).toBeTruthy();
   });
 
   it('is for members who manage integrations, of an organisation with a connection', async () => {

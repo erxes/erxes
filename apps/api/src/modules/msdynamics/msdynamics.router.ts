@@ -28,7 +28,7 @@ export const msdynamicsRouter = {
   ),
   orders: scoped.msdynamics.orders.handler(({ input }) => listOrders(db(), input)),
   resendOrder: scoped.msdynamics.resendOrder.handler(({ input }) =>
-    resendOrder(db(), input.invoiceId),
+    resendOrder(db(), input.invoiceId, input.confirmed),
   ),
   history: scoped.msdynamics.history.handler(({ input }) => listSyncLogs(db(), input)),
 };

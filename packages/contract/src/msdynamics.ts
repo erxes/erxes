@@ -60,6 +60,8 @@ export const MsdOrder = z.object({
   status: MsdOrderStatus,
   orderNo: z.string().nullable(),
   error: z.string().nullable(),
+  /** Failed after it was sent, with no answer: it may exist in Microsoft Dynamics. */
+  mayExist: z.boolean(),
   sentAt: isoDate().nullable(),
   createdAt: isoDate(),
 });
@@ -80,6 +82,17 @@ export const MsdSyncLog = z.object({
  * sales prices and customers compared with erxes and synced row by row, as
  * 3.x's check pages did; and the sales orders paid invoices became there.
  */
+/**
+ * What each kind can do: prices only change products, customers are never
+ * removed from Microsoft Dynamics' side.
+ */
+export const MSD_SYNC_ACTIONS_OF: Record<MsdSyncKind, readonly MsdSyncAction[]> = {
+  products: ['create', 'update', 'delete'],
+  categories: ['create', 'update', 'delete'],
+  prices: ['update'],
+  customers: ['create', 'update'],
+};
+
 export const msdynamicsContract = {
   check: base
     .route({
@@ -97,14 +110,19 @@ export const msdynamicsContract = {
       path: '/msdynamics/{kind}/sync',
       summary: 'Sync from Microsoft Dynamics',
       description:
-        'Check again and do `action` for the rows of `codes` it still finds: create or update them in erxes from Microsoft Dynamics, or delete them (archive products, remove categories). Each row on its own: one that fails is in `failed` and the rest go on. The sync is kept in the history. 409 NOT_CONNECTED, 400 GATEWAY_REFUSED',
+        'Check again and do `action` for the rows of `codes` it still finds: create or update them in erxes from Microsoft Dynamics, or delete them (archive products, remove categories). Each row on its own: one that fails is in `failed` and the rest go on. The sync is kept in the history. Prices only update and customers are never deleted: 400 INVALID_INPUT otherwise. 409 NOT_CONNECTED, 400 GATEWAY_REFUSED',
     })
     .input(
-      z.object({
-        kind: MsdSyncKind,
-        action: MsdSyncAction,
-        codes: z.array(z.string().min(1).max(200)).min(1).max(2000),
-      }),
+      z
+        .object({
+          kind: MsdSyncKind,
+          action: MsdSyncAction,
+          codes: z.array(z.string().min(1).max(200)).min(1).max(2000),
+        })
+        .refine((input) => MSD_SYNC_ACTIONS_OF[input.kind].includes(input.action), {
+          path: ['action'],
+          message: 'This kind does not have this action',
+        }),
     )
     .output(MsdSyncResult),
   orders: base
@@ -123,9 +141,9 @@ export const msdynamicsContract = {
       path: '/msdynamics/orders/{invoiceId}/resend',
       summary: 'Send a failed sales order again',
       description:
-        'Queue a failed order to be sent again. 409 NOT_FAILED when it is not failed, or Microsoft Dynamics already made the order (finish its lines there)',
+        'Queue a failed order to be sent again. An order sent without an answer (`mayExist`) may already be in Microsoft Dynamics: it goes again only with `confirmed`, once someone has looked there. 409 NOT_FAILED when it is not failed, Microsoft Dynamics made it (finish its lines there), or it may exist and `confirmed` is missing',
     })
-    .input(z.object({ invoiceId: Id }))
+    .input(z.object({ invoiceId: Id, confirmed: z.boolean().optional() }))
     .output(MsdOrder),
   history: base
     .route({

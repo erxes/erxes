@@ -34,6 +34,11 @@ export const msdOrders = pgTable(
     status: text({ enum: MSD_ORDER_STATUSES }).default('pending').notNull(),
     /** The sales order's `No` once Microsoft Dynamics made it; kept when a line then failed. */
     orderNo: text(),
+    /**
+     * When the order was sent, before any answer. Set without an `orderNo`, the
+     * order may exist there unknown to erxes: nothing sends it again by itself.
+     */
+    postedAt: timestamptz(),
     error: text(),
     /** What was sent: the order and its lines. */
     request: jsonb().$type<Record<string, unknown>>(),

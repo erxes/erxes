@@ -26,6 +26,7 @@ const selectOrders = (client: Db) =>
       status: msdOrders.status,
       orderNo: msdOrders.orderNo,
       error: msdOrders.error,
+      mayExist: sql<boolean>`(${msdOrders.status} = 'failed' and ${msdOrders.orderNo} is null and ${msdOrders.postedAt} is not null)`,
       sentAt: msdOrders.sentAt,
       createdAt: msdOrders.createdAt,
     })
@@ -48,10 +49,11 @@ export const listOrders = (client: Db, query: CursorQuery & { status?: MsdOrder[
 
 /**
  * Queues a failed order to be sent again; the job takes it as it takes a new
- * one. 409 NOT_FAILED when it isn't failed, or Microsoft Dynamics made the
- * order and only lines failed (a person finishes it there).
+ * one. 409 NOT_FAILED when it isn't failed, Microsoft Dynamics made the order
+ * and only lines failed (a person finishes it there), or it was sent without an
+ * answer and may be there (`confirmed`: someone looked and it isn't).
  */
-export const resendOrder = async (client: Db, invoiceId: string) => {
+export const resendOrder = async (client: Db, invoiceId: string, confirmed = false) => {
   const order = oneRow(
     await selectOrders(client).where(eq(msdOrders.invoiceId, invoiceId)).limit(1),
   );
@@ -65,6 +67,18 @@ export const resendOrder = async (client: Db, invoiceId: string) => {
     );
   }
 
+  if (order.mayExist && !confirmed) {
+    throw fail(
+      'NOT_FAILED',
+      'It may already be in Microsoft Dynamics: look for it there, then confirm to send it again',
+    );
+  }
+
+  // Looked for and not there: free it for the job.
+  await client
+    .update(msdOrders)
+    .set({ postedAt: null, updatedAt: sql`now()` })
+    .where(eq(msdOrders.invoiceId, invoiceId));
   await msdOrderJob.enqueue(client, { orgId: requestOrgId(), payload: { invoiceId } });
 
   return order;

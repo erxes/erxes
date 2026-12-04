@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { useTestDatabase } from './db';
+import { msdOrderJob } from '~/modules/msdynamics/sync';
+import { adminDb, useTestDatabase } from './db';
 import { useDynamics } from './msdynamics';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -53,6 +54,15 @@ describe('Microsoft Dynamics', { timeout: 240_000 }, () => {
     // Settling again sends nothing more: one order per invoice.
     await settle();
 
+    // Delivered twice (a replayed payment, a job run again): still one order.
+    const [sent] = (await t.owner().msdynamics.orders({ status: 'success' })).data;
+
+    await msdOrderJob.enqueue(adminDb(), {
+      orgId: t.ids.org,
+      payload: { invoiceId: sent?.invoiceId ?? '' },
+    });
+    await settle();
+
     expect(fake.orders).toEqual([
       expect.objectContaining({
         Sell_to_Customer_No: 'CUST-POS',
@@ -72,9 +82,15 @@ describe('Microsoft Dynamics', { timeout: 240_000 }, () => {
   it('sends nothing for a product without a code', async () => {
     const cable = await t.owner().products.create({ kind: 'goods', name: 'Cable' });
 
-    await paidInvoice([{ productId: cable.id, quantity: 1, unitPrice: 5_000 }]);
+    const invoice = await paidInvoice([{ productId: cable.id, quantity: 1, unitPrice: 5_000 }]);
 
     expect(fake.orders).toEqual([]);
+    // Connected, so it was tried, and refused here for the missing code.
+    expect(
+      (await t.owner().msdynamics.orders({ status: 'failed' })).data.find(
+        (order) => order.invoiceId === invoice.id,
+      )?.error,
+    ).toContain('without a code');
   });
 
   it('keeps one order when Microsoft Dynamics refuses a line', async () => {
@@ -134,5 +150,40 @@ describe('Microsoft Dynamics', { timeout: 240_000 }, () => {
 
     expect(fake.orders.at(-1)).toMatchObject({ External_Document_No: 'o5000' });
     expect((await t.owner().msdynamics.orders({ status: 'failed' })).data).toHaveLength(1);
+  });
+
+  it('never sends an order again by itself when it went out without an answer', async () => {
+    const wine = await t.owner().products.create({ kind: 'goods', name: 'Wine', code: 'W1' });
+
+    fake.dropOrders = true;
+
+    const invoice = await paidInvoice([{ productId: wine.id, quantity: 1, unitPrice: 31_000 }]);
+
+    await settle();
+
+    // Taken once and not tried again: it may be there.
+    expect(fake.orders).toHaveLength(1);
+
+    const order = (await t.owner().msdynamics.orders({ status: 'failed' })).data.find(
+      (row) => row.invoiceId === invoice.id,
+    );
+
+    expect(order).toMatchObject({ orderNo: null, mayExist: true });
+    expect(order?.error).toContain('may have made this order');
+    await expect(t.owner().msdynamics.resendOrder({ invoiceId: invoice.id })).rejects.toMatchObject(
+      { code: 'NOT_FAILED' },
+    );
+
+    // Someone looked and it isn't there: it goes again.
+    fake.dropOrders = false;
+    await t.owner().msdynamics.resendOrder({ invoiceId: invoice.id, confirmed: true });
+    await settle();
+
+    expect(fake.orders).toHaveLength(2);
+    expect(
+      (await t.owner().msdynamics.orders({ status: 'success' })).data.some(
+        (row) => row.invoiceId === invoice.id && row.orderNo === 'SO2',
+      ),
+    ).toBe(true);
   });
 });

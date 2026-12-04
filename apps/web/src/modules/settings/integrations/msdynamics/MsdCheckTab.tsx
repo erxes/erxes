@@ -1,4 +1,10 @@
-import type { MsdCheck, MsdCheckRow, MsdSyncAction, MsdSyncKind } from '@erxes/core-contract';
+import {
+  MSD_SYNC_ACTIONS_OF,
+  type MsdCheck,
+  type MsdCheckRow,
+  type MsdSyncAction,
+  type MsdSyncKind,
+} from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconRefresh, IconScan } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -113,8 +119,7 @@ const RowsTable = ({
 };
 
 /** Which actions a kind's check offers: prices only change, customers are never deleted. */
-const actionsOf = (kind: MsdSyncKind): readonly MsdSyncAction[] =>
-  kind === 'prices' ? ['update'] : kind === 'customers' ? ['create', 'update'] : ACTIONS;
+const actionsOf = (kind: MsdSyncKind): readonly MsdSyncAction[] => MSD_SYNC_ACTIONS_OF[kind];
 
 /** A check page's state: the last check, the action shown, the rows picked; and Check and Sync. */
 const useMsdCheck = (kind: MsdSyncKind) => {

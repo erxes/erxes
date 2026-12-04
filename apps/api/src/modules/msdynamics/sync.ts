@@ -14,7 +14,7 @@ import { logger } from '~/logger';
 import { clientOf, connectionsWithSecret } from '~/modules/integrations/connections';
 import { msdynamics } from '~/modules/integrations/msdynamics';
 import { defineJob } from '~/modules/jobs/jobs';
-import { MsdRefused } from './client';
+import { MsdRefused, nothingDone } from './client';
 import { buildOrder } from './order';
 
 const log = logger.child({ component: 'msdynamics' });
@@ -23,6 +23,10 @@ const log = logger.child({ component: 'msdynamics' });
 const STUCK = sql`now() - interval '5 minutes'`;
 
 const SalesOrderAnswer = z.object({ No: z.string().min(1) });
+
+/** Why a posted order without an answer isn't sent again by itself. */
+const MAY_EXIST = (referenceId: string) =>
+  `Sent without an answer: Microsoft Dynamics may have made this order (external document No ${referenceId}). Look for it there before sending it again.`;
 
 /** The organisation's Microsoft Dynamics connection: its oldest active one. */
 export const msdConnection = (tx: Db) =>
@@ -88,6 +92,8 @@ const claim = (tx: Db, invoiceId: string, connectionId: string) =>
       set: { status: 'pending', connectionId, error: null, updatedAt: sql`now()` },
       setWhere: and(
         isNull(msdOrders.orderNo),
+        // Posted and maybe made there: only a person sends it again (resendOrder).
+        isNull(msdOrders.postedAt),
         or(
           eq(msdOrders.status, 'failed'),
           and(eq(msdOrders.status, 'pending'), lt(msdOrders.updatedAt, STUCK)),
@@ -146,6 +152,15 @@ const sendOrder = async (orgId: string, invoiceId: string): Promise<Outcome | nu
 
   let orderNo: string | null = null;
 
+  // Kept before the order goes out: from here on the order may exist there
+  // without erxes knowing its number, and nothing posts it again by itself.
+  await withOrg(orgId, (tx) =>
+    tx
+      .update(msdOrders)
+      .set({ postedAt: sql`now()`, request: built, updatedAt: sql`now()` })
+      .where(eq(msdOrders.id, claimed.id)),
+  );
+
   const outcome = await (async (): Promise<Outcome> => {
     try {
       orderNo = SalesOrderAnswer.parse(
@@ -157,7 +172,7 @@ const sendOrder = async (orgId: string, invoiceId: string): Promise<Outcome | nu
       await withOrg(orgId, (tx) =>
         tx
           .update(msdOrders)
-          .set({ orderNo: number, request: built, updatedAt: sql`now()` })
+          .set({ orderNo: number, updatedAt: sql`now()` })
           .where(eq(msdOrders.id, claimed.id)),
       );
 
@@ -177,11 +192,22 @@ const sendOrder = async (orgId: string, invoiceId: string): Promise<Outcome | nu
 
       return { status: 'success', response };
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+
+      if (orderNo === null && nothingDone(error)) {
+        // Certainly not made: free it for the job's next try.
+        await withOrg(orgId, (tx) =>
+          tx.update(msdOrders).set({ postedAt: null }).where(eq(msdOrders.id, claimed.id)),
+        );
+
+        // Unreached: worth another try. A refusal waits for a person.
+        return { status: 'failed', error: message, retry: !(error instanceof MsdRefused) };
+      }
+
       return {
         status: 'failed',
-        error: error instanceof Error ? error.message : String(error),
-        // No answer and nothing made yet: worth another try. A refusal or a half-made order waits for a person.
-        retry: !(error instanceof MsdRefused) && orderNo === null,
+        error: orderNo === null ? `${MAY_EXIST(read.invoice.referenceId)} ${message}` : message,
+        retry: false,
       };
     }
   })();

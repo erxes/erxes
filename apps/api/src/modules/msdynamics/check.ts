@@ -1,4 +1,4 @@
-import type { MsdSyncAction, MsdSyncKind } from '@erxes/core-contract';
+import { MSD_SYNC_ACTIONS_OF, type MsdSyncAction, type MsdSyncKind } from '@erxes/core-contract';
 import { actorOf, caller, type Db, msdSyncLogs, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { inOrder } from '~/lib/sequence';
@@ -18,7 +18,7 @@ const log = logger.child({ component: 'msdynamics' });
 const planOf = (tx: Db, source: Source) => {
   switch (source.kind) {
     case 'products':
-      return planProducts(tx, source.items, source.pricedByList);
+      return planProducts(tx, source);
     case 'categories':
       return planCategories(tx, source.categories);
     case 'prices':
@@ -78,6 +78,12 @@ export const syncKind = async (
   action: MsdSyncAction,
   codes: string[],
 ) => {
+  if (!MSD_SYNC_ACTIONS_OF[kind].includes(action)) {
+    throw fail('INVALID_INPUT', `${kind} can't ${action}`, {
+      issues: [{ path: ['action'], message: `${kind} can't ${action}` }],
+    });
+  }
+
   // The member who asked: the scopes below run as the background.
   const createdBy = actorOf(caller()).actorId;
   const plan = await planNow(orgId, kind);

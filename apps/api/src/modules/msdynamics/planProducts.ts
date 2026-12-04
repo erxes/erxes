@@ -1,12 +1,12 @@
 import { type Db, productCategories, products } from '@erxes/core-db';
 import { fromDecimal } from '@erxes/plugin-sdk/integrations';
-import { and, inArray, isNotNull, ne } from 'drizzle-orm';
+import { inArray, isNotNull } from 'drizzle-orm';
 import {
   createProduct,
   setProductStatus,
   updateProduct,
 } from '~/modules/products/products.service';
-import type { Item } from './catalog';
+import type { Item, Source } from './catalog';
 import { decimal, emptyPlan, orgMoney, type Plan } from './plan';
 
 /** What a product keeps from its item; the category only when the organisation has one by that code. */
@@ -32,26 +32,39 @@ const codedProducts = (tx: Db) =>
       unit: products.unit,
       price: products.price,
       categoryId: products.categoryId,
+      status: products.status,
     })
     .from(products)
-    .where(and(isNotNull(products.code), ne(products.status, 'archived')));
+    .where(isNotNull(products.code));
 
 type Existing = Awaited<ReturnType<typeof codedProducts>>[number];
 
 const differs = (product: Existing, fields: Fields) =>
+  product.status === 'archived' ||
   product.name !== fields.name ||
   product.kind !== fields.kind ||
   product.unit !== fields.unit ||
   (fields.price !== undefined && product.price !== fields.price) ||
   (fields.categoryId !== undefined && product.categoryId !== fields.categoryId);
 
+/** Updates a product from its item; an archived one is restored first. */
+const restoreAndUpdate = async (into: Db, product: Existing, fields: Fields) => {
+  if (product.status === 'archived') await setProductStatus(into, product.id, 'active');
+
+  return updateProduct(into, product.id, fields);
+};
+
 /**
- * Products against the items, by code: items without a product, products that
- * differ, and products no item has (archived on delete). With `pricedByList`
- * the prices check owns prices: a new product starts at the item's price, an
- * existing one keeps its own.
+ * Products against the items, by code (archived ones too): items without a
+ * product, products that differ or were archived (restored on update), and
+ * live products whose item is gone from Business Central, not just filtered
+ * out (archived on delete). With `pricedByList` the prices check owns prices:
+ * a new product starts at the item's price, an existing one keeps its own.
  */
-export const planProducts = async (tx: Db, items: Item[], pricedByList: boolean): Promise<Plan> => {
+export const planProducts = async (
+  tx: Db,
+  { items, known, pricedByList }: Extract<Source, { kind: 'products' }>,
+): Promise<Plan> => {
   const plan = emptyPlan();
   const { currency } = await orgMoney(tx);
   const categoryCodes = [...new Set(items.flatMap((item) => item.Item_Category_Code || []))];
@@ -109,7 +122,7 @@ export const planProducts = async (tx: Db, items: Item[], pricedByList: boolean)
             price: pricedByList ? null : decimal(product.price, currency),
           },
         },
-        apply: (into) => updateProduct(into, product.id, fields),
+        apply: (into) => restoreAndUpdate(into, product, fields),
       });
     } else {
       plan.matched += 1;
@@ -117,7 +130,10 @@ export const planProducts = async (tx: Db, items: Item[], pricedByList: boolean)
   }
 
   plan.delete = existing
-    .filter((product) => product.code && !seen.has(product.code.toLowerCase()))
+    .filter(
+      (product) =>
+        product.status !== 'archived' && product.code && !known.has(product.code.toLowerCase()),
+    )
     .map((product) => ({
       row: {
         code: product.code ?? '',
