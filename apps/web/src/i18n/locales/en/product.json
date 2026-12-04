@@ -35,8 +35,12 @@
     "description": "Products are the goods and services you sell. Add each one once here; your shop, sales pipeline, invoices and other apps all use the same catalog.",
     "title": "No products yet"
   },
+  "barcodes": {
+    "add": "Add a barcode, then Enter",
+    "remove": "Remove {{barcode}}"
+  },
   "errors": {
-    "barcode-exists": "Another product has this barcode.",
+    "barcode-taken": "Another product has barcode {{barcodes}}.",
     "category-exists": "A category with this name is already there.",
     "category-has-children": "Move or delete its subcategories first.",
     "code-exists": "Another product has this code.",
@@ -46,10 +50,9 @@
     "plugin-not-installed": "A chosen plugin is not installed here."
   },
   "fields": {
-    "barcode": "Barcode",
+    "barcodes": "Barcodes",
     "category": "Category",
     "code": "Code",
-    "currency": "Currency",
     "description": "Description",
     "height": "Height (mm)",
     "images": "Images",
@@ -58,6 +61,8 @@
     "name": "Name",
     "plugins": "Used by",
     "price": "Price",
+    "short-name": "Short name",
+    "sub-units": "Sub units",
     "tags": "Tags",
     "unit": "Unit",
     "unit-default": "pcs",
@@ -66,13 +71,15 @@
   },
   "form": {
     "add-tags": "Add tags",
+    "all-plugins-chosen": "Every installed app is chosen",
     "name-required": "Enter a name",
     "no-plugins": "No apps installed",
-    "all-plugins-chosen": "Every installed app is chosen",
     "open-existing": "Open that product",
     "plugins-placeholder": "Choose the apps that sell or use it",
     "price-invalid": "Enter a price, like 12.50",
-    "too-long": "Too long"
+    "too-long": "Too long",
+    "unit-required": "Enter a unit",
+    "use-suggested-code": "Use {{code}}"
   },
   "images": {
     "add": "Add",
@@ -90,7 +97,6 @@
   "panel": {
     "actions": "Product actions",
     "general": "General",
-    "pricing": "Pricing",
     "size": "Size and weight",
     "usage": "Apps"
   },
@@ -103,6 +109,14 @@
   },
   "status": {
     "archived": "Archived"
+  },
+  "sub-units": {
+    "add": "Add a sub unit",
+    "inverse": "How many {{unit}} in one {{own}}",
+    "ratio": "How many {{unit}} in one",
+    "remove": "Remove",
+    "unit": "box",
+    "unit-label": "Sub unit"
   },
   "variants": {
     "add": "Add variant",

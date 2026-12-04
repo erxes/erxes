@@ -136,7 +136,9 @@ export const PRODUCT_DATA = {
     productId: text('Product'),
     name: text('Name'),
     code: maybeText('Code'),
+    /** The first of `barcodes`. */
     barcode: maybeText('Barcode'),
+    barcodes: z.array(z.string()).meta({ title: 'Barcodes' }),
     kind: text('Kind'),
     status: text('Status'),
     categoryId: maybeText('Category'),

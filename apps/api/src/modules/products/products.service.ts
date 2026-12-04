@@ -14,6 +14,7 @@ import { checkTagIds } from '~/modules/tags/tags.service';
 import {
   checkCategory,
   checkImages,
+  checkSubUnits,
   checkUnique,
   checkVariant,
   findProduct,
@@ -21,15 +22,41 @@ import {
   productColumns,
   type ProductRow,
 } from './productChecks';
+import { setProductBarcodes } from './productBarcodes';
 import { lookupProducts } from './productList';
 
 type ProductFields = Omit<
   Partial<typeof products.$inferInsert>,
   'id' | 'orgId' | 'status' | 'createdBy' | 'createdAt' | 'updatedAt' | 'archivedAt'
 > & {
+  /** Every barcode, in order; left out, the stored ones stay. */
+  barcodes?: string[];
+  /** Deprecated: the first barcode; `null` removes it. */
+  barcode?: string | null;
   tagIds?: string[];
   /** Data Extensions values by field key. */
   values?: Record<string, unknown>;
+};
+
+/**
+ * The barcodes to save and the input field a taken one is reported under: `barcodes` as sent,
+ * or the deprecated `barcode` in place of the first.
+ */
+const barcodesOf = (
+  barcodes: string[] | undefined,
+  barcode: string | null | undefined,
+  before?: ProductRow,
+) => {
+  if (barcodes !== undefined || barcode === undefined) {
+    return { barcodes: barcodes && unique(barcodes), field: 'barcodes' as const };
+  }
+
+  const rest = (before?.barcodes ?? []).slice(1);
+
+  return {
+    barcodes: unique(barcode === null ? rest : [barcode, ...rest]),
+    field: 'barcode' as const,
+  };
 };
 
 /**
@@ -38,11 +65,18 @@ type ProductFields = Omit<
  */
 const writable = async (
   client: Db,
-  { tagIds: tags, values: _values, ...input }: ProductFields,
+  { tagIds: tags, values: _values, barcode, barcodes: sent, ...input }: ProductFields,
   before?: ProductRow,
 ) => {
+  // Undefined `barcodes`: the stored ones stay.
+  const { barcodes, field } = barcodesOf(sent, barcode, before);
+
   await checkCategory(client, input.categoryId);
-  await checkUnique(client, input, before?.id);
+  await checkUnique(client, { code: input.code, barcodes }, before?.id, field);
+
+  if (input.subUnits !== undefined || input.unit !== undefined) {
+    checkSubUnits(input.unit ?? before?.unit ?? 'pcs', input.subUnits ?? before?.subUnits ?? []);
+  }
 
   if (input.parentId !== undefined || input.kind !== undefined) {
     const kind = input.kind ?? before?.kind;
@@ -65,7 +99,17 @@ const writable = async (
 
   const plugins = await pluginsFor(client, input.plugins);
 
-  return { columns: { ...input, ...(imageIds ? { imageIds } : {}), plugins }, tagIds };
+  return {
+    columns: {
+      ...input,
+      ...(imageIds ? { imageIds } : {}),
+      // The old column follows the first barcode while API images from before still read it.
+      ...(barcodes ? { barcode: barcodes[0] ?? null } : {}),
+      plugins,
+    },
+    tagIds,
+    barcodes,
+  };
 };
 
 /** What core events and audit entries say about a product change. */
@@ -100,6 +144,7 @@ const announce = async (
         name: row.name,
         code: row.code,
         barcode: row.barcode,
+        barcodes: row.barcodes,
         kind: row.kind,
         status: row.status,
         categoryId: row.categoryId,
@@ -121,7 +166,7 @@ export const createProduct = async (
 
   if (input.parentId) await lockRows(client, 'core_products', [input.parentId]);
 
-  const { columns, tagIds } = await writable(client, input);
+  const { columns, tagIds, barcodes } = await writable(client, input);
   const plugins = who.type === 'plugin' ? [who.plugin] : (columns.plugins ?? []);
 
   // Row level security shows only the caller's organisation.
@@ -142,6 +187,8 @@ export const createProduct = async (
   });
 
   await writeCoreValues(client, 'core.product', id, input.values ?? {}, true);
+
+  if (barcodes?.length) await setProductBarcodes(client, id, barcodes);
 
   if (tagIds?.length) await setRecordTags(client, 'product', id, tagIds);
 
@@ -186,12 +233,14 @@ export const updateProduct = async (client: Db, id: string, changes: ProductFiel
   await lockRows(client, 'core_products', changes.parentId ? [id, changes.parentId] : [id]);
 
   const before = await findProduct(client, id);
-  const { columns, tagIds } = await writable(client, changes, before);
+  const { columns, tagIds, barcodes } = await writable(client, changes, before);
 
   await client
     .update(products)
     .set({ ...columns, updatedAt: sql`now()` })
     .where(eq(products.id, id));
+
+  if (barcodes) await setProductBarcodes(client, id, barcodes);
 
   if (changes.values) await writeCoreValues(client, 'core.product', id, changes.values);
 

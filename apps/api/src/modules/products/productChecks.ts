@@ -1,4 +1,4 @@
-import type { ProductKind } from '@erxes/core-contract';
+import type { ProductKind, ProductSubUnit } from '@erxes/core-contract';
 import {
   caller,
   type Db,
@@ -11,14 +11,21 @@ import { and, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-or
 import { tagIdsColumn } from '~/modules/tags/tagLinks';
 import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
+import { barcodeOwner, barcodesColumn, firstBarcode } from './productBarcodes';
 
-/** A product's columns and its tag ids. */
+/** A product's columns, its barcodes (and the first, deprecated) and its tag ids. */
 export const productColumns = {
   ...getTableColumns(products),
+  barcodes: barcodesColumn(products.id),
+  barcode: firstBarcode(products.id),
   tagIds: tagIdsColumn('product', products.id),
 };
 
-export type ProductRow = typeof products.$inferSelect & { tagIds: string[] };
+export type ProductRow = typeof products.$inferSelect & {
+  barcodes: string[];
+  barcode: string | null;
+  tagIds: string[];
+};
 
 export const findProduct = async (client: Db, id: string): Promise<ProductRow> => {
   const [row] = await client
@@ -101,15 +108,28 @@ export const pluginsFor = async (
   return wanted;
 };
 
+/** 400 INVALID_INPUT when a sub unit is the product's own unit. */
+export const checkSubUnits = (unit: string, subUnits: ProductSubUnit[]) => {
+  const own = unit.trim().toLowerCase();
+
+  if (subUnits.some((item) => item.unit.trim().toLowerCase() === own)) {
+    const message = 'A sub unit is the product’s own unit';
+
+    throw fail('INVALID_INPUT', message, { issues: [{ path: ['subUnits'], message }] });
+  }
+};
+
 /**
- * 409 TAKEN when another product has the code or barcode, with its id
- * (`data.id`): a plugin syncing its
- * own catalog starts using that product instead of making a copy.
+ * 409 TAKEN when another product has the code or one of the barcodes, with its id
+ * (`data.id`): a plugin syncing its own catalog starts using that product instead of
+ * making a copy. When two saves of the same barcode race, the table's unique key stops the second.
  */
 export const checkUnique = async (
   client: Db,
-  input: { code?: string | null; barcode?: string | null },
+  input: { code?: string | null; barcodes?: string[] },
   self?: string,
+  /** The input field a taken barcode is reported under: `barcode` when sent the deprecated way. */
+  barcodeField: 'barcodes' | 'barcode' = 'barcodes',
 ) => {
   const same = (match: SQL) =>
     client
@@ -127,10 +147,14 @@ export const checkUnique = async (
     throw fail('TAKEN', 'Another product has this code', { field: 'code', id: byCode });
   }
 
-  const byBarcode = input.barcode ? await same(eq(products.barcode, input.barcode)) : undefined;
+  const barcodes = unique(input.barcodes ?? []);
 
-  if (byBarcode) {
-    throw fail('TAKEN', 'Another product has this barcode', { field: 'barcode', id: byBarcode });
+  if (!barcodes.length) return;
+
+  const taken = await barcodeOwner(client, barcodes, self);
+
+  if (taken) {
+    throw fail('TAKEN', 'Another product has this barcode', { field: barcodeField, ...taken });
   }
 };
 

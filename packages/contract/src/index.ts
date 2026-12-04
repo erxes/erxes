@@ -36,7 +36,8 @@ import { paymentsContract } from './payments';
 import { ebarimtContract } from './ebarimt';
 import { pluginsContract } from './plugins';
 import { productInventoriesContract } from './productInventories';
-import { productCategoriesContract, productsContract } from './products';
+import { productCategoriesContract } from './productCategories';
+import { productsContract } from './products';
 import { recordTypesContract } from './recordTypes';
 import { banksContract } from './banks';
 import { integrationsContract } from './integrations';
@@ -357,6 +358,8 @@ export * from './pluginTransfer';
 export * from './productInventories';
 
 export * from './products';
+
+export * from './productCategories';
 
 export * from './records';
 

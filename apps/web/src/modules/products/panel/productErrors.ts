@@ -1,10 +1,11 @@
 import { isApiError } from '@erxes/core-contract/client';
+import type { TFunction } from 'i18next';
 
-type Translate = (key: string, defaultValue: string) => string;
+type Translate = TFunction<'product'>;
 
 /** A save failure about one field; `productId` is the product that already has the code. */
 interface ProductFieldError {
-  field: 'code' | 'barcode' | 'categoryId' | 'plugins' | 'imageIds';
+  field: 'code' | 'barcodes' | 'categoryId' | 'plugins' | 'imageIds';
   message: string;
   productId?: string;
 }
@@ -19,10 +20,12 @@ export const productFieldError = (error: unknown, t: Translate): ProductFieldErr
     };
   }
 
-  if (isApiError(error, 'TAKEN') && error.data.field === 'barcode') {
+  if (isApiError(error, 'TAKEN') && error.data.field === 'barcodes') {
     return {
-      field: 'barcode',
-      message: t('errors.barcode-exists', 'Another product has this barcode.'),
+      field: 'barcodes',
+      message: t('errors.barcode-taken', 'Another product has barcode {{barcodes}}.', {
+        barcodes: error.data.values?.join(', ') ?? '',
+      }),
       productId: error.data.id,
     };
   }
