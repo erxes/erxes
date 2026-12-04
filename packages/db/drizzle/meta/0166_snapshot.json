@@ -1,5 +1,5 @@
 {
-  "id": "9001c28d-6acd-4e97-a0d1-461b50d65954",
+  "id": "7a6cdc72-5a57-498d-aeb0-d7dac973c995",
   "prevId": "e9fd02d7-c4e6-4c48-8130-09352b5e1865",
   "version": "7",
   "dialect": "postgresql",
@@ -9013,6 +9013,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "barcode": {
+          "name": "barcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "text",
@@ -9170,6 +9176,28 @@
           ],
           "isUnique": true,
           "where": "\"core_products\".\"code\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_products_org_barcode_key": {
+          "name": "core_products_org_barcode_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "barcode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"core_products\".\"barcode\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

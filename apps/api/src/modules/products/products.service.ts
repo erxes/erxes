@@ -99,7 +99,17 @@ const writable = async (
 
   const plugins = await pluginsFor(client, input.plugins);
 
-  return { columns: { ...input, ...(imageIds ? { imageIds } : {}), plugins }, tagIds, barcodes };
+  return {
+    columns: {
+      ...input,
+      ...(imageIds ? { imageIds } : {}),
+      // The old column follows the first barcode while API images from before still read it.
+      ...(barcodes ? { barcode: barcodes[0] ?? null } : {}),
+      plugins,
+    },
+    tagIds,
+    barcodes,
+  };
 };
 
 /** What core events and audit entries say about a product change. */

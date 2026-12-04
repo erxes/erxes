@@ -86,6 +86,12 @@ export const products = pgTable(
     shortName: text(),
     /** The organisation's own code (SKU), unique when set. */
     code: text(),
+    /**
+     * The first of `core_product_barcodes`, written with it for API images from before that
+     * table, which read this column while a deploy rolls or after a rollback. Nothing reads it
+     * now; a later migration drops it.
+     */
+    barcode: text(),
     categoryId: text(),
     description: text(),
     /** `pcs`, `kg`, `night`, `km` … */
@@ -126,6 +132,9 @@ export const products = pgTable(
     uniqueIndex('core_products_org_code_key')
       .on(table.orgId, sql`lower(${table.code})`)
       .where(sql`${table.code} IS NOT NULL`),
+    uniqueIndex('core_products_org_barcode_key')
+      .on(table.orgId, table.barcode)
+      .where(sql`${table.barcode} IS NOT NULL`),
     // In the list's order (newest first, as keysetPage sorts), so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
     // Search: "contains" on the names and the code. Each branch of the search has an index, so

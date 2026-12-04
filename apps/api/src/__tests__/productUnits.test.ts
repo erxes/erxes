@@ -1,5 +1,7 @@
+import { products } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
 describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
@@ -39,6 +41,15 @@ describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
     expect((await t.owner().products.update({ id: tea.id, barcode: null })).barcodes).toEqual([
       '222',
     ]);
+
+    // The old column follows the first barcode, for an API image from before (a rolling deploy
+    // or a rollback reads it).
+    const [stored] = await adminDb()
+      .select({ barcode: products.barcode })
+      .from(products)
+      .where(eq(products.id, tea.id));
+
+    expect(stored?.barcode).toBe('222');
 
     // Another organisation may use the same barcode.
     await t.other().products.create({ kind: 'goods', name: 'Tea', barcodes: ['222'] });
