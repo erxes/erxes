@@ -13,7 +13,8 @@ test('a form error and its label read in red the member can read', async ({ page
 
 test('a side panel form’s error reads in red the member can read', async ({ page }) => {
   await page.goto('/products');
-  await page.getByRole('button', { name: 'Add product', exact: true }).click();
+  // The header's button, named with its shortcut: an empty catalog's own button may be gone.
+  await page.getByRole('button', { name: 'Add product C', exact: true }).click();
   await page.getByRole('button', { name: 'Create product' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expectAccessible(page);

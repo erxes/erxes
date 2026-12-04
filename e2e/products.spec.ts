@@ -15,7 +15,7 @@ test('a member adds a product with its category’s next code, a short name, bar
   });
 
   await page.goto('/products');
-  await page.getByRole('button', { name: /^Add product/ }).click();
+  await page.getByRole('button', { name: 'Add product C', exact: true }).click();
 
   // The category suggests the code after its highest; the check button takes it.
   await page.getByRole('button', { name: /^Category/ }).click();
