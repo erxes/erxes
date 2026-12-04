@@ -46,7 +46,7 @@ const privatePaths = new Set(['/checkout', '/shopping-cart', '/account', '/accou
 const pages = [
   ...Object.entries({
     '/': name, '/products': 'Бүх бүтээгдэхүүн', '/category': 'Ангилал',
-    '/posts': 'Зөвлөгөө, мэдээ', '/videos': 'Видео, мэдээ', '/about': 'Бидний тухай',
+    '/posts': 'Зөвлөгөө, мэдээ', '/videos': 'Portmeirion Films', '/about': 'Бидний тухай',
     '/info': 'Хүргэлт, төлбөр, холбоо барих', '/contact': 'Холбоо барих', '/faq': 'Түгээмэл асуулт',
     '/checkout': 'Захиалгын лавлагаа', '/shopping-cart': 'Таны сагс', '/account': 'Миний бүртгэл',
     '/accounts/orders': 'Захиалгын түүх', '/collections': 'The Collections', '/gifts': 'Thoughtful Gifting', '/lifestyle': 'Set the Scene', '/wishlist': 'Wishlist', '/saled-products': 'Урамшуулал', '/404': 'Хуудас олдсонгүй',

@@ -5,13 +5,14 @@ import { Input } from 'erxes-ui/components/input';
 import { collections, collectionPath, email, facebook, getProduct, lifestyles, locations, phone, phoneHref, productPath, shop, stories } from './catalog';
 import { AccountPage, CartPage } from './commerce';
 import { AboutPage, CollectionGallery, GuidePage, guides, Home, InfoPage, JournalPage, LifestyleGallery, StoryPage } from './editorial';
+import { FilmsPage } from './home-discovery';
 import { CatalogPage, ProductPage, WishlistPage } from './shop';
 import { StoreProvider, useStore } from './store';
 import { ActionLink, PageIntro } from './ui';
 
 const navigation = [
   ['/collections', 'Цуглуулгууд'], ['/products', 'Дэлгүүр'], ['/lifestyle', 'Гэрийн хэв маяг'],
-  ['/gifts', 'Бэлэг'], ['/posts', 'Нийтлэл'],
+  ['/gifts', 'Бэлэг'], ['/posts', 'Нийтлэл'], ['/videos', 'Бичлэг'],
 ] as const;
 
 function Wordmark(): ReactElement {
@@ -74,7 +75,8 @@ function Route({ path, clock }: { path: string; clock: number }): ReactElement {
   if (path === '/collections' || path === '/category') return <><PageIntro label="DISTINCTIVE DESIGNS" title="The Collections" /><section className="wrap section"><CollectionGallery full /></section></>;
   if (path === '/lifestyle') return <><PageIntro label="PORTMEIRION AT HOME" title="Set the Scene" /><section className="wrap section"><LifestyleGallery /></section></>;
   if (path === '/about') return <AboutPage />;
-  if (path === '/posts' || path === '/videos') return <JournalPage />;
+  if (path === '/posts') return <JournalPage />;
+  if (path === '/videos') return <FilmsPage />;
   if (['/info', '/contact', '/faq'].includes(path)) return <InfoPage />;
   if (path === '/shopping-cart' || path === '/checkout') return <CartPage checkout={path === '/checkout'} clock={clock} />;
   if (path === '/account' || path === '/accounts/orders') return <AccountPage />;

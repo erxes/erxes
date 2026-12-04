@@ -1,7 +1,8 @@
 import { useState, type ReactElement } from 'react';
-import { IconArrowDownRight, IconArrowRight, IconBrandYoutube, IconMapPin, IconPhone } from '@tabler/icons-react';
+import { IconArrowDownRight, IconArrowRight, IconMapPin, IconPhone } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
 import { about, collectionPath, collectionProducts, collections, deliveryOptions, email, featured, lifestyles, listingPrice, locations, money, newest, origin, phone, phoneHref, popular, products, shop, stories } from './catalog';
+import { CupCurrent, FilmGallery } from './home-discovery';
 import { ProductGrid, RecentProducts } from './shop';
 import { ActionLink, Heading, PageIntro, Photo, TextLink } from './ui';
 
@@ -80,9 +81,11 @@ export function Home({ clock }: { clock: number }): ReactElement {
       </div></div>
     </section>
     <div className="collection-rail"><nav className="wrap" aria-label="Онцлох цуглуулгууд">{collections.slice(0, 6).map(({ slug, title }) => <a key={slug} href={collectionPath(slug)}>{title}</a>)}</nav></div>
+    <CupCurrent clock={clock} />
     <section className="wrap section" id="collections"><Heading label="DISTINCTIVE DESIGNS" title="Discover the Collections" action={<TextLink href="/collections">Бүх цуглуулга</TextLink>} /><CollectionGallery /></section>
     <Showcase clock={clock} />
     <section className="wrap section"><Heading label="AT HOME" title="Set the Scene" action={<TextLink href="/lifestyle">Бүгдийг үзэх</TextLink>} /><LifestyleGallery /></section>
+    <FilmGallery compact />
     <section className="heritage-feature">
       <Photo url="/media/founders.webp" large alt="Portmeirion-ийг үндэслэгчид шаазангаар зассан ширээний ард" />
       <div><p className="eyebrow">THE PORTMEIRION STORY</p><h2>More Than Tableware.<br />A Tradition of Beautiful Living.</h2>
@@ -111,7 +114,7 @@ export function JournalPage(): ReactElement {
         <a className="journal-image" href={`/posts/${story.id}`} tabIndex={-1} aria-hidden="true"><Photo url={story.image} large /></a>
         <h3><a href={`/posts/${story.id}`}>{story.title}</a></h3><TextLink href={`/posts/${story.id}`}>Унших</TextLink>
       </article>)}</div>
-      {shop.youtube && <div className="video-link"><ActionLink href={shop.youtube} tone="line"><IconBrandYoutube size={20} /> Portmeirion Mongolia видео</ActionLink></div>}
+      <div className="video-link"><TextLink href="/videos">Portmeirion Films</TextLink></div>
     </section></>;
 }
 

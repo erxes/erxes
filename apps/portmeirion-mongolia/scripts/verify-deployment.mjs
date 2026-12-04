@@ -23,7 +23,7 @@ async function verify(path) {
 assert.equal(new Set(snapshot.products.map(({ id }) => id)).size, snapshot.products.length, 'Duplicate product IDs');
 assert.ok(snapshot.products.length > 0, 'Catalog is empty');
 
-for (const path of ['/', '/products', '/collections', '/lifestyle', '/gifts', '/posts', '/about', '/info', '/wishlist', '/shopping-cart', '/checkout', '/account']) {
+for (const path of ['/', '/products', '/collections', '/lifestyle', '/gifts', '/posts', '/videos', '/about', '/info', '/wishlist', '/shopping-cart', '/checkout', '/account']) {
   await verify(path);
 }
 

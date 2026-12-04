@@ -27,3 +27,10 @@ Wishlist, recently viewed items and cart use browser storage. Customer accounts 
 ## Verification
 
 Run `node scripts/verify-deployment.mjs` after building to validate every prerendered product route. Pass a Vercel deployment URL as the first argument to verify public access to the same routes. The storefront keeps payment, order confirmation and receipts behind the merchant's verified transaction flow.
+
+
+## Homepage gallery and films
+
+The botanical and cobalt ornaments use details from the merchant's Botanic Garden Dragonfly plate (595647) and Blue Italian plate (26876). The mug gallery displays catalog products with their merchant images, current snapshot prices, and original detail routes. The continuous track pauses when off screen, on hover or keyboard focus, and when reduced motion is enabled.
+
+The Films page curates public videos from Portmeirion UK, the official YouTube channel linked by the merchant. The storefront hosts the thumbnails and opens the YouTube player on demand. Every film includes a direct YouTube link.
