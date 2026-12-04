@@ -40,7 +40,10 @@ const EmailHtml = ({ html, label }: { html: string; label: string }) => (
       const style = document.createElement('style');
 
       style.textContent = INBOX_STYLE;
-      root.replaceChildren(style, DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }));
+      // DOMPurify 3.5 types the fragment as nullable (no DOM to build one in).
+      const body = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+
+      root.replaceChildren(style, ...(body ? [body] : []));
     }}
   />
 );
