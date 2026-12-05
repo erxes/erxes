@@ -39,7 +39,9 @@ const useSteadyAction = ({ label, step }: Action) => {
     return () => clearTimeout(timer);
   }, [label, step, slots.shown.label]);
 
-  return slots;
+  const settle = () => setSlots((current) => ({ ...current, previous: null }));
+
+  return { ...slots, settle };
 };
 
 const Mark = ({ step }: { step: Step | null }) => {
@@ -67,7 +69,7 @@ const Mark = ({ step }: { step: Step | null }) => {
 };
 
 export const ThinkingLine = ({ label, step = null }: { label: string; step?: Step | null }) => {
-  const { shown, previous } = useSteadyAction({ label, step });
+  const { shown, previous, settle } = useSteadyAction({ label, step });
 
   return (
     <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -77,6 +79,7 @@ export const ThinkingLine = ({ label, step = null }: { label: string; step?: Ste
           <span
             key={`out-${previous.label}`}
             aria-hidden
+            onAnimationEnd={settle}
             className="action-exit col-start-1 row-start-1 min-w-0 truncate text-muted-foreground"
           >
             {previous.label}
