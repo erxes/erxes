@@ -4,6 +4,7 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import { sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { connectedProviders } from './connectedProviders';
+import { isModelSelectionLocked, refuseModelChoice } from './locked';
 import { offers } from './providers';
 
 type SettingsChange = InferContractRouterInputs<typeof coreContract>['assistant']['updateSettings'];
@@ -11,7 +12,9 @@ type SettingsChange = InferContractRouterInputs<typeof coreContract>['assistant'
 /** The organisation's settings; a default on a provider this deployment doesn't offer counts as none. */
 export const getSettings = async (client: Db) => {
   const [row] = await client.select().from(assistantSettings).limit(1);
-  const offered = row?.defaultProvider && offers(row.defaultProvider) ? row : null;
+
+  const offered =
+    !isModelSelectionLocked() && row?.defaultProvider && offers(row.defaultProvider) ? row : null;
 
   return {
     codeMode: row?.codeMode ?? false,
@@ -22,6 +25,8 @@ export const getSettings = async (client: Db) => {
 
 export const updateSettings = async (client: Db, change: SettingsChange) => {
   const { defaultProvider } = change;
+
+  refuseModelChoice({ defaultProvider: change.defaultProvider, defaultModel: change.defaultModel });
 
   if (
     defaultProvider &&

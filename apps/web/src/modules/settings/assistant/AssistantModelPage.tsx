@@ -19,7 +19,7 @@ import {
   type Listed,
   providerName,
   useAssistantProviders,
-  useErxesAiOnly,
+  useManagedAi,
 } from '~/modules/assistant/providers';
 import { InfoTip } from '~/modules/automations/builder/Field';
 import { OrgSettingsPage } from './OrgSettingsPage';
@@ -46,7 +46,7 @@ const ErxesAiUnavailable = () => {
 const NoProvider = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
 
-  if (useErxesAiOnly()) return <ErxesAiUnavailable />;
+  if (useManagedAi()) return <ErxesAiUnavailable />;
 
   return (
     <Empty variant="outline" size="sm">
@@ -227,7 +227,9 @@ export const AssistantModelPage = () => {
       {(settings) => (
         <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
           <QueryState query={providers} isEmpty={({ data }) => !data.length} empty={<NoProvider />}>
-            {({ data }) => {
+            {({ data, locked }) => {
+              if (locked) return null;
+
               const connected = data.map(({ provider }) => provider);
 
               return (

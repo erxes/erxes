@@ -3,6 +3,7 @@ import { type ConnectedProvider, connectedProviders } from './connectedProviders
 import { buildModelCatalog, documentedModels, hasFixedCatalog } from './modelCatalog';
 import { modelDisplayName, modelThinking } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
+import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
 import { customProviderOf, defaultModelOf, providerLabel, unreadableKey } from './providers';
 
 const configuredModels = (provider: string) => {
@@ -15,12 +16,36 @@ const configuredModels = (provider: string) => {
     : [];
 };
 
+const NOT_LISTED = { entries: [], error: null, unsupported: false } as const;
+
+const lockedModels = (provider: string, label: string) => {
+  const model = defaultModelOf(provider);
+
+  return {
+    provider: LOCKED_PUBLIC_ID,
+    label,
+    error: null,
+    models: [
+      {
+        id: LOCKED_PUBLIC_ID,
+        family: '',
+        recommended: true,
+        name: label,
+        thinking: model ? modelThinking(provider, model) : null,
+      },
+    ],
+  };
+};
+
 const providerModels = async ({ provider, key }: ConnectedProvider) => {
   const label = providerLabel(provider);
 
   if (!key) return { provider, label, models: [], error: unreadableKey(provider) };
 
-  const listing = await fetchProviderModels(key);
+  if (isModelSelectionLocked()) return lockedModels(provider, label);
+
+  const discovers = customProviderOf(provider)?.discoverModels ?? true;
+  const listing = discovers ? await fetchProviderModels(key) : NOT_LISTED;
   const configured = configuredModels(provider);
   const fixed = hasFixedCatalog(provider);
 
@@ -54,9 +79,10 @@ const providerModels = async ({ provider, key }: ConnectedProvider) => {
 
 export const listProviders = async (client: Db) => ({
   data: (await connectedProviders(client)).map(({ provider }) => ({
-    provider,
+    provider: shownProvider(provider),
     label: providerLabel(provider),
   })),
+  locked: isModelSelectionLocked(),
 });
 
 export const listModels = async () => {

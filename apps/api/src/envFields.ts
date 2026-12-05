@@ -58,6 +58,9 @@ const CustomProvider = z.strictObject({
   defaultModel: ModelId.optional(),
   models: z.array(ModelId).default([]),
   headers: z.record(z.string(), z.string()).default({}),
+  modelLabel: z.string().trim().min(1).optional(),
+  discoverModels: z.boolean().default(true),
+  exclusive: z.boolean().default(false),
 });
 
 export type CustomProvider = z.infer<typeof CustomProvider>;
@@ -71,6 +74,38 @@ const CustomProviders = z
     for (const [index, id] of ids.entries()) {
       if (ids.indexOf(id) !== index) {
         ctx.addIssue({ code: 'custom', path: [index, 'id'], message: `id: ${id} is used twice` });
+      }
+    }
+
+    for (const [index, provider] of providers.entries()) {
+      if (!provider.exclusive && provider.modelLabel !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'modelLabel'],
+          message: 'modelLabel: only used with exclusive: true',
+        });
+      }
+    }
+
+    const exclusive = providers.flatMap((provider, index) => (provider.exclusive ? [index] : []));
+
+    for (const index of exclusive.slice(1)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'exclusive'],
+        message: 'exclusive: only one provider may be exclusive',
+      });
+    }
+
+    for (const index of exclusive) {
+      const provider = providers[index];
+
+      if (provider && !provider.defaultModel && !provider.models.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'defaultModel'],
+          message: 'exclusive: set defaultModel or models',
+        });
       }
     }
   });

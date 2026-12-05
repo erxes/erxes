@@ -38,6 +38,8 @@ describe('ASSISTANT_CUSTOM_PROVIDERS', () => {
         api: 'openai-completions',
         models: [],
         headers: {},
+        discoverModels: true,
+        exclusive: false,
       },
       {
         id: 'proxy',
@@ -47,6 +49,8 @@ describe('ASSISTANT_CUSTOM_PROVIDERS', () => {
         api: 'anthropic-messages',
         models: ['claude-x'],
         headers: { 'x-team': 'ops' },
+        discoverModels: true,
+        exclusive: false,
       },
     ]);
     expect(customProviders.parse(undefined)).toEqual([]);

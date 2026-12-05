@@ -3,11 +3,11 @@ import { Alert, buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { useErxesAiOnly } from '~/modules/assistant/providers';
+import { useManagedAi } from '~/modules/assistant/providers';
 
 export const NoProvider = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const erxesAiOnly = useErxesAiOnly();
+  const erxesAiOnly = useManagedAi();
 
   return (
     <Alert variant="warning">

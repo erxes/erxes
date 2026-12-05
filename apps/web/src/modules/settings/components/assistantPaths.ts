@@ -1,15 +1,15 @@
 import { type Icon, IconBrain, IconPlug, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
-import { useErxesAiOnly } from '~/modules/assistant/providers';
 import { useCan } from '~/modules/auth/session';
+import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
 
 export const useSettingsAssistantPaths = (): { name: string; to: string; icon: Icon }[] => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
   const can = useCan();
   const mayOpenIntegrations = useMayOpenIntegrations();
-  const erxesAiOnly = useErxesAiOnly();
+  const plan = usePlan().data;
 
   return [
     ...(can('assistant.manage')
@@ -31,7 +31,7 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
           },
         ]
       : []),
-    ...(can('assistant.manage') && mayOpenIntegrations && !erxesAiOnly
+    ...(can('assistant.manage') && mayOpenIntegrations && plan && !plan.saas && !plan.aiLocked
       ? [
           {
             name: t('ai-providers', 'AI providers'),

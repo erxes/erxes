@@ -34,6 +34,7 @@ export const useModelRun = () => {
     setPicked,
     entries,
     noKey: connected.isSuccess && providers.length === 0,
+    locked: connected.data?.locked === true,
   };
 };
 

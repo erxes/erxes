@@ -18,6 +18,12 @@ import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
 import { chosenModel } from '~/modules/assistant/connections.service';
+import {
+  isModelSelectionLocked,
+  refuseModelChoice,
+  shownModel,
+  shownProvider,
+} from '~/modules/assistant/locked';
 import { defaultModelOf, offers, providerLabel } from '~/modules/assistant/providers';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -45,8 +51,13 @@ const withTeam = (client: Db) =>
     .from(agents)
     .leftJoin(users, eq(users.id, agents.userId));
 
+const shownAgent = <T extends { provider: string | null; model: string | null }>(row: T): T =>
+  isModelSelectionLocked() ? { ...row, provider: null, model: null } : row;
+
 export const listAgents = async (client: Db) => ({
-  data: await wholeList((limit) => withTeam(client).orderBy(desc(agents.createdAt)).limit(limit)),
+  data: (
+    await wholeList((limit) => withTeam(client).orderBy(desc(agents.createdAt)).limit(limit))
+  ).map(shownAgent),
 });
 
 export const agentOrThrow = async (client: Db, id: string) => {
@@ -130,6 +141,8 @@ const checkSettings = async (
 export const createAgent = async (client: Db, input: NewAgent) => {
   const me = sessionMember();
 
+  refuseModelChoice({ provider: input.provider, model: input.model });
+
   await checkSettings(client, input, input);
 
   const { apiKey } = await createApiKey(
@@ -175,10 +188,12 @@ export const createAgent = async (client: Db, input: NewAgent) => {
     targetLabel: agent.name,
   });
 
-  return agentOrThrow(client, agent.id);
+  return shownAgent(await agentOrThrow(client, agent.id));
 };
 
 export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
+  refuseModelChoice({ provider: input.provider, model: input.model });
+
   const before = await agentOrThrow(client, id);
   const { inTeam, ...settings } = input;
 
@@ -220,7 +235,7 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
     targetLabel: agent.name,
   });
 
-  return agentOrThrow(client, id);
+  return shownAgent(await agentOrThrow(client, id));
 };
 
 /** Deletes the agent with its key and conversations' records; its stored chats stay until they expire. */
@@ -298,9 +313,12 @@ export const agentDetails = async (client: Db, id: string) => {
     .where(eq(agentChats.agentId, id));
 
   return {
-    ...agent,
+    ...shownAgent(agent),
     key: await agentKey(client, agent.keyId),
-    runsOn: connection && model ? { provider: connection.provider, model } : null,
+    runsOn:
+      connection && model
+        ? { provider: shownProvider(connection.provider), model: shownModel(model) }
+        : null,
     plugins: senders.map((sender) => sender.plugin),
   };
 };

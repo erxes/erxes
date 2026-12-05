@@ -20,6 +20,8 @@ import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { pickedModelKey } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
+import { refuseModelChoice } from './locked';
+import { lockedEvents } from './lockedView';
 import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
@@ -112,6 +114,8 @@ const titleThread = async (
  * reply runs on this server; the panel follows it with `watchThread`.
  */
 export const sendMessage = async (request: AssistantSendRequest) => {
+  refuseModelChoice({ provider: request.provider, model: request.model });
+
   const orgId = requestOrgId();
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
@@ -188,7 +192,7 @@ export async function* watchThread(id: string, signal: AbortSignal) {
   const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
   const { agent, scope } = threadAgent(thread);
 
-  yield* watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal);
+  yield* lockedEvents(watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal));
 }
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
