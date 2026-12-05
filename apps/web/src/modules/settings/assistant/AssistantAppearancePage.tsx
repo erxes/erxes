@@ -106,7 +106,7 @@ const FaceItem = ({ choice }: { choice: Choice }) => (
   <ToggleGroup.Item value={choice.id} aria-label={choice.label} className="h-auto">
     <span className="flex flex-col items-center gap-1 py-2">
       <BloubAvatar size={56} animated={false} appearance={choice.look} />
-      <span aria-hidden className="text-xs text-muted-foreground">
+      <span aria-hidden className="text-xs">
         {choice.label}
       </span>
     </span>
