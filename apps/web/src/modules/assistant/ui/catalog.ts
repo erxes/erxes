@@ -1,6 +1,7 @@
 import type { ReactComponentImplementation } from '@erxes/assistant-catalog/react';
 import { assistantCatalog } from '@erxes/assistant-catalog';
 import { Chart } from './components/Chart';
+import { Connect } from './components/Connect';
 import { ChoicePicker } from './components/choices';
 import { Badge, Stat, Table } from './components/data';
 import { Button, CheckBox, DateTimeInput, MemberPicker, TextField } from './components/inputs';
@@ -37,6 +38,7 @@ export const uiCatalog = assistantCatalog<ReactComponentImplementation>(
     Callout,
     Flow,
     Suggestions,
+    Connect,
   ],
   (path) => page.open(path),
 );

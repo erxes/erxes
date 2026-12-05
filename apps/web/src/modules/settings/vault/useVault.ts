@@ -36,6 +36,7 @@ export const useKeyedIntegrations = (scope: ConnectionScope = {}) => {
   const { integrations, listed } = useIntegrations();
 
   return {
+    listed,
     loading: listed.isPending,
     integrations: integrations.filter((integration) => inScope(integration, scope)),
   };

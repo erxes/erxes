@@ -1,3 +1,4 @@
+import { ReturnTo } from '@erxes/core-contract';
 import type { Db, McpOAuthMeta } from '@erxes/core-db';
 import {
   type AuthorizationServerMetadata,
@@ -25,6 +26,7 @@ const State = z.object({
   orgId: z.string(),
   userId: z.string(),
   serverId: z.string(),
+  returnTo: ReturnTo.optional(),
   nonce: z.string(),
   expiresAt: z.number(),
 });

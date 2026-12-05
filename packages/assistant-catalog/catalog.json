@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1.0",
   "catalogId": "https://erxes.io/a2ui/catalogs/assistant/v1.json",
-  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.",
+  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.\n\nNever collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.",
   "components": {
     "Text": {
       "type": "object",
@@ -310,11 +310,9 @@
               "enum": [
                 "longText",
                 "number",
-                "shortText",
-                "obscured"
+                "shortText"
               ],
-              "description": "The type of input field to display.",
-              "default": "shortText"
+              "description": "The type of input field to display. Never ask for a password, key or token."
             },
             "weight": {
               "$ref": "#/$defs/Weight"
@@ -1063,6 +1061,45 @@
         "items"
       ],
       "unevaluatedProperties": false
+    },
+    "Connect": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Connect"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "integration",
+            "mcp"
+          ],
+          "description": "integration for a built-in app or AI provider, mcp for an outside MCP server."
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "An integration key from listConnectable, such as \"openai\", or an MCP server URL, such as \"https://mcp.fal.ai/mcp-relay\". Leave it out for mcp to let the member paste the URL."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "The card heading, such as \"Fal.ai\"."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "personal",
+            "org"
+          ],
+          "description": "personal for the member alone, org for the whole team."
+        }
+      },
+      "required": [
+        "component",
+        "kind"
+      ],
+      "unevaluatedProperties": false
     }
   },
   "functions": {
@@ -1616,6 +1653,9 @@
         },
         {
           "$ref": "#/components/Suggestions"
+        },
+        {
+          "$ref": "#/components/Connect"
         }
       ],
       "discriminator": {

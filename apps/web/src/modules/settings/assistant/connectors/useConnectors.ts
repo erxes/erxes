@@ -1,5 +1,5 @@
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import type { McpProbe } from '@erxes/core-contract/mcpServers';
+import type { McpProbe, McpServer } from '@erxes/core-contract/mcpServers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
@@ -76,7 +76,7 @@ export const useRemoveConnector = () => {
   );
 };
 
-export const useAddConnector = (onAdded: (server: { id: string; auth: string }) => void) => {
+export const useAddConnector = (onAdded: (server: McpServer) => void) => {
   const { onError, refresh } = useHandlers();
 
   return useMutation(

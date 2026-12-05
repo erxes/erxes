@@ -259,8 +259,9 @@ export const signInMcp = async (
   api: CoreClient,
   id: string,
   user?: string,
+  returnTo?: string,
 ) => {
-  const { url } = await api.assistant.authorizeMcpServer({ id });
+  const { url } = await api.assistant.authorizeMcpServer({ id, returnTo });
   const consent = await fetch(url, { redirect: 'manual' });
   const back = new URL(consent.headers.get('location') ?? '');
 

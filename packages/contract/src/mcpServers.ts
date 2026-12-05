@@ -7,7 +7,7 @@ import { mcpServers } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate, listOf, readsByPost } from './common';
+import { Id, isoDate, listOf, readsByPost, ReturnTo } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { IntegrationScope } from './values';
 
@@ -212,8 +212,8 @@ export const mcpServersContract = {
       path: '/mcp-servers/{id}/authorize',
       summary: 'Start an MCP sign-in',
       description:
-        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
+        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens, then to `returnTo` or Settings. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
     })
-    .input(z.object({ id: Id }))
+    .input(z.object({ id: Id, returnTo: ReturnTo.optional() }))
     .output(z.object({ url: z.string() })),
 };

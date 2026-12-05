@@ -20,6 +20,6 @@ export const mcpServersRouter = {
   removeMcpServer: assistant.removeMcpServer.handler(({ input }) => removeServer(input.id)),
   syncMcpServer: assistant.syncMcpServer.handler(({ input }) => syncServer(input.id)),
   authorizeMcpServer: assistant.authorizeMcpServer.handler(({ input }) =>
-    authorizeServer(input.id),
+    authorizeServer(input.id, input.returnTo),
   ),
 };

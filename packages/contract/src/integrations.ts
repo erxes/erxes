@@ -14,7 +14,7 @@ import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { ActionInfo, RecordType } from './automationRuns';
-import { Id, isoDate, listOf } from './common';
+import { Id, isoDate, listOf, ReturnTo } from './common';
 import { connectionUseContract } from './connectionUse';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
@@ -168,6 +168,7 @@ export const AuthorizeInput = z.object({
   key: IntegrationKey,
   name: ConnectionName.optional(),
   scope: IntegrationScope.default('org'),
+  returnTo: ReturnTo.optional(),
 });
 
 /** One of an app's records as a picker offers it: its id, and the name a member reads. */
@@ -205,7 +206,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/authorize',
       summary: 'Start an app sign-in',
       description:
-        "Where to send the member to sign in to the app; the app sends them back to the callback, which saves the connection. One connection per account: signing in again with it renews that connection's sign-in and keeps its name. A new account's connection takes `name`, or else the account's name. 400 NOT_SET_UP without the app's client id and secret",
+        "Where to send the member to sign in to the app; the app sends them back to the callback, which saves the connection, then to `returnTo` or Settings. One connection per account: signing in again with it renews that connection's sign-in and keeps its name. A new account's connection takes `name`, or else the account's name. 400 NOT_SET_UP without the app's client id and secret",
     })
     .input(AuthorizeInput)
     .output(z.object({ url: z.string() })),
@@ -292,7 +293,12 @@ export const integrationsContract = {
       description:
         'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED; 402 NOT_IN_PLAN for an own-key AI provider on SaaS, which runs on erxes AI',
     })
-    .input(AuthorizeInput.extend({ name: ConnectionName, keys: ConnectionKeys }))
+    .input(
+      AuthorizeInput.omit({ returnTo: true }).extend({
+        name: ConnectionName,
+        keys: ConnectionKeys,
+      }),
+    )
     .output(IntegrationConnection),
   update: base
     .route({

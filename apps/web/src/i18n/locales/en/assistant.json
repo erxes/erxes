@@ -107,7 +107,23 @@
     "undrawn": "This part of the reply could not be shown. Ask again to see it.",
     "time": "Time",
     "member-placeholder": "Choose a team member…",
-    "date-placeholder": "Choose a date"
+    "date-placeholder": "Choose a date",
+    "connect": {
+      "connected": "Connected",
+      "add-another": "Add another",
+      "failed": "Sign-in did not finish. Try again.",
+      "checking": "Checking…",
+      "sign-in": "Sign in",
+      "connect": "Connect",
+      "mcp": "MCP server",
+      "not-connected": "Not connected",
+      "set-up-app": "Set up the app first",
+      "sign-in-with": "Sign in with {{name}}",
+      "connect-named": "Connect {{name}}",
+      "app": "App",
+      "unknown": "Not available here",
+      "github-org": "Connect in Settings"
+    }
   },
   "steps_one": "{{count}} step",
   "steps_other": "{{count}} steps",
@@ -129,7 +145,10 @@
     "code-running": "Running a program",
     "code-done": "Ran a program",
     "code-failed": "The program failed",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "connectable": "Checked what can connect",
+    "connectable-running": "Checking what can connect",
+    "connectable-failed": "Could not check what can connect"
   },
   "attach": {
     "files": "Attach files",
