@@ -11,7 +11,8 @@ export const Connect = createComponentImplementation(ConnectApi, ({ props, conte
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const host = useUiHost();
   const target = props.target?.trim() || undefined;
-  const back = useSignInReturn(props.kind, target, host.live);
+  const card = `${context.dataContext.surface?.id ?? ''}/${context.componentModel.id}`;
+  const back = useSignInReturn(props.kind, target, host.live, card);
   const handled = useRef(false);
   const [returned, setReturned] = useState<Returned>({ done: null, error: null });
 
@@ -42,11 +43,12 @@ export const Connect = createComponentImplementation(ConnectApi, ({ props, conte
   }, [claimed, failed, clear, send, t]);
 
   const shared = {
+    card,
     target,
     label: props.label?.trim() || undefined,
     scope: props.scope,
     live: host.live,
-    returned,
+    returned: back.lookup ? { done: null, ...back.lookup } : returned,
     onDone: send,
   };
 

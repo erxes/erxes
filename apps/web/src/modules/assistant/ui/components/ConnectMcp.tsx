@@ -1,8 +1,10 @@
 import type { IntegrationScope } from '@erxes/core-contract';
+import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconLoader2, IconLogin2, IconPlugConnected } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
 import { useCan } from '~/modules/auth/session';
 import {
   type AuthDraft,
@@ -25,12 +27,15 @@ import {
   type ConnectProps,
   mcpConnected,
   Problem,
+  useRememberSignIn,
   useReturnTo,
 } from './connectCard';
 
+type FormProps = ConnectProps & { list: McpServer[] };
+
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
-const useMcpForm = ({ target, label, scope: wanted, onDone }: ConnectProps) => {
+const useMcpForm = ({ card, target, label, scope: wanted, onDone, list }: FormProps) => {
   const returnTo = useReturnTo();
   const manages = useCan()('assistant.manage');
   const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
@@ -44,10 +49,16 @@ const useMcpForm = ({ target, label, scope: wanted, onDone }: ConnectProps) => {
   const [done, setDone] = useState<Connected | null>(null);
   const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
   const signIn = useSignIn();
+  const rememberSignIn = useRememberSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
+  const authorize = (id: string) => {
+    rememberSignIn(card);
+    signIn.mutate({ id, returnTo });
+  };
+
   const add = useAddConnector((server) => {
-    if (server.auth === 'oauth') return signIn.mutate({ id: server.id, returnTo });
+    if (server.auth === 'oauth') return authorize(server.id);
 
     setAuth(emptyAuth(server.auth));
     setDone(mcpConnected(server));
@@ -58,6 +69,16 @@ const useMcpForm = ({ target, label, scope: wanted, onDone }: ConnectProps) => {
     event.preventDefault();
 
     if (!found) return url.trim() && probe.run(url.trim());
+
+    const waiting = list.find(
+      (server) =>
+        server.url === found.url &&
+        server.scope === scope &&
+        server.auth === 'oauth' &&
+        server.status === 'needs_auth',
+    );
+
+    if (auth.auth === 'oauth' && waiting) return authorize(waiting.id);
 
     add.mutate({
       url: found.url,
@@ -78,7 +99,7 @@ const useMcpForm = ({ target, label, scope: wanted, onDone }: ConnectProps) => {
   };
 };
 
-const McpForm = (props: ConnectProps) => {
+const McpForm = (props: FormProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const id = useId();
   const form = useMcpForm(props);
@@ -105,7 +126,7 @@ const McpForm = (props: ConnectProps) => {
               {t('checking', 'Checking…')}
             </p>
           )}
-          <Problem text={probe.error(url)} />
+          <Problem text={probe.error(url)} onRetry={() => probe.run(url)} />
         </>
       ) : (
         <UrlField id={id} url={url} onChange={setUrl} probe={probe} />
@@ -137,27 +158,40 @@ export const ConnectMcp = (props: ConnectProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const servers = useConnectors();
   const [again, setAgain] = useState(false);
-  const list = servers.data?.data;
-  const { target, live, returned } = props;
-  const existing = list?.find((server) => server.url === target && server.status === 'active');
+  const { target, live, returned, scope } = props;
   const title = props.label ?? (target ? hostOf(target) : t('mcp', 'MCP server'));
-
-  if (returned.done || (existing && !again)) {
-    return (
-      <ConnectCard title={title}>
-        <ConnectedRow onAgain={live && !returned.done ? () => setAgain(true) : undefined} />
-      </ConnectCard>
-    );
-  }
 
   return (
     <ConnectCard title={title}>
-      <Problem text={returned.error} />
-      {live ? (
-        <McpForm {...props} />
-      ) : (
-        <p className="text-xs text-muted-foreground">{t('not-connected', 'Not connected')}</p>
-      )}
+      <QueryState query={servers} className="p-2">
+        {({ data: list }) => {
+          const existing = list.find(
+            (server) =>
+              server.url === target &&
+              server.status === 'active' &&
+              (!scope || server.scope === scope),
+          );
+
+          if (returned.done || (existing && !again)) {
+            return (
+              <ConnectedRow onAgain={live && !returned.done ? () => setAgain(true) : undefined} />
+            );
+          }
+
+          return (
+            <>
+              <Problem text={returned.error} onRetry={returned.retry} />
+              {live ? (
+                <McpForm key={target ?? ''} {...props} list={list} />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t('not-connected', 'Not connected')}
+                </p>
+              )}
+            </>
+          );
+        }}
+      </QueryState>
     </ConnectCard>
   );
 };

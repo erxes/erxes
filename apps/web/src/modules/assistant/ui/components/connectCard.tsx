@@ -1,13 +1,15 @@
 import type { IntegrationScope } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
+import { messageOf, orpc } from '@erxes/core-contract/client';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconCircleCheck, IconPlugConnected } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, stored } from 'erxes-ui';
+import { useAtom, useSetAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { parseAsString, useQueryStates } from 'nuqs';
 import { useLocation } from 'react-router-dom';
+import { z } from 'zod';
 
 export interface Connected {
   kind: 'integration' | 'mcp';
@@ -19,9 +21,11 @@ export interface Connected {
 export interface Returned {
   done: Connected | null;
   error: string | null;
+  retry?: () => void;
 }
 
 export interface ConnectProps {
+  card: string;
   target: string | undefined;
   label: string | undefined;
   scope: IntegrationScope | undefined;
@@ -68,14 +72,44 @@ export const ConnectedRow = ({ onAgain }: { onAgain?: () => void }) => {
   );
 };
 
-export const Problem = ({ text }: { text: string | null }) =>
-  text ? <p className="text-xs text-destructive-text">{text}</p> : null;
+export const Problem = ({ text, onRetry }: { text: string | null; onRetry?: () => void }) => {
+  const { t } = useTranslation('common', { keyPrefix: 'query-state' });
+
+  if (!text) return null;
+
+  return (
+    <div role="alert" className="flex items-center gap-2">
+      <p className="flex-1 text-xs text-destructive-text">{text}</p>
+      {onRetry && (
+        <Button size="sm" variant="outline" onClick={onRetry}>
+          {t('retry')}
+        </Button>
+      )}
+    </div>
+  );
+};
+
+const RETURN_PARAMS = ['connected', 'error'];
 
 export const useReturnTo = () => {
   const { pathname, search } = useLocation();
+  const params = new URLSearchParams(search);
 
-  return `${pathname}${search}`;
+  RETURN_PARAMS.forEach((name) => params.delete(name));
+
+  const rest = params.toString();
+
+  return rest ? `${pathname}?${rest}` : pathname;
 };
+
+const signInCardState = stored({
+  key: 'erxes:assistant:sign-in-card',
+  schema: z.string().nullable(),
+  initial: null,
+  session: true,
+});
+
+export const useRememberSignIn = () => useSetAtom(signInCardState);
 
 export const mcpConnected = (server: McpServer): Connected => ({
   kind: 'mcp',
@@ -88,9 +122,12 @@ export const useSignInReturn = (
   kind: Connected['kind'],
   target: string | undefined,
   live: boolean,
+  card: string,
 ) => {
   const [params, setParams] = useQueryStates({ connected: parseAsString, error: parseAsString });
-  const id = live ? params.connected : null;
+  const [starter, setStarter] = useAtom(signInCardState);
+  const mine = live && starter === card;
+  const id = mine || (live && !starter && target) ? params.connected : null;
 
   const servers = useQuery(
     orpc.assistant.mcpServers.queryOptions({ input: {}, enabled: Boolean(id) && kind === 'mcp' }),
@@ -103,6 +140,7 @@ export const useSignInReturn = (
     }),
   );
 
+  const lookup = kind === 'mcp' ? servers : connections;
   const server = servers.data?.data.find((row) => row.id === id && (!target || row.url === target));
   const connection = connections.data?.data.find((row) => row.id === id && row.key === target);
 
@@ -110,9 +148,20 @@ export const useSignInReturn = (
     (server && mcpConnected(server)) ??
     (connection ? { kind, id: connection.id, name: connection.name } : null);
 
+  const denied = mine && !params.connected && Boolean(params.error);
+  const lost = mine && Boolean(id) && lookup.isSuccess && !claimed;
+
   return {
     claimed,
-    failed: live && !params.connected && Boolean(params.error),
-    clear: () => setParams({ connected: null, error: null }),
+    failed: denied || lost,
+    lookup:
+      id && lookup.isError
+        ? { error: messageOf(lookup.error), retry: () => void lookup.refetch() }
+        : null,
+    clear: () => {
+      setStarter(null);
+
+      return setParams({ connected: null, error: null });
+    },
   };
 };

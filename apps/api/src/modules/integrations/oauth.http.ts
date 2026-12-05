@@ -47,6 +47,8 @@ export const pageAfterSignIn = (orgId: string, path: string, query: Record<strin
   withOrg(orgId, async (tx) => {
     const url = new URL(await appLink(tx, path));
 
+    url.searchParams.delete('connected');
+    url.searchParams.delete('error');
     Object.entries(query).forEach(([name, value]) => url.searchParams.set(name, value));
 
     return url.toString();

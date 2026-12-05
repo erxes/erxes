@@ -23,14 +23,22 @@ const integrationOf = (integration: Integration) => ({
   connected: integration.status.state === 'connected',
 });
 
+const MAX_SERVERS = 50;
+
+const shownUrl = (raw: string) => {
+  const url = URL.parse(raw);
+
+  return url ? `${url.origin}${url.pathname}` : '';
+};
+
 const connectableOf = (member: Member, orgId: string) =>
   enterScope(member, orgId, () =>
     withOrg(orgId, async (tx) => ({
       integrations: (await listIntegrations(tx)).data.map(integrationOf),
-      mcpServers: (await listed(tx)).map((server) => ({
+      mcpServers: (await listed(tx)).slice(0, MAX_SERVERS).map((server) => ({
         id: server.id,
         name: server.name,
-        url: server.url,
+        url: shownUrl(server.url),
         scope: server.scope,
         auth: server.auth,
         status: server.status,

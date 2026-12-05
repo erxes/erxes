@@ -52,7 +52,13 @@ export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
 
   if (step.tool === 'createArtifact') return artifactStepLabel(step, t);
 
-  if (step.tool === 'listConnectable') return t('step.connectable', 'Checked what can connect');
+  if (step.tool === 'listConnectable') {
+    return {
+      running: t('step.connectable-running', 'Checking what can connect'),
+      done: t('step.connectable', 'Checked what can connect'),
+      failed: t('step.connectable-failed', 'Could not check what can connect'),
+    }[step.status];
+  }
 
   if (step.tool === 'loadSkill') {
     return step.status === 'failed'

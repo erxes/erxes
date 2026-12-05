@@ -1,8 +1,9 @@
+import { mcpServers } from '@erxes/core-db';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { chat, userMessage } from './assistantChat';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { BEARER, type FakeMcp, fakeMcp } from './fakeMcp';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { useTwoOrgs } from './support';
@@ -95,6 +96,35 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
     expect(sent).not.toContain(BEARER);
     expect(sent).not.toContain(KEY);
     expect(sent).not.toMatch(/callbackUrl|clientId|clientSecret|secretId|oauthMeta/);
+  });
+
+  it('hides sign-in parts of an MCP address and lists at most 50 servers', async () => {
+    await adminDb()
+      .insert(mcpServers)
+      .values(
+        Array.from({ length: 55 }, (_, index) => ({
+          id: `leaky${String(index).padStart(12, '0')}`,
+          orgId: t.ids.org,
+          name: `Leaky ${String(index).padStart(2, '0')}`,
+          slug: `leaky_${index}`,
+          url: `https://bob:hunter2@mcp.example.com/v1/mcp?token=query-secret#frag-secret`,
+          transport: 'streamable_http' as const,
+          auth: 'none' as const,
+          status: 'disabled' as const,
+        })),
+      );
+
+    model.script(callThen('listConnectable', {}));
+    await ask('What can I connect?');
+
+    const sent = model.lastToolResult() ?? '';
+    const listed = Connectable.parse(JSON.parse(sent));
+
+    expect(listed.mcpServers).toHaveLength(50);
+    expect(listed.mcpServers.find((server) => server.name === 'Leaky 00')?.url).toBe(
+      'https://mcp.example.com/v1/mcp',
+    );
+    expect(sent).not.toMatch(/hunter2|bob:|query-secret|frag-secret/);
   });
 
   it.each([

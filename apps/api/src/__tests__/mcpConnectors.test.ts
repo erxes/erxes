@@ -220,6 +220,26 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
     });
   });
 
+  it('drops an earlier sign-in’s error from the page it comes back to', async () => {
+    const server = await t.owner().assistant.addMcpServer({
+      url: mcp.url('/oauth/mcp'),
+      auth: 'oauth',
+    });
+
+    const back = await signInMcp(
+      t,
+      t.owner(),
+      server.id,
+      t.ids.owner,
+      '/assistant?thread=t1&error=denied&connected=old',
+    );
+
+    expect(Object.fromEntries(new URL(back.headers.get('location') ?? '').searchParams)).toEqual({
+      thread: 't1',
+      connected: server.id,
+    });
+  });
+
   it('refuses a page to come back to outside the app', async () => {
     const server = await t.owner().assistant.addMcpServer({
       url: mcp.url('/oauth/mcp'),
@@ -231,7 +251,7 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
         (returnTo) =>
           expect(
             t.owner().assistant.authorizeMcpServer({ id: server.id, returnTo }),
-          ).rejects.toMatchObject({ status: 400 }),
+          ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' }),
       ),
     );
   });

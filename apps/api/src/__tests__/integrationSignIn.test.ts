@@ -176,12 +176,40 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
     expect(`${denied.pathname}${denied.search}`).toBe('/assistant?thread=t1&error=denied');
   });
 
+  it('drops an earlier sign-in’s result from the page it comes back to', async () => {
+    const [sales] = await connections();
+
+    const connected = new URL(
+      (
+        await back(
+          await startSignIn(undefined, '/assistant?thread=t1&error=denied'),
+          member.cookie(),
+        )
+      ).headers.get('location') ?? '',
+    );
+
+    expect(Object.fromEntries(connected.searchParams)).toEqual({
+      thread: 't1',
+      connected: sales?.id,
+    });
+
+    const withoutCode = (
+      await startSignIn(undefined, `/assistant?thread=t1&connected=${sales?.id ?? ''}`)
+    ).replace(/code=[^&]+&/, '');
+
+    const denied = new URL(
+      (await back(withoutCode, member.cookie())).headers.get('location') ?? '',
+    );
+
+    expect(Object.fromEntries(denied.searchParams)).toEqual({ thread: 't1', error: 'denied' });
+  });
+
   it.each(['https://evil.com', '//evil.com', '/\\evil.com', 'javascript:alert(1)', '/a b'])(
     'refuses %s as the page to come back to',
     async (returnTo) => {
       await expect(
         member.api.integrations.authorize({ key: 'googlesheets', returnTo }),
-      ).rejects.toMatchObject({ status: 400 });
+      ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
     },
   );
 
