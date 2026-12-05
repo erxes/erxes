@@ -1,3 +1,4 @@
+import type { AssistantProvider } from '@erxes/core-contract';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
 import { fail } from '~/http/errors';
@@ -14,6 +15,11 @@ const lockedLabel = () => {
 };
 
 export const shownModel = (model: string) => lockedLabel() ?? model;
+
+export const LOCKED_PUBLIC_ID = 'erxes-ai';
+
+export const shownProvider = (provider: AssistantProvider): AssistantProvider =>
+  isModelSelectionLocked() ? LOCKED_PUBLIC_ID : provider;
 
 const MANAGED = 'Model selection is managed by this server';
 
@@ -40,6 +46,7 @@ const lockedNames = (locked: CustomProvider) => [
     new URL(locked.baseUrl).hostname,
     locked.baseUrl,
     locked.name,
+    locked.id,
   ]),
 ];
 
@@ -50,13 +57,13 @@ export const redactIdentity = (text: string) => {
 
   const label = locked.modelLabel ?? locked.name;
 
-  return lockedNames(locked)
+  const names = [label, ...lockedNames(locked)]
     .toSorted((a, b) => b.length - a.length)
-    .filter((name) => name !== label)
-    .reduce(
-      (redacted, name) =>
-        redacted.replace(new RegExp(`(?<![\\w-])${escaped(name)}(?![\\w-])`, 'gi'), label),
-      text,
-    )
-    .replace(VENDOR_NAMES, label);
+    .map(escaped)
+    .join('|');
+
+  return text.replace(
+    new RegExp(`(?<![\\w-])(?:${names})(?![\\w-])|${VENDOR_NAMES.source}`, 'gi'),
+    label,
+  );
 };

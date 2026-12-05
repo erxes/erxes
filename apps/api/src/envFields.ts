@@ -77,6 +77,16 @@ const CustomProviders = z
       }
     }
 
+    for (const [index, provider] of providers.entries()) {
+      if (!provider.exclusive && provider.modelLabel !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'modelLabel'],
+          message: 'modelLabel: only used with exclusive: true',
+        });
+      }
+    }
+
     const exclusive = providers.flatMap((provider, index) => (provider.exclusive ? [index] : []));
 
     for (const index of exclusive.slice(1)) {

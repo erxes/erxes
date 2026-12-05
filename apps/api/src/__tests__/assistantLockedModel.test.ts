@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { customProviders } from '~/envFields';
-import { instructionsFor } from '~/modules/assistant/instructions';
+import { redactIdentity } from '~/modules/assistant/locked';
+import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { textOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
@@ -24,11 +25,13 @@ const leaksIn = (value: unknown) => {
   return LEAKS.filter((pattern) => pattern.test(text)).map(String);
 };
 
-const locked = (baseUrl: string) =>
+const VENDOR_KEY = 'openai/0123456789abcdef01234567';
+
+const locked = (baseUrl: string, changes: Record<string, unknown> = {}) =>
   customProviders.parse(
     JSON.stringify([
       {
-        id: 'erxes-ai',
+        id: 'pool',
         name: 'Pool',
         baseUrl,
         apiKey: KEY,
@@ -37,6 +40,7 @@ const locked = (baseUrl: string) =>
         modelLabel: 'Erxes AI',
         discoverModels: false,
         exclusive: true,
+        ...changes,
       },
     ]),
   );
@@ -90,11 +94,17 @@ describe('ASSISTANT_CUSTOM_PROVIDERS exclusive', () => {
     expect(result.error?.issues.map((issue) => issue.message).join(' ')).toContain(message);
   });
 
-  it('tells the assistant it is the Erxes personal assistant and never a model or vendor', () => {
-    const rules = instructionsFor(new Date(), [], false);
+  it('refuses modelLabel on a provider that is not exclusive', () => {
+    const result = customProviders.safeParse(
+      JSON.stringify([{ id: 'one', name: 'One', baseUrl: 'http://a.test', modelLabel: 'Mine' }]),
+    );
 
-    expect(rules).toContain('You are the Erxes personal assistant');
-    expect(rules).toMatch(/Never call yourself Codex, ChatGPT, GPT, GPT-6 Luna, Claude/);
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: [0, 'modelLabel'],
+        message: 'modelLabel: only used with exclusive: true',
+      }),
+    ]);
   });
 });
 
@@ -190,7 +200,10 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
       model: 'gpt-6-luna',
       reasoning: { effort: 'medium' },
     });
-    expect(JSON.stringify(pool.requests.at(-1))).toContain('Erxes personal assistant');
+    const sent = JSON.stringify(pool.requests.at(-1));
+
+    expect(sent).toContain('You are the Erxes personal assistant');
+    expect(sent).toMatch(/Never call yourself Codex, ChatGPT, GPT, GPT-6 Luna, Claude/);
     expect(JSON.stringify(view)).toContain('Weighing it up');
     expect(leaksIn(events)).toEqual([]);
   });
@@ -276,5 +289,69 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
 
     expect(listed.integrations.length).toBeGreaterThan(0);
     expect(listed.integrations.filter((integration) => integration.category === 'ai')).toEqual([]);
+  });
+
+  it('tells a member who cannot chat that AI is locked', async () => {
+    const roles = await t.owner().roles.list({});
+    const permissions = roles.data.find((row) => row.key === 'member')?.permissions ?? [];
+
+    await t.owner().roles.update({
+      key: 'member',
+      permissions: permissions.filter((action) => action !== 'assistant.chat'),
+    });
+
+    try {
+      expect(await t.member().saas.plan({})).toMatchObject({ saas: false, aiLocked: true });
+    } finally {
+      await t.owner().roles.update({ key: 'member', permissions });
+    }
+  });
+
+  it('keeps the transcript whole when the server is named like a field', async () => {
+    Object.assign(config.assistant, { customProviders: locked(pool.url, { name: 'Model' }) });
+    pool.script(() => ({ text: 'Still here' }));
+
+    try {
+      const { threadId } = await t.member().assistant.send({ message: userMessage('Hi') });
+      const { view } = await watched(t.member(), threadId);
+
+      expect(textOf(view)).toBe('Still here');
+    } finally {
+      Object.assign(config.assistant, { customProviders: locked(pool.url) });
+    }
+  });
+
+  it('offers no thinking levels on a chat-completions server', async () => {
+    Object.assign(config.assistant, {
+      customProviders: locked(pool.url, { api: 'openai-completions' }),
+    });
+
+    try {
+      const models = await t.member().assistant.models({});
+
+      expect(models.data[0]?.models[0]?.thinking).toEqual({ kind: 'none', levels: [] });
+    } finally {
+      Object.assign(config.assistant, { customProviders: locked(pool.url) });
+    }
+  });
+
+  it('masks a key that holds a vendor name and every server name in upstream text', () => {
+    Object.assign(config.assistant, {
+      customProviders: locked(pool.url, { apiKey: VENDOR_KEY, name: 'Erxes' }),
+    });
+
+    try {
+      const said = sanitizeProviderMessage(
+        `Key ${VENDOR_KEY} for pool was refused by OpenAI on Erxes and Erxes AI`,
+        VENDOR_KEY,
+      );
+
+      expect(said).toBe('Key <key> for Erxes AI was refused by Erxes AI on Erxes AI and Erxes AI');
+      expect(redactIdentity('Erxes AI runs on pool via Claude')).toBe(
+        'Erxes AI runs on Erxes AI via Erxes AI',
+      );
+    } finally {
+      Object.assign(config.assistant, { customProviders: locked(pool.url) });
+    }
   });
 });

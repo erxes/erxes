@@ -18,7 +18,12 @@ import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
 import { chosenModel } from '~/modules/assistant/connections.service';
-import { isModelSelectionLocked, refuseModelChoice, shownModel } from '~/modules/assistant/locked';
+import {
+  isModelSelectionLocked,
+  refuseModelChoice,
+  shownModel,
+  shownProvider,
+} from '~/modules/assistant/locked';
 import { defaultModelOf, offers, providerLabel } from '~/modules/assistant/providers';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -311,7 +316,9 @@ export const agentDetails = async (client: Db, id: string) => {
     ...shownAgent(agent),
     key: await agentKey(client, agent.keyId),
     runsOn:
-      connection && model ? { provider: connection.provider, model: shownModel(model) } : null,
+      connection && model
+        ? { provider: shownProvider(connection.provider), model: shownModel(model) }
+        : null,
     plugins: senders.map((sender) => sender.plugin),
   };
 };

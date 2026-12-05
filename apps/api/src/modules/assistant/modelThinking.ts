@@ -23,9 +23,9 @@ const describedModel = (provider: AssistantProvider, model: string) => {
 };
 
 export const modelDisplayName = (provider: AssistantProvider, model: string) => {
-  const label = customProviderOf(provider)?.modelLabel;
+  const custom = customProviderOf(provider);
 
-  if (label) return label;
+  if (custom?.exclusive && custom.modelLabel) return custom.modelLabel;
 
   const name = describedModel(provider, model)?.name?.trim();
 
@@ -44,6 +44,8 @@ export const modelThinking = (provider: AssistantProvider, model: string): Think
   const entry = describedModel(provider, model);
 
   if (!entry) return null;
+
+  if (customProviderOf(provider)?.api === 'openai-completions') return { kind: 'none', levels: [] };
 
   if (!entry.reasoning) return { kind: 'none', levels: [] };
 

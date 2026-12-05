@@ -3,7 +3,7 @@ import { type ConnectedProvider, connectedProviders } from './connectedProviders
 import { buildModelCatalog, documentedModels, hasFixedCatalog } from './modelCatalog';
 import { modelDisplayName, modelThinking } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
-import { isModelSelectionLocked } from './locked';
+import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
 import { customProviderOf, defaultModelOf, providerLabel, unreadableKey } from './providers';
 
 const configuredModels = (provider: string) => {
@@ -22,12 +22,12 @@ const lockedModels = (provider: string, label: string) => {
   const model = defaultModelOf(provider);
 
   return {
-    provider,
+    provider: LOCKED_PUBLIC_ID,
     label,
     error: null,
     models: [
       {
-        id: provider,
+        id: LOCKED_PUBLIC_ID,
         family: '',
         recommended: true,
         name: label,
@@ -79,7 +79,7 @@ const providerModels = async ({ provider, key }: ConnectedProvider) => {
 
 export const listProviders = async (client: Db) => ({
   data: (await connectedProviders(client)).map(({ provider }) => ({
-    provider,
+    provider: shownProvider(provider),
     label: providerLabel(provider),
   })),
   locked: isModelSelectionLocked(),

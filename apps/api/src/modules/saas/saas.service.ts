@@ -12,6 +12,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
+import { isModelSelectionLocked } from '~/modules/assistant/locked';
 import {
   accessOf,
   type EntitlementRow,
@@ -109,6 +110,7 @@ const planOf = async (
     return {
       saas: false,
       pluginsManaged: config.plugins.autoInstall,
+      aiLocked: isModelSelectionLocked(),
       organizationStatus: 'active',
       plugins: [],
       manageUrl: null,
@@ -135,6 +137,7 @@ const planOf = async (
   return {
     saas: true,
     pluginsManaged: true,
+    aiLocked: isModelSelectionLocked(),
     organizationStatus: row?.orgStatus ?? 'active',
     plugins: codes.map((code) => {
       const entry = row?.plugins.find((plugin) => plugin.code === code);

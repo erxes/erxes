@@ -149,6 +149,8 @@ const customTraits = (custom: CustomProvider, id: string) => {
   const images = (known?.input ?? described?.modalities?.input ?? []).includes('image');
   const input: Model<Api>['input'] = images ? ['text', 'image'] : ['text'];
 
+  if (custom.api === 'openai-completions') return { reasoning: false, input };
+
   return {
     reasoning: known?.reasoning ?? described?.reasoning ?? false,
     input,
@@ -158,7 +160,7 @@ const customTraits = (custom: CustomProvider, id: string) => {
 
 const customModel = (custom: CustomProvider, baseUrl: string, id: string): Model<Api> => ({
   id,
-  name: custom.modelLabel ?? id,
+  name: (custom.exclusive && custom.modelLabel) || id,
   api: custom.api,
   provider: custom.id,
   baseUrl,
@@ -328,13 +330,14 @@ const configuredHeaderValues = () =>
 export const sanitizeProviderMessage = (message: unknown, apiKey: string) => {
   if (typeof message !== 'string') return '';
 
-  const redacted = [apiKey, ...configuredHeaderValues()]
+  const masked = [apiKey, ...configuredHeaderValues()]
     .filter(Boolean)
-    .reduce((text, secret) => text.split(secret).join('<key>'), redactIdentity(message))
+    .toSorted((a, b) => b.length - a.length)
+    .reduce((text, secret) => text.split(secret).join('<key>'), message)
     .replace(/\b(sk|xai|key)[-_][\w*.-]+/gi, '<key>')
-    .replace(/[A-Za-z0-9_*]{32,}/g, '<redacted>')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[A-Za-z0-9_*]{32,}/g, '<redacted>');
+
+  const redacted = redactIdentity(masked).replace(/\s+/g, ' ').trim();
 
   return redacted.length > MESSAGE_LIMIT ? `${redacted.slice(0, MESSAGE_LIMIT - 1)}…` : redacted;
 };

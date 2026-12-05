@@ -49,7 +49,7 @@ const scrub = (value: JsonValue): JsonValue => {
 
           if (SAID.has(key) && typeof entry === 'string') return [[key, redactIdentity(entry)]];
 
-          return [[redactIdentity(key), scrub(entry)]];
+          return [[key, scrub(entry)]];
         }),
       );
 

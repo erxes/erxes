@@ -121,12 +121,14 @@ export const fakeResponses = async (apiKey: string) => {
   let script: (request: ResponsesRequest) => Reply = hello;
 
   const server = createServer((req, res) => {
-    let raw = '';
+    const chunks: Buffer[] = [];
 
     req.on('data', (data: Buffer) => {
-      raw += data.toString();
+      chunks.push(data);
     });
     req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+
       if (req.headers.authorization !== `Bearer ${apiKey}`) {
         res.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"no"}');
 
