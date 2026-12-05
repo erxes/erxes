@@ -249,9 +249,12 @@ describe('payments', { timeout: 240_000 }, () => {
   });
 
   it('records a payment the payer makes after the invoice was cancelled or expired', async () => {
+    // With a body the test gateway has no use for: it has no `payments.callback`.
     const gatewayCalls = (id: string) =>
       fetch(t.url(`/core/v1/payments/callback/${id}/${callbackSignature(id)}`), {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PAID' }),
       });
 
     // Cancelled: a gateway's cancel is best effort, so the payer can still pay.

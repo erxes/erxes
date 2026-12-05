@@ -4,7 +4,7 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { safeEqual } from '~/lib/crypto';
-import { callbackSignature, refresh, settleable } from './invoiceState';
+import { callbackSignature, refresh, refreshForCallback, settleable } from './invoiceState';
 
 /** Where the invoice's caller wants the payer back (`returnUrl` on create). */
 const ReturnTo = z.object({ returnUrl: z.url({ protocol: /^https?$/ }).optional() });
@@ -59,7 +59,9 @@ paymentCallbackRouter.all('/payments/callback/:id/:sig', async (req, res) => {
 
   // What the gateway posted, for drivers that need some of it to check (Toki's mini program).
   if (orgId)
-    await refresh(orgId, id, { body: req.method === 'POST' ? (req.body as unknown) : undefined });
+    await refreshForCallback(orgId, id, {
+      body: req.method === 'POST' ? (req.body as unknown) : undefined,
+    });
 
   res.status(200).json({ ok: true });
 });
@@ -69,7 +71,7 @@ paymentCallbackRouter.all('/payments/callback/:id/:sig/return', async (req, res)
   const { id, orgId } = await ownerOf(req);
 
   const checked = orgId
-    ? await refresh(orgId, id, {}).catch((error: unknown) => {
+    ? await refreshForCallback(orgId, id, {}).catch((error: unknown) => {
         req.log.warn(
           { invoice: id, err: error },
           'could not check the invoice the payer is back from',

@@ -1,8 +1,10 @@
+import { sql } from 'drizzle-orm';
 import { gatewayOf, openGateway } from '~/modules/integrations/registry';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { callbackSignature } from '~/modules/payments/invoiceState';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { fakeGateway, tugrugInvoice as invoice, urlOf } from './fakeGateway';
+import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 /** Toki's mini program saying a payment completed, with what else it names. */
@@ -108,14 +110,18 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
 
-  /** Toki's mini program: a payment completes once its payer token is `good`. */
+  /** Whether a payment by the payer token `later` has completed at Toki yet. */
+  let laterDone = false;
+
+  /** Toki's mini program: a payment completes once its payer token is `good` (or `later`, once `laterDone`). */
   beforeAll(() => {
     const realFetch = globalThis.fetch;
 
     vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
       if (!urlOf(input).startsWith('https://apps.toki.mn/')) return realFetch(input, init);
 
-      const done = new Headers(init?.headers).get('authorization') === 'bearer good';
+      const payer = new Headers(init?.headers).get('authorization');
+      const done = payer === 'bearer good' || (payer === 'bearer later' && laterDone);
 
       return Promise.resolve(
         new Response(
@@ -168,5 +174,26 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
     expect(JSON.stringify(await t.hr().payments.getInvoice({ id: first.id }))).not.toContain(
       'good',
     );
+  });
+
+  it('keeps what Toki posted for a cancelled invoice, and asks Toki again until it confirms', async () => {
+    const late = await t.hr().payments.createInvoice(order('t3'));
+
+    expect((await t.hr().payments.cancelInvoice({ id: late.id })).status).toBe('cancelled');
+
+    // Toki posts the payment before it completes on Toki's side: still cancelled.
+    expect((await callback(late.id, 'later', 'trq-3')).status).toBe(200);
+    expect((await t.hr().payments.getInvoice({ id: late.id })).status).toBe('cancelled');
+
+    // It completes, and Toki calls no more: the late check that callback queued
+    // asks Toki with what the callback brought, and records the payment.
+    laterDone = true;
+    await adminDb().execute(sql`
+      update core_queue.job set start_after = now()
+      where name = 'payment.check' and data->'payload'->>'invoiceId' = ${late.id}
+    `);
+    await settle();
+
+    expect((await t.hr().payments.getInvoice({ id: late.id })).status).toBe('paid');
   });
 });
