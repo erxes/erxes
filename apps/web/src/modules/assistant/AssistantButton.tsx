@@ -4,9 +4,19 @@ import { useAtom, useSetAtom } from 'jotai';
 import { useEffect } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useTranslation } from 'react-i18next';
+import { modShortcut } from '~/lib/platform';
 import { useCan } from '~/modules/auth/session';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { assistantOpenState, assistantUnreadState, wantComposerFocus } from './assistantState';
+import { useOnAssistantPage } from './useOnAssistantPage';
+
+export const ASSISTANT_SHORTCUT = modShortcut('J');
+
+const focusPageComposer = () => {
+  const box = document.querySelector('#main-content form textarea');
+
+  if (box instanceof HTMLElement) box.focus();
+};
 
 const useToggleShortcut = (toggle: () => void) =>
   useHotkeys(['meta+j', 'ctrl+j'], toggle, {
@@ -19,24 +29,34 @@ const AssistantToggle = () => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useAtom(assistantOpenState);
   const [unread, setUnread] = useAtom(assistantUnreadState);
+  const onPage = useOnAssistantPage();
 
   const toggle = () => {
+    setUnread(false);
+
+    if (onPage) {
+      focusPageComposer();
+
+      return;
+    }
+
     if (!open) wantComposerFocus();
 
     setOpen((current) => !current);
-    setUnread(false);
   };
 
   useToggleShortcut(toggle);
 
   return (
-    <CoreTabTooltip label={t('assistant-shortcut', 'Assistant (Ctrl+J)')}>
+    <CoreTabTooltip
+      label={t('assistant-shortcut', 'Assistant ({{shortcut}})', { shortcut: ASSISTANT_SHORTCUT })}
+    >
       <Button
         type="button"
         size="icon"
         variant="nav"
         aria-label={t('assistant', 'Assistant')}
-        aria-expanded={open}
+        aria-expanded={open && !onPage}
         aria-controls="assistant-panel"
         aria-description={unread ? t('assistant-unread', 'New reply') : undefined}
         className="relative shrink-0"

@@ -60,7 +60,7 @@
     "open-sidebar": "Хажуугийн самбарыг нээх",
     "toggle-sidebar": "Хажуугийн самбарыг харуулах эсвэл нуух",
     "assistant": "Туслах",
-    "assistant-shortcut": "Туслах (Ctrl+J)",
+    "assistant-shortcut": "Туслах ({{shortcut}})",
     "assistant-unread": "Шинэ хариулт",
     "back": "Буцах",
     "open-app": "Апп нээх",

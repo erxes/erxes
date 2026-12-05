@@ -56,17 +56,19 @@ export const MainLayout = () => {
         <LicenseBanner />
         <SupportBanner />
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none"
-          >
-            <PageProviders>
-              <PageOutlet />
-            </PageProviders>
-          </main>
+          <div className="relative flex min-h-0 min-w-0 flex-1">
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none"
+            >
+              <PageProviders>
+                <PageOutlet />
+              </PageProviders>
+            </main>
+            <AssistantHost />
+          </div>
           <SidePanelLayout />
-          <AssistantHost />
         </div>
       </div>
       <PageProviders>

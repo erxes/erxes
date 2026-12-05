@@ -5,11 +5,9 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { UserAvatar } from '~/components/UserAvatar';
+import { IS_MAC } from '~/lib/platform';
 import { AttachButton, AttachedFiles, useAttachments } from './NoteAttachments';
 import { useMentions } from './useMentions';
-
-/** ⌘ on Apple keyboards, Ctrl elsewhere (the shortcut accepts both). */
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export type NoteDraft = z.infer<typeof NoteInput>;
 

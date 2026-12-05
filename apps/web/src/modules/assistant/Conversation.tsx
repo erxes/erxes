@@ -164,6 +164,7 @@ const ChatFoot = ({
         agentName={agent?.name ?? null}
         busy={view.busy}
         block={view.block}
+        blockShown={empty}
         page={context.page}
         onHidePage={context.hide}
         onSend={view.send}

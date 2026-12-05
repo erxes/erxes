@@ -60,7 +60,7 @@
     "open-sidebar": "Open sidebar",
     "toggle-sidebar": "Show or hide the sidebar",
     "assistant": "Assistant",
-    "assistant-shortcut": "Assistant (Ctrl+J)",
+    "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
     "back": "Back"
   },

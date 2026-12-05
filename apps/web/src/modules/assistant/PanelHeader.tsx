@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { AgentTile, PluginBadge } from './AgentParts';
+import { ASSISTANT_SHORTCUT } from './AssistantButton';
 import { type AssistantTab, wantComposerFocus } from './assistantState';
 import type { ChatAgent } from './chatAgent';
 import { HistoryDialog } from './HistoryDialog';
@@ -171,7 +172,7 @@ export const PanelHeader = ({
           <IconArrowsMaximize className="size-4" />
         </Button>
       </IconTip>
-      <IconTip label={t('close-panel', 'Close assistant')} hotkey="Ctrl+J">
+      <IconTip label={t('close-panel', 'Close assistant')} hotkey={ASSISTANT_SHORTCUT}>
         <Button
           variant="ghost"
           size="icon"

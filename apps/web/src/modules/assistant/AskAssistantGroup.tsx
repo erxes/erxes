@@ -1,28 +1,21 @@
 import { IconSparkles } from '@tabler/icons-react';
 import { Command } from 'erxes-ui';
-import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { useCan } from '~/modules/auth/session';
-import { assistantAskState, assistantOpenState, newChatAction } from './assistantState';
+import { useAskAssistant } from './useAskAssistant';
 
 export const AskAssistantGroup = ({ text, onDone }: { text: string; onDone: () => void }) => {
   const { t } = useTranslation('assistant');
-  const allowed = useCan()('assistant.chat');
-  const setAsk = useSetAtom(assistantAskState);
-  const setOpen = useSetAtom(assistantOpenState);
-  const newChat = useSetAtom(newChatAction);
+  const ask = useAskAssistant();
   const question = text.trim();
 
-  if (!allowed || !question) return null;
+  if (!ask || !question) return null;
 
   return (
     <Command.Group heading={t('title', 'Assistant')}>
       <Command.Item
         value={`assistant:${question}`}
         onSelect={() => {
-          newChat();
-          setAsk(question);
-          setOpen(true);
+          ask(question);
           onDone();
         }}
       >

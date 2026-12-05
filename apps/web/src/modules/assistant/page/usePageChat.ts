@@ -1,8 +1,22 @@
+import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { parseAsString, useQueryStates } from 'nuqs';
 import { useState } from 'react';
 import { type AssistantTab, ChatAgentRef, wantComposerFocus } from '../assistantState';
 
 const LINKS = { thread: parseAsString, agent: parseAsString, instance: parseAsString };
+
+const blankKeyState = atom(crypto.randomUUID());
+
+export const useNewPageChat = () => {
+  const [, setLinks] = useQueryStates(LINKS);
+  const setBlankKey = useSetAtom(blankKeyState);
+
+  return () => {
+    wantComposerFocus();
+    setBlankKey(crypto.randomUUID());
+    void setLinks(null, { history: 'push' });
+  };
+};
 
 /**
  * The page's one chat, named by the address: `?thread=<id>`, or a blank chat, with a plugin's
@@ -11,7 +25,8 @@ const LINKS = { thread: parseAsString, agent: parseAsString, instance: parseAsSt
  */
 export const usePageChat = () => {
   const [links, setLinks] = useQueryStates(LINKS);
-  const [blankKey, setBlankKey] = useState(() => crypto.randomUUID());
+  const blankKey = useAtomValue(blankKeyState);
+  const newChat = useNewPageChat();
   const [adopted, setAdopted] = useState<Record<string, string>>({});
   const threadId = links.thread;
   const [plugin, agentKey] = links.agent?.split('.') ?? [];
@@ -30,11 +45,7 @@ export const usePageChat = () => {
       setAdopted((current) => ({ ...current, [id]: key }));
       void setLinks({ thread: id, agent: null, instance: null }, { history: 'replace' });
     },
-    newChat: () => {
-      wantComposerFocus();
-      setBlankKey(crypto.randomUUID());
-      void setLinks(null, { history: 'push' });
-    },
+    newChat,
   };
 };
 

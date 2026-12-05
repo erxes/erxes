@@ -171,6 +171,20 @@ const composerKey = (
   }
 };
 
+interface ComposerProps {
+  open: boolean;
+  roomy: boolean;
+  model: ModelRunState;
+  agentName: string | null;
+  busy: boolean;
+  block: ComposerBlock;
+  blockShown: boolean;
+  page: AssistantPage | null;
+  onHidePage: () => void;
+  onSend: (message: ComposerMessage) => void;
+  onStop: () => void;
+}
+
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
 export const Composer = ({
   open,
@@ -179,24 +193,14 @@ export const Composer = ({
   agentName,
   busy,
   block,
+  blockShown,
   page,
   onHidePage,
   onSend,
   onStop,
-}: {
-  open: boolean;
-  roomy: boolean;
-  model: ModelRunState;
-  agentName: string | null;
-  busy: boolean;
-  block: ComposerBlock;
-  page: AssistantPage | null;
-  onHidePage: () => void;
-  onSend: (message: ComposerMessage) => void;
-  onStop: () => void;
-}) => {
+}: ComposerProps) => {
   const { t } = useTranslation('assistant');
-  const placeholder = usePlaceholder(block, agentName);
+  const placeholder = usePlaceholder(blockShown ? null : block, agentName);
   const locked = block !== null;
   const draft = useDraft(!busy && !locked, page, onSend);
   const { mentions, textarea } = draft;
@@ -248,7 +252,7 @@ export const Composer = ({
         <AttachButton attachments={draft.attachments} disabled={locked} />
         <PickButton picker={draft.picker} disabled={locked} />
         <span className="flex-1" />
-        {agentName === null && <ModelPicker state={model} disabled={busy || block === 'no-key'} />}
+        {agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
       </div>
     </form>
