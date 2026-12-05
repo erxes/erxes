@@ -4,11 +4,17 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
 import { nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
-import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
+import {
+  assertTimelineAccess,
+  isCoreTarget,
+  pluginTimeline,
+} from '~/modules/activities/timelineAccess';
+import { recordAudit } from '~/modules/audit/audit.service';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { allowedTo } from '~/modules/users/userRows';
 import { ESCALATION_QUEUE } from '../names';
+import { teamAgentOf } from '../teamAgent';
 import { type EscalationRow, latestEscalation, mayEscalate } from './escalationView';
 import { queueTurn, viewOf, type WorkRow } from './works.service';
 
@@ -43,18 +49,49 @@ const nameOf = async (tx: Db, id: string | null) => {
   return row?.name ?? 'A teammate';
 };
 
-const holdersOf = (tx: Db, permission: string, askerId: string) =>
-  tx
+const timelineOf = async (tx: Db, recordType: string) => {
+  if (isCoreTarget(recordType)) return { read: 'contacts.view', timeline: null };
+
+  const timeline = await pluginTimeline(tx, recordType);
+
+  return { read: timeline?.permission ?? null, timeline };
+};
+
+const holdersOf = async (tx: Db, work: WorkRow, permission: string, askerId: string) => {
+  const { read } = await timelineOf(tx, work.recordType);
+
+  return tx
     .select({ id: users.id })
     .from(users)
     .where(
       and(
         allowedTo(tx, permission),
+        read ? allowedTo(tx, read) : undefined,
         eq(users.status, 'active'),
         eq(users.kind, 'member'),
         ne(users.id, askerId),
       ),
     );
+};
+
+export const recordReaders = async (tx: Db, id: string) => {
+  const [work] = await tx.select().from(assistantWorks).where(eq(assistantWorks.id, id));
+
+  if (!work?.denied) return null;
+
+  const { timeline } = await timelineOf(tx, work.recordType);
+
+  if (!timeline?.recordAccess) return null;
+
+  const holders = await holdersOf(tx, work, work.denied.permission, caller('user').userId);
+
+  return {
+    timeline,
+    type: work.recordType,
+    id: work.recordId,
+    userIds: holders.map((holder) => holder.id),
+  };
+};
 
 const where = async (tx: Db, work: WorkRow) => {
   const record = await recordRef(tx, work.recordType, work.recordId);
@@ -64,7 +101,12 @@ const where = async (tx: Db, work: WorkRow) => {
 };
 
 /** The member who gave the work asks every active holder of what their role lacks. */
-export const escalateWork = async (tx: Db, orgId: string, id: string) => {
+export const escalateWork = async (
+  tx: Db,
+  orgId: string,
+  id: string,
+  readers: ReadonlySet<string> | null,
+) => {
   const work = await workFor(tx, id);
   const me = caller('user');
 
@@ -72,7 +114,10 @@ export const escalateWork = async (tx: Db, orgId: string, id: string) => {
     throw fail('NOT_ALLOWED', 'Only who gave it asks, once, after it was refused for them');
 
   const { permission } = work.denied;
-  const holders = await holdersOf(tx, permission, me.userId);
+
+  const holders = (await holdersOf(tx, work, permission, me.userId)).filter(
+    (holder) => !readers || readers.has(holder.id),
+  );
 
   if (!holders.length) throw fail('NOT_ALLOWED', `Nobody here holds ${permission}`);
 
@@ -111,6 +156,13 @@ export const escalateWork = async (tx: Db, orgId: string, id: string) => {
       entityId: work.recordId,
       dedupeKey: `escalation:${escalation.id}`,
       data: { asker, agent, record: name, context: name ? 'asked_on' : 'asked' },
+    });
+    await recordAudit(tx, {
+      action: 'agent_escalation.created',
+      targetType: 'agent_escalation',
+      targetId: escalation.id,
+      targetLabel: name ?? undefined,
+      metadata: { permission, workId: work.id, holders: holders.length },
     });
   }
 
@@ -182,8 +234,11 @@ export const decideEscalation = async (tx: Db, orgId: string, id: string, decisi
 
   if (found.askerId === me.userId) throw fail('NOT_ALLOWED', 'Someone else who holds it decides');
 
-  if (found.status !== 'open')
+  if (found.status !== 'open' || found.expiresAt <= new Date())
     throw fail('NOT_ALLOWED', 'Someone already decided this, or it expired');
+
+  if (decision.status === 'shared' && !(await teamAgentOf(tx, work.agentId)))
+    throw fail('NOT_ALLOWED', 'This AI employee is no longer on the team');
 
   const [row] = await tx
     .update(agentEscalations)
@@ -192,6 +247,13 @@ export const decideEscalation = async (tx: Db, orgId: string, id: string, decisi
     .returning();
 
   if (!row) throw notFound('Request');
+
+  await recordAudit(tx, {
+    action: 'agent_escalation.decided',
+    targetType: 'agent_escalation',
+    targetId: row.id,
+    metadata: { status: decision.status, permission: row.permission },
+  });
 
   const holder = await nameOf(tx, me.userId);
 

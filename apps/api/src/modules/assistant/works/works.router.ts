@@ -1,9 +1,9 @@
-import { agentEscalations, type Db, requestOrgId } from '@erxes/core-db';
+import { agentEscalations, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
-import { onTimeline } from '~/modules/activities/timelineAccess';
+import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
 import { unscoped } from '~/orpc';
-import { decideEscalation, escalateWork } from './escalations.service';
+import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
 import { answerWork, getWork, stopWork, workTarget } from './works.service';
 
 const workOfEscalation = (id: string) => async (tx: Db) => {
@@ -35,12 +35,16 @@ export const assistantWorksRouter = {
   stop: unscoped.assistantWorks.stop.handler(({ input }) =>
     onTimeline(recordOf(input), (tx) => stopWork(tx, input)),
   ),
-  escalate: unscoped.assistantWorks.escalate.handler(({ input }) =>
-    onTimeline(
+  escalate: unscoped.assistantWorks.escalate.handler(async ({ input }) => {
+    const orgId = requestOrgId();
+    const ask = await withOrg(orgId, (tx) => recordReaders(tx, input.id));
+    const readers = ask ? new Set(await readersOf(orgId, ask)) : null;
+
+    return onTimeline(
       (tx) => workTarget(tx, input.id),
-      (tx) => escalateWork(tx, requestOrgId(), input.id),
-    ),
-  ),
+      (tx) => escalateWork(tx, orgId, input.id, readers),
+    );
+  }),
   share: unscoped.assistantWorks.share.handler(({ input }) =>
     onTimeline(workOfEscalation(input.id), (tx) =>
       decideEscalation(tx, requestOrgId(), input.id, { status: 'shared', sharedText: input.text }),

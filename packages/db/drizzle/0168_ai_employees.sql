@@ -56,6 +56,11 @@ SELECT set_config('app.system', 'on', true);
 UPDATE core_users SET kind = 'agent', plugin = NULL, off_with_plugin = false, updated_at = now()
 WHERE kind = 'bot' AND id IN (SELECT user_id FROM core_agents WHERE user_id IS NOT NULL);
 --> statement-breakpoint
-UPDATE core_assistant_threads SET background = true WHERE id IN (SELECT thread_id FROM core_assistant_works);
+UPDATE core_assistant_threads t SET background = true
+WHERE t.id IN (SELECT thread_id FROM core_assistant_works)
+OR (t.acts_as IS NOT NULL AND EXISTS (
+  SELECT 1 FROM core_notes n
+  WHERE n.org_id = t.org_id AND t.acts_as = ANY(n.mentions) AND t.title = left(n.body, 80)
+));
 --> statement-breakpoint
 SELECT set_config('app.system', '', true);

@@ -1,12 +1,16 @@
+import { agentEscalations, newId, users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0071';
+
+const AUTOMATOR = newId();
 
 const refusedThenDone: Script = (request) => {
   if (userTextOf(request).includes('answered the request'))
@@ -43,10 +47,12 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
       title: 'HR',
       version: '1',
       scopes: ['activities:write', 'events:write'],
+      permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
     agent = await teamAgent(t.owner(), 'Onboarder', {
       areas: { contacts: 'read', automations: 'read' },
+      pluginAccess: { hr: 'read' },
     });
   });
 
@@ -163,5 +169,78 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
       canEscalate: false,
       escalation: { status: 'declined', note: 'Ask Saraa.' },
     });
+
+    const audit = await t.owner().audit.list({ targetId: asked.escalation?.id ?? '' });
+
+    expect(audit.data.map((entry) => [entry.action, entry.metadata])).toEqual(
+      expect.arrayContaining([
+        ['agent_escalation.created', expect.objectContaining({ permission: 'automations.view' })],
+        ['agent_escalation.decided', { status: 'declined', permission: 'automations.view' }],
+      ]),
+    );
+  });
+
+  it('refuses a decision once the request expired, before the expiry job runs', async () => {
+    const work = await refusedFor('emp-33');
+    const asked = await t.member().assistantWorks.escalate({ id: work.id });
+    const id = asked.escalation?.id ?? '';
+
+    await adminDb()
+      .update(agentEscalations)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(agentEscalations.id, id));
+
+    expect((await workOn(t.owner(), 'emp-33')).escalation).toMatchObject({
+      status: 'open',
+      canDecide: false,
+    });
+    await expect(t.owner().assistantWorks.share({ id, text: 'Late.' })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+  });
+
+  it('asks only holders who may also see the record', async () => {
+    await t.client(await t.pluginToken()).plugins.registerManifest({
+      title: 'HR',
+      version: '1',
+      scopes: ['activities:write', 'events:write'],
+      permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
+      timelines: [{ type: 'hr.employee', label: 'Employee', permission: 'hr.employee.view' }],
+    });
+
+    const staff = await t
+      .owner()
+      .roles.create({ name: 'Staff', permissions: ['hr.employee.view'] });
+
+    const robots = await t
+      .owner()
+      .roles.create({ name: 'Robots', permissions: ['automations.view'] });
+
+    await adminDb().update(users).set({ role: staff.key }).where(eq(users.id, t.ids.member));
+    await adminDb().insert(users).values({
+      id: AUTOMATOR,
+      orgId: t.ids.org,
+      email: 'automator@acme.mn',
+      role: robots.key,
+      status: 'active',
+    });
+
+    const work = await refusedFor('emp-34');
+
+    expect(work).toMatchObject({
+      canEscalate: true,
+      denied: { permission: 'automations.view', lacking: 'member' },
+    });
+
+    await t.member().assistantWorks.escalate({ id: work.id });
+
+    const automator = t.client({ user: AUTOMATOR, org: t.ids.org });
+    const told = await t.owner().notifications.list({ kind: 'core.assistant.escalation' });
+
+    expect(told.data.some((entry) => entry.entityId === 'emp-34')).toBe(true);
+    expect(
+      (await automator.notifications.list({ kind: 'core.assistant.escalation' })).data,
+    ).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ export type EscalationRow = typeof agentEscalations.$inferSelect;
 
 type WorkRow = typeof assistantWorks.$inferSelect;
 
-const STANDING = new Set<EscalationRow['status']>(['open', 'declined']);
+const STANDING = new Set<EscalationRow['status']>(['open', 'declined', 'expired']);
 
 export const latestEscalation = async (client: Db, workId: string) => {
   const [row] = await client
@@ -44,6 +44,7 @@ export const escalationView = (row: EscalationRow): z.input<typeof AgentEscalati
     sharedText: reads ? row.sharedText : null,
     note: reads ? row.note : null,
     expiresAt: row.expiresAt,
-    canDecide: row.status === 'open' && holds && row.askerId !== me.userId,
+    canDecide:
+      row.status === 'open' && row.expiresAt > new Date() && holds && row.askerId !== me.userId,
   };
 };

@@ -78,4 +78,23 @@ describe("an AI employee's monthly tokens", { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 400 });
     expect(await t.other().agents.list()).toMatchObject({ data: [] });
   });
+
+  it('tells its maker on the run that reaches the limit, and counts and stops tries too', async () => {
+    const reacher = await teamAgent(t.owner(), 'Reacher');
+
+    await t.owner().agents.update({ id: reacher.id, monthlyTokenLimit: 500 });
+    model.script(() => ({ text: 'Hi there', tokens: { prompt: 400, completion: 200 } }));
+
+    await t.owner().agents.try({ id: reacher.id, text: 'Hi' });
+
+    expect(await t.owner().agents.get({ id: reacher.id })).toMatchObject({ usedThisMonth: 600 });
+
+    const { data } = await t.owner().notifications.list({ kind: 'core.assistant.limit' });
+
+    expect(data.filter((entry) => entry.title.startsWith('Reacher'))).toHaveLength(1);
+    await expect(t.owner().agents.try({ id: reacher.id, text: 'Again' })).rejects.toMatchObject({
+      status: 400,
+      code: 'LIMIT_EXCEEDED',
+    });
+  });
 });
