@@ -52,6 +52,14 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
 
   if (!runsOn) return <NoProvider />;
 
+  if (providers.data?.locked) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t('runs-on', 'Answers with {{model}}.', { model: runsOn.model })}
+      </p>
+    );
+  }
+
   return (
     <QueryState query={providers} loading={null} className="items-start p-0">
       {({ data }) => {

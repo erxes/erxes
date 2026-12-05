@@ -21,6 +21,22 @@ describe('sendRequest', () => {
     });
   });
 
+  it('sends only the thinking level when the server runs one model', () => {
+    const body = sendRequest({
+      threadId: 'thread-1',
+      agent: null,
+      parts: [{ type: 'text', text: 'Hi' }],
+      run: { provider: 'erxes-ai', model: 'erxes-ai', thinkingLevel: 'medium' },
+      locked: true,
+    });
+
+    expect(body).toEqual({
+      threadId: 'thread-1',
+      message: { parts: [{ type: 'text', text: 'Hi' }] },
+      thinkingLevel: 'medium',
+    });
+  });
+
   it('leaves out what is not chosen yet, so the server uses its defaults', () => {
     expect(
       sendRequest({

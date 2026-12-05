@@ -99,7 +99,13 @@ export const useConversation = (
 
   const sendParts = (parts: AssistantMessagePart[]) =>
     send.mutate(
-      sendRequest({ threadId: tab.threadId, agent, parts, run: agent ? null : model.run }),
+      sendRequest({
+        threadId: tab.threadId,
+        agent,
+        parts,
+        run: agent ? null : model.run,
+        locked: model.locked,
+      }),
       { onSuccess: sent },
     );
 

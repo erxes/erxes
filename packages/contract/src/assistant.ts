@@ -159,9 +159,13 @@ export const assistantContract = {
       path: '/assistant/providers',
       summary: 'List AI providers',
       description:
-        'The AI providers the assistant and agents run on: those connected in Integrations, oldest first, then the ones this server configures (ASSISTANT_CUSTOM_PROVIDERS)',
+        'The AI providers the assistant and agents run on: those connected in Integrations, oldest first, then the ones this server configures (ASSISTANT_CUSTOM_PROVIDERS). `locked`: this server runs one model and refuses a provider or model in any input',
     })
-    .output(listOf(z.object({ provider: AssistantProvider, label: z.string() }))),
+    .output(
+      listOf(z.object({ provider: AssistantProvider, label: z.string() })).extend({
+        locked: z.boolean().optional(),
+      }),
+    ),
   models: base
     .route({
       method: 'GET',

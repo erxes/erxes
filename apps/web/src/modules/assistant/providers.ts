@@ -29,6 +29,14 @@ export const providerName = (provider: AssistantProvider, listed: Listed = []) =
 
 export const useAssistantProviders = () => useQuery(orpc.assistant.providers.queryOptions());
 
+export const useLockedAi = () => useAssistantProviders().data?.locked === true;
+
+export const useManagedAi = () => {
+  const erxesAiOnly = useErxesAiOnly();
+
+  return useLockedAi() || erxesAiOnly;
+};
+
 export const useProviderName = () => {
   const listed = useAssistantProviders().data?.data;
 

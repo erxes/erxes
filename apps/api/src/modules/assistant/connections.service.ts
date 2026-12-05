@@ -2,6 +2,7 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { type ConnectedProvider, connectedProviders } from './connectedProviders';
+import { isModelSelectionLocked } from './locked';
 import { defaultModelOf, noConnection, offers, providerLabel, unreadableKey } from './providers';
 import { getSettings } from './settings.service';
 
@@ -23,7 +24,10 @@ type Asked = { provider?: AssistantProvider | undefined; model?: string | undefi
 export const chosenModel = async (client: Db, asked: Asked = {}) => {
   const connected = await connectedProviders(client);
   const settings = await getSettings(client);
-  const offered = asked.provider && !offers(asked.provider) ? {} : asked;
+
+  const offered =
+    isModelSelectionLocked() || (asked.provider && !offers(asked.provider)) ? {} : asked;
+
   const byDefault = connected.find((entry) => entry.provider === settings.defaultProvider);
   const provider = offered.provider ?? (byDefault ?? connected[0])?.provider;
 

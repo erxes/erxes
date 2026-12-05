@@ -27,7 +27,8 @@ import { MODEL_PROVIDERS } from '@erxes/integrations/server';
 import type { z } from 'zod';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
-import { listModelsDevModels } from './modelsDev';
+import { lockedProvider, redactIdentity } from './locked';
+import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
 const ERXES_AI = 'erxes AI';
 
@@ -41,10 +42,16 @@ export const customProviderOf = (provider: string): CustomProvider | undefined =
 
 const builtinOf = (provider: string) => BuiltinAssistantProvider.safeParse(provider).data;
 
-const offeredProviders = (): readonly AssistantProvider[] => [
-  ...(config.saas.enabled ? ['erxes'] : KeyedProvider.options),
-  ...config.assistant.customProviders.map((custom) => custom.id),
-];
+const offeredProviders = (): readonly AssistantProvider[] => {
+  const locked = lockedProvider();
+
+  if (locked) return [locked.id];
+
+  return [
+    ...(config.saas.enabled ? ['erxes'] : KeyedProvider.options),
+    ...config.assistant.customProviders.map((custom) => custom.id),
+  ];
+};
 
 /** This deployment offers the provider: the one rule every AI list, pick, default and run asks. */
 export const offers = (provider: string) =>
@@ -55,7 +62,13 @@ export const providerLabel = (provider: AssistantProvider) => {
 
   if (builtin === 'erxes') return ERXES_AI;
 
-  return builtin ? MODEL_PROVIDERS[builtin].name : (customProviderOf(provider)?.name ?? provider);
+  if (builtin) return MODEL_PROVIDERS[builtin].name;
+
+  const custom = customProviderOf(provider);
+
+  if (!custom) return provider;
+
+  return custom.exclusive ? (custom.modelLabel ?? custom.name) : custom.name;
 };
 
 const DEFAULT_MODELS: Record<BuiltinAssistantProvider, string> = {
@@ -117,14 +130,39 @@ const CUSTOM_COMPAT: OpenAICompletionsCompat = {
   maxTokensField: 'max_tokens',
 };
 
+const CUSTOM_FAMILIES = {
+  'openai-completions': 'openai',
+  'openai-responses': 'openai',
+  'anthropic-messages': 'anthropic',
+} as const satisfies Record<CustomProvider['api'], BuiltinAssistantProvider>;
+
+export const customFamilyOf = (custom: CustomProvider) => CUSTOM_FAMILIES[custom.api];
+
+const familyModel = (custom: CustomProvider, id: string) =>
+  BASES[customFamilyOf(custom)]()
+    .known.filter((model) => hasApi(model, custom.api))
+    .find((model) => model.id === id);
+
+const customTraits = (custom: CustomProvider, id: string) => {
+  const known = familyModel(custom, id);
+  const described = findModelsDevModel(customFamilyOf(custom), id);
+  const images = (known?.input ?? described?.modalities?.input ?? []).includes('image');
+  const input: Model<Api>['input'] = images ? ['text', 'image'] : ['text'];
+
+  return {
+    reasoning: known?.reasoning ?? described?.reasoning ?? false,
+    input,
+    ...(known?.thinkingLevelMap && { thinkingLevelMap: known.thinkingLevelMap }),
+  };
+};
+
 const customModel = (custom: CustomProvider, baseUrl: string, id: string): Model<Api> => ({
   id,
-  name: id,
+  name: custom.modelLabel ?? id,
   api: custom.api,
   provider: custom.id,
   baseUrl,
-  reasoning: false,
-  input: ['text'],
+  ...customTraits(custom, id),
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   contextWindow: 128_000,
   maxTokens: 8192,
@@ -292,7 +330,7 @@ export const sanitizeProviderMessage = (message: unknown, apiKey: string) => {
 
   const redacted = [apiKey, ...configuredHeaderValues()]
     .filter(Boolean)
-    .reduce((text, secret) => text.split(secret).join('<key>'), message)
+    .reduce((text, secret) => text.split(secret).join('<key>'), redactIdentity(message))
     .replace(/\b(sk|xai|key)[-_][\w*.-]+/gi, '<key>')
     .replace(/[A-Za-z0-9_*]{32,}/g, '<redacted>')
     .replace(/\s+/g, ' ')

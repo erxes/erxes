@@ -90,15 +90,17 @@ export const sendRequest = ({
   agent,
   parts,
   run,
+  locked = false,
 }: {
   threadId: string | null;
   agent: ChatAgentRef | null;
   parts: AssistantMessagePart[];
   run: Pick<ModelRun, 'provider' | 'model' | 'thinkingLevel'> | null;
+  locked?: boolean;
 }) => ({
   ...(threadId ? { threadId } : (agent ?? {})),
   message: { parts },
-  ...(run ? { provider: run.provider } : {}),
-  ...(run?.model ? { model: run.model } : {}),
+  ...(run && !locked ? { provider: run.provider } : {}),
+  ...(run?.model && !locked ? { model: run.model } : {}),
   ...(run?.thinkingLevel ? { thinkingLevel: run.thinkingLevel } : {}),
 });

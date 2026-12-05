@@ -4,6 +4,7 @@ import { fail } from '~/http/errors';
 import { agentTool } from '~/modules/agents/tool';
 import { listIntegrations } from '~/modules/integrations/integrationList';
 import { listed } from '~/modules/mcpClient/queries';
+import { isModelSelectionLocked } from '~/modules/assistant/locked';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
@@ -34,7 +35,9 @@ const shownUrl = (raw: string) => {
 const connectableOf = (member: Member, orgId: string) =>
   enterScope(member, orgId, () =>
     withOrg(orgId, async (tx) => ({
-      integrations: (await listIntegrations(tx)).data.map(integrationOf),
+      integrations: (await listIntegrations(tx)).data
+        .filter((integration) => !isModelSelectionLocked() || integration.category !== 'ai')
+        .map(integrationOf),
       mcpServers: (await listed(tx)).slice(0, MAX_SERVERS).map((server) => ({
         id: server.id,
         name: server.name,

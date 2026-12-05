@@ -4,6 +4,7 @@ import {
   type ASSISTANT_THINKING_KINDS,
 } from '@erxes/core-db/assistantEnums';
 import { findModelsDevModel } from './modelsDev';
+import { customFamilyOf, customProviderOf } from './providers';
 
 type ThinkingKind = (typeof ASSISTANT_THINKING_KINDS)[number];
 
@@ -12,8 +13,21 @@ interface Thinking {
   levels: AssistantThinkingLevel[];
 }
 
+const describedModel = (provider: AssistantProvider, model: string) => {
+  const custom = customProviderOf(provider);
+
+  return (
+    findModelsDevModel(provider, model) ??
+    (custom ? findModelsDevModel(customFamilyOf(custom), model) : undefined)
+  );
+};
+
 export const modelDisplayName = (provider: AssistantProvider, model: string) => {
-  const name = findModelsDevModel(provider, model)?.name?.trim();
+  const label = customProviderOf(provider)?.modelLabel;
+
+  if (label) return label;
+
+  const name = describedModel(provider, model)?.name?.trim();
 
   return name && name.toLowerCase() !== model.trim().toLowerCase() ? name : null;
 };
@@ -27,7 +41,7 @@ const effortThinking = (values: string[]): Thinking | null => {
 
 /** How a model thinks and the levels the member can pick, from models.dev. */
 export const modelThinking = (provider: AssistantProvider, model: string): Thinking | null => {
-  const entry = findModelsDevModel(provider, model);
+  const entry = describedModel(provider, model);
 
   if (!entry) return null;
 
