@@ -52,3 +52,14 @@ export const modelKey = async (client: Db, asked: Asked = {}) => {
 
   return { ...key, model: picked };
 };
+
+export const pickedModelKey = async (client: Db, asked: Asked) => {
+  if (asked.provider && !offers(asked.provider)) {
+    throw fail(
+      'ASSISTANT_NO_CONNECTION',
+      `${providerLabel(asked.provider)} is not offered on this server. Pick another model.`,
+    );
+  }
+
+  return modelKey(client, asked);
+};

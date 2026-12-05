@@ -15,7 +15,12 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
-import { providerName, useErxesAiOnly } from '~/modules/assistant/providers';
+import {
+  type Listed,
+  providerName,
+  useAssistantProviders,
+  useErxesAiOnly,
+} from '~/modules/assistant/providers';
 import { InfoTip } from '~/modules/automations/builder/Field';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
@@ -82,7 +87,7 @@ const useSaveDefault = () => {
   );
 };
 
-const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
+const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
   const [open, setOpen] = useState(false);
   const labelId = useId();
@@ -107,7 +112,7 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
       ?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
 
   const name = chosen
-    ? `${providerName(chosen.provider, catalog.data?.data)} · ${modelName(chosen)}`
+    ? `${providerName(chosen.provider, listed)} · ${modelName(chosen)}`
     : automatic;
 
   return (
@@ -139,9 +144,11 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
             <Command.Input placeholder={t('model-search', 'Find a model')} />
             <Command.List className="max-h-popup">
               <Command.Empty>
-                {catalog.isPending
-                  ? t('model-loading', 'Loading models…')
-                  : t('model-none', 'No model matches.')}
+                {catalog.isError
+                  ? messageOf(catalog.error)
+                  : catalog.isPending
+                    ? t('model-loading', 'Loading models…')
+                    : t('model-none', 'No model matches.')}
               </Command.Empty>
               <Command.Group>
                 <Command.Item value="automatic" onSelect={() => pick(null)}>
@@ -207,7 +214,7 @@ const CodeModeSwitch = ({ enabled }: { enabled: boolean }) => {
 
 export const AssistantModelPage = () => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
-  const providers = useQuery(orpc.assistant.providers.queryOptions());
+  const providers = useAssistantProviders();
 
   const crumb = {
     label: t('model-title', 'Model'),
@@ -227,6 +234,7 @@ export const AssistantModelPage = () => {
                 <QueryState query={settings}>
                   {({ defaultProvider, defaultModel }) => (
                     <DefaultModelPicker
+                      listed={data}
                       chosen={
                         defaultProvider && defaultModel && connected.includes(defaultProvider)
                           ? { provider: defaultProvider, model: defaultModel }

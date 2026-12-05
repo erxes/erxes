@@ -18,7 +18,7 @@ import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
 import { chosenModel } from '~/modules/assistant/connections.service';
-import { offers } from '~/modules/assistant/providers';
+import { defaultModelOf, offers, providerLabel } from '~/modules/assistant/providers';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
@@ -92,12 +92,24 @@ const placeInTeam = async (
 const checkSettings = async (
   client: Db,
   { provider, portalId }: Partial<Pick<AgentSettings, 'provider' | 'portalId'>>,
+  runsOn: Pick<AgentSettings, 'provider' | 'model'>,
 ) => {
   if (
     provider &&
     !(await connectedProviders(client)).some((entry) => entry.provider === provider)
   ) {
     throw notFound('Connection');
+  }
+
+  if (
+    runsOn.provider &&
+    offers(runsOn.provider) &&
+    !runsOn.model?.trim() &&
+    !defaultModelOf(runsOn.provider)
+  ) {
+    const message = `Pick a ${providerLabel(runsOn.provider)} model`;
+
+    throw fail('INVALID_INPUT', message, { issues: [{ path: ['model'], message }] });
   }
 
   if (portalId) {
@@ -118,7 +130,7 @@ const checkSettings = async (
 export const createAgent = async (client: Db, input: NewAgent) => {
   const me = sessionMember();
 
-  await checkSettings(client, input);
+  await checkSettings(client, input, input);
 
   const { apiKey } = await createApiKey(
     client,
@@ -173,7 +185,10 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
   const keepsUnoffered =
     before.provider !== null && settings.provider === before.provider && !offers(before.provider);
 
-  await checkSettings(client, keepsUnoffered ? { ...settings, provider: undefined } : settings);
+  await checkSettings(client, keepsUnoffered ? { ...settings, provider: undefined } : settings, {
+    provider: settings.provider === undefined ? before.provider : settings.provider,
+    model: settings.model === undefined ? before.model : settings.model,
+  });
 
   const [row] = await client
     .update(agents)

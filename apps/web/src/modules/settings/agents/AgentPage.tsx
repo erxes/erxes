@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
-import { useOffered, useProviderName } from '~/modules/assistant/providers';
+import { providerName, useAssistantProviders, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
 import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
@@ -48,18 +48,26 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { runsOn } = agent;
   const offered = useOffered();
-  const providerLabel = useProviderName();
+  const providers = useAssistantProviders();
 
   if (!runsOn) return <NoProvider />;
 
-  const model = `${providerLabel(runsOn.provider)} · ${runsOn.model}`;
-
   return (
-    <p className="text-sm text-muted-foreground">
-      {agent.provider && offered(agent.provider)
-        ? t('runs-on', 'Answers with {{model}}.', { model })
-        : t('runs-on-default', "Answers with {{model}}, the organization's default.", { model })}
-    </p>
+    <QueryState query={providers} loading={null} className="items-start p-0">
+      {({ data }) => {
+        const model = `${providerName(runsOn.provider, data)} · ${runsOn.model}`;
+
+        return (
+          <p className="text-sm text-muted-foreground">
+            {agent.provider && offered(agent.provider)
+              ? t('runs-on', 'Answers with {{model}}.', { model })
+              : t('runs-on-default', "Answers with {{model}}, the organization's default.", {
+                  model,
+                })}
+          </p>
+        );
+      }}
+    </QueryState>
   );
 };
 

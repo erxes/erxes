@@ -1,5 +1,5 @@
 import { type Db, requestOrgId, withOrg } from '@erxes/core-db';
-import { type ConnectedProvider, connectedProviders, type ProviderKey } from './connectedProviders';
+import { type ConnectedProvider, connectedProviders } from './connectedProviders';
 import { buildModelCatalog, documentedModels, hasFixedCatalog } from './modelCatalog';
 import { modelDisplayName, modelThinking } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
@@ -36,6 +36,10 @@ const providerModels = async ({ provider, key }: ConnectedProvider) => {
     [...(preferred ? [preferred] : []), ...configured.map(({ id }) => id)],
   );
 
+  if (!catalog.length && customProviderOf(provider)) {
+    return { provider, label, models: [], error: `${label} returned no models.` };
+  }
+
   return {
     provider,
     label,
@@ -59,12 +63,4 @@ export const listModels = async () => {
   const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx));
 
   return { data: await Promise.all(connected.map(providerModels)) };
-};
-
-export const runnableKey = async (key: ProviderKey, wanted: string[]) => {
-  if (!customProviderOf(key.provider)) return key;
-
-  const listing = await fetchProviderModels(key);
-
-  return { ...key, models: [...listing.entries.map((entry) => entry.id), ...wanted] };
 };

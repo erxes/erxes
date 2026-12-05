@@ -19,15 +19,18 @@ export const useErxesAiOnly = () => usePlan().data?.saas === true;
 export const offeredHere = (provider: string, erxesAiOnly: boolean) =>
   !Object.hasOwn(PROVIDER_LABELS, provider) || (provider === 'erxes') === erxesAiOnly;
 
-type Listed = readonly { provider: AssistantProvider; label: string }[];
+export type Listed = readonly { provider: AssistantProvider; label: string }[];
+
+const builtinLabel = (provider: AssistantProvider) =>
+  Object.hasOwn(PROVIDER_LABELS, provider) ? PROVIDER_LABELS[provider] : undefined;
 
 export const providerName = (provider: AssistantProvider, listed: Listed = []) =>
-  listed.find((entry) => entry.provider === provider)?.label ??
-  PROVIDER_LABELS[provider] ??
-  provider;
+  listed.find((entry) => entry.provider === provider)?.label ?? builtinLabel(provider) ?? provider;
+
+export const useAssistantProviders = () => useQuery(orpc.assistant.providers.queryOptions());
 
 export const useProviderName = () => {
-  const listed = useQuery(orpc.assistant.providers.queryOptions()).data?.data;
+  const listed = useAssistantProviders().data?.data;
 
   return (provider: AssistantProvider) => providerName(provider, listed);
 };

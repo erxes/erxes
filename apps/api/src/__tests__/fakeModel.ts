@@ -187,7 +187,11 @@ export const fakeModel = async (apiKey: string | null, port = 0) => {
     req.on('end', () => {
       headers.push(req.headers);
 
-      if (apiKey !== null && req.headers.authorization !== `Bearer ${apiKey}`) {
+      const sentAuth = req.headers.authorization ?? req.headers['x-api-key'];
+
+      if (
+        apiKey === null ? sentAuth !== undefined : req.headers.authorization !== `Bearer ${apiKey}`
+      ) {
         res.writeHead(401, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             error: { message: `Invalid key ${String(req.headers.authorization)}` },

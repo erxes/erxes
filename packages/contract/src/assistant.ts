@@ -159,7 +159,7 @@ export const assistantContract = {
       path: '/assistant/providers',
       summary: 'List AI providers',
       description:
-        'The AI providers connected in Integrations that the assistant and agents run on, oldest first',
+        'The AI providers the assistant and agents run on: those connected in Integrations, oldest first, then the ones this server configures (ASSISTANT_CUSTOM_PROVIDERS)',
     })
     .output(listOf(z.object({ provider: AssistantProvider, label: z.string() }))),
   models: base
@@ -168,7 +168,7 @@ export const assistantContract = {
       path: '/assistant/models',
       summary: 'List chat models',
       description:
-        'Chat models of each AI provider connected in Integrations (its oldest active connection), best first; `error` says why a list is empty without revealing the key',
+        'Chat models of each AI provider, best first: one connected in Integrations (its oldest active connection) or configured on this server (ASSISTANT_CUSTOM_PROVIDERS); `error` says why a list is empty without revealing the key',
     })
     .output(
       z.object({

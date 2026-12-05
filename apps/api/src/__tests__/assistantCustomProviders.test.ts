@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { agents, assistantSettings } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -185,6 +187,122 @@ describe('AI providers the server names in ASSISTANT_CUSTOM_PROVIDERS', () => {
 
     expect(textOf(view)).toBe('Hello from Ollama');
     expect(keyless.chats().at(-1)?.model).toBe('llama-5');
+    expect(keyless.headers.filter((sent) => sent.authorization ?? sent['x-api-key'])).toEqual([]);
+  });
+
+  it('keeps every dated model a server lists', async () => {
+    keyed.models(['legal-2024', 'legal-2025']);
+
+    const [vllm] = (await t.member().assistant.models({})).data;
+
+    expect(vllm?.models.map((model) => model.id).toSorted()).toEqual(['legal-2024', 'legal-2025']);
+
+    keyed.models(['qwen-32b']);
+  });
+
+  it('says so when a server lists no chat model and none is configured', async () => {
+    keyed.models(['text-embedding-3']);
+
+    const [vllm] = (await t.member().assistant.models({})).data;
+
+    expect(vllm).toMatchObject({ models: [], error: 'Local vLLM returned no models.' });
+
+    keyed.models(['qwen-32b']);
+  });
+
+  it('hides header values the server echoes back in its errors', async () => {
+    const servers = parsed([
+      ...config.assistant.customProviders,
+      { id: 'gate', name: 'Gate', baseUrl: keyed.url, headers: { Authorization: 'Bearer hush42' } },
+    ]);
+
+    const before = config.assistant.customProviders;
+
+    Object.assign(config.assistant, { customProviders: servers.data });
+
+    try {
+      const gate = (await t.member().assistant.models({})).data.find(
+        (entry) => entry.provider === 'gate',
+      );
+
+      expect(keyed.headers.at(-1)?.authorization).toBe('Bearer hush42');
+      expect(gate?.error).toContain('(401)');
+      expect(gate?.error).toContain('Invalid key <key>');
+      expect(gate?.error).not.toContain('hush42');
+    } finally {
+      Object.assign(config.assistant, { customProviders: before });
+    }
+  });
+
+  it('runs a picked model without asking any server for its list first', async () => {
+    const hanging = createServer(() => undefined).listen(0);
+
+    await once(hanging, 'listening');
+
+    const address = hanging.address();
+    const port = address && typeof address === 'object' ? address.port : 0;
+    const before = config.assistant.customProviders;
+
+    const servers = parsed([
+      ...before,
+      { id: 'asleep', name: 'Asleep', baseUrl: `http://127.0.0.1:${port}/v1`, models: ['m'] },
+    ]);
+
+    Object.assign(config.assistant, { customProviders: servers.data });
+    keyed.models([], 500);
+    keyed.script(() => ({ text: 'Still here' }));
+
+    const listings = keyed.headers.length - keyed.requests.length;
+    const started = Date.now();
+
+    try {
+      const { view } = await chat(t.member(), {
+        message: userMessage('Hi'),
+        provider: 'vllm',
+        model: 'qwen-32b',
+      });
+
+      expect(textOf(view)).toBe('Still here');
+      expect(keyed.chats().at(-1)?.model).toBe('qwen-32b');
+      expect(Date.now() - started).toBeLessThan(5000);
+      expect(keyed.headers.length - keyed.requests.length).toBe(listings);
+    } finally {
+      Object.assign(config.assistant, { customProviders: before });
+      keyed.models(['qwen-32b']);
+      hanging.closeAllConnections();
+      hanging.close();
+    }
+  });
+
+  it('refuses a provider this server does not offer instead of running another', async () => {
+    await expect(
+      t.member().assistant.send({ message: userMessage('Hi'), provider: 'nowhere', model: 'x' }),
+    ).rejects.toMatchObject({ status: 400, code: 'ASSISTANT_NO_CONNECTION' });
+  });
+
+  it('refuses an AI employee on a server with no model to run', async () => {
+    const owner = t.owner();
+
+    const employee = {
+      name: 'No model',
+      instructions: 'Greet people.',
+      provider: 'vllm',
+      access: { areas: {} },
+    };
+
+    await expect(owner.agents.create(employee)).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_INPUT',
+    });
+
+    const { id } = await owner.agents.create({ ...employee, model: 'qwen-32b' });
+
+    await expect(owner.agents.update({ id, model: null })).rejects.toThrow(
+      'Pick a Local vLLM model',
+    );
+    await expect(
+      owner.agents.update({ id, provider: 'ollama', model: null }),
+    ).resolves.toMatchObject({ provider: 'ollama', model: null });
   });
 
   it('runs an AI employee on a server model it is saved with', async () => {
@@ -219,6 +337,13 @@ describe('AI providers the server names in ASSISTANT_CUSTOM_PROVIDERS', () => {
 
     expect(await owner.agents.get({ id })).toMatchObject({
       runsOn: { provider: 'ollama', model: 'llama-5' },
+    });
+
+    keyless.script(() => ({ text: 'Hi from Ollama' }));
+
+    expect(await owner.agents.try({ id, text: 'Hi', restart: true })).toMatchObject({
+      answer: 'Hi from Ollama',
+      model: 'llama-5',
     });
   });
 });

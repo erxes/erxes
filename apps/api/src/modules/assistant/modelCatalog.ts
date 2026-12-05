@@ -187,10 +187,11 @@ export const buildModelCatalog = (
 
   const preferredIds = preferred.filter((id) => usable.has(id));
   const newest = latestSnapshots(usable.keys());
+  const builtin = BuiltinAssistantProvider.safeParse(provider).success;
 
   const ranked = [...usable.values()]
     .filter(({ id }) => {
-      const alias = snapshotAlias(id);
+      const alias = builtin && snapshotAlias(id);
 
       return (
         !alias || preferredIds.includes(id) || (!usable.has(alias) && newest.get(alias) === id)

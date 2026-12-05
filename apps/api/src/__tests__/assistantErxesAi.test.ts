@@ -175,13 +175,17 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
         owner.assistant.updateSettings({ defaultProvider: 'openai', defaultModel: 'gpt-5.6' }),
       ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
+      await expect(
+        t.member().assistant.send({
+          message: userMessage('Hi'),
+          provider: 'openai',
+          model: 'gpt-5.6',
+        }),
+      ).rejects.toMatchObject({ status: 400, code: 'ASSISTANT_NO_CONNECTION' });
+
       gateway.script(() => ({ text: 'Hello from erxes AI' }));
 
-      const { view } = await chat(t.member(), {
-        message: userMessage('Hi'),
-        provider: 'openai',
-        model: 'gpt-5.6',
-      });
+      const { view } = await chat(t.member(), { message: userMessage('Hi') });
 
       expect(textOf(view)).toBe('Hello from erxes AI');
       expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');

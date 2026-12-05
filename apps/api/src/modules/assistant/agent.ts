@@ -18,7 +18,6 @@ import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
-import { runnableKey } from './models.service';
 import { agentCaller, teamAgentOf } from './teamAgent';
 
 type Member = Extract<Caller, { type: 'user' }>;
@@ -110,10 +109,9 @@ export const assistantAgent: Agent = {
   setup: async (scope) => {
     const { thread, member } = await threadCaller(scope);
 
-    return enterScope(member, scope.orgId, async () => {
-      const { keys, wanted, assistant } = await withOrg(scope.orgId, async (tx) => {
-        const settings = await getSettings(tx);
-        const { codeMode } = settings;
+    return enterScope(member, scope.orgId, () =>
+      withOrg(scope.orgId, async (tx) => {
+        const { codeMode } = await getSettings(tx);
         const plugins = await installedPlugins(tx);
         const connected = await connectedProviders(tx);
         const skills = skillsFor(plugins);
@@ -133,6 +131,8 @@ export const assistantAgent: Agent = {
             lastDenial = denial;
           },
         };
+
+        const keys = connected.flatMap(({ key }) => (key ? [key] : []));
 
         const extension = defineExtension({
           name: 'assistant',
@@ -159,31 +159,11 @@ export const assistantAgent: Agent = {
         });
 
         return {
-          keys: connected.flatMap(({ key }) => (key ? [key] : [])),
-          wanted: [
-            { provider: settings.defaultProvider, model: settings.defaultModel },
-            { provider: own?.agent.provider, model: own?.agent.model },
-          ],
-          assistant: extension,
+          models: modelsFor(keys),
+          extensions: [extension],
+          agent: { extensions: [extension] },
         };
-      });
-
-      const runnable = await Promise.all(
-        keys.map((key) =>
-          runnableKey(
-            key,
-            wanted.flatMap(({ provider, model }) =>
-              provider === key.provider && model ? [model] : [],
-            ),
-          ),
-        ),
-      );
-
-      return {
-        models: modelsFor(runnable),
-        extensions: [assistant],
-        agent: { extensions: [assistant] },
-      };
-    });
+      }),
+    );
   },
 };

@@ -1,8 +1,21 @@
-import type { Api, Model, OpenAICompletionsCompat, ProviderStreams } from '@earendil-works/pi-ai';
+import type {
+  Api,
+  Model,
+  ModelType,
+  OpenAICompletionsCompat,
+  ProviderHeaders,
+  ProviderStreams,
+} from '@earendil-works/pi-ai';
 import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
-import { createModels, createProvider, hasApi } from '@earendil-works/pi-ai/models';
+import {
+  createModels,
+  createProvider,
+  hasApi,
+  isModelType,
+  type MutableModels,
+} from '@earendil-works/pi-ai/models';
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { kimiCodingProvider } from '@earendil-works/pi-ai/providers/kimi-coding';
 import { moonshotaiProvider } from '@earendil-works/pi-ai/providers/moonshotai';
@@ -193,10 +206,40 @@ const catalogOf = (endpoint: Endpoint): readonly Model<Api>[] => {
 
 const KEYLESS = 'unused';
 
-export const runKey = (apiKey: string) => apiKey || KEYLESS;
+const AUTH_HEADERS = ['authorization', 'x-api-key'];
+
+interface RunKey {
+  apiKey: string;
+  headers?: Record<string, string> | undefined;
+}
+
+export const runAuth = ({
+  apiKey,
+  headers = {},
+}: RunKey): { apiKey: string; headers?: ProviderHeaders } => {
+  if (apiKey) return { apiKey };
+
+  const given = new Set(Object.keys(headers).map((name) => name.toLowerCase()));
+
+  return {
+    apiKey: KEYLESS,
+    headers: Object.fromEntries(
+      AUTH_HEADERS.filter((name) => !given.has(name)).map((name) => [name, null]),
+    ),
+  };
+};
+
+type RunEndpoint = Endpoint & RunKey;
+
+const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string) => {
+  const custom = customProviderOf(provider);
+  const key = keys.find((entry) => entry.provider === provider);
+
+  return custom && key ? customModel(custom, key.baseUrl, id) : undefined;
+};
 
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */
-export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
+export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
   const models = createModels();
 
   for (const key of keys) {
@@ -208,14 +251,29 @@ export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
         id: key.provider,
         name,
         baseUrl: key.baseUrl,
-        auth: { apiKey: { name, resolve: async () => ({ auth: { apiKey: runKey(key.apiKey) } }) } },
+        auth: { apiKey: { name, resolve: async () => ({ auth: runAuth(key) }) } },
         models: catalogOf(key),
         api,
       }),
     );
   }
 
-  return models;
+  const getModel = models.getModel.bind(models);
+  const getModelOfType = models.getModelOfType.bind(models);
+
+  return Object.assign(models, {
+    getModel: (provider: string, id: string) =>
+      getModel(provider, id) ?? servedModel(keys, provider, id),
+    getModelOfType: <TType extends ModelType>(type: TType, provider: string, id: string) => {
+      const found = getModelOfType(type, provider, id);
+
+      if (found) return found;
+
+      const served = servedModel(keys, provider, id);
+
+      return served && isModelType(served, type) ? served : undefined;
+    },
+  });
 };
 
 /** One model at the connection's address, for a request outside a conversation. */
@@ -224,10 +282,17 @@ export const modelOf = (endpoint: Endpoint, id: string) =>
 
 const MESSAGE_LIMIT = 200;
 
+const configuredHeaderValues = () =>
+  config.assistant.customProviders.flatMap((custom) =>
+    Object.values(custom.headers).filter((value) => value.trim()),
+  );
+
 export const sanitizeProviderMessage = (message: unknown, apiKey: string) => {
   if (typeof message !== 'string') return '';
 
-  const redacted = (apiKey ? message.split(apiKey).join('<key>') : message)
+  const redacted = [apiKey, ...configuredHeaderValues()]
+    .filter(Boolean)
+    .reduce((text, secret) => text.split(secret).join('<key>'), message)
     .replace(/\b(sk|xai|key)[-_][\w*.-]+/gi, '<key>')
     .replace(/[A-Za-z0-9_*]{32,}/g, '<redacted>')
     .replace(/\s+/g, ' ')
