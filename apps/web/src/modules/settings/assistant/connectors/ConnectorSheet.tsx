@@ -194,6 +194,7 @@ export const AddConnectorSheet = ({
             onChange={setAuth}
             keep={false}
             registers={Boolean(found.oauth?.dynamicRegistration)}
+            serverApp={Boolean(found.oauth?.serverApp)}
             callbackUrl={found.callbackUrl}
           />
         </>
@@ -273,6 +274,7 @@ export const EditConnectorSheet = ({
               ? Boolean(reprobed.oauth?.dynamicRegistration)
               : server.dynamicClient || !server.clientId
           }
+          serverApp={reprobed ? Boolean(reprobed.oauth?.serverApp) : server.serverApp}
           callbackUrl={reprobed?.callbackUrl ?? null}
         />
       )}

@@ -26,6 +26,7 @@ const SECRETS = [
   'CLOUDFLARE_API_TOKEN',
   'QUICK_QR_PASSWORD',
   'INTEGRATION_OAUTH_APPS',
+  'MCP_OAUTH_APPS',
   'META_APP_SECRET',
   'META_RELAY_KEY',
   'GITHUB_APP_PRIVATE_KEY',
@@ -59,7 +60,7 @@ const oauthApps = optional(z.string())
     } catch {
       ctx.addIssue({
         code: 'custom',
-        message: 'INTEGRATION_OAUTH_APPS is JSON: {"google":{"clientId":"…","clientSecret":"…"}}',
+        message: 'JSON: {"<key>":{"clientId":"…","clientSecret":"…"}}',
       });
 
       return z.NEVER;
@@ -181,6 +182,7 @@ const Env = z
     QUICK_QR_PASSWORD: text,
 
     INTEGRATION_OAUTH_APPS: oauthApps,
+    MCP_OAUTH_APPS: oauthApps,
     INTEGRATION_OAUTH_CALLBACK_URL: optional(z.url()),
     META_APP_ID: optional(z.string().regex(/^\d+$/, 'META_APP_ID is the Meta app id, digits only')),
     META_APP_SECRET: text,

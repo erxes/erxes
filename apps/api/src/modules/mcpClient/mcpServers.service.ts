@@ -2,6 +2,7 @@ import type { McpProbe, NewMcpServer } from '@erxes/core-contract/mcpServers';
 import {
   apiKeys,
   caller,
+  type Db,
   type McpOAuthMeta,
   type McpTool,
   mcpServers,
@@ -9,12 +10,14 @@ import {
   requestOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import { count, eq, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { fixedWindow } from '~/http/rateLimit';
+import { lockKeys } from '~/lib/locks';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { ownerFor } from './access';
 import { authHeaders, type Sealed, saveSealed } from './credentials';
-import { callbackUrl, discoverOAuth } from './oauth';
+import { callbackUrl, discoverOAuth, serverMcpClient } from './oauth';
 import { editableServer, freeSlug, listed, nameFrom, reached, visibleServer } from './queries';
 import { type Endpoint, knock, listTools, serverNameOf, withClient } from './remote';
 
@@ -42,7 +45,21 @@ export const inspect = (endpoint: Endpoint) =>
 
 const BEARER_SCHEME = /(?:^|,\s*)bearer(?:\s|$)/i;
 
+let probeCount: ReturnType<typeof fixedWindow> | undefined;
+
+const countProbe = async () => {
+  probeCount ??= fixedWindow({ windowSeconds: 60, max: 30 });
+
+  const retryAfter = await probeCount(`mcp-probe:${requestOrgId()}:${caller('user').userId}`);
+
+  if (retryAfter !== null) {
+    throw fail('TOO_MANY_REQUESTS', `Too many checks: try again in ${retryAfter} seconds`);
+  }
+};
+
 export const probeServer = async (url: string): Promise<McpProbe> => {
+  await countProbe();
+
   const answer = await knocked(url);
 
   const base = {
@@ -76,6 +93,7 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
     oauth: {
       issuer: meta.issuer,
       dynamicRegistration: Boolean(meta.registrationEndpoint),
+      serverApp: serverMcpClient(meta) !== null,
       scopes: meta.scopes,
     },
   };
@@ -106,7 +124,31 @@ export const oauthMetaFor = async (url: string, clientId: string | undefined) =>
 
   if (!meta) throw fail('MCP_REFUSED', 'This server has no OAuth sign-in');
 
-  return { ...meta, clientId: clientId ?? null };
+  return { ...meta, clientId: serverMcpClient(meta) ? null : (clientId ?? null) };
+};
+
+const ORG_CONNECTORS = 20;
+
+const PERSONAL_CONNECTORS = 10;
+
+const ensureRoom = async (tx: Db, ownerId: string | null) => {
+  await lockKeys(tx, [`mcp-servers:${requestOrgId()}:${ownerId ?? 'org'}`]);
+
+  const [held] = await tx
+    .select({ total: count() })
+    .from(mcpServers)
+    .where(ownerId ? eq(mcpServers.ownerId, ownerId) : isNull(mcpServers.ownerId));
+
+  const max = ownerId ? PERSONAL_CONNECTORS : ORG_CONNECTORS;
+
+  if ((held?.total ?? 0) >= max) {
+    throw fail(
+      'LIMIT_EXCEEDED',
+      ownerId
+        ? `You can hold ${max} personal connectors; remove one first`
+        : `The organisation can hold ${max} connectors; remove one first`,
+    );
+  }
 };
 
 interface Saved {
@@ -122,6 +164,8 @@ interface Saved {
 
 const insertServer = (saved: Saved) =>
   withOrg(requestOrgId(), async (tx) => {
+    await ensureRoom(tx, saved.ownerId);
+
     const id = newId();
     const { sealed, ...fields } = saved;
 
@@ -150,14 +194,16 @@ export const createServer = async (input: NewMcpServer) => {
   const ownerId = ownerFor(input.scope);
 
   if (input.auth === 'oauth') {
+    const oauthMeta = await oauthMetaFor(input.url, input.clientId);
+
     return insertServer({
       name: nameFrom(input.name, null, input.url),
       url: input.url,
       auth: 'oauth',
       status: 'needs_auth',
       ownerId,
-      sealed: { clientSecret: input.clientSecret },
-      oauthMeta: await oauthMetaFor(input.url, input.clientId),
+      sealed: serverMcpClient(oauthMeta) ? {} : { clientSecret: input.clientSecret },
+      oauthMeta,
       tools: [],
     });
   }

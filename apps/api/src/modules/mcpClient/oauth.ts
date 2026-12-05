@@ -8,6 +8,7 @@ import {
   refreshAuthorization,
 } from '@modelcontextprotocol/client';
 import { z } from 'zod';
+import { config } from '~/config';
 import { coreKey } from '~/lib/coreKey';
 import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { fetchOutbound } from '~/lib/outbound';
@@ -165,10 +166,30 @@ export const authorizationUrl = (
   return url.toString();
 };
 
-const clientOf = (meta: McpOAuthMeta, sealed: Sealed) => ({
-  client_id: meta.clientId ?? '',
-  ...(sealed.clientSecret ? { client_secret: sealed.clientSecret } : {}),
-});
+const keysOf = (value: string | null) => {
+  if (!value) return [];
+
+  const url = URL.parse(value);
+
+  return url ? [value, value.replace(/\/+$/, ''), url.origin, url.hostname] : [value];
+};
+
+export const serverMcpClient = (meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>) =>
+  [meta.authorizationServer, meta.issuer]
+    .flatMap(keysOf)
+    .map((key) => config.integrations.mcpOAuthApps[key])
+    .find((client) => client !== undefined) ?? null;
+
+const clientOf = (meta: McpOAuthMeta, sealed: Sealed) => {
+  const server = serverMcpClient(meta);
+
+  if (server) return { client_id: server.clientId, client_secret: server.clientSecret };
+
+  return {
+    client_id: meta.clientId ?? '',
+    ...(sealed.clientSecret ? { client_secret: sealed.clientSecret } : {}),
+  };
+};
 
 const sealedFrom = (tokens: OAuthTokens, before: Sealed): Sealed => ({
   ...before,

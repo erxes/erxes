@@ -60,6 +60,7 @@ export const McpServer = createSelectSchema(mcpServers, {
     scope: IntegrationScope,
     clientId: z.string().nullable(),
     dynamicClient: z.boolean(),
+    serverApp: z.boolean(),
     editable: z.boolean(),
   });
 
@@ -95,6 +96,7 @@ export const McpProbe = z.object({
     .object({
       issuer: z.string().nullable(),
       dynamicRegistration: z.boolean(),
+      serverApp: z.boolean(),
       scopes: z.array(z.string()),
     })
     .nullable(),
@@ -122,9 +124,16 @@ export const McpServerChanges = Credentials.extend({
 
 export type McpServerChanges = z.infer<typeof McpServerChanges>;
 
-const { INVALID_URL, MCP_UNREACHABLE, MCP_REFUSED, NOT_SET_UP } = ERRORS;
+const { INVALID_URL, MCP_UNREACHABLE, MCP_REFUSED, NOT_SET_UP, LIMIT_EXCEEDED } = ERRORS;
 
-const base = oc.errors({ ...COMMON_ERRORS, INVALID_URL, MCP_UNREACHABLE, MCP_REFUSED, NOT_SET_UP });
+const base = oc.errors({
+  ...COMMON_ERRORS,
+  INVALID_URL,
+  MCP_UNREACHABLE,
+  MCP_REFUSED,
+  NOT_SET_UP,
+  LIMIT_EXCEEDED,
+});
 
 export const mcpServersContract = {
   probeMcpServer: base
@@ -133,7 +142,7 @@ export const mcpServersContract = {
       path: '/mcp-servers/probe',
       summary: 'Check an MCP server',
       description:
-        'How the remote MCP server at `url` signs in (none, OAuth, or a token) and, when it is open, its tools. 400 INVALID_URL for a private or non-https address, 502 MCP_UNREACHABLE when it does not answer as an MCP server',
+        'How the remote MCP server at `url` signs in (none, OAuth, or a token) and, when it is open, its tools. 400 INVALID_URL for a private, non-https or erxes address, 502 MCP_UNREACHABLE when it does not answer as an MCP server, 429 TOO_MANY_REQUESTS past 30 checks a minute',
       spec: readsByPost,
     })
     .input(z.object({ url: ServerUrl }))
@@ -164,7 +173,7 @@ export const mcpServersContract = {
       successStatus: 201,
       summary: 'Add an MCP connector',
       description:
-        'Connects a remote MCP server for the member (`personal`) or the organisation (`org`, assistant.manage). A token or headers are checked live and kept in the vault; an OAuth server is saved needing sign-in, then `authorize` starts it. 400 MCP_REFUSED when the server refuses the credentials, 502 MCP_UNREACHABLE when it does not answer',
+        'Connects a remote MCP server for the member (`personal`) or the organisation (`org`, assistant.manage). A token or headers are checked live and kept in the vault; an OAuth server is saved needing sign-in, then `authorize` starts it. 400 MCP_REFUSED when the server refuses the credentials, 502 MCP_UNREACHABLE when it does not answer, 400 LIMIT_EXCEEDED past 20 organisation or 10 personal connectors',
     })
     .input(NewMcpServer)
     .output(McpServer),

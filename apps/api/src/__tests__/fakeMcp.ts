@@ -63,10 +63,11 @@ interface Seen {
   registered: number;
   refreshed: number;
   exchanged: number;
+  clients: { id: string | null; secret: string | null }[];
 }
 
 export const fakeMcp = async () => {
-  const seen: Seen = { calls: [], registered: 0, refreshed: 0, exchanged: 0 };
+  const seen: Seen = { calls: [], registered: 0, refreshed: 0, exchanged: 0, clients: [] };
 
   const grants = new Map<string, Grant>();
   const access = new Map<string, number>();
@@ -91,6 +92,8 @@ export const fakeMcp = async () => {
     const form = new URLSearchParams(await readBody(req));
     const code = form.get('code') ?? '';
     const grant = grants.get(code);
+
+    seen.clients.push({ id: form.get('client_id'), secret: form.get('client_secret') });
 
     if (form.get('grant_type') === 'refresh_token') {
       if (!refresh.delete(form.get('refresh_token') ?? '')) {

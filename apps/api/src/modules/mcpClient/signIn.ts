@@ -9,6 +9,7 @@ import {
   exchangeCode,
   newState,
   registerErxes,
+  serverMcpClient,
   type State,
 } from './oauth';
 import { editableServer } from './queries';
@@ -21,6 +22,10 @@ const registered = async (id: string, redirectUri: string) => {
   if (loaded.row.auth !== 'oauth' || !meta) {
     throw fail('NOT_SET_UP', 'This connector does not sign in with OAuth');
   }
+
+  const server = serverMcpClient(meta);
+
+  if (server) return { ...meta, clientId: server.clientId };
 
   if (meta.clientId) return { ...meta, clientId: meta.clientId };
 

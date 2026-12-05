@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { authHeaders, readSealed, type Sealed, saveSealed, type ServerRow } from './credentials';
 import { refreshTokens } from './oauth';
-import { McpAuthError, withClient } from './remote';
+import { McpAuthError, McpReachError, withClient } from './remote';
 
 const REFRESH_MARGIN_SECONDS = 60;
 
@@ -73,7 +73,30 @@ const endpointOf = ({ row, sealed }: Loaded) => ({
   headers: authHeaders(row.auth, sealed),
 });
 
-export const withServer = async <T>(
+const CALLS_PER_ORG = 5;
+
+const inFlight = new Map<string, number>();
+
+const held = async <T>(orgId: string, run: () => Promise<T>) => {
+  const calls = inFlight.get(orgId) ?? 0;
+
+  if (calls >= CALLS_PER_ORG) {
+    throw new McpReachError('Too many MCP tool calls at once; try again shortly');
+  }
+
+  inFlight.set(orgId, calls + 1);
+
+  try {
+    return await run();
+  } finally {
+    const left = (inFlight.get(orgId) ?? 1) - 1;
+
+    if (left > 0) inFlight.set(orgId, left);
+    else inFlight.delete(orgId);
+  }
+};
+
+const reachServer = async <T>(
   orgId: string,
   loaded: Loaded,
   run: (client: Client) => Promise<T>,
@@ -90,3 +113,9 @@ export const withServer = async <T>(
     return withClient(endpointOf(await renew(orgId, current)), run);
   }
 };
+
+export const withServer = <T>(
+  orgId: string,
+  loaded: Loaded,
+  run: (client: Client) => Promise<T>,
+): Promise<T> => held(orgId, () => reachServer(orgId, loaded, run));

@@ -144,14 +144,17 @@ export const AuthFields = ({
   onChange,
   keep,
   registers,
+  serverApp,
   callbackUrl,
 }: FieldsProps & {
   methods: readonly AuthKind[];
   registers: boolean;
+  serverApp: boolean;
   callbackUrl: string | null;
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const id = useId();
+  const ownApp = draft.auth === 'oauth' && !serverApp;
 
   if (!methods.some((method) => method !== 'none')) return null;
 
@@ -185,10 +188,10 @@ export const AuthFields = ({
         </div>
       )}
       {draft.auth === 'headers' && <HeaderRows draft={draft} onChange={onChange} keep={keep} />}
-      {draft.auth === 'oauth' && !registers && (
+      {ownApp && !registers && (
         <ClientFields draft={draft} onChange={onChange} callbackUrl={callbackUrl} />
       )}
-      {draft.auth === 'oauth' && registers && (
+      {ownApp && registers && (
         <Collapsible>
           <Collapsible.Trigger>
             <span className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">

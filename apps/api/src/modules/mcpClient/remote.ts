@@ -6,6 +6,7 @@ import {
   StreamableHTTPClientTransport,
   type Tool,
 } from '@modelcontextprotocol/client';
+import { config } from '~/config';
 import { fetchOutbound, OutboundError } from '~/lib/outbound';
 import { repeatWhile } from '~/lib/sequence';
 
@@ -50,7 +51,42 @@ const watched = () => {
   return { seen, fetch };
 };
 
+const SUBDOMAIN = '{subdomain}';
+
+const hostOf = (url: string | undefined) => (url ? (URL.parse(url)?.hostname ?? null) : null);
+
+const ownHosts = () => {
+  const app = config.app.url;
+  const wildcard = app.includes(`${SUBDOMAIN}.`);
+  const appHost = hostOf(app.replace(SUBDOMAIN, 'x'));
+  const base = wildcard && appHost ? appHost.slice(2) : appHost;
+
+  return {
+    exact: [
+      base,
+      hostOf(config.integrations.oauthCallbackUrl),
+      config.saas.enabled ? hostOf(config.saas.platformUrl) : null,
+    ].filter((host) => host !== null),
+    suffix: wildcard ? base : null,
+  };
+};
+
+const ensureExternal = (url: string) => {
+  if (config.outbound.allowPrivate) return;
+
+  const host = hostOf(url)?.toLowerCase();
+
+  if (!host) return;
+
+  const own = ownHosts();
+  const itself = own.exact.includes(host) || Boolean(own.suffix && host.endsWith(`.${own.suffix}`));
+
+  if (itself) throw new OutboundError('Connect to an external MCP server, not erxes itself');
+};
+
 export const withClient = async <T>(endpoint: Endpoint, run: (client: Client) => Promise<T>) => {
+  ensureExternal(endpoint.url);
+
   const { seen, fetch } = watched();
   const client = new Client({ name: 'erxes', version: '1.0.0' });
 
@@ -163,6 +199,8 @@ const reachError = (error: unknown) => {
 };
 
 export const knock = async (url: string): Promise<Knock> => {
+  ensureExternal(url);
+
   const streamable = await knockStreamable(url).catch(reachError);
 
   if (streamable.kind !== 'none') return streamable;

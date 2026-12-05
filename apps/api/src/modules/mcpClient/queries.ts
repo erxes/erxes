@@ -1,10 +1,11 @@
-import { type Db, mcpServers } from '@erxes/core-db';
+import { type Db, type McpOAuthMeta, mcpServers } from '@erxes/core-db';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { OutboundError } from '~/lib/outbound';
 import { editableSql, ensureEditable, listedServers } from './access';
 import type { Loaded } from './connection';
 import { readSealed } from './credentials';
+import { serverMcpClient } from './oauth';
 import { McpAuthError, McpReachError } from './remote';
 
 const SLUG_CHARS = 24;
@@ -19,8 +20,19 @@ const serverColumns = () => ({
   editable: editableSql(),
 });
 
-export const listed = (tx: Db) =>
-  tx.select(serverColumns()).from(mcpServers).where(listedServers()).orderBy(asc(mcpServers.name));
+const withServerApp = <T extends { oauthMeta: McpOAuthMeta | null }>(row: T) => ({
+  ...row,
+  serverApp: row.oauthMeta !== null && serverMcpClient(row.oauthMeta) !== null,
+});
+
+export const listed = async (tx: Db) =>
+  (
+    await tx
+      .select(serverColumns())
+      .from(mcpServers)
+      .where(listedServers())
+      .orderBy(asc(mcpServers.name))
+  ).map(withServerApp);
 
 export const visibleServer = async (tx: Db, id: string) => {
   const [row] = await tx
@@ -31,7 +43,7 @@ export const visibleServer = async (tx: Db, id: string) => {
 
   if (!row) throw notFound('MCP connector');
 
-  return row;
+  return withServerApp(row);
 };
 
 export const editableServer = async (tx: Db, id: string): Promise<Loaded> => {

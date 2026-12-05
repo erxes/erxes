@@ -6,6 +6,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { type Loaded, markNeedsAuth, withServer } from './connection';
 import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
 import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
+import { serverMcpClient } from './oauth';
 import { editableServer, visibleServer } from './queries';
 import { listTools, McpAuthError, McpReachError } from './remote';
 
@@ -57,7 +58,7 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
         status: 'needs_auth' as const,
         tools: [],
       },
-      sealed: { clientSecret },
+      sealed: serverMcpClient(meta) ? {} : { clientSecret },
     };
   }
 
