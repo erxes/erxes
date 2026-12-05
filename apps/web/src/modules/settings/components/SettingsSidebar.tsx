@@ -14,12 +14,9 @@ import {
   IconMail,
   IconMoodSmile,
   IconPlugConnected,
-  IconRobot,
   IconSettings,
   IconShieldCheck,
   IconShieldHalf,
-  IconSparkles,
-  IconCode,
   IconKey,
   IconTrash,
   IconCertificate,
@@ -32,7 +29,7 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 import { NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
-import { Children, type ReactNode, useEffect } from 'react';
+import { Children, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCan } from '~/modules/auth/session';
@@ -41,6 +38,7 @@ import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
+import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
 
 interface SettingsPath {
@@ -182,6 +180,23 @@ export const useSettingsReturn = () => {
   }, [pathname, search]);
 };
 
+const useActiveItemInView = () => {
+  const { pathname } = useLocation();
+  const content = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const links = content.current?.querySelectorAll('a') ?? [];
+
+    const active = [...links].find(
+      (link) => pathname === link.pathname || pathname.startsWith(`${link.pathname}/`),
+    );
+
+    active?.scrollIntoView({ block: 'nearest' });
+  }, [pathname]);
+
+  return content;
+};
+
 /** Back to where settings were opened from; opened directly, it goes home. */
 function SettingsExitButton() {
   const navigate = useNavigate();
@@ -206,6 +221,7 @@ function SettingsExitButton() {
 /** Settings that belong to the signed-in member, not the organisation. */
 const useSettingsAccountPaths = (): SettingsPath[] => {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
+  const can = useCan();
 
   return [
     { name: t('profile', 'Profile'), to: paths.settings.profile, icon: IconUserCircle },
@@ -215,35 +231,12 @@ const useSettingsAccountPaths = (): SettingsPath[] => {
       to: paths.settings.notifications,
       icon: IconBellCog,
     },
-  ];
-};
-
-const useSettingsAssistantPaths = (): SettingsPath[] => {
-  const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
-  const can = useCan();
-
-  return [
     ...(can('assistant.chat')
       ? [
           {
-            name: t('assistant-appearance', 'Appearance'),
-            to: paths.settings.assistantAppearance,
+            name: t('assistant-look', 'Assistant look'),
+            to: paths.settings.assistantLook,
             icon: IconMoodSmile,
-          },
-          { name: t('agents', 'Agents'), to: paths.settings.agents, icon: IconRobot },
-        ]
-      : []),
-    ...(can('assistant.manage')
-      ? [
-          {
-            name: t('assistant-model', 'Default model'),
-            to: paths.settings.assistantModel,
-            icon: IconSparkles,
-          },
-          {
-            name: t('assistant-code-mode', 'Code mode'),
-            to: paths.settings.assistantCodeMode,
-            icon: IconCode,
           },
         ]
       : []),
@@ -285,7 +278,7 @@ function PluginSettingsLinks() {
   );
 }
 
-/** Exit, the member's own account first, then the workspace settings, the assistant's, then links to the plugins'. */
+/** Exit, the member's own account first, then the workspace settings, the assistant's, the data model, developer tools, then links to the plugins'. */
 export function SettingsSidebar() {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
   const workspace = useSettingsWorkspacePaths();
@@ -293,11 +286,12 @@ export function SettingsSidebar() {
   const dataModel = useSettingsDataModelPaths();
   const account = useSettingsAccountPaths();
   const assistant = useSettingsAssistantPaths();
+  const content = useActiveItemInView();
 
   return (
     <>
       <SettingsExitButton />
-      <Sidebar.Content>
+      <Sidebar.Content ref={content}>
         <SettingsNavigationGroup name={t('account', 'Account')}>
           {account.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
@@ -308,6 +302,11 @@ export function SettingsSidebar() {
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
           ))}
         </SettingsNavigationGroup>
+        <SettingsNavigationGroup name={t('assistant', 'Assistant')}>
+          {assistant.map((item) => (
+            <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
+          ))}
+        </SettingsNavigationGroup>
         <SettingsNavigationGroup name={t('data-model', 'Data model')}>
           {dataModel.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
@@ -315,11 +314,6 @@ export function SettingsSidebar() {
         </SettingsNavigationGroup>
         <SettingsNavigationGroup name={t('developer', 'Developer')}>
           {developer.map((item) => (
-            <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
-          ))}
-        </SettingsNavigationGroup>
-        <SettingsNavigationGroup name={t('assistant', 'Assistant')}>
-          {assistant.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
           ))}
         </SettingsNavigationGroup>

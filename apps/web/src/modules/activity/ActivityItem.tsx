@@ -129,7 +129,7 @@ const AgentBadge = ({ activity }: { activity: Activity }) => {
 
   return (
     <Badge variant="info" title={activity.agentKeyName ?? undefined}>
-      {t('agent', 'Agent')}
+      {t('agent', 'AI employee')}
     </Badge>
   );
 };

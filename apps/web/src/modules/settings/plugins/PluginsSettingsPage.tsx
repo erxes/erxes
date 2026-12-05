@@ -21,7 +21,7 @@ import { useCan, useSession } from '~/modules/auth/session';
 /** What each scope lets a plugin do in core, in words. */
 const SCOPE_LABELS: Record<string, string> = {
   'activities:write': 'Add entries to customer and company timelines',
-  'agents:run': 'Run its AI agents on your AI provider',
+  'agents:run': 'Run its AI employees on your AI provider',
   'audit:write': 'Record its changes in the audit log',
   'customers:read': 'Read and search customers and companies',
   'customers:write': 'Create and edit customers and companies',

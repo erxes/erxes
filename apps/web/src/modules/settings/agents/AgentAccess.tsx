@@ -54,7 +54,7 @@ const TheirKey = ({ apiKey }: { apiKey: ApiKey }) => {
       <Alert.Description>
         {t(
           'access-theirs-text',
-          'The agent acts by the access of the member who made it, never beyond it.',
+          'The AI employee acts by the access of the member who made it, never beyond it.',
         )}
       </Alert.Description>
     </Alert>
@@ -111,9 +111,13 @@ export const AgentAccess = ({
 
   const update = useUpdateKey(onSaved);
 
-  const opens = t('access-opens', 'Anyone who chats with this agent could then use: {{list}}.', {
-    list: opened.join(', '),
-  });
+  const opens = t(
+    'access-opens',
+    'Anyone who chats with this AI employee could then use: {{list}}.',
+    {
+      list: opened.join(', '),
+    },
+  );
 
   const submit = () => update.mutate({ id: apiKey.id, ...keyRules(draft) });
 
@@ -144,7 +148,7 @@ export const AgentAccess = ({
       <AccessSection draft={draft} onChange={(next) => setDraft(fitLimits(next))} />
       {opened.length > 0 && (
         <Alert variant="destructive">
-          <Alert.Title>{t('access-customers', 'This agent talks to customers')}</Alert.Title>
+          <Alert.Title>{t('access-customers', 'This AI employee talks to customers')}</Alert.Title>
           <Alert.Description>{opens}</Alert.Description>
         </Alert>
       )}

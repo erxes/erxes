@@ -12,8 +12,6 @@ import {
 
 export type AvatarBody = AssistantAppearance['body'];
 
-export type AvatarColor = AssistantAppearance['color'];
-
 const normalize = (radii: number[], max = 1) => {
   const peak = Math.max(...radii);
 
@@ -54,18 +52,4 @@ export const BODIES: Record<AvatarBody, number[]> = {
     profileFromPolygon(hullOfCircles({ x: 0, y: 0.28, r: 0.66 }, { x: 0, y: -0.96, r: 0.05 })),
     1.04,
   ),
-};
-
-export const COLORS: Record<AvatarColor, string> = {
-  ink: 'var(--color-foreground)',
-  brown: '#8b5e3c',
-  red: '#e8483f',
-  orange: '#f08a24',
-  amber: '#f0b429',
-  green: '#3ecf8e',
-  teal: '#2fbfa0',
-  blue: '#3b93f0',
-  violet: '#8b5cf6',
-  pink: '#e152b0',
-  grey: '#a3a3a3',
 };

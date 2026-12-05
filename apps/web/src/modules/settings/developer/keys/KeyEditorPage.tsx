@@ -168,7 +168,9 @@ export const KeyEditorPage = () => {
               ...(plugin
                 ? [
                     {
-                      label: t('plugin-crumb', '{{plugin}} agents', { plugin: titleOf(plugin) }),
+                      label: t('plugin-crumb', '{{plugin}} AI employees', {
+                        plugin: titleOf(plugin),
+                      }),
                       to: paths.settings.pluginKeys,
                       icon: IconRobot,
                     },

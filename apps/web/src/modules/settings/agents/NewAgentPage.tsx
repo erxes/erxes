@@ -97,7 +97,7 @@ const AgentForm = ({
       onError: (failure) =>
         toast({
           variant: 'destructive',
-          title: t('create-failed', 'Could not make the agent'),
+          title: t('create-failed', 'Could not add the AI employee'),
           description: messageOf(failure),
         }),
     }),
@@ -122,7 +122,7 @@ const AgentForm = ({
           }
         >
           {create.isPending && <Spinner size="sm" />}
-          {t('create', 'Make agent')}
+          {t('create', 'Add AI employee')}
         </Button>
       </div>
     </div>
@@ -150,8 +150,8 @@ export const NewAgentPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot },
-              { label: t('add', 'New agent'), to: paths.settings.agentNew },
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
+              { label: t('add', 'New AI employee'), to: paths.settings.agentNew },
             ]}
           />
         </PageHeader.Start>

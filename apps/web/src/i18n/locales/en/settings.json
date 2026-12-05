@@ -128,13 +128,13 @@
     "portal-key-help": "A portal’s apps or server, for what its customers may see",
     "tab-members": "Team member keys",
     "tab-portal": "Portal keys",
-    "tab-plugins": "Plugin agent keys",
-    "plugins-empty": "No plugin agent keys yet",
-    "plugins-empty-description": "A plugin’s AI agents act by one.",
+    "tab-plugins": "Plugin AI employee keys",
+    "plugins-empty": "No plugin AI employee keys yet",
+    "plugins-empty-description": "A plugin’s AI employees act by one.",
     "plugin": "Plugin",
-    "plugin-key": "{{plugin}} agents key",
-    "plugin-key-help": "Its AI agents act by it, within rules",
-    "plugin-crumb": "{{plugin}} agents",
+    "plugin-key": "{{plugin}} AI employees key",
+    "plugin-key-help": "Its AI employees act by it, within rules",
+    "plugin-crumb": "{{plugin}} AI employees",
     "portal-empty": "No portal keys yet",
     "portal-empty-description": "A portal’s web and mobile apps, or its server, call its plugins with one, for what customers and visitors may see.",
     "unused": "Never",
@@ -650,7 +650,7 @@
     "tools": "What a client can do",
     "tool-read": "Search every endpoint of erxes and its installed plugins, and read through any of them. Reading changes nothing, so apps don't ask first.",
     "tool-write": "Create, change and delete through a separate tool, which apps ask you to approve.",
-    "tool-execute": "Run a short program that reads through the API and computes totals, when <codeMode>code mode</codeMode> is on. A program can't change anything."
+    "tool-execute": "Run a short program that reads through the API and computes totals, when <codeMode>Calculate over many records</codeMode> is on. A program can't change anything."
   },
   "webhooks": {
     "title": "Webhooks"
@@ -753,8 +753,8 @@
   },
   "audit-log": {
     "title": "Audit log",
-    "agent": "Agent",
-    "agent-key": "Agent key",
+    "agent": "AI employee",
+    "agent-key": "AI employee key",
     "removed-key": "A removed key",
     "verify-checkpoint-mismatch": "The log no longer matches signed checkpoint #{{position}}: entries were rewritten or removed outside erxes.",
     "verify-checkpoints": "{{count}} signed checkpoints checked. erxes signs the chain every 10 minutes with a key kept outside the database.",
@@ -1010,8 +1010,8 @@
       "accounting": "Accounting and ERP",
       "developer": "Developer tools",
       "productivity": "Productivity",
-      "ai": "AI Provider",
-      "decision": "Decision model"
+      "ai": "AI providers",
+      "decision": "Automation decisions"
     },
     "made-for": "Made for {{countries}}",
     "anywhere": "Works in any country",

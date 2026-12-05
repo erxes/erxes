@@ -141,7 +141,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
           onClick={() => remove.mutate({ id: agent.id })}
         >
           <IconTrash />
-          {t('remove', 'Delete agent')}
+          {t('remove', 'Delete AI employee')}
         </Button>
         <Button
           disabled={update.isPending || !name.trim() || !instructions.trim()}
@@ -182,7 +182,7 @@ export const AgentPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot },
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
               { label: agent.data?.name ?? '…', to: paths.settings.agentOf(id) },
             ]}
           />

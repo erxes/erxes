@@ -27,7 +27,7 @@ const NoAgents = () => {
         <Empty.Media variant="icon">
           <IconRobot />
         </Empty.Media>
-        <Empty.Title>{t('empty', 'No agents yet')}</Empty.Title>
+        <Empty.Title>{t('empty', 'No AI employees yet')}</Empty.Title>
         <Empty.Description>
           {t(
             'empty-description',
@@ -76,14 +76,16 @@ export const AgentsPage = () => {
       <PageHeader>
         <PageHeader.Start>
           <AppBreadcrumb
-            items={[{ label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot }]}
+            items={[
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
+            ]}
           />
         </PageHeader.Start>
         <PageHeader.End>
           {can('assistant.manage') && (
             <Button render={<Link to={paths.settings.agentNew} />}>
               <IconPlus />
-              {t('add', 'New agent')}
+              {t('add', 'New AI employee')}
             </Button>
           )}
         </PageHeader.End>

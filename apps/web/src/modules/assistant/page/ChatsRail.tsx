@@ -15,8 +15,8 @@ import { Link } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { paths } from '~/lib/paths';
 import { AssistantAvatar } from '../AssistantAvatar';
+import { useAssistantSettingsPath } from '../settingsPath';
 import { RailSkeleton } from './RailSkeleton';
 
 const ChatList = lazyNamed(() => import('./ChatList'), 'ChatList');
@@ -103,12 +103,13 @@ const RailIcon = ({
 const SettingsLink = ({ compact }: { compact: boolean }) => {
   const { t } = useTranslation('assistant');
   const label = t('open-settings', 'Assistant settings');
+  const settingsPath = useAssistantSettingsPath();
 
   if (compact) {
     return (
       <IconTip label={label}>
         <Link
-          to={paths.settings.assistantAppearance}
+          to={settingsPath}
           aria-label={label}
           className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
         >
@@ -120,7 +121,7 @@ const SettingsLink = ({ compact }: { compact: boolean }) => {
 
   return (
     <Link
-      to={paths.settings.assistantAppearance}
+      to={settingsPath}
       className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'w-full justify-start')}
     >
       <IconSettings />
