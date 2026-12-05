@@ -17,6 +17,7 @@ import {
 import { z } from 'zod';
 import { logger } from '~/logger';
 import { Denial, jsonOf } from '~/modules/apiTools/results';
+import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
 import type { startRun } from './host';
@@ -151,9 +152,13 @@ export const replyOf = (entries: readonly EntryRecord[], answer: EntryRecord['id
   answerText(entries.find((entry) => entry.id === answer)) || (handOffOf(entries)?.message ?? '');
 
 /** The model that answered last in these entries. */
-export const modelOf = (entries: readonly EntryRecord[]) =>
-  entries.flatMap((entry) => entry.model ?? []).findLast((message) => message.role === 'assistant')
-    ?.model ?? null;
+export const modelOf = (entries: readonly EntryRecord[]) => {
+  const answered = entries
+    .flatMap((entry) => entry.model ?? [])
+    .findLast((message) => message.role === 'assistant')?.model;
+
+  return answered ? shownModel(answered) : null;
+};
 
 export type RunUsage = z.output<typeof AgentRunUsage>['usage'];
 

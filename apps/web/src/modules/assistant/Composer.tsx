@@ -14,7 +14,7 @@ import { AttachButton, AttachmentTray, PickButton, PickHint } from './ComposerAt
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
-import { useErxesAiOnly } from './providers';
+import { useManagedAi } from './providers';
 import { useAttachments } from './useAttachments';
 import { useComposerMentions } from './useComposerMentions';
 import type { ModelRunState } from './useModelRun';
@@ -24,7 +24,7 @@ export type ComposerBlock = 'no-key' | null;
 
 const usePlaceholder = (block: ComposerBlock, agentName: string | null) => {
   const { t } = useTranslation('assistant');
-  const erxesAiOnly = useErxesAiOnly();
+  const erxesAiOnly = useManagedAi();
 
   switch (block) {
     case 'no-key':

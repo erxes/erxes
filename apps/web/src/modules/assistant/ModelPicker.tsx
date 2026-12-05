@@ -98,22 +98,26 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
   const providerLabel = useProviderName();
-  const { run } = state;
+  const { run, locked } = state;
 
-  const model = run?.label ?? t('model.default', 'default model');
+  const model =
+    run?.label ??
+    (run && locked ? providerLabel(run.provider) : t('model.default', 'default model'));
+
   const levels = run && run.levels.length > 1 ? run.levels : [];
   const level = levels.length ? run?.thinkingLevel : undefined;
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
+  const source = run && !locked ? `${providerLabel(run.provider)} · ` : '';
 
   const name = run
-    ? `${providerLabel(run.provider)} · ${model}${levelName ? ` · ${levelName}` : ''}`
+    ? `${source}${model}${levelName ? ` · ${levelName}` : ''}`
     : t('model.no-key', 'No provider');
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <IconTip label={name}>
         <Popover.Trigger
-          disabled={disabled || !run}
+          disabled={disabled || !run || (locked && !level)}
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="min-w-0" />}
         >
@@ -124,7 +128,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
       </IconTip>
       <Popover.Content variant="flush" align="end" className="w-80">
         {level && (
-          <div className="flex flex-col gap-2.5 border-b px-3 pt-2.5 pb-3">
+          <div className={cn('flex flex-col gap-2.5 px-3 pt-2.5 pb-3', !locked && 'border-b')}>
             <div className="flex items-center gap-1.5 text-xs">
               <IconBrain aria-hidden className="size-3.5 text-muted-foreground" />
               <span className="text-muted-foreground">{t('thinking.title', 'Thinking')}</span>
@@ -165,7 +169,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
             </div>
           </div>
         )}
-        <ModelList state={state} onDone={() => setOpen(false)} />
+        {!locked && <ModelList state={state} onDone={() => setOpen(false)} />}
       </Popover.Content>
     </Popover>
   );

@@ -13,7 +13,7 @@ import { Button, buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AssistantAvatar } from './AssistantAvatar';
-import { useErxesAiOnly } from './providers';
+import { useManagedAi } from './providers';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 
@@ -43,7 +43,7 @@ const ABOUT_RECORD: Record<AssistantRecordType, Suggestion[]> = {
 export const KeyNotice = () => {
   const { t } = useTranslation('assistant');
   const canManage = useCan()('assistant.manage');
-  const erxesAiOnly = useErxesAiOnly();
+  const erxesAiOnly = useManagedAi();
 
   return (
     <div className="flex items-start gap-3 rounded-lg border bg-muted p-3 text-left text-sm">

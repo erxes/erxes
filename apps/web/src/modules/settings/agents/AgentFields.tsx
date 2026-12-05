@@ -11,7 +11,9 @@ import { useQuery } from '@tanstack/react-query';
 import { cn, Form, IconTip, Input, Select, Switch, Textarea, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
-import { useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
+import { QueryState } from '~/components/QueryState';
+import { useOffered } from '~/modules/assistant/providers';
+import { usePlan } from '~/modules/saas/usePlan';
 
 const DEFAULT = 'default';
 
@@ -247,21 +249,29 @@ const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) =
 
 export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const erxesAiOnly = useErxesAiOnly();
+  const plan = usePlan();
 
   return (
     <div className="space-y-4">
       <WordsFields draft={draft} onChange={onChange} />
-      <Form.Section
-        title={t('model', 'Model')}
-        action={
-          erxesAiOnly ? undefined : (
-            <InfoTip label={t('model-tip', 'Runs on the AI keys in Settings › Integrations')} />
+      <QueryState query={plan} loading={false} className="items-start p-0">
+        {({ aiLocked, saas }) =>
+          aiLocked ? null : (
+            <Form.Section
+              title={t('model', 'Model')}
+              action={
+                saas ? undefined : (
+                  <InfoTip
+                    label={t('model-tip', 'Runs on the AI keys in Settings › Integrations')}
+                  />
+                )
+              }
+            >
+              <ModelSelect draft={draft} onChange={onChange} />
+            </Form.Section>
           )
         }
-      >
-        <ModelSelect draft={draft} onChange={onChange} />
-      </Form.Section>
+      </QueryState>
       {!draft.inTeam && (
         <Form.Section
           title={t('portal', 'Portal')}
