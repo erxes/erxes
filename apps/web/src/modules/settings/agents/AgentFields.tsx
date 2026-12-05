@@ -209,11 +209,11 @@ const limitOf = (text: string) => {
   return Number.isFinite(value) && value > 0 ? value : null;
 };
 
-const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used?: number }) => {
+const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const format = useFormat();
   const limit = draft.monthlyTokenLimit;
-  const over = limit !== null && used !== undefined && used >= limit;
+  const over = limit !== null && used >= limit;
 
   return (
     <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
@@ -222,16 +222,14 @@ const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used?: number }) 
         {t('monthly-tokens', 'Monthly tokens')}
       </span>
       <span className="flex items-center gap-3">
-        {used !== undefined && (
-          <span
-            className={cn(
-              'text-xs tabular-nums',
-              over ? 'text-destructive-text' : 'text-muted-foreground',
-            )}
-          >
-            {t('used-this-month', '{{used}} used', { used: format.number(used) })}
-          </span>
-        )}
+        <span
+          className={cn(
+            'text-xs tabular-nums',
+            over ? 'text-destructive-text' : 'text-muted-foreground',
+          )}
+        >
+          {t('used-this-month', '{{used}} used', { used: format.number(used) })}
+        </span>
         <Input
           aria-label={t('monthly-tokens', 'Monthly tokens')}
           inputMode="numeric"
@@ -288,7 +286,7 @@ export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: nu
           <Switch checked={draft.web} onCheckedChange={(web) => onChange({ ...draft, web })} />
         </label>
       </Form.Section>
-      {draft.inTeam && (
+      {draft.inTeam && used !== undefined && (
         <Form.Section title={t('usage', 'Usage')}>
           <TokenLimit draft={draft} used={used} onChange={onChange} />
         </Form.Section>
