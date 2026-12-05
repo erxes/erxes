@@ -52,6 +52,8 @@ export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
 
   if (step.tool === 'createArtifact') return artifactStepLabel(step, t);
 
+  if (step.tool === 'listConnectable') return t('step.connectable', 'Checked what can connect');
+
   if (step.tool === 'loadSkill') {
     return step.status === 'failed'
       ? t('step.skill-failed', 'Could not read the {{name}} skill', { name: step.name })

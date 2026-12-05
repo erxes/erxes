@@ -204,6 +204,38 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
     expect(mcp.seen).toMatchObject({ registered: 1, exchanged: 1 });
   });
 
+  it('comes back to the page that started the sign-in, keeping its query', async () => {
+    const server = await t.owner().assistant.addMcpServer({
+      url: mcp.url('/oauth/mcp'),
+      auth: 'oauth',
+    });
+
+    const back = await signInMcp(t, t.owner(), server.id, t.ids.owner, '/assistant?thread=t1');
+    const location = new URL(back.headers.get('location') ?? '');
+
+    expect(location.pathname).toBe('/assistant');
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      thread: 't1',
+      connected: server.id,
+    });
+  });
+
+  it('refuses a page to come back to outside the app', async () => {
+    const server = await t.owner().assistant.addMcpServer({
+      url: mcp.url('/oauth/mcp'),
+      auth: 'oauth',
+    });
+
+    await Promise.all(
+      ['https://evil.com', '//evil.com', '/\\evil.com', 'javascript:alert(1)', '/a\nb'].map(
+        (returnTo) =>
+          expect(
+            t.owner().assistant.authorizeMcpServer({ id: server.id, returnTo }),
+          ).rejects.toMatchObject({ status: 400 }),
+      ),
+    );
+  });
+
   it('takes a client id by hand when the server can’t register erxes', async () => {
     const server = await t.owner().assistant.addMcpServer({
       url: mcp.url('/oauth/mcp'),

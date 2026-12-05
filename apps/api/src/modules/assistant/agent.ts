@@ -27,6 +27,7 @@ import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { loadSkill, skillsFor } from './skills/skills';
 import { createArtifact } from './tools/createArtifact';
+import { listConnectable } from './tools/listConnectable';
 import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
 
@@ -145,6 +146,7 @@ export const assistantAgent: Agent = {
                 })
               : []),
             createArtifact,
+            ...(thread.actsAs ? [] : [listConnectable(scope.orgId, tools.caller)]),
             ...webTools,
             loadSkill(skills),
             ...(codeMode ? [runCode(tools)] : []),

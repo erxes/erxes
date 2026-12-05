@@ -3,7 +3,7 @@ import { type Request, type RequestHandler, type Response, Router } from 'expres
 import { z } from 'zod';
 import { config } from '~/config';
 import { appLink } from '~/modules/email/email';
-import { startedHere } from '~/modules/integrations/oauth.http';
+import { pageAfterSignIn, startedHere } from '~/modules/integrations/oauth.http';
 import { openState, type State } from './oauth';
 import { finishSignIn } from './signIn';
 
@@ -46,7 +46,7 @@ const refuse = (res: Response, status: number, text: string) => {
 };
 
 const settingsPage = (state: State, query: Record<string, string>) =>
-  withOrg(state.orgId, (tx) => appLink(tx, `${SETTINGS}?${new URLSearchParams(query).toString()}`));
+  pageAfterSignIn(state.orgId, state.returnTo ?? SETTINGS, query);
 
 const finish: RequestHandler = async (req, res) => {
   const signIn = signInOf(req);

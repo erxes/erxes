@@ -9,7 +9,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { type AuthorizeInput, IntegrationScope } from '@erxes/core-contract';
+import { type AuthorizeInput, IntegrationScope, ReturnTo } from '@erxes/core-contract';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { coreKey } from '~/lib/coreKey';
@@ -46,6 +46,7 @@ const State = z.object({
   key: z.string(),
   name: z.string().optional(),
   scope: IntegrationScope,
+  returnTo: ReturnTo.optional(),
   nonce: z.string(),
   expiresAt: z.number(),
 });
@@ -182,6 +183,7 @@ export const authorizeUrl = async (tx: Db, input: z.output<typeof AuthorizeInput
     key: integration.key,
     name: input.name,
     scope: input.scope,
+    returnTo: input.returnTo,
     nonce: randomToken(24),
     expiresAt: Date.now() + STATE_MINUTES * 60_000,
   };

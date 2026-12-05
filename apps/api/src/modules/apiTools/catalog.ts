@@ -54,6 +54,7 @@ const PEOPLE_PROCEDURES = new Set([
   'files.updateSettings',
   'files.saveBucket',
   'files.removeBucket',
+  'integrations.authorize',
   'integrations.connect',
   'integrations.update',
   'integrations.remove',

@@ -83,8 +83,12 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
 
   const refreshes = () => tokenForms.filter((form) => form.get('grant_type') === 'refresh_token');
 
-  const startSignIn = async (name?: string) => {
-    const { url } = await member.api.integrations.authorize({ key: 'googlesheets', name });
+  const startSignIn = async (name?: string, returnTo?: string) => {
+    const { url } = await member.api.integrations.authorize({
+      key: 'googlesheets',
+      name,
+      returnTo,
+    });
 
     return server.url(
       `/core/v1/integrations/oauth/callback?code=code-${name ?? 'unnamed'}&state=${new URL(url).searchParams.get('state') ?? ''}`,
@@ -147,6 +151,39 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
       expect.objectContaining({ id: connectedIn(started), name: 'Sales' }),
     ]);
   });
+
+  it('comes back to the page that started the sign-in, keeping its query', async () => {
+    const [sales] = await connections();
+
+    const again = await back(await startSignIn(undefined, '/assistant?thread=t1'), member.cookie());
+    const location = new URL(again.headers.get('location') ?? '');
+
+    expect(location.pathname).toBe('/assistant');
+    expect(Object.fromEntries(location.searchParams)).toEqual({
+      thread: 't1',
+      connected: sales?.id,
+    });
+
+    const withoutCode = (await startSignIn(undefined, '/assistant?thread=t1')).replace(
+      /code=[^&]+&/,
+      '',
+    );
+
+    const denied = new URL(
+      (await back(withoutCode, member.cookie())).headers.get('location') ?? '',
+    );
+
+    expect(`${denied.pathname}${denied.search}`).toBe('/assistant?thread=t1&error=denied');
+  });
+
+  it.each(['https://evil.com', '//evil.com', '/\\evil.com', 'javascript:alert(1)', '/a b'])(
+    'refuses %s as the page to come back to',
+    async (returnTo) => {
+      await expect(
+        member.api.integrations.authorize({ key: 'googlesheets', returnTo }),
+      ).rejects.toMatchObject({ status: 400 });
+    },
+  );
 
   it('keeps one connection per account: signing in again renews it and keeps its name', async () => {
     const [sales] = await connections();

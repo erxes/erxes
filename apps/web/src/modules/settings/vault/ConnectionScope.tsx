@@ -7,14 +7,16 @@ import { useCan } from '~/modules/auth/session';
 import type { Integration } from '../integrations/catalog';
 
 /** The scopes the member may connect: their own always, the organisation's when their role manages it. */
-export const useConnectionScope = (integration: Integration) => {
+export const useConnectionScope = (integration: Integration, wanted?: IntegrationScope) => {
   const can = useCan();
 
   const open = integration.scopes.filter(
     (scope) => scope === 'personal' || can(integration.permission),
   );
 
-  const [scope, setScope] = useState<IntegrationScope>(open[0] ?? 'org');
+  const [scope, setScope] = useState<IntegrationScope>(
+    wanted && open.includes(wanted) ? wanted : (open[0] ?? 'org'),
+  );
 
   return { open, scope, setScope };
 };

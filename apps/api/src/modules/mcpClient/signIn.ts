@@ -59,11 +59,16 @@ const registered = async (id: string, redirectUri: string) => {
   return next;
 };
 
-export const authorizeServer = async (id: string) => {
+export const authorizeServer = async (id: string, returnTo?: string) => {
   const redirectUri = await withOrg(requestOrgId(), callbackUrl);
   const meta = await registered(id, redirectUri);
 
-  const state = newState({ orgId: requestOrgId(), userId: caller('user').userId, serverId: id });
+  const state = newState({
+    orgId: requestOrgId(),
+    userId: caller('user').userId,
+    serverId: id,
+    returnTo,
+  });
 
   return { url: authorizationUrl(meta, redirectUri, state) };
 };

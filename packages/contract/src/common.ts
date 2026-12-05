@@ -9,6 +9,11 @@ import { z } from 'zod';
 
 export const Id = z.string().min(1).max(64);
 
+export const ReturnTo = z
+  .string()
+  .max(500)
+  .regex(/^\/(?![/\\])[^\s#\\\p{Cc}]*$/u);
+
 /** The OpenAPI extension that marks a POST that changes nothing (`readsByPost`). */
 export const READS_EXTENSION = 'x-erxes-reads';
 

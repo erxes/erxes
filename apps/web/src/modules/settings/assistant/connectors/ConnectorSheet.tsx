@@ -18,7 +18,7 @@ const hostOf = (url: string | null) => {
   }
 };
 
-const Found = ({ probe }: { probe: McpProbe }) => {
+export const Found = ({ probe }: { probe: McpProbe }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const Icon = probe.auth === 'oauth' ? IconLogin2 : IconCircleCheck;
 
@@ -43,7 +43,7 @@ const Found = ({ probe }: { probe: McpProbe }) => {
 
 type Probe = ReturnType<typeof useProbe>;
 
-const UrlField = ({
+export const UrlField = ({
   id,
   url,
   onChange,
