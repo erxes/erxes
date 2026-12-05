@@ -155,6 +155,7 @@ export const ACCESS = {
   'files.get': { member: 'any', plugin: 'files:read' },
   'files.list': { member: 'any', plugin: 'files:read' },
   'files.remove': { member: 'any', plugin: 'files:write' },
+  'files.publish': { member: 'any', plugin: 'files:write' },
   'files.settings': needs('settings.manage'),
   'files.updateSettings': needs('settings.manage'),
   'files.saveBucket': needs('settings.manage'),

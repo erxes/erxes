@@ -81,8 +81,13 @@ export const fileSettingsOf = async (client: Db) => {
   };
 };
 
-const isEmailImage = (contentType: string) =>
-  EMAIL_IMAGE_TYPES.some((type) => type === contentType);
+export const assertPublicType = (contentType: string) => {
+  if (!EMAIL_IMAGE_TYPES.some((type) => type === contentType)) {
+    throw fail('FILE_TYPE_NOT_ALLOWED', 'Public pictures are PNG, JPEG, GIF or WebP', {
+      allowedTypes: [...EMAIL_IMAGE_TYPES],
+    });
+  }
+};
 
 /**
  * Throws unless the settings accept a file of this name, type and size. A public file
@@ -92,11 +97,7 @@ export const assertUploadAllowed = (
   settings: Pick<FileSettings, 'maxSizeMb' | 'allowedTypes'>,
   input: InferContractRouterInputs<typeof coreContract>['files']['createUpload'],
 ) => {
-  if (input.public && !isEmailImage(input.contentType)) {
-    throw fail('FILE_TYPE_NOT_ALLOWED', 'Pictures in emails are PNG, JPEG, GIF or WebP', {
-      allowedTypes: [...EMAIL_IMAGE_TYPES],
-    });
-  }
+  if (input.public) assertPublicType(input.contentType);
 
   if (input.size > settings.maxSizeMb * MB) {
     throw fail('FILE_TOO_LARGE', `Files can be up to ${settings.maxSizeMb} MB`, {

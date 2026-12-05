@@ -8,14 +8,31 @@ import {
   listFiles,
   removeFile,
 } from '~/modules/files/files.service';
+import { shownFile } from '~/modules/files/pluginLink';
+import { publishFile } from '~/modules/files/publish';
 import { scoped, unscoped } from '~/orpc';
 
 export const filesRouter = {
-  createUpload: scoped.files.createUpload.handler(({ input }) => createUpload(db(), input)),
-  complete: scoped.files.complete.handler(({ input }) => completeUpload(db(), input.id)),
-  get: scoped.files.get.handler(({ input }) => getFile(db(), input.id)),
-  list: scoped.files.list.handler(({ input }) => listFiles(db(), input.ids)),
+  createUpload: scoped.files.createUpload.handler(async ({ input }) => {
+    const started = await createUpload(db(), input);
+
+    return { ...started, file: await shownFile(db(), started.file) };
+  }),
+  complete: scoped.files.complete.handler(async ({ input }) =>
+    shownFile(db(), await completeUpload(db(), input.id)),
+  ),
+  get: scoped.files.get.handler(async ({ input }) =>
+    shownFile(db(), await getFile(db(), input.id)),
+  ),
+  list: scoped.files.list.handler(async ({ input }) => {
+    const { data } = await listFiles(db(), input.ids);
+
+    return { data: await Promise.all(data.map((file) => shownFile(db(), file))) };
+  }),
   remove: scoped.files.remove.handler(({ input }) => removeFile(db(), input.id)),
+  publish: scoped.files.publish.handler(async ({ input }) =>
+    shownFile(db(), await publishFile(db(), input.id)),
+  ),
   settings: scoped.files.settings.handler(() => fileSettingsOf(db())),
   updateSettings: scoped.files.updateSettings.handler(({ input }) =>
     updateFileSettings(db(), input),
