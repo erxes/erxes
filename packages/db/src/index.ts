@@ -88,6 +88,7 @@ export {
   ebarimtPrintTemplates,
   msdOrders,
   msdSyncLogs,
+  mcpServers,
   emailSettings,
   emailReplyTos,
   emailTemplates,
@@ -156,4 +157,6 @@ export type {
   DataFieldRelation,
   DataFieldSettings,
   DataResultType,
+  McpOAuthMeta,
+  McpTool,
 } from './schema';

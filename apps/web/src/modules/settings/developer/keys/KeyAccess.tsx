@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import { AreaRow, PluginRows } from './AccessRows';
 import { AppRows } from './AppRows';
+import { McpRows } from './McpRows';
 import {
   areasOf,
   isLimited,
@@ -149,6 +150,7 @@ export const AccessSection = ({
         ))}
         <PluginRows draft={draft} onChange={setRows} />
         <AppRows draft={draft} onChange={onChange} />
+        <McpRows draft={draft} onChange={onChange} />
       </div>
     </Form.Section>
   );

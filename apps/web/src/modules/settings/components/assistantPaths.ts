@@ -1,4 +1,4 @@
-import { type Icon, IconBrain, IconRobot, IconSparkles } from '@tabler/icons-react';
+import { type Icon, IconBrain, IconPlug, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { useErxesAiOnly } from '~/modules/assistant/providers';
@@ -22,7 +22,14 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
         ]
       : []),
     ...(can('assistant.chat')
-      ? [{ name: t('agents', 'AI employees'), to: paths.settings.agents, icon: IconRobot }]
+      ? [
+          { name: t('agents', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
+          {
+            name: t('assistant-connectors', 'Connectors'),
+            to: paths.settings.assistantConnectors,
+            icon: IconPlug,
+          },
+        ]
       : []),
     ...(can('assistant.manage') && mayOpenIntegrations && !erxesAiOnly
       ? [

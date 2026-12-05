@@ -22,6 +22,7 @@ export interface KeyRules {
   /** Where it uses only some actions, by area or plugin name. */
   actions: ApiKeyActions;
   integrations: readonly string[];
+  mcpServers: readonly string[];
   rows: RowLimits;
 }
 

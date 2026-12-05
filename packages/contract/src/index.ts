@@ -2,6 +2,7 @@ import { activitiesContract } from './activities';
 import { agentsContract } from './agents';
 import { pluginAgentsContract } from './pluginAgents';
 import { assistantContract } from './assistant';
+import { mcpServersContract } from './mcpServers';
 import { assistantWorksContract } from './assistantWorks';
 import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
@@ -65,7 +66,7 @@ import { licenseContract } from './license';
 export type CoreContract = {
   activities: typeof activitiesContract;
   agents: typeof agentsContract & typeof pluginAgentsContract;
-  assistant: typeof assistantContract;
+  assistant: typeof assistantContract & typeof mcpServersContract;
   assistantWorks: typeof assistantWorksContract;
   apiKeys: typeof apiKeysContract;
   automations: typeof automationsContract;
@@ -132,7 +133,7 @@ export type CoreContract = {
 export const coreContract: CoreContract = {
   activities: activitiesContract,
   agents: { ...agentsContract, ...pluginAgentsContract },
-  assistant: assistantContract,
+  assistant: { ...assistantContract, ...mcpServersContract },
   assistantWorks: assistantWorksContract,
   apiKeys: apiKeysContract,
   automations: automationsContract,

@@ -1,4 +1,4 @@
-import { IconPlugConnected, IconSearch } from '@tabler/icons-react';
+import { IconPlug, IconPlugConnected, IconSearch } from '@tabler/icons-react';
 import { messageOf } from '@erxes/core-contract/client';
 import {
   Button,
@@ -12,8 +12,9 @@ import {
 } from 'erxes-ui';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { useCan } from '~/modules/auth/session';
 import { BrowseIntegrations, useSections } from './BrowseIntegrations';
 import { CATEGORIES, useMayOpenIntegrations } from './catalog';
 import { ConnectedIntegrations, useConnected } from './ConnectedIntegrations';
@@ -130,6 +131,7 @@ const Integrations = () => {
 /** Settings › Integrations: what the organisation has connected, and the catalog of services. */
 export const IntegrationsSettingsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
+  const can = useCan();
 
   if (!useMayOpenIntegrations()) return <Navigate to={paths.settings.root} replace />;
 
@@ -147,6 +149,14 @@ export const IntegrationsSettingsPage = () => {
             ]}
           />
         </PageHeader.Start>
+        {can('assistant.chat') && (
+          <PageHeader.End>
+            <Button variant="outline" render={<Link to={paths.settings.assistantConnectors} />}>
+              <IconPlug />
+              {t('mcp-connectors', 'MCP connectors')}
+            </Button>
+          </PageHeader.End>
+        )}
       </PageHeader>
       <ScrollArea className="flex-1">
         <Integrations />

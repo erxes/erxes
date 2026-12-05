@@ -30,6 +30,7 @@ import { automationHooksRouter } from '~/modules/automations/hooks.http';
 import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { appWideHooksRouter } from '~/modules/integrations/appWideHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
+import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
@@ -179,7 +180,7 @@ export const createApp = (log: Logger = logger): Express => {
 
   app.use('/core/v1', appWideHooksRouter(limit.appWideHooks));
 
-  app.use('/core/v1', oauthCallbackRouter, githubAppRouter);
+  app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 
   app.use(express.json({ limit: '1mb' }));
 

@@ -4,6 +4,7 @@ import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate, listOf, readsByPost } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
+import { ApiKeyMcpServers } from './mcpServers';
 import {
   API_KEY_LIFETIMES,
   ApiKeyAccess,
@@ -24,6 +25,7 @@ export const ApiKey = createSelectSchema(apiKeys, {
   pluginAccess: ApiKeyPlugins,
   actions: ApiKeyActions,
   integrations: ApiKeyIntegrations,
+  mcpServers: ApiKeyMcpServers,
   expiresAt: isoDate,
   lastUsedAt: isoDate,
   createdAt: isoDate,
@@ -38,6 +40,7 @@ export const ApiKey = createSelectSchema(apiKeys, {
     pluginAccess: true,
     actions: true,
     integrations: true,
+    mcpServers: true,
     ownRecords: true,
     unitIds: true,
     tagIds: true,
@@ -82,6 +85,7 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
     actions: ApiKeyActions.default({}),
     /** Regular keys: the apps whose organisation connections it uses, each one the maker manages. */
     integrations: ApiKeyIntegrations.default([]),
+    mcpServers: ApiKeyMcpServers.default([]),
     /** Regular keys: only contacts the maker owns. */
     ownRecords: z.boolean().default(false),
     /** Regular keys: only contacts owned by members of these units or units under them. */

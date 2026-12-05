@@ -237,6 +237,9 @@
       "ips-hint": "Хоосон бол ямар ч хаягаас. Хаяг бүрийн дараа Enter дарна.",
       "plugins-title": "Плагин",
       "apps-title": "Апп",
+      "mcp-title": "MCP холбогч",
+      "mcp-tools_one": "{{count}} хэрэгсэл",
+      "mcp-tools_other": "{{count}} хэрэгсэл",
       "level-off": "Хаалттай",
       "level-write": "Унших, бичих",
       "level-choose": "Сонгох",
@@ -984,6 +987,7 @@
   },
   "integrations": {
     "title": "Холболтууд",
+    "mcp-connectors": "MCP холбогч",
     "intro": "Байгууллагынхаа ажилладаг үйлчилгээнүүдийг холбоно. Холболт бүр бүх плагинд ажиллана.",
     "connected": "Холбогдсон",
     "off": "Унтраасан",

@@ -423,6 +423,86 @@
           "path": "/assistant/appearance"
         }
       }
+    },
+    "probeMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-servers/probe"
+        }
+      }
+    },
+    "mcpServers": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/mcp-servers"
+        }
+      }
+    },
+    "mcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/mcp-servers/{id}"
+        }
+      }
+    },
+    "addMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-servers"
+        }
+      }
+    },
+    "updateMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/mcp-servers/{id}"
+        }
+      }
+    },
+    "removeMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/mcp-servers/{id}"
+        }
+      }
+    },
+    "syncMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-servers/{id}/sync"
+        }
+      }
+    },
+    "authorizeMcpServer": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/mcp-servers/{id}/authorize"
+        }
+      }
     }
   },
   "assistantWorks": {

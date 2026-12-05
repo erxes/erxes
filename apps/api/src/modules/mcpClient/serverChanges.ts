@@ -1,0 +1,143 @@
+import type { McpServerChanges } from '@erxes/core-contract/mcpServers';
+import { type McpTool, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
+import { fail } from '~/http/errors';
+import { recordAudit } from '~/modules/audit/audit.service';
+import { type Loaded, markNeedsAuth, withServer } from './connection';
+import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
+import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
+import { editableServer, visibleServer } from './queries';
+import { listTools, McpAuthError, McpReachError } from './remote';
+
+type Row = Partial<Omit<ServerRow, 'id' | 'orgId'>>;
+
+const saveChanges = (id: string, row: Row, sealed: Sealed | null) =>
+  withOrg(requestOrgId(), async (tx) => {
+    const { row: before } = await editableServer(tx, id);
+    const secretId = sealed ? await saveSealed(tx, sealed, before.secretId) : before.secretId;
+
+    await tx
+      .update(mcpServers)
+      .set({ ...row, secretId, updatedAt: sql`now()` })
+      .where(eq(mcpServers.id, id));
+
+    await recordAudit(tx, {
+      action: 'mcp_server.updated',
+      targetType: 'mcp_server',
+      targetId: id,
+      targetLabel: row.name ?? before.name,
+      metadata: { status: row.status ?? before.status, auth: row.auth ?? before.auth },
+    });
+
+    return visibleServer(tx, id);
+  });
+
+const synced = (tools: McpTool[]) => ({
+  tools,
+  toolsSyncedAt: new Date(),
+  lastError: null,
+  status: 'active' as const,
+});
+
+const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string) => {
+  const { row } = loaded;
+  const signIn = url !== row.url || row.auth !== 'oauth';
+  const client = input.clientId !== undefined || input.clientSecret !== undefined;
+
+  if (signIn || client) {
+    const meta = await oauthMetaFor(url, input.clientId ?? row.oauthMeta?.clientId ?? undefined);
+
+    const clientSecret = input.clientSecret ?? (signIn ? undefined : loaded.sealed.clientSecret);
+
+    return {
+      row: {
+        url,
+        auth: 'oauth' as const,
+        oauthMeta: meta,
+        status: 'needs_auth' as const,
+        tools: [],
+      },
+      sealed: { clientSecret },
+    };
+  }
+
+  if (input.enabled && row.status === 'disabled') {
+    return {
+      row: { status: loaded.sealed.accessToken ? ('active' as const) : ('needs_auth' as const) },
+      sealed: null,
+    };
+  }
+
+  return { row: {}, sealed: null };
+};
+
+const keyChanges = async (loaded: Loaded, input: McpServerChanges, url: string) => {
+  const { row } = loaded;
+  const auth = input.auth ?? row.auth;
+
+  if (auth === 'oauth') return oauthChanges(loaded, input, url);
+
+  const given = input.bearerToken !== undefined || input.headers !== undefined;
+  const sealed = given || auth !== row.auth ? sealedOf({ ...input, auth }) : loaded.sealed;
+  const verify = given || auth !== row.auth || url !== row.url || input.enabled === true;
+
+  if (!verify) return { row: {}, sealed: null };
+
+  const found = await inspect({ url, headers: authHeaders(auth, sealed) });
+
+  return {
+    row: { url, auth, ...synced(found.tools) },
+    sealed: given || auth !== row.auth ? sealed : null,
+  };
+};
+
+export const updateServer = async (input: McpServerChanges) => {
+  const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, input.id));
+  const url = input.url ?? loaded.row.url;
+  const name = input.name ? { name: input.name } : {};
+
+  if (input.enabled === false) {
+    return saveChanges(input.id, { ...name, status: 'disabled' }, null);
+  }
+
+  const changes = await keyChanges(loaded, input, url);
+
+  return saveChanges(input.id, { ...name, ...changes.row }, changes.sealed);
+};
+
+const failSync = async (row: ServerRow, error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (error instanceof McpAuthError && row.auth === 'oauth') {
+    await markNeedsAuth(requestOrgId(), row.id, message);
+
+    throw fail('MCP_REFUSED', 'The sign-in expired: reconnect');
+  }
+
+  await withOrg(requestOrgId(), (tx) =>
+    tx.update(mcpServers).set({ lastError: message }).where(eq(mcpServers.id, row.id)),
+  );
+
+  if (error instanceof McpReachError) throw fail('MCP_UNREACHABLE', message);
+
+  if (error instanceof McpAuthError) throw fail('MCP_REFUSED', message);
+
+  throw error;
+};
+
+export const syncServer = async (id: string) => {
+  const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
+  const { row } = loaded;
+
+  if (row.auth === 'oauth' && !loaded.sealed.accessToken) {
+    throw fail('NOT_SET_UP', 'Sign in to this server first');
+  }
+
+  const tools = await withServer(requestOrgId(), loaded, listTools).catch((error: unknown) =>
+    failSync(row, error),
+  );
+
+  const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
+
+  return saveChanges(id, { ...synced(tools), ...kept }, null);
+};

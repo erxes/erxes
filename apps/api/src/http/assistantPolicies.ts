@@ -23,4 +23,12 @@ export const ASSISTANT_ACCESS = {
   'assistantWorks.escalate': MEMBER,
   'assistantWorks.share': MEMBER,
   'assistantWorks.decline': MEMBER,
+  'assistant.probeMcpServer': needs('assistant.chat'),
+  'assistant.mcpServers': needs('assistant.chat'),
+  'assistant.mcpServer': needs('assistant.chat'),
+  'assistant.addMcpServer': needs('assistant.chat'),
+  'assistant.updateMcpServer': needs('assistant.chat'),
+  'assistant.removeMcpServer': needs('assistant.chat'),
+  'assistant.syncMcpServer': needs('assistant.chat'),
+  'assistant.authorizeMcpServer': needs('assistant.chat'),
 } as const;

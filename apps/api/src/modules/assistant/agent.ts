@@ -13,6 +13,7 @@ import type { Agent, AgentScope } from '~/modules/agents/agent';
 import { apiTools, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins } from '~/modules/apiTools/plugins';
+import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
@@ -115,6 +116,7 @@ export const assistantAgent: Agent = {
         const connected = await connectedProviders(tx);
         const skills = skillsFor(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
+        const mcpLine = await connectedMcpLine(tx);
 
         let lastDenial: Denial | undefined;
 
@@ -148,7 +150,9 @@ export const assistantAgent: Agent = {
             ...(codeMode ? [runCode(tools)] : []),
           ],
           sections: [
-            section('erxes', () => instructionsFor(new Date(), skills, codeMode), { tag: false }),
+            section('erxes', () => instructionsFor(new Date(), skills, codeMode, mcpLine), {
+              tag: false,
+            }),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
           ],
           hooks: [hook(GenerationTask, { onYield: fixInterface })],

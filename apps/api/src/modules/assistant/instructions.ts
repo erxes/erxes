@@ -36,7 +36,12 @@ const FILES = `The member can attach files and select parts of the page. An [Att
 
 const REPORTS = `When the member asks for a file to keep, download or share (a report, a spreadsheet, a document), deliver it with createArtifact: html for a report or dashboard, csv for a table to open in a spreadsheet, markdown for a document. Reply in chat with at most one short sentence about it. Figures the member only wants to see now go in an interface block, not a file; ordinary answers, questions and confirmations never go in an artifact. Load the create-report skill before you write or revise an HTML report, and the author-automation skill before you create or change an automation.`;
 
-export const instructionsFor = (now: Date, skills: Skill[], codeMode: boolean) =>
+export const instructionsFor = (
+  now: Date,
+  skills: Skill[],
+  codeMode: boolean,
+  mcpLine: string | null = null,
+) =>
   [
     RULES,
     INTERFACE,
@@ -45,6 +50,7 @@ export const instructionsFor = (now: Date, skills: Skill[], codeMode: boolean) =
     FILES,
     REPORTS,
     skillCatalog(skills),
+    ...(mcpLine ? [mcpLine] : []),
     ...(codeMode ? [CODE_MODE_INSTRUCTIONS] : []),
     `Current date (UTC): ${now.toISOString().slice(0, 10)}. Use it for relative dates unless the member gives another timezone or reporting calendar.`,
   ].join('\n\n');

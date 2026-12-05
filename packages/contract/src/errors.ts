@@ -303,6 +303,8 @@ export const ERRORS = {
   NOT_UNDOABLE: { status: 409 },
   NOT_SUPPORTED: { status: 400 },
   BANK_REFUSED: { status: 502 },
+  MCP_UNREACHABLE: { status: 502 },
+  MCP_REFUSED: { status: 400 },
   BANK_IN_USE: { status: 409 },
   TRANSFER_REPEATED: { status: 409 },
 } satisfies ErrorMap;

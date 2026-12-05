@@ -12,6 +12,7 @@ import { AssistantModelId } from './assistant';
 import { ApiKey } from './apiKeys';
 import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
+import { ApiKeyMcpServers } from './mcpServers';
 import {
   AgentConversationKey,
   ApiKeyActions,
@@ -187,6 +188,7 @@ const AgentAccess = z.object({
   pluginAccess: ApiKeyPlugins.default({}),
   actions: ApiKeyActions.default({}),
   integrations: ApiKeyIntegrations.default([]),
+  mcpServers: ApiKeyMcpServers.default([]),
 });
 
 /** A new agent: its settings, the template it came from and what it may do. */

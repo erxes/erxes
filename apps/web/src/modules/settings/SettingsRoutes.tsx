@@ -31,6 +31,11 @@ const AssistantModelPage = lazyNamed(
   'AssistantModelPage',
 );
 
+const ConnectorsPage = lazyNamed(
+  () => import('./assistant/connectors/ConnectorsPage'),
+  'ConnectorsPage',
+);
+
 const AssistantAppearancePage = lazyNamed(
   () => import('./assistant/AssistantAppearancePage'),
   'AssistantAppearancePage',
@@ -137,6 +142,7 @@ export const SettingsRoutes = () => (
       <Route path="agents/new" element={<NewAgentPage />} />
       <Route path="agents/:id" element={<AgentPage />} />
       <Route path="assistant-look" element={<AssistantAppearancePage />} />
+      <Route path="assistant-connectors" element={<ConnectorsPage />} />
       <Route path="data-model/*" element={<DataModelRoutes />} />
       <Route path="*" element={<NotFoundPage />} />
     </Route>

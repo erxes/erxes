@@ -1,0 +1,177 @@
+import type { McpTool } from '@erxes/core-db';
+import {
+  Client,
+  type FetchLike,
+  LATEST_PROTOCOL_VERSION,
+  StreamableHTTPClientTransport,
+  type Tool,
+} from '@modelcontextprotocol/client';
+import { fetchOutbound, OutboundError } from '~/lib/outbound';
+import { repeatWhile } from '~/lib/sequence';
+
+const MAX_TOOLS = 200;
+
+const MAX_PAGES = 10;
+
+const DESCRIPTION_CHARS = 1000;
+
+export class McpAuthError extends Error {
+  constructor(readonly wwwAuthenticate: string | null) {
+    super('The MCP server refused the credentials');
+  }
+}
+
+export class McpReachError extends Error {}
+
+export interface Endpoint {
+  url: string;
+  headers: Record<string, string>;
+}
+
+const watched = () => {
+  const seen: { refused: boolean; wwwAuthenticate: string | null } = {
+    refused: false,
+    wwwAuthenticate: null,
+  };
+
+  const send = fetchOutbound();
+
+  const fetch: FetchLike = async (input, init) => {
+    const response = await send(input, init);
+
+    if (response.status === 401 || response.status === 403) {
+      seen.refused = true;
+      seen.wwwAuthenticate = response.headers.get('www-authenticate');
+    }
+
+    return response;
+  };
+
+  return { seen, fetch };
+};
+
+export const withClient = async <T>(endpoint: Endpoint, run: (client: Client) => Promise<T>) => {
+  const { seen, fetch } = watched();
+  const client = new Client({ name: 'erxes', version: '1.0.0' });
+
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(endpoint.url), {
+        fetch,
+        requestInit: { headers: endpoint.headers },
+      }),
+    );
+
+    return await run(client);
+  } catch (error) {
+    if (seen.refused) throw new McpAuthError(seen.wwwAuthenticate);
+
+    if (error instanceof OutboundError) throw error;
+
+    throw new McpReachError(error instanceof Error ? error.message : String(error));
+  } finally {
+    await client.close().catch(() => undefined);
+  }
+};
+
+const toolOf = (tool: Tool): McpTool => ({
+  name: tool.name,
+  ...(tool.title ? { title: tool.title } : {}),
+  ...(tool.description ? { description: tool.description.slice(0, DESCRIPTION_CHARS) } : {}),
+  inputSchema: { ...tool.inputSchema },
+  readOnly: tool.annotations?.readOnlyHint === true,
+});
+
+export const listTools = async (client: Client) => {
+  const tools: McpTool[] = [];
+  let cursor: string | undefined;
+
+  await repeatWhile(MAX_PAGES, async () => {
+    const page = await client.listTools(cursor ? { cursor } : undefined);
+
+    tools.push(...page.tools.map(toolOf));
+    cursor = page.nextCursor;
+
+    return Boolean(cursor) && tools.length < MAX_TOOLS;
+  });
+
+  return tools.slice(0, MAX_TOOLS);
+};
+
+export const serverNameOf = (client: Client) => {
+  const version = client.getServerVersion();
+
+  return version?.title ?? version?.name ?? null;
+};
+
+const INITIALIZE = JSON.stringify({
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'initialize',
+  params: {
+    protocolVersion: LATEST_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: 'erxes', version: '1.0.0' },
+  },
+});
+
+export type Knock =
+  | { kind: 'open' }
+  | { kind: 'auth'; wwwAuthenticate: string | null }
+  | { kind: 'none' };
+
+const knockStreamable = async (url: string): Promise<Knock> => {
+  const response = await fetchOutbound({ timeoutMs: 15_000 })(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: INITIALIZE,
+  });
+
+  await response.body?.cancel();
+
+  if (response.status === 401) {
+    return { kind: 'auth', wwwAuthenticate: response.headers.get('www-authenticate') };
+  }
+
+  return response.ok ? { kind: 'open' } : { kind: 'none' };
+};
+
+const speaksSse = async (url: string) => {
+  const controller = new AbortController();
+
+  const response = await fetchOutbound({ timeoutMs: 15_000 })(url, {
+    method: 'GET',
+    headers: { accept: 'text/event-stream' },
+    signal: controller.signal,
+  });
+
+  const type = response.headers.get('content-type') ?? '';
+
+  controller.abort();
+  await response.body?.cancel().catch(() => undefined);
+
+  return response.ok && type.includes('text/event-stream');
+};
+
+const reachError = (error: unknown) => {
+  if (error instanceof OutboundError) throw error;
+
+  throw new McpReachError(error instanceof Error ? error.message : String(error));
+};
+
+export const knock = async (url: string): Promise<Knock> => {
+  const streamable = await knockStreamable(url).catch(reachError);
+
+  if (streamable.kind !== 'none') return streamable;
+
+  if (await speaksSse(url).catch(() => false)) {
+    throw new McpReachError(
+      'it only speaks the retired SSE transport; use its Streamable HTTP address',
+    );
+  }
+
+  return streamable;
+};

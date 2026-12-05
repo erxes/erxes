@@ -78,6 +78,8 @@ export * from './ebarimt';
 
 export * from './msdynamics';
 
+export * from './mcpServers';
+
 export * from './email';
 
 export * from './favorites';

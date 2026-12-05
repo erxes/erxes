@@ -116,7 +116,7 @@ const AgentForm = ({
     }),
   );
 
-  const { areas, pluginAccess, actions, integrations } = keyRules(access);
+  const { areas, pluginAccess, actions, integrations, mcpServers } = keyRules(access);
   const ready = draft.name.trim() && draft.instructions.trim();
 
   return (
@@ -130,7 +130,7 @@ const AgentForm = ({
             create.mutate({
               ...draft,
               template: template.id,
-              access: { areas, pluginAccess, actions, integrations },
+              access: { areas, pluginAccess, actions, integrations, mcpServers },
             })
           }
         >

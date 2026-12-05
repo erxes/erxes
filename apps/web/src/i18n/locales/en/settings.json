@@ -237,6 +237,9 @@
       "ips-hint": "Leave empty for any address. Press Enter after each one.",
       "plugins-title": "Plugins",
       "apps-title": "Apps",
+      "mcp-title": "MCP connectors",
+      "mcp-tools_one": "{{count}} tool",
+      "mcp-tools_other": "{{count}} tools",
       "level-off": "Off",
       "level-write": "Read & write",
       "level-choose": "Choose",
@@ -989,6 +992,7 @@
   },
   "integrations": {
     "title": "Integrations",
+    "mcp-connectors": "MCP connectors",
     "intro": "Connect the services your organization works with. Each one runs for all your plugins.",
     "connected": "Connected",
     "off": "Off",

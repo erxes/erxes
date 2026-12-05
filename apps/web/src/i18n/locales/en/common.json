@@ -141,6 +141,7 @@
     "assistant-model": "Model",
     "ai-providers": "AI providers",
     "assistant-look": "Assistant look",
+    "assistant-connectors": "Connectors",
     "email-sending": "Organization email",
     "integrations": "Integrations",
     "exchange-rates": "Exchange Rates"
