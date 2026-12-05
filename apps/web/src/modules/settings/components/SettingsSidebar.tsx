@@ -33,9 +33,7 @@ import { Children, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCan } from '~/modules/auth/session';
-import { pluginDataFieldsTypes } from '~/modules/plugins/pluginDataFields';
-import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
-import { usePlugins } from '~/modules/plugins/usePlugins';
+import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
 import { useSettingsAssistantPaths } from './assistantPaths';
@@ -243,22 +241,9 @@ const useSettingsAccountPaths = (): SettingsPath[] => {
   ];
 };
 
-/**
- * One link per plugin the member may use that has settings: to its first settings page, which
- * the plugin draws in its own layout, else to the Data model fields of its first record type.
- */
 function PluginSettingsLinks() {
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
-  const { plugins } = usePlugins();
-  const text = usePluginText();
-  const fieldTypes = pluginDataFieldsTypes(plugins);
-
-  const links = plugins.flatMap(({ remote, config }) => {
-    const fields = fieldTypes.find((entry) => entry.plugin === config.name);
-    const to = config.settings[0]?.path ?? (fields && paths.settings.dataFieldsOf(fields.type));
-
-    return to ? [{ remote, to, name: pluginName(text, config.name), icon: config.icon }] : [];
-  });
+  const links = usePluginSettingsLinks();
 
   return (
     <SettingsNavigationGroup name={t('plugin-settings', 'Plugin settings')}>

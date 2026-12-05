@@ -155,7 +155,7 @@ describe("a made agent's page", () => {
 });
 
 describe('a plugin without a page of its own', () => {
-  it('gets no app or route while its agent section draws, and a plugin that says nothing keeps both', async () => {
+  it('gets no route, a Home tile to its settings, and its agent section draws; a plugin that says nothing keeps its page', async () => {
     const { HomeApps } = await import('~/modules/home/components/HomeApps');
     const { SettingsRoutes } = await import('../SettingsRoutes');
 
@@ -178,7 +178,15 @@ describe('a plugin without a page of its own', () => {
 
     const apps = container.querySelector('nav[aria-label="Apps"]');
 
-    expect([...(apps?.querySelectorAll('a') ?? [])].map((app) => app.textContent)).toEqual(['Tms']);
+    expect(
+      [...(apps?.querySelectorAll('a') ?? [])].map((app) => [
+        app.textContent,
+        app.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Tms', '/tms'],
+      ['Pms', '/settings/plugins'],
+    ]);
 
     unmount();
 
