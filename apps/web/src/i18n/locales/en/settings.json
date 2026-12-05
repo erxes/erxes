@@ -1730,7 +1730,7 @@
     "try-empty": "Ask what a customer would ask.",
     "try-tip-team": "It works with only its own access.",
     "try-tip": "It answers as a visitor would see it, with the portal's guest routes.",
-    "try-placeholder-team": "Summarise today's open deals",
+    "try-placeholder-team": "Summarize today's open deals",
     "try-placeholder": "Do you have this in size M?",
     "access-blind": "This AI employee can't open contacts it's assigned or mentioned on",
     "access-blind-fix": "Let it read contacts"

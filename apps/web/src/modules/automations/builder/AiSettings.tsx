@@ -76,7 +76,7 @@ export const AiSettings = ({ step, subject, disabled, onChange }: SettingsProps<
           multiline
           placeholder={t(
             'ai-goal-placeholder',
-            "Summarise last week's new deals and email me the top 5",
+            "Summarize last week's new deals and email me the top 5",
           )}
           invalid={!step.goal.trim()}
           disabled={disabled}

@@ -200,7 +200,7 @@ const Composer = ({
         disabled={disabled}
         placeholder={
           mode === 'team'
-            ? t('try-placeholder-team', "Summarise today's open deals")
+            ? t('try-placeholder-team', "Summarize today's open deals")
             : t('try-placeholder', 'Do you have this in size M?')
         }
         onChange={(event) => onChange(event.target.value)}
