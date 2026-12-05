@@ -146,7 +146,9 @@ const Summary = ({
             })}
       </span>
       {elapsed !== null && steps.length > 0 && (
-        <span className="shrink-0 text-muted-foreground tabular-nums">· {steps.length}</span>
+        <span aria-hidden className="shrink-0 text-muted-foreground tabular-nums">
+          · {steps.length}
+        </span>
       )}
       {failed > 0 && (
         <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-destructive/10 px-1.5 text-destructive-text">
