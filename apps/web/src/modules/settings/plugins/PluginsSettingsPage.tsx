@@ -108,7 +108,7 @@ const PluginScopes = ({ plugin }: { plugin: Plugin }) => {
     );
 
     if (use)
-      return t('scope.uses', 'Use the organisation’s {{integration}} connections: {{reason}}', {
+      return t('scope.uses', 'Use the organization’s {{integration}} connections: {{reason}}', {
         integration: use.integration,
         reason: use.reason,
       });

@@ -28,7 +28,7 @@ const put = (
     request.addEventListener('error', () =>
       reject(new Error('The upload failed: check your connection')),
     );
-    request.addEventListener('abort', () => reject(new Error('Upload cancelled')));
+    request.addEventListener('abort', () => reject(new Error('Upload canceled')));
     signal?.addEventListener('abort', () => request.abort(), { once: true });
     request.send(file);
   });

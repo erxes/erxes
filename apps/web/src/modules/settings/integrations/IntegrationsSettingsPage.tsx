@@ -36,7 +36,7 @@ const Heading = ({ search, onSearch }: { search: string; onSearch: (q: string) =
         <p className="text-sm text-muted-foreground">
           {t(
             'intro',
-            'Connect the services your organisation works with. Each one runs for all your plugins.',
+            'Connect the services your organization works with. Each one runs for all your plugins.',
           )}
         </p>
       </div>

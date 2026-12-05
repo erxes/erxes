@@ -220,7 +220,7 @@
     "reset-subtitle": "Other devices are signed out when you save it.",
     "reset-title": "Choose a new password",
     "reply-to-title": "Confirm this address",
-    "reply-to-subtitle": "An organisation on erxes asked for replies to its emails to come to this address.",
+    "reply-to-subtitle": "An organization on erxes asked for replies to its emails to come to this address.",
     "reply-to-confirm": "Confirm the address",
     "reply-to-done": "Address confirmed",
     "reply-to-done-description": "Replies to {{organization}}’s emails can now come to {{email}}.",
@@ -768,7 +768,7 @@
         "email": {
           "halted": "Bounces and complaints reached {{percent}}% of {{sent}} emails over the last {{days}} days. Only sign-in and account emails go out until an admin resumes sending.",
           "capped": "More than {{cap}} sign-in, invitation or password reset emails went to unproven addresses in an hour; the rest of that hour’s were not sent. Someone may be abusing a sign-in form.",
-          "limit_reached": "The organisation sent its {{limit}} emails for today. The rest wait and go out from 00:00 ({{timezone}}); sign-in and account emails still go out.",
+          "limit_reached": "The organization sent its {{limit}} emails for today. The rest wait and go out from 00:00 ({{timezone}}); sign-in and account emails still go out.",
           "events_refused": "{{provider}} events are refused until you add the verification key in Settings. Without them erxes can’t see bounces or spam complaints, and keeps emailing bad addresses.",
           "resumed": "Reason: {{reason}}"
         }

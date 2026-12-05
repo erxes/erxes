@@ -172,7 +172,7 @@ const PhoneCodes = ({
           <ConnectionSelect
             integrations={sms}
             label={t('sms-connection', 'SMS connection')}
-            offLabel={t('sms-default', 'The organisation’s first SMS connection')}
+            offLabel={t('sms-default', 'The organization’s first SMS connection')}
             value={draft.smsConnectionId}
             disabled={disabled}
             onChange={(smsConnectionId) => onChange({ smsConnectionId })}

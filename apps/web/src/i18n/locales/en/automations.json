@@ -17,7 +17,7 @@
     "waiting": "Waiting",
     "succeeded": "Done",
     "failed": "Failed",
-    "cancelled": "Cancelled"
+    "cancelled": "Canceled"
   },
   "build": "Build",
   "runs": "Runs",

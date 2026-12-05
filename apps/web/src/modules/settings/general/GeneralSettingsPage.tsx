@@ -78,7 +78,7 @@ const useSaveOrganization = (onSaved: (organization: Organization) => void) => {
         );
         void client.invalidateQueries({ queryKey: orpc.organizations.key() });
         onSaved(organization);
-        toast({ title: t('saved', 'Organisation saved') });
+        toast({ title: t('saved', 'Organization saved') });
       },
       onError: (error) =>
         toast({
@@ -243,7 +243,7 @@ const OrganizationForm = ({
     <Form {...form}>
       <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
         <Form.Section
-          title={t('organization', 'Organisation')}
+          title={t('organization', 'Organization')}
           description={t(
             'organization-description',
             'Its name, and the country and currency new records start from.',
@@ -254,7 +254,7 @@ const OrganizationForm = ({
             name="name"
             render={({ field }) => (
               <Form.Item>
-                <Form.Label required>{t('name', 'Organisation name')}</Form.Label>
+                <Form.Label required>{t('name', 'Organization name')}</Form.Label>
                 <Form.Control>
                   <Input {...field} maxLength={100} disabled={!canEdit} />
                 </Form.Control>

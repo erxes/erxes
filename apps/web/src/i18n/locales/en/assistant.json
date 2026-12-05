@@ -45,7 +45,7 @@
   "gone": "This conversation was deleted.",
   "close-tab-short": "Close tab",
   "working": "Working on it…",
-  "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organisation uses it.",
+  "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organization uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
   "erxes-ai-unavailable": "erxes AI is not available right now",
@@ -230,7 +230,7 @@
       "blue": "Blue",
       "violet": "Violet",
       "pink": "Pink",
-      "grey": "Grey"
+      "grey": "Gray"
     },
     "expressions": {
       "neutral": "Neutral",

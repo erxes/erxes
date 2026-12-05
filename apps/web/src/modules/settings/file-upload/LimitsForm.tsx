@@ -116,7 +116,7 @@ export const LimitsForm = ({ settings, canEdit }: { settings: FileSettings; canE
           title={t('limits', 'Upload limits')}
           description={t(
             'limits-description',
-            'Apply to every upload in this organisation: team members, plugins and forms.',
+            'Apply to every upload in this organization: team members, plugins and forms.',
           )}
         >
           <Form.Field

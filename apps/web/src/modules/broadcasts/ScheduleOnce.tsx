@@ -84,7 +84,7 @@ export const ScheduleOnce = ({
         <p className="text-xs text-muted-foreground">
           {t(
             'schedule-hint',
-            '{{zone}}, the organisation’s time zone. The audience is fixed when it starts.',
+            '{{zone}}, the organization’s time zone. The audience is fixed when it starts.',
             { zone: zoneLabel(once.timezone) },
           )}
         </p>

@@ -46,11 +46,7 @@ const OptionRow = ({
         value={option.color}
         onValueChange={(color) => isColor(color) && onChange({ ...option, color })}
       >
-        <Select.Trigger
-          variant="bordered"
-          className="w-28"
-          aria-label={t('option-color', 'Colour')}
-        >
+        <Select.Trigger variant="bordered" className="w-28" aria-label={t('option-color', 'Color')}>
           <Select.Value />
         </Select.Trigger>
         <Select.Content>

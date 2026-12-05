@@ -203,7 +203,7 @@ const SignIns = () => {
   return (
     <Form.Section
       title={t('sign-ins', 'Recent sign-ins')}
-      description={t('sign-ins-description', 'If you don’t recognise one, change your password.')}
+      description={t('sign-ins-description', 'If you don’t recognize one, change your password.')}
     >
       <QueryState
         query={signIns}

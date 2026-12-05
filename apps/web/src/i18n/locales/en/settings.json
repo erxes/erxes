@@ -53,7 +53,7 @@
     "password-failed": "Could not change the password",
     "failed": "Failed",
     "sign-ins": "Recent sign-ins",
-    "sign-ins-description": "If you don’t recognise one, change your password.",
+    "sign-ins-description": "If you don’t recognize one, change your password.",
     "no-sign-ins": "No sign-ins recorded yet.",
     "password-first": "You sign in from erxes.io. Set a password to sign in here too."
   },
@@ -68,7 +68,7 @@
     "success": "Success",
     "title": "File upload",
     "limits": "Upload limits",
-    "limits-description": "Apply to every upload in this organisation: team members, plugins and forms.",
+    "limits-description": "Apply to every upload in this organization: team members, plugins and forms.",
     "max-size": "Largest file (MB)",
     "size-invalid": "Enter a whole number of MB",
     "size-over-limit": "This server accepts up to {{limit}} MB",
@@ -119,7 +119,7 @@
   },
   "api-keys": {
     "title": "API keys",
-    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the organisation. A key never does more than the person who made it.",
+    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.",
     "intro-portal": "A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.",
     "add": "Create key",
     "member-key": "Team member key",
@@ -166,7 +166,7 @@
       "regular": "Regular key",
       "regular-text": "Works with data: contacts, products, payments, files, automations, plugins.",
       "management": "Management key",
-      "management-text": "Sets up the organisation. Never sees customers.",
+      "management-text": "Sets up the organization. Never sees customers.",
       "management-owner": "Only an owner or admin can make one.",
       "access-title": "What can it do?",
       "read-only": "Read only",
@@ -202,7 +202,7 @@
         "keys": "See and revoke keys; keys never make keys",
         "plugins": "Install and remove plugins",
         "webhooks": "See, test and remove webhooks; only a signed-in member sets where they send",
-        "settings": "Organisation, tags, fields, payment gateways"
+        "settings": "Organization, tags, fields, payment gateways"
       },
       "limits-title": "Limits",
       "limits-hint": "Optional. Leave them as they are for no extra limits.",
@@ -430,7 +430,7 @@
     "location": "Location",
     "location-search-placeholder": "Search a place, or paste coordinates or a map link",
     "use-current-location": "Use my current location",
-    "coordinates-recognised": "Coordinates recognised. Press Enter to drop the pin",
+    "coordinates-recognised": "Coordinates recognized. Press Enter to drop the pin",
     "short-map-link": "Short map links can't be read. Paste the full link or the coordinates",
     "location-not-found": "No places found",
     "location-search-failed": "Location search failed",
@@ -710,7 +710,7 @@
     "phone-verify-off": "verify.mn · Off",
     "phone-texts": "Text codes to customers",
     "sms-connection": "SMS connection",
-    "sms-default": "The organisation’s first SMS connection",
+    "sms-default": "The organization’s first SMS connection",
     "tab-messages": "Emails and texts",
     "reply-to": "Reply-To",
     "reply-to-description": "Replies to its code and notification emails go here. None: to the sender.",
@@ -723,7 +723,7 @@
     "mail-connection": "Send through",
     "mail-connection-description": "Its code and notification emails go out through this Mail service connection, from its address. While it is off: Organization email.",
     "from-email": "From address",
-    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organisation’s own address."
+    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organization’s own address."
   },
   "portal-keys": {
     "failed": "Not saved",
@@ -812,7 +812,7 @@
     "empty-description": "Plugins appear here once they are registered with this erxes (pnpm plugin:secret <name>).",
     "scope": {
       "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
-      "uses": "Use the organisation’s {{integration}} connections: {{reason}}",
+      "uses": "Use the organization’s {{integration}} connections: {{reason}}",
       "sms-write": "Send texts from erxes",
       "timelines-write": "Add entries to other plugins' record timelines",
       "users-write": "Add team members who don't sign in and its own bots, and change them",
@@ -881,7 +881,7 @@
   },
   "general": {
     "title": "General",
-    "name": "Organisation name",
+    "name": "Organization name",
     "name-required": "Enter a name",
     "country": "Country",
     "currencies": "Other currencies",
@@ -892,9 +892,9 @@
     "timezone-help": "Automation schedules, scheduled broadcasts and the daily email limit run by this clock. A new zone moves automation schedules to the same time on its clock.",
     "read-only": "Only owners and admins can change these settings.",
     "save": "Save",
-    "saved": "Organisation saved",
+    "saved": "Organization saved",
     "save-failed": "Could not save",
-    "organization": "Organisation",
+    "organization": "Organization",
     "organization-description": "Its name, the country and currency new records start from, and the time zone schedules run by.",
     "name-too-long": "Use at most 100 characters",
     "phone-number": "Phone number",
@@ -943,7 +943,7 @@
       "pending": "Pending",
       "paid": "Paid",
       "refunded": "Refunded",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "expired": "Expired",
       "failed": "Failed"
     },
@@ -989,7 +989,7 @@
   },
   "integrations": {
     "title": "Integrations",
-    "intro": "Connect the services your organisation works with. Each one runs for all your plugins.",
+    "intro": "Connect the services your organization works with. Each one runs for all your plugins.",
     "connected": "Connected",
     "off": "Off",
     "attention": "Needs attention",
@@ -1044,7 +1044,7 @@
     },
     "catalog": {
       "ebarimt": "Mongolian tax receipts for paid invoices, sent through your PosAPI.",
-      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your organisation’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
+      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your organization’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
     },
     "triggers": {
       "title": "Automation triggers",
@@ -1078,7 +1078,7 @@
       "off-badge": "off",
       "personal-badge": "only you",
       "scope": "Who uses it",
-      "scope-org": "Organisation",
+      "scope-org": "Organization",
       "scope-personal": "Only me",
       "sandbox-badge": "sandbox",
       "turn-off": "Turn off",
@@ -1308,10 +1308,10 @@
       },
       "how-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
       "how-server-all": "Invitations, sign-in, notifications and any email with no Mail service use it.",
-      "how-server-server": "Every email goes out from erxes’ address under your organisation’s name.",
+      "how-server-server": "Every email goes out from erxes’ address under your organization’s name.",
       "how-server-label": "A broadcast or automation adds a label after the name, such as “Marketing”.",
       "how-server-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
-      "server-sender-hint": "Emails go out from erxes’ address under your organisation’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
+      "server-sender-hint": "Emails go out from erxes’ address under your organization’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
       "reply-to-verified": "{{email}} is ready to use",
       "reply-to-sent": "We emailed a link to {{email}}: it works once confirmed",
       "reply-to-status-verified": "Verified",
@@ -1351,7 +1351,7 @@
           "log": "Log only (not sent)"
         },
         "empty": "No emails yet",
-        "empty-description": "Every email the organisation sends shows here for 90 days."
+        "empty-description": "Every email the organization sends shows here for 90 days."
       },
       "addresses": {
         "intro": "Proven: your provider delivered to it in the last 180 days. Unknown: no recent delivery. Suppressed: it gets no email (an unsubscribe stops only broadcasts).",

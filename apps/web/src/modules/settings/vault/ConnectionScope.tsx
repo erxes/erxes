@@ -38,7 +38,7 @@ export const ConnectionScopePicker = ({
       value={scope}
       onChange={onChange}
       options={[
-        { value: 'org', label: t('scope-org', 'Organisation'), icon: IconBuilding },
+        { value: 'org', label: t('scope-org', 'Organization'), icon: IconBuilding },
         { value: 'personal', label: t('scope-personal', 'Only me'), icon: IconUser },
       ]}
     />

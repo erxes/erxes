@@ -61,7 +61,7 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
             title={t('management', 'Management key')}
             text={
               setupAllowed
-                ? t('management-text', 'Sets up the organisation. Never sees customers.')
+                ? t('management-text', 'Sets up the organization. Never sees customers.')
                 : t('management-owner', 'Only an owner or admin can make one.')
             }
           />
