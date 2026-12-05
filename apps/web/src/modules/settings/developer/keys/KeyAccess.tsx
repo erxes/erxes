@@ -72,7 +72,11 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
 };
 
 /** Read only, read and write, or area by area and plugin by plugin. */
-export const AccessSection = ({ draft, onChange }: DraftProps) => {
+export const AccessSection = ({
+  draft,
+  onChange,
+  agent = false,
+}: DraftProps & { agent?: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const giver = useGiver();
 
@@ -88,10 +92,14 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
   return (
     <Form.Section
       title={t('access-title', 'What can it do?')}
-      description={t(
-        'access-text',
-        'Start from a preset, then change any area below. "Choose" picks single API calls.',
-      )}
+      description={
+        agent
+          ? undefined
+          : t(
+              'access-text',
+              'Start from a preset, then change any area below. "Choose" picks single API calls.',
+            )
+      }
     >
       <ChoiceboxGroup
         direction="row"
@@ -119,7 +127,11 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
           <Choice
             icon={IconAdjustmentsHorizontal}
             title={t('custom', 'Custom')}
-            text={t('custom-text', 'Area by area, call by call.')}
+            text={
+              agent
+                ? t('custom-agent-text', 'Pick each area.')
+                : t('custom-text', 'Area by area, call by call.')
+            }
           />
         </ChoiceboxGroup.Item>
       </ChoiceboxGroup>

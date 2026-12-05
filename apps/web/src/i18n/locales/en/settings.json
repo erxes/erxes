@@ -175,6 +175,7 @@
       "read-write-text": "Looks and changes.",
       "custom": "Custom",
       "custom-text": "Area by area, call by call.",
+      "custom-agent-text": "Pick each area.",
       "off": "No access",
       "read": "Read",
       "write": "Read and write",
@@ -1726,6 +1727,8 @@
     "try-tip-team": "It works with only its own access.",
     "try-tip": "It answers as a visitor would see it, with the portal's guest routes.",
     "try-placeholder-team": "Summarise today's open deals",
-    "try-placeholder": "Do you have this in size M?"
+    "try-placeholder": "Do you have this in size M?",
+    "access-blind": "This AI employee can't open contacts it's assigned or mentioned on",
+    "access-blind-fix": "Let it read contacts"
   }
 }

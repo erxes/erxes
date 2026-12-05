@@ -21,6 +21,7 @@ import { fitLimits, type KeyDraft, keyRules, newDraft } from '../developer/keys/
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AGENT_MODES, AgentFields, type AgentMode, ModeSwitch } from './AgentFields';
 import { type Template, TEMPLATES, templateAccess } from './agentTemplates';
+import { withContacts } from './teamAccess';
 
 const BLANK = TEMPLATES.find((template) => template.id === null) ?? null;
 
@@ -89,11 +90,15 @@ const AgentForm = ({
     monthlyTokenLimit: null,
   });
 
-  const [access, setAccess] = useState<KeyDraft>(() => ({
-    ...newDraft(giver),
-    preset: 'custom',
-    ...templateAccess(template, plugin),
-  }));
+  const [access, setAccess] = useState<KeyDraft>(() => {
+    const start: KeyDraft = {
+      ...newDraft(giver),
+      preset: 'custom',
+      ...templateAccess(template, plugin),
+    };
+
+    return team ? withContacts(start, giver) : start;
+  });
 
   const create = useMutation(
     orpc.agents.create.mutationOptions({
@@ -117,7 +122,7 @@ const AgentForm = ({
   return (
     <div className="space-y-4">
       <AgentFields draft={draft} onChange={setDraft} />
-      <AccessSection draft={access} onChange={(next) => setAccess(fitLimits(next))} />
+      <AccessSection agent draft={access} onChange={(next) => setAccess(fitLimits(next))} />
       <div className="flex justify-end">
         <Button
           disabled={create.isPending || !ready}
