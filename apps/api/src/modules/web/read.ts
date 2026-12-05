@@ -47,6 +47,7 @@ const metaOf = (article: ArticleData | null, base: string) => ({
 
 const fromHtml = async (page: Page) => {
   const html = page.text();
+
   const article = await extractFromHtml(html, page.url, {
     contentLengthThreshold: 0,
     descriptionLengthThreshold: 1,
