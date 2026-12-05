@@ -1,5 +1,6 @@
 import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
+import MiniSearch from 'minisearch';
 import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
 import { lackingMessage } from '~/http/errors';
@@ -16,7 +17,15 @@ import {
 import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
-import { bounded, Denial, describeError, type IssuedReference, refusal } from './results';
+import {
+  bounded,
+  Denial,
+  describeError,
+  type IssuedReference,
+  type Reader,
+  refusal,
+} from './results';
+import { signatureOf } from './signature';
 
 export type { Denial } from './results';
 
@@ -74,38 +83,28 @@ export const CallApiInput = z.object({
 
 export type CallApiInput = z.infer<typeof CallApiInput>;
 
-const tokensOf = (text: string) =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1)
-    .map((token) => token.replace(/(ies|s)$/, (end) => (end === 'ies' ? 'y' : '')));
+/** Words of a name or text: `hr:leaveRequests.list` gives hr, leave, requests and list. */
+const tokenize = (text: string) =>
+  text.replaceAll(/([a-z])([A-Z])/g, '$1 $2').split(/[^\dA-Za-z]+/);
 
-const stemmed = (text: string) => tokensOf(text).join(' ');
+/** Lower case and singular, so "companies" finds companies.list and "member" finds members. */
+const processTerm = (term: string) =>
+  term.length > 1
+    ? term.toLowerCase().replace(/(ies|s)$/, (end) => (end === 'ies' ? 'y' : ''))
+    : null;
 
-const scoreOf = (procedure: ApiProcedure, tokens: string[]) => {
-  const name = stemmed(procedure.name);
-  const path = stemmed(procedure.path);
-  const summary = stemmed(`${procedure.summary} ${procedure.description}`);
-
-  return tokens.reduce((score, token) => {
-    const inName = name.includes(token) ? 3 : 0;
-    const inPath = path.includes(token) ? 2 : 0;
-    const inSummary = summary.includes(token) ? 1 : 0;
-
-    return score + inName + inPath + inSummary;
-  }, 0);
-};
+const termsOf = (text: string) =>
+  new Set(tokenize(text).flatMap((token) => processTerm(token) ?? []));
 
 /**
  * Does the query name every word of the route's own name, without its plugin
  * (`catalog.read` of `ecommerce:catalog.read`)? Such a route ranks above routes that share
  * more words but add their own, like `catalog.products.available`.
  */
-const coversName = ({ name }: ApiProcedure, tokens: string[]) => {
-  const words = tokensOf(name.slice(name.lastIndexOf(':') + 1));
+const coversName = (name: string, terms: Set<string>) => {
+  const words = termsOf(name.slice(name.lastIndexOf(':') + 1));
 
-  return words.length > 0 && words.every((word) => tokens.includes(word));
+  return words.size > 0 && [...words].every((word) => terms.has(word));
 };
 
 type Entry = ApiProcedure | PluginProcedure | IntegrationProcedure | McpProcedure;
@@ -234,56 +233,77 @@ const appForbidden = (member: Member, name: string) => {
       });
 };
 
+/** What a match the caller can't run counts for: it shows, below the ones they can. */
+const NOT_ALLOWED_WEIGHT = 0.3;
+
+/**
+ * The procedures that best match plain words: a route whose whole name the words cover first,
+ * then by summary, name and description, with prefixes and typos matching too. One the caller
+ * can't run comes marked `allowed: false`. Each comes with its input as a one-line signature,
+ * a fraction of its JSON schema's tokens.
+ */
 export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
-  const tokens = tokensOf(query);
   const member = await scope.caller();
 
   if (!member) return { procedures: [] };
 
-  const found = (await entriesOf(scope))
-    .filter((entry) => !withheld(scope, entry))
-    .map((procedure) => ({
-      procedure,
-      allowed: mayCall(member, procedure),
-      score: scoreOf(procedure, tokens),
-      named: coversName(procedure, tokens),
-    }))
-    .filter(({ score }) => score > 0)
-    .toSorted(
-      (a, b) =>
-        Number(b.named) - Number(a.named) ||
-        b.score - a.score ||
-        Number(b.allowed) - Number(a.allowed) ||
-        a.procedure.name.localeCompare(b.procedure.name),
-    )
+  const entries = (await entriesOf(scope)).filter((entry) => !withheld(scope, entry));
+
+  const index = new MiniSearch<Entry>({
+    idField: 'name',
+    fields: ['name', 'summary', 'description'],
+    tokenize,
+    processTerm,
+  });
+
+  index.addAll(entries);
+
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+
+  const allowed = new Set(
+    entries.filter((entry) => mayCall(member, entry)).map(({ name }) => name),
+  );
+
+  const terms = termsOf(query);
+
+  const found = index
+    .search(query, {
+      boost: { summary: 3, name: 1, description: 0.5 },
+      boostDocument: (id) => (allowed.has(String(id)) ? 1 : NOT_ALLOWED_WEIGHT),
+      prefix: true,
+      fuzzy: 0.2,
+    })
+    .flatMap(({ id }) => byName.get(String(id)) ?? [])
+    .toSorted((a, b) => Number(coversName(b.name, terms)) - Number(coversName(a.name, terms)))
     .slice(0, limit)
-    .map(({ procedure, allowed }) => ({
-      procedure: procedure.name,
-      ...(!allowed && { allowed: false }),
-      method: procedure.method,
-      path: procedure.path,
-      summary: procedure.summary,
-      description: procedure.description,
-      changes: procedure.changes,
-      input: procedure.input,
+    .map((entry) => ({
+      procedure: entry.name,
+      ...(!allowed.has(entry.name) && { allowed: false }),
+      ...(entry.summary ? { summary: entry.summary } : {}),
+      ...(entry.description ? { description: entry.description } : {}),
+      changes: entry.changes,
+      input: signatureOf(entry.input),
     }));
 
   return { procedures: found };
 };
 
-const withReferences = async (scope: ToolScope, schema: unknown, result: unknown) =>
-  bounded(result, (await scope.references?.(schema, result)) ?? []);
-
-const runCore = async (scope: ToolScope, name: string, input: Record<string, unknown>) => {
+const runCore = async (
+  scope: ToolScope,
+  name: string,
+  input: Record<string, unknown>,
+  reader: Reader,
+) => {
   const path = name.split('.');
   const procedure = getRouter(coreRouter, path);
 
   if (!isProcedure(procedure)) return refusal('UNKNOWN_PROCEDURE', `No procedure is named ${name}`);
 
-  return call(procedure, input, { context: {}, path }).then(
-    (result) => withReferences(scope, procedure['~orpc'].outputSchema, result),
-    describeError,
-  );
+  return call(procedure, input, { context: {}, path }).then(async (result) => {
+    const schema = procedure['~orpc'].outputSchema;
+
+    return bounded(result, (await scope.references?.(schema, result)) ?? [], reader);
+  }, describeError);
 };
 
 /** What `callProcedure` lets through: anything, or only procedures that change nothing. */
@@ -301,7 +321,7 @@ export const callProcedure = async (
   scope: ToolScope,
   name: string,
   input: Record<string, unknown> = {},
-  kind: CallKind = 'any',
+  { kind = 'any', reader = 'model' }: { kind?: CallKind; reader?: Reader } = {},
 ) => {
   const entry = await findEntry(scope, name);
 
@@ -341,18 +361,25 @@ export const callProcedure = async (
 
   const { portal } = scope;
 
-  const run = () => {
-    if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);
+  /** An app's action, a remote MCP tool or a plugin route: its whole answer, bounded after. */
+  const answerOf = (outside: PluginProcedure | IntegrationProcedure | McpProcedure) => {
+    if (isAppEntry(outside)) return runIntegrationAction(scope.orgId, name, input);
 
-    if (isMcpEntry(entry)) return runMcpTool(scope.orgId, entry, input);
+    if (isMcpEntry(outside)) return runMcpTool(scope.orgId, outside, input);
 
-    if (!isPluginEntry(entry)) return runCore(scope, name, input);
+    return outside.audience !== 'member' && portal
+      ? callPluginRoute(outside, input, portal.credentials)
+      : callPluginProcedure(scope.orgId, outside, input);
+  };
 
-    if (entry.audience !== 'member' && portal) {
-      return callPluginRoute(entry, input, portal.credentials);
+  const run = async () => {
+    if (!isPluginEntry(entry) && !isAppEntry(entry) && !isMcpEntry(entry)) {
+      return runCore(scope, name, input, reader);
     }
 
-    return callPluginProcedure(scope.orgId, entry, input);
+    const answer = await answerOf(entry);
+
+    return answer.ok ? bounded(answer.result, [], reader) : answer;
   };
 
   const result = await enterScope(member, scope.orgId, run);
