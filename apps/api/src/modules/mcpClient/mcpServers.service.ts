@@ -40,6 +40,8 @@ export const inspect = (endpoint: Endpoint) =>
     })),
   );
 
+const BEARER_SCHEME = /(?:^|,\s*)bearer(?:\s|$)/i;
+
 export const probeServer = async (url: string): Promise<McpProbe> => {
   const answer = await knocked(url);
 
@@ -54,16 +56,23 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
   if (answer.kind === 'open') {
     const found = await inspect({ url, headers: {} });
 
-    return { ...base, ...found, auth: 'none' };
+    return { ...base, ...found, auth: 'none', authMethods: ['none'] };
   }
 
   const meta = await discoverOAuth(url, answer.wwwAuthenticate);
 
-  if (!meta) return { ...base, auth: 'bearer' };
+  if (!meta) {
+    const challenge = answer.wwwAuthenticate?.trim() ?? '';
+
+    if (BEARER_SCHEME.test(challenge)) return { ...base, auth: 'bearer', authMethods: ['bearer'] };
+
+    return { ...base, auth: challenge ? 'headers' : 'bearer', authMethods: ['bearer', 'headers'] };
+  }
 
   return {
     ...base,
     auth: 'oauth',
+    authMethods: ['oauth'],
     oauth: {
       issuer: meta.issuer,
       dynamicRegistration: Boolean(meta.registrationEndpoint),

@@ -7,6 +7,8 @@ import type { CoreClient } from './support';
 
 export const BEARER = 'mcp-static-token-1';
 
+export const API_KEY = 'mcp-header-key-1';
+
 const TOOLS = [
   {
     name: 'get_weather',
@@ -165,6 +167,8 @@ export const fakeMcp = async () => {
 
     if (path === '/bearer/mcp') return auth === `Bearer ${BEARER}`;
 
+    if (path === '/header/mcp') return req.headers['x-api-key'] === API_KEY;
+
     if (path === '/oauth/mcp') return (access.get(auth.slice(7)) ?? 0) > Date.now();
 
     return true;
@@ -207,6 +211,8 @@ export const fakeMcp = async () => {
     if (!path.endsWith('/mcp') || req.method !== 'POST') return json(res, 405, {});
 
     if (!allowed(req, path)) {
+      if (path === '/header/mcp') return json(res, 401, { error: 'unauthorized' });
+
       const challenge =
         path === '/oauth/mcp'
           ? `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/oauth/mcp"`

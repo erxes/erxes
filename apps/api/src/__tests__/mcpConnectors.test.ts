@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useTestDatabase } from './db';
-import { BEARER, type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
+import { API_KEY, BEARER, type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
 import { type CoreClient, useTwoOrgs } from './support';
 
 describe('MCP connectors', { timeout: 120_000 }, () => {
@@ -21,20 +21,28 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
   it('finds an open server and its tools', async () => {
     const probe = await t.member().assistant.probeMcpServer({ url: mcp.url('/open/mcp') });
 
-    expect(probe).toMatchObject({ auth: 'none', serverName: 'Weather', oauth: null });
+    expect(probe).toMatchObject({
+      auth: 'none',
+      authMethods: ['none'],
+      serverName: 'Weather',
+      oauth: null,
+    });
     expect(probe.tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
       ['get_weather', true],
       ['add_note', false],
     ]);
   });
 
-  it('tells a token server from an OAuth one', async () => {
+  it('tells a token server, a header server and an OAuth one apart', async () => {
     const bearer = await t.member().assistant.probeMcpServer({ url: mcp.url('/bearer/mcp') });
+    const header = await t.member().assistant.probeMcpServer({ url: mcp.url('/header/mcp') });
     const oauth = await t.member().assistant.probeMcpServer({ url: mcp.url('/oauth/mcp') });
 
-    expect(bearer).toMatchObject({ auth: 'bearer', oauth: null });
+    expect(bearer).toMatchObject({ auth: 'bearer', authMethods: ['bearer'], oauth: null });
+    expect(header).toMatchObject({ authMethods: ['bearer', 'headers'], oauth: null });
     expect(oauth).toMatchObject({
       auth: 'oauth',
+      authMethods: ['oauth'],
       oauth: { issuer: mcp.url('/as'), dynamicRegistration: true, scopes: ['notes'] },
     });
     expect(oauth.callbackUrl).toContain('/core/v1/mcp-servers/oauth/callback');
@@ -70,6 +78,26 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
     expect(server).toMatchObject({ status: 'active', scope: 'personal', name: 'Weather' });
     expect(server.tools).toHaveLength(2);
     expect(JSON.stringify(server)).not.toContain(BEARER);
+  });
+
+  it('connects a header server with the header it asks for', async () => {
+    await expect(
+      t.member().assistant.addMcpServer({
+        url: mcp.url('/header/mcp'),
+        auth: 'headers',
+        headers: [{ name: 'X-Api-Key', value: 'wrong' }],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'MCP_REFUSED' });
+
+    const server = await t.member().assistant.addMcpServer({
+      url: mcp.url('/header/mcp'),
+      auth: 'headers',
+      headers: [{ name: 'X-Api-Key', value: API_KEY }],
+    });
+
+    expect(server).toMatchObject({ status: 'active', auth: 'headers', name: 'Weather' });
+    expect(server.tools).toHaveLength(2);
+    expect(JSON.stringify(server)).not.toContain(API_KEY);
   });
 
   it('shows a member their own connectors and the organisation’s, never another member’s', async () => {

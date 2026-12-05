@@ -1,6 +1,8 @@
 import { messageOf, orpc } from '@erxes/core-contract/client';
+import type { McpProbe } from '@erxes/core-contract/mcpServers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export const useConnectors = () => useQuery(orpc.assistant.mcpServers.queryOptions({ input: {} }));
@@ -88,8 +90,74 @@ export const useAddConnector = (onAdded: (server: { id: string; auth: string }) 
   );
 };
 
-export const useProbe = () => {
-  const { onError } = useHandlers();
+const TYPING_PAUSE_MS = 350;
 
-  return useMutation(orpc.assistant.probeMcpServer.mutationOptions({ onError }));
+const isServerUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      (/[.:]/.test(url.host) || url.hostname === 'localhost')
+    );
+  } catch {
+    return false;
+  }
+};
+
+export const useProbe = (onFound: (probe: McpProbe) => void) => {
+  const probe = useMutation(orpc.assistant.probeMcpServer.mutationOptions());
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef('');
+  const pasted = useRef(false);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const run = (url: string) => {
+    clearTimeout(timer.current);
+    latest.current = url;
+    probe.mutate(
+      { url },
+      {
+        onSuccess: (result) => {
+          if (result.url === latest.current) onFound(result);
+        },
+      },
+    );
+  };
+
+  const typed = (value: string) => {
+    const url = value.trim();
+    const delay = pasted.current ? 0 : TYPING_PAUSE_MS;
+
+    pasted.current = false;
+    latest.current = url;
+    clearTimeout(timer.current);
+
+    if (isServerUrl(url)) timer.current = setTimeout(() => run(url), delay);
+  };
+
+  const stop = () => {
+    clearTimeout(timer.current);
+    latest.current = '';
+    probe.reset();
+  };
+
+  const at = (url: string) => (probe.variables?.url === url.trim() ? probe : null);
+
+  return {
+    data: probe.data,
+    run,
+    typed,
+    pasted: () => {
+      pasted.current = true;
+    },
+    stop,
+    checking: (url: string) => Boolean(at(url)?.isPending),
+    error: (url: string) => {
+      const failed = at(url)?.error;
+
+      return failed ? messageOf(failed) : null;
+    },
+  };
 };

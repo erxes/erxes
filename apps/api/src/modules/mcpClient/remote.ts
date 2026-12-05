@@ -132,7 +132,7 @@ const knockStreamable = async (url: string): Promise<Knock> => {
 
   await response.body?.cancel();
 
-  if (response.status === 401) {
+  if (response.status === 401 || response.status === 403) {
     return { kind: 'auth', wwwAuthenticate: response.headers.get('www-authenticate') };
   }
 

@@ -1,6 +1,6 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import type { McpProbe, McpServer } from '@erxes/core-contract/mcpServers';
-import { IconCircleCheck, IconLogin2 } from '@tabler/icons-react';
+import { IconCircleCheck, IconLoader2, IconLogin2 } from '@tabler/icons-react';
 import { Input, Label, useToast } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,13 +29,62 @@ const Found = ({ probe }: { probe: McpProbe }) => {
         ? t('found-oauth', 'Signs in with {{host}}', {
             host: hostOf(probe.oauth?.issuer ?? null) ?? hostOf(probe.url),
           })
-        : t('found-key', 'Needs a token or headers');
+        : probe.authMethods.length === 1
+          ? t('found-bearer', 'Needs a bearer token')
+          : t('found-key', 'Needs a token or headers');
 
   return (
     <p className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
       <Icon className="size-4 shrink-0 text-muted-foreground" />
       {text}
     </p>
+  );
+};
+
+type Probe = ReturnType<typeof useProbe>;
+
+const UrlField = ({
+  id,
+  url,
+  onChange,
+  probe,
+}: {
+  id: string;
+  url: string;
+  onChange: (url: string) => void;
+  probe: Probe;
+}) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const error = probe.error(url);
+  const status = `${id}-status`;
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{t('url', 'Server URL')}</Label>
+      <Input
+        id={id}
+        type="url"
+        inputMode="url"
+        placeholder="https://mcp.example.com/mcp"
+        value={url}
+        aria-invalid={Boolean(error)}
+        aria-describedby={status}
+        onPaste={probe.pasted}
+        onChange={(event) => {
+          onChange(event.target.value);
+          probe.typed(event.target.value);
+        }}
+      />
+      <div id={status} aria-live="polite">
+        {probe.checking(url) && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
+            {t('checking', 'Checking server…')}
+          </p>
+        )}
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </div>
+    </div>
   );
 };
 
@@ -46,14 +95,14 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
   const [name, setName] = useState('');
   const [scope, setScope] = useState<IntegrationScope>('personal');
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
-  const probe = useProbe();
+  const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
   const signIn = useSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
   const close = () => {
     setUrl('');
     setName('');
-    probe.reset();
+    probe.stop();
     onOpenChange(false);
   };
 
@@ -68,7 +117,7 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
     event.preventDefault();
 
     if (!found) {
-      probe.mutate({ url: url.trim() }, { onSuccess: (result) => setAuth(emptyAuth(result.auth)) });
+      if (url.trim() && !probe.checking(url)) probe.run(url.trim());
 
       return;
     }
@@ -86,6 +135,7 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
 
   return {
     fields: { url, setUrl, name, setName, scope, setScope, auth, setAuth },
+    probe,
     found,
     close,
     submit,
@@ -93,7 +143,7 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
       label,
       { continue: 'Continue', 'sign-in': 'Sign in', connect: 'Connect' }[label],
     ),
-    pending: probe.isPending || add.isPending || signIn.isPending,
+    pending: probe.checking(url) || add.isPending || signIn.isPending,
   };
 };
 
@@ -120,40 +170,33 @@ export const AddConnectorSheet = ({
       submitLabel={flow.submitLabel}
       submitting={flow.pending}
     >
-      <div className="space-y-1.5">
-        <Label htmlFor={ids.url}>{t('url', 'Server URL')}</Label>
-        <Input
-          id={ids.url}
-          type="url"
-          inputMode="url"
-          placeholder="https://mcp.example.com/mcp"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-        />
-      </div>
-      {found && <Found probe={found} />}
-      <div className="space-y-1.5">
-        <Label htmlFor={ids.name}>{t('name', 'Name')}</Label>
-        <Input
-          id={ids.name}
-          placeholder={found?.serverName ?? hostOf(url) ?? 'Linear'}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-      <ConnectionScopePicker
-        open={manages ? ['personal', 'org'] : ['personal']}
-        scope={scope}
-        onChange={setScope}
-      />
-      {found && found.auth !== 'none' && (
-        <AuthFields
-          draft={auth}
-          onChange={setAuth}
-          keep={false}
-          registers={Boolean(found.oauth?.dynamicRegistration)}
-          callbackUrl={found.callbackUrl}
-        />
+      <UrlField id={ids.url} url={url} onChange={setUrl} probe={flow.probe} />
+      {found && (
+        <>
+          <Found probe={found} />
+          <div className="space-y-1.5">
+            <Label htmlFor={ids.name}>{t('name', 'Name')}</Label>
+            <Input
+              id={ids.name}
+              placeholder={found.serverName ?? hostOf(url) ?? 'Linear'}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <ConnectionScopePicker
+            open={manages ? ['personal', 'org'] : ['personal']}
+            scope={scope}
+            onChange={setScope}
+          />
+          <AuthFields
+            methods={found.authMethods}
+            draft={auth}
+            onChange={setAuth}
+            keep={false}
+            registers={Boolean(found.oauth?.dynamicRegistration)}
+            callbackUrl={found.callbackUrl}
+          />
+        </>
       )}
     </FormSheet>
   );
@@ -168,24 +211,40 @@ export const EditConnectorSheet = ({
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
+  const clientId = server.clientId ?? '';
   const [url, setUrl] = useState(server.url);
   const [name, setName] = useState(server.name);
-  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth(server.auth, server.clientId ?? ''));
+  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth(server.auth, clientId));
+  const probe = useProbe((result) => setAuth(emptyAuth(result.auth, clientId)));
   const update = useUpdateConnector(onClose);
+  const moved = url.trim() !== server.url;
+  const reprobed = moved && probe.data?.url === url.trim() ? probe.data : null;
+
+  const changeUrl = (next: string) => {
+    setUrl(next);
+
+    if (next.trim() === server.url) setAuth(emptyAuth(server.auth, clientId));
+  };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const { clientId, ...credentials } = credentialsOf(auth);
-    const newClient = clientId && clientId !== server.clientId;
+    if (moved && !reprobed) {
+      if (url.trim() && !probe.checking(url)) probe.run(url.trim());
+
+      return;
+    }
+
+    const { clientId: nextClient, ...credentials } = credentialsOf(auth);
+    const newClient = nextClient && nextClient !== server.clientId;
 
     update.mutate({
       id: server.id,
       ...(name.trim() && name.trim() !== server.name ? { name: name.trim() } : {}),
-      ...(url.trim() !== server.url ? { url: url.trim() } : {}),
+      ...(moved ? { url: url.trim() } : {}),
       ...(auth.auth !== server.auth ? { auth: auth.auth } : {}),
       ...credentials,
-      ...(newClient || (clientId && credentials.clientSecret) ? { clientId } : {}),
+      ...(newClient || (nextClient && credentials.clientSecret) ? { clientId: nextClient } : {}),
     });
   };
 
@@ -195,28 +254,28 @@ export const EditConnectorSheet = ({
       onOpenChange={(next) => !next && onClose()}
       title={t('edit', 'Edit connector')}
       onSubmit={submit}
-      submitting={update.isPending}
+      submitting={update.isPending || probe.checking(url)}
     >
       <div className="space-y-1.5">
         <Label htmlFor={ids.name}>{t('name', 'Name')}</Label>
         <Input id={ids.name} value={name} onChange={(event) => setName(event.target.value)} />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor={ids.url}>{t('url', 'Server URL')}</Label>
-        <Input
-          id={ids.url}
-          type="url"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
+      <UrlField id={ids.url} url={url} onChange={changeUrl} probe={probe} />
+      {reprobed && <Found probe={reprobed} />}
+      {(!moved || reprobed) && (
+        <AuthFields
+          methods={reprobed ? reprobed.authMethods : [server.auth]}
+          draft={auth}
+          onChange={setAuth}
+          keep={auth.auth === server.auth}
+          registers={
+            reprobed
+              ? Boolean(reprobed.oauth?.dynamicRegistration)
+              : server.dynamicClient || !server.clientId
+          }
+          callbackUrl={reprobed?.callbackUrl ?? null}
         />
-      </div>
-      <AuthFields
-        draft={auth}
-        onChange={setAuth}
-        keep={auth.auth === server.auth}
-        registers={server.dynamicClient || !server.clientId}
-        callbackUrl={null}
-      />
+      )}
     </FormSheet>
   );
 };

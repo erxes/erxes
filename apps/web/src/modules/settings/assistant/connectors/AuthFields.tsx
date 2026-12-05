@@ -1,4 +1,4 @@
-import { IconKey, IconList, IconLockOpen, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
+import { IconKey, IconList, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
 import { Button, Collapsible, Input, Label } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -139,28 +139,38 @@ const ClientFields = ({
 };
 
 export const AuthFields = ({
+  methods,
   draft,
   onChange,
   keep,
   registers,
   callbackUrl,
-}: FieldsProps & { registers: boolean; callbackUrl: string | null }) => {
+}: FieldsProps & {
+  methods: readonly AuthKind[];
+  registers: boolean;
+  callbackUrl: string | null;
+}) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const id = useId();
 
+  if (!methods.some((method) => method !== 'none')) return null;
+
+  const options = [
+    { value: 'oauth' as const, label: t('auth-oauth', 'OAuth'), icon: IconLogin2 },
+    { value: 'bearer' as const, label: t('auth-bearer', 'Token'), icon: IconKey },
+    { value: 'headers' as const, label: t('auth-headers', 'Headers'), icon: IconList },
+  ].filter((option) => methods.includes(option.value));
+
   return (
     <div className="space-y-3">
-      <Segmented
-        label={t('auth', 'Sign-in')}
-        value={draft.auth}
-        onChange={(auth) => onChange({ ...draft, auth })}
-        options={[
-          { value: 'oauth', label: t('auth-oauth', 'OAuth'), icon: IconLogin2 },
-          { value: 'bearer', label: t('auth-bearer', 'Token'), icon: IconKey },
-          { value: 'headers', label: t('auth-headers', 'Headers'), icon: IconList },
-          { value: 'none', label: t('auth-none', 'None'), icon: IconLockOpen },
-        ]}
-      />
+      {options.length > 1 && (
+        <Segmented
+          label={t('auth', 'Sign-in')}
+          value={draft.auth}
+          onChange={(auth) => onChange({ ...draft, auth })}
+          options={options}
+        />
+      )}
       {draft.auth === 'bearer' && (
         <div className="space-y-1.5">
           <Label htmlFor={id}>{t('token', 'Bearer token')}</Label>

@@ -88,6 +88,7 @@ const Credentials = z.object({
 export const McpProbe = z.object({
   url: z.string(),
   auth: McpAuthKind,
+  authMethods: z.array(McpAuthKind).min(1),
   serverName: z.string().nullable(),
   tools: z.array(McpTool),
   oauth: z
