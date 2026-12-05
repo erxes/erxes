@@ -103,6 +103,39 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     });
   });
 
+  it('reads customers with read-only Contacts, and is still kept from writing them', async () => {
+    const agent = await teamAgent(t.owner(), 'Contacts viewer');
+
+    await t.owner().dataFields.create({
+      recordType: 'core.customer',
+      key: 'plan',
+      label: 'Plan',
+      type: 'text',
+    });
+    await t.owner().customers.create({ firstName: 'Saraa', values: { plan: 'Gold' } });
+    model.script((request) =>
+      lastToolResult(request) === null
+        ? { tool: 'callApi', input: { procedure: 'customers.list', input: { limit: 50 } } }
+        : { text: 'Done.' },
+    );
+    await askThroughAutomation(t.owner(), agent.userId, 'Customers read', 'List customers');
+
+    expect(model.lastToolResult()).toContain('"ok":true');
+
+    model.script((request) =>
+      lastToolResult(request) === null
+        ? {
+            tool: 'callApi',
+            input: { procedure: 'customers.create', input: { firstName: 'Bold' } },
+          }
+        : { text: 'Done.' },
+    );
+    await askThroughAutomation(t.owner(), agent.userId, 'Customers write', 'Add a customer');
+
+    expect(model.lastToolResult()).toContain('"ok":false');
+    expect(model.lastToolResult()).toContain("The agent's access doesn't allow contacts.create");
+  });
+
   it('says its key doesn’t open what the member may do', async () => {
     const agent = await teamAgent(t.owner(), 'Products only', { areas: { products: 'read' } });
 
