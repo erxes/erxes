@@ -94,6 +94,42 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
     ]);
   });
 
+  it('lists each method of a split on one receipt, and cuts them with a refund', async () => {
+    const invoice = await t.hr().payments.recordPayment({
+      method: 'cash',
+      amount: 20_000,
+      currency: 'MNT',
+      description: 'Stay',
+      referenceType: 'order',
+      referenceId: 'split1',
+      split: [
+        { method: 'cash', amount: 12_000 },
+        { method: 'card', amount: 8_000 },
+      ],
+    });
+
+    await settle();
+    expect(fake.puts.at(-1)).toMatchObject({
+      totalAmount: 200,
+      payments: [
+        { code: 'CASH', paidAmount: 120 },
+        { code: 'PAYMENT_CARD', paidAmount: 80 },
+      ],
+    });
+
+    await t
+      .owner()
+      .payments.refund({ id: invoice.id, amount: 5_000, reason: 'Late', manual: true });
+    await settle();
+    expect(fake.puts.at(-1)).toMatchObject({
+      totalAmount: 150,
+      payments: [
+        { code: 'CASH', paidAmount: 90 },
+        { code: 'PAYMENT_CARD', paidAmount: 60 },
+      ],
+    });
+  });
+
   it('issues receipts for every plugin’s invoices and core’s own, with no plugin picked', async () => {
     const ours = await t.owner().payments.createInvoice({
       amount: 30_000,

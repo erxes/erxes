@@ -6,7 +6,7 @@ import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { defineJob } from '~/modules/jobs/jobs';
-import { type Buyer, type BuiltReceipt, buildReceipt, linesFor } from './build';
+import { type Buyer, type BuiltReceipt, buildReceipt, linesFor, paymentsFor } from './build';
 import {
   activeReceipt,
   configOf,
@@ -98,7 +98,7 @@ const planFor = async (read: Read) => {
     buyer,
     paidAt: invoice.paidAt ?? invoice.createdAt,
     inactiveId: active?.billId ?? null,
-    method: invoice.method,
+    payments: paymentsFor(invoice, kept),
   });
 
   if (!built) return active ? ({ kind: 'return', previous: active } satisfies Plan) : null;

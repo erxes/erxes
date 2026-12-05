@@ -5,6 +5,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { resolveInvoiceLines } from './invoiceLines';
+import { fail } from '~/http/errors';
 import { invoiceByDedupeKey } from './invoices.service';
 import { eventPayload, shownInvoice } from './invoiceState';
 import { ebarimtIdOf } from './taxConfig';
@@ -16,6 +17,15 @@ import { ebarimtIdOf } from './taxConfig';
  * automations, the plugin) treat both alike. Retry-safe with `dedupeKey`.
  */
 export const recordPayment = async (client: Db, input: RecordedPayment) => {
+  const splitTotal = input.split?.reduce((sum, share) => sum + share.amount, 0);
+
+  if (input.split && splitTotal !== input.amount) {
+    throw fail(
+      'SPLIT_MISMATCH',
+      `The split adds up to ${splitTotal}, the payment is for ${input.amount}`,
+    );
+  }
+
   const existing = input.dedupeKey ? await invoiceByDedupeKey(client, input.dedupeKey) : null;
 
   if (existing) return existing;
@@ -29,6 +39,7 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       id: newId(),
       gatewayId: null,
       method: input.method,
+      methodSplit: input.split ?? null,
       source: sourceOf(caller()),
       referenceType: input.referenceType,
       referenceId: input.referenceId,

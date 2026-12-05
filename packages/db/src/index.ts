@@ -136,6 +136,7 @@ export type {
   ImportCounts,
   ImportOptions,
   InvoiceLine,
+  MethodShare,
   TaxBuyer,
   EbarimtTaxRule,
   EbarimtPrintBlock,

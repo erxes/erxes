@@ -205,6 +205,7 @@ export const ERRORS = {
   NOT_PENDING: { status: 409 },
   NOT_TEST: { status: 400 },
   LINES_MISMATCH: { status: 400 },
+  SPLIT_MISMATCH: { status: 400 },
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
 

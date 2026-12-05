@@ -1,0 +1,1 @@
+ALTER TABLE "core_payment_invoices" ADD COLUMN "method_split" jsonb;

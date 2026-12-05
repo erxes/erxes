@@ -45,6 +45,37 @@ describe('recorded payments', { timeout: 240_000 }, () => {
     expect((await t.other().payments.invoices({})).data).toEqual([]);
   });
 
+  it('stores a split and returns it on the dedupe replay', async () => {
+    const split = [
+      { method: 'cash' as const, amount: 30_000 },
+      { method: 'card' as const, amount: 20_000 },
+    ];
+
+    const input = { ...cash, referenceId: 'r3', dedupeKey: 'r3', split };
+    const invoice = await t.hr().payments.recordPayment(input);
+
+    expect(invoice).toMatchObject({ method: 'cash', methodSplit: split });
+
+    const replay = await t.hr().payments.recordPayment(input);
+
+    expect(replay).toMatchObject({ id: invoice.id, methodSplit: split });
+    expect((await t.hr().payments.recordPayment({ ...cash })).methodSplit).toBeNull();
+  });
+
+  it('refuses a split that does not add up to the amount', async () => {
+    await expect(
+      t.hr().payments.recordPayment({
+        ...cash,
+        referenceId: 'r4',
+        dedupeKey: 'r4',
+        split: [
+          { method: 'cash', amount: 30_000 },
+          { method: 'card', amount: 10_000 },
+        ],
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'SPLIT_MISMATCH' });
+  });
+
   it('is refused to members without payments.manage', async () => {
     await expect(
       t.member().payments.recordPayment({ ...cash, dedupeKey: 'member' }),
