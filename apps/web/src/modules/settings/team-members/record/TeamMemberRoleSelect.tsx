@@ -1,6 +1,12 @@
 import type { User, RoleKey } from '@erxes/core-contract';
-import { IconKey } from '@tabler/icons-react';
-import { EntityPicker, PanelFieldTrigger, PopoverScoped, RecordTableInlineCell } from 'erxes-ui';
+import { IconRobot } from '@tabler/icons-react';
+import {
+  BotBadge,
+  EntityPicker,
+  PanelFieldTrigger,
+  PopoverScoped,
+  RecordTableInlineCell,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,14 +16,14 @@ import { TEAM_MEMBERS_HOTKEY_SCOPE } from '../constants';
 import { useRoles } from '../../roles/useRoles';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
 
-const AgentAccessValue = ({ userId, panel }: { userId: string; panel: boolean }) => {
+const AiEmployeeValue = ({ userId, panel }: { userId: string; panel: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const agent = useTeamAgent(userId);
 
   const label = (
     <span className="flex items-center gap-1 font-medium">
-      <IconKey aria-hidden className="size-3.5 text-muted-foreground" />
-      {t('agent-access', 'API key')}
+      <IconRobot aria-hidden className="size-3.5 text-info" />
+      {t('ai-employee', 'AI employee')}
     </span>
   );
 
@@ -52,7 +58,17 @@ export const TeamMemberRoleSelect = ({ user, panel = false }: { user: User; pane
   const { roles, roleName } = useRoles();
   const value = <span className="font-medium">{roleName(user.role)}</span>;
 
-  if (user.kind === 'agent') return <AgentAccessValue userId={user.id} panel={panel} />;
+  if (user.kind === 'agent') return <AiEmployeeValue userId={user.id} panel={panel} />;
+
+  if (user.plugin) {
+    const badge = <BotBadge plugin={user.plugin} />;
+
+    return panel ? (
+      <span className="flex h-8 items-center px-2">{badge}</span>
+    ) : (
+      <RecordTableInlineCell>{badge}</RecordTableInlineCell>
+    );
+  }
 
   if (!permissions?.canChangeRole) {
     return panel ? (

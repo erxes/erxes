@@ -10,6 +10,7 @@ export interface Member {
   username: string | null;
   avatarUrl: string | null;
   status: string;
+  kind?: string | null;
   plugin?: string | null;
 }
 

@@ -1,11 +1,13 @@
 import type { User } from '@erxes/core-contract';
-import { DateField } from 'erxes-ui';
+import { DateField, isAiMember, RecordTableInlineCell } from 'erxes-ui';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
 
 /** Work start date cell, saved as soon as a day is picked or typed. */
 export const TeamMemberWorkStartedField = ({ user }: { user: User }) => {
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
+
+  if (isAiMember(user)) return <RecordTableInlineCell />;
 
   return (
     <DateField

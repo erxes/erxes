@@ -236,6 +236,8 @@ export {
 
 export { MemberInline, SelectMember } from './modules/pickers/SelectMember';
 
+export { AiMark, isAiMember } from './modules/pickers/AiMark';
+
 export { BotBadge } from './modules/pickers/BotBadge';
 
 export {

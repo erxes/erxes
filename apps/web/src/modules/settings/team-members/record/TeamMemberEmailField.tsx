@@ -1,6 +1,6 @@
 import type { User } from '@erxes/core-contract';
 import { IconCircleDashed, IconCircleDashedCheck } from '@tabler/icons-react';
-import { Badge, Input, Popover, RecordTableInlineCell } from 'erxes-ui';
+import { Badge, Input, isAiMember, Popover, RecordTableInlineCell } from 'erxes-ui';
 import { type ChangeEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
@@ -34,6 +34,8 @@ export const TeamMemberEmailField = ({ user }: { user: User }) => {
   ) : (
     <span className="text-muted-foreground">{t('no-email', 'No email')}</span>
   );
+
+  if (isAiMember(user) && !email) return <RecordTableInlineCell />;
 
   if (!permissions?.canEditEmail) {
     return <RecordTableInlineCell>{shown}</RecordTableInlineCell>;

@@ -194,6 +194,7 @@
   },
   "member": {
     "add": "Add",
+    "ai-employee": "AI employee",
     "bot": "Bot",
     "change": "Change",
     "inactive": "Inactive",

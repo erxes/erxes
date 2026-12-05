@@ -137,6 +137,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 ## Fields and pickers
 
+- `<AiMark>` An AI employee's robot, in place of initials; "AI employee" on hover.
 - `<BotBadge plugin>` A bot's mark beside its name: a robot and its plugin's name.
 - `<BranchBadge>` A branch as a badge: its code and name.
 - `<BranchesInline>` Branches by id as their names, joined.
@@ -161,6 +162,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
+- `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.
 - `isRule(rule)` Whether a condition entry is a rule rather than a nested group.
 - `<LookupPicker lookup value onValueChange multiple placeholder>` A button that picks members or tags, one or several with `multiple`.
 - `meFirst(items, meId)` The members with `meId` moved to the top: most picks are your own.

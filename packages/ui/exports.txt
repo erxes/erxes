@@ -101,6 +101,7 @@ type TagsQuery
 type UnitChoice
 type UnitQueries
 value Accordion
+value AiMark
 value Alert
 value AlertDialog
 value AppBreadcrumb
@@ -279,6 +280,7 @@ value formatter
 value fromAmountInput
 value getPluginAssetsUrl
 value getPluginRuntime
+value isAiMember
 value isCurrencyCode
 value isRule
 value isUndefinedOrNull

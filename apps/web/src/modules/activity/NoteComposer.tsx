@@ -1,6 +1,6 @@
 import type { NoteInput, User } from '@erxes/core-contract';
 import { IconCommand, IconCornerDownLeft } from '@tabler/icons-react';
-import { BotBadge, Button, cn, memberName, Spinner, Textarea } from 'erxes-ui';
+import { Button, cn, isAiMember, memberName, Spinner, Textarea } from 'erxes-ui';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
@@ -75,9 +75,13 @@ export const MentionSuggestions = <T,>({
 
 const memberOption = (member: User) => (
   <>
-    <UserAvatar name={memberName(member)} src={member.avatarUrl} className="size-5" />
+    <UserAvatar
+      name={memberName(member)}
+      src={member.avatarUrl}
+      ai={isAiMember(member)}
+      className="size-5"
+    />
     <span className="truncate">{memberName(member)}</span>
-    {member.plugin && <BotBadge plugin={member.plugin} className="ml-auto" />}
   </>
 );
 
