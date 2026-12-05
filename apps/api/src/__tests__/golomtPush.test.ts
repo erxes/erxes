@@ -20,7 +20,7 @@ describe('Golomt push notifications', { timeout: 120_000 }, () => {
       if (!url.startsWith('https://ecommerce.golomtbank.com/')) return realFetch(input, init);
 
       const reply = url.endsWith('/inquiry')
-        ? { status: inquiry, amount: '1500' }
+        ? { status: inquiry, errorCode: '000', amount: '1500' }
         : { invoice: 'GI-1', socialDeeplink: null };
 
       return Promise.resolve(new Response(JSON.stringify(reply), { status: 200 }));
