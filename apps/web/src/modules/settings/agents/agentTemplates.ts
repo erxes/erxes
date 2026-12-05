@@ -11,6 +11,7 @@ export interface Template {
   description: string;
   /** The plugin it needs installed; none for a blank agent. */
   plugin: string | null;
+  pluginTitle: string | null;
   /** The plugin's actions it may use, by name: what members see, never other customers' records. */
   actions: RegExp | null;
   /** It serves the plugin's portal's customers: the new agent starts on its first portal. */
@@ -28,6 +29,7 @@ export const TEMPLATES: Template[] = [
     title: 'Shop sales',
     description: 'Finds products, answers stock and price questions, and takes orders.',
     plugin: 'ecommerce',
+    pluginTitle: 'E-commerce',
     actions: /(^|\.)products\.view$/,
     customers: true,
     name: 'Shop assistant',
@@ -46,6 +48,7 @@ ${SELLER}`,
     title: 'Hotel booking',
     description: 'Checks rooms and dates, quotes stays, and books them for guests.',
     plugin: 'pms',
+    pluginTitle: 'Hotel',
     actions: /\.(property|service)\.view$/,
     customers: true,
     name: 'Booking assistant',
@@ -63,6 +66,7 @@ ${SELLER}`,
     title: 'Tour booking',
     description: 'Matches travellers to tours and departures, and books seats.',
     plugin: 'tms',
+    pluginTitle: 'Tours',
     actions: /\.tour\.view$/,
     customers: true,
     name: 'Tour assistant',
@@ -80,6 +84,7 @@ ${SELLER}`,
     title: 'Support',
     description: 'Answers from the knowledge base and hands the rest to a person.',
     plugin: 'frontline',
+    pluginTitle: 'Frontline',
     actions: /\.knowledgebase\.view$/,
     customers: false,
     name: 'Support assistant',
@@ -97,6 +102,7 @@ Answer in the customer's language, in short messages.`,
     title: 'Blank',
     description: 'Your own instructions, and the access you choose.',
     plugin: null,
+    pluginTitle: null,
     actions: null,
     customers: false,
     name: '',

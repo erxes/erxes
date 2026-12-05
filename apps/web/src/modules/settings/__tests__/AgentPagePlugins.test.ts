@@ -132,9 +132,11 @@ describe("a made agent's page", () => {
       (button) => button.textContent === 'Save',
     );
 
-    expect(titles.slice(-2)).toEqual(['AI employee', 'Payroll']);
+    expect(titles.slice(-2)).toEqual(['Usage', 'Payroll']);
     expect(payroll?.textContent).toBe(`PayrollPayroll settings of ${AGENT.id}`);
-    expect(save && payroll?.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(payroll && save?.compareDocumentPosition(payroll)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     expect(container.textContent).not.toContain('A booking section');
     expect(tabs(container)).toEqual(['Setup', 'Access', 'Payroll activity', 'Try it']);
 

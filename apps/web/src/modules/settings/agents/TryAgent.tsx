@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Markdown } from '~/modules/assistant/Markdown';
 import { AgentBlocks } from './AgentBlocks';
+import { type AgentMode, InfoTip } from './AgentFields';
+import { NoProvider } from './NoProvider';
 
 interface Turn {
   id: string;
@@ -49,14 +51,24 @@ const AnswerNote = ({ turn }: { turn: Turn }) => {
 };
 
 /** The conversation so far: the member's messages right, the agent's answers left. */
-const Transcript = ({ turns, pending }: { turns: Turn[]; pending: boolean }) => {
+const Transcript = ({
+  turns,
+  pending,
+  mode,
+}: {
+  turns: Turn[];
+  pending: boolean;
+  mode: AgentMode;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return (
     <div className="flex min-h-64 flex-col gap-3 rounded-lg border bg-background p-4">
       {!turns.length && (
         <p className="m-auto text-sm text-muted-foreground">
-          {t('try-empty', 'Ask what a customer would ask.')}
+          {mode === 'team'
+            ? t('try-empty-team', 'Give it a task, as a teammate would.')
+            : t('try-empty', 'Ask what a customer would ask.')}
         </p>
       )}
       {turns.map((turn) =>
@@ -87,7 +99,15 @@ const Transcript = ({ turns, pending }: { turns: Turn[]; pending: boolean }) => 
 };
 
 /** A conversation with the agent as it is saved, under its own access. */
-export const TryAgent = ({ agentId }: { agentId: string }) => {
+export const TryAgent = ({
+  agentId,
+  mode,
+  connected,
+}: {
+  agentId: string;
+  mode: AgentMode;
+  connected: boolean;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState('');
@@ -102,7 +122,7 @@ export const TryAgent = ({ agentId }: { agentId: string }) => {
   const send = () => {
     const message = text.trim();
 
-    if (!message || ask.isPending) return;
+    if (!message || ask.isPending || !connected) return;
 
     setTurns((was) => [...was, turnOf('you', message)]);
     setText('');
@@ -119,13 +139,18 @@ export const TryAgent = ({ agentId }: { agentId: string }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {t(
-            'try-intro',
-            "It answers as it will answer a visitor, with only its own access. With a portal it uses the portal's guest routes, such as checkout; it isn't signed in as a customer.",
-          )}
-        </p>
+      {!connected && <NoProvider />}
+      <div className="flex items-center justify-end gap-2">
+        <InfoTip
+          label={
+            mode === 'team'
+              ? t('try-tip-team', 'It works with only its own access.')
+              : t(
+                  'try-tip',
+                  "It answers as a visitor would see it, with the portal's guest routes.",
+                )
+          }
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -136,30 +161,64 @@ export const TryAgent = ({ agentId }: { agentId: string }) => {
           {t('restart', 'Start again')}
         </Button>
       </div>
-      <Transcript turns={turns} pending={ask.isPending} />
-      <div className="flex items-end gap-2">
-        <Textarea
-          aria-label={t('try-message', 'Message')}
-          value={text}
-          rows={2}
-          placeholder={t('try-placeholder', 'Do you have this in size M?')}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              send();
-            }
-          }}
-        />
-        <Button
-          size="icon"
-          aria-label={t('send', 'Send')}
-          disabled={!text.trim() || ask.isPending}
-          onClick={send}
-        >
-          <IconSend />
-        </Button>
-      </div>
+      <Transcript turns={turns} pending={ask.isPending} mode={mode} />
+      <Composer
+        text={text}
+        mode={mode}
+        disabled={!connected}
+        pending={ask.isPending}
+        onChange={setText}
+        onSend={send}
+      />
+    </div>
+  );
+};
+
+const Composer = ({
+  text,
+  mode,
+  disabled,
+  pending,
+  onChange,
+  onSend,
+}: {
+  text: string;
+  mode: AgentMode;
+  disabled: boolean;
+  pending: boolean;
+  onChange: (text: string) => void;
+  onSend: () => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+
+  return (
+    <div className="flex items-end gap-2">
+      <Textarea
+        aria-label={t('try-message', 'Message')}
+        value={text}
+        rows={2}
+        disabled={disabled}
+        placeholder={
+          mode === 'team'
+            ? t('try-placeholder-team', "Summarise today's open deals")
+            : t('try-placeholder', 'Do you have this in size M?')
+        }
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            onSend();
+          }
+        }}
+      />
+      <Button
+        size="icon"
+        aria-label={t('send', 'Send')}
+        disabled={disabled || !text.trim() || pending}
+        onClick={onSend}
+      >
+        <IconSend />
+      </Button>
     </div>
   );
 };
