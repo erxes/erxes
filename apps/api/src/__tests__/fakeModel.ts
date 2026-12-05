@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { AssistantProvider } from '@erxes/core-contract';
 import { z } from 'zod';
@@ -167,8 +167,9 @@ export const connectProvider = (
   name = `${provider} (tests)`,
 ) => client.integrations.connect({ key: provider, name, keys: { apiKey } });
 
-export const fakeModel = async (apiKey: string, port = 0) => {
+export const fakeModel = async (apiKey: string | null, port = 0) => {
   const requests: ChatRequest[] = [];
+  const headers: IncomingHttpHeaders[] = [];
 
   const state: { script: Script; titles: Titles; models: string[]; listStatus: number } = {
     script: () => ({ text: 'Hello there' }),
@@ -184,7 +185,13 @@ export const fakeModel = async (apiKey: string, port = 0) => {
       raw += data.toString();
     });
     req.on('end', () => {
-      if (req.headers.authorization !== `Bearer ${apiKey}`) {
+      headers.push(req.headers);
+
+      const sentAuth = req.headers.authorization ?? req.headers['x-api-key'];
+
+      if (
+        apiKey === null ? sentAuth !== undefined : req.headers.authorization !== `Bearer ${apiKey}`
+      ) {
         res.writeHead(401, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             error: { message: `Invalid key ${String(req.headers.authorization)}` },
@@ -228,6 +235,7 @@ export const fakeModel = async (apiKey: string, port = 0) => {
   return {
     url: `http://127.0.0.1:${address.port}/v1`,
     requests,
+    headers,
     chats: () => requests.filter((request) => !isTitleRequest(request)),
     lastToolResult: () => {
       const last = requests.filter((request) => !isTitleRequest(request)).at(-1);

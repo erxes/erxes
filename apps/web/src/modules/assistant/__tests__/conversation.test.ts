@@ -56,6 +56,7 @@ describe('modelToRun', () => {
   const catalog = [
     {
       provider: 'openai' as const,
+      label: 'OpenAI',
       error: null,
       models: [
         { id: 'gpt-a', name: 'GPT A', recommended: true, thinking: null },
@@ -64,6 +65,7 @@ describe('modelToRun', () => {
     },
     {
       provider: 'kimi' as const,
+      label: 'Kimi',
       error: null,
       models: [
         { id: 'kimi-old', name: null, recommended: false, thinking: null },
@@ -108,6 +110,7 @@ describe('modelToRun', () => {
     const effortOnly = [
       {
         provider: 'kimi' as const,
+        label: 'Kimi',
         error: null,
         models: [
           {

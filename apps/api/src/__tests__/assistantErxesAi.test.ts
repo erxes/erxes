@@ -56,7 +56,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
   });
 
   it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {
-    expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'erxes' }]);
+    expect((await t.member().assistant.providers({})).data).toEqual([
+      { provider: 'erxes', label: 'erxes AI' },
+    ]);
 
     const [listed] = (await t.member().assistant.models({})).data;
 
@@ -143,7 +145,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
 
       config.saas.enabled = true;
 
-      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'erxes' }]);
+      expect((await t.member().assistant.providers({})).data).toEqual([
+        { provider: 'erxes', label: 'erxes AI' },
+      ]);
       expect((await t.member().assistant.models({})).data.map((entry) => entry.provider)).toEqual([
         'erxes',
       ]);
@@ -171,13 +175,17 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
         owner.assistant.updateSettings({ defaultProvider: 'openai', defaultModel: 'gpt-5.6' }),
       ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
+      await expect(
+        t.member().assistant.send({
+          message: userMessage('Hi'),
+          provider: 'openai',
+          model: 'gpt-5.6',
+        }),
+      ).rejects.toMatchObject({ status: 400, code: 'ASSISTANT_NO_CONNECTION' });
+
       gateway.script(() => ({ text: 'Hello from erxes AI' }));
 
-      const { view } = await chat(t.member(), {
-        message: userMessage('Hi'),
-        provider: 'openai',
-        model: 'gpt-5.6',
-      });
+      const { view } = await chat(t.member(), { message: userMessage('Hi') });
 
       expect(textOf(view)).toBe('Hello from erxes AI');
       expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');
@@ -185,7 +193,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
 
       config.saas.enabled = false;
 
-      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'openai' }]);
+      expect((await t.member().assistant.providers({})).data).toEqual([
+        { provider: 'openai', label: 'OpenAI' },
+      ]);
       expect(await owner.assistant.settings({})).toMatchObject({
         defaultProvider: 'openai',
         defaultModel: 'gpt-5.6',

@@ -3,6 +3,7 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import { type Db, integrationConnections, requestOrgId } from '@erxes/core-db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { config } from '~/config';
+import type { CustomProvider } from '~/envFields';
 import { hmacSha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
 import { logger } from '~/logger';
@@ -79,6 +80,27 @@ const erxesAi = (): ConnectedProvider[] => {
     : [];
 };
 
+const customAuth = ({ api, apiKey }: CustomProvider): Record<string, string> => {
+  if (!apiKey) return {};
+
+  return api === 'anthropic-messages'
+    ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
+    : { Authorization: `Bearer ${apiKey}` };
+};
+
+const customKey = (custom: CustomProvider): ProviderKey => ({
+  provider: custom.id,
+  apiKey: custom.apiKey ?? '',
+  baseUrl: custom.baseUrl,
+  modelsUrl: `${custom.baseUrl}${custom.api === 'anthropic-messages' ? '/v1/models' : '/models'}`,
+  headers: { ...custom.headers, ...customAuth(custom) },
+});
+
+const custom = (): ConnectedProvider[] =>
+  config.assistant.customProviders
+    .filter((provider) => offers(provider.id))
+    .map((provider) => ({ provider: provider.id, key: customKey(provider) }));
+
 /** The providers this deployment offers that the organisation can run on now. */
 export const connectedProviders = async (client: Db) => {
   const keyed = KeyedProvider.options.filter(offers);
@@ -97,5 +119,5 @@ export const connectedProviders = async (client: Db) => {
 
   const own = await Promise.all(firsts.map(({ provider, row }) => opened(client, provider, row)));
 
-  return [...erxesAi(), ...own];
+  return [...erxesAi(), ...own, ...custom()];
 };

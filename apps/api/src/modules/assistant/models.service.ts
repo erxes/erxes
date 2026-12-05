@@ -3,26 +3,46 @@ import { type ConnectedProvider, connectedProviders } from './connectedProviders
 import { buildModelCatalog, documentedModels, hasFixedCatalog } from './modelCatalog';
 import { modelDisplayName, modelThinking } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
-import { DEFAULT_MODELS, unreadableKey } from './providers';
+import { customProviderOf, defaultModelOf, providerLabel, unreadableKey } from './providers';
+
+const configuredModels = (provider: string) => {
+  const custom = customProviderOf(provider);
+
+  return custom
+    ? [...custom.models, ...(custom.defaultModel ? [custom.defaultModel] : [])].map((id) => ({
+        id,
+      }))
+    : [];
+};
 
 const providerModels = async ({ provider, key }: ConnectedProvider) => {
-  if (!key) return { provider, models: [], error: unreadableKey(provider) };
+  const label = providerLabel(provider);
+
+  if (!key) return { provider, label, models: [], error: unreadableKey(provider) };
 
   const listing = await fetchProviderModels(key);
+  const configured = configuredModels(provider);
   const fixed = hasFixedCatalog(provider);
 
-  if (listing.error !== null && !(fixed && listing.unsupported)) {
-    return { provider, models: [], error: listing.error };
+  if (listing.error !== null && !(fixed && listing.unsupported) && !configured.length) {
+    return { provider, label, models: [], error: listing.error };
   }
+
+  const preferred = defaultModelOf(provider);
 
   const catalog = buildModelCatalog(
     provider,
-    [...listing.entries, ...documentedModels(provider)],
-    [DEFAULT_MODELS[provider]],
+    [...listing.entries, ...documentedModels(provider), ...configured],
+    [...(preferred ? [preferred] : []), ...configured.map(({ id }) => id)],
   );
+
+  if (!catalog.length && customProviderOf(provider)) {
+    return { provider, label, models: [], error: `${label} returned no models.` };
+  }
 
   return {
     provider,
+    label,
     error: null,
     models: catalog.map((model) => ({
       ...model,
@@ -33,7 +53,10 @@ const providerModels = async ({ provider, key }: ConnectedProvider) => {
 };
 
 export const listProviders = async (client: Db) => ({
-  data: (await connectedProviders(client)).map(({ provider }) => ({ provider })),
+  data: (await connectedProviders(client)).map(({ provider }) => ({
+    provider,
+    label: providerLabel(provider),
+  })),
 });
 
 export const listModels = async () => {

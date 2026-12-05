@@ -1,42 +1,64 @@
-import type { Api, Model, OpenAICompletionsCompat } from '@earendil-works/pi-ai';
+import type {
+  Api,
+  Model,
+  ModelType,
+  OpenAICompletionsCompat,
+  ProviderHeaders,
+  ProviderStreams,
+} from '@earendil-works/pi-ai';
 import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messages.lazy';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy';
-import { createModels, createProvider, hasApi } from '@earendil-works/pi-ai/models';
+import {
+  createModels,
+  createProvider,
+  hasApi,
+  isModelType,
+  type MutableModels,
+} from '@earendil-works/pi-ai/models';
 import { anthropicProvider } from '@earendil-works/pi-ai/providers/anthropic';
 import { kimiCodingProvider } from '@earendil-works/pi-ai/providers/kimi-coding';
 import { moonshotaiProvider } from '@earendil-works/pi-ai/providers/moonshotai';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { xaiProvider } from '@earendil-works/pi-ai/providers/xai';
-import { AssistantProvider } from '@erxes/core-contract';
+import { type AssistantProvider, BuiltinAssistantProvider } from '@erxes/core-contract';
 import { MODEL_PROVIDERS } from '@erxes/integrations/server';
 import type { z } from 'zod';
 import { config } from '~/config';
+import type { CustomProvider } from '~/envFields';
 import { listModelsDevModels } from './modelsDev';
 
 const ERXES_AI = 'erxes AI';
 
 /** The providers an organisation connects with its own key. */
-export const KeyedProvider = AssistantProvider.exclude(['erxes']);
+export const KeyedProvider = BuiltinAssistantProvider.exclude(['erxes']);
 
 export type KeyedProvider = z.infer<typeof KeyedProvider>;
 
-/**
- * The AI providers this deployment offers: on SaaS only erxes AI, whose credits erxes sells;
- * self-hosted, the organisation's own keys.
- */
-const offeredProviders = (): readonly AssistantProvider[] =>
-  config.saas.enabled ? ['erxes'] : KeyedProvider.options;
+export const customProviderOf = (provider: string): CustomProvider | undefined =>
+  config.assistant.customProviders.find((custom) => custom.id === provider);
+
+const builtinOf = (provider: string) => BuiltinAssistantProvider.safeParse(provider).data;
+
+const offeredProviders = (): readonly AssistantProvider[] => [
+  ...(config.saas.enabled ? ['erxes'] : KeyedProvider.options),
+  ...config.assistant.customProviders.map((custom) => custom.id),
+];
 
 /** This deployment offers the provider: the one rule every AI list, pick, default and run asks. */
 export const offers = (provider: string) =>
   offeredProviders().some((offered) => offered === provider);
 
-export const providerLabel = (provider: AssistantProvider) =>
-  provider === 'erxes' ? ERXES_AI : MODEL_PROVIDERS[provider].name;
+export const providerLabel = (provider: AssistantProvider) => {
+  const builtin = builtinOf(provider);
 
-export const DEFAULT_MODELS: Record<AssistantProvider, string> = {
+  if (builtin === 'erxes') return ERXES_AI;
+
+  return builtin ? MODEL_PROVIDERS[builtin].name : (customProviderOf(provider)?.name ?? provider);
+};
+
+const DEFAULT_MODELS: Record<BuiltinAssistantProvider, string> = {
   openai: 'gpt-5.6-luna',
   anthropic: 'claude-sonnet-5-5',
   openrouter: 'anthropic/claude-sonnet-5.5',
@@ -46,9 +68,24 @@ export const DEFAULT_MODELS: Record<AssistantProvider, string> = {
   erxes: 'anthropic/claude-sonnet-5.5',
 };
 
+export const defaultModelOf = (provider: AssistantProvider) => {
+  const custom = customProviderOf(provider);
+
+  if (custom) return custom.defaultModel ?? custom.models[0];
+
+  const builtin = builtinOf(provider);
+
+  return builtin && DEFAULT_MODELS[builtin];
+};
+
 interface Endpoint {
   provider: AssistantProvider;
   baseUrl: string;
+  models?: readonly string[] | undefined;
+}
+
+interface BuiltinEndpoint extends Endpoint {
+  provider: BuiltinAssistantProvider;
 }
 
 const openrouterChats = () =>
@@ -65,7 +102,56 @@ const BASES = {
   'kimi-code': () => ({ known: kimiCodingProvider().getModels(), api: openAICompletionsApi() }),
   grok: () => ({ known: xaiProvider().getModels(), api: openAIResponsesApi() }),
   erxes: () => ({ known: openrouterChats(), api: openAICompletionsApi() }),
-} satisfies Record<AssistantProvider, unknown>;
+} satisfies Record<BuiltinAssistantProvider, unknown>;
+
+const CUSTOM_APIS = {
+  'openai-completions': openAICompletionsApi,
+  'openai-responses': openAIResponsesApi,
+  'anthropic-messages': anthropicMessagesApi,
+} satisfies Record<CustomProvider['api'], () => ProviderStreams>;
+
+const CUSTOM_COMPAT: OpenAICompletionsCompat = {
+  supportsStore: false,
+  supportsDeveloperRole: false,
+  supportsReasoningEffort: false,
+  maxTokensField: 'max_tokens',
+};
+
+const customModel = (custom: CustomProvider, baseUrl: string, id: string): Model<Api> => ({
+  id,
+  name: id,
+  api: custom.api,
+  provider: custom.id,
+  baseUrl,
+  reasoning: false,
+  input: ['text'],
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  contextWindow: 128_000,
+  maxTokens: 8192,
+  headers: custom.headers,
+  ...(custom.api === 'openai-completions' && { compat: CUSTOM_COMPAT }),
+});
+
+const customCatalog = (custom: CustomProvider, { baseUrl, models = [] }: Endpoint) =>
+  [
+    ...new Set([
+      ...custom.models,
+      ...(custom.defaultModel ? [custom.defaultModel] : []),
+      ...models,
+    ]),
+  ].map((id) => customModel(custom, baseUrl, id));
+
+const apiOf = (provider: AssistantProvider) => {
+  const custom = customProviderOf(provider);
+
+  if (custom) return CUSTOM_APIS[custom.api]();
+
+  const builtin = builtinOf(provider);
+
+  if (!builtin) throw new Error(`No AI provider is named ${provider}`);
+
+  return BASES[builtin]().api;
+};
 
 /**
  * Every model the member can pick for the provider, at its connection's address: pi-ai's
@@ -73,7 +159,7 @@ const BASES = {
  * first model.
  */
 const modelsOf = <TApi extends Api>(
-  { provider, baseUrl }: Endpoint,
+  { provider, baseUrl }: BuiltinEndpoint,
   known: readonly Model<TApi>[],
 ) => {
   const ids = new Set(known.map((model) => model.id));
@@ -101,7 +187,7 @@ const openRouterCompat = (id: string): OpenAICompletionsCompat => ({
   ...(id.startsWith('anthropic/') && { cacheControlFormat: 'anthropic' }),
 });
 
-const catalogOf = (endpoint: Endpoint) =>
+const builtinCatalog = (endpoint: BuiltinEndpoint) =>
   endpoint.provider === 'erxes'
     ? modelsOf(endpoint, openrouterChats()).map((model) => ({
         ...model,
@@ -109,12 +195,55 @@ const catalogOf = (endpoint: Endpoint) =>
       }))
     : modelsOf(endpoint, BASES[endpoint.provider]().known);
 
+const catalogOf = (endpoint: Endpoint): readonly Model<Api>[] => {
+  const custom = customProviderOf(endpoint.provider);
+  const provider = builtinOf(endpoint.provider);
+
+  if (custom) return customCatalog(custom, endpoint);
+
+  return provider ? builtinCatalog({ ...endpoint, provider }) : [];
+};
+
+const KEYLESS = 'unused';
+
+const AUTH_HEADERS = ['authorization', 'x-api-key'];
+
+interface RunKey {
+  apiKey: string;
+  headers?: Record<string, string> | undefined;
+}
+
+export const runAuth = ({
+  apiKey,
+  headers = {},
+}: RunKey): { apiKey: string; headers?: ProviderHeaders } => {
+  if (apiKey) return { apiKey };
+
+  const given = new Set(Object.keys(headers).map((name) => name.toLowerCase()));
+
+  return {
+    apiKey: KEYLESS,
+    headers: Object.fromEntries(
+      AUTH_HEADERS.filter((name) => !given.has(name)).map((name) => [name, null]),
+    ),
+  };
+};
+
+type RunEndpoint = Endpoint & RunKey;
+
+const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string) => {
+  const custom = customProviderOf(provider);
+  const key = keys.find((entry) => entry.provider === provider);
+
+  return custom && key ? customModel(custom, key.baseUrl, id) : undefined;
+};
+
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */
-export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
+export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
   const models = createModels();
 
   for (const key of keys) {
-    const { api } = BASES[key.provider]();
+    const api = apiOf(key.provider);
     const name = providerLabel(key.provider);
 
     models.setProvider(
@@ -122,26 +251,48 @@ export const modelsFor = (keys: (Endpoint & { apiKey: string })[]) => {
         id: key.provider,
         name,
         baseUrl: key.baseUrl,
-        auth: { apiKey: { name, resolve: async () => ({ auth: { apiKey: key.apiKey } }) } },
+        auth: { apiKey: { name, resolve: async () => ({ auth: runAuth(key) }) } },
         models: catalogOf(key),
         api,
       }),
     );
   }
 
-  return models;
+  const getModel = models.getModel.bind(models);
+  const getModelOfType = models.getModelOfType.bind(models);
+
+  return Object.assign(models, {
+    getModel: (provider: string, id: string) =>
+      getModel(provider, id) ?? servedModel(keys, provider, id),
+    getModelOfType: <TType extends ModelType>(type: TType, provider: string, id: string) => {
+      const found = getModelOfType(type, provider, id);
+
+      if (found) return found;
+
+      const served = servedModel(keys, provider, id);
+
+      return served && isModelType(served, type) ? served : undefined;
+    },
+  });
 };
 
 /** One model at the connection's address, for a request outside a conversation. */
 export const modelOf = (endpoint: Endpoint, id: string) =>
-  catalogOf(endpoint).find((model) => model.id === id);
+  catalogOf({ ...endpoint, models: [id] }).find((model) => model.id === id);
 
 const MESSAGE_LIMIT = 200;
+
+const configuredHeaderValues = () =>
+  config.assistant.customProviders.flatMap((custom) =>
+    Object.values(custom.headers).filter((value) => value.trim()),
+  );
 
 export const sanitizeProviderMessage = (message: unknown, apiKey: string) => {
   if (typeof message !== 'string') return '';
 
-  const redacted = (apiKey ? message.split(apiKey).join('<key>') : message)
+  const redacted = [apiKey, ...configuredHeaderValues()]
+    .filter(Boolean)
+    .reduce((text, secret) => text.split(secret).join('<key>'), message)
     .replace(/\b(sk|xai|key)[-_][\w*.-]+/gi, '<key>')
     .replace(/[A-Za-z0-9_*]{32,}/g, '<redacted>')
     .replace(/\s+/g, ' ')
@@ -170,7 +321,10 @@ export const noConnection = () =>
 export const unreadableKey = (provider: AssistantProvider) =>
   `The ${providerLabel(provider)} key can't be decrypted on this server (its encryption key changed). Connect it again in Settings › Integrations.`;
 
-export const rejectedKey = (provider: AssistantProvider) =>
-  provider === 'erxes'
-    ? `${ERXES_AI} did not accept this workspace (401).`
+export const rejectedKey = (provider: AssistantProvider) => {
+  if (provider === 'erxes') return `${ERXES_AI} did not accept this workspace (401).`;
+
+  return customProviderOf(provider)
+    ? `${providerLabel(provider)} rejected this server's API key (401).`
     : `${providerLabel(provider)} rejected the connected API key (401). Update it in Settings › Integrations.`;
+};

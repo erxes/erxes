@@ -10,12 +10,13 @@ import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AssistantRecordType, ReferenceHandle } from './records';
 import {
-  AgentConversationKey,
+  ASSISTANT_CUSTOM_PROVIDER_LIMIT,
   AssistantProvider,
-  AssistantThinkingLevel,
-  IntegrationKey,
-  PluginName,
-} from './values';
+  BuiltinAssistantProvider,
+} from './assistantProvider';
+import { AgentConversationKey, AssistantThinkingLevel, IntegrationKey, PluginName } from './values';
+
+export * from './assistantProvider';
 
 export const AssistantModelId = z
   .string()
@@ -37,6 +38,7 @@ export const AssistantModel = z.object({
 
 export const AssistantProviderModels = z.object({
   provider: AssistantProvider,
+  label: z.string(),
   models: z.array(AssistantModel),
   error: z.string().nullable(),
 });
@@ -157,19 +159,23 @@ export const assistantContract = {
       path: '/assistant/providers',
       summary: 'List AI providers',
       description:
-        'The AI providers connected in Integrations that the assistant and agents run on, oldest first',
+        'The AI providers the assistant and agents run on: those connected in Integrations, oldest first, then the ones this server configures (ASSISTANT_CUSTOM_PROVIDERS)',
     })
-    .output(listOf(z.object({ provider: AssistantProvider }))),
+    .output(listOf(z.object({ provider: AssistantProvider, label: z.string() }))),
   models: base
     .route({
       method: 'GET',
       path: '/assistant/models',
       summary: 'List chat models',
       description:
-        'Chat models of each AI provider connected in Integrations (its oldest active connection), best first; `error` says why a list is empty without revealing the key',
+        'Chat models of each AI provider, best first: one connected in Integrations (its oldest active connection) or configured on this server (ASSISTANT_CUSTOM_PROVIDERS); `error` says why a list is empty without revealing the key',
     })
     .output(
-      z.object({ data: z.array(AssistantProviderModels).max(AssistantProvider.options.length) }),
+      z.object({
+        data: z
+          .array(AssistantProviderModels)
+          .max(BuiltinAssistantProvider.options.length + ASSISTANT_CUSTOM_PROVIDER_LIMIT),
+      }),
     ),
   threads: base
     .route({

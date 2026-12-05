@@ -1,7 +1,16 @@
 import { EMAIL_DRIVERS, FILE_STORAGES, LOG_FORMATS, LOG_LEVELS } from '@erxes/core-db/enums';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { baseUrl, flag, list, optional, overrideUrl, positive, text } from './envFields';
+import {
+  baseUrl,
+  customProviders,
+  flag,
+  list,
+  optional,
+  overrideUrl,
+  positive,
+  text,
+} from './envFields';
 
 /** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
 const SECRETS = [
@@ -33,6 +42,7 @@ const SECRETS = [
   'ERXES_LICENSE',
   'ERXES_ACTIVATION_KEY',
   'GITHUB_APP_CLIENT_SECRET',
+  'ASSISTANT_CUSTOM_PROVIDERS',
 ] as const;
 
 const readSecret = (name: string) => {
@@ -176,6 +186,7 @@ const Env = z
     ASSISTANT_GROK_URL: overrideUrl,
     ASSISTANT_ERXES_URL: overrideUrl,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
+    ASSISTANT_CUSTOM_PROVIDERS: customProviders,
     // QPay QuickQR's vendor account: the names erxes 3.x used, so its settings carry over.
     QUICK_QR_URL: baseUrl('https://quickqr.qpay.mn'),
     QUICK_QR_USERNAME: text,

@@ -31,7 +31,6 @@ import {
   ASSISTANT_AVATAR_BODIES,
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
-  ASSISTANT_PROVIDERS,
   ASSISTANT_THINKING_LEVELS,
 } from '@erxes/core-db/assistantEnums';
 import {
@@ -495,10 +494,6 @@ export type EbarimtPaperSize = z.infer<typeof EbarimtPaperSize>;
 
 /** How the live stream reaches this browser, in its `hello` event: pushing, or polling while it can't listen. */
 export const LiveMode = z.enum(LIVE_MODES);
-
-export const AssistantProvider = z.enum(ASSISTANT_PROVIDERS);
-
-export type AssistantProvider = z.infer<typeof AssistantProvider>;
 
 export const AssistantThinkingLevel = z.enum(ASSISTANT_THINKING_LEVELS);
 

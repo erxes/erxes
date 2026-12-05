@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { PROVIDER_LABELS, useErxesAiOnly } from './providers';
+import { useErxesAiOnly, useProviderName } from './providers';
 import type { ModelRunState } from './useModelRun';
 
 const LEVEL_LABELS: Record<AssistantThinkingLevel, string> = {
@@ -34,7 +34,7 @@ export const ProviderModelGroups = ({
   onPick: (provider: AssistantProvider, model: string) => void;
 }) =>
   entries.map((entry) => (
-    <Command.Group key={entry.provider} heading={PROVIDER_LABELS[entry.provider]}>
+    <Command.Group key={entry.provider} heading={entry.label}>
       {entry.error && (
         <Command.Item disabled value={`${entry.provider}-error`}>
           <span className="text-destructive-text">{entry.error}</span>
@@ -97,6 +97,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
 export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
+  const providerLabel = useProviderName();
   const { run } = state;
 
   const model = run?.label ?? t('model.default', 'default model');
@@ -105,7 +106,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
 
   const name = run
-    ? `${PROVIDER_LABELS[run.provider]} · ${model}${levelName ? ` · ${levelName}` : ''}`
+    ? `${providerLabel(run.provider)} · ${model}${levelName ? ` · ${levelName}` : ''}`
     : t('model.no-key', 'No provider');
 
   return (

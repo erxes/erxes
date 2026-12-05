@@ -18,9 +18,9 @@ import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgent
 import { StorageBusy } from '~/modules/agents/storage';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
-import { modelKey } from './connections.service';
+import { pickedModelKey } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
-import { modelOf, sanitizeProviderMessage } from './providers';
+import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -77,7 +77,7 @@ const titleThread = async (
       systemPrompt: TITLE_INSTRUCTIONS,
       messages: [{ role: 'user', content: prompt.slice(0, 2000), timestamp: Date.now() }],
     },
-    { apiKey: key.apiKey, maxTokens: 64, signal: AbortSignal.timeout(30_000) },
+    { ...runAuth(key), maxTokens: 64, signal: AbortSignal.timeout(30_000) },
   );
 
   if (answer.stopReason === 'error') {
@@ -117,7 +117,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
   const { thread, key, parts } = await withOrg(orgId, async (tx) => {
-    const usable = await modelKey(tx, { provider: request.provider, model: request.model });
+    const usable = await pickedModelKey(tx, { provider: request.provider, model: request.model });
 
     const row = request.threadId
       ? await findThread(tx, request.threadId)

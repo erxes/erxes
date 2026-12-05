@@ -2,7 +2,7 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { type ConnectedProvider, connectedProviders } from './connectedProviders';
-import { DEFAULT_MODELS, noConnection, offers, unreadableKey } from './providers';
+import { defaultModelOf, noConnection, offers, providerLabel, unreadableKey } from './providers';
 import { getSettings } from './settings.service';
 
 const usable = (connected: ConnectedProvider | undefined) => {
@@ -30,7 +30,7 @@ export const chosenModel = async (client: Db, asked: Asked = {}) => {
   const fallback =
     provider && provider === settings.defaultProvider && settings.defaultModel
       ? settings.defaultModel
-      : provider && DEFAULT_MODELS[provider];
+      : provider && defaultModelOf(provider);
 
   return {
     connection: connected.find((entry) => entry.provider === provider),
@@ -41,6 +41,25 @@ export const chosenModel = async (client: Db, asked: Asked = {}) => {
 export const modelKey = async (client: Db, asked: Asked = {}) => {
   const { connection, model } = await chosenModel(client, asked);
   const key = usable(connection);
+  const picked = model ?? defaultModelOf(key.provider);
 
-  return { ...key, model: model ?? DEFAULT_MODELS[key.provider] };
+  if (!picked) {
+    throw fail(
+      'ASSISTANT_NO_CONNECTION',
+      `Pick a ${providerLabel(key.provider)} model in Settings › Assistant`,
+    );
+  }
+
+  return { ...key, model: picked };
+};
+
+export const pickedModelKey = async (client: Db, asked: Asked) => {
+  if (asked.provider && !offers(asked.provider)) {
+    throw fail(
+      'ASSISTANT_NO_CONNECTION',
+      `${providerLabel(asked.provider)} is not offered on this server. Pick another model.`,
+    );
+  }
+
+  return modelKey(client, asked);
 };

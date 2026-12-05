@@ -19,9 +19,9 @@ import {
   ApiKeyAreas,
   ApiKeyIntegrations,
   ApiKeyPlugins,
-  AssistantProvider,
   PluginName,
 } from './values';
+import { AssistantProvider } from './assistantProvider';
 
 /** The template an agent started from; each fills in instructions and access. */
 export const AgentTemplate = z.enum(AGENT_TEMPLATES);

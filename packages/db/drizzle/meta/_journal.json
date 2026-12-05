@@ -1212,6 +1212,13 @@
       "when": 1796479825029,
       "tag": "0172_note_block_text",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796496731052,
+      "tag": "0173_custom_assistant_providers",
+      "breakpoints": true
     }
   ]
 }
