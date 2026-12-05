@@ -15,6 +15,8 @@ const SETTINGS = '/settings/assistant-connectors';
 
 const EXPIRED = 'This sign-in expired. Start again from Settings.';
 
+const NO_STATE = 'Start sign-in from Settings › Connectors.';
+
 const ELSEWHERE =
   'This sign-in was started by another erxes account or browser. Start again from Settings.';
 
@@ -70,6 +72,12 @@ const finish: RequestHandler = async (req, res) => {
 };
 
 const callback: RequestHandler = async (req, res, next) => {
+  if (!Query.safeParse(req.query).data?.state) {
+    if (config.integrations.oauthCallbackUrl) return refuse(res, 400, NO_STATE);
+
+    return res.redirect(SETTINGS);
+  }
+
   const signIn = signInOf(req);
 
   if (!signIn) return refuse(res, 400, EXPIRED);

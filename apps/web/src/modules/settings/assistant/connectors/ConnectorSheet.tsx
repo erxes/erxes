@@ -107,7 +107,7 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
   };
 
   const add = useAddConnector((server) => {
-    if (server.auth === 'oauth') return signIn.mutate({ id: server.id });
+    if (server.auth === 'oauth') return signIn.mutate({ id: server.id }, { onError: close });
 
     toast({ title: t('connected', 'Connected') });
     close();

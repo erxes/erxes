@@ -84,6 +84,21 @@ describe('MCP connectors on shared SaaS', { timeout: 120_000 }, () => {
     }
   });
 
+  it('tells a bare visit to the shared callback where to start', async () => {
+    config.integrations.oauthCallbackUrl = SHARED_CALLBACK;
+
+    try {
+      const bare = await fetch(t.url('/core/v1/mcp-servers/oauth/callback'), {
+        redirect: 'manual',
+      });
+
+      expect(bare.status).toBe(400);
+      expect(await bare.text()).toBe('Start sign-in from Settings › Connectors.');
+    } finally {
+      config.integrations.oauthCallbackUrl = undefined;
+    }
+  });
+
   it('signs every organisation in with the OAuth app erxes holds, never showing its secret', async () => {
     config.integrations.mcpOAuthApps = {
       [mcp.url('')]: { clientId: 'erxes-app', clientSecret: SERVER_SECRET },

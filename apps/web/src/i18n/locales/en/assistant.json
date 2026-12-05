@@ -215,7 +215,6 @@
     "header-value": "Value",
     "add-header": "Add header",
     "remove-header": "Remove header",
-    "advanced": "Own OAuth app",
     "callback-url": "Callback URL",
     "client-id": "Client ID",
     "client-secret": "Client secret",

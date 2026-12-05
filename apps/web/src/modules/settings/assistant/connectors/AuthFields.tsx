@@ -1,5 +1,5 @@
 import { IconKey, IconList, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
-import { Button, Collapsible, Input, Label } from 'erxes-ui';
+import { Button, Input, Label } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
@@ -190,21 +190,6 @@ export const AuthFields = ({
       {draft.auth === 'headers' && <HeaderRows draft={draft} onChange={onChange} keep={keep} />}
       {ownApp && !registers && (
         <ClientFields draft={draft} onChange={onChange} callbackUrl={callbackUrl} />
-      )}
-      {ownApp && registers && (
-        <Collapsible>
-          <Collapsible.Trigger>
-            <span className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              <Collapsible.TriggerIcon />
-              {t('advanced', 'Own OAuth app')}
-            </span>
-          </Collapsible.Trigger>
-          <Collapsible.Panel>
-            <div className="pt-2">
-              <ClientFields draft={draft} onChange={onChange} callbackUrl={callbackUrl} />
-            </div>
-          </Collapsible.Panel>
-        </Collapsible>
       )}
     </div>
   );

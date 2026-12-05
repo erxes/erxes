@@ -17,7 +17,7 @@ import type { Sealed } from './credentials';
 
 const CALLBACK_PATH = '/core/v1/mcp-servers/oauth/callback';
 
-const STATE_MINUTES = 10;
+const STATE_MINUTES = 15;
 
 const fetchFn = fetchOutbound({ timeoutMs: 15_000, maxBytes: 1_000_000 });
 

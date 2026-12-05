@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
+import { SESSION_COOKIE } from '~/http/cookies';
 import { useTestDatabase } from './db';
 import { API_KEY, BEARER, type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
 import { type CoreClient, useTwoOrgs } from './support';
@@ -17,6 +18,19 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
   afterAll(() => mcp.close());
 
   const signIn = (api: CoreClient, id: string, user = t.ids.owner) => signInMcp(t, api, id, user);
+
+  const callback = (search: string, cookie = '') =>
+    fetch(t.url(`/core/v1/mcp-servers/oauth/callback${search}`), {
+      redirect: 'manual',
+      headers: { cookie },
+    });
+
+  const consentOf = async (id: string) => {
+    const { url } = await t.owner().assistant.authorizeMcpServer({ id });
+    const consent = await fetch(url, { redirect: 'manual' });
+
+    return new URL(consent.headers.get('location') ?? '').search;
+  };
 
   it('finds an open server and its tools', async () => {
     const probe = await t.member().assistant.probeMcpServer({ url: mcp.url('/open/mcp') });
@@ -220,6 +234,50 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
 
     expect(back.status).toBe(403);
     expect((await t.owner().assistant.mcpServer({ id: server.id })).status).toBe('needs_auth');
+  });
+
+  it('sends a bare callback visit to Settings and refuses a broken sign-in', async () => {
+    const bare = await callback('');
+
+    expect(bare.status).toBe(302);
+    expect(bare.headers.get('location')).toBe('/settings/assistant-connectors');
+
+    const bad = await callback('?state=bad&code=x');
+
+    expect(bad.status).toBe(400);
+    expect(await bad.text()).toBe('This sign-in expired. Start again from Settings.');
+  });
+
+  it('keeps a sign-in open for 15 minutes', async () => {
+    const slow = await t
+      .owner()
+      .assistant.addMcpServer({ url: mcp.url('/oauth/mcp'), auth: 'oauth' });
+
+    const late = await t
+      .owner()
+      .assistant.addMcpServer({ url: mcp.url('/oauth/mcp'), auth: 'oauth' });
+
+    const slowSearch = await consentOf(slow.id);
+    const lateSearch = await consentOf(late.id);
+    const cookie = `${SESSION_COOKIE}=${await t.token()}`;
+    const now = Date.now();
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    try {
+      vi.setSystemTime(now + 14 * 60_000);
+      expect((await callback(slowSearch, cookie)).headers.get('location')).toContain(
+        `connected=${slow.id}`,
+      );
+
+      vi.setSystemTime(now + 16 * 60_000);
+      const expired = await callback(lateSearch, cookie);
+
+      expect(expired.status).toBe(400);
+      expect(await expired.text()).toBe('This sign-in expired. Start again from Settings.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets an AI employee key open only the organisation’s connectors', async () => {
