@@ -5,6 +5,7 @@ import { Button } from 'erxes-ui';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 import { useCan } from '~/modules/auth/session';
 import {
   type AuthDraft,
@@ -31,11 +32,11 @@ import {
   useReturnTo,
 } from './connectCard';
 
-type FormProps = ConnectProps & { list: McpServer[] };
+type FormProps = ConnectProps & { list: McpServer[]; onFound: (iconUrl: string | null) => void };
 
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
-const useMcpForm = ({ card, target, label, scope: wanted, onDone, list }: FormProps) => {
+const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound }: FormProps) => {
   const returnTo = useReturnTo();
   const manages = useCan()('assistant.manage');
   const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
@@ -47,7 +48,12 @@ const useMcpForm = ({ card, target, label, scope: wanted, onDone, list }: FormPr
   const [url, setUrl] = useState(target ?? '');
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const [done, setDone] = useState<Connected | null>(null);
-  const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
+
+  const probe = useProbe((result) => {
+    setAuth(emptyAuth(result.auth));
+    onFound(result.iconUrl);
+  });
+
   const signIn = useSignIn();
   const rememberSignIn = useRememberSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
@@ -158,21 +164,22 @@ export const ConnectMcp = (props: ConnectProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const servers = useConnectors();
   const [again, setAgain] = useState(false);
+  const [foundIcon, setFoundIcon] = useState<string | null>(null);
   const { target, live, returned, scope } = props;
   const title = props.label ?? (target ? hostOf(target) : t('mcp', 'MCP server'));
 
+  const matches = (servers.data?.data ?? []).filter(
+    (server) => server.url === target && (!scope || server.scope === scope),
+  );
+
+  const connected = matches.find((server) => server.status === 'active');
+  const iconUrl = (connected ?? matches[0])?.iconUrl ?? foundIcon;
+
   return (
-    <ConnectCard title={title}>
+    <ConnectCard title={title} mark={<ConnectorIcon iconUrl={iconUrl} name={title} size="md" />}>
       <QueryState query={servers} className="p-2">
         {({ data: list }) => {
-          const existing = list.find(
-            (server) =>
-              server.url === target &&
-              server.status === 'active' &&
-              (!scope || server.scope === scope),
-          );
-
-          if (returned.done || (existing && !again)) {
+          if (returned.done || (connected && !again)) {
             return (
               <ConnectedRow onAgain={live && !returned.done ? () => setAgain(true) : undefined} />
             );
@@ -182,7 +189,7 @@ export const ConnectMcp = (props: ConnectProps) => {
             <>
               <Problem text={returned.error} onRetry={returned.retry} />
               {live ? (
-                <McpForm key={target ?? ''} {...props} list={list} />
+                <McpForm key={target ?? ''} {...props} list={list} onFound={setFoundIcon} />
               ) : (
                 <p className="text-xs text-muted-foreground">
                   {t('not-connected', 'Not connected')}

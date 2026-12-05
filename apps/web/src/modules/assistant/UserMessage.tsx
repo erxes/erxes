@@ -126,7 +126,7 @@ export const UserMessage = ({
           </div>
           <p
             className={cn(
-              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-md px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words',
+              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-md px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-xs',
               postedBy ? 'border border-dashed bg-background' : 'bg-muted',
             )}
           >

@@ -2,6 +2,7 @@ import { AssistantArtifact, type AssistantMessagePart } from '@erxes/core-contra
 import { z } from 'zod';
 import { memberSide } from './memberSide';
 import { failureOf, RunFailure } from './runFailure';
+import { stepFields } from './stepFields';
 import { withoutUi } from './ui/blocks';
 
 const Timestamp = z.number().optional();
@@ -14,8 +15,6 @@ const CallApiInput = z.object({
     .transform((title) => title.slice(0, 120))
     .optional(),
 });
-
-const SearchApiInput = z.object({ query: z.string() });
 
 const LoadSkillInput = z.object({ name: z.string() });
 
@@ -83,6 +82,8 @@ export interface Step {
   name: string;
   title: string | null;
   query: string | null;
+  url: string | null;
+  mcp: { slug: string; tool: string } | null;
   status: StepStatus;
   input: unknown;
   output: unknown;
@@ -151,8 +152,7 @@ const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number
     tool,
     name: api?.procedure ?? skill?.name ?? tool,
     title: api?.title || null,
-    query:
-      tool === 'searchApi' ? (SearchApiInput.safeParse(call.arguments).data?.query ?? null) : null,
+    ...stepFields(tool, call.arguments, output, api?.procedure),
     status: statusOf(result, output),
     input: api?.input ?? call.arguments,
     output: result?.isError ? null : output,

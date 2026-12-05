@@ -13,9 +13,21 @@ const TriggerIcon = ({ className, ...props }: React.ComponentProps<typeof IconCa
   />
 );
 
+const Panel = ({ className, ...props }: CollapsiblePrimitive.Panel.Props) => (
+  <CollapsiblePrimitive.Panel
+    className={(state) =>
+      cn(
+        'h-(--collapsible-panel-height) overflow-hidden transition-all duration-200 ease-out data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none',
+        typeof className === 'function' ? className(state) : className,
+      )
+    }
+    {...props}
+  />
+);
+
 /** One section that folds open and shut, with a caret icon for its trigger. */
 export const Collapsible = Object.assign(CollapsiblePrimitive.Root, {
   Trigger: CollapsiblePrimitive.Trigger,
   TriggerIcon: TriggerIcon,
-  Panel: CollapsiblePrimitive.Panel,
+  Panel,
 });

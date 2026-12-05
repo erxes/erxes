@@ -4,35 +4,99 @@ import assistant from '~/i18n/locales/en/assistant.json';
 import { stepLabel } from '../stepLabels';
 import type { Step } from '../transcriptRows';
 
-const step = (status: Step['status']): Step => ({
+const STATUSES = ['running', 'done', 'failed'] as const;
+
+const step = (status: Step['status'], fields: Partial<Step> = {}): Step => ({
   key: 'k1',
   tool: 'listConnectable',
   name: 'listConnectable',
   title: null,
   query: null,
+  url: null,
+  mcp: null,
   status,
   input: {},
   output: null,
   error: null,
   at: null,
+  ...fields,
 });
 
-describe('the step that checks what can connect', () => {
+describe('step labels', () => {
   const i18n = createInstance();
 
   beforeAll(async () => {
     await i18n.init({ lng: 'en', ns: ['assistant'], resources: { en: { assistant } } });
   });
 
-  it('says it is checking, has checked, or could not check', () => {
+  const labels = (fields: Partial<Step>) => {
     const t = i18n.getFixedT('en', 'assistant');
 
-    expect(
-      (['running', 'done', 'failed'] as const).map((status) => stepLabel(step(status), t)),
-    ).toEqual([
+    return STATUSES.map((status) => stepLabel(step(status, fields), t));
+  };
+
+  it('says it is checking, has checked, or could not check what can connect', () => {
+    expect(labels({})).toEqual([
       'Checking what can connect',
       'Checked what can connect',
       'Could not check what can connect',
     ]);
+  });
+
+  it('names the web search by its query', () => {
+    expect(labels({ tool: 'webSearch', name: 'webSearch', query: 'naadam 2026' })).toEqual([
+      'Searching the web',
+      'Searched “naadam 2026”',
+      'Web search failed',
+    ]);
+  });
+
+  it('names the page it reads by its domain', () => {
+    expect(
+      labels({ tool: 'readWebPage', name: 'readWebPage', url: 'https://www.visit.mn/naadam' }),
+    ).toEqual(['Reading visit.mn', 'Read visit.mn', 'Could not read visit.mn']);
+  });
+
+  it('reads an MCP tool as words, without the mcp: name', () => {
+    const mcp = {
+      tool: 'callApi',
+      name: 'mcp:zernio:create_post',
+      mcp: { slug: 'zernio', tool: 'create_post' },
+    };
+
+    expect(labels(mcp)).toEqual(['Create post', 'Create post', 'Could not: Create post']);
+  });
+
+  it('keeps the title the assistant gave a call, and reads a procedure otherwise', () => {
+    expect(labels({ tool: 'callApi', name: 'customers.update', title: 'Tag Anna VIP' })[1]).toBe(
+      'Tag Anna VIP',
+    );
+    expect(labels({ tool: 'callApi', name: 'customers.list' })[1]).toBe('List customers');
+  });
+
+  it('gives every work tool a plain label for each state', () => {
+    expect(labels({ tool: 'reportSteps', name: 'reportSteps' })).toEqual([
+      'Updating the plan',
+      'Updated the plan',
+      'Could not update the plan',
+    ]);
+    expect(labels({ tool: 'askTeam', name: 'askTeam' })).toEqual([
+      'Asking the team',
+      'Asked the team',
+      'Could not ask the team',
+    ]);
+    expect(labels({ tool: 'finishWork', name: 'finishWork' })).toEqual([
+      'Finishing up',
+      'Finished the work',
+      'Could not finish the work',
+    ]);
+    expect(labels({ tool: 'loadSkill', name: 'pricing' })).toEqual([
+      'Reading the pricing skill',
+      'Read the pricing skill',
+      'Could not read the pricing skill',
+    ]);
+    expect(
+      labels({ tool: 'createArtifact', name: 'createArtifact', input: { title: 'Q3' } }),
+    ).toEqual(['Creating “Q3”', 'Created “Q3”', 'Could not create “Q3”']);
   });
 });

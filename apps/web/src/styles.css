@@ -133,6 +133,99 @@
   }
 }
 
+@utility action-enter {
+  animation: action-enter 320ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility action-exit {
+  animation: action-exit 260ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@utility icon-pop {
+  animation: icon-pop 360ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility step-reveal {
+  animation: step-reveal 280ms var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--step-index, 0), 8) * 35ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility tl-rail {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--spacing) * 5.5);
+    bottom: calc(var(--spacing) * -0.5);
+    left: calc(var(--spacing) * 4.5 - 0.5px);
+    width: 1px;
+    background: var(--color-border);
+  }
+  &:last-child::before {
+    display: none;
+  }
+}
+
+@keyframes action-enter {
+  from {
+    opacity: 0;
+    transform: translateY(70%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes action-exit {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-70%) scale(0.98);
+  }
+}
+
+@keyframes icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes step-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* The broadcast email editor (maily) in dark mode: its palette mapped to the app's. Selectors
    outrank maily's own `:root` and `[data-mly-editor-root]`, which load later. */
 :root.dark {
