@@ -14,6 +14,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
 import { fail, notFound } from '~/http/errors';
 import { guardDeletions } from '~/lib/deletionGuard';
+import { noteText } from '~/lib/editorText';
 import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { oneRow } from '~/lib/rows';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -168,7 +169,7 @@ export const importPluginNote = async (
     occurredAt: new Date(input.createdAt),
   });
 
-  if (entry.created) await client.insert(notes).values({ id: entry.id, body: input.body });
+  if (entry.created) await client.insert(notes).values({ id: entry.id, ...noteText(input.body) });
 
   return { activity: await entryById(client, entry.id), created: entry.created };
 };
