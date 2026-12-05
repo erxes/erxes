@@ -1219,6 +1219,13 @@
       "when": 1796496731052,
       "tag": "0173_custom_assistant_providers",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796512352813,
+      "tag": "0174_mcp_server_icon",
+      "breakpoints": true
     }
   ]
 }

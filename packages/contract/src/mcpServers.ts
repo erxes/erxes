@@ -53,6 +53,7 @@ export const McpServer = createSelectSchema(mcpServers, {
     tools: true,
     toolsSyncedAt: true,
     lastError: true,
+    iconUrl: true,
     createdAt: true,
     updatedAt: true,
   })
@@ -91,6 +92,7 @@ export const McpProbe = z.object({
   auth: McpAuthKind,
   authMethods: z.array(McpAuthKind).min(1),
   serverName: z.string().nullable(),
+  iconUrl: z.string().nullable(),
   tools: z.array(McpTool),
   oauth: z
     .object({
