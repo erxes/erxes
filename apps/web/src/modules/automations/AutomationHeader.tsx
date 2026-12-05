@@ -9,6 +9,7 @@ import {
   IconHistory,
   IconPlayerPause,
   IconPlayerPlay,
+  IconSparkles,
   IconTrash,
 } from '@tabler/icons-react';
 import {
@@ -220,7 +221,15 @@ export const AutomationHeader = ({
     <PageHeader>
       <PageHeader.Start>
         <AppBreadcrumb
-          items={[{ label: t('title', 'Automations'), to: paths.automations.list, icon: IconBolt }]}
+          items={[
+            props.automation.kind === 'ai'
+              ? {
+                  label: t('ai-workflows', 'AI workflows'),
+                  to: paths.automations.aiList,
+                  icon: IconSparkles,
+                }
+              : { label: t('title', 'Automations'), to: paths.automations.list, icon: IconBolt },
+          ]}
         />
         <Input
           variant="secondary"

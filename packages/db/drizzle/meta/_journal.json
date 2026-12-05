@@ -1177,6 +1177,34 @@
       "when": 1796370778274,
       "tag": "0167_product_units_barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796427956509,
+      "tag": "0168_ai_employees",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796441182420,
+      "tag": "0169_automation_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796441211604,
+      "tag": "0170_keyed_data_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796441489460,
+      "tag": "0171_mcp_servers",
+      "breakpoints": true
     }
   ]
 }

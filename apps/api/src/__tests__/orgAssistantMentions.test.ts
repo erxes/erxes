@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { follow, userPartsOf } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, systemOf, userTextOf } from './fakeModel';
 import { settle } from './settle';
@@ -100,7 +99,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     );
   });
 
-  it('asks the model the note with the record it is on, in a chat of the asker', async () => {
+  it('asks the model the note with the record it is on, in no chat of the asker', async () => {
     model.script(() => ({ text: 'Yes, twice.' }));
 
     const customer = await t.owner().customers.create({ firstName: 'Gobi' });
@@ -122,14 +121,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     expect(asked).toContain(`customer ${customer.id}`);
     expect(asked).toContain(body);
 
-    const thread = (await t.owner().assistant.threads({})).data.find(
-      (row) => row.title === body.slice(0, 80),
-    );
-
-    expect(thread).toMatchObject({ actsAs: agent.userId });
-    expect(userPartsOf(await follow(t.owner(), thread?.id ?? ''))).toEqual([
-      [{ type: 'text', text: body }],
-    ]);
+    expect((await t.owner().assistant.threads({})).data).toEqual([]);
   });
 
   it('links a mention on a plugin record to where the plugin opens it', async () => {
@@ -304,7 +296,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
       (entry) => entry.note?.replyTo === asked.id,
     );
 
-    expect(reply?.note?.body).toBe('The agent or its member is not active');
+    expect(reply?.note?.body).toBe('The AI employee or its member is not active');
   });
 
   it('names the company a mention is on, cuts a long note short, and skips its author', async () => {

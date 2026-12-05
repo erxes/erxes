@@ -49,6 +49,10 @@ export const apiKeys = pgTable(
       .array()
       .default(sql`'{}'::text[]`)
       .notNull(),
+    mcpServers: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     /** Only contacts the maker owns. */
     ownRecords: boolean().default(false).notNull(),
     /** Only contacts owned by members of these branches or departments, or units under them. */
@@ -95,6 +99,10 @@ export const apiKeys = pgTable(
     check(
       'core_api_keys_integrations_check',
       sql`${table.kind} = 'regular' OR ${table.integrations} = '{}'::text[]`,
+    ),
+    check(
+      'core_api_keys_mcp_servers_check',
+      sql`${table.kind} = 'regular' OR ${table.mcpServers} = '{}'::text[]`,
     ),
     foreignKey({
       columns: [table.orgId],

@@ -52,6 +52,7 @@ export const paths = {
   },
   automations: {
     list: '/automations',
+    aiList: '/automations?kind=ai',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {
@@ -101,7 +102,6 @@ export const paths = {
     portalOf: (portalId: string) => `/settings/portals/${id(portalId)}`,
     auditLog: '/settings/audit-log',
     eventDelivery: '/settings/event-delivery',
-    assistantCodeMode: '/settings/assistant-code-mode',
     apiReference: '/settings/api-reference',
     /** One API's reference: core's `member` or `customer`, or a plugin's name and audience. */
     apiReferenceOf: (api: string, audience?: string) =>
@@ -121,7 +121,8 @@ export const paths = {
     agents: '/settings/agents',
     agentNew: '/settings/agents/new',
     agentOf: (agentId: string) => `/settings/agents/${id(agentId)}`,
-    assistantAppearance: '/settings/assistant-appearance',
+    assistantLook: '/settings/assistant-look',
+    assistantConnectors: '/settings/assistant-connectors',
     /** Data model: custom objects, the fields of each record type, connected plugins. */
     dataModel: '/settings/data-model',
     dataObjects: '/settings/data-model/objects',

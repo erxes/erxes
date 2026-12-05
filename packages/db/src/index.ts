@@ -19,7 +19,9 @@ export * as schema from './schema';
 export {
   activities,
   agentChats,
+  agentEscalations,
   agents,
+  agentUsage,
   assistantAppearances,
   assistantReferences,
   assistantSettings,
@@ -86,6 +88,7 @@ export {
   ebarimtPrintTemplates,
   msdOrders,
   msdSyncLogs,
+  mcpServers,
   emailSettings,
   emailReplyTos,
   emailTemplates,
@@ -154,4 +157,6 @@ export type {
   DataFieldRelation,
   DataFieldSettings,
   DataResultType,
+  McpOAuthMeta,
+  McpTool,
 } from './schema';

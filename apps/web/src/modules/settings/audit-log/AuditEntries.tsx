@@ -44,7 +44,7 @@ const EntryDetails = ({ entry }: { entry: AuditEntry }) => {
     <div className="space-y-2 bg-muted/40 px-12 py-3 text-xs">
       {entry.agentKeyId && (
         <p>
-          <span className="font-medium">{t('agent-key', 'Agent key')}</span>{' '}
+          <span className="font-medium">{t('agent-key', 'AI employee key')}</span>{' '}
           {entry.agentKeyName ?? t('removed-key', 'A removed key')}
         </p>
       )}
@@ -91,7 +91,7 @@ const EntryBadges = ({ entry }: { entry: AuditEntry }) => {
       )}
       {entry.agentKeyId && (
         <Badge variant="secondary" size="sm">
-          {t('agent', 'Agent')}
+          {t('agent', 'AI employee')}
         </Badge>
       )}
     </>

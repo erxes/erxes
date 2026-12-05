@@ -99,6 +99,7 @@ const keyOpens = async (client: Db, keyId: string | null) => {
           areas: apiKeys.areas,
           pluginAccess: apiKeys.pluginAccess,
           integrations: apiKeys.integrations,
+          mcpServers: apiKeys.mcpServers,
         })
         .from(apiKeys)
         .where(eq(apiKeys.id, keyId))

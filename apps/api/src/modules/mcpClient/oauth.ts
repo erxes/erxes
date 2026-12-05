@@ -1,0 +1,238 @@
+import type { Db, McpOAuthMeta } from '@erxes/core-db';
+import {
+  type AuthorizationServerMetadata,
+  discoverOAuthServerInfo,
+  exchangeAuthorization,
+  extractWWWAuthenticateParams,
+  type OAuthTokens,
+  refreshAuthorization,
+} from '@modelcontextprotocol/client';
+import { z } from 'zod';
+import { config } from '~/config';
+import { coreKey } from '~/lib/coreKey';
+import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { fetchOutbound } from '~/lib/outbound';
+import { providerLink } from '~/modules/integrations/oauth';
+import type { Sealed } from './credentials';
+
+const CALLBACK_PATH = '/core/v1/mcp-servers/oauth/callback';
+
+const STATE_MINUTES = 15;
+
+const fetchFn = fetchOutbound({ timeoutMs: 15_000, maxBytes: 1_000_000 });
+
+const State = z.object({
+  orgId: z.string(),
+  userId: z.string(),
+  serverId: z.string(),
+  nonce: z.string(),
+  expiresAt: z.number(),
+});
+
+export type State = z.infer<typeof State>;
+
+const signed = (body: string) => hmacSha256(coreKey('erxes-mcp-oauth-state-v1'), body, 'base64url');
+
+const verifierOf = (state: State) =>
+  hmacSha256(coreKey('erxes-mcp-oauth-pkce-v1'), state.nonce, 'base64url');
+
+export const newState = (fields: Omit<State, 'nonce' | 'expiresAt'>): State => ({
+  ...fields,
+  nonce: randomToken(24),
+  expiresAt: Date.now() + STATE_MINUTES * 60_000,
+});
+
+const sealState = (state: State) => {
+  const body = Buffer.from(JSON.stringify(state)).toString('base64url');
+
+  return `${body}.${signed(body)}`;
+};
+
+export const openState = (token: string) => {
+  const [body = '', signature = ''] = token.split('.');
+
+  if (!safeEqual(signature, signed(body))) return null;
+
+  const state = State.safeParse(
+    z.json().safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))).data,
+  );
+
+  return state.success && state.data.expiresAt > Date.now() ? state.data : null;
+};
+
+export const callbackUrl = async (tx: Db) => providerLink(tx, CALLBACK_PATH);
+
+const resourceMetadataOf = (wwwAuthenticate: string | null) =>
+  wwwAuthenticate
+    ? extractWWWAuthenticateParams(
+        new Response(null, { status: 401, headers: { 'www-authenticate': wwwAuthenticate } }),
+      ).resourceMetadataUrl
+    : undefined;
+
+export const discoverOAuth = async (
+  url: string,
+  wwwAuthenticate: string | null,
+): Promise<McpOAuthMeta | null> => {
+  const info = await discoverOAuthServerInfo(url, {
+    resourceMetadataUrl: resourceMetadataOf(wwwAuthenticate),
+    fetchFn,
+  }).catch(() => null);
+
+  const metadata = info?.authorizationServerMetadata;
+
+  if (!info || !metadata) return null;
+
+  return {
+    issuer: metadata.issuer,
+    resource: info.resourceMetadata?.resource ?? null,
+    authorizationServer: info.authorizationServerUrl,
+    authorizationEndpoint: metadata.authorization_endpoint,
+    tokenEndpoint: metadata.token_endpoint,
+    registrationEndpoint: metadata.registration_endpoint ?? null,
+    tokenAuthMethods: metadata.token_endpoint_auth_methods_supported ?? [],
+    scopes: info.resourceMetadata?.scopes_supported ?? metadata.scopes_supported ?? [],
+    clientId: null,
+    dynamicClient: false,
+  };
+};
+
+const metadataOf = (meta: McpOAuthMeta): AuthorizationServerMetadata => ({
+  issuer: meta.issuer ?? meta.authorizationServer,
+  authorization_endpoint: meta.authorizationEndpoint,
+  token_endpoint: meta.tokenEndpoint,
+  response_types_supported: ['code'],
+  code_challenge_methods_supported: ['S256'],
+  ...(meta.registrationEndpoint ? { registration_endpoint: meta.registrationEndpoint } : {}),
+  ...(meta.tokenAuthMethods.length
+    ? { token_endpoint_auth_methods_supported: meta.tokenAuthMethods }
+    : {}),
+});
+
+const authMethodOf = (meta: McpOAuthMeta) =>
+  ['client_secret_basic', 'client_secret_post'].find((method) =>
+    meta.tokenAuthMethods.includes(method),
+  ) ?? 'none';
+
+const Registered = z.object({
+  client_id: z.string().min(1),
+  client_secret: z.string().min(1).optional(),
+});
+
+export const registerErxes = async (
+  meta: McpOAuthMeta & { registrationEndpoint: string },
+  redirectUri: string,
+) => {
+  const response = await fetchFn(meta.registrationEndpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      client_name: 'erxes',
+      redirect_uris: [redirectUri],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: authMethodOf(meta),
+      ...(meta.scopes.length ? { scope: meta.scopes.join(' ') } : {}),
+    }),
+  });
+
+  const text = await response.text();
+
+  if (!response.ok)
+    throw new Error(`registration answered ${response.status}: ${text.slice(0, 200)}`);
+
+  const client = Registered.parse(JSON.parse(text));
+
+  return { clientId: client.client_id, clientSecret: client.client_secret };
+};
+
+export const authorizationUrl = (
+  meta: McpOAuthMeta & { clientId: string },
+  redirectUri: string,
+  state: State,
+) => {
+  const url = new URL(meta.authorizationEndpoint);
+
+  Object.entries({
+    response_type: 'code',
+    client_id: meta.clientId,
+    redirect_uri: redirectUri,
+    state: sealState(state),
+    code_challenge: sha256(verifierOf(state), 'base64url'),
+    code_challenge_method: 'S256',
+    ...(meta.scopes.length ? { scope: meta.scopes.join(' ') } : {}),
+    ...(meta.resource ? { resource: meta.resource } : {}),
+  }).forEach(([name, value]) => url.searchParams.set(name, value));
+
+  return url.toString();
+};
+
+const keysOf = (value: string | null) => {
+  if (!value) return [];
+
+  const url = URL.parse(value);
+
+  return url ? [value, value.replace(/\/+$/, ''), url.origin, url.hostname] : [value];
+};
+
+export const serverMcpClient = (meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>) =>
+  [meta.authorizationServer, meta.issuer]
+    .flatMap(keysOf)
+    .map((key) => config.integrations.mcpOAuthApps[key])
+    .find((client) => client !== undefined) ?? null;
+
+const clientOf = (meta: McpOAuthMeta, sealed: Sealed) => {
+  const server = serverMcpClient(meta);
+
+  if (server) return { client_id: server.clientId, client_secret: server.clientSecret };
+
+  return {
+    client_id: meta.clientId ?? '',
+    ...(sealed.clientSecret ? { client_secret: sealed.clientSecret } : {}),
+  };
+};
+
+const sealedFrom = (tokens: OAuthTokens, before: Sealed): Sealed => ({
+  ...before,
+  accessToken: tokens.access_token,
+  refreshToken: tokens.refresh_token ?? before.refreshToken,
+  expiresAt: tokens.expires_in ? Math.floor(Date.now() / 1000 + tokens.expires_in) : undefined,
+});
+
+export const exchangeCode = async (
+  meta: McpOAuthMeta,
+  sealed: Sealed,
+  {
+    code,
+    iss,
+    state,
+    redirectUri,
+  }: { code: string; iss?: string; state: State; redirectUri: string },
+) => {
+  const tokens = await exchangeAuthorization(meta.authorizationServer, {
+    metadata: metadataOf(meta),
+    clientInformation: clientOf(meta, sealed),
+    authorizationCode: code,
+    ...(iss ? { iss } : {}),
+    codeVerifier: verifierOf(state),
+    redirectUri,
+    ...(meta.resource ? { resource: meta.resource } : {}),
+    fetchFn,
+  });
+
+  return sealedFrom(tokens, sealed);
+};
+
+export const refreshTokens = async (
+  meta: McpOAuthMeta,
+  sealed: Sealed & { refreshToken: string },
+) => {
+  const tokens = await refreshAuthorization(meta.authorizationServer, {
+    metadata: metadataOf(meta),
+    clientInformation: clientOf(meta, sealed),
+    refreshToken: sealed.refreshToken,
+    ...(meta.resource ? { resource: meta.resource } : {}),
+    fetchFn,
+  });
+
+  return sealedFrom(tokens, sealed);
+};

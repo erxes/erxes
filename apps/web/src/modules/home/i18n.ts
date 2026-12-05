@@ -11,6 +11,7 @@ const en = {
   'group-reports': 'Reports',
   'view-all': 'View all',
   unnamed: 'Unnamed',
+  'ai-employee': 'AI employee',
   widgets: {
     'contacts-overview': 'Contacts at a glance',
     'contacts-overview-description':
@@ -37,6 +38,7 @@ const en = {
     leads: 'Leads',
     companies: 'Companies',
     'team-members': 'Team members',
+    'ai-employees': 'AI employees',
   },
   empty: {
     customers: 'No customers yet — add one in Contacts and it will show up here.',
@@ -52,6 +54,7 @@ const mn: typeof en = {
   'group-reports': 'Тайлан',
   'view-all': 'Бүгдийг харах',
   unnamed: 'Нэргүй',
+  'ai-employee': 'AI ажилтан',
   widgets: {
     'contacts-overview': 'Харилцагчдын тойм',
     'contacts-overview-description': 'Харилцагч, lead, компани, багийн гишүүдийн тоо.',
@@ -75,6 +78,7 @@ const mn: typeof en = {
     leads: 'Lead',
     companies: 'Компани',
     'team-members': 'Багийн гишүүд',
+    'ai-employees': 'AI ажилтнууд',
   },
   empty: {
     customers: 'Одоогоор харилцагч алга — Харилцагчид хэсэгт нэмбэл энд харагдана.',

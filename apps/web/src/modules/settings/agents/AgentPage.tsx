@@ -12,6 +12,7 @@ import {
   ScrollArea,
   Spinner,
   Tabs,
+  useConfirm,
   useToast,
 } from 'erxes-ui';
 import { useState } from 'react';
@@ -19,13 +20,14 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
-import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
+import { PROVIDER_LABELS, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
-import { AgentFields, runnerOf } from './AgentFields';
+import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
 import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
 import { TEMPLATES } from './agentTemplates';
+import { NoProvider } from './NoProvider';
 import { TryAgent } from './TryAgent';
 
 type SavedAgent = InferContractRouterOutputs<typeof coreContract>['agents']['get'];
@@ -45,21 +47,9 @@ const useRefresh = (id: string) => {
 const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { runsOn } = agent;
-  const erxesAiOnly = useErxesAiOnly();
   const offered = useOffered();
 
-  if (!runsOn) {
-    return (
-      <p className="text-sm text-destructive-text">
-        {erxesAiOnly
-          ? t('runs-on-erxes-unavailable', 'erxes AI is not available right now.')
-          : t(
-              'runs-on-none',
-              'No AI provider is connected: connect one in Settings › Integrations.',
-            )}
-      </p>
-    );
-  }
+  if (!runsOn) return <NoProvider />;
 
   const model = `${PROVIDER_LABELS[runsOn.provider]} · ${runsOn.model}`;
 
@@ -67,7 +57,7 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
     <p className="text-sm text-muted-foreground">
       {agent.provider && offered(agent.provider)
         ? t('runs-on', 'Answers with {{model}}.', { model })
-        : t('runs-on-default', "Answers with {{model}}, the organisation's default.", { model })}
+        : t('runs-on-default', "Answers with {{model}}, the organization's default.", { model })}
     </p>
   );
 };
@@ -77,7 +67,7 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const sells = TEMPLATES.some(({ id, customers }) => customers && id === agent.template);
 
-  if (!sells || agent.portalId) return null;
+  if (!sells || agent.inTeam || agent.portalId) return null;
 
   return (
     <Alert variant="destructive">
@@ -91,29 +81,23 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
-const Setup = ({ agent }: { agent: SavedAgent }) => {
+const useFailed = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { toast } = useToast();
-  const navigate = useNavigate();
-  const refresh = useRefresh(agent.id);
-  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
 
-  const failed = (failure: Error) =>
+  return (failure: Error) =>
     toast({
       variant: 'destructive',
       title: t('failed', 'Not saved'),
       description: messageOf(failure),
     });
+};
 
-  const update = useMutation(
-    orpc.agents.update.mutationOptions({
-      onSuccess: () => {
-        void refresh();
-        toast({ title: t('saved', 'Saved') });
-      },
-      onError: failed,
-    }),
-  );
+const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const navigate = useNavigate();
+  const refresh = useRefresh(agent.id);
+  const { confirm } = useConfirm();
 
   const remove = useMutation(
     orpc.agents.remove.mutationOptions({
@@ -121,28 +105,57 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
         void refresh();
         void navigate(paths.settings.agents);
       },
-      onError: failed,
+      onError: useFailed(),
     }),
   );
 
-  const { name, instructions, provider, model, portalId, web, inTeam } = draft;
+  return (
+    <Button
+      variant="ghost"
+      tone="destructive"
+      disabled={remove.isPending}
+      onClick={() =>
+        void confirm({
+          message: t('remove-confirm', 'Delete {{name}}?', { name: agent.name }),
+          options: {
+            okLabel: t('remove', 'Delete'),
+            variants: { ok: 'destructive' },
+          },
+        }).then(() => remove.mutate({ id: agent.id }))
+      }
+    >
+      <IconTrash />
+      {t('remove', 'Delete')}
+    </Button>
+  );
+};
+
+const Setup = ({ agent }: { agent: SavedAgent }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const { toast } = useToast();
+  const refresh = useRefresh(agent.id);
+  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
+
+  const update = useMutation(
+    orpc.agents.update.mutationOptions({
+      onSuccess: () => {
+        void refresh();
+        toast({ title: t('saved', 'Saved') });
+      },
+      onError: useFailed(),
+    }),
+  );
+
+  const { name, instructions, provider, model, portalId, web, inTeam, monthlyTokenLimit } = draft;
 
   return (
     <div className="space-y-4">
+      <ModeSwitch mode={modeOf(draft)} onChange={(mode) => setDraft(withMode(draft, mode))} />
       <NoPortal agent={agent} />
       <RunsOn agent={agent} />
-      <AgentFields draft={draft} onChange={setDraft} runners={agent.runners} />
-      <AgentPluginSections agentId={agent.id} />
+      <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
       <div className="flex justify-between gap-2">
-        <Button
-          variant="ghost"
-          tone="destructive"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate({ id: agent.id })}
-        >
-          <IconTrash />
-          {t('remove', 'Delete agent')}
-        </Button>
+        <DeleteAgent agent={agent} />
         <Button
           disabled={update.isPending || !name.trim() || !instructions.trim()}
           onClick={() =>
@@ -155,13 +168,16 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
               portalId,
               web,
               inTeam,
-              runner: runnerOf(draft, agent.runners)?.plugin ?? null,
+              monthlyTokenLimit,
             })
           }
         >
           {update.isPending && <Spinner size="sm" />}
           {t('save', 'Save')}
         </Button>
+      </div>
+      <div className="pt-4">
+        <AgentPluginSections agentId={agent.id} />
       </div>
     </div>
   );
@@ -182,7 +198,7 @@ export const AgentPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot },
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
               { label: agent.data?.name ?? '…', to: paths.settings.agentOf(id) },
             ]}
           />
@@ -216,7 +232,11 @@ export const AgentPage = () => {
                   {pluginTabs.map((tab) => tab.content)}
                   <Tabs.Content value="try">
                     <div className="flex flex-col gap-8">
-                      <TryAgent agentId={saved.id} />
+                      <TryAgent
+                        agentId={saved.id}
+                        mode={modeOf(saved)}
+                        connected={Boolean(saved.runsOn)}
+                      />
                       <AgentRuns agentId={saved.id} />
                     </div>
                   </Tabs.Content>

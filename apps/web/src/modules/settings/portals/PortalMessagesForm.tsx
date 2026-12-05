@@ -189,7 +189,7 @@ const Sender = ({
           title={t('from-email', 'From address')}
           description={t(
             'from-email-description',
-            'Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organisation’s own address.',
+            'Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organization’s own address.',
           )}
         >
           <FromAddressPicker id={fromId} from={from} disabled={disabled} />

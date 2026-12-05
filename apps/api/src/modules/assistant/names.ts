@@ -9,3 +9,5 @@ export const PLUGIN_ENTRY = 'assistant.plugin';
 export const MENTION_QUEUE = 'assistant.mention';
 
 export const WORK_QUEUE = 'assistant.work';
+
+export const ESCALATION_QUEUE = 'assistant.escalation';

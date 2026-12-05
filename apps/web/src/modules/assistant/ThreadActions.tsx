@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { saveFile } from '~/lib/files';
-import { paths } from '~/lib/paths';
+import { useAssistantSettingsPath } from './settingsPath';
 import { threadMarkdown } from './exportMarkdown';
 import { transcriptOf } from './transcriptRows';
 import { conversationOptions, threadTitle, useThread } from './useThread';
@@ -179,9 +179,10 @@ const RenameDialog = ({
 const SettingsItem = () => {
   const { t } = useTranslation('assistant');
   const navigate = useNavigate();
+  const settingsPath = useAssistantSettingsPath();
 
   return (
-    <DropdownMenu.Item onClick={() => void navigate(paths.settings.assistantAppearance)}>
+    <DropdownMenu.Item onClick={() => void navigate(settingsPath)}>
       <IconSettings />
       {t('open-settings', 'Assistant settings')}
     </DropdownMenu.Item>

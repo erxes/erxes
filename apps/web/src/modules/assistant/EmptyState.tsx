@@ -56,7 +56,7 @@ export const KeyNotice = () => {
             <p>
               {t(
                 'no-provider',
-                'Connect an AI provider in Integrations to start. Everyone in the organisation uses it.',
+                'Connect an AI provider in Integrations to start. Everyone in the organization uses it.',
               )}
             </p>
             <Link

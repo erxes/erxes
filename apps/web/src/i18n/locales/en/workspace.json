@@ -136,8 +136,10 @@
   },
   "license": {
     "title": "License",
-    "banner-off": "{{plugins}} need an erxes license for this server.",
-    "banner-read-only": "The erxes license has ended: {{plugins}} only read until {{date}}, then stop.",
+    "banner-off_one": "{{plugins}} needs an erxes license for this server.",
+    "banner-off_other": "{{plugins}} need an erxes license for this server.",
+    "banner-read-only_one": "The erxes license has ended: {{plugins}} only reads until {{date}}, then stops.",
+    "banner-read-only_other": "The erxes license has ended: {{plugins}} only read until {{date}}, then stop.",
     "banner-ending": "The erxes license ends on {{date}}: renew it to keep {{plugins}}.",
     "see-license": "See the license",
     "through": "Through {{date}}, {{count}} days left",

@@ -3,16 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { PageContainer, Tabs, usePageHotkey } from 'erxes-ui';
 import { useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { useLeaveWarning } from '~/lib/useLeaveWarning';
-import { messageOf } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
+import { AiWorkflowBuild } from './AiWorkflowBuild';
 import { AutomationHeader } from './AutomationHeader';
 import { AutomationInspector } from './AutomationInspector';
 import { SettingsDialog } from './AutomationSettings';
-import { automationQuery, type Catalog, catalogQuery, runsQuery } from './automationQueries';
+import { automationQuery, type Catalog, catalogQuery } from './automationQueries';
 import { BuilderContext } from './builder/BuilderContext';
 import { FlowCanvas } from './builder/FlowCanvas';
 import { findStep, insertStep, newStep, removeStep } from './builder/flowModel';
@@ -21,6 +20,7 @@ import { useTriggerText } from './builder/useStepText';
 import { ProblemsPopover } from './ProblemsPopover';
 import { RunsPanel } from './RunsPanel';
 import type { Selection } from './StepInspector';
+import { EditorTabBar } from './EditorTabBar';
 import { useAutomationDraft, useAutomationMutations } from './useAutomationEditor';
 import { useFlowGuard } from './useFlowGuard';
 
@@ -64,34 +64,6 @@ const useEditorState = (automation: Automation, editable: boolean, catalog: Cata
   };
 };
 
-const EditorTabBar = ({
-  automationId,
-  children,
-  statsError,
-}: {
-  automationId: string;
-  children: React.ReactNode;
-  statsError: Error | null;
-}) => {
-  const { t } = useTranslation('automations');
-  const runs = useQuery(runsQuery(automationId)).data;
-
-  return (
-    <div className="flex items-center gap-2 border-b px-4">
-      <Tabs.List variant="flush" className="h-9">
-        <Tabs.Trigger value="build">{t('build', 'Build')}</Tabs.Trigger>
-        <Tabs.Trigger value="runs">
-          {t('runs', 'Runs')}
-          {runs && ` (${runs.totalCount}${runs.totalCapped ? '+' : ''})`}
-        </Tabs.Trigger>
-      </Tabs.List>
-      <span className="ml-auto" />
-      {statsError && <span className="text-xs text-destructive-text">{messageOf(statsError)}</span>}
-      {children}
-    </div>
-  );
-};
-
 const BuildCanvas = ({
   built,
   draft,
@@ -130,6 +102,64 @@ const BuildCanvas = ({
   );
 };
 
+const BuildTab = ({
+  automation,
+  catalog,
+  editor,
+  built,
+  editable,
+  trigger,
+}: {
+  automation: Automation;
+  catalog: Catalog;
+  editor: ReturnType<typeof useEditorState>;
+  built: ReturnType<typeof useBuilder>;
+  editable: boolean;
+  trigger: ReturnType<typeof useTriggerText>;
+}) => {
+  const { draft, selected, setSelected, mutations } = editor;
+  const ai = automation.kind === 'ai';
+  const panel = ai && selected !== 'test' ? null : selected;
+
+  return (
+    <Tabs.Content value="build" className="mt-0 flex min-h-0 flex-1">
+      {ai ? (
+        <AiWorkflowBuild
+          automation={automation}
+          catalog={catalog}
+          draft={draft}
+          mutations={mutations}
+          built={built}
+          editable={editable}
+          triggerTitle={trigger.title}
+        />
+      ) : (
+        <BuildCanvas
+          built={built}
+          draft={draft}
+          trigger={trigger}
+          editable={editable}
+          selected={selected}
+          onSelect={setSelected}
+        />
+      )}
+      {panel && (
+        <AutomationInspector
+          automation={automation}
+          draft={draft}
+          mutations={mutations}
+          catalog={catalog}
+          built={built}
+          editable={editable}
+          selected={panel}
+          onSelect={setSelected}
+          trigger={trigger}
+        />
+      )}
+    </Tabs.Content>
+  );
+};
+
 const AutomationEditor = ({
   automation,
   catalog,
@@ -139,7 +169,7 @@ const AutomationEditor = ({
 }) => {
   const editable = useCan()('automations.manage');
   const editor = useEditorState(automation, editable, catalog);
-  const { draft, selected, setSelected, mutations } = editor;
+  const { draft, setSelected, mutations } = editor;
   const { definition } = draft;
   const { timezone } = useSession().organization;
   const built = useBuilder(catalog, definition, automation.id);
@@ -174,29 +204,14 @@ const AutomationEditor = ({
               onSelect={setSelected}
             />
           </EditorTabBar>
-          <Tabs.Content value="build" className="mt-0 flex min-h-0 flex-1">
-            <BuildCanvas
-              built={built}
-              draft={draft}
-              trigger={trigger}
-              editable={editable}
-              selected={selected}
-              onSelect={setSelected}
-            />
-            {selected && (
-              <AutomationInspector
-                automation={automation}
-                draft={draft}
-                mutations={mutations}
-                catalog={catalog}
-                built={built}
-                editable={editable}
-                selected={selected}
-                onSelect={setSelected}
-                trigger={trigger}
-              />
-            )}
-          </Tabs.Content>
+          <BuildTab
+            automation={automation}
+            catalog={catalog}
+            editor={editor}
+            built={built}
+            editable={editable}
+            trigger={trigger}
+          />
           <Tabs.Content value="runs" className="mt-0 flex min-h-0 flex-1">
             <RunsPanel automationId={automation.id} />
           </Tabs.Content>

@@ -1,11 +1,15 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
+  integer,
   primaryKey,
   text,
+  timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { AGENT_TEMPLATES, ASSISTANT_PROVIDERS } from '../assistantEnums';
@@ -37,6 +41,8 @@ export const agents = pgTable(
     portalId: text(),
     web: boolean().notNull().default(false),
     userId: text(),
+    /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
+    monthlyTokenLimit: integer(),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -47,6 +53,10 @@ export const agents = pgTable(
     check(
       'core_agents_template_check',
       sql`${table.template} IS NULL OR ${inList(table.template, AGENT_TEMPLATES)}`,
+    ),
+    check(
+      'core_agents_monthly_token_limit_check',
+      sql`${table.monthlyTokenLimit} IS NULL OR ${table.monthlyTokenLimit} > 0`,
     ),
     check(
       'core_agents_provider_check',
@@ -100,6 +110,36 @@ export const agentChats = pgTable(
       columns: [table.orgId],
       foreignColumns: [organizations.id],
       name: 'core_agent_chats_org_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
+
+/** The tokens an AI employee used in one UTC month (`month`, its first day). */
+export const agentUsage = pgTable(
+  'agent_usage',
+  {
+    orgId: orgIdColumn(),
+    agentId: text().notNull(),
+    month: date({ mode: 'string' }).notNull(),
+    tokens: bigint({ mode: 'number' }).default(0).notNull(),
+    /** When its maker heard it reached its limit this month. */
+    toldAt: timestamp({ withTimezone: true, mode: 'date' }),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orgId, table.agentId, table.month],
+      name: 'core_agent_usage_pkey',
+    }),
+    foreignKey({
+      columns: [table.agentId],
+      foreignColumns: [agents.id],
+      name: 'core_agent_usage_agent_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_agent_usage_org_id_fkey',
     }).onDelete('cascade'),
   ],
 );

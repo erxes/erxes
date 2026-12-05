@@ -3,6 +3,7 @@ import { lookup as dnsLookupAll } from 'node:dns/promises';
 import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import { Readable, Transform } from 'node:stream';
 import { openScope } from '@erxes/core-db';
 import ipaddr from 'ipaddr.js';
 import { config } from '~/config';
@@ -194,3 +195,118 @@ export const postOutbound = async (
     ms: answer.ms,
   };
 };
+
+const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+const MAX_REDIRECTS = 5;
+
+const capped = (maxBytes: number) => {
+  let size = 0;
+
+  return new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+
+      if (size > maxBytes) return done(new OutboundError(`the answer is over ${maxBytes} bytes`));
+
+      return done(null, chunk);
+    },
+  });
+};
+
+const headersOf = (raw: IncomingHttpHeaders) => {
+  const headers = new Headers();
+
+  for (const [name, value] of Object.entries(raw)) {
+    if (Array.isArray(value)) value.forEach((item) => headers.append(name, item));
+    else if (value !== undefined) headers.set(name, value);
+  }
+
+  return headers;
+};
+
+export interface FetchOutboundOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+}
+
+const sendOnce = async (url: URL, request: Request, options: Required<FetchOutboundOptions>) => {
+  const body = request.body ? Buffer.from(await request.arrayBuffer()) : null;
+  const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  const headers = Object.fromEntries(request.headers);
+
+  return new Promise<Response>((resolve, reject) => {
+    const req = send(
+      url,
+      {
+        method: request.method,
+        headers: body ? { ...headers, 'content-length': String(body.length) } : headers,
+        lookup: safeLookup,
+        timeout: options.timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const empty = NO_BODY_STATUSES.has(status) || request.method === 'HEAD';
+        const stream = empty ? null : Readable.toWeb(res.pipe(capped(options.maxBytes)));
+
+        resolve(new Response(stream, { status, headers: headersOf(res.headers) }));
+      },
+    );
+
+    const abort = () => req.destroy(new OutboundError('the request was cancelled'));
+
+    if (request.signal.aborted) abort();
+
+    request.signal.addEventListener('abort', abort, { once: true });
+    req.on('timeout', () =>
+      req.destroy(new OutboundError(`no answer within ${options.timeoutMs / 1000} s`)),
+    );
+    req.on('error', reject);
+    req.end(body ?? undefined);
+  });
+};
+
+const followed = async (
+  raw: string,
+  request: Request,
+  options: Required<FetchOutboundOptions>,
+  left: number,
+): Promise<Response> => {
+  const url = assertOutboundUrl(raw);
+  const response = await sendOnce(url, request, options);
+  const location = response.headers.get('location');
+
+  if (!REDIRECTS.has(response.status) || !location || request.redirect === 'manual') {
+    return response;
+  }
+
+  if (left <= 0) throw new OutboundError('too many redirects');
+
+  await response.body?.cancel();
+
+  const next = new URL(location, url).toString();
+  const asGet = response.status === 303 || request.method === 'POST';
+
+  return followed(
+    next,
+    asGet ? new Request(next, { method: 'GET', headers: request.headers }) : request,
+    options,
+    left - 1,
+  );
+};
+
+export const fetchOutbound =
+  ({ timeoutMs = 30_000, maxBytes = 5_000_000 }: FetchOutboundOptions = {}) =>
+  async (input: string | URL, init?: RequestInit): Promise<Response> => {
+    if (openScope()) {
+      throw new Error(
+        'An outbound call was made inside a database transaction; call out after it ends',
+      );
+    }
+
+    const raw = String(input);
+
+    return followed(raw, new Request(raw, init), { timeoutMs, maxBytes }, MAX_REDIRECTS);
+  };

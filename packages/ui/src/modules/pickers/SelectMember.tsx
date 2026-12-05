@@ -12,7 +12,7 @@ import { readImage } from '../../utils/core';
 import { PopoverScoped } from '../hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
 import { MemberLink } from '../records/MemberLink';
-import { BotBadge } from './BotBadge';
+import { AiMark, isAiMember } from './AiMark';
 import { EntityPicker } from './EntityPicker';
 import { lazyFamily } from './lazyPickers';
 
@@ -32,17 +32,14 @@ import {
 const MemberLabel = ({ member }: { member: Member }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'member' });
 
-  return member.status === 'active' && !member.plugin ? (
+  return member.status === 'active' ? (
     <>{memberName(member)}</>
   ) : (
     <span className="inline-flex min-w-0 items-center gap-1">
       <span className="truncate">{memberName(member)}</span>
-      {member.plugin && <BotBadge plugin={member.plugin} />}
-      {member.status !== 'active' && (
-        <Badge variant="destructive" size="sm" className="h-5 shrink-0">
-          {t('inactive', 'Inactive')}
-        </Badge>
-      )}
+      <Badge variant="destructive" size="sm" className="h-5 shrink-0">
+        {t('inactive', 'Inactive')}
+      </Badge>
     </span>
   );
 };
@@ -69,7 +66,9 @@ export const MemberInline = ({
       {member && (
         <Avatar size={size}>
           <Avatar.Image src={readImage(member.avatarUrl)} />
-          <Avatar.Fallback>{memberName(member).charAt(0)}</Avatar.Fallback>
+          <Avatar.Fallback>
+            {isAiMember(member) ? <AiMark /> : memberName(member).charAt(0)}
+          </Avatar.Fallback>
         </Avatar>
       )}
       <Combobox.Value

@@ -19,7 +19,6 @@ import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { oneRow } from '~/lib/rows';
 import { inOrder } from '~/lib/sequence';
 import { signJwt } from '~/lib/signing';
-import { syncTeamAgents } from '~/modules/agents/teamAccounts';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { licenseWarnings } from '~/modules/license/license';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
@@ -266,7 +265,6 @@ export const registerManifest = async (manifest: PluginManifest) => {
       .where(eq(plugins.name, plugin));
     await schedulePluginJobs(tx, plugin, manifest.jobs);
     await approveNewScopes(tx, plugin, manifest);
-    await syncTeamAgents(tx, plugin);
     // Every organisation that has it gets the manifest's fields, and what its sets newly give.
     await syncPluginDataFields(tx, plugin, manifest.fields);
     await grantDefaultPermissions(

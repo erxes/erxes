@@ -45,7 +45,6 @@ type ProductQueries
 type ProductRecord
 type ProductSearchQueries
 type ReceiptPrintSettingsProps
-type RecordAgentWorkProps
 type RecordExtensionsProps
 type RecordListGroup
 type RecordPageProps
@@ -102,6 +101,7 @@ type TagsQuery
 type UnitChoice
 type UnitQueries
 value Accordion
+value AiMark
 value Alert
 value AlertDialog
 value AppBreadcrumb
@@ -209,7 +209,6 @@ value PopoverScoped
 value ProductsInline
 value RadioGroup
 value ReceiptPrintSettings
-value RecordAgentWork
 value RecordCardExtensions
 value RecordChip
 value RecordExtensions
@@ -281,6 +280,7 @@ value formatter
 value fromAmountInput
 value getPluginAssetsUrl
 value getPluginRuntime
+value isAiMember
 value isCurrencyCode
 value isRule
 value isUndefinedOrNull
@@ -304,7 +304,6 @@ value setFileStorage
 value setIntegrationLogo
 value setPluginRuntime
 value setReceiptPrintSettings
-value setRecordAgentWork
 value setRecordCardExtensions
 value setRecordExtensions
 value setRecordPage

@@ -16,10 +16,15 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { AGENT_MODES, type AgentMode, MODE_ICONS, modeOf, useModeLabel } from './AgentFields';
 import { TEMPLATES } from './agentTemplates';
+
+const newAgentOf = (mode: AgentMode) => `${paths.settings.agentNew}?mode=${mode}`;
 
 const NoAgents = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const label = useModeLabel();
+  const can = useCan();
 
   return (
     <Empty>
@@ -27,22 +32,39 @@ const NoAgents = () => {
         <Empty.Media variant="icon">
           <IconRobot />
         </Empty.Media>
-        <Empty.Title>{t('empty', 'No agents yet')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'empty-description',
-            'Make one from a template to answer customers in the shop, the hotel or the help center.',
-          )}
-        </Empty.Description>
+        <Empty.Title>{t('empty', 'No AI employees yet')}</Empty.Title>
       </Empty.Header>
+      {can('assistant.manage') && (
+        <Empty.Content>
+          <div className="flex justify-center gap-2">
+            {AGENT_MODES.map((mode) => {
+              const Icon = MODE_ICONS[mode];
+
+              return (
+                <Button
+                  key={mode}
+                  variant={mode === 'team' ? 'default' : 'outline'}
+                  nativeButton={false}
+                  render={<Link to={newAgentOf(mode)} />}
+                >
+                  <Icon />
+                  {label(mode)}
+                </Button>
+              );
+            })}
+          </div>
+        </Empty.Content>
+      )}
     </Empty>
   );
 };
 
 const AgentRow = ({ agent }: { agent: Agent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const template = TEMPLATES.find((candidate) => candidate.id === agent.template);
-  const Icon = template?.icon ?? IconRobot;
+  const label = useModeLabel();
+  const mode = modeOf(agent);
+  const template = TEMPLATES.find((candidate) => candidate.id && candidate.id === agent.template);
+  const Icon = template?.icon ?? MODE_ICONS[mode];
+  const details = [template?.title, agent.model].filter(Boolean).join(' · ');
 
   return (
     <Link
@@ -54,18 +76,14 @@ const AgentRow = ({ agent }: { agent: Agent }) => {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{agent.name}</span>
-        <span className="block truncate text-sm text-muted-foreground">
-          {template?.title ?? t('blank', 'Blank')}
-          {agent.model ? ` · ${agent.model}` : ''}
-        </span>
+        {details && <span className="block truncate text-sm text-muted-foreground">{details}</span>}
       </span>
-      {agent.inTeam && <Badge variant="info">{t('in-team-badge', 'In Team')}</Badge>}
-      {agent.portalId && <Badge variant="secondary">{t('for-customers', 'Customers')}</Badge>}
+      <Badge variant={mode === 'team' ? 'info' : 'secondary'}>{label(mode)}</Badge>
     </Link>
   );
 };
 
-/** Settings › Agents: the bots admins made, which plugins send customers' messages to. */
+/** Settings › AI employees: the organisation's AI employees and customer agents. */
 export const AgentsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const can = useCan();
@@ -76,14 +94,16 @@ export const AgentsPage = () => {
       <PageHeader>
         <PageHeader.Start>
           <AppBreadcrumb
-            items={[{ label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot }]}
+            items={[
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
+            ]}
           />
         </PageHeader.Start>
         <PageHeader.End>
           {can('assistant.manage') && (
-            <Button render={<Link to={paths.settings.agentNew} />}>
+            <Button nativeButton={false} render={<Link to={paths.settings.agentNew} />}>
               <IconPlus />
-              {t('add', 'New agent')}
+              {t('add', 'New AI employee')}
             </Button>
           )}
         </PageHeader.End>

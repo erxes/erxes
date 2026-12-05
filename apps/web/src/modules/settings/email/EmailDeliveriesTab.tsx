@@ -116,7 +116,7 @@ const NoDeliveries = () => {
         </Empty.Media>
         <Empty.Title>{t('empty', 'No emails yet')}</Empty.Title>
         <Empty.Description>
-          {t('empty-description', 'Every email the organisation sends shows here for 90 days.')}
+          {t('empty-description', 'Every email the organization sends shows here for 90 days.')}
         </Empty.Description>
       </Empty.Header>
     </Empty>

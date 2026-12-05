@@ -246,14 +246,6 @@ export const PluginManifest = z.object({
    * asks `<api.url>/agents/<key>/setup` what each conversation runs with.
    */
   agents: PluginAgents.optional(),
-  /**
-   * It runs the organisation's made agents that are In Team, where the owner granted
-   * `agents:run`: each one's team account is its bot (same user id), so what the agent is
-   * assigned or mentioned in reaches it as `core.notification.created`, and core's own replies
-   * and work leave that agent alone. `agents.pluginTeam` lists them; a setup answer's `agentId`
-   * runs one. With several such plugins installed, each agent's page picks one.
-   */
-  runsTeamAgents: z.boolean().optional(),
 });
 
 export type PluginManifest = z.infer<typeof PluginManifest>;

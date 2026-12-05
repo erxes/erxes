@@ -194,7 +194,12 @@ export const fromDatabase = (error: unknown) => {
   // Row level security refused a key's new row: its contact limits (core_api_key_rows).
   const who = caller();
 
-  if (pg?.code === '42501' && who.type === 'user' && who.key) {
+  if (
+    pg?.code === '42501' &&
+    pg.message.includes('row-level security') &&
+    who.type === 'user' &&
+    who.key
+  ) {
     return fail('KEY_NOT_ALLOWED', "This key can't write a contact outside its limits", {
       rule: 'rows',
     });

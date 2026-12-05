@@ -185,6 +185,7 @@ export const config = {
   },
   integrations: {
     oauthApps,
+    mcpOAuthApps: env.MCP_OAUTH_APPS,
     /** The GitHub App organisations connect GitHub through; null: personal tokens only. */
     githubApp,
     oauthCallbackUrl: env.INTEGRATION_OAUTH_CALLBACK_URL,

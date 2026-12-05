@@ -12,6 +12,7 @@ import {
 import { type ComponentType, type ElementType, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { SharedTimeline } from '~/modules/activity/SharedTimeline';
 import { useDataValuesTab } from '~/modules/dataExtensions/values/useDataValuesTab';
 import { ContactDetailScroll } from '~/modules/side-panel/details/ContactDetailFields';
@@ -27,6 +28,8 @@ import { EveryRecordSections } from './PluginRecordSections';
 import { usePluginRelationTabs } from './PluginRelationTabs';
 import { pluginName, usePluginText } from './pluginText';
 import { usePluginRecordType } from './usePluginRecordType';
+
+const AgentWork = lazyNamed(() => import('~/modules/assistant/works/AgentWork'), 'AgentWork');
 
 const DETAIL_TAB = 'detail';
 const FIELDS_TAB = 'fields';
@@ -97,6 +100,13 @@ const useRecordTabs = (
       icon: IconId,
       content: (
         <ContactDetailScroll fill>
+          {type.activity && (
+            <div className="px-4">
+              <Suspense fallback={null}>
+                <AgentWork type={type.activity} id={record.contentId} />
+              </Suspense>
+            </div>
+          )}
           <Slot plugin={plugin} component={type.Detail} record={record} />
           <EveryRecordSections contentType={record.contentType} contentId={record.contentId} />
         </ContactDetailScroll>

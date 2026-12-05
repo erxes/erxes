@@ -17,7 +17,7 @@
     "waiting": "Waiting",
     "succeeded": "Done",
     "failed": "Failed",
-    "cancelled": "Cancelled"
+    "cancelled": "Canceled"
   },
   "build": "Build",
   "runs": "Runs",
@@ -236,7 +236,7 @@
     "Messages": "Messages",
     "Timeline": "Timeline",
     "Integrations": "Integrations",
-    "AI agents": "AI agents",
+    "AI agents": "AI employees",
     "General": "General",
     "Automations": "Automations"
   },
@@ -276,9 +276,9 @@
   "choose-members": "Choose members…",
   "choose-tags": "Choose tags…",
   "choose-automation": "Choose an automation",
-  "choose-agent": "Choose an agent",
-  "no-team-agents": "No agent is in the team yet.",
-  "add-team-agent": "Add one in Agents",
+  "choose-agent": "Choose an AI employee",
+  "no-team-agents": "No AI employee yet.",
+  "add-team-agent": "Add one in AI employees",
   "no-startable-automations": "No other automation starts by hand yet. Make one with the Manual trigger.",
   "chosen-automation-off": "It is off: this step fails until you turn it on.",
   "test-body": "Request body (JSON)",

@@ -25,7 +25,7 @@ export const ServerSender = ({ sender }: { sender: EmailSender }) => {
         <IconInfoCircle className="size-4 shrink-0" />
         {t(
           'server-sender-hint',
-          'Emails go out from erxes’ address under your organisation’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.',
+          'Emails go out from erxes’ address under your organization’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.',
           { name: sender.name },
         )}
       </p>

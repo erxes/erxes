@@ -7,6 +7,7 @@ import { apiKeysRouter } from '~/modules/apiKeys/apiKeys.router';
 import { auditRouter } from '~/modules/audit/audit.router';
 import { emailsRouter } from '~/modules/email/emails.router';
 import { msdynamicsRouter } from '~/modules/msdynamics/msdynamics.router';
+import { mcpServersRouter } from '~/modules/mcpClient/mcpServers.router';
 import { emailTemplatesRouter } from '~/modules/emailTemplates/emailTemplates.router';
 import { smsRouter } from '~/modules/sms/sms.router';
 import { eventsRouter } from '~/modules/events/events.router';
@@ -76,7 +77,7 @@ import { unscoped } from '~/orpc';
 export const coreRouter = unscoped.router({
   activities: activitiesRouter,
   agents: { ...agentsRouter, ...pluginAgentsRouter },
-  assistant: assistantRouter,
+  assistant: { ...assistantRouter, ...mcpServersRouter },
   assistantWorks: assistantWorksRouter,
   audit: auditRouter,
   emails: emailsRouter,

@@ -1,7 +1,7 @@
 import type { AssistantAppearance } from '@erxes/core-contract';
 import { useMediaQuery } from 'erxes-ui';
 import { type Ref, useEffect, useMemo, useRef, useState } from 'react';
-import { COLORS } from './engine/bodies';
+import { COLORS } from './colors';
 import { BotEngine } from './engine/engine';
 import type { BotFrame } from './engine/frame';
 import { lookTarget, TURN_TIME } from './engine/gaze';

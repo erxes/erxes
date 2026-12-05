@@ -137,6 +137,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 ## Fields and pickers
 
+- `<AiMark>` An AI employee's robot, in place of initials; "AI employee" on hover.
 - `<BotBadge plugin>` A bot's mark beside its name: a robot and its plugin's name.
 - `<BranchBadge>` A branch as a badge: its code and name.
 - `<BranchesInline>` Branches by id as their names, joined.
@@ -161,6 +162,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
+- `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.
 - `isRule(rule)` Whether a condition entry is a rule rather than a nested group.
 - `<LookupPicker lookup value onValueChange multiple placeholder>` A button that picks members or tags, one or several with `multiple`.
 - `meFirst(items, meId)` The members with `meId` moved to the top: most picks are your own.
@@ -346,13 +348,10 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `printElement(element, { page })` Prints one element of the page, with the page's own styles.
 - `printHtml(html)` Prints a whole HTML page through the browser's print dialog.
 - `readImage(value)` The address to show a stored file at.
-- `RecordAgentWork` The org assistant's steps, question and result on a plugin record.
-- `type RecordAgentWorkProps { type, id }` Which record `RecordAgentWork` shows: its timeline type and id.
 - `RecordCardExtensions` Other plugins' lines on a card of this plugin's record.
 - `RecordExtensions` Other plugins' sections on a record of this plugin's.
 - `type RecordExtensionsProps` What the host component of a record's extensions is given.
 - `setDraftExtensions` Registers how other plugins' draft sections draw.
-- `setRecordAgentWork` Registers core's agent panel; web calls it at startup and plugins don't.
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
 - `setRecordExtensions` Registers how other plugins' record sections draw.
 - `SexCode` A person's sex as an ISO/IEC 5218 code.

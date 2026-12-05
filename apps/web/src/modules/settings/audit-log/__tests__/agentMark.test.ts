@@ -88,14 +88,14 @@ const badges = (container: HTMLElement) => {
   const found: string[] = [];
 
   while (walker.nextNode()) {
-    if (walker.currentNode.textContent === 'Agent') found.push('Agent');
+    if (walker.currentNode.textContent === 'AI employee') found.push('AI employee');
   }
 
   return found;
 };
 
 describe('a change an agent made for a member', () => {
-  it('shows Agent on its audit row, and names the key in Details, not as JSON', async () => {
+  it('shows AI employee on its audit row, and names the key in Details, not as JSON', async () => {
     const { AuditTable } = await import('../AuditEntries');
 
     const paging = {
@@ -106,17 +106,17 @@ describe('a change an agent made for a member', () => {
 
     const container = await render(createElement(AuditTable, { entries: [entry], paging }));
 
-    expect(badges(container)).toEqual(['Agent']);
+    expect(badges(container)).toEqual(['AI employee']);
 
     const details = container.querySelector<HTMLButtonElement>('button[aria-label="Details"]');
 
     await act(async () => details?.click());
 
-    expect(container.textContent).toContain('Agent key Item helper');
+    expect(container.textContent).toContain('AI employee key Item helper');
     expect(container.textContent).not.toContain('"agent"');
   });
 
-  it('shows Agent on its timeline entry', async () => {
+  it('shows AI employee on its timeline entry', async () => {
     const { ActivityItem } = await import('~/modules/activity/ActivityItem');
 
     const container = await render(
@@ -132,6 +132,6 @@ describe('a change an agent made for a member', () => {
       ),
     );
 
-    expect(badges(container)).toEqual(['Agent']);
+    expect(badges(container)).toEqual(['AI employee']);
   });
 });

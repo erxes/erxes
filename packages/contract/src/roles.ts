@@ -123,7 +123,7 @@ export const CORE_PERMISSIONS = [
   {
     action: 'assistant.manage',
     group: 'Assistant',
-    label: 'Choose when the assistant asks before acting',
+    label: "Set up the assistant's model, code mode and AI employees",
   },
   {
     action: 'broadcasts.view',

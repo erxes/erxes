@@ -13,6 +13,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { BlockList, isIP } from 'node:net';
 import { areaPermissions } from '~/http/keyRules';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
+import { MCP_PERMISSION } from '~/modules/mcpClient/access';
 
 type KeyRow = typeof apiKeys.$inferSelect;
 
@@ -139,6 +140,11 @@ export const keyCaller = async (
     );
   });
 
+  const mcpServers =
+    (key.permissions ?? []).includes(MCP_PERMISSION) && allows(MCP_PERMISSION)
+      ? key.mcpServers
+      : [];
+
   return {
     caller: {
       type: 'user',
@@ -153,6 +159,7 @@ export const keyCaller = async (
         plugins: key.pluginAccess,
         actions: key.actions,
         integrations,
+        mcpServers,
         rows: await rowLimitsOf(client, key),
       },
     },

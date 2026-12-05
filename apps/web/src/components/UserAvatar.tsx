@@ -1,4 +1,4 @@
-import { Avatar, type AvatarProps, cn } from 'erxes-ui';
+import { AiMark, Avatar, type AvatarProps, cn } from 'erxes-ui';
 
 const initials = (name: string) =>
   name
@@ -12,17 +12,19 @@ const initials = (name: string) =>
 export const UserAvatar = ({
   name,
   src,
+  ai = false,
   className,
   corners = 'square',
   ...variants
 }: Pick<AvatarProps, 'corners' | 'ring' | 'size'> & {
   name: string;
   src?: string | null;
+  ai?: boolean;
   className?: string;
 }) => (
   <Avatar corners={corners} {...variants} className={cn('size-7', className)}>
     {/* Full URLs and core file addresses (`/core/v1/files/<id>/download`). */}
     {src && /^(https?:\/\/|\/core\/)/.test(src) && <Avatar.Image src={src} alt="" />}
-    <Avatar.Fallback>{initials(name)}</Avatar.Fallback>
+    <Avatar.Fallback>{ai ? <AiMark /> : initials(name)}</Avatar.Fallback>
   </Avatar>
 );

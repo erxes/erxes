@@ -57,7 +57,7 @@ export const en = {
       'The steps a lead goes through before it becomes a customer. Drag to reorder; the board and the funnel follow this order.',
     'new-stage': 'New stage',
     add: 'Add',
-    colour: 'Colour',
+    colour: 'Color',
     name: 'Name',
     kind: 'Kind',
     reorder: 'Drag to reorder',

@@ -1,8 +1,14 @@
 import type { AssistantProvider } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconCheck, IconChevronDown, IconPlugConnected, IconSparkles } from '@tabler/icons-react';
+import {
+  IconCalculator,
+  IconCheck,
+  IconChevronDown,
+  IconPlugConnected,
+  IconSparkles,
+} from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, buttonVariants, Command, Empty, Popover, useToast } from 'erxes-ui';
+import { Button, buttonVariants, Command, Empty, Popover, Switch, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,6 +16,7 @@ import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
 import { PROVIDER_LABELS, useErxesAiOnly } from '~/modules/assistant/providers';
+import { InfoTip } from '~/modules/automations/builder/Field';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
@@ -46,7 +53,7 @@ const NoProvider = () => {
         <Empty.Description>
           {t(
             'no-provider-description',
-            'Connect OpenAI, Anthropic or another AI provider in Integrations. The assistant and agents run on it.',
+            'Connect OpenAI, Anthropic or another AI provider in Integrations. The assistant and AI employees run on it.',
           )}
         </Empty.Description>
       </Empty.Header>
@@ -82,7 +89,6 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
   const valueId = useId();
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const save = useSaveDefault();
-  const erxesAiOnly = useErxesAiOnly();
 
   const pick = (next: Chosen) => {
     save.mutate(
@@ -104,9 +110,17 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-4">
-      <h2 id={labelId} className="text-sm font-medium">
-        {t('model-label', 'Default model')}
-      </h2>
+      <div className="flex items-center gap-1.5">
+        <h2 id={labelId} className="text-sm font-medium">
+          {t('model-label', 'Default model')}
+        </h2>
+        <InfoTip
+          text={t(
+            'model-help',
+            'New chats and AI employees start on it. Members can switch in a chat.',
+          )}
+        />
+      </div>
       <Popover open={open} onOpenChange={setOpen}>
         <Popover.Trigger
           disabled={save.isPending}
@@ -142,37 +156,50 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
           </Command>
         </Popover.Content>
       </Popover>
-      <p className="text-sm text-muted-foreground">
-        {erxesAiOnly
-          ? t('model-erxes-help', 'Members can still pick another model in the assistant.')
-          : chosen
-            ? t(
-                'model-chosen-help',
-                'Members can still pick another model in the assistant. If this provider is disconnected, the oldest connected one is used.',
-              )
-            : t(
-                'model-automatic-help',
-                'Automatic uses the recommended model of the AI provider connected first. Members can still pick another model in the assistant.',
-              )}
-      </p>
     </section>
   );
 };
 
-const Connected = ({ providers }: { providers: AssistantProvider[] }) => {
+const CodeModeSwitch = ({ enabled }: { enabled: boolean }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'settings' });
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const id = useId();
 
-  if (useErxesAiOnly()) return null;
+  const update = useMutation(
+    orpc.assistant.updateSettings.mutationOptions({
+      onSuccess: ({ codeMode }) => {
+        toast({
+          title: codeMode
+            ? t('code-mode-on', 'Calculating over many records is on')
+            : t('code-mode-off', 'Calculating over many records is off'),
+        });
+        void client.invalidateQueries({ queryKey: orpc.assistant.settings.key() });
+      },
+      onError: (error) => toast({ variant: 'destructive', title: messageOf(error) }),
+    }),
+  );
 
   return (
-    <p className="text-sm text-muted-foreground">
-      {t('connected-providers', 'Connected: {{providers}}.', {
-        providers: providers.map((provider) => PROVIDER_LABELS[provider]).join(', '),
-      })}{' '}
-      <Link to={paths.settings.aiIntegrations} className="text-primary-text underline">
-        {t('manage-providers', 'Manage AI providers')}
-      </Link>
-    </p>
+    <section className="flex items-center gap-3 rounded-lg border p-4">
+      <IconCalculator aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <label htmlFor={id} className="text-sm font-medium">
+        {t('code-mode-label', 'Calculate over many records')}
+      </label>
+      <InfoTip
+        text={t(
+          'code-mode-help',
+          'Writes a short read-only program to total and compare records. Off by default.',
+        )}
+      />
+      <Switch
+        id={id}
+        className="ml-auto"
+        checked={update.variables?.codeMode ?? enabled}
+        disabled={update.isPending}
+        onCheckedChange={(codeMode) => update.mutate({ codeMode })}
+      />
+    </section>
   );
 };
 
@@ -181,7 +208,7 @@ export const AssistantModelPage = () => {
   const providers = useQuery(orpc.assistant.providers.queryOptions());
 
   const crumb = {
-    label: t('model-title', 'Default model'),
+    label: t('model-title', 'Model'),
     to: paths.settings.assistantModel,
     icon: IconSparkles,
   };
@@ -190,12 +217,6 @@ export const AssistantModelPage = () => {
     <OrgSettingsPage crumb={crumb}>
       {(settings) => (
         <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'model-intro',
-              'The model a new conversation starts on, and agents run on when none is chosen for them.',
-            )}
-          </p>
           <QueryState query={providers} isEmpty={({ data }) => !data.length} empty={<NoProvider />}>
             {({ data }) => {
               const connected = data.map(({ provider }) => provider);
@@ -203,20 +224,20 @@ export const AssistantModelPage = () => {
               return (
                 <QueryState query={settings}>
                   {({ defaultProvider, defaultModel }) => (
-                    <>
-                      <DefaultModelPicker
-                        chosen={
-                          defaultProvider && defaultModel && connected.includes(defaultProvider)
-                            ? { provider: defaultProvider, model: defaultModel }
-                            : null
-                        }
-                      />
-                      <Connected providers={connected} />
-                    </>
+                    <DefaultModelPicker
+                      chosen={
+                        defaultProvider && defaultModel && connected.includes(defaultProvider)
+                          ? { provider: defaultProvider, model: defaultModel }
+                          : null
+                      }
+                    />
                   )}
                 </QueryState>
               );
             }}
+          </QueryState>
+          <QueryState query={settings}>
+            {({ codeMode }) => <CodeModeSwitch enabled={codeMode} />}
           </QueryState>
         </div>
       )}

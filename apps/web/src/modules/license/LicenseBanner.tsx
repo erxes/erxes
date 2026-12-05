@@ -20,10 +20,7 @@ export const LicenseBanner = () => {
   if (!data || data.saas || !data.plugins.length) return null;
 
   const named = (access: string) =>
-    data.plugins
-      .filter((plugin) => plugin.access === access)
-      .map((plugin) => plugin.title)
-      .join(', ');
+    data.plugins.filter((plugin) => plugin.access === access).map((plugin) => plugin.title);
 
   const off = named('off');
   const readOnly = named('read_only');
@@ -31,19 +28,17 @@ export const LicenseBanner = () => {
   let severe = true;
   let message: string;
 
-  if (off) {
-    message = t('banner-off', '{{plugins}} need an erxes license for this server.', {
-      plugins: off,
+  if (off.length) {
+    message = t('banner-off', {
+      plugins: off.join(', '),
+      count: off.length,
     });
-  } else if (readOnly && until !== null && data.license) {
-    message = t(
-      'banner-read-only',
-      'The erxes license has ended: {{plugins}} only read until {{date}}, then stop.',
-      {
-        plugins: readOnly,
-        date: fmt.date(new Date(until + data.license.graceDays * DAY).toISOString()),
-      },
-    );
+  } else if (readOnly.length && until !== null && data.license) {
+    message = t('banner-read-only', {
+      plugins: readOnly.join(', '),
+      count: readOnly.length,
+      date: fmt.date(new Date(until + data.license.graceDays * DAY).toISOString()),
+    });
   } else if (until !== null && until - now <= ENDING_SOON_DAYS * DAY) {
     severe = false;
     message = t(

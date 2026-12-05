@@ -26,15 +26,9 @@ export const manifest = {
       name: '__title__ helper',
       summary: 'Answers questions about an item',
     },
-    {
-      key: AGENTS.teammate,
-      name: '__title__ teammate',
-      summary: "Runs the organisation's In Team agents when they are assigned or mentioned",
-    },
   ],
-  runsTeamAgents: true,
   // Runs started with `agents.pluginSubmit` end at `/api/events` (`onAgentEvent`).
-  subscriptions: ['core.plugin_agent.*', 'core.notification.created'],
+  subscriptions: ['core.plugin_agent.*'],
   permissions: [
     { action: PERMISSIONS.view, label: 'View items', group: '__title__' },
     { action: PERMISSIONS.manage, label: 'Create and change items', group: '__title__' },

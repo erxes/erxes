@@ -10,12 +10,13 @@ import {
   CORE_PERMISSIONS,
   OWNER_ONLY_PERMISSIONS,
 } from '@erxes/core-contract';
-import { type Caller, type Db, orgUnits, tags } from '@erxes/core-db';
-import { inArray } from 'drizzle-orm';
+import { type Caller, type Db, mcpServers, orgUnits, tags } from '@erxes/core-db';
+import { and, inArray, isNull } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
 import { AREA_PERMISSIONS, areaCalls, callPermission, kindOf } from '~/http/keyRules';
 import { INTEGRATIONS } from '../integrations/registry';
+import { MCP_PERMISSION } from '../mcpClient/access';
 import { installedPlugin } from '../plugins/installedPlugin';
 
 type Member = Extract<Caller, { type: 'user' }>;
@@ -25,12 +26,13 @@ export type KeyRulesInput = Omit<ApiKeyRules, 'name' | 'lifetimeDays'>;
 const invalid = (field: string, message: string) =>
   fail('INVALID_INPUT', message, { issues: [{ path: [field], message }] });
 
-type Opens = Pick<ApiKeyRules, 'areas' | 'pluginAccess' | 'integrations'>;
+type Opens = Pick<ApiKeyRules, 'areas' | 'pluginAccess' | 'integrations' | 'mcpServers'>;
 
-export const opensSomething = ({ areas, pluginAccess, integrations }: Opens) =>
-  API_KEY_AREAS.some((area) => areas[area]) ||
-  Object.keys(pluginAccess).length > 0 ||
-  integrations.length > 0;
+export const opensSomething = (rules: Opens) =>
+  API_KEY_AREAS.some((area) => rules.areas[area]) ||
+  Object.keys(rules.pluginAccess).length > 0 ||
+  rules.integrations.length > 0 ||
+  rules.mcpServers.length > 0;
 
 export const mustOpenSomething = (rules: Opens) => {
   if (!opensSomething(rules)) throw invalid('areas', 'Choose at least one area');
@@ -161,6 +163,23 @@ const checkIntegrations = (me: Member, input: KeyRulesInput) => {
   }
 };
 
+const checkMcpServers = async (client: Db, me: Member, input: KeyRulesInput) => {
+  const ids = [...new Set(input.mcpServers)];
+
+  if (!ids.length) return;
+
+  if (input.kind !== 'regular') throw invalid('mcpServers', 'Only regular keys use MCP connectors');
+
+  if (!can(me, MCP_PERMISSION)) throw beyond('MCP connectors', [MCP_PERMISSION]);
+
+  const found = await client
+    .select({ id: mcpServers.id })
+    .from(mcpServers)
+    .where(and(inArray(mcpServers.id, ids), isNull(mcpServers.ownerId)));
+
+  if (found.length < ids.length) throw invalid('mcpServers', 'MCP connector not found');
+};
+
 /**
  * Refuses rules the maker can't give: a management key from anyone but an owner or admin,
  * an area of the other kind, an area or plugin the maker's role lacks, limits on a management
@@ -227,6 +246,15 @@ const checkKeyRules = async (client: Db, me: Member, input: KeyRulesInput) => {
     );
   }
 
+  if (limited && input.mcpServers.length) {
+    throw invalid(
+      'mcpServers',
+      "MCP connectors don't follow contact limits: a limited key opens contacts and products only",
+    );
+  }
+
+  await checkMcpServers(client, me, input);
+
   if (limited && plugins.length) {
     throw invalid(
       'pluginAccess',
@@ -256,6 +284,7 @@ export const keyRuleColumns = async (client: Db, me: Member, given: KeyRulesInpu
     pluginAccess: input.pluginAccess,
     actions: { ...input.areaActions, ...plugins.actions },
     integrations: [...new Set(input.integrations)],
+    mcpServers: [...new Set(input.mcpServers)],
     ownRecords: input.ownRecords,
     unitIds: [...new Set(input.unitIds)],
     tagIds: [...new Set(input.tagIds)],

@@ -72,18 +72,22 @@ const AppSetupHead = ({ callbackUrl }: { callbackUrl: string }) => {
           <IconExternalLink className="size-3" />
         </a>
       </div>
-      <div className="space-y-1.5">
-        <Label>{t('callback-url', 'Callback URL')}</Label>
-        <CopyText value={callbackUrl} className="w-full min-w-0">
-          <span className="flex w-full min-w-0 items-start gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-left">
-            <code className="min-w-0 flex-1 break-all text-xs">{callbackUrl}</code>
-            <IconCopy className="size-4 shrink-0 text-muted-foreground" />
-          </span>
-        </CopyText>
-      </div>
+      <CopyUrlField label={t('callback-url', 'Callback URL')} url={callbackUrl} />
     </>
   );
 };
+
+export const CopyUrlField = ({ label, url }: { label: string; url: string }) => (
+  <div className="space-y-1.5">
+    <Label>{label}</Label>
+    <CopyText value={url} className="w-full min-w-0">
+      <span className="flex w-full min-w-0 items-start gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-left">
+        <code className="min-w-0 flex-1 break-all text-xs">{url}</code>
+        <IconCopy className="size-4 shrink-0 text-muted-foreground" />
+      </span>
+    </CopyText>
+  </div>
+);
 
 /** Reads the picked .pem file into the key, then clears the picker for the next pick. */
 const readKey = async (input: HTMLInputElement, onChange: (value: string) => void) => {

@@ -106,3 +106,9 @@ export const MSD_SYNC_KINDS = ['products', 'categories', 'prices', 'customers'] 
 
 /** What a sync does to the rows picked on a check page. */
 export const MSD_SYNC_ACTIONS = ['create', 'update', 'delete'] as const;
+
+export const MCP_TRANSPORTS = ['streamable_http', 'sse'] as const;
+
+export const MCP_AUTH_KINDS = ['none', 'bearer', 'headers', 'oauth'] as const;
+
+export const MCP_SERVER_STATUSES = ['active', 'needs_auth', 'disabled'] as const;

@@ -236,6 +236,8 @@ export {
 
 export { MemberInline, SelectMember } from './modules/pickers/SelectMember';
 
+export { AiMark, isAiMember } from './modules/pickers/AiMark';
+
 export { BotBadge } from './modules/pickers/BotBadge';
 
 export {
@@ -492,12 +494,6 @@ export {
 export { addPluginStyles } from './utils/plugin-styles';
 
 export { printElement, printHtml } from './utils/print';
-
-export {
-  RecordAgentWork,
-  type RecordAgentWorkProps,
-  setRecordAgentWork,
-} from './utils/record-agent-work';
 
 export {
   type DraftExtensionsProps,

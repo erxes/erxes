@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
 import { lackingMessage } from '~/http/errors';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
+import { type McpProcedure, mcpProcedures, runMcpTool } from '~/modules/mcpClient/mcpTools';
 import { decidePluginKey } from '~/http/keyRules';
 import { coreRouter } from '~/router';
 import { type ApiProcedure, apiCatalog, needsPerson } from './catalog';
@@ -56,7 +57,7 @@ export const CallApiInput = z.object({
   procedure: z
     .string()
     .min(3)
-    .max(130)
+    .max(200)
     .describe('The procedure name from searchApi, e.g. "customers.list" or "hr:leave.list"'),
   input: z
     .record(z.string(), z.unknown())
@@ -107,11 +108,13 @@ const coversName = ({ name }: ApiProcedure, tokens: string[]) => {
   return words.length > 0 && words.every((word) => tokens.includes(word));
 };
 
-type Entry = ApiProcedure | PluginProcedure | IntegrationProcedure;
+type Entry = ApiProcedure | PluginProcedure | IntegrationProcedure | McpProcedure;
 
 const isPluginEntry = (entry: Entry): entry is PluginProcedure => 'plugin' in entry;
 
 const isAppEntry = (entry: Entry): entry is IntegrationProcedure => 'integration' in entry;
+
+const isMcpEntry = (entry: Entry): entry is McpProcedure => 'serverId' in entry;
 
 /** The actions of the apps the member has a connection to, read as them. */
 const appProcedures = async (scope: ToolScope) => {
@@ -120,6 +123,12 @@ const appProcedures = async (scope: ToolScope) => {
   return member
     ? enterScope(member, scope.orgId, () => withOrg(scope.orgId, integrationProcedures))
     : [];
+};
+
+const remoteProcedures = async (scope: ToolScope) => {
+  const member = scope.apps ? await scope.caller() : null;
+
+  return member ? enterScope(member, scope.orgId, () => withOrg(scope.orgId, mcpProcedures)) : [];
 };
 
 /** The routes of the plugins on the scope's portal: guests', and a signed-in customer's own. */
@@ -142,6 +151,7 @@ const entriesOf = async (scope: ToolScope): Promise<Entry[]> => [
   ...(await pluginProcedures(scope.plugins)),
   ...(await portalProcedures(scope)),
   ...(await appProcedures(scope)),
+  ...(await remoteProcedures(scope)),
 ];
 
 const findEntry = async (scope: ToolScope, name: string) =>
@@ -160,6 +170,8 @@ const withheld = (scope: ToolScope, entry: Entry) =>
  */
 const mayCall = (member: Member, entry: Entry) => {
   if (isAppEntry(entry)) return !member.key || member.key.integrations.includes(entry.integration);
+
+  if (isMcpEntry(entry)) return !member.key || member.key.mcpServers.includes(entry.serverId);
 
   if (!isPluginEntry(entry)) {
     return member.key
@@ -323,10 +335,16 @@ export const callProcedure = async (
   if (isPluginEntry(entry) && !mayCall(member, entry))
     return heard(scope, forbidden(member, entry));
 
+  if (isMcpEntry(entry) && !mayCall(member, entry)) {
+    return refusal('FORBIDDEN', `The agent's access doesn't open ${entry.serverName}`);
+  }
+
   const { portal } = scope;
 
   const run = () => {
     if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);
+
+    if (isMcpEntry(entry)) return runMcpTool(scope.orgId, entry, input);
 
     if (!isPluginEntry(entry)) return runCore(scope, name, input);
 

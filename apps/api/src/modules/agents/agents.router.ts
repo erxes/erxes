@@ -26,6 +26,7 @@ import {
 } from './host';
 import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
+import { chargeTo, refuseOverLimit } from './usage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
@@ -33,10 +34,15 @@ type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit']
 const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
-  const chat = await withOrg(orgId, async (tx) => {
-    await agentOrThrow(tx, id);
+  const { chat, row } = await withOrg(orgId, async (tx) => {
+    const found = await agentOrThrow(tx, id);
 
-    return openChat(tx, { agentId: id, key, customerId: customerId ?? null });
+    await refuseOverLimit(tx, found);
+
+    return {
+      row: found,
+      chat: await openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
+    };
   });
 
   const scope = { orgId, key };
@@ -49,12 +55,14 @@ const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) =
   }).catch(busy);
 
   // An answer reaches the plugin from the run (madeAgent); a run that ends without one, from here.
-  const failed = (reason: string, usage: RunUsage) =>
-    notifyRun(
+  const failed = async (reason: string, usage: RunUsage) => {
+    await chargeTo(orgId, row)(usage);
+    await notifyRun(
       orgId,
       'core.agent.failed',
       AgentFailed.parse({ agentId: id, plugin: chat.plugin, key, reason, usage }),
     );
+  };
 
   whenUnanswered(submission, { orgId, storageKey: storageKeyOf(agent, key) }, failed);
 
@@ -71,13 +79,23 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
   const agent = agentNamed(madeAgentName(id));
   const scope = { orgId, key: tryKey(userId) };
 
-  await withOrg(orgId, async (tx) => {
-    await agentOrThrow(tx, id);
+  const row = await withOrg(orgId, async (tx) => {
+    const found = await agentOrThrow(tx, id);
+
+    await refuseOverLimit(tx, found);
 
     if (restart) await removeConversation(tx, agent, scope);
+
+    return found;
   });
 
-  return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
+  return askAgent(
+    agent,
+    scope,
+    { type: 'input', content: text },
+    undefined,
+    chargeTo(orgId, row),
+  ).catch(busy);
 };
 
 /** The runs of the conversations the caller may read, read outside a transaction. */

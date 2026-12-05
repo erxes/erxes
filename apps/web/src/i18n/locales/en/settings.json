@@ -53,7 +53,7 @@
     "password-failed": "Could not change the password",
     "failed": "Failed",
     "sign-ins": "Recent sign-ins",
-    "sign-ins-description": "If you don’t recognise one, change your password.",
+    "sign-ins-description": "If you don’t recognize one, change your password.",
     "no-sign-ins": "No sign-ins recorded yet.",
     "password-first": "You sign in from erxes.io. Set a password to sign in here too."
   },
@@ -68,7 +68,7 @@
     "success": "Success",
     "title": "File upload",
     "limits": "Upload limits",
-    "limits-description": "Apply to every upload in this organisation: team members, plugins and forms.",
+    "limits-description": "Apply to every upload in this organization: team members, plugins and forms.",
     "max-size": "Largest file (MB)",
     "size-invalid": "Enter a whole number of MB",
     "size-over-limit": "This server accepts up to {{limit}} MB",
@@ -119,7 +119,7 @@
   },
   "api-keys": {
     "title": "API keys",
-    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the organisation. A key never does more than the person who made it.",
+    "intro": "Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.",
     "intro-portal": "A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.",
     "add": "Create key",
     "member-key": "Team member key",
@@ -128,13 +128,13 @@
     "portal-key-help": "A portal’s apps or server, for what its customers may see",
     "tab-members": "Team member keys",
     "tab-portal": "Portal keys",
-    "tab-plugins": "Plugin agent keys",
-    "plugins-empty": "No plugin agent keys yet",
-    "plugins-empty-description": "A plugin’s AI agents act by one.",
+    "tab-plugins": "Plugin AI employee keys",
+    "plugins-empty": "No plugin AI employee keys yet",
+    "plugins-empty-description": "A plugin’s AI employees act by one.",
     "plugin": "Plugin",
-    "plugin-key": "{{plugin}} agents key",
-    "plugin-key-help": "Its AI agents act by it, within rules",
-    "plugin-crumb": "{{plugin}} agents",
+    "plugin-key": "{{plugin}} AI employees key",
+    "plugin-key-help": "Its AI employees act by it, within rules",
+    "plugin-crumb": "{{plugin}} AI employees",
     "portal-empty": "No portal keys yet",
     "portal-empty-description": "A portal’s web and mobile apps, or its server, call its plugins with one, for what customers and visitors may see.",
     "unused": "Never",
@@ -166,7 +166,7 @@
       "regular": "Regular key",
       "regular-text": "Works with data: contacts, products, payments, files, automations, plugins.",
       "management": "Management key",
-      "management-text": "Sets up the organisation. Never sees customers.",
+      "management-text": "Sets up the organization. Never sees customers.",
       "management-owner": "Only an owner or admin can make one.",
       "access-title": "What can it do?",
       "read-only": "Read only",
@@ -175,6 +175,7 @@
       "read-write-text": "Looks and changes.",
       "custom": "Custom",
       "custom-text": "Area by area, call by call.",
+      "custom-agent-text": "Pick each area.",
       "off": "No access",
       "read": "Read",
       "write": "Read and write",
@@ -201,7 +202,7 @@
         "keys": "See and revoke keys; keys never make keys",
         "plugins": "Install and remove plugins",
         "webhooks": "See, test and remove webhooks; only a signed-in member sets where they send",
-        "settings": "Organisation, tags, fields, payment gateways"
+        "settings": "Organization, tags, fields, payment gateways"
       },
       "limits-title": "Limits",
       "limits-hint": "Optional. Leave them as they are for no extra limits.",
@@ -236,6 +237,9 @@
       "ips-hint": "Leave empty for any address. Press Enter after each one.",
       "plugins-title": "Plugins",
       "apps-title": "Apps",
+      "mcp-title": "MCP connectors",
+      "mcp-tools_one": "{{count}} tool",
+      "mcp-tools_other": "{{count}} tools",
       "level-off": "Off",
       "level-write": "Read & write",
       "level-choose": "Choose",
@@ -429,7 +433,7 @@
     "location": "Location",
     "location-search-placeholder": "Search a place, or paste coordinates or a map link",
     "use-current-location": "Use my current location",
-    "coordinates-recognised": "Coordinates recognised. Press Enter to drop the pin",
+    "coordinates-recognised": "Coordinates recognized. Press Enter to drop the pin",
     "short-map-link": "Short map links can't be read. Paste the full link or the coordinates",
     "location-not-found": "No places found",
     "location-search-failed": "Location search failed",
@@ -650,7 +654,7 @@
     "tools": "What a client can do",
     "tool-read": "Search every endpoint of erxes and its installed plugins, and read through any of them. Reading changes nothing, so apps don't ask first.",
     "tool-write": "Create, change and delete through a separate tool, which apps ask you to approve.",
-    "tool-execute": "Run a short program that reads through the API and computes totals, when <codeMode>code mode</codeMode> is on. A program can't change anything."
+    "tool-execute": "Run a short program that reads through the API and computes totals, when <codeMode>Calculate over many records</codeMode> is on. A program can't change anything."
   },
   "webhooks": {
     "title": "Webhooks"
@@ -709,7 +713,7 @@
     "phone-verify-off": "verify.mn · Off",
     "phone-texts": "Text codes to customers",
     "sms-connection": "SMS connection",
-    "sms-default": "The organisation’s first SMS connection",
+    "sms-default": "The organization’s first SMS connection",
     "tab-messages": "Emails and texts",
     "reply-to": "Reply-To",
     "reply-to-description": "Replies to its code and notification emails go here. None: to the sender.",
@@ -722,7 +726,7 @@
     "mail-connection": "Send through",
     "mail-connection-description": "Its code and notification emails go out through this Mail service connection, from its address. While it is off: Organization email.",
     "from-email": "From address",
-    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organisation’s own address."
+    "from-email-description": "Its code and notification emails come from this address, on a domain your email provider verified. Empty: the organization’s own address."
   },
   "portal-keys": {
     "failed": "Not saved",
@@ -753,8 +757,8 @@
   },
   "audit-log": {
     "title": "Audit log",
-    "agent": "Agent",
-    "agent-key": "Agent key",
+    "agent": "AI employee",
+    "agent-key": "AI employee key",
     "removed-key": "A removed key",
     "verify-checkpoint-mismatch": "The log no longer matches signed checkpoint #{{position}}: entries were rewritten or removed outside erxes.",
     "verify-checkpoints": "{{count}} signed checkpoints checked. erxes signs the chain every 10 minutes with a key kept outside the database.",
@@ -811,7 +815,7 @@
     "empty-description": "Plugins appear here once they are registered with this erxes (pnpm plugin:secret <name>).",
     "scope": {
       "reads": "Read {{permission}} in {{plugin}}: {{reason}}",
-      "uses": "Use the organisation’s {{integration}} connections: {{reason}}",
+      "uses": "Use the organization’s {{integration}} connections: {{reason}}",
       "sms-write": "Send texts from erxes",
       "timelines-write": "Add entries to other plugins' record timelines",
       "users-write": "Add team members who don't sign in and its own bots, and change them",
@@ -880,7 +884,7 @@
   },
   "general": {
     "title": "General",
-    "name": "Organisation name",
+    "name": "Organization name",
     "name-required": "Enter a name",
     "country": "Country",
     "currencies": "Other currencies",
@@ -891,9 +895,9 @@
     "timezone-help": "Automation schedules, scheduled broadcasts and the daily email limit run by this clock. A new zone moves automation schedules to the same time on its clock.",
     "read-only": "Only owners and admins can change these settings.",
     "save": "Save",
-    "saved": "Organisation saved",
+    "saved": "Organization saved",
     "save-failed": "Could not save",
-    "organization": "Organisation",
+    "organization": "Organization",
     "organization-description": "Its name, the country and currency new records start from, and the time zone schedules run by.",
     "name-too-long": "Use at most 100 characters",
     "phone-number": "Phone number",
@@ -942,7 +946,7 @@
       "pending": "Pending",
       "paid": "Paid",
       "refunded": "Refunded",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "expired": "Expired",
       "failed": "Failed"
     },
@@ -988,7 +992,8 @@
   },
   "integrations": {
     "title": "Integrations",
-    "intro": "Connect the services your organisation works with. Each one runs for all your plugins.",
+    "mcp-connectors": "MCP connectors",
+    "intro": "Connect the services your organization works with. Each one runs for all your plugins.",
     "connected": "Connected",
     "off": "Off",
     "attention": "Needs attention",
@@ -1010,8 +1015,8 @@
       "accounting": "Accounting and ERP",
       "developer": "Developer tools",
       "productivity": "Productivity",
-      "ai": "AI Provider",
-      "decision": "Decision model"
+      "ai": "AI providers",
+      "decision": "Automation decisions"
     },
     "made-for": "Made for {{countries}}",
     "anywhere": "Works in any country",
@@ -1043,7 +1048,7 @@
     },
     "catalog": {
       "ebarimt": "Mongolian tax receipts for paid invoices, sent through your PosAPI.",
-      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your organisation’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
+      "email": "Invitations, sign-in codes, notifications and whatever else erxes emails under your organization’s name. Websites, broadcasts and automations may send through a Mail service connection instead."
     },
     "triggers": {
       "title": "Automation triggers",
@@ -1077,7 +1082,7 @@
       "off-badge": "off",
       "personal-badge": "only you",
       "scope": "Who uses it",
-      "scope-org": "Organisation",
+      "scope-org": "Organization",
       "scope-personal": "Only me",
       "sandbox-badge": "sandbox",
       "turn-off": "Turn off",
@@ -1307,10 +1312,10 @@
       },
       "how-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
       "how-server-all": "Invitations, sign-in, notifications and any email with no Mail service use it.",
-      "how-server-server": "Every email goes out from erxes’ address under your organisation’s name.",
+      "how-server-server": "Every email goes out from erxes’ address under your organization’s name.",
       "how-server-label": "A broadcast or automation adds a label after the name, such as “Marketing”.",
       "how-server-reply-to": "Replies go only to the Reply-To addresses you confirmed.",
-      "server-sender-hint": "Emails go out from erxes’ address under your organisation’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
+      "server-sender-hint": "Emails go out from erxes’ address under your organization’s name. A broadcast or automation adds a label after it, such as “{{name}} · Marketing”; replies go to your Reply-To address.",
       "reply-to-verified": "{{email}} is ready to use",
       "reply-to-sent": "We emailed a link to {{email}}: it works once confirmed",
       "reply-to-status-verified": "Verified",
@@ -1350,7 +1355,7 @@
           "log": "Log only (not sent)"
         },
         "empty": "No emails yet",
-        "empty-description": "Every email the organisation sends shows here for 90 days."
+        "empty-description": "Every email the organization sends shows here for 90 days."
       },
       "addresses": {
         "intro": "Proven: your provider delivered to it in the last 180 days. Unknown: no recent delivery. Suppressed: it gets no email (an unsubscribe stops only broadcasts).",
@@ -1498,7 +1503,8 @@
     "employeeId": "Employee ID",
     "work-started-date": "Work started date",
     "invitation-status": "Invitation status",
-    "agent-access": "API key",
+    "ai-employee": "AI employee",
+    "active": "Active",
     "status": "Status",
     "role": "Role",
     "actions": "Actions",
@@ -1693,9 +1699,40 @@
     "rate-positive": "Rate must be greater than 0"
   },
   "agents": {
-    "team": "Team",
-    "in-team": "In Team: takes assignments and @mentions",
-    "in-team-badge": "In Team",
-    "runs-on-erxes-unavailable": "erxes AI is not available right now."
+    "usage": "Usage",
+    "monthly-tokens": "Monthly tokens",
+    "no-limit": "No limit",
+    "used-this-month": "{{used}} used",
+    "title": "AI employees",
+    "add": "New AI employee",
+    "add-customers": "New customer agent",
+    "empty": "No AI employees yet",
+    "mode": "Kind",
+    "mode-team": "AI employee",
+    "mode-customers": "Customer agent",
+    "name-placeholder-team": "Accountant",
+    "name-placeholder": "Shop assistant",
+    "instructions-placeholder-team": "Each morning, check unpaid invoices and remind the owner of each one.",
+    "instructions-placeholder": "Answer questions about our products in short messages. Never invent prices.",
+    "model-tip": "Runs on the AI keys in Settings › Integrations",
+    "portal": "Portal",
+    "portal-tip": "It sees and makes only the signed-in customer's own orders and bookings",
+    "no-provider": "No AI provider connected",
+    "connect-ai": "Connect AI",
+    "runs-on-erxes-unavailable": "erxes AI is not available right now.",
+    "remove": "Delete",
+    "remove-confirm": "Delete {{name}}?",
+    "needs-plugin": "Needs {{plugin}}",
+    "create-team": "Make AI employee",
+    "create-customers": "Make customer agent",
+    "create-failed": "Could not make it",
+    "try-empty-team": "Give it a task, as a teammate would.",
+    "try-empty": "Ask what a customer would ask.",
+    "try-tip-team": "It works with only its own access.",
+    "try-tip": "It answers as a visitor would see it, with the portal's guest routes.",
+    "try-placeholder-team": "Summarize today's open deals",
+    "try-placeholder": "Do you have this in size M?",
+    "access-blind": "This AI employee can't open contacts it's assigned or mentioned on",
+    "access-blind-fix": "Let it read contacts"
   }
 }

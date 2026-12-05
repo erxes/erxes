@@ -51,13 +51,15 @@ const FINISHED = ['done', 'partial', 'blocked'] as const;
 const finished = (status: string): status is (typeof FINISHED)[number] =>
   FINISHED.some((each) => each === status);
 
+const refused = (error: ORPCError<string, unknown>) => {
+  const denied = Denied.safeParse(error.data).data ?? null;
+
+  return { status: 'blocked' as const, result: denied ? null : error.message, denied };
+};
+
 const unsaid = (outcome: Outcome) =>
   'error' in outcome
-    ? {
-        status: 'blocked' as const,
-        result: outcome.error.message,
-        denied: Denied.safeParse(outcome.error.data).data ?? null,
-      }
+    ? refused(outcome.error)
     : { status: 'partial' as const, result: outcome.answer, visibleWith: [...outcome.permissions] };
 
 /**

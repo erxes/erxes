@@ -82,8 +82,8 @@ const AGENT = {
   createdAt: AT,
   updatedAt: AT,
   inTeam: true,
-  runner: 'pms',
-  runners: [{ plugin: 'pms', title: 'Pms' }],
+  monthlyTokenLimit: null,
+  usedThisMonth: 0,
   runsOn: null,
   plugins: [],
   key: { id: 'key-1', updatedAt: AT },
@@ -132,9 +132,11 @@ describe("a made agent's page", () => {
       (button) => button.textContent === 'Save',
     );
 
-    expect(titles.slice(-2)).toEqual(['Team', 'Payroll']);
+    expect(titles.slice(-2)).toEqual(['Usage', 'Payroll']);
     expect(payroll?.textContent).toBe(`PayrollPayroll settings of ${AGENT.id}`);
-    expect(save && payroll?.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(payroll && save?.compareDocumentPosition(payroll)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     expect(container.textContent).not.toContain('A booking section');
     expect(tabs(container)).toEqual(['Setup', 'Access', 'Payroll activity', 'Try it']);
 
@@ -153,7 +155,7 @@ describe("a made agent's page", () => {
 });
 
 describe('a plugin without a page of its own', () => {
-  it('gets no app or route while its agent section draws, and a plugin that says nothing keeps both', async () => {
+  it('gets no route, a Home tile to its settings, and its agent section draws; a plugin that says nothing keeps its page', async () => {
     const { HomeApps } = await import('~/modules/home/components/HomeApps');
     const { SettingsRoutes } = await import('../SettingsRoutes');
 
@@ -176,7 +178,15 @@ describe('a plugin without a page of its own', () => {
 
     const apps = container.querySelector('nav[aria-label="Apps"]');
 
-    expect([...(apps?.querySelectorAll('a') ?? [])].map((app) => app.textContent)).toEqual(['Tms']);
+    expect(
+      [...(apps?.querySelectorAll('a') ?? [])].map((app) => [
+        app.textContent,
+        app.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Tms', '/tms'],
+      ['Pms', '/settings/plugins'],
+    ]);
 
     unmount();
 

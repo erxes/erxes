@@ -120,6 +120,8 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.user.password_set',
   'core.note.mentioned',
   'core.assistant.work',
+  'core.assistant.escalation',
+  'core.assistant.limit',
   'core.automation.message',
   'core.automation.failed',
   'core.security.mass_deletion',

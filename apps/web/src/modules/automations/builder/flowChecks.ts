@@ -65,6 +65,11 @@ const stepProblems = (step: AutomationStep, { actions, known, offered }: FlowCon
         : [];
     case 'delay':
       return step.until === '' ? ['Choose the date to wait until'] : [];
+    case 'ai':
+      return [
+        ...(step.agentId ? [] : ['Choose an AI employee']),
+        ...(step.goal.trim() ? [] : ['Say what the AI employee should do']),
+      ];
     case 'decide': {
       const problems: string[] = [];
 

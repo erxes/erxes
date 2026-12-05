@@ -60,7 +60,7 @@
     "open-sidebar": "Open sidebar",
     "toggle-sidebar": "Show or hide the sidebar",
     "assistant": "Assistant",
-    "assistant-shortcut": "Assistant (Ctrl+J)",
+    "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
     "back": "Back"
   },
@@ -113,7 +113,7 @@
     "email-delivery": "Email delivery",
     "import-export": "Import & export history",
     "message-pro": "Message Pro",
-    "agents": "Agents",
+    "agents": "AI employees",
     "ldap": "LDAP",
     "two-factor": "Two-factor authentication",
     "my-activity": "My activity",
@@ -138,9 +138,10 @@
     "settings": "Settings",
     "contacts-settings": "Contacts settings",
     "assistant": "Assistant",
-    "assistant-model": "Default model",
-    "assistant-code-mode": "Code mode",
-    "assistant-appearance": "Appearance",
+    "assistant-model": "Model",
+    "ai-providers": "AI providers",
+    "assistant-look": "Assistant look",
+    "assistant-connectors": "Connectors",
     "email-sending": "Organization email",
     "integrations": "Integrations",
     "exchange-rates": "Exchange Rates"
@@ -220,7 +221,7 @@
     "reset-subtitle": "Other devices are signed out when you save it.",
     "reset-title": "Choose a new password",
     "reply-to-title": "Confirm this address",
-    "reply-to-subtitle": "An organisation on erxes asked for replies to its emails to come to this address.",
+    "reply-to-subtitle": "An organization on erxes asked for replies to its emails to come to this address.",
     "reply-to-confirm": "Confirm the address",
     "reply-to-done": "Address confirmed",
     "reply-to-done-description": "Replies to {{organization}}’s emails can now come to {{email}}.",
@@ -752,7 +753,14 @@
           "work_needs_you": "{{agent}} needs you on {{record}}",
           "work_done": "{{agent}} finished {{record}}",
           "work_partial": "{{agent}} finished part of {{record}}",
-          "work_blocked": "{{agent}} is blocked on {{record}}"
+          "work_blocked": "{{agent}} is blocked on {{record}}",
+          "escalation": "A request about an AI employee",
+          "escalation_asked": "{{asker}} needs your help",
+          "escalation_asked_on": "{{asker}} needs your help on {{record}}",
+          "escalation_shared": "{{holder}} answered your request",
+          "escalation_declined": "{{holder}} declined your request",
+          "escalation_expired": "Nobody answered your request in 7 days",
+          "limit": "{{agent}} reached its monthly token limit"
         }
       }
     },
@@ -761,7 +769,7 @@
         "email": {
           "halted": "Bounces and complaints reached {{percent}}% of {{sent}} emails over the last {{days}} days. Only sign-in and account emails go out until an admin resumes sending.",
           "capped": "More than {{cap}} sign-in, invitation or password reset emails went to unproven addresses in an hour; the rest of that hour’s were not sent. Someone may be abusing a sign-in form.",
-          "limit_reached": "The organisation sent its {{limit}} emails for today. The rest wait and go out from 00:00 ({{timezone}}); sign-in and account emails still go out.",
+          "limit_reached": "The organization sent its {{limit}} emails for today. The rest wait and go out from 00:00 ({{timezone}}); sign-in and account emails still go out.",
           "events_refused": "{{provider}} events are refused until you add the verification key in Settings. Without them erxes can’t see bounces or spam complaints, and keeps emailing bad addresses.",
           "resumed": "Reason: {{reason}}"
         }
@@ -800,7 +808,7 @@
       "hints": {
         "assigned": "A customer or company is given to you",
         "records": "Someone changes, merges or deletes a customer or company you own, or a plugin adds to its timeline",
-        "mentions": "Someone mentions you in a note",
+        "mentions": "Someone mentions you in a note, or an AI employee has news for you",
         "automations": "Messages from automations, and automations you turned on that fail",
         "transfer": "Your imports finish and your exports are ready",
         "security": "Your role or password changes, new sign-ins, and security alerts for owners"
@@ -915,7 +923,7 @@
     "updated-hint": "Reload to load the new version."
   },
   "assistant-work": {
-    "title": "Agent",
+    "title": "AI employee",
     "working": "Working",
     "needs-you": "Needs you",
     "cant-approve": "You can’t approve",
@@ -925,11 +933,28 @@
     "stopped": "Stopped",
     "answer-hidden": "Hidden: it used access your role doesn’t have",
     "open-access": "Open its access",
-    "open-chat": "Chat",
     "stop": "Stop",
     "steps_one": "{{count}} step",
     "steps_other": "{{count}} steps",
     "show-more": "Show more",
-    "show-less": "Show less"
+    "show-less": "Show less",
+    "ask-who-can": "Ask who can",
+    "waiting": "Waiting",
+    "labels-failed": "Couldn’t load",
+    "retry": "Retry",
+    "unknown-permission": "A permission no longer offered",
+    "decline-note": "Note",
+    "decline-placeholder": "Why not, for {{name}}",
+    "decline": "Decline",
+    "cancel": "Cancel",
+    "answer": "Answer",
+    "answer-placeholder": "What {{name}} gets",
+    "share": "Share",
+    "expired": "Nobody answered in 7 days",
+    "shared-by": "{{name}} shared",
+    "declined-by": "{{name}} declined",
+    "someone": "A teammate",
+    "agent-lacks": "Its access lacks",
+    "member-lacks": "Needs"
   }
 }

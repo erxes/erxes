@@ -4,10 +4,9 @@ import { expect, expectAccessible, test } from './fixtures';
 test('an admin picks the default model, and the assistant starts on it', async ({ page, api }) => {
   await connectFakeModel({ api });
   await page.goto('/settings');
-  await page.getByRole('link', { name: 'Default model' }).click();
+  await page.getByRole('complementary').getByRole('link', { name: 'Model', exact: true }).click();
 
   await expect(page).toHaveURL(/\/settings\/assistant-model$/);
-  await expect(page.getByText('Connected: Kimi Moonshot API.')).toBeVisible();
   await expectAccessible(page);
 
   const picker = page.getByRole('button', { name: 'Default model' });
@@ -30,42 +29,49 @@ test('an admin picks the default model, and the assistant starts on it', async (
   await expect.poll(async () => (await api.assistant.settings()).defaultProvider).toBeNull();
 });
 
-test('an admin turns on code mode and sees what a program may do', async ({ page }) => {
-  await page.goto('/settings');
-  await page.getByRole('link', { name: 'Code mode' }).click();
+test('an admin turns on calculating over many records from the model page', async ({
+  page,
+  api,
+}) => {
+  await page.goto('/settings/assistant-model');
 
-  await expect(page).toHaveURL(/\/settings\/assistant-code-mode$/);
-
-  const toggle = page.getByRole('switch', { name: /Let the assistant run code/ });
+  const toggle = page.getByRole('switch', { name: 'Calculate over many records' });
 
   await expect(toggle).toBeVisible();
-  await expect(
-    page.getByText('Only search and call the API, as the member who asked and within their role.'),
-  ).toBeVisible();
   await expectAccessible(page);
 
   if (!(await toggle.isChecked())) await toggle.click();
 
   await expect(toggle).toBeChecked();
+  await expect.poll(async () => (await api.assistant.settings()).codeMode).toBe(true);
   await page.reload();
-  await expect(page.getByRole('switch', { name: /Let the assistant run code/ })).toBeChecked();
-  await expectAccessible(page);
+  await expect(page.getByRole('switch', { name: 'Calculate over many records' })).toBeChecked();
+});
+
+test('Assistant settings opens the model page for an admin', async ({ page }) => {
+  await page.goto('/assistant');
+  await page.getByRole('link', { name: 'Assistant settings' }).first().click();
+
+  await expect(page).toHaveURL(/\/settings\/assistant-model$/);
+  await expect(
+    page.getByRole('complementary').getByRole('link', { name: 'Model', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
 });
 
 test('a member picks how the assistant looks, and it looks that way in the panel', async ({
   page,
 }) => {
   await page.goto('/settings');
-  await page.getByRole('link', { name: 'Appearance' }).click();
+  await page.getByRole('link', { name: 'Assistant look' }).click();
 
-  await expect(page).toHaveURL(/\/settings\/assistant-appearance$/);
+  await expect(page).toHaveURL(/\/settings\/assistant-look$/);
   const sidebar = page.getByRole('complementary');
 
-  await expect(sidebar.getByRole('link', { name: 'Appearance' })).toHaveAttribute(
+  await expect(sidebar.getByRole('link', { name: 'Assistant look' })).toHaveAttribute(
     'aria-current',
     'page',
   );
-  await expect(sidebar.getByRole('link', { name: 'Default model' })).not.toHaveAttribute(
+  await expect(sidebar.getByRole('link', { name: 'Model', exact: true })).not.toHaveAttribute(
     'aria-current',
   );
   await expect(page.getByRole('img', { name: 'Preview' })).toBeVisible();

@@ -94,6 +94,28 @@ const askPlugin = (plugin: string, apiUrl: string, check: RecordAccessCheck) =>
       return false;
     });
 
+type PluginTimeline = NonNullable<Awaited<ReturnType<typeof pluginTimeline>>>;
+
+export const readersOf = async (
+  orgId: string,
+  {
+    timeline,
+    type,
+    id,
+    userIds,
+  }: { timeline: PluginTimeline; type: string; id: string; userIds: string[] },
+) => {
+  const { apiUrl } = timeline;
+
+  if (!apiUrl) return [];
+
+  const answers = await Promise.all(
+    userIds.map((userId) => askPlugin(timeline.plugin, apiUrl, { orgId, userId, type, id })),
+  );
+
+  return userIds.filter((_, index) => answers[index]);
+};
+
 /** The record a timeline entry is on; 404 when there is no such entry. */
 export const entryTarget = async (client: Db, id: string) => {
   const [row] = await client

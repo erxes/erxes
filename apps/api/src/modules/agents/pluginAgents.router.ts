@@ -6,7 +6,7 @@ import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';
 import { pluginAgentName } from './agent';
-import { notifyRun, pluginTeamAgents } from './agents.service';
+import { notifyRun } from './agents.service';
 import { agentNamed, askAgent, removeAgent, startRun, storageKeyOf } from './host';
 import { openThread } from '~/modules/assistant/threads.service';
 import { declaredAgent, pluginAgentScopeKey, pluginInput, threadMember } from './pluginAgentScope';
@@ -144,5 +144,4 @@ export const pluginAgentsRouter = {
 
     return { ok: true as const };
   }),
-  pluginTeam: scoped.agents.pluginTeam.handler(() => pluginTeamAgents(db())),
 };

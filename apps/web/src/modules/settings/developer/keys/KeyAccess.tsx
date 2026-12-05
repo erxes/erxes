@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import { AreaRow, PluginRows } from './AccessRows';
 import { AppRows } from './AppRows';
+import { McpRows } from './McpRows';
 import {
   areasOf,
   isLimited,
@@ -61,7 +62,7 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
             title={t('management', 'Management key')}
             text={
               setupAllowed
-                ? t('management-text', 'Sets up the organisation. Never sees customers.')
+                ? t('management-text', 'Sets up the organization. Never sees customers.')
                 : t('management-owner', 'Only an owner or admin can make one.')
             }
           />
@@ -72,7 +73,11 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
 };
 
 /** Read only, read and write, or area by area and plugin by plugin. */
-export const AccessSection = ({ draft, onChange }: DraftProps) => {
+export const AccessSection = ({
+  draft,
+  onChange,
+  agent = false,
+}: DraftProps & { agent?: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const giver = useGiver();
 
@@ -88,10 +93,14 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
   return (
     <Form.Section
       title={t('access-title', 'What can it do?')}
-      description={t(
-        'access-text',
-        'Start from a preset, then change any area below. "Choose" picks single API calls.',
-      )}
+      description={
+        agent
+          ? undefined
+          : t(
+              'access-text',
+              'Start from a preset, then change any area below. "Choose" picks single API calls.',
+            )
+      }
     >
       <ChoiceboxGroup
         direction="row"
@@ -119,7 +128,11 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
           <Choice
             icon={IconAdjustmentsHorizontal}
             title={t('custom', 'Custom')}
-            text={t('custom-text', 'Area by area, call by call.')}
+            text={
+              agent
+                ? t('custom-agent-text', 'Pick each area.')
+                : t('custom-text', 'Area by area, call by call.')
+            }
           />
         </ChoiceboxGroup.Item>
       </ChoiceboxGroup>
@@ -137,6 +150,7 @@ export const AccessSection = ({ draft, onChange }: DraftProps) => {
         ))}
         <PluginRows draft={draft} onChange={setRows} />
         <AppRows draft={draft} onChange={onChange} />
+        <McpRows draft={draft} onChange={onChange} />
       </div>
     </Form.Section>
   );

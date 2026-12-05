@@ -10,10 +10,11 @@ import {
 import type { RecordTableColumnDef } from 'erxes-ui';
 import type { TFunction } from 'i18next';
 import {
+  AiMark,
   Avatar,
   Badge,
-  BotBadge,
   FullNameField,
+  isAiMember,
   FullNameValue,
   MEMBER_CONTENT_TYPE,
   readImage,
@@ -45,7 +46,9 @@ export const MemberAvatar = ({ user, className }: { user: User; className?: stri
   return (
     <Avatar size="lg" className={className}>
       <Avatar.Image src={readImage(user.avatarUrl)} />
-      <Avatar.Fallback>{firstName.charAt(0) || lastName.charAt(0) || '-'}</Avatar.Fallback>
+      <Avatar.Fallback>
+        {isAiMember(user) ? <AiMark /> : firstName.charAt(0) || lastName.charAt(0) || '-'}
+      </Avatar.Fallback>
     </Avatar>
   );
 };
@@ -95,17 +98,10 @@ const NameCell = ({ user }: { user: User }) => {
  * don't sign in say so. */
 const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
   <RecordTableInlineCell>
-    {user.plugin ? (
-      <span className="inline-flex min-w-0 items-center gap-1">
-        <BotBadge plugin={user.plugin} className="h-6" />
-        {user.status === 'disabled' && (
-          <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
-        )}
-      </span>
-    ) : user.status === 'disabled' ? (
+    {user.status === 'disabled' ? (
       <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
-    ) : user.kind === 'agent' ? (
-      <Badge variant="info">{t('agent', 'Agent')}</Badge>
+    ) : isAiMember(user) ? (
+      <Badge variant="success">{t('active', 'Active')}</Badge>
     ) : !user.canSignIn ? (
       <Badge variant="muted">{t('no-sign-in', 'No sign-in')}</Badge>
     ) : (

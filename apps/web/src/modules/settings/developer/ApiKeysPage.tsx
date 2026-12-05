@@ -89,8 +89,8 @@ const MemberKeys = ({ plugins }: { plugins: boolean }) => {
       empty={
         plugins ? (
           <NoKeys
-            title={t('plugins-empty', 'No plugin agent keys yet')}
-            description={t('plugins-empty-description', 'A plugin’s AI agents act by one.')}
+            title={t('plugins-empty', 'No plugin AI employee keys yet')}
+            description={t('plugins-empty-description', 'A plugin’s AI employees act by one.')}
           />
         ) : (
           <NoKeys
@@ -148,10 +148,10 @@ const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
               <IconRobot />
               <span className="min-w-0">
                 <span className="block truncate">
-                  {t('plugin-key', '{{plugin}} agents key', { plugin: plugin.title })}
+                  {t('plugin-key', '{{plugin}} AI employees key', { plugin: plugin.title })}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {t('plugin-key-help', 'Its AI agents act by it, within rules')}
+                  {t('plugin-key-help', 'Its AI employees act by it, within rules')}
                 </span>
               </span>
             </DropdownMenu.Item>
@@ -225,7 +225,9 @@ export const ApiKeysPage = () => {
             <Tabs.List variant="flush" className="h-9">
               <Tabs.Trigger value="members">{t('tab-members', 'Team member keys')}</Tabs.Trigger>
               {pluginKeys && (
-                <Tabs.Trigger value="plugins">{t('tab-plugins', 'Plugin agent keys')}</Tabs.Trigger>
+                <Tabs.Trigger value="plugins">
+                  {t('tab-plugins', 'Plugin AI employee keys')}
+                </Tabs.Trigger>
               )}
               {portalKeys && (
                 <Tabs.Trigger value="portal">{t('tab-portal', 'Portal keys')}</Tabs.Trigger>
@@ -241,7 +243,7 @@ export const ApiKeysPage = () => {
               )
             : t(
                 'intro',
-                'Keys let other systems use erxes. A regular key works with data, a management key sets up the organisation. A key never does more than the person who made it.',
+                'Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.',
               )}
         </span>
       </PageSubHeader>

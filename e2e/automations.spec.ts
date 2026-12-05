@@ -108,19 +108,19 @@ test('switching triggers with no steps keeps the draft without an error and acce
   await expectAccessible(page);
 });
 
-test('a member sees TypeSafe and OpenAI in Decision model integrations and adds a decision node', async ({
+test('a member sees TypeSafe and OpenAI in Automation decisions integrations and adds a decision node', async ({
   page,
 }) => {
   const suffix = unique();
 
   await page.goto('/settings/integrations?tab=browse');
-  await expect(page.getByRole('heading', { name: 'AI Provider' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Decision model' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI providers' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Automation decisions' })).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'Decision model' }).click();
-  await expect(page.getByRole('heading', { name: 'Decision model' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'AI Provider' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Automation decisions' }).click();
+  await expect(page.getByRole('heading', { name: 'Automation decisions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI providers' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /TypeSafe/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /OpenAI/ })).toBeVisible();
   await expectAccessible(page);

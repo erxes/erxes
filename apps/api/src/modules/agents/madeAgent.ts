@@ -3,6 +3,7 @@ import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup } from './agentSetup';
 import { agentOrThrow, chatOf, notifyRun } from './agents.service';
+import { chargeTo } from './usage';
 
 /**
  * An agent an admin made. It calls the API by its key's rules, and with a portal also the
@@ -27,6 +28,7 @@ export const madeAgent = (id: string): Agent => ({
             const to = { agentId: id, plugin: chat.plugin, key: scope.key };
             const finished = AgentFinished.parse({ ...to, answer, blocks, usage });
 
+            await chargeTo(scope.orgId, row)(usage);
             await notifyRun(scope.orgId, 'core.agent.finished', finished);
 
             if (handOff) {
