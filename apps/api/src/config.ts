@@ -230,7 +230,7 @@ export const config = {
   },
   /** The build this is, as a self-hosted server reports it to erxes.io. */
   version: env.VERSION ?? 'dev',
-  assistant: { endpoints: assistantEndpoints },
+  assistant: { endpoints: assistantEndpoints, customProviders: env.ASSISTANT_CUSTOM_PROVIDERS },
   web: { searchUrl: 'https://html.duckduckgo.com/html/' },
   /** Secret → plugin name. */
   pluginKeys: env.CORE_PLUGIN_KEYS,

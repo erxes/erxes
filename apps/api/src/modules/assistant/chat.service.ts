@@ -20,7 +20,7 @@ import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { modelKey } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
-import { modelOf, sanitizeProviderMessage } from './providers';
+import { modelOf, runKey, sanitizeProviderMessage } from './providers';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -77,7 +77,7 @@ const titleThread = async (
       systemPrompt: TITLE_INSTRUCTIONS,
       messages: [{ role: 'user', content: prompt.slice(0, 2000), timestamp: Date.now() }],
     },
-    { apiKey: key.apiKey, maxTokens: 64, signal: AbortSignal.timeout(30_000) },
+    { apiKey: runKey(key.apiKey), maxTokens: 64, signal: AbortSignal.timeout(30_000) },
   );
 
   if (answer.stopReason === 'error') {

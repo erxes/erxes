@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
-import { PROVIDER_LABELS, useOffered } from '~/modules/assistant/providers';
+import { useOffered, useProviderName } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
 import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
@@ -48,10 +48,11 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { runsOn } = agent;
   const offered = useOffered();
+  const providerLabel = useProviderName();
 
   if (!runsOn) return <NoProvider />;
 
-  const model = `${PROVIDER_LABELS[runsOn.provider]} · ${runsOn.model}`;
+  const model = `${providerLabel(runsOn.provider)} · ${runsOn.model}`;
 
   return (
     <p className="text-sm text-muted-foreground">

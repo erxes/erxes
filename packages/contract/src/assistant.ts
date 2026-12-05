@@ -10,12 +10,13 @@ import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { AssistantRecordType, ReferenceHandle } from './records';
 import {
-  AgentConversationKey,
+  ASSISTANT_CUSTOM_PROVIDER_LIMIT,
   AssistantProvider,
-  AssistantThinkingLevel,
-  IntegrationKey,
-  PluginName,
-} from './values';
+  BuiltinAssistantProvider,
+} from './assistantProvider';
+import { AgentConversationKey, AssistantThinkingLevel, IntegrationKey, PluginName } from './values';
+
+export * from './assistantProvider';
 
 export const AssistantModelId = z
   .string()
@@ -37,6 +38,7 @@ export const AssistantModel = z.object({
 
 export const AssistantProviderModels = z.object({
   provider: AssistantProvider,
+  label: z.string(),
   models: z.array(AssistantModel),
   error: z.string().nullable(),
 });
@@ -159,7 +161,7 @@ export const assistantContract = {
       description:
         'The AI providers connected in Integrations that the assistant and agents run on, oldest first',
     })
-    .output(listOf(z.object({ provider: AssistantProvider }))),
+    .output(listOf(z.object({ provider: AssistantProvider, label: z.string() }))),
   models: base
     .route({
       method: 'GET',
@@ -169,7 +171,11 @@ export const assistantContract = {
         'Chat models of each AI provider connected in Integrations (its oldest active connection), best first; `error` says why a list is empty without revealing the key',
     })
     .output(
-      z.object({ data: z.array(AssistantProviderModels).max(AssistantProvider.options.length) }),
+      z.object({
+        data: z
+          .array(AssistantProviderModels)
+          .max(BuiltinAssistantProvider.options.length + ASSISTANT_CUSTOM_PROVIDER_LIMIT),
+      }),
     ),
   threads: base
     .route({

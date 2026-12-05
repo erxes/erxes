@@ -12,7 +12,7 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { AGENT_TEMPLATES, ASSISTANT_PROVIDERS } from '../assistantEnums';
+import { AGENT_TEMPLATES } from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
@@ -35,7 +35,7 @@ export const agents = pgTable(
     /** The template it started from (`shop`, `hotel`, `tours`, `support`), or null. */
     template: text({ enum: AGENT_TEMPLATES }),
     instructions: text().notNull(),
-    provider: text({ enum: ASSISTANT_PROVIDERS }),
+    provider: text(),
     model: text(),
     keyId: text().notNull(),
     portalId: text(),
@@ -60,7 +60,7 @@ export const agents = pgTable(
     ),
     check(
       'core_agents_provider_check',
-      sql`${table.provider} IS NULL OR ${inList(table.provider, ASSISTANT_PROVIDERS)}`,
+      sql`${table.provider} IS NULL OR ${table.provider} ~ '^[a-z0-9][a-z0-9-]{0,31}$'`,
     ),
     foreignKey({
       columns: [table.orgId],

@@ -15,7 +15,7 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
-import { PROVIDER_LABELS, useErxesAiOnly } from '~/modules/assistant/providers';
+import { providerName, useErxesAiOnly } from '~/modules/assistant/providers';
 import { InfoTip } from '~/modules/automations/builder/Field';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
@@ -106,7 +106,9 @@ const DefaultModelPicker = ({ chosen }: { chosen: Chosen }) => {
       .find((entry) => entry.provider === choice.provider)
       ?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
 
-  const name = chosen ? `${PROVIDER_LABELS[chosen.provider]} · ${modelName(chosen)}` : automatic;
+  const name = chosen
+    ? `${providerName(chosen.provider, catalog.data?.data)} · ${modelName(chosen)}`
+    : automatic;
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-4">

@@ -260,7 +260,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
   });
 
   return {
-    models: modelsFor([key]),
+    models: modelsFor([{ ...key, models: [key.model] }]),
     extensions: [extension],
     agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
   };

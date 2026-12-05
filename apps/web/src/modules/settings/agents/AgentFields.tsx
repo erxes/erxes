@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { cn, Form, IconTip, Input, Select, Switch, Textarea, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
-import { PROVIDER_LABELS, useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
+import { useErxesAiOnly, useOffered } from '~/modules/assistant/providers';
 
 const DEFAULT = 'default';
 
@@ -29,12 +29,12 @@ const ModelSelect = ({
   const catalog = useQuery(orpc.assistant.models.queryOptions());
   const offered = useOffered();
 
-  const options = (catalog.data?.data ?? []).flatMap(({ provider, models }) =>
+  const options = (catalog.data?.data ?? []).flatMap(({ provider, label, models }) =>
     models.map((model) => ({
       value: `${provider}/${model.id}`,
       provider,
       model: model.id,
-      label: `${PROVIDER_LABELS[provider]} · ${model.name ?? model.id}`,
+      label: `${label} · ${model.name ?? model.id}`,
     })),
   );
 

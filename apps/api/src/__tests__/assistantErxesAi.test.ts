@@ -56,7 +56,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
   });
 
   it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {
-    expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'erxes' }]);
+    expect((await t.member().assistant.providers({})).data).toEqual([
+      { provider: 'erxes', label: 'erxes AI' },
+    ]);
 
     const [listed] = (await t.member().assistant.models({})).data;
 
@@ -143,7 +145,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
 
       config.saas.enabled = true;
 
-      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'erxes' }]);
+      expect((await t.member().assistant.providers({})).data).toEqual([
+        { provider: 'erxes', label: 'erxes AI' },
+      ]);
       expect((await t.member().assistant.models({})).data.map((entry) => entry.provider)).toEqual([
         'erxes',
       ]);
@@ -185,7 +189,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
 
       config.saas.enabled = false;
 
-      expect((await t.member().assistant.providers({})).data).toEqual([{ provider: 'openai' }]);
+      expect((await t.member().assistant.providers({})).data).toEqual([
+        { provider: 'openai', label: 'OpenAI' },
+      ]);
       expect(await owner.assistant.settings({})).toMatchObject({
         defaultProvider: 'openai',
         defaultModel: 'gpt-5.6',

@@ -1,4 +1,4 @@
-import type { AssistantProvider } from '@erxes/core-contract';
+import { type AssistantProvider, BuiltinAssistantProvider } from '@erxes/core-contract';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
 export interface ProviderModelEntry {
@@ -44,7 +44,7 @@ const OPENROUTER: CatalogRules = {
   notRecommended: [/:free$/, /preview/, /-pro(-|:|$)/],
 };
 
-const RULES: Record<AssistantProvider, CatalogRules> = {
+const RULES: Record<BuiltinAssistantProvider, CatalogRules> = {
   openai: {
     deny: [
       ...NON_CHAT_MODELS,
@@ -85,6 +85,14 @@ const RULES: Record<AssistantProvider, CatalogRules> = {
     families: [/^k(\d+)(?:\.(\d+))?(?=-|$)/, KIMI_FAMILY],
     notRecommended: [/highspeed/],
   },
+};
+
+const CUSTOM_RULES: CatalogRules = { deny: NON_CHAT_MODELS, families: [], notRecommended: [] };
+
+const rulesOf = (provider: AssistantProvider) => {
+  const builtin = BuiltinAssistantProvider.safeParse(provider).data;
+
+  return builtin ? RULES[builtin] : CUSTOM_RULES;
 };
 
 const FIXED_CATALOG_PROVIDERS: ReadonlySet<AssistantProvider> = new Set(['kimi-code']);
@@ -146,7 +154,7 @@ const isUsableModel = (provider: AssistantProvider, id: string) => {
     );
   }
 
-  return !RULES[provider].deny.some((pattern) => pattern.test(id.toLowerCase()));
+  return !rulesOf(provider).deny.some((pattern) => pattern.test(id.toLowerCase()));
 };
 
 const latestSnapshots = (ids: Iterable<string>) => {
@@ -167,13 +175,14 @@ export const buildModelCatalog = (
   entries: ProviderModelEntry[],
   preferred: string[],
 ) => {
-  const rules = RULES[provider];
+  const rules = rulesOf(provider);
   const usable = new Map<string, ProviderModelEntry>();
 
   for (const entry of entries) {
     const id = entry.id.trim();
 
-    if (id && !usable.has(id) && isUsableModel(provider, id)) usable.set(id, { ...entry, id });
+    if (id && !usable.has(id) && (preferred.includes(id) || isUsableModel(provider, id)))
+      usable.set(id, { ...entry, id });
   }
 
   const preferredIds = preferred.filter((id) => usable.has(id));

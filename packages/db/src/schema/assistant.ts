@@ -3,7 +3,6 @@ import {
   ASSISTANT_AVATAR_BODIES,
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
-  ASSISTANT_PROVIDERS,
   ASSISTANT_RECORD_TYPES,
   ASSISTANT_WORK_OPEN,
   ASSISTANT_WORK_STATUSES,
@@ -108,14 +107,14 @@ export const assistantSettings = pgTable(
   {
     orgId: orgIdColumn().primaryKey(),
     codeMode: boolean().default(false).notNull(),
-    defaultProvider: text({ enum: ASSISTANT_PROVIDERS }),
+    defaultProvider: text(),
     defaultModel: text(),
     updatedAt: updatedAt(),
   },
   (table) => [
     check(
       'core_assistant_settings_default_provider_check',
-      inList(table.defaultProvider, ASSISTANT_PROVIDERS),
+      sql`${table.defaultProvider} ~ '^[a-z0-9][a-z0-9-]{0,31}$'`,
     ),
     check(
       'core_assistant_settings_default_model_check',
