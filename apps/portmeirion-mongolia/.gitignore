@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.cache/
+.vercel/
+.env*
+__pycache__/
+*.pyc
+
+.vercel
+.env*
