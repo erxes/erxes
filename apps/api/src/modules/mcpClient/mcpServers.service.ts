@@ -19,7 +19,8 @@ import { ownerFor } from './access';
 import { authHeaders, type Sealed, saveSealed } from './credentials';
 import { callbackUrl, discoverOAuth, serverMcpClient } from './oauth';
 import { editableServer, freeSlug, listed, nameFrom, reached, visibleServer } from './queries';
-import { type Endpoint, knock, listTools, serverNameOf, withClient } from './remote';
+import { discoverMcpIcon } from './icon';
+import { type Endpoint, knock, listTools, serverInfoOf, serverNameOf, withClient } from './remote';
 
 export const listServers = () =>
   withOrg(requestOrgId(), async (tx) => ({ data: await listed(tx) }));
@@ -37,10 +38,15 @@ const knocked = async (url: string) => {
 
 export const inspect = (endpoint: Endpoint) =>
   reached(() =>
-    withClient(endpoint, async (client) => ({
-      serverName: serverNameOf(client),
-      tools: await listTools(client),
-    })),
+    withClient(endpoint, async (client) => {
+      const serverInfo = serverInfoOf(client);
+
+      return {
+        serverName: serverNameOf(serverInfo),
+        serverInfo,
+        tools: await listTools(client),
+      };
+    }),
   );
 
 const BEARER_SCHEME = /(?:^|,\s*)bearer(?:\s|$)/i;
@@ -55,6 +61,36 @@ const countProbe = async () => {
   if (retryAfter !== null) {
     throw fail('TOO_MANY_REQUESTS', `Too many checks: try again in ${retryAfter} seconds`);
   }
+};
+
+const signInOf = (
+  meta: Awaited<ReturnType<typeof discoverOAuth>>,
+  wwwAuthenticate: string | null,
+): Pick<McpProbe, 'auth' | 'authMethods' | 'oauth'> => {
+  if (!meta) {
+    const challenge = wwwAuthenticate?.trim() ?? '';
+
+    if (BEARER_SCHEME.test(challenge)) {
+      return { auth: 'bearer', authMethods: ['bearer'], oauth: null };
+    }
+
+    return {
+      auth: challenge ? 'headers' : 'bearer',
+      authMethods: ['bearer', 'headers'],
+      oauth: null,
+    };
+  }
+
+  return {
+    auth: 'oauth',
+    authMethods: ['oauth'],
+    oauth: {
+      issuer: meta.issuer,
+      dynamicRegistration: Boolean(meta.registrationEndpoint),
+      serverApp: serverMcpClient(meta) !== null,
+      scopes: meta.scopes,
+    },
+  };
 };
 
 export const probeServer = async (url: string): Promise<McpProbe> => {
@@ -73,30 +109,22 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
   if (answer.kind === 'open') {
     const found = await inspect({ url, headers: {} });
 
-    return { ...base, ...found, auth: 'none', authMethods: ['none'] };
+    return {
+      ...base,
+      serverName: found.serverName,
+      tools: found.tools,
+      iconUrl: await discoverMcpIcon(url, found.serverInfo),
+      auth: 'none',
+      authMethods: ['none'],
+    };
   }
 
-  const meta = await discoverOAuth(url, answer.wwwAuthenticate);
+  const [meta, iconUrl] = await Promise.all([
+    discoverOAuth(url, answer.wwwAuthenticate),
+    discoverMcpIcon(url),
+  ]);
 
-  if (!meta) {
-    const challenge = answer.wwwAuthenticate?.trim() ?? '';
-
-    if (BEARER_SCHEME.test(challenge)) return { ...base, auth: 'bearer', authMethods: ['bearer'] };
-
-    return { ...base, auth: challenge ? 'headers' : 'bearer', authMethods: ['bearer', 'headers'] };
-  }
-
-  return {
-    ...base,
-    auth: 'oauth',
-    authMethods: ['oauth'],
-    oauth: {
-      issuer: meta.issuer,
-      dynamicRegistration: Boolean(meta.registrationEndpoint),
-      serverApp: serverMcpClient(meta) !== null,
-      scopes: meta.scopes,
-    },
-  };
+  return { ...base, ...signInOf(meta, answer.wwwAuthenticate), iconUrl };
 };
 
 const missing = (field: string, message: string) =>
@@ -160,6 +188,7 @@ interface Saved {
   sealed: Sealed;
   oauthMeta: McpOAuthMeta | null;
   tools: McpTool[];
+  iconUrl: string | null;
 }
 
 const insertServer = (saved: Saved) =>
@@ -194,7 +223,10 @@ export const createServer = async (input: NewMcpServer) => {
   const ownerId = ownerFor(input.scope);
 
   if (input.auth === 'oauth') {
-    const oauthMeta = await oauthMetaFor(input.url, input.clientId);
+    const [oauthMeta, iconUrl] = await Promise.all([
+      oauthMetaFor(input.url, input.clientId),
+      discoverMcpIcon(input.url),
+    ]);
 
     return insertServer({
       name: nameFrom(input.name, null, input.url),
@@ -205,6 +237,7 @@ export const createServer = async (input: NewMcpServer) => {
       sealed: serverMcpClient(oauthMeta) ? {} : { clientSecret: input.clientSecret },
       oauthMeta,
       tools: [],
+      iconUrl,
     });
   }
 
@@ -220,6 +253,7 @@ export const createServer = async (input: NewMcpServer) => {
     sealed,
     oauthMeta: null,
     tools: found.tools,
+    iconUrl: await discoverMcpIcon(input.url, found.serverInfo),
   });
 };
 

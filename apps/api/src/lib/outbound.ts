@@ -310,3 +310,13 @@ export const fetchOutbound =
 
     return followed(raw, new Request(raw, init), { timeoutMs, maxBytes }, MAX_REDIRECTS);
   };
+
+export const linkUrl = (raw: string, base?: string) => {
+  const url = URL.parse(raw.trim(), base);
+
+  if (!url || url.href.length > 2000 || url.username || url.password) return null;
+
+  const http = url.protocol === 'http:' && config.outbound.allowPrivate;
+
+  return url.protocol === 'https:' || http ? url : null;
+};

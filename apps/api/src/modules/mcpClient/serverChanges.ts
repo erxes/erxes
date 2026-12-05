@@ -1,14 +1,16 @@
 import type { McpServerChanges } from '@erxes/core-contract/mcpServers';
+import type { Client } from '@modelcontextprotocol/client';
 import { type McpTool, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { type Loaded, markNeedsAuth, withServer } from './connection';
 import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
+import { discoverMcpIcon } from './icon';
 import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
 import { serverMcpClient } from './oauth';
 import { editableServer, visibleServer } from './queries';
-import { listTools, McpAuthError, McpReachError } from './remote';
+import { listTools, McpAuthError, McpReachError, type ServerInfo, serverInfoOf } from './remote';
 
 type Row = Partial<Omit<ServerRow, 'id' | 'orgId'>>;
 
@@ -89,6 +91,7 @@ const keyChanges = async (loaded: Loaded, input: McpServerChanges, url: string) 
   return {
     row: { url, auth, ...synced(found.tools) },
     sealed: given || auth !== row.auth ? sealed : null,
+    info: found.serverInfo,
   };
 };
 
@@ -102,9 +105,23 @@ export const updateServer = async (input: McpServerChanges) => {
   }
 
   const changes = await keyChanges(loaded, input, url);
+  const info = 'info' in changes ? changes.info : null;
 
-  return saveChanges(input.id, { ...name, ...changes.row }, changes.sealed);
+  const icon =
+    url !== loaded.row.url || !loaded.row.iconUrl
+      ? { iconUrl: await discoverMcpIcon(url, info) }
+      : {};
+
+  return saveChanges(input.id, { ...name, ...changes.row, ...icon }, changes.sealed);
 };
+
+const fetched = async (client: Client) => ({
+  tools: await listTools(client),
+  info: serverInfoOf(client),
+});
+
+const iconFor = async (row: ServerRow, info: ServerInfo | null) =>
+  row.iconUrl ? {} : { iconUrl: await discoverMcpIcon(row.url, info) };
 
 const failSync = async (row: ServerRow, error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
@@ -134,11 +151,11 @@ export const syncServer = async (id: string) => {
     throw fail('NOT_SET_UP', 'Sign in to this server first');
   }
 
-  const tools = await withServer(requestOrgId(), loaded, listTools).catch((error: unknown) =>
-    failSync(row, error),
+  const { tools, info } = await withServer(requestOrgId(), loaded, fetched).catch(
+    (error: unknown) => failSync(row, error),
   );
 
   const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
 
-  return saveChanges(id, { ...synced(tools), ...kept }, null);
+  return saveChanges(id, { ...synced(tools), ...kept, ...(await iconFor(row, info)) }, null);
 };

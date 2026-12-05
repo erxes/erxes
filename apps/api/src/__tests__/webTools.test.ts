@@ -19,7 +19,12 @@ const result = (url: string, title: string, snippet: string, ad = false) => `
   </div>
 </div>`;
 
-const ARTICLE = `<!doctype html><html><head><title>Naadam 2026 | Visit Mongolia</title></head><body>
+const ARTICLE = `<!doctype html><html><head><title>Naadam 2026 | Visit Mongolia</title>
+<meta name="description" content="Dates, tickets and events of the Naadam festival.">
+<meta property="og:site_name" content="Visit Mongolia">
+<meta property="og:image" content="/img/naadam.jpg">
+<link rel="icon" href="/favicon.png">
+</head><body>
 <nav><a href="/">Home</a> <a href="/hotels">Hotels</a> <a href="/login">Sign in</a></nav>
 <article>
   <h1>Naadam 2026</h1>
@@ -129,7 +134,15 @@ describe('web search and pages', () => {
 
     const [page] = resultsOf(view, 'readWebPage');
 
-    expect(page).toMatchObject({ ok: true, url: `${base}/naadam`, truncated: false });
+    expect(page).toMatchObject({
+      ok: true,
+      url: `${base}/naadam`,
+      truncated: false,
+      description: 'Dates, tickets and events of the Naadam festival.',
+      siteName: 'Visit Mongolia',
+      image: `${base}/img/naadam.jpg`,
+      favicon: `${base}/favicon.png`,
+    });
     expect(page).toHaveProperty(
       'content',
       expect.stringContaining('**11 to 13 July 2026** at the Central Stadium'),

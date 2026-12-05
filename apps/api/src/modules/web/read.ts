@@ -1,6 +1,7 @@
-import { extractFromHtml } from '@extractus/article-extractor';
+import { type ArticleData, extractFromHtml } from '@extractus/article-extractor';
 import { ASSISTANT_TEXT_MAX, AssistantDocumentType } from '@erxes/core-contract';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
+import { linkUrl } from '~/lib/outbound';
 import { DOCUMENT_FORMATS } from '~/modules/assistant/attachments';
 import { documentText } from '~/modules/assistant/documentText';
 import { getPage, type Page } from './getPage';
@@ -14,22 +15,54 @@ const HTML = new Set(['text/html', 'application/xhtml+xml']);
 
 const TEXT = /^(text\/|application\/(json|xml|[\w.+-]+\+(json|xml))$)/;
 
+const DESCRIPTION_CHARS = 300;
+
 export class UnreadablePage extends Error {}
+
+const NO_META = {
+  description: null,
+  siteName: null,
+  image: null,
+  favicon: null,
+  published: null,
+  ttr: null,
+};
+
+const textOr = (value: string | undefined, max?: number) => value?.trim().slice(0, max) || null;
+
+const linkOr = (value: string | undefined, base: string) =>
+  (value && linkUrl(value, base)?.href) || null;
+
+const metaOf = (article: ArticleData | null, base: string) => ({
+  description: textOr(article?.description, DESCRIPTION_CHARS),
+  siteName: textOr(article?.source),
+  image: linkOr(article?.image, base),
+  favicon: linkOr(article?.favicon, base),
+  published: textOr(article?.published),
+  ttr:
+    article?.ttr && Number.isFinite(article.ttr) && article.ttr > 0
+      ? Math.round(article.ttr)
+      : null,
+});
 
 const fromHtml = async (page: Page) => {
   const html = page.text();
-  const article = await extractFromHtml(html, page.url, { contentLengthThreshold: 0 });
+  const article = await extractFromHtml(html, page.url, {
+    contentLengthThreshold: 0,
+    descriptionLengthThreshold: 1,
+  });
 
   return {
     title: article?.title ?? '',
     text: NodeHtmlMarkdown.translate(article?.content ?? html, { ignore: MEDIA }),
+    ...metaOf(article, page.url),
   };
 };
 
 const contentOf = async (page: Page) => {
   if (HTML.has(page.mimeType)) return fromHtml(page);
 
-  if (TEXT.test(page.mimeType)) return { title: '', text: page.text() };
+  if (TEXT.test(page.mimeType)) return { title: '', text: page.text(), ...NO_META };
 
   const document = AssistantDocumentType.safeParse(page.mimeType);
 
@@ -40,7 +73,7 @@ const contentOf = async (page: Page) => {
       ASSISTANT_TEXT_MAX,
     );
 
-    return { title: '', text: read.text };
+    return { title: '', text: read.text, ...NO_META };
   }
 
   throw new UnreadablePage(`A ${page.mimeType || 'file'} page can't be read as text`);
@@ -51,12 +84,12 @@ export const readPage = async (url: string) => {
 
   if (page.status >= 400) throw new UnreadablePage(`The page answered ${page.status}`);
 
-  const { title, text } = await contentOf(page);
+  const { text, ...meta } = await contentOf(page);
   const content = text.trim();
 
   return {
     url: page.url,
-    title,
+    ...meta,
     content: content.slice(0, ASSISTANT_TEXT_MAX),
     truncated: content.length > ASSISTANT_TEXT_MAX,
   };
