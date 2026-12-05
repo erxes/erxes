@@ -130,6 +130,37 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
     });
   });
 
+  it('keeps a split adding up to the receipt when a line is left off it', async () => {
+    await t.hr().payments.recordPayment({
+      method: 'cash',
+      amount: 30_000,
+      currency: 'MNT',
+      description: 'Stay and deposit',
+      referenceType: 'order',
+      referenceId: 'split2',
+      lines: [
+        { name: 'Room', quantity: 1, unitPrice: 20_000 },
+        { name: 'Deposit', quantity: 1, unitPrice: 10_000, tax: { category: 'outside' } },
+      ],
+      split: [
+        { method: 'cash', amount: 18_000 },
+        { method: 'card', amount: 12_000 },
+      ],
+    });
+
+    await settle();
+
+    const put = fake.puts.at(-1);
+
+    expect(put).toMatchObject({
+      totalAmount: 200,
+      payments: [
+        { code: 'CASH', paidAmount: 120 },
+        { code: 'PAYMENT_CARD', paidAmount: 80 },
+      ],
+    });
+  });
+
   it('issues receipts for every plugin’s invoices and core’s own, with no plugin picked', async () => {
     const ours = await t.owner().payments.createInvoice({
       amount: 30_000,

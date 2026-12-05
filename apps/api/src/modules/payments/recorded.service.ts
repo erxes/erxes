@@ -1,14 +1,37 @@
 import type { RecordedPayment } from '@erxes/core-contract';
 import { caller, type Db, newId, paymentInvoices, sourceOf } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
+import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { resolveInvoiceLines } from './invoiceLines';
-import { fail } from '~/http/errors';
 import { invoiceByDedupeKey } from './invoices.service';
 import { eventPayload, shownInvoice } from './invoiceState';
 import { ebarimtIdOf } from './taxConfig';
+
+/** 400 SPLIT_MISMATCH unless the shares add up, use each method once and `method` has the largest. */
+const checkSplit = (
+  split: NonNullable<RecordedPayment['split']>,
+  method: string,
+  amount: number,
+) => {
+  const total = split.reduce((sum, share) => sum + share.amount, 0);
+
+  if (total !== amount) {
+    throw fail('SPLIT_MISMATCH', `The split adds up to ${total}, the payment is for ${amount}`);
+  }
+
+  if (new Set(split.map((share) => share.method)).size !== split.length) {
+    throw fail('SPLIT_MISMATCH', 'The split names a method more than once');
+  }
+
+  const largest = Math.max(...split.map((share) => share.amount));
+
+  if (split.find((share) => share.method === method)?.amount !== largest) {
+    throw fail('SPLIT_MISMATCH', 'The method is not the largest share of the split');
+  }
+};
 
 /**
  * Records a payment taken outside a gateway (cash, a card terminal, a bank
@@ -17,14 +40,7 @@ import { ebarimtIdOf } from './taxConfig';
  * automations, the plugin) treat both alike. Retry-safe with `dedupeKey`.
  */
 export const recordPayment = async (client: Db, input: RecordedPayment) => {
-  const splitTotal = input.split?.reduce((sum, share) => sum + share.amount, 0);
-
-  if (input.split && splitTotal !== input.amount) {
-    throw fail(
-      'SPLIT_MISMATCH',
-      `The split adds up to ${splitTotal}, the payment is for ${input.amount}`,
-    );
-  }
+  if (input.split) checkSplit(input.split, input.method, input.amount);
 
   const existing = input.dedupeKey ? await invoiceByDedupeKey(client, input.dedupeKey) : null;
 

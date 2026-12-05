@@ -146,7 +146,7 @@ export type RefundRequest = z.infer<typeof RefundRequest>;
 export const RecordedPayment = InvoiceFields.extend({
   /** The method that paid most of it: what lists and the audit trail show. */
   method: z.enum(RECORDED_PAYMENT_METHODS),
-  /** Taken with several methods (400 SPLIT_MISMATCH unless the shares add up to `amount`); one receipt lists each. */
+  /** Taken with several methods, each once, `method` the largest share (400 SPLIT_MISMATCH unless the shares add up to `amount`); one receipt lists each. */
   split: z.array(MethodShare).min(2).optional(),
 });
 

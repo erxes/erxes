@@ -17,6 +17,12 @@ describe('recorded payments', { timeout: 240_000 }, () => {
     dedupeKey: 'order-r1',
   };
 
+  const record = (
+    method: 'cash' | 'card' | 'transfer',
+    split: { method: 'cash' | 'card' | 'transfer'; amount: number }[],
+  ) =>
+    t.hr().payments.recordPayment({ ...cash, referenceId: 'r5', dedupeKey: 'r5', method, split });
+
   it('records a payment as paid without a gateway and announces it', async () => {
     const invoice = await t.hr().payments.recordPayment(cash);
 
@@ -74,6 +80,34 @@ describe('recorded payments', { timeout: 240_000 }, () => {
         ],
       }),
     ).rejects.toMatchObject({ status: 400, code: 'SPLIT_MISMATCH' });
+  });
+
+  it('refuses a split that repeats a method or whose method is not its largest share', async () => {
+    await expect(
+      record('cash', [
+        { method: 'cash', amount: 30_000 },
+        { method: 'cash', amount: 20_000 },
+      ]),
+    ).rejects.toMatchObject({ status: 400, code: 'SPLIT_MISMATCH' });
+    await expect(
+      record('card', [
+        { method: 'cash', amount: 30_000 },
+        { method: 'card', amount: 20_000 },
+      ]),
+    ).rejects.toMatchObject({ status: 400, code: 'SPLIT_MISMATCH' });
+    await expect(
+      record('transfer', [
+        { method: 'cash', amount: 30_000 },
+        { method: 'card', amount: 20_000 },
+      ]),
+    ).rejects.toMatchObject({ status: 400, code: 'SPLIT_MISMATCH' });
+    // A tie: either method may be the one named.
+    await expect(
+      record('card', [
+        { method: 'cash', amount: 25_000 },
+        { method: 'card', amount: 25_000 },
+      ]),
+    ).resolves.toMatchObject({ method: 'card' });
   });
 
   it('is refused to members without payments.manage', async () => {
