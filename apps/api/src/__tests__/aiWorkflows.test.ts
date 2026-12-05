@@ -135,7 +135,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     const { run } = await startOnce(id);
 
     expect(run.status).toBe('failed');
-    expect(run.error).toContain('The agent or its member is not active');
+    expect(run.error).toContain('The AI employee or its member is not active');
   });
 
   it('never mixes an AI employee step with flow steps', async () => {
