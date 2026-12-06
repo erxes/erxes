@@ -199,9 +199,39 @@ describe('the tokens core counts for every AI run', { timeout: 120_000 }, () => 
     await expect(
       t.owner().assistant.send({ threadId, message: userMessage('One more') }),
     ).rejects.toMatchObject({ status: 400, code: 'LIMIT_EXCEEDED' });
+    await expect(
+      t.hr().agents.submit({ id: employee.id, key: 'chat-1', text: 'Hello' }),
+    ).rejects.toMatchObject({ status: 400, code: 'LIMIT_EXCEEDED' });
+    await expect(
+      t.other().assistant.send({ threadId, message: userMessage('Mine?') }),
+    ).rejects.toMatchObject({ status: 404 });
 
     const limits = await t.owner().notifications.list({ kind: 'core.assistant.limit' });
 
     expect(limits.data.filter((entry) => entry.title.startsWith('Reporter'))).toHaveLength(1);
+  });
+
+  it('tells the maker of an agent that joins the team already past its limit, though the run is refused', async () => {
+    const { id } = await t.owner().agents.create({
+      name: 'Late joiner',
+      instructions: 'Greet people.',
+      access: READS_PRODUCTS,
+    });
+
+    model.script(() => ({ text: 'Hello.', tokens: { prompt: 400, completion: 200 } }));
+    await t.owner().agents.try({ id, text: 'Hi', restart: true });
+    await t.owner().agents.update({ id, inTeam: true, monthlyTokenLimit: 500 });
+
+    await expect(t.owner().agents.try({ id, text: 'Again' })).rejects.toMatchObject({
+      status: 400,
+      code: 'LIMIT_EXCEEDED',
+    });
+    await expect(t.owner().agents.try({ id, text: 'Once more' })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    });
+
+    const limits = await t.owner().notifications.list({ kind: 'core.assistant.limit' });
+
+    expect(limits.data.filter((entry) => entry.title.startsWith('Late joiner'))).toHaveLength(1);
   });
 });

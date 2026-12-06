@@ -56,10 +56,13 @@ const threadAgent = ({ id, orgId, plugin, agentKey, instance }: Thread) =>
       }
     : { agent: agentNamed(ASSISTANT_AGENT), scope: { orgId, key: id } };
 
-const threadUsedBy = ({ userId, plugin, agentKey }: Thread): UsedBy =>
-  plugin && agentKey
+const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+  if (employeeId) return { source: 'agent', agentId: employeeId, userId };
+
+  return plugin && agentKey
     ? { source: 'plugin_agent', plugin, agentKey, userId }
     : { source: 'assistant', userId };
+};
 
 const cleanTitle = (text: string) =>
   text
@@ -67,8 +70,13 @@ const cleanTitle = (text: string) =>
     .replace(/\s+/g, ' ')
     .slice(0, TITLE_LIMIT);
 
-const titleThread = async (thread: Thread, key: ProviderKey, modelId: string, prompt: string) => {
-  const { id: threadId, orgId } = thread;
+const titleThread = async (
+  { id: threadId, orgId }: Thread,
+  usedBy: UsedBy,
+  key: ProviderKey,
+  modelId: string,
+  prompt: string,
+) => {
   const model = modelOf(key, modelId);
 
   if (!model || !prompt) return;
@@ -82,7 +90,7 @@ const titleThread = async (thread: Thread, key: ProviderKey, modelId: string, pr
     { ...runAuth(key), maxTokens: 64, signal: AbortSignal.timeout(30_000) },
   );
 
-  await recordUsage({ orgId, key: threadId }, threadUsedBy(thread), answer);
+  await recordUsage({ orgId, key: threadId }, usedBy, answer);
 
   if (answer.stopReason === 'error') {
     log.warn(
@@ -122,7 +130,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
-  const { thread, picked, parts } = await withOrg(orgId, async (tx) => {
+  const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = request.threadId
       ? await findThread(tx, request.threadId)
       : await createThread(tx, request);
@@ -131,10 +139,12 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     if (employee) await refuseOverLimit(tx, { ...employee.agent, inTeam: true });
 
+    const ran = threadUsedBy(row, employee?.agent.id);
+
     const usable = await pickedModelKey(tx, {
       provider: request.provider,
       model: request.model,
-      usedBy: threadUsedBy(row),
+      usedBy: ran,
     });
 
     await tx
@@ -144,6 +154,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     return {
       thread: row,
+      usedBy: ran,
       picked: usable,
       parts: await withTurnContext(tx, row.id, request.message.parts, turn),
     };
@@ -190,7 +201,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       .join(' ')
       .trim();
 
-    titleThread(thread, key, modelId, prompt).catch((error: unknown) => {
+    titleThread(thread, usedBy, key, modelId, prompt).catch((error: unknown) => {
       log.warn({ err: error, threadId: thread.id }, 'assistant: no title for the thread');
     });
   }

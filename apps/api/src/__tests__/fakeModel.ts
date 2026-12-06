@@ -155,6 +155,7 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
 
 const jsonReply = (res: ServerResponse, reply: Answer) => {
   const text = 'text' in reply ? reply.text : '';
+  const { prompt = 1, completion = 1 } = reply.tokens ?? {};
 
   res.writeHead(200, { 'content-type': 'application/json' }).end(
     JSON.stringify({
@@ -163,7 +164,11 @@ const jsonReply = (res: ServerResponse, reply: Answer) => {
       created: 1,
       model: 'kimi-k3',
       choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      usage: {
+        prompt_tokens: prompt,
+        completion_tokens: completion,
+        total_tokens: prompt + completion,
+      },
     }),
   );
 };

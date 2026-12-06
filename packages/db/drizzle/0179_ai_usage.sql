@@ -23,7 +23,6 @@ CREATE TABLE "core_ai_usage" (
       END)
 );
 --> statement-breakpoint
-DROP TABLE "core_agent_usage" CASCADE;--> statement-breakpoint
 ALTER TABLE "core_ai_usage" ADD CONSTRAINT "core_ai_usage_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "core_ai_usage_org_created_idx" ON "core_ai_usage" USING btree ("org_id","created_at");--> statement-breakpoint
 CREATE INDEX "core_ai_usage_org_agent_created_idx" ON "core_ai_usage" USING btree ("org_id","agent_id","created_at");--> statement-breakpoint
