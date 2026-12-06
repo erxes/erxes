@@ -1,5 +1,5 @@
 import type { MemoryInput } from '@erxes/core-contract/agentMemory';
-import { MEMORY_MAX, MemoryKey } from '@erxes/core-contract/agentMemory';
+import { MEMORIES_LISTED_MAX, MEMORY_MAX, MemoryKey } from '@erxes/core-contract/agentMemory';
 import { agentMemories, customers, type Db, newId } from '@erxes/core-db';
 import type { MEMORY_OWNER_KINDS, MEMORY_SOURCES } from '@erxes/core-db/assistantEnums';
 import type { z } from 'zod';
@@ -18,8 +18,6 @@ export type MemoryScope = MemoryOwner & { customerId: string | null };
 type Source = (typeof MEMORY_SOURCES)[number];
 
 export type MemoryChange = z.infer<typeof MemoryInput>;
-
-const LISTED_MAX = 1000;
 
 const ownedBy = ({ ownerKind, ownerId }: MemoryOwner) =>
   and(eq(agentMemories.ownerKind, ownerKind), eq(agentMemories.ownerId, ownerId));
@@ -48,7 +46,10 @@ export const namedMemory = async (client: Db, id: string) =>
   oneRow(await named(client).where(eq(agentMemories.id, id)).limit(1));
 
 export const listMemories = (client: Db, owner: MemoryOwner) =>
-  named(client).where(ownedBy(owner)).orderBy(desc(agentMemories.updatedAt)).limit(LISTED_MAX);
+  named(client)
+    .where(ownedBy(owner))
+    .orderBy(desc(agentMemories.updatedAt))
+    .limit(MEMORIES_LISTED_MAX);
 
 export const recentMemories = (client: Db, scope: MemoryScope, limit: number) =>
   client

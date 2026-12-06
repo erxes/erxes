@@ -10,6 +10,8 @@ export const MEMORY_MAX = 100;
 
 export const SKILLS_MAX = 50;
 
+export const MEMORIES_LISTED_MAX = 1000;
+
 export const MemoryKey = z
   .string()
   .trim()
@@ -79,12 +81,12 @@ export const SkillInput = z.object({
   instructions: SkillInstructions,
 });
 
-const Memories = z.object({ data: z.array(AgentMemory) });
+const Memories = z.object({ data: z.array(AgentMemory).max(MEMORIES_LISTED_MAX) });
 
 const Ok = z.object({ ok: z.literal(true) });
 
 const Skills = z.object({
-  org: z.array(AgentSkill),
+  org: z.array(AgentSkill).max(SKILLS_MAX),
   builtIn: z.array(SkillSummary),
   plugin: z.array(SkillSummary),
 });
@@ -144,7 +146,7 @@ export const agentMemoryContract = {
         "The agent's own skills, the organisation's, the built-in ones and those installed plugins add",
     })
     .input(z.object({ id: Id }))
-    .output(Skills.extend({ own: z.array(AgentSkill) })),
+    .output(Skills.extend({ own: z.array(AgentSkill).max(SKILLS_MAX) })),
   saveSkill: limited
     .route({
       method: 'PUT',
@@ -217,7 +219,9 @@ export const assistantMemoryContract = {
       description:
         "Your own skills, the organisation's (canManageOrg: you may change them), the built-in ones and those installed plugins add",
     })
-    .output(Skills.extend({ personal: z.array(AgentSkill), canManageOrg: z.boolean() })),
+    .output(
+      Skills.extend({ personal: z.array(AgentSkill).max(SKILLS_MAX), canManageOrg: z.boolean() }),
+    ),
   saveSkill: limited
     .route({
       method: 'PUT',
