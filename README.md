@@ -98,11 +98,12 @@ feature, it belongs in that plugin.
 - **erxes | Sales** – Deals, pipelines and point of sale.
 - **erxes | eCommerce** – Online shop, tills, warehouses, bundles and brands.
 - **erxes | Content** – Publish anywhere with headless websites, corporate sites, knowledge base and help center tools.
-- **erxes | Accounting** – Ledgers, postings, inventory and fixed assets, fed by every plugin that sells.
-- **erxes | HR & Payroll** – Employees, time and attendance, and payroll with KPI and tax rules.
-- **erxes | Tourism & Hotels** – Tours, bookings and property management in one place.
-- **erxes | Industry plugins** – Cargo, auto service, education, restaurants, memberships, events and loans for non-bank financial institutions.
 - **erxes | Agents** – AI agents that work on your erxes data, alongside your team.
+- **erxes | Accounting** – Ledgers, postings, inventory and fixed assets, fed by every plugin that sells. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+- **erxes | HR & Payroll** – Employees, time and attendance, and payroll with KPI and tax rules. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+- **erxes | Tourism & Hotels** – Tours, bookings and property management in one place. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+- **erxes | Industry plugins** – Cargo, auto service, education, restaurants, memberships, events and loans for non-bank financial institutions. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+
 
 ## Architecture overview
 
