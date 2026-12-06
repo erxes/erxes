@@ -118,7 +118,16 @@ export const runCode = (scope: AgentToolScope) =>
     name: 'runCode',
     description:
       'Run a JavaScript program in a sandbox that can call searchApi, callApi and readFile, to compute over many records or a whole attached file and return one JSON value. Write the body of an async function and return the result.',
-    input: z.object({ code: z.string().min(1).max(20_000) }),
+    input: z.object({
+      code: z.string().min(1).max(20_000),
+      title: z
+        .string()
+        .trim()
+        .optional()
+        .describe(
+          'What this program does, in a few plain words the member reads in the chat, e.g. "Total sales by month" or "Check ledger accounts". Always give it.',
+        ),
+    }),
     execute: ({ code }, call) =>
       runApiProgram(forCall(scope, call), code, {
         kind: 'any',

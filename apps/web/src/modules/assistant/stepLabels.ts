@@ -152,6 +152,8 @@ const callLabel = (step: Step, t: TFunction<'assistant'>) => {
 };
 
 export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
+  if (step.tool === 'runCode' && step.title) return callLabel(step, t);
+
   const fixed = FIXED[step.tool];
 
   if (fixed) return byStatus(step.status, fixed(t));
@@ -187,6 +189,8 @@ const labelOf = (row: ActivityRow, t: TFunction<'assistant'>) => {
   const step = row.steps.at(-1);
 
   if (!step || step.name === 'callApi') return undefined;
+
+  if (step.tool === 'runCode') return step.title ?? undefined;
 
   return stepLabel({ ...step, status: 'running' }, t);
 };
