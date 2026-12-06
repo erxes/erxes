@@ -6,7 +6,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { profileChanges, startingName } from '../profile';
+import { namePartTooLong, profileChanges, startingName } from '../profile';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 import { ExampleDataSwitch } from './ExampleDataSwitch';
@@ -43,10 +43,19 @@ const useProfileSave = () => {
   return { save, saving: update.isPending };
 };
 
-const NameField = ({ name, onChange }: { name: string; onChange: (name: string) => void }) => {
+const NameField = ({
+  name,
+  error,
+  onChange,
+}: {
+  name: string;
+  error: string | null;
+  onChange: (name: string) => void;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { user } = useSession();
   const id = useId();
+  const errorId = useId();
 
   return (
     <div className="flex items-end gap-3">
@@ -64,8 +73,15 @@ const NameField = ({ name, onChange }: { name: string; onChange: (name: string) 
           value={name}
           autoComplete="name"
           maxLength={200}
+          aria-invalid={error !== null}
+          aria-describedby={error ? errorId : undefined}
           onChange={(event) => onChange(event.target.value)}
         />
+        {error && (
+          <p id={errorId} className="text-xs text-destructive-text">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -126,12 +142,17 @@ export const EssentialsStep = ({
   const [name, setName] = useState(() => startingName(user));
   const [exampleData, setExampleData] = useState(true);
   const profile = useProfileSave();
+  const nameError = namePartTooLong(name) ? t('name-too-long') : null;
+  const busy = profile.saving || finish.isPending;
 
   return (
     <Appear y={24} duration={500} easing={EASE_OUT_QUAD} className="m-auto w-full max-w-md">
       <form
         onSubmit={(event) => {
           event.preventDefault();
+
+          if (hasAi === undefined || nameError || busy) return;
+
           profile.save(name, () =>
             hasAi ? onContinue() : finish.mutate({ exampleData, via: 'enter' }),
           );
@@ -144,11 +165,11 @@ export const EssentialsStep = ({
           </h1>
           <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
         </div>
-        <NameField name={name} onChange={setName} />
+        <NameField name={name} error={nameError} onChange={setName} />
         <ThemePicker />
         <Actions
           hasAi={hasAi}
-          busy={profile.saving || finish.isPending}
+          busy={busy}
           exampleData={exampleData}
           onExampleData={setExampleData}
         />

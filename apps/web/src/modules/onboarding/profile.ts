@@ -4,6 +4,8 @@ type Member = Pick<Session['user'], 'id' | 'email' | 'fullName' | 'username'>;
 
 const USERNAME_MAX = 60;
 
+const NAME_PART_MAX = 100;
+
 const emailName = (email: string | null) => email?.split('@')[0] ?? '';
 
 export const startingName = (user: Member) => user.fullName?.trim() || emailName(user.email);
@@ -22,18 +24,29 @@ const usernameFor = (user: Member, fullName: string) =>
     .map(asUsername)
     .find((candidate) => candidate.length >= 2) ?? 'member';
 
+const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
+
+const nameParts = (fullName: string) => {
+  const [firstName = fullName, ...rest] = fullName.split(' ');
+
+  return { firstName, lastName: rest.join(' ') };
+};
+
+export const namePartTooLong = (name: string) =>
+  Object.values(nameParts(tidy(name))).some((part) => part.length > NAME_PART_MAX);
+
 export const profileChanges = (user: Member, name: string) => {
-  const fullName = name.trim().replace(/\s+/g, ' ');
+  const fullName = tidy(name);
 
   if (!fullName || (fullName === user.fullName && user.username)) return null;
 
-  const [firstName = fullName, ...rest] = fullName.split(' ');
+  const { firstName, lastName } = nameParts(fullName);
 
   return {
     id: user.id,
     fullName,
     firstName,
-    lastName: rest.join(' ') || null,
+    ...(lastName ? { lastName } : {}),
     ...(user.username ? {} : { username: usernameFor(user, fullName) }),
   };
 };

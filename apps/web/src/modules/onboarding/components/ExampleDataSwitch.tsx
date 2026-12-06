@@ -23,9 +23,13 @@ export const ExampleDataSwitch = ({
         {label}
       </label>
       <IconTip label={t('example-data-tip')}>
-        <span className="text-muted-foreground">
+        <button
+          type="button"
+          aria-label={t('example-data-tip')}
+          className="rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
           <IconInfoCircle className="size-4" />
-        </span>
+        </button>
       </IconTip>
       <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </div>

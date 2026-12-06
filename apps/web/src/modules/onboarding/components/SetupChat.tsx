@@ -6,6 +6,7 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 import { Spinner } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { Composer, type ComposerMessage } from '~/modules/assistant/Composer';
@@ -85,9 +86,10 @@ const toMessage = (text: string): ComposerMessage => ({
   selections: [],
 });
 
-export const SetupChat = ({ view }: { view: View }) => {
+export const SetupChat = ({ view, threadId }: { view: View; threadId: string | null }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
+  const [starting, setStarting] = useState(false);
 
   if (!view.loaded) {
     return (
@@ -100,17 +102,25 @@ export const SetupChat = ({ view }: { view: View }) => {
   const empty =
     view.transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
 
-  const setUp = (about: string) => view.send(toMessage(setupPrompt(t, organization.name, about)));
+  const accepted = threadId !== null || view.transcript.messages.length > 0;
+  const inFlight = view.busy || (starting && !view.sendError);
 
-  const send = (message: ComposerMessage) =>
-    empty
-      ? view.send({ ...message, text: setupPrompt(t, organization.name, message.text) })
-      : view.send(message);
+  const send = (message: ComposerMessage) => {
+    if (accepted) return view.send(message);
+
+    if (inFlight) return;
+
+    setStarting(true);
+    view.send({ ...message, text: setupPrompt(t, organization.name, message.text) });
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {empty ? (
-        <Hero disabled={view.block !== null} onPick={(focus) => setUp(focusAbout(t, focus))} />
+        <Hero
+          disabled={view.block !== null || inFlight}
+          onPick={(focus) => send(toMessage(focusAbout(t, focus)))}
+        />
       ) : (
         <Transcript
           messages={view.transcript.messages}

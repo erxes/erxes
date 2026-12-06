@@ -3,6 +3,7 @@ import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { useAssistantProviders } from '~/modules/assistant/providers';
@@ -13,7 +14,7 @@ import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
 import { useNeedsOnboarding } from './OnboardingGuard';
-import { onboardingStepState } from './state/onboardingState';
+import { onboardingStepState, useOnboardingScope } from './state/onboardingState';
 import { useFinishOnboarding } from './useFinishOnboarding';
 
 const StudioStep = lazyNamed(() => import('./components/StudioStep'), 'StudioStep');
@@ -36,13 +37,17 @@ const Centered = ({ children }: { children: ReactNode }) => (
 const OwnerOnboarding = () => {
   const providers = useAssistantProviders();
   const hasAi = providers.isPending ? undefined : (providers.data?.data.length ?? 0) > 0;
-  const [storedStep, setStep] = useAtom(onboardingStepState);
+  const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = hasAi ? storedStep : 1;
   const finish = useFinishOnboarding();
 
   return (
     <OnboardingShell step={step} showSteps={hasAi === true} finish={finish}>
-      {step === 1 ? (
+      {providers.isError && !providers.data ? (
+        <QueryState query={providers} className="m-auto">
+          {() => null}
+        </QueryState>
+      ) : step === 1 ? (
         <EssentialsStep hasAi={hasAi} finish={finish} onContinue={() => setStep(2)} />
       ) : (
         <Suspense
@@ -69,10 +74,10 @@ export const MainOnboarding = () => {
 
   if (!needsOnboarding) return <Navigate to={paths.home} replace />;
 
-  if (!hasPassword && plan.isPending) {
+  if (!hasPassword && !plan.data) {
     return (
       <Centered>
-        <Spinner />
+        <QueryState query={plan}>{() => null}</QueryState>
       </Centered>
     );
   }

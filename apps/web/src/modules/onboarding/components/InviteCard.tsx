@@ -9,7 +9,7 @@ import { ONBOARDING_NS } from '../i18n';
 
 const emailSchema = z.email();
 
-const useInviteEmails = (onSent: () => void) => {
+const useInviteEmails = (onSent: (emails: string[]) => void) => {
   const client = useQueryClient();
   const { t } = useTranslation(ONBOARDING_NS);
 
@@ -25,12 +25,12 @@ const useInviteEmails = (onSent: () => void) => {
       ),
     onSuccess: (outcomes) => {
       const failed = outcomes.filter((outcome) => outcome.error !== null);
-      const sent = outcomes.length - failed.length;
+      const sent = outcomes.filter((outcome) => outcome.error === null).map(({ email }) => email);
       const [firstFailure] = failed;
 
-      if (sent) {
-        toast({ title: t('invite-sent', { count: sent }), variant: 'success' });
-        onSent();
+      if (sent.length) {
+        toast({ title: t('invite-sent', { count: sent.length }), variant: 'success' });
+        onSent(sent);
       }
 
       if (firstFailure) {
@@ -69,33 +69,37 @@ const useEmailChips = () => {
 
     if (problem) return;
 
-    setEmails([...emails, email]);
+    setEmails((current) => [...current, email]);
     setText('');
   };
 
   const collect = () => {
     const typed = text.trim();
-    const problem = typed ? problemWith(typed) : null;
 
-    if (problem) {
-      setError(problem);
+    if (!typed) return emails;
 
-      return [];
-    }
+    const problem = problemWith(typed);
 
-    return typed ? [...emails, typed] : emails;
+    setError(problem ?? '');
+
+    if (problem) return [];
+
+    setEmails((current) => [...current, typed]);
+    setText('');
+
+    return [...emails, typed];
   };
+
+  const remove = (gone: string[]) =>
+    setEmails((current) => current.filter((entry) => !gone.includes(entry)));
 
   return {
     emails,
     text,
     error,
     collect,
-    clear: () => {
-      setEmails([]);
-      setText('');
-    },
-    remove: (email: string) => setEmails(emails.filter((entry) => entry !== email)),
+    removeSent: remove,
+    remove: (email: string) => remove([email]),
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
       if (event.key === ',' || event.key === ' ' || event.key === 'Enter') {
         event.preventDefault();
@@ -146,7 +150,7 @@ const EmailChips = ({
 export const InviteCard = () => {
   const { t } = useTranslation(ONBOARDING_NS);
   const chips = useEmailChips();
-  const invite = useInviteEmails(chips.clear);
+  const invite = useInviteEmails(chips.removeSent);
 
   const send = () => {
     const emails = chips.collect();

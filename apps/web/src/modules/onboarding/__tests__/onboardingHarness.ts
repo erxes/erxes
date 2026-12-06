@@ -1,0 +1,242 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createStore, Provider } from 'jotai';
+import { RESET } from 'jotai/utils';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { I18nextProvider } from 'react-i18next';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, vi } from 'vite-plus/test';
+import { z } from 'zod';
+import { i18n, i18nReady } from '~/i18n';
+import { MainOnboarding } from '../MainOnboarding';
+import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
+
+const fresh = () => ({
+  saas: true,
+  providers: [] as { provider: string; label: string }[],
+  providersHang: false,
+  memories: [] as { id: string }[],
+  orgSkills: [] as { id: string }[],
+  tags: [] as { id: string }[],
+  failing: new Set<string>(),
+  sendFailures: 0,
+  inviteRefused: new Set<string>(),
+  inviteGate: null as Promise<void> | null,
+  calls: [] as { method: string; path: string; body: unknown }[],
+});
+
+export const state = fresh();
+
+export const AI = { provider: 'erxes', label: 'erxes AI' };
+
+const GETS: Record<string, () => unknown> = {
+  '/core/v1/plan': () => ({ saas: state.saas }),
+  '/core/v1/assistant/providers': () => ({ data: state.providers, locked: false }),
+  '/core/v1/assistant/memories': () => ({ data: state.memories, enabled: true }),
+  '/core/v1/assistant/skills': () => ({
+    personal: [],
+    org: state.orgSkills,
+    builtIn: [],
+    plugin: [],
+    canManageOrg: true,
+  }),
+  '/core/v1/tags': () => ({ data: state.tags }),
+  '/core/v1/customers': () => ({ data: [{ id: 'c1' }] }),
+  '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
+  '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+};
+
+const POSTS: Record<string, () => unknown> = {
+  '/core/v1/auth/onboarded': () => ({ ok: true }),
+  '/core/v1/assistant/send': () => ({ threadId: 'thread-1' }),
+  '/core/v1/users/u1': () => ({ id: 'u1' }),
+};
+
+const Invite = z.object({ email: z.string() });
+
+const failure = (status: number, code: string) =>
+  Response.json({ defined: false, code, status, message: code }, { status });
+
+const invited = async (body: unknown) => {
+  const { email } = Invite.parse(body);
+
+  await state.inviteGate;
+
+  return state.inviteRefused.has(email)
+    ? failure(409, 'TAKEN')
+    : Response.json({ id: email }, { status: 201 });
+};
+
+const refusedSend = () => {
+  if (state.sendFailures === 0) return null;
+
+  state.sendFailures -= 1;
+
+  return failure(502, 'AGENT_RUN_FAILED');
+};
+
+const answer = (method: string, pathname: string, body: unknown) => {
+  if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
+
+  if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
+    return new Promise<Response>(() => undefined);
+  }
+
+  if (method === 'POST' && pathname === '/core/v1/users') return invited(body);
+
+  if (pathname === '/core/v1/assistant/send') {
+    const refused = refusedSend();
+
+    if (refused) return refused;
+  }
+
+  const known = (method === 'GET' ? GETS : POSTS)[pathname];
+
+  return Response.json(known ? known() : { data: [] });
+};
+
+const handleFetch = async (request: Request) => {
+  const { pathname } = new URL(request.url);
+  const text = request.method === 'GET' ? '' : await request.text();
+  const body: unknown = text ? JSON.parse(text) : undefined;
+
+  state.calls.push({ method: request.method, path: pathname, body });
+
+  return answer(request.method, pathname, body);
+};
+
+export const callsTo = (path: string) =>
+  state.calls.filter((call) => call.path === `/core/v1${path}`).map((call) => call.body);
+
+const SCOPES = ['o1:u1', 'o1:u2'];
+
+export const remember = (scope: string, step: 1 | 2, thread: string | null = null) => {
+  const store = createStore();
+
+  store.set(onboardingStepState(scope), step);
+  store.set(onboardingThreadState(scope), thread);
+};
+
+const forget = () => {
+  const store = createStore();
+
+  for (const scope of SCOPES) {
+    store.set(onboardingStepState(scope), RESET);
+    store.set(onboardingThreadState(scope), RESET);
+  }
+};
+
+let root: Root | undefined;
+
+export const render = async () => {
+  const container = document.createElement('div');
+
+  document.body.append(container);
+  root = createRoot(container);
+
+  await act(async () => {
+    root?.render(
+      createElement(
+        Provider,
+        { store: createStore() },
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(
+            I18nextProvider,
+            { i18n },
+            createElement(
+              MemoryRouter,
+              { initialEntries: ['/welcome'] },
+              createElement(MainOnboarding),
+            ),
+          ),
+        ),
+      ),
+    );
+  });
+};
+
+export const button = (name: string) =>
+  [...document.querySelectorAll('button')].find((element) => element.textContent?.trim() === name);
+
+export const click = async (name: string) => {
+  await vi.waitFor(() => expect(button(name)).toBeDefined());
+  await act(async () => {
+    button(name)?.click();
+  });
+};
+
+export const text = () => document.body.textContent ?? '';
+
+export const readinessRows = () =>
+  [...document.querySelectorAll('li[data-done]')].map((row) => row.textContent);
+
+export const nameInput = () =>
+  document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
+
+export const composer = () => document.querySelector('textarea');
+
+export const type = async (element: Element | null, value: string) => {
+  const prototype =
+    element instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
+
+  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+    throw new Error('no field to type in');
+  }
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
+export const submit = async (element: Element | null) => {
+  await act(async () => {
+    element?.closest('form')?.requestSubmit();
+  });
+};
+
+export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+export const holdInvites = () => {
+  const waiting: (() => void)[] = [];
+
+  state.inviteGate = new Promise<void>((resolve) => {
+    waiting.push(resolve);
+  });
+
+  return () =>
+    act(async () => {
+      for (const release of waiting) release();
+    });
+};
+
+export const pickSales = async () => {
+  const focus = [...document.querySelectorAll('button')].find((element) =>
+    element.textContent?.startsWith('Sales & CRM'),
+  );
+
+  await act(async () => {
+    focus?.click();
+  });
+};
+
+export const setUp = async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.stubGlobal('fetch', handleFetch);
+  await i18nReady;
+  await i18n.changeLanguage('en');
+};
+
+export const reset = () => {
+  forget();
+  Object.assign(state, fresh());
+};
+
+export const unmount = () => {
+  act(() => root?.unmount());
+  document.body.innerHTML = '';
+};
