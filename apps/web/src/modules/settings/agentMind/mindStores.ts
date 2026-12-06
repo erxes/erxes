@@ -3,7 +3,6 @@ import type {
   AgentSkill,
   MemoryInput,
   SkillInput,
-  SkillSummary,
 } from '@erxes/core-contract/agentMemory';
 import type { z } from 'zod';
 import { orpc } from '@erxes/core-contract/client';
@@ -30,7 +29,6 @@ export interface MemoryStore {
 export interface SkillsStore {
   own: AgentSkill[] | undefined;
   org: AgentSkill[];
-  fixed: SkillSummary[];
   canManageOrg: boolean;
   busy: boolean;
   save: (draft: SkillDraft, scope: SkillScope, done?: () => void) => void;
@@ -97,7 +95,6 @@ export const useAgentSkills = (agentId: string): SkillsStore => {
   return {
     own: query.data?.own,
     org: query.data?.org ?? [],
-    fixed: [...(query.data?.builtIn ?? []), ...(query.data?.plugin ?? [])],
     canManageOrg: false,
     busy: save.isPending || remove.isPending,
     save: (draft, _scope, done) => save.mutate({ ...input, ...draft }, { onSuccess: done }),
@@ -115,7 +112,6 @@ export const useAssistantSkills = (): SkillsStore => {
   return {
     own: query.data?.personal,
     org: query.data?.org ?? [],
-    fixed: [...(query.data?.builtIn ?? []), ...(query.data?.plugin ?? [])],
     canManageOrg: query.data?.canManageOrg ?? false,
     busy: save.isPending || remove.isPending,
     save: (draft, scope, done) => save.mutate({ ...draft, scope }, { onSuccess: done }),

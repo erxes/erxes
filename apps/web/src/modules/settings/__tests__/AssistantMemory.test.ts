@@ -24,7 +24,12 @@ interface Row {
   updatedAt: string;
 }
 
-const state = { enabled: true, rows: [] as Row[], sent: [] as unknown[] };
+const state = {
+  enabled: true,
+  rows: [] as Row[],
+  sent: [] as unknown[],
+  skillsSent: [] as unknown[],
+};
 
 const contentOf = (body: unknown) =>
   typeof body === 'object' && body !== null && 'content' in body && typeof body.content === 'string'
@@ -65,6 +70,24 @@ const answer = async (request: Request) => {
   }
 
   if (pathname === '/core/v1/plugins') return Response.json({ data: [] });
+
+  if (pathname === '/core/v1/assistant/skills' && request.method === 'PUT') {
+    const body: unknown = await request.json();
+
+    state.skillsSent.push(body);
+
+    return Response.json({
+      id: 's1',
+      name: 'weekly-sales-summary',
+      description: 'Sum the week',
+      instructions: '1. Pull invoices',
+      author: 'member',
+      ownerKind: 'member',
+      ownerId: 'u1',
+      createdAt: AT,
+      updatedAt: AT,
+    });
+  }
 
   if (pathname === '/core/v1/assistant/skills') {
     return Response.json({
@@ -110,5 +133,60 @@ describe('my assistant memory', () => {
     await act(async () => toggle?.click());
     await vi.waitFor(() => expect(container.textContent).toContain('Memory is off'));
     expect(container.textContent).toContain('Reply in Mongolian');
+  });
+});
+
+const fill = async (field: HTMLInputElement | HTMLTextAreaElement | null, value: string) => {
+  expect(field).not.toBeNull();
+
+  await act(async () => {
+    const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+
+    Object.getOwnPropertyDescriptor(proto.prototype, 'value')?.set?.call(field, value);
+    field?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
+describe('my assistant skills', () => {
+  it('hides built-in skills and saves a skill named from a plain title', async () => {
+    const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
+
+    const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (candidate) => candidate.textContent === 'Skills',
+    );
+
+    await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await vi.waitFor(() => expect(container.textContent).toContain('Workspace skills'));
+    expect(container.textContent).not.toContain('create-report');
+
+    await act(async () => button(container, 'New skill')?.click());
+
+    const dialog = await vi.waitFor(() => {
+      const found = document.body.querySelector<HTMLElement>('[role="dialog"]');
+
+      expect(found).not.toBeNull();
+
+      return found;
+    });
+
+    const [name, when] = dialog?.querySelectorAll('input') ?? [];
+
+    await fill(name ?? null, 'Weekly Sales Summary');
+    await fill(when ?? null, 'Sum the week');
+    await fill(dialog?.querySelector('textarea') ?? null, '1. Pull invoices');
+
+    expect(dialog?.textContent).toContain('weekly-sales-summary');
+
+    await act(async () => (dialog ? button(dialog, 'Save') : undefined)?.click());
+    await vi.waitFor(() =>
+      expect(state.skillsSent).toEqual([
+        {
+          name: 'weekly-sales-summary',
+          description: 'Sum the week',
+          instructions: '1. Pull invoices',
+          scope: 'member',
+        },
+      ]),
+    );
   });
 });

@@ -1,9 +1,10 @@
 import type { AgentMemory } from '@erxes/core-contract/agentMemory';
-import { IconBrain, IconPencil, IconPlus, IconTrash, IconUser } from '@tabler/icons-react';
+import { IconBrain, IconPlus, IconUser } from '@tabler/icons-react';
 import { Badge, Button, Empty } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
+import { AuthorBadge, MindCard, MindIcon, RowActions } from './mindParts';
 
 const FILTERS = ['all', 'general', 'customers'] as const;
 
@@ -37,7 +38,7 @@ export const MemoryEmpty = ({
           {EXAMPLES.map(([key, fallback]) => (
             <Button
               key={key}
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={busy}
               onClick={() => onPick(t(key, fallback))}
@@ -64,46 +65,24 @@ const MemoryRow = ({
   onRemove: () => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'mind' });
-  const auto = memory.source === 'agent';
 
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <MindCard>
+      <MindIcon icon={memory.customerId ? IconUser : IconBrain} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-sm break-words">{memory.content}</p>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="muted" size="sm">
-            <code>{memory.key}</code>
-          </Badge>
-          <Badge variant={auto ? 'info' : 'secondary'} size="sm">
-            {auto ? t('auto', 'Auto') : t('manual', 'Manual')}
-          </Badge>
+          <code className="truncate text-xs text-muted-foreground">{memory.key}</code>
+          <AuthorBadge auto={memory.source === 'agent'} />
           {memory.customerId && (
             <Badge variant="warning" size="sm">
-              <IconUser />
               {memory.customerName ?? t('customer', 'Customer')}
             </Badge>
           )}
         </div>
-        <p className="text-sm break-words">{memory.content}</p>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        disabled={busy}
-        aria-label={t('edit', 'Edit')}
-        onClick={onEdit}
-      >
-        <IconPencil />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        disabled={busy}
-        aria-label={t('delete', 'Delete')}
-        onClick={onRemove}
-      >
-        <IconTrash />
-      </Button>
-    </li>
+      <RowActions editable busy={busy} onOpen={onEdit} onRemove={onRemove} />
+    </MindCard>
   );
 };
 
@@ -142,7 +121,7 @@ export const MemoryList = ({
           options={FILTERS.map((value) => ({ value, label: labels[value] }))}
         />
       )}
-      <ul className="divide-y rounded-lg border">
+      <ul className="flex flex-col gap-2">
         {rows.filter(shownBy(perCustomer ? filter : 'all')).map((memory) => (
           <MemoryRow
             key={memory.id}
