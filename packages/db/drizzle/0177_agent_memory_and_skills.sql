@@ -31,9 +31,10 @@ CREATE TABLE "core_agent_skills" (
 SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 ALTER TABLE "core_assistant_appearances" ADD COLUMN "memory" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "core_agents" ADD COLUMN "memory" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_customers" ADD CONSTRAINT "core_customers_org_id_id_uniq" UNIQUE("org_id","id");--> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;--> statement-breakpoint
 ALTER TABLE "core_agent_memories" ADD CONSTRAINT "core_agent_memories_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "core_agent_memories" ADD CONSTRAINT "core_agent_memories_customer_id_fkey" FOREIGN KEY ("customer_id") REFERENCES "public"."core_customers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core_agent_memories" ADD CONSTRAINT "core_agent_memories_customer_id_fkey" FOREIGN KEY ("org_id","customer_id") REFERENCES "public"."core_customers"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_agent_skills" ADD CONSTRAINT "core_agent_skills_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "core_agent_memories_general_uniq" ON "core_agent_memories" USING btree ("org_id","owner_kind","owner_id","key") WHERE "core_agent_memories"."customer_id" IS NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "core_agent_memories_customer_uniq" ON "core_agent_memories" USING btree ("org_id","owner_kind","owner_id","customer_id","key") WHERE "core_agent_memories"."customer_id" IS NOT NULL;--> statement-breakpoint

@@ -54,7 +54,7 @@ const signalBatcher = (actor: Listener, send: Send) => {
   };
 
   const onSignal = (signal: LiveSignal) => {
-    if (signal.o !== actor.orgId || signal.k === 'agent-stop') return;
+    if (signal.o !== actor.orgId || signal.k === 'agent-stop' || signal.k === 'agent-evict') return;
 
     if (signal.k === 'resync') resync = true;
     else if (!signal.u || signal.u.includes(actor.userId)) topics.add(signal.t);

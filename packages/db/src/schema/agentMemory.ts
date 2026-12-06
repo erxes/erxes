@@ -47,8 +47,8 @@ export const agentMemories = pgTable(
       name: 'core_agent_memories_org_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
-      columns: [table.customerId],
-      foreignColumns: [customers.id],
+      columns: [table.orgId, table.customerId],
+      foreignColumns: [customers.orgId, customers.id],
       name: 'core_agent_memories_customer_id_fkey',
     }).onDelete('cascade'),
   ],

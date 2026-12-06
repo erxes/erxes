@@ -2,7 +2,8 @@ import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup } from './agentSetup';
-import { agentOrThrow, chatOf, notifyRun, tryKey } from './agents.service';
+import { chatOf, tryKey } from './agentChats.service';
+import { agentOrThrow, notifyRun } from './agents.service';
 import { chargeTo } from './usage';
 
 /**

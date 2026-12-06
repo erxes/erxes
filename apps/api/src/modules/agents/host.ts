@@ -1,27 +1,24 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import type { Op } from '@earendil-works/chord/delta';
 import {
   type AgentChange,
   configure,
-  type ConversationId,
-  type ConversationView,
   createRegistry,
   Harness,
   type InputSubmissionDraft,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
-import { Repeater } from '@repeaterjs/repeater';
 import { eq, sql } from 'drizzle-orm';
 import { type Db, schema } from '@erxes/core-db';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { fixedWindow } from '~/http/rateLimit';
+import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, madeAgentId, pluginAgentOf, READ_ONLY_SETUP } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { handOffOf, modelOf, replyOf, runFailureText, type RunUsage, usageOf } from './runs';
-import { openAgentStorage, StorageBusy } from './storage';
+import { openAgentStorage } from './storage';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
 const IDLE_MS = 60_000;
@@ -32,6 +29,8 @@ interface Running {
   harness: Harness;
   holds: number;
   idle?: NodeJS.Timeout;
+  stale?: boolean;
+  closing?: Promise<void>;
 }
 
 const running = new Map<string, Promise<Running>>();
@@ -82,7 +81,7 @@ export const agentNamed = (name: string) => {
 
 export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}`;
 
-const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
+export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
   const storageKey = storageKeyOf(agent, scope.key);
   const storage = await openAgentStorage(scope.orgId, storageKey, { readOnly });
 
@@ -121,11 +120,19 @@ const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) => {
   }
 };
 
-const close = async (storageKey: string, entry: Running) => {
-  running.delete(storageKey);
-  await entry.harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
+const closeHarness = (storageKey: string, harness: Harness) =>
+  harness.close(BACKGROUND_CONTEXT).catch((error: unknown) => {
     log.warn({ err: error, storageKey }, 'agents: could not close a conversation');
   });
+
+const close = (storageKey: string, entry: Running) => {
+  if (!entry.closing) {
+    running.delete(storageKey);
+    clearTimeout(entry.idle);
+    entry.closing = closeHarness(storageKey, entry.harness);
+  }
+
+  return entry.closing;
 };
 
 const closeWhenIdle = (storageKey: string, entry: Running) => {
@@ -165,10 +172,20 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   return started;
 };
 
-/** The conversation's Harness on this server, held until `release()`; rejects with `StorageBusy`. */
-const hold = async (agent: Agent, scope: AgentScope) => {
-  const storageKey = storageKeyOf(agent, scope.key);
+const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
   const entry = await (running.get(storageKey) ?? start(agent, scope, storageKey));
+
+  if (!entry.stale || entry.harness.wake().active) return entry;
+
+  await close(storageKey, entry);
+
+  return current(agent, scope, storageKey);
+};
+
+/** The conversation's Harness on this server, held until `release()`; rejects with `StorageBusy`. */
+export const hold = async (agent: Agent, scope: AgentScope) => {
+  const storageKey = storageKeyOf(agent, scope.key);
+  const entry = await current(agent, scope, storageKey);
 
   entry.holds += 1;
   clearTimeout(entry.idle);
@@ -178,7 +195,10 @@ const hold = async (agent: Agent, scope: AgentScope) => {
     release: () => {
       entry.holds -= 1;
 
-      if (entry.holds === 0) closeWhenIdle(storageKey, entry);
+      if (entry.holds > 0) return;
+
+      if (entry.stale && !entry.harness.wake().active) void close(storageKey, entry);
+      else closeWhenIdle(storageKey, entry);
     },
   };
 };
@@ -288,83 +308,6 @@ export const askAgent = (
     };
   });
 
-/** Reads a conversation as stored: a read-only Harness over what was committed, with no setup. */
-const readView = async (agent: Agent, scope: AgentScope, conversationId: ConversationId) => {
-  const harness = await open(agent, scope, true);
-
-  try {
-    const conversation = await harness.conversation(conversationId, BACKGROUND_CONTEXT);
-
-    if (!conversation) return null;
-
-    const watch = await conversation.watch(BACKGROUND_CONTEXT);
-
-    await watch.stop();
-
-    return watch.value;
-  } finally {
-    await harness.close(BACKGROUND_CONTEXT);
-  }
-};
-
-/** A conversation as a browser follows it: the view, then the Chord operations of each change. */
-export type AgentWatchEvent = { value: ConversationView } | { ops: readonly Op[] };
-
-/**
- * The conversation as this server commits it, until the client leaves or the Harness closes. A
- * change waits until the client took the one before, so pi folds the changes made meanwhile.
- */
-const followHere = (harness: Harness, conversationId: ConversationId, signal: AbortSignal) =>
-  new Repeater<AgentWatchEvent>(async (push, stop) => {
-    const conversation = await harness.conversation(conversationId, BACKGROUND_CONTEXT);
-
-    if (!conversation) {
-      stop();
-
-      return;
-    }
-
-    const watch = await conversation.watch(BACKGROUND_CONTEXT);
-
-    signal.addEventListener('abort', () => stop(), { once: true });
-    void watch.closed.finally(() => stop());
-    watch.start(async (call) => {
-      if (call.kind === 'value') await push({ ops: call.ops });
-    });
-    await push({ value: watch.value });
-    await stop;
-    await watch.stop();
-  });
-
-/**
- * Follows one conversation. The server running it streams each change as it commits, until the
- * client leaves or the Harness closes. Another server, or one that can't set the agent up now,
- * sends what is stored, without setup, and ends; the client watches again a moment later.
- */
-export async function* watchConversation(
-  agent: Agent,
-  scope: AgentScope,
-  conversationId: ConversationId,
-  signal: AbortSignal,
-): AsyncGenerator<AgentWatchEvent> {
-  const held = await hold(agent, scope).catch((error: unknown) => ({ error }));
-
-  if ('error' in held) {
-    const value = await readView(agent, scope, conversationId);
-
-    if (value) yield { value };
-    else if (!(held.error instanceof StorageBusy)) throw held.error;
-
-    return;
-  }
-
-  try {
-    yield* followHere(held.harness, conversationId, signal);
-  } finally {
-    held.release();
-  }
-}
-
 const stopHere = async (storageKey: string) => {
   const started = running.get(storageKey);
 
@@ -394,7 +337,46 @@ export const stopAgent = async (client: Db, agent: Agent, scope: AgentScope) => 
   await client.execute(sql`select pg_notify('core_live', ${signal})`);
 };
 
+const evictHere = (prefixes: readonly string[]) =>
+  Promise.all(
+    [...running.entries()]
+      .filter(([storageKey]) => prefixes.some((prefix) => storageKey.startsWith(prefix)))
+      .map(async ([storageKey, started]) => {
+        const entry = await started.catch(() => null);
+
+        if (!entry) return;
+
+        entry.stale = true;
+
+        if (!entry.harness.wake().active) await close(storageKey, entry);
+      }),
+  );
+
+const EVICT_CHUNK = 100;
+
+export const evictConversations = async (client: Db, orgId: string, prefixes: string[]) => {
+  await evictHere(prefixes);
+
+  const chunks = Array.from({ length: Math.ceil(prefixes.length / EVICT_CHUNK) }, (_, index) =>
+    prefixes.slice(index * EVICT_CHUNK, (index + 1) * EVICT_CHUNK),
+  );
+
+  await inOrder(chunks, (chunk) => {
+    const signal = JSON.stringify({ o: orgId, k: 'agent-evict', s: chunk });
+
+    return client.execute(sql`select pg_notify('core_live', ${signal})`);
+  });
+};
+
 liveHub.on('signal', (signal: LiveSignal) => {
+  if (signal.k === 'agent-evict') {
+    evictHere(signal.s).catch((error: unknown) => {
+      log.warn({ err: error, prefixes: signal.s }, 'agents: could not close conversations');
+    });
+
+    return;
+  }
+
   if (signal.k !== 'agent-stop') return;
 
   stopHere(signal.s).catch((error: unknown) => {

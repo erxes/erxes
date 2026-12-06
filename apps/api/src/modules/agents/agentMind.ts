@@ -1,5 +1,6 @@
 import type { PluginAgentAudience } from '@erxes/core-contract';
-import type { Db } from '@erxes/core-db';
+import { agents, type Db, withOrg } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { memoryExtension } from './memory/memoryExtension';
 import { BUILT_IN_SKILLS, pluginSkills } from './skills/builtIn';
@@ -22,6 +23,17 @@ interface Mind {
 
 const teamSkills = BUILT_IN_SKILLS.filter((skill) => skill !== WEB_RESEARCH_SKILL);
 
+export const agentMemoryOn = (orgId: string, id: string) =>
+  withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({ memory: agents.memory })
+      .from(agents)
+      .where(eq(agents.id, id))
+      .limit(1);
+
+    return row?.memory ?? false;
+  });
+
 export const agentMind = async (tx: Db, mind: Mind) => {
   const plugin = pluginSkills(await installedPlugins(tx));
 
@@ -31,6 +43,9 @@ export const agentMind = async (tx: Db, mind: Mind) => {
     customerId: mind.customerId,
     enabled: mind.memory,
     canWrite: mind.trusted || mind.customerId !== null,
+    ...(mind.owner.ownerKind === 'agent'
+      ? { isEnabled: () => agentMemoryOn(mind.orgId, mind.owner.ownerId) }
+      : {}),
   });
 
   const skills = skillsExtension({

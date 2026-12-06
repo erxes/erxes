@@ -1,6 +1,5 @@
-import { customers, type Db } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
-import { notFound } from '~/http/errors';
+import type { Db } from '@erxes/core-db';
+import { refuseUnknownCustomer } from './agentChats.service';
 import { agentOrThrow, removeAgent } from './agents.service';
 import { BUILT_IN_SKILLS } from './skills/builtIn';
 import {
@@ -21,18 +20,6 @@ import {
 
 const ownerOf = (id: string) => ({ ownerKind: 'agent' as const, ownerId: id });
 
-const refuseUnknownCustomer = async (client: Db, customerId: string | null) => {
-  if (!customerId) return;
-
-  const [found] = await client
-    .select({ id: customers.id })
-    .from(customers)
-    .where(eq(customers.id, customerId))
-    .limit(1);
-
-  if (!found) throw notFound('Customer');
-};
-
 export const agentMemories = async (client: Db, id: string) => {
   await agentOrThrow(client, id);
 
@@ -42,10 +29,11 @@ export const agentMemories = async (client: Db, id: string) => {
 export const saveAgentMemory = async (
   client: Db,
   id: string,
-  { customerId = null, ...change }: MemoryChange & { customerId?: string | null | undefined },
+  { customerId, ...change }: MemoryChange & { customerId?: string | null | undefined },
 ) => {
   await agentOrThrow(client, id);
-  await refuseUnknownCustomer(client, customerId);
+
+  if (typeof customerId === 'string') await refuseUnknownCustomer(client, customerId);
 
   const row = await saveMemory(client, { ...ownerOf(id), customerId }, change, 'member');
 

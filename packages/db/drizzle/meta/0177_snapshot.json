@@ -1200,7 +1200,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "core_customers_org_id_id_uniq": {
+          "name": "core_customers_org_id_id_uniq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "org_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "core_customers_state_check": {
@@ -14339,9 +14348,11 @@
           "tableFrom": "core_agent_memories",
           "tableTo": "core_customers",
           "columnsFrom": [
+            "org_id",
             "customer_id"
           ],
           "columnsTo": [
+            "org_id",
             "id"
           ],
           "onDelete": "cascade",

@@ -18,6 +18,7 @@ import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
 import { combineContacts, pickedRow, pickFields } from '~/lib/merge';
 import { contactsMerged } from '~/modules/activities/contactHistory';
+import { moveMemories } from '~/modules/agents/memory/mergeMemories';
 import { mergeHostValues } from '~/modules/dataExtensions/hostRecords';
 import { copyTags } from '~/modules/tags/tagLinks';
 import { type CustomerRow, findCustomer, inOrg, selectCustomers } from './customerRows';
@@ -120,6 +121,7 @@ const moveRelations = async (tx: Db, keepId: string, otherIds: string[]) => {
     .update(broadcastRecipients)
     .set({ customerId: keepId })
     .where(inArray(broadcastRecipients.customerId, otherIds));
+  await moveMemories(tx, keepId, otherIds);
 };
 
 /** The kept customer's columns after the merge. */

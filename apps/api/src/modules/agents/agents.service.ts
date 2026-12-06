@@ -1,9 +1,9 @@
-import { AGENT_RUNS_MAX, type AgentSettings, type NewAgent } from '@erxes/core-contract';
+import { type AgentSettings, type NewAgent } from '@erxes/core-contract';
 import {
   agentChats,
   agents,
   apiKeys,
-  caller,
+  assistantThreads,
   type Db,
   newId,
   portals,
@@ -11,7 +11,7 @@ import {
   users,
   withOrg,
 } from '@erxes/core-db';
-import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
@@ -30,7 +30,8 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
-import { agentNamed, removeAgent as removeConversation } from './host';
+import { threadConversations } from '~/modules/assistant/appearance.service';
+import { evictConversations } from './host';
 import { usedThisMonth } from './usage';
 
 const log = logger.child({ component: 'agents' });
@@ -229,6 +230,14 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
 
   if (inTeam !== undefined) await placeInTeam(client, agent, inTeam);
 
+  if (settings.memory !== undefined && settings.memory !== before.memory) {
+    const actingAs = before.userId
+      ? await threadConversations(client, eq(assistantThreads.actsAs, before.userId))
+      : [];
+
+    await evictConversations(client, requestOrgId(), [`${madeAgentName(id)}:`, ...actingAs]);
+  }
+
   await recordAudit(client, {
     action: 'agent.updated',
     targetType: 'agent',
@@ -257,48 +266,6 @@ export const removeAgent = async (client: Db, id: string) => {
   return { ok: true as const };
 };
 
-/**
- * Fixes a conversation's plugin and customer on its first message, and refuses another plugin
- * or customer after that.
- */
-export const openChat = async (
-  client: Db,
-  input: Pick<typeof agentChats.$inferSelect, 'agentId' | 'key' | 'customerId'>,
-) => {
-  const { plugin } = caller('plugin');
-
-  await client
-    .insert(agentChats)
-    .values({ agentId: input.agentId, key: input.key, plugin, customerId: input.customerId })
-    .onConflictDoNothing();
-
-  const [chat] = await client
-    .select()
-    .from(agentChats)
-    .where(and(eq(agentChats.agentId, input.agentId), eq(agentChats.key, input.key)))
-    .limit(1);
-
-  if (!chat || chat.plugin !== plugin) throw notFound('Agent conversation');
-
-  if (chat.customerId !== input.customerId) {
-    const message = 'This conversation is with another customer; start a new one';
-
-    throw fail('INVALID_INPUT', message, { issues: [{ path: ['customerId'], message }] });
-  }
-
-  return chat;
-};
-
-export const chatOf = async (client: Db, agentId: string, key: string) => {
-  const [chat] = await client
-    .select()
-    .from(agentChats)
-    .where(and(eq(agentChats.agentId, agentId), eq(agentChats.key, key)))
-    .limit(1);
-
-  return chat ?? null;
-};
-
 /** One agent for its page: its key, the model it runs on now, and the plugins that send to it. */
 export const agentDetails = async (client: Db, id: string) => {
   const agent = await agentOrThrow(client, id);
@@ -322,70 +289,4 @@ export const agentDetails = async (client: Db, id: string) => {
         : null,
     plugins: senders.map((sender) => sender.plugin),
   };
-};
-
-/** A member's own conversation with an agent from its page. */
-export const tryKey = (userId: string) => `try-${userId}`;
-
-/** The conversation as the caller may reach it: a plugin only its own, else 404. */
-const reachableChat = async (client: Db, agentId: string, key: string) => {
-  await agentOrThrow(client, agentId);
-
-  const chat = await chatOf(client, agentId, key);
-  const who = caller();
-
-  if (who.type === 'plugin' && chat?.plugin !== who.plugin) throw notFound('Agent conversation');
-
-  return chat;
-};
-
-/**
- * The conversations whose runs the caller reads: the one `key` names, else a member's own Try it
- * and the agent's newest conversations, a plugin only its own.
- */
-export const conversationsOf = async (client: Db, agentId: string, key: string | undefined) => {
-  if (key) {
-    const chat = await reachableChat(client, agentId, key);
-
-    return [{ key, plugin: chat?.plugin ?? null, customerId: chat?.customerId ?? null }];
-  }
-
-  await agentOrThrow(client, agentId);
-
-  const who = caller();
-
-  const chats = await client
-    .select({ key: agentChats.key, plugin: agentChats.plugin, customerId: agentChats.customerId })
-    .from(agentChats)
-    .where(
-      and(
-        eq(agentChats.agentId, agentId),
-        who.type === 'plugin' ? eq(agentChats.plugin, who.plugin) : undefined,
-      ),
-    )
-    .orderBy(desc(agentChats.createdAt))
-    .limit(AGENT_RUNS_MAX);
-
-  const own =
-    who.type === 'user' ? [{ key: tryKey(who.userId), plugin: null, customerId: null }] : [];
-
-  return [...own, ...chats].slice(0, AGENT_RUNS_MAX);
-};
-
-/** Forgets what the agent said in one conversation (`removeConversation`), keeping its chat. */
-export const restartConversation = async (client: Db, agentId: string, key: string) => {
-  await reachableChat(client, agentId, key);
-  await removeConversation(client, agentNamed(madeAgentName(agentId)), {
-    orgId: requestOrgId(),
-    key,
-  });
-
-  await recordAudit(client, {
-    action: 'agent.conversation_restarted',
-    targetType: 'agent',
-    targetId: agentId,
-    targetLabel: key,
-  });
-
-  return { ok: true as const };
 };

@@ -70,26 +70,35 @@ export const recentMemories = (client: Db, scope: MemoryScope, limit: number) =>
     .orderBy(desc(agentMemories.updatedAt))
     .limit(limit);
 
+const KEY_WORDS = 5;
+
+const KEY_CHARS = 48;
+
 const keyFor = (content: string) => {
   const words = content
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
+    .split(/[^a-z0-9]+/)
     .filter(Boolean)
-    .slice(0, 5)
-    .join('-')
-    .slice(0, 48)
-    .replace(/-+$/, '');
+    .slice(0, KEY_WORDS);
 
-  return MemoryKey.safeParse(words).success ? words : `note-${newId(6).toLowerCase()}`;
+  let key = '';
+
+  for (const word of words) {
+    const next = key ? `${key}-${word}` : word;
+
+    if (next.length > KEY_CHARS) break;
+
+    key = next;
+  }
+
+  return MemoryKey.safeParse(key).success ? key : `note-${newId(6).toLowerCase()}`;
 };
 
-const refuseSecret = (content: string) => {
-  if (looksSecret(content)) {
+const refuseSecret = (field: 'content' | 'key', text: string) => {
+  if (looksSecret(text)) {
     const message = 'This looks like a password, key or token: memories never keep secrets';
 
-    throw fail('INVALID_INPUT', message, { issues: [{ path: ['content'], message }] });
+    throw fail('INVALID_INPUT', message, { issues: [{ path: [field], message }] });
   }
 };
 
@@ -107,38 +116,42 @@ const refuseFull = async (client: Db, scope: MemoryScope, key: string) => {
   }
 };
 
-const updateMemory = async (
-  client: Db,
-  owner: MemoryOwner,
-  id: string,
-  change: { key: string; content: string; source: Source },
-) => {
+interface Edit {
+  key: string | undefined;
+  content: string;
+  source: Source;
+  customerId: string | null | undefined;
+}
+
+const updateMemory = async (client: Db, owner: MemoryOwner, id: string, edit: Edit) => {
   const [found] = await client
-    .select({ customerId: agentMemories.customerId })
+    .select({ customerId: agentMemories.customerId, key: agentMemories.key })
     .from(agentMemories)
     .where(and(eq(agentMemories.id, id), ownedBy(owner)))
     .limit(1);
 
   if (!found) throw notFound('Memory');
 
+  const key = edit.key ?? found.key;
+  const customerId = edit.customerId === undefined ? found.customerId : edit.customerId;
+  const scope = { ...owner, customerId };
+
+  refuseSecret('key', key);
+
   const [clash] = await client
     .select({ id: agentMemories.id })
     .from(agentMemories)
-    .where(
-      and(
-        inScope({ ...owner, customerId: found.customerId }),
-        eq(agentMemories.key, change.key),
-        ne(agentMemories.id, id),
-      ),
-    )
+    .where(and(inScope(scope), eq(agentMemories.key, key), ne(agentMemories.id, id)))
     .limit(1);
 
-  if (clash) throw fail('TAKEN', `Another memory has the key ${change.key}`, { field: 'key' });
+  if (clash) throw fail('TAKEN', `Another memory has the key ${key}`, { field: 'key' });
+
+  if (customerId !== found.customerId) await refuseFull(client, scope, key);
 
   return oneRow(
     await client
       .update(agentMemories)
-      .set({ ...change, updatedAt: sql`now()` })
+      .set({ key, content: edit.content, source: edit.source, customerId, updatedAt: sql`now()` })
       .where(eq(agentMemories.id, id))
       .returning(),
   );
@@ -175,19 +188,47 @@ const upsertMemory = async (
   );
 };
 
+const freeKey = async (client: Db, scope: MemoryScope, content: string) => {
+  const base = keyFor(content);
+
+  const [taken] = await client
+    .select({ content: agentMemories.content })
+    .from(agentMemories)
+    .where(and(inScope(scope), eq(agentMemories.key, base)))
+    .limit(1);
+
+  if (!taken || taken.content.trim() === content.trim()) return base;
+
+  return `${base.slice(0, 56)}-${newId(6).toLowerCase()}`;
+};
+
+export type MemoryTarget = MemoryOwner & { customerId?: string | null | undefined };
+
 export const saveMemory = async (
   client: Db,
-  scope: MemoryScope,
+  target: MemoryTarget,
   input: MemoryChange,
   source: Source,
 ) => {
-  refuseSecret(input.content);
+  refuseSecret('content', input.content);
 
-  const change = { key: input.key ?? keyFor(input.content), content: input.content, source };
+  if (input.key !== undefined) refuseSecret('key', input.key);
 
-  return input.memoryId
-    ? updateMemory(client, scope, input.memoryId, change)
-    : upsertMemory(client, scope, change);
+  const owner = { ownerKind: target.ownerKind, ownerId: target.ownerId };
+
+  if (input.memoryId) {
+    return updateMemory(client, owner, input.memoryId, {
+      key: input.key,
+      content: input.content,
+      source,
+      customerId: target.customerId,
+    });
+  }
+
+  const scope = { ...owner, customerId: target.customerId ?? null };
+  const key = input.key ?? (await freeKey(client, scope, input.content));
+
+  return upsertMemory(client, scope, { key, content: input.content, source });
 };
 
 export const forgetMemory = async (client: Db, scope: MemoryScope, key: string) => {

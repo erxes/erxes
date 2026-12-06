@@ -1,5 +1,6 @@
-import type { Db } from '@erxes/core-db';
+import { type Db, withOrg } from '@erxes/core-db';
 import type { InstalledPlugin } from '~/modules/apiTools/plugins';
+import { agentMemoryOn } from '~/modules/agents/agentMind';
 import { memoryExtension } from '~/modules/agents/memory/memoryExtension';
 import { BUILT_IN_SKILLS, pluginSkills } from '~/modules/agents/skills/builtIn';
 import { skillsExtension } from '~/modules/agents/skills/skillsExtension';
@@ -17,12 +18,16 @@ export const assistantMind = async (tx: Db, self: Self) => {
     ? { ownerKind: 'agent' as const, ownerId: self.agent.id }
     : { ownerKind: 'member' as const, ownerId: self.userId };
 
+  const { agent, orgId, userId } = self;
+
   const memory = memoryExtension({
-    orgId: self.orgId,
+    orgId,
     ...owner,
     customerId: null,
-    enabled: self.agent ? self.agent.memory : await memoryOn(tx, self.userId),
+    enabled: agent ? agent.memory : await memoryOn(tx, userId),
     canWrite: true,
+    isEnabled: () =>
+      agent ? agentMemoryOn(orgId, agent.id) : withOrg(orgId, (live) => memoryOn(live, userId)),
   });
 
   const skills = skillsExtension({

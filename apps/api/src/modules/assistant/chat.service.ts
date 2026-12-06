@@ -6,16 +6,11 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
-import {
-  agentNamed,
-  removeAgent,
-  startRun,
-  stopAgent,
-  watchConversation,
-} from '~/modules/agents/host';
+import { agentNamed, removeAgent, startRun, stopAgent } from '~/modules/agents/host';
 import { pluginAgentName } from '~/modules/agents/agent';
 import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
 import { StorageBusy } from '~/modules/agents/storage';
+import { watchConversation } from '~/modules/agents/watch';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { pickedModelKey } from './connections.service';

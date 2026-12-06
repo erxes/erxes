@@ -9,6 +9,7 @@ import {
   text,
   jsonb,
   timestamp,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
@@ -85,6 +86,7 @@ export const customers = pgTable(
     updatedAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   },
   (table) => [
+    unique('core_customers_org_id_id_uniq').on(table.orgId, table.id),
     // One customer per primary email / phone in an organisation.
     uniqueIndex('core_customers_org_primary_email_key')
       .on(table.orgId, sql`lower(${table.primaryEmail})`)

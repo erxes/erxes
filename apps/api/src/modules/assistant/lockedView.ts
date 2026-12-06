@@ -2,7 +2,7 @@ import { applyImmutable, diffRevisions, type JsonValue } from '@earendil-works/c
 import { copyJson } from '@earendil-works/chord/json';
 import type { ConversationView } from '@earendil-works/pi-durable';
 import { z } from 'zod';
-import type { AgentWatchEvent } from '~/modules/agents/host';
+import type { AgentWatchEvent } from '~/modules/agents/watch';
 import { isModelSelectionLocked, redactIdentity } from './locked';
 
 const NAMED = new Set([

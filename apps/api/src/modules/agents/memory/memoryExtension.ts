@@ -2,7 +2,7 @@ import { section } from '@earendil-works/pi-durable';
 import { MemoryContent, MemoryKey } from '@erxes/core-contract/agentMemory';
 import { withOrg } from '@erxes/core-db';
 import { z } from 'zod';
-import { describeError } from '~/modules/apiTools/results';
+import { describeError, refusal } from '~/modules/apiTools/results';
 import { agentTool } from '../tool';
 import { forgetMemory, type MemoryScope, recentMemories, saveMemory } from './memory.service';
 
@@ -10,7 +10,13 @@ export interface MemorySetup extends MemoryScope {
   orgId: string;
   enabled: boolean;
   canWrite: boolean;
+  isEnabled?: () => Promise<boolean>;
 }
+
+const MEMORY_OFF = refusal('MEMORY_OFF', 'Memory is turned off');
+
+const enabledNow = (setup: MemorySetup) =>
+  setup.isEnabled ? setup.isEnabled() : Promise.resolve(setup.enabled);
 
 const PROMPT_ROWS = 40;
 
@@ -32,6 +38,8 @@ const linesOf = (rows: { key: string; content: string }[], budget: { left: numbe
   });
 
 const memoryText = async (setup: MemorySetup) => {
+  if (!(await enabledNow(setup))) return undefined;
+
   const rows = await withOrg(setup.orgId, (tx) => recentMemories(tx, setup, PROMPT_ROWS));
   const budget = { left: PROMPT_CHARS };
 
@@ -71,23 +79,29 @@ const memoryTools = (setup: MemorySetup) => [
       key: MemoryKey.describe('A short slug such as reply-language or price-currency'),
       content: MemoryContent.describe('The fact in one plain sentence'),
     }),
-    execute: ({ key, content }) =>
-      withOrg(setup.orgId, async (tx) => {
+    execute: async ({ key, content }) => {
+      if (!(await enabledNow(setup))) return MEMORY_OFF;
+
+      return withOrg(setup.orgId, async (tx) => {
         const row = await saveMemory(tx, setup, { key, content }, 'agent');
 
         return { ok: true as const, key: row.key, content: row.content };
-      }).catch(describeError),
+      }).catch(describeError);
+    },
   }),
   agentTool({
     name: 'forget',
     description: 'Forget a remembered fact by its key.',
     input: z.object({ key: MemoryKey }),
-    execute: ({ key }) =>
-      withOrg(setup.orgId, async (tx) => ({
+    execute: async ({ key }) => {
+      if (!(await enabledNow(setup))) return MEMORY_OFF;
+
+      return withOrg(setup.orgId, async (tx) => ({
         ok: true as const,
         key,
         forgot: await forgetMemory(tx, setup, key),
-      })),
+      }));
+    },
   }),
 ];
 

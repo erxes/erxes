@@ -6,16 +6,13 @@ import { audited, recordOf, scoped, unscoped } from '~/orpc';
 import {
   agentDetails,
   agentOrThrow,
-  conversationsOf,
   createAgent,
   listAgents,
   notifyRun,
-  openChat,
-  restartConversation,
-  tryKey,
   updateAgent,
 } from './agents.service';
 import { madeAgentName } from './agent';
+import { conversationsOf, openChat, restartConversation, tryKey } from './agentChats.service';
 import {
   agentMemories,
   agentSkillsOf,
