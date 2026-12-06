@@ -48,6 +48,7 @@ const agent: Agent = {
   setup: async () => ({
     models,
     extensions: [defineExtension({ name: 'probe', tools: [ping] })],
+    usedBy: { source: 'plugin_agent', plugin: 'probe', agentKey: 'probe', userId: null },
     // A request a restart cut off counts as a failed attempt; retry it at once.
     settings: { retry: { baseDelayMs: 1 } },
     agent: { model },

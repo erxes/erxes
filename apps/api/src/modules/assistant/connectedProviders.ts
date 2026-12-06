@@ -1,12 +1,20 @@
 import { MODEL_PROVIDERS, type ModelClient } from '@erxes/integrations/server';
 import type { AssistantProvider } from '@erxes/core-contract';
-import { currentScope, type Db, integrationConnections, requestOrgId, users } from '@erxes/core-db';
+import {
+  agents,
+  currentScope,
+  type Db,
+  integrationConnections,
+  requestOrgId,
+  users,
+} from '@erxes/core-db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
 import { hmacSha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
 import { logger } from '~/logger';
+import type { UsedBy } from '~/modules/agents/agent';
 import { ownFirst, pickable } from '~/modules/integrations/scopes';
 import {
   clientOf,
@@ -59,6 +67,11 @@ const opened = async (
   }
 };
 
+interface KeyOptions {
+  actorUserId?: string | null | undefined;
+  usedBy?: UsedBy | undefined;
+}
+
 type ErxesAiActor = { u: string; e?: string; n?: string };
 
 const erxesAiActor = async (
@@ -102,8 +115,35 @@ const erxesAiActor = async (
   return { u, ...(e ? { e } : {}), ...(n ? { n } : {}) };
 };
 
-const erxesAiKey = (orgId: string, token: string, actor: ErxesAiActor | null): ProviderKey => {
-  const payload = actor ? Buffer.from(JSON.stringify(actor), 'utf8').toString('base64url') : null;
+type ErxesAiRan = { s: UsedBy['source']; a?: string; an?: string };
+
+const AGENT_NAME_MAX = 80;
+
+const erxesAiRan = async (client: Db, usedBy?: UsedBy): Promise<ErxesAiRan | null> => {
+  if (!usedBy) return null;
+
+  if (usedBy.source === 'assistant') return { s: usedBy.source };
+
+  if (usedBy.source === 'plugin_agent')
+    return { s: usedBy.source, a: `${usedBy.plugin}.${usedBy.agentKey}` };
+
+  const [agent] = await client
+    .select({ name: agents.name })
+    .from(agents)
+    .where(eq(agents.id, usedBy.agentId))
+    .limit(1);
+
+  const an = agent?.name.trim().slice(0, AGENT_NAME_MAX) || undefined;
+
+  return { s: usedBy.source, a: usedBy.agentId, ...(an ? { an } : {}) };
+};
+
+const erxesAiKey = (
+  orgId: string,
+  token: string,
+  claims: Partial<ErxesAiActor & ErxesAiRan> | null,
+): ProviderKey => {
+  const payload = claims ? Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url') : null;
 
   const apiKey = payload
     ? `ai_${orgId}.${payload}.${hmacSha256(token, `erxes-ai:${orgId}.${payload}`, 'base64url')}`
@@ -120,14 +160,16 @@ const erxesAiKey = (orgId: string, token: string, actor: ErxesAiActor | null): P
   };
 };
 
-const erxesAi = async (client: Db, actorUserId?: string | null): Promise<ConnectedProvider[]> => {
+const erxesAi = async (client: Db, options?: KeyOptions): Promise<ConnectedProvider[]> => {
   const token = config.saas.platformToken;
 
   if (!offers('erxes') || !token) return [];
 
-  const actor = await erxesAiActor(client, actorUserId);
+  const actor = await erxesAiActor(client, options?.actorUserId);
+  const ran = await erxesAiRan(client, options?.usedBy);
+  const claims = actor || ran ? { ...actor, ...ran } : null;
 
-  return [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token, actor) }];
+  return [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token, claims) }];
 };
 
 const customAuth = ({ api, apiKey }: CustomProvider): Record<string, string> => {
@@ -152,10 +194,7 @@ const custom = (): ConnectedProvider[] =>
     .map((provider) => ({ provider: provider.id, key: customKey(provider) }));
 
 /** The providers this deployment offers that the organisation can run on now. */
-export const connectedProviders = async (
-  client: Db,
-  options?: { actorUserId?: string | null | undefined },
-) => {
+export const connectedProviders = async (client: Db, options?: KeyOptions) => {
   const keyed = KeyedProvider.options.filter(offers);
   const rows = keyed.length ? await activeRows(client, keyed) : [];
   const seen = new Set<KeyedProvider>();
@@ -172,5 +211,5 @@ export const connectedProviders = async (
 
   const own = await Promise.all(firsts.map(({ provider, row }) => opened(client, provider, row)));
 
-  return [...(await erxesAi(client, options?.actorUserId)), ...own, ...custom()];
+  return [...(await erxesAi(client, options)), ...own, ...custom()];
 };

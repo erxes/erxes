@@ -155,6 +155,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
           ...setup,
           actorId: name,
           actorUserId: userId,
+          usedBy: { source: 'plugin_agent', plugin, agentKey: key, userId },
           owner: { ownerKind: 'plugin_agent', ownerId: `${plugin}.${key}` },
           trusted: setup.audience === 'team',
           member: userId ? () => Promise.resolve(userId) : runMember,

@@ -65,6 +65,9 @@ export const chatOf = async (client: Db, agentId: string, key: string) => {
 /** A member's own conversation with an agent from its page. */
 export const tryKey = (userId: string) => `try-${userId}`;
 
+export const triedBy = (key: string) =>
+  key.startsWith(tryKey('')) ? key.slice(tryKey('').length) : null;
+
 /** The conversation as the caller may reach it: a plugin only its own, else 404. */
 const reachableChat = async (client: Db, agentId: string, key: string) => {
   await agentOrThrow(client, agentId);

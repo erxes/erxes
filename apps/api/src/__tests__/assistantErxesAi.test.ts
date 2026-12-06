@@ -43,23 +43,33 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
       .where(eq(users.id, t.ids.owner));
   });
 
-  it("signs each member's chat with the workspace and that member", async () => {
+  it("signs each member's chat with the workspace, that member and what ran", async () => {
     gateway.script(() => ({ text: 'Hello member' }));
 
     const asMember = await chat(t.member(), { message: userMessage('Hi') });
 
     expect(textOf(asMember.view)).toBe('Hello member');
-    expect(gateway.lastActor()).toEqual({ u: t.ids.member, e: 'member@acme.mn', n: 'Saraa Bat' });
+    expect(gateway.lastActor()).toEqual({
+      u: t.ids.member,
+      e: 'member@acme.mn',
+      n: 'Saraa Bat',
+      s: 'assistant',
+    });
 
     gateway.script(() => ({ text: 'Hello owner' }));
 
     const asOwner = await chat(t.owner(), { message: userMessage('Hi') });
 
     expect(textOf(asOwner.view)).toBe('Hello owner');
-    expect(gateway.lastActor()).toEqual({ u: t.ids.owner, e: 'owner@acme.mn', n: 'Bold Dorj' });
+    expect(gateway.lastActor()).toEqual({
+      u: t.ids.owner,
+      e: 'owner@acme.mn',
+      n: 'Bold Dorj',
+      s: 'assistant',
+    });
   });
 
-  it('signs an AI employee run with the workspace alone, never the admin who tries it', async () => {
+  it('signs an agent run with the workspace and that agent, never the admin who tries it', async () => {
     gateway.script(() => ({ text: 'Hello visitor' }));
 
     const { id } = await t.owner().agents.create({
@@ -71,7 +81,7 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
     await expect(t.owner().agents.try({ id, text: 'Hi', restart: true })).resolves.toMatchObject({
       answer: 'Hello visitor',
     });
-    expect(gateway.lastActor()).toBeNull();
+    expect(gateway.lastActor()).toEqual({ s: 'agent', a: id, an: 'Front desk' });
   });
 
   it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {

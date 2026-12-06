@@ -13,6 +13,7 @@ import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
 import { openAgentStorage } from './storage';
+import { usageHook } from './usage';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
 const IDLE_MS = 60_000;
@@ -38,11 +39,20 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
   const storage = await openAgentStorage(scope.orgId, storageKey, { readOnly });
 
   try {
-    const setup = readOnly ? READ_ONLY_SETUP : await agent.setup(scope);
+    const served = readOnly ? null : await agent.setup(scope);
+    const setup = served ?? READ_ONLY_SETUP;
     const registry = createRegistry();
     const { maxTurns } = config.agents;
 
-    for (const extension of setup.extensions) registry.install(extension);
+    const usage = served && usageHook(scope, served.usedBy);
+
+    setup.extensions.forEach((extension, index) => {
+      registry.install(
+        usage && index === 0
+          ? { ...extension, hooks: [...(extension.hooks ?? []), usage] }
+          : extension,
+      );
+    });
 
     const harness = await Harness.open(
       storage,

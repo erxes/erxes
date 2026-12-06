@@ -10,9 +10,10 @@ import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
 import { removeAgent, stopAgent } from '~/modules/agents/host';
 import { agentNamed } from '~/modules/agents/names';
-import { pluginAgentName } from '~/modules/agents/agent';
+import { pluginAgentName, type UsedBy } from '~/modules/agents/agent';
 import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
 import { StorageBusy } from '~/modules/agents/storage';
+import { recordUsage, refuseOverLimit } from '~/modules/agents/usage';
 import { readConversationEntries, watchConversation } from '~/modules/agents/watch';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
@@ -21,6 +22,7 @@ import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
+import { teamAgentOf } from './teamAgent';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -54,6 +56,20 @@ const threadAgent = ({ id, orgId, plugin, agentKey, instance }: Thread) =>
       }
     : { agent: agentNamed(ASSISTANT_AGENT), scope: { orgId, key: id } };
 
+const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+  if (employeeId) return { source: 'agent', agentId: employeeId, userId };
+
+  return plugin && agentKey
+    ? { source: 'plugin_agent', plugin, agentKey, userId }
+    : { source: 'assistant', userId };
+};
+
+const threadEmployee = async (client: Db, threadId: string) => {
+  const { actsAs } = await findThread(client, threadId);
+
+  return actsAs ? (await teamAgentOf(client, actsAs))?.agent : undefined;
+};
+
 const cleanTitle = (text: string) =>
   text
     .replace(/^["'`\s]+|["'`.\s]+$/g, '')
@@ -61,8 +77,8 @@ const cleanTitle = (text: string) =>
     .slice(0, TITLE_LIMIT);
 
 const titleThread = async (
-  orgId: string,
-  threadId: string,
+  { id: threadId, orgId }: Thread,
+  usedBy: UsedBy,
   key: ProviderKey,
   modelId: string,
   prompt: string,
@@ -79,6 +95,8 @@ const titleThread = async (
     },
     { ...runAuth(key), maxTokens: 64, signal: AbortSignal.timeout(30_000) },
   );
+
+  await recordUsage({ orgId, key: threadId }, usedBy, answer);
 
   if (answer.stopReason === 'error') {
     log.warn(
@@ -118,12 +136,20 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
-  const { thread, picked, parts } = await withOrg(orgId, async (tx) => {
-    const usable = await pickedModelKey(tx, { provider: request.provider, model: request.model });
+  const { threadId } = request;
+  const employee = threadId && (await withOrg(orgId, (tx) => threadEmployee(tx, threadId)));
 
-    const row = request.threadId
-      ? await findThread(tx, request.threadId)
-      : await createThread(tx, request);
+  if (employee) await refuseOverLimit(orgId, { ...employee, inTeam: true });
+
+  const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
+    const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
+    const ran = threadUsedBy(row, employee ? employee.id : undefined);
+
+    const usable = await pickedModelKey(tx, {
+      provider: request.provider,
+      model: request.model,
+      usedBy: ran,
+    });
 
     await tx
       .update(assistantThreads)
@@ -132,6 +158,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     return {
       thread: row,
+      usedBy: ran,
       picked: usable,
       parts: await withTurnContext(tx, row.id, request.message.parts, turn),
     };
@@ -178,7 +205,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       .join(' ')
       .trim();
 
-    titleThread(orgId, thread.id, key, modelId, prompt).catch((error: unknown) => {
+    titleThread(thread, usedBy, key, modelId, prompt).catch((error: unknown) => {
       log.warn({ err: error, threadId: thread.id }, 'assistant: no title for the thread');
     });
   }

@@ -22,7 +22,7 @@ import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
 import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
 import { agentPortalToken } from '~/modules/portals/portalKeys';
-import type { AgentScope } from './agent';
+import type { Agent, AgentScope, UsedBy } from './agent';
 import { type AgentOwner, agentMind } from './agentMind';
 import { runEntries, showTool, shownBlocks } from './blocks';
 import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
@@ -170,6 +170,7 @@ export type AgentDefinition = Pick<
   /** Names the agent in the portal and customer tokens it acts with. */
   actorId: string;
   actorUserId?: string | null;
+  usedBy: UsedBy;
   keyId: string | null;
   customerId: string | null;
   audience: PluginAgentAudience;
@@ -206,6 +207,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     provider: definition.provider ?? undefined,
     model: definition.model ?? undefined,
     actorUserId: definition.actorUserId,
+    usedBy: definition.usedBy,
   });
 
   const portal = await portalOf(tx, definition.portalId);
@@ -273,17 +275,20 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     ],
   });
 
-  return { key, extension, shouldReopen: mind.shouldReopen };
+  return { key, extension, usedBy: definition.usedBy, shouldReopen: mind.shouldReopen };
 };
 
-export const servedSetup = async (setup: Awaited<ReturnType<typeof agentSetup>>) => {
+export const servedSetup = async (
+  setup: Awaited<ReturnType<typeof agentSetup>>,
+): ReturnType<Agent['setup']> => {
   const key = await withServedModel(setup.key);
-  const extensions = [setup.extension];
+  const { extension } = setup;
 
   return {
     models: modelsFor([key]),
-    extensions,
-    agent: { extensions, model: { provider: key.provider, modelId: key.model } },
+    extensions: [extension],
+    usedBy: setup.usedBy,
+    agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
     shouldReopen: setup.shouldReopen,
   };
 };

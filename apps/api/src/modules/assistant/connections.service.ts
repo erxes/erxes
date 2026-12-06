@@ -2,6 +2,7 @@ import type { AssistantProvider } from '@erxes/core-contract';
 import { type Db, openScope } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { sha256 } from '~/lib/crypto';
+import type { UsedBy } from '~/modules/agents/agent';
 import { type ConnectedProvider, connectedProviders, type ProviderKey } from './connectedProviders';
 import { isModelSelectionLocked } from './locked';
 import { buildModelCatalog } from './modelCatalog';
@@ -83,6 +84,7 @@ type Asked = {
   provider?: AssistantProvider | undefined;
   model?: string | undefined;
   actorUserId?: string | null | undefined;
+  usedBy?: UsedBy | undefined;
 };
 
 /**
@@ -91,7 +93,11 @@ type Asked = {
  * with its model, counts as not asked.
  */
 export const chosenModel = async (client: Db, asked: Asked = {}) => {
-  const connected = await connectedProviders(client, { actorUserId: asked.actorUserId });
+  const connected = await connectedProviders(client, {
+    actorUserId: asked.actorUserId,
+    usedBy: asked.usedBy,
+  });
+
   const settings = await getSettings(client);
 
   const offered =

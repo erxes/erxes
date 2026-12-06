@@ -28,6 +28,7 @@ export type ChatRequest = z.infer<typeof ChatRequest>;
 interface Tokens {
   prompt: number;
   completion: number;
+  cached?: number;
 }
 
 export type Reply =
@@ -43,6 +44,8 @@ export type Reply =
   | { status: number; error: string; details?: Record<string, string> };
 
 export type Script = (request: ChatRequest) => Reply;
+
+export const TITLE_TOKENS = { prompt: 30, completion: 5 };
 
 export type Titles = (prompt: string) => string;
 
@@ -136,8 +139,13 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
   }
 
   if (reply.tokens) {
-    const { prompt, completion } = reply.tokens;
-    const usage = { prompt_tokens: prompt, completion_tokens: completion };
+    const { prompt, completion, cached } = reply.tokens;
+
+    const usage = {
+      prompt_tokens: prompt,
+      completion_tokens: completion,
+      ...(cached ? { prompt_tokens_details: { cached_tokens: cached } } : {}),
+    };
 
     res.write(`data: ${JSON.stringify({ id: 'chatcmpl-test', choices: [], usage })}\n\n`);
   }
@@ -147,6 +155,7 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
 
 const jsonReply = (res: ServerResponse, reply: Answer) => {
   const text = 'text' in reply ? reply.text : '';
+  const { prompt = 1, completion = 1 } = reply.tokens ?? {};
 
   res.writeHead(200, { 'content-type': 'application/json' }).end(
     JSON.stringify({
@@ -155,7 +164,11 @@ const jsonReply = (res: ServerResponse, reply: Answer) => {
       created: 1,
       model: 'kimi-k3',
       choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      usage: {
+        prompt_tokens: prompt,
+        completion_tokens: completion,
+        total_tokens: prompt + completion,
+      },
     }),
   );
 };
@@ -224,7 +237,7 @@ export const fakeModel = async (
       requests.push(request);
 
       const reply = isTitleRequest(request)
-        ? { text: titleOf(request, state.titles) }
+        ? { text: titleOf(request, state.titles), tokens: TITLE_TOKENS }
         : state.script(request);
 
       if ('status' in reply) {

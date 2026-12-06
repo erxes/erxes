@@ -32,7 +32,7 @@ import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
 import { threadConversations } from '~/modules/assistant/appearance.service';
 import { evictConversations } from './host';
-import { usedThisMonth } from './usage';
+import { onTeam, usedThisMonth } from './usage';
 
 const log = logger.child({ component: 'agents' });
 
@@ -46,7 +46,7 @@ const withTeam = (client: Db) =>
   client
     .select({
       ...getTableColumns(agents),
-      inTeam: sql<boolean>`coalesce(${users.status} = 'active', false)`,
+      inTeam: onTeam,
       usedThisMonth,
     })
     .from(agents)

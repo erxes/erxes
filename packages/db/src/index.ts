@@ -23,7 +23,7 @@ export {
   agentMemories,
   agents,
   agentSkills,
-  agentUsage,
+  aiUsage,
   assistantAppearances,
   assistantReferences,
   assistantSettings,

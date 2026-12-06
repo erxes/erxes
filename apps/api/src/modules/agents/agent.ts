@@ -13,10 +13,16 @@ export interface AgentScope {
   key: string;
 }
 
+export type UsedBy =
+  | { source: 'assistant'; userId: string }
+  | { source: 'agent'; agentId: string; userId: string | null }
+  | { source: 'plugin_agent'; plugin: string; agentKey: string; userId: string | null };
+
 /** What one conversation's Harness runs with. */
 interface AgentSetup {
   models: Models;
-  extensions: Extension[];
+  extensions: [Extension, ...Extension[]];
+  usedBy: UsedBy;
   settings?: HarnessSettings;
   /** The root conversation's agent when the conversation is new. */
   agent?: AgentChange;
@@ -24,7 +30,10 @@ interface AgentSetup {
 }
 
 /** What a read-only view opens with: no models or tools, so it needs no agent's setup. */
-export const READ_ONLY_SETUP: AgentSetup = { models: modelsFor([]), extensions: [] };
+export const READ_ONLY_SETUP: Omit<AgentSetup, 'usedBy' | 'extensions'> & { extensions: [] } = {
+  models: modelsFor([]),
+  extensions: [],
+};
 
 /**
  * An agent core runs on pi-durable. Its name prefixes its storages (`<name>:<key>`). `setup` runs
