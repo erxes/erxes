@@ -229,7 +229,7 @@ export const ThreadActions = ({
         <IconTip label={t('actions', 'Conversation actions')}>
           <DropdownMenu.Trigger
             aria-label={t('actions', 'Conversation actions')}
-            render={<Button variant="ghost" size="icon" />}
+            render={<Button variant="ghost" size="icon" tone="muted" />}
           >
             <IconDots className="size-4" />
           </DropdownMenu.Trigger>

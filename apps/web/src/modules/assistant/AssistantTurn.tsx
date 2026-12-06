@@ -90,7 +90,7 @@ export const AssistantTurn = ({
       {!working && text && (
         <div
           className={cn(
-            '-mt-1 -ml-2 flex transition-opacity',
+            '-mt-1.5 -ml-1.5 flex text-muted-foreground transition-opacity',
             !last && 'opacity-0 group-hover/turn:opacity-100 focus-within:opacity-100',
           )}
         >

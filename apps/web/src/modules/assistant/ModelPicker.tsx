@@ -119,7 +119,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
         <Popover.Trigger
           disabled={disabled || !run || (locked && !level)}
           aria-label={t('model.label', 'Model: {{name}}', { name })}
-          render={<Button variant="ghost" size="sm" tone="muted" className="min-w-0" />}
+          render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           <span className="truncate">{run ? model : name}</span>
           {levelName && <span className="shrink-0 text-muted-foreground">· {levelName}</span>}
