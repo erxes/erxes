@@ -1,4 +1,4 @@
-import { IconRefresh } from '@tabler/icons-react';
+import { IconArrowLeft, IconRefresh } from '@tabler/icons-react';
 import { Button, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@erxes/core-contract/client';
@@ -60,7 +60,7 @@ const unavailable = (view: View, threadId: string | null, onReset: () => void) =
 const progressTitle = (view: View, running: boolean) => {
   if (running) return 'setting-up';
 
-  return view.sendError || view.transcript.failure ? 'setup-stopped' : 'set-up';
+  return view.sendError || view.watch.error || view.transcript.failure ? 'setup-stopped' : 'set-up';
 };
 
 export const SetupProgress = ({
@@ -86,9 +86,15 @@ export const SetupProgress = ({
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <AssistantAvatar size={28} follow />
-        <h2 className="text-sm font-semibold">
+        <h2 className="flex-1 text-sm font-semibold">
           {t(progressTitle(view, running), { organization: organization.name })}
         </h2>
+        {threadId === null && view.sendError && (
+          <Button variant="ghost" size="sm" onClick={onReset}>
+            <IconArrowLeft />
+            {t('edit-answers')}
+          </Button>
+        )}
       </header>
       <Transcript
         messages={view.transcript.messages.filter((message) => message.role !== 'user')}

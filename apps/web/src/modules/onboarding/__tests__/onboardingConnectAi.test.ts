@@ -5,6 +5,8 @@ import {
   button,
   callsTo,
   click,
+  holdProfile,
+  nameInput,
   FIRST_QUESTION,
   render,
   reset,
@@ -103,6 +105,41 @@ describe('a self-hosted owner with no AI provider', () => {
     await click('Try again');
 
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+  });
+
+  it('shows a failed connections lookup in the card instead of guessing a name', async () => {
+    state.failing.add('/core/v1/integrations/connections');
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+
+    await act(async () => {
+      aiCard()?.querySelector('summary')?.click();
+    });
+
+    await vi.waitFor(() =>
+      expect(
+        [...(aiCard()?.querySelectorAll('button') ?? [])].some(
+          (element) => element.textContent?.trim() === 'Try again',
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('opens setup, not the workspace, when AI is connected while the name saves', async () => {
+    const release = holdProfile();
+
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+    await type(nameInput(), 'Ada Lovelace');
+    await click('Open workspace');
+    await vi.waitFor(() => expect(callsTo('/users/u1')).toHaveLength(1));
+
+    await connect('sk-good');
+    await vi.waitFor(() => expect(text()).not.toContain('Connect AI'));
+    await release();
+
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    expect(callsTo('/auth/onboarded')).toEqual([]);
   });
 
   it('opens the workspace as before when the card is left alone', async () => {

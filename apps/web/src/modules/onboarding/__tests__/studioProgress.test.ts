@@ -93,6 +93,9 @@ describe('the checklist', () => {
     await vi.waitFor(() => expect(text()).toContain('Acme is set up'), { timeout: 10_000 });
     await settle();
     expect(readinessRows()).toEqual(['Profile & theme']);
+    expect([...document.querySelectorAll('li .sr-only')].map((label) => label.textContent)).toEqual(
+      ['Done', 'Not yet', 'Not yet', 'Not yet'],
+    );
 
     state.memories = [made('m1', 'business_profile')];
     state.orgSkills = [made('s2')];
@@ -107,6 +110,18 @@ describe('the checklist', () => {
         'Customer tags created1',
       ]),
     );
+  });
+});
+
+describe('a setup whose first load fails', () => {
+  it('does not claim the workspace is set up', async () => {
+    state.providers = [AI];
+    state.failing.add('/core/v1/assistant/threads/thread-1/watch');
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Setup stopped'), { timeout: 10_000 });
+    expect(text()).not.toContain('Acme is set up');
   });
 });
 

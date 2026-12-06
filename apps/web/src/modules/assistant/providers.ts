@@ -29,6 +29,9 @@ export const providerName = (provider: AssistantProvider, listed: Listed = []) =
 
 export const useAssistantProviders = () => useQuery(orpc.assistant.providers.queryOptions());
 
+export const hasAiProvider = (listed: { data: Listed } | undefined) =>
+  (listed?.data.length ?? 0) > 0;
+
 export const useManagedAi = () => {
   const plan = usePlan().data;
 

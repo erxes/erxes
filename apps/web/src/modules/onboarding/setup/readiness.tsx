@@ -137,7 +137,14 @@ export const useRefreshReadiness = () => {
     Promise.all(READINESS_KEYS.map((queryKey) => client.invalidateQueries({ queryKey })));
 };
 
+const stateKey = (failed: boolean, done: boolean) => {
+  if (failed) return 'state-failed';
+
+  return done ? 'state-done' : 'state-pending';
+};
+
 const ReadinessRow = ({ label, row }: { label: string; row: Row | null }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
   const count = row?.count ?? null;
   const done = count === null || (count !== 'failed' && count > 0);
   const failed = count === 'failed';
@@ -148,7 +155,11 @@ const ReadinessRow = ({ label, row }: { label: string; row: Row | null }) => {
       data-failed={failed || undefined}
       className="group flex items-center gap-2.5 text-sm"
     >
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full border text-transparent transition-colors group-data-done:border-success group-data-done:bg-success group-data-done:text-white group-data-failed:border-destructive group-data-failed:text-destructive-text">
+      <span className="sr-only">{t(stateKey(failed, done))}</span>
+      <span
+        aria-hidden
+        className="flex size-5 shrink-0 items-center justify-center rounded-full border text-transparent transition-colors group-data-done:border-success group-data-done:bg-success group-data-done:text-white group-data-failed:border-destructive group-data-failed:text-destructive-text"
+      >
         {failed ? (
           <IconAlertTriangle className="size-3" stroke={3} />
         ) : (

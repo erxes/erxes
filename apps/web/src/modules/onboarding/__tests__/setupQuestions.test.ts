@@ -140,6 +140,9 @@ describe('where the customers are today', () => {
     expect(button('Continue')?.disabled).toBe(true);
 
     await choose('Nowhere yet');
+
+    expect(button('Continue')?.disabled).toBe(false);
+
     await act(async () => {
       gate.open?.();
     });

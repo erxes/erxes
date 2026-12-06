@@ -35,6 +35,7 @@ const ProviderKeys = ({ integration }: { integration: Integration }) => {
         if (form.complete && !form.saving) form.submit();
       }}
     >
+      <LookupFailed queries={[form.lookup]} />
       <KeysFields form={form} keysOnly />
       {form.error && (
         <p role="alert" className="text-xs text-destructive-text">

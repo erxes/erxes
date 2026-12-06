@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { UserAvatar } from '~/components/UserAvatar';
+import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
@@ -185,7 +186,8 @@ export const EssentialsStep = ({
           profile.save(name, () => {
             if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
 
-            if (hasAi) onContinue();
+            if (hasAiProvider(client.getQueryData(orpc.assistant.providers.queryKey())))
+              onContinue();
             else finish.mutate({ exampleData, via: 'enter' });
           });
         }}

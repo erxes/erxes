@@ -11,6 +11,7 @@ import {
 } from '../integrations/ConnectionFields';
 import { ConnectionNameInput, useConnectionName } from './ConnectionName';
 import { ConnectionScopePicker, useConnectionScope } from './ConnectionScope';
+import { useConnections } from './useVault';
 
 export const useKeysForm = (
   integration: Integration,
@@ -25,6 +26,7 @@ export const useKeysForm = (
   },
 ) => {
   const changed = useConnectionsChanged();
+  const lookup = useConnections();
   const { open, scope, setScope } = useConnectionScope(integration, wanted);
   const { name, setName, taken, ready: named } = useConnectionName(integration);
   const [values, setValues] = useState<ConnectionValues>({});
@@ -52,7 +54,8 @@ export const useKeysForm = (
     values,
     setValue: (key: string, value: string | boolean) =>
       setValues((current) => ({ ...current, [key]: value })),
-    complete: ready && named,
+    lookup,
+    complete: ready && named && lookup.isSuccess,
     saving: connect.isPending,
     error: connect.error,
     submit: () => connect.mutate({ key: integration.key, name: name.trim(), scope, keys }),

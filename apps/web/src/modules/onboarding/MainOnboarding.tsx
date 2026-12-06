@@ -11,7 +11,7 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { useAssistantProviders } from '~/modules/assistant/providers';
+import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
@@ -62,7 +62,7 @@ const OwnerOnboarding = () => {
   const [name, setName] = useState(() => startingName(user));
   const providers = useAssistantProviders();
   const plan = usePlan();
-  const hasAi = providers.isPending ? undefined : (providers.data?.data.length ?? 0) > 0;
+  const hasAi = providers.isPending ? undefined : hasAiProvider(providers.data);
   const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = hasAi ? storedStep : 1;
   const finish = useFinishOnboarding();

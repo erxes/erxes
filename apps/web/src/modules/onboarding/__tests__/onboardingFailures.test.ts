@@ -204,4 +204,22 @@ describe('the AI setup run', () => {
     expect(callsTo('/assistant/send')[1]).toEqual(callsTo('/assistant/send')[0]);
     expect(document.querySelector('textarea')).toBeNull();
   });
+
+  it('goes back to the answers when the first send failed', async () => {
+    state.providers = [AI];
+    state.sendFailures = 1;
+    await render();
+    await click('Continue');
+
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    await setUpWorkspace();
+    await vi.waitFor(() => expect(text()).toContain('Setup stopped'));
+
+    await click('Edit answers');
+
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION));
+    expect(document.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toMatch(
+      /^Sales & CRM/,
+    );
+  });
 });

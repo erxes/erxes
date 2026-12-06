@@ -264,7 +264,12 @@ export const click = async (name: string) => {
 export const text = () => document.body.textContent ?? '';
 
 export const readinessRows = () =>
-  [...document.querySelectorAll('li[data-done]')].map((row) => row.textContent);
+  [...document.querySelectorAll('li[data-done]')].map((row) =>
+    [...row.children]
+      .filter((child) => !child.classList.contains('sr-only'))
+      .map((child) => child.textContent)
+      .join(''),
+  );
 
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
