@@ -67,7 +67,11 @@ const useEmailChips = () => {
 
     setError(problem ?? '');
 
-    if (problem) return;
+    if (problem) {
+      setText(email);
+
+      return;
+    }
 
     setEmails((current) => [...current, email]);
     setText('');

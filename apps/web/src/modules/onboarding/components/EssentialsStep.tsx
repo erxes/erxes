@@ -89,6 +89,7 @@ const NameField = ({
           autoComplete="name"
           maxLength={200}
           disabled={disabled}
+          aria-required
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
           onChange={(event) => onChange(event.target.value)}
@@ -132,6 +133,7 @@ const Actions = ({
           <ExampleDataSwitch
             label={t('example-data')}
             checked={exampleData}
+            disabled={busy}
             onChange={onExampleData}
           />
         </>

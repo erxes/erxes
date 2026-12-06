@@ -7,10 +7,12 @@ import { ONBOARDING_NS } from '../i18n';
 export const ExampleDataSwitch = ({
   label,
   checked,
+  disabled = false,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -31,7 +33,7 @@ export const ExampleDataSwitch = ({
           <IconInfoCircle className="size-4" />
         </button>
       </IconTip>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
   );
 };
