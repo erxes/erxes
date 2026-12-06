@@ -147,27 +147,31 @@ const fill = async (field: HTMLInputElement | HTMLTextAreaElement | null, value:
   });
 };
 
+const newSkillDialog = async () => {
+  const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
+
+  const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+    (candidate) => candidate.textContent === 'Skills',
+  );
+
+  await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  await vi.waitFor(() => expect(container.textContent).toContain('Workspace skills'));
+  expect(container.textContent).not.toContain('create-report');
+
+  await act(async () => button(container, 'New skill')?.click());
+
+  return vi.waitFor(() => {
+    const found = document.body.querySelector<HTMLElement>('[role="dialog"]');
+
+    expect(found).not.toBeNull();
+
+    return found;
+  });
+};
+
 describe('my assistant skills', () => {
   it('hides built-in skills and saves a skill named from a plain title', async () => {
-    const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
-
-    const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-      (candidate) => candidate.textContent === 'Skills',
-    );
-
-    await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    await vi.waitFor(() => expect(container.textContent).toContain('Workspace skills'));
-    expect(container.textContent).not.toContain('create-report');
-
-    await act(async () => button(container, 'New skill')?.click());
-
-    const dialog = await vi.waitFor(() => {
-      const found = document.body.querySelector<HTMLElement>('[role="dialog"]');
-
-      expect(found).not.toBeNull();
-
-      return found;
-    });
+    const dialog = await newSkillDialog();
 
     const [name, when] = dialog?.querySelectorAll('input') ?? [];
 
@@ -188,5 +192,14 @@ describe('my assistant skills', () => {
         },
       ]),
     );
+  });
+
+  it('names a skill titled in Mongolian Cyrillic with Latin letters', async () => {
+    const dialog = await newSkillDialog();
+    const [name] = dialog?.querySelectorAll('input') ?? [];
+
+    await fill(name ?? null, 'Долоо хоногийн тайлан');
+
+    expect(dialog?.textContent).toContain('doloo-khonogiin-tailan');
   });
 });

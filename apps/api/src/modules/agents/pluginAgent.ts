@@ -17,7 +17,7 @@ import {
   PluginAnswered,
 } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
-import { agentSetup } from './agentSetup';
+import { agentSetup, servedSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
 import {
   declaredAgent,
@@ -148,7 +148,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
         throw setupFailed(plugin, "it named a portal for a member's chat");
       }
 
-      return withOrg(scope.orgId, async (tx) => {
+      const made = await withOrg(scope.orgId, async (tx) => {
         await checkSetup(tx, plugin, setup);
 
         return agentSetup(tx, scope, {
@@ -170,6 +170,8 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
           },
         });
       });
+
+      return servedSetup(made);
     },
   };
 };

@@ -1,9 +1,11 @@
 import type { AssistantProvider } from '@erxes/core-contract';
-import type { Db } from '@erxes/core-db';
+import { type Db, openScope } from '@erxes/core-db';
 import { fail } from '~/http/errors';
+import { sha256 } from '~/lib/crypto';
 import { type ConnectedProvider, connectedProviders, type ProviderKey } from './connectedProviders';
-import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked } from './locked';
+import { buildModelCatalog } from './modelCatalog';
+import { fetchProviderModels } from './providerModels';
 import { defaultModelOf, noConnection, offers, providerLabel, unreadableKey } from './providers';
 import { getSettings } from './settings.service';
 
@@ -16,30 +18,62 @@ const usable = (connected: ConnectedProvider | undefined) => {
 };
 
 const LISTING_TTL_MS = 60_000;
+const LISTING_LIMIT = 128;
 
-const listings = new Map<string, { until: number; ids: Promise<string[]> }>();
+const listings = new Map<string, { until: number; ids: string[] }>();
 
-const servedIds = (key: ProviderKey) => {
-  const cacheKey = `${key.modelsUrl}\n${key.apiKey}`;
+const listingKey = (key: ProviderKey) => sha256(`${key.modelsUrl}\n${key.apiKey}`);
+
+const pruneListings = (now: number) => {
+  for (const [cacheKey, cached] of listings) {
+    if (cached.until <= now) listings.delete(cacheKey);
+  }
+
+  for (const cacheKey of listings.keys()) {
+    if (listings.size < LISTING_LIMIT) return;
+
+    listings.delete(cacheKey);
+  }
+};
+
+const servedChatIds = async (key: ProviderKey, model: string) => {
+  const cacheKey = listingKey(key);
+  const now = Date.now();
+
+  pruneListings(now);
+
   const cached = listings.get(cacheKey);
 
-  if (cached && cached.until > Date.now()) return cached.ids;
+  if (cached) return cached.ids;
 
-  const ids = fetchProviderModels(key).then(({ entries }) => entries.map(({ id }) => id));
+  const listing = await fetchProviderModels(key);
 
-  listings.set(cacheKey, { until: Date.now() + LISTING_TTL_MS, ids });
+  if (listing.error !== null) return [];
+
+  const ids = buildModelCatalog(key.provider, listing.entries, [model]).map(({ id }) => id);
+
+  if (ids.length) listings.set(cacheKey, { until: now + LISTING_TTL_MS, ids });
 
   return ids;
 };
 
-const servedDefault = async (key: ProviderKey, model: string) => {
+export const resolveGatewayModel = async (key: ProviderKey, model: string) => {
+  if (openScope()) {
+    throw new Error('The gateway model was looked up inside a database transaction');
+  }
+
   if (key.provider !== 'erxes' || model !== defaultModelOf(key.provider)) return model;
 
-  const ids = await servedIds(key);
+  const ids = await servedChatIds(key, model);
   const [first] = ids;
 
   return first && !ids.includes(model) ? first : model;
 };
+
+export const withServedModel = async <K extends ProviderKey & { model: string }>(key: K) => ({
+  ...key,
+  model: await resolveGatewayModel(key, key.model),
+});
 
 type Asked = { provider?: AssistantProvider | undefined; model?: string | undefined };
 
@@ -64,12 +98,8 @@ export const chosenModel = async (client: Db, asked: Asked = {}) => {
       : provider && defaultModelOf(provider);
 
   const connection = connected.find((entry) => entry.provider === provider);
-  const model = offered.model ?? fallback;
 
-  return {
-    connection,
-    model: connection?.key && model ? await servedDefault(connection.key, model) : model,
-  };
+  return { connection, model: offered.model ?? fallback };
 };
 
 export const modelKey = async (client: Db, asked: Asked = {}) => {

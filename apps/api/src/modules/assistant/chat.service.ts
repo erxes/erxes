@@ -15,7 +15,7 @@ import { StorageBusy } from '~/modules/agents/storage';
 import { watchConversation } from '~/modules/agents/watch';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
-import { pickedModelKey } from './connections.service';
+import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
 import { lockedEvents } from './lockedView';
@@ -117,7 +117,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
-  const { thread, key, parts } = await withOrg(orgId, async (tx) => {
+  const { thread, picked, parts } = await withOrg(orgId, async (tx) => {
     const usable = await pickedModelKey(tx, { provider: request.provider, model: request.model });
 
     const row = request.threadId
@@ -131,11 +131,12 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     return {
       thread: row,
-      key: usable,
+      picked: usable,
       parts: await withTurnContext(tx, row.id, request.message.parts, turn),
     };
   });
 
+  const key = await withServedModel(picked);
   const modelId = key.model;
   const { agent, scope } = threadAgent(thread);
 
