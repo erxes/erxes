@@ -14,10 +14,9 @@ import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
 import { transcriptOf } from './transcriptRows';
+import { useHistory } from './useHistory';
 import { useModelRun } from './useModelRun';
-import { conversationOptions, useThread } from './useThread';
-
-const EMPTY_VIEW = { entries: [], docs: {} };
+import { conversationOptions, shownView, useThread } from './useThread';
 
 const useRunEnded = (running: boolean, onEnded: () => void) => {
   const previous = useRef(running);
@@ -74,7 +73,10 @@ export const useConversation = (
   const thread = useThread(tab.threadId);
   const watch = useQuery(conversationOptions(tab.threadId));
   const [startedEmpty] = useState(tab.threadId === null);
-  const transcript = transcriptOf(watch.data ?? EMPTY_VIEW);
+  const transcript = transcriptOf(shownView(watch.data));
+
+  const history = useHistory(tab.threadId, watch.data, transcript.messages);
+
   const stopWanted = useRef(false);
   const onError = (error: Error) => toast({ variant: 'destructive', title: messageOf(error) });
   const stopThread = useMutation(orpc.assistant.stopThread.mutationOptions({ onError }));
@@ -136,6 +138,7 @@ export const useConversation = (
     thread,
     watch,
     transcript,
+    history,
     loaded: startedEmpty || watch.status !== 'pending',
     busy,
     block,

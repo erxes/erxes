@@ -139,3 +139,5 @@ export const SKILL_OWNER_KINDS = ['org', 'member', 'agent', 'plugin_agent'] as c
 export const SKILL_AUTHORS = ['agent', 'member'] as const;
 
 export const SKILL_SCOPES = ['member', 'org'] as const;
+
+export const ENTRY_ORDERS = ['ascending', 'descending'] as const;

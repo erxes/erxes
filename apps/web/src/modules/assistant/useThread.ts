@@ -1,7 +1,14 @@
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { applyImmutable } from '@earendil-works/chord/delta';
+import {
+  ConversationTranscript,
+  type EntryLoader,
+  type TranscriptView,
+} from '@earendil-works/pi-durable';
 import type { AssistantWatchEvent } from '@erxes/core-contract';
 import {
   experimental_streamedQuery as streamedQuery,
+  type QueryClient,
   queryOptions,
   skipToken,
   useQuery,
@@ -15,6 +22,8 @@ import { agentRefOf, useChatAgent } from './chatAgent';
 
 /** How soon to watch again after the server ends a watch: it went idle, or another server runs it. */
 const REWATCH_MS = 1500;
+
+const HISTORY_PAGE = 100;
 
 type View = Extract<AssistantWatchEvent, { value: unknown }>['value'];
 
@@ -51,6 +60,34 @@ export const useTabTitle = (tab: AssistantTab) => {
   };
 };
 
+const loaderOf =
+  (threadId: string): EntryLoader =>
+  async (query, limit, context) => {
+    const page = await orpc.assistant.entries.call(
+      { id: threadId, ...query, limit },
+      context.abortSignal ? { signal: context.abortSignal } : {},
+    );
+
+    return page.more ? { items: page.entries, next: {} } : { items: page.entries };
+  };
+
+export interface Followed {
+  window: View;
+  history: ConversationTranscript;
+  view: TranscriptView;
+}
+
+const followed = (threadId: string) => (data: Followed | null, event: AssistantWatchEvent) => {
+  const window = follow(data?.window ?? null, event);
+
+  if (!window) return data;
+
+  const history =
+    data?.history ?? new ConversationTranscript(loaderOf(threadId), { pageSize: HISTORY_PAGE });
+
+  return { window, history, view: history.merge(window) };
+};
+
 /**
  * The conversation as the server commits it: the view, changed by each event, watched again
  * while the panel shows it. Leaving aborts the watch.
@@ -59,13 +96,64 @@ export const conversationOptions = (threadId: string | null) =>
   queryOptions({
     queryKey: orpc.assistant.watch.key({ input: { id: threadId ?? '' } }),
     queryFn: threadId
-      ? streamedQuery<AssistantWatchEvent, View | null>({
+      ? streamedQuery<AssistantWatchEvent, Followed | null>({
           streamFn: ({ signal }) => orpc.assistant.watch.call({ id: threadId }, { signal }),
           refetchMode: 'append',
-          reducer: follow,
+          reducer: followed(threadId),
           initialValue: null,
         })
       : skipToken,
     refetchInterval: (query) => (query.state.status === 'error' ? false : REWATCH_MS),
     refetchIntervalInBackground: true,
   });
+
+const EMPTY_VIEW = { entries: [], docs: {} };
+
+export const shownView = (data: Followed | null | undefined) =>
+  data
+    ? {
+        entries: data.view.items.flatMap((item) => (item.kind === 'entry' ? [item.entry] : [])),
+        docs: data.view.docs,
+      }
+    : EMPTY_VIEW;
+
+const isWhole = (view: TranscriptView) => view.items.every((item) => item.kind === 'entry');
+
+const loadPage = (history: ConversationTranscript, view: TranscriptView) => {
+  const gap = view.items.find((item) => item.kind === 'gap');
+
+  return gap?.kind === 'gap'
+    ? history.fillGap(gap, BACKGROUND_CONTEXT)
+    : history.loadEarlier(BACKGROUND_CONTEXT);
+};
+
+const loadAll = async (
+  history: ConversationTranscript,
+  view: TranscriptView,
+): Promise<TranscriptView> =>
+  isWhole(view) ? view : loadAll(history, await loadPage(history, view));
+
+const loadInto = async (
+  client: QueryClient,
+  threadId: string,
+  load: (history: ConversationTranscript, view: TranscriptView) => Promise<TranscriptView>,
+) => {
+  const { queryKey } = conversationOptions(threadId);
+  const data = client.getQueryData(queryKey);
+
+  if (!data) return null;
+
+  await load(data.history, data.view);
+
+  return (
+    client.setQueryData(queryKey, (current) =>
+      current ? { ...current, view: current.history.merge(current.window) } : current,
+    ) ?? null
+  );
+};
+
+export const loadMoreHistory = (client: QueryClient, threadId: string) =>
+  loadInto(client, threadId, loadPage);
+
+export const loadWholeHistory = (client: QueryClient, threadId: string) =>
+  loadInto(client, threadId, loadAll);

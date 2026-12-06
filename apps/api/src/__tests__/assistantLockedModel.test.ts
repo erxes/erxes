@@ -11,50 +11,12 @@ import { textOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
 import { fakeResponses } from './fakeResponses';
+import { Live, leaksIn, locked, POOL_KEY as KEY, settled } from './lockedModel';
 import { type CoreClient, useTwoOrgs } from './support';
-
-const KEY = 'pool-key-for-locked-tests-0001';
 
 const OWN_KEY = 'own-openai-key-for-locked-0001';
 
-const LEAKS = [/gpt-6/i, /openai/i, /codex/i, /resp_secret/, /enc_sig/, /pool/i, /127\.0\.0\.1/];
-
-const leaksIn = (value: unknown) => {
-  const text = JSON.stringify(value);
-
-  return LEAKS.filter((pattern) => pattern.test(text)).map(String);
-};
-
 const VENDOR_KEY = 'openai/0123456789abcdef01234567';
-
-const locked = (baseUrl: string, changes: Record<string, unknown> = {}) =>
-  customProviders.parse(
-    JSON.stringify([
-      {
-        id: 'pool',
-        name: 'Pool',
-        baseUrl,
-        apiKey: KEY,
-        api: 'openai-responses',
-        defaultModel: 'gpt-6-luna',
-        modelLabel: 'Erxes AI',
-        discoverModels: false,
-        exclusive: true,
-        ...changes,
-      },
-    ]),
-  );
-
-const Live = z.looseObject({ run: z.unknown().optional(), runFailure: z.unknown().optional() });
-
-const settled = (view: ConversationView) => {
-  const live = Live.safeParse(view.docs['pi.live']).data;
-
-  return (
-    live?.run === undefined &&
-    view.entries.flatMap((entry) => entry.model ?? []).at(-1)?.role === 'assistant'
-  );
-};
 
 const watched = async (api: CoreClient, threadId: string) => {
   const events: unknown[] = [];

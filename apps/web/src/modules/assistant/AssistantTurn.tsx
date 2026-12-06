@@ -79,13 +79,14 @@ export const AssistantTurn = ({
     <article aria-busy={working} className="group/turn flex min-w-0 flex-col gap-3">
       <RunTrace rows={activity} live={working} startedAt={startedAt} endedAt={endedAt} />
       {shown.map((row) => (
-        <Row
-          key={row.key}
-          row={row}
-          last={last}
-          superseded={row.kind === 'text' && row.key !== lastText}
-          actions={actions}
-        />
+        <div key={row.key} data-row={row.key}>
+          <Row
+            row={row}
+            last={last}
+            superseded={row.kind === 'text' && row.key !== lastText}
+            actions={actions}
+          />
+        </div>
       ))}
       {!working && text && (
         <div
