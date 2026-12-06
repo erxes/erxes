@@ -1261,6 +1261,13 @@
       "when": 1796583045539,
       "tag": "0179_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1796590742013,
+      "tag": "0180_drop_agent_usage",
+      "breakpoints": true
     }
   ]
 }
