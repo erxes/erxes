@@ -171,6 +171,7 @@ export const assistantAgent: Agent = {
           models: modelsFor(keys),
           extensions: [extension],
           agent: { extensions: [extension] },
+          shouldReopen: mind.shouldReopen,
         };
       }),
     );

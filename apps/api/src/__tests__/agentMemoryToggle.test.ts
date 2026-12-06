@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { chat, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
-import { type ChatRequest, systemOf } from './fakeModel';
+import { type ChatRequest, systemOf, textOf } from './fakeModel';
 import { type HrAssistant, hrAssistant } from './pluginRest';
 import { useTwoOrgs } from './support';
 
@@ -9,8 +9,15 @@ const KEY = 'fake-kimi-key-for-tests-0178';
 
 const MEMORY_LINE = 'These facts were remembered from earlier conversations';
 
+const REMOVED = 'Removed system prompt section "memory"';
+
+const FACT = 'Reply in Japanese';
+
 const toolsOf = (request: ChatRequest | undefined) =>
   (request?.tools ?? []).map((tool) => tool.function.name);
+
+const lastSystemOf = (request: ChatRequest) =>
+  textOf(request.messages.findLast((message) => message.role === 'system')?.content ?? '');
 
 describe('turning memory on or off reaches open conversations', () => {
   useTestDatabase();
@@ -22,7 +29,27 @@ describe('turning memory on or off reaches open conversations', () => {
   const lastRequest = () => {
     const last = model.chats().at(-1);
 
-    return { tools: toolsOf(last), system: last ? systemOf(last) : '' };
+    return {
+      tools: toolsOf(last),
+      system: last ? systemOf(last) : '',
+      update: last ? lastSystemOf(last) : '',
+    };
+  };
+
+  const expectOff = () => {
+    const turn = lastRequest();
+
+    expect(turn.tools).not.toContain('remember');
+    expect(turn.tools).not.toContain('forget');
+    expect(turn.update).toContain(REMOVED);
+    expect(turn.system).not.toContain(FACT);
+  };
+
+  const expectOn = () => {
+    const turn = lastRequest();
+
+    expect(turn.tools).toContain('remember');
+    expect(turn.update).toContain(FACT);
   };
 
   beforeAll(async () => {
@@ -46,16 +73,13 @@ describe('turning memory on or off reaches open conversations', () => {
     expect(lastRequest().system).toContain(MEMORY_LINE);
 
     await t.owner().assistant.setMemory({ enabled: false });
+    await t.owner().assistant.saveMemory({ content: FACT });
     await send(threadId);
-
-    expect(lastRequest().tools).not.toContain('remember');
-    expect(lastRequest().system).not.toContain(MEMORY_LINE);
+    expectOff();
 
     await t.owner().assistant.setMemory({ enabled: true });
     await send(threadId);
-
-    expect(lastRequest().tools).toContain('remember');
-    expect(lastRequest().system).toContain(MEMORY_LINE);
+    expectOn();
   });
 
   it("follows an agent's switch in its open conversation", async () => {
@@ -71,13 +95,12 @@ describe('turning memory on or off reaches open conversations', () => {
     expect(lastRequest().tools).toContain('remember');
 
     await t.owner().agents.update({ id: agent.id, memory: false });
+    await t.owner().agents.saveMemory({ id: agent.id, content: FACT });
     await ask();
-    expect(lastRequest().tools).not.toContain('remember');
-    expect(lastRequest().system).not.toContain(MEMORY_LINE);
+    expectOff();
 
     await t.owner().agents.update({ id: agent.id, memory: true });
     await ask();
-    expect(lastRequest().tools).toContain('remember');
-    expect(lastRequest().system).toContain(MEMORY_LINE);
+    expectOn();
   });
 });

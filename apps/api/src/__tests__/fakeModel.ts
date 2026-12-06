@@ -46,7 +46,7 @@ export type Script = (request: ChatRequest) => Reply;
 
 export type Titles = (prompt: string) => string;
 
-const textOf = (content: ChatRequest['messages'][number]['content']) =>
+export const textOf = (content: ChatRequest['messages'][number]['content']) =>
   typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('');
 
 const isTitleRequest = (request: ChatRequest) =>

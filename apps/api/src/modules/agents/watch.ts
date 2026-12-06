@@ -8,7 +8,7 @@ import { StorageBusy } from './storage';
 
 /** Reads a conversation as stored: a read-only Harness over what was committed, with no setup. */
 const readView = async (agent: Agent, scope: AgentScope, conversationId: ConversationId) => {
-  const harness = await open(agent, scope, true);
+  const { harness } = await open(agent, scope, true);
 
   try {
     const conversation = await harness.conversation(conversationId, BACKGROUND_CONTEXT);

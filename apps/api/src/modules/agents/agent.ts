@@ -20,6 +20,7 @@ interface AgentSetup {
   settings?: HarnessSettings;
   /** The root conversation's agent when the conversation is new. */
   agent?: AgentChange;
+  shouldReopen?: () => Promise<boolean>;
 }
 
 /** What a read-only view opens with: no models or tools, so it needs no agent's setup. */

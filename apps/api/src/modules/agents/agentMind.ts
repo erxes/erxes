@@ -58,5 +58,6 @@ export const agentMind = async (tx: Db, mind: Mind) => {
   return {
     tools: [...skills.tools, ...memory.tools],
     sections: [...skills.sections, ...memory.sections],
+    shouldReopen: memory.shouldReopen,
   };
 };

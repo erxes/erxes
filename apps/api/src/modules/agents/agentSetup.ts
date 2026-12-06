@@ -275,5 +275,6 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     models: modelsFor([key]),
     extensions: [extension],
     agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
+    shouldReopen: mind.shouldReopen,
   };
 };

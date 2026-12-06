@@ -128,7 +128,8 @@ const updateMemory = async (client: Db, owner: MemoryOwner, id: string, edit: Ed
     .select({ customerId: agentMemories.customerId, key: agentMemories.key })
     .from(agentMemories)
     .where(and(eq(agentMemories.id, id), ownedBy(owner)))
-    .limit(1);
+    .limit(1)
+    .for('update');
 
   if (!found) throw notFound('Memory');
 
@@ -189,17 +190,24 @@ const upsertMemory = async (
 };
 
 const freeKey = async (client: Db, scope: MemoryScope, content: string) => {
+  const [same] = await client
+    .select({ key: agentMemories.key })
+    .from(agentMemories)
+    .where(and(inScope(scope), eq(agentMemories.content, content)))
+    .orderBy(desc(agentMemories.updatedAt))
+    .limit(1);
+
+  if (same) return same.key;
+
   const base = keyFor(content);
 
   const [taken] = await client
-    .select({ content: agentMemories.content })
+    .select({ id: agentMemories.id })
     .from(agentMemories)
     .where(and(inScope(scope), eq(agentMemories.key, base)))
     .limit(1);
 
-  if (!taken || taken.content.trim() === content.trim()) return base;
-
-  return `${base.slice(0, 56)}-${newId(6).toLowerCase()}`;
+  return taken ? `${base.slice(0, 56)}-${newId(6).toLowerCase()}` : base;
 };
 
 export type MemoryTarget = MemoryOwner & { customerId?: string | null | undefined };

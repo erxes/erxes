@@ -57,7 +57,8 @@ export const moveMemories = async (tx: Db, keepId: string, otherIds: string[]) =
       updatedAt: agentMemories.updatedAt,
     })
     .from(agentMemories)
-    .where(inArray(agentMemories.customerId, otherIds));
+    .where(inArray(agentMemories.customerId, otherIds))
+    .for('update');
 
   if (!facts.length) return;
 

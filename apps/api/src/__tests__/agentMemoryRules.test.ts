@@ -83,6 +83,19 @@ describe('agent memory rules', () => {
     expect(hours).toEqual([expect.objectContaining({ id: replaced.id, content: 'Open 10 to 6' })]);
   });
 
+  it('saves a repeated keyless fact once', async () => {
+    const agent = await newAgent('Repeats');
+
+    const save = (content: string) => t.owner().agents.saveMemory({ id: agent.id, content });
+
+    await save('The customer prefers delivery on Mondays');
+    const friday = await save('The customer prefers delivery on Fridays');
+    const again = await save('The customer prefers delivery on Fridays');
+
+    expect(again).toMatchObject({ id: friday.id, key: friday.key });
+    expect((await t.owner().agents.memories({ id: agent.id })).data).toHaveLength(2);
+  });
+
   it('an edit keeps its key and customer unless it names new ones', async () => {
     const agent = await newAgent('Scopes');
     const ann = await t.owner().customers.create({ firstName: 'Ann' });

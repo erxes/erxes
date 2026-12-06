@@ -105,10 +105,8 @@ const memoryTools = (setup: MemorySetup) => [
   }),
 ];
 
-export const memoryExtension = (setup: MemorySetup) =>
-  setup.enabled
-    ? {
-        tools: setup.canWrite ? memoryTools(setup) : [],
-        sections: [section('memory', () => memoryText(setup))],
-      }
-    : { tools: [], sections: [] };
+export const memoryExtension = (setup: MemorySetup) => ({
+  tools: setup.enabled && setup.canWrite ? memoryTools(setup) : [],
+  sections: setup.enabled ? [section('memory', () => memoryText(setup))] : [],
+  shouldReopen: async () => (await enabledNow(setup)) !== setup.enabled,
+});

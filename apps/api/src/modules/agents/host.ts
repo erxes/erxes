@@ -31,6 +31,7 @@ interface Running {
   idle?: NodeJS.Timeout;
   stale?: boolean;
   closing?: Promise<void>;
+  shouldReopen?: () => Promise<boolean>;
 }
 
 const running = new Map<string, Promise<Running>>();
@@ -113,7 +114,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
     if (!readOnly)
       await harness.root(BACKGROUND_CONTEXT, setup.agent ? { agent: setup.agent } : {});
 
-    return harness;
+    return { harness, shouldReopen: setup.shouldReopen };
   } catch (error) {
     await storage.close(BACKGROUND_CONTEXT).catch(() => undefined);
     throw error;
@@ -151,8 +152,8 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 };
 
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
-  const started = open(agent, scope, false).then((harness) => {
-    const entry: Running = { harness, holds: 0 };
+  const started = open(agent, scope, false).then(({ harness, shouldReopen }) => {
+    const entry: Running = { harness, holds: 0, ...(shouldReopen ? { shouldReopen } : {}) };
 
     // A storage error or a lost lease ends the Harness; the next use opens it again.
     void harness.closed.finally(() => {
@@ -172,10 +173,18 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   return started;
 };
 
+const inUse = (entry: Running) => entry.holds > 0 || entry.harness.wake().active;
+
 const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
   const entry = await (running.get(storageKey) ?? start(agent, scope, storageKey));
 
-  if (!entry.stale || entry.harness.wake().active) return entry;
+  if (inUse(entry)) return entry;
+
+  if (!entry.stale && !(await entry.shouldReopen?.())) return entry;
+
+  entry.stale = true;
+
+  if (inUse(entry)) return entry;
 
   await close(storageKey, entry);
 
@@ -348,9 +357,14 @@ const evictHere = (prefixes: readonly string[]) =>
 
         entry.stale = true;
 
-        if (!entry.harness.wake().active) await close(storageKey, entry);
+        if (!inUse(entry)) await close(storageKey, entry);
       }),
   );
+
+const evictLogged = (prefixes: readonly string[]) =>
+  evictHere(prefixes).catch((error: unknown) => {
+    log.warn({ err: error, prefixes }, 'agents: could not close conversations');
+  });
 
 const EVICT_CHUNK = 100;
 
@@ -368,11 +382,11 @@ export const evictConversations = async (client: Db, orgId: string, prefixes: st
   });
 };
 
+liveHub.on('resync', () => void evictLogged(['']));
+
 liveHub.on('signal', (signal: LiveSignal) => {
   if (signal.k === 'agent-evict') {
-    evictHere(signal.s).catch((error: unknown) => {
-      log.warn({ err: error, prefixes: signal.s }, 'agents: could not close conversations');
-    });
+    void evictLogged(signal.s);
 
     return;
   }

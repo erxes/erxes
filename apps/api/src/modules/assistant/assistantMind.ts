@@ -40,5 +40,6 @@ export const assistantMind = async (tx: Db, self: Self) => {
   return {
     tools: [...skills.tools, ...memory.tools],
     sections: [...skills.sections, ...memory.sections],
+    shouldReopen: memory.shouldReopen,
   };
 };
