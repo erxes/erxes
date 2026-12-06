@@ -145,6 +145,25 @@ const base = oc.errors({
 const InvoiceRef = z.object({ invoiceId: Id });
 
 /**
+ * A bill the eBarimt portal shows, as it shows it: the number (ДДТД, 33 digits), the date and
+ * time it was issued, and its lottery number when it has one.
+ */
+export const PortalBill = z.object({
+  id: Id,
+  billId: z
+    .string()
+    .trim()
+    .regex(/^\d{33}$/, '33 digits'),
+  billDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, 'YYYY-MM-DD HH:MM:SS'),
+  lottery: z.string().trim().min(1).max(40).optional(),
+});
+
+export type PortalBill = z.infer<typeof PortalBill>;
+
+/**
  * eBarimt, Mongolia's tax receipts, as an integration (Settings ›
  * Integrations, `integrations.manage`). An organisation keeps one or more configs, each a
  * merchant's PosAPI; an invoice's `ebarimtId` picks one, else the default issues. When that
@@ -255,6 +274,16 @@ export const ebarimtContract = {
         'Set an unconfirmed receipt aside (it stays listed, inactive) and sync its invoice, which issues a new receipt. Only when the eBarimt portal shows no bill for the sale: else the sale is billed twice. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
     })
     .input(z.object({ id: Id }))
+    .output(z.object({ ok: z.literal(true) })),
+  markIssued: base
+    .route({
+      method: 'POST',
+      path: '/ebarimt/receipts/{id}/issued',
+      summary: 'Record an unconfirmed receipt as issued',
+      description:
+        'The eBarimt portal shows the bill PosAPI never confirmed: record its number (ДДТД) and date exactly as the portal shows them, so a later refund returns that bill. Then the invoice syncs as usual. Sent again with the same bill it answers ok. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
+    })
+    .input(PortalBill)
     .output(z.object({ ok: z.literal(true) })),
   setBuyer: base
     .route({

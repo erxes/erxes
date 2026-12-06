@@ -3282,6 +3282,16 @@
         }
       }
     },
+    "markIssued": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/receipts/{id}/issued"
+        }
+      }
+    },
     "setBuyer": {
       "~orpc": {
         "errorMap": {},

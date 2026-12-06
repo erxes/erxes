@@ -13,6 +13,7 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { MarkIssued } from './MarkIssuedDialog';
 
 const STATUS_BADGE = {
   pending: 'secondary',
@@ -85,10 +86,11 @@ const Unconfirmed = ({ id }: { id: string }) => {
       <p className="text-xs text-warning-text">
         {t(
           'unconfirmed-help',
-          'PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows no bill for the sale, send it again.',
+          'PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows the bill, record it as already issued; if not, send it again.',
         )}
       </p>
-      <span className="ml-auto shrink-0">
+      <span className="ml-auto flex shrink-0 gap-2">
+        <MarkIssued id={id} />
         <SendUnconfirmed id={id} />
       </span>
     </div>

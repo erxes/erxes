@@ -1,4 +1,4 @@
-import type { CursorQuery, EbarimtReceipt, TaxBuyer } from '@erxes/core-contract';
+import type { CursorQuery, EbarimtReceipt, PortalBill, TaxBuyer } from '@erxes/core-contract';
 import {
   caller,
   type Db,
@@ -13,7 +13,7 @@ import { keysetPage } from '~/lib/keyset';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { configOf, RECEIPT_CURRENCY } from './plan';
 import { findCompany } from './posapi';
-import { queueReceiptSync } from './sync';
+import { queueReceiptSync, recordAnswer } from './sync';
 
 /** A plugin reads and changes only its own invoices' receipts. */
 const ownSource = () => {
@@ -164,6 +164,55 @@ export const sendAgain = async (client: Db, id: string) => {
     targetId: receipt.id,
     targetLabel: invoice.description,
     metadata: { invoiceId: invoice.id },
+  });
+  await queueReceiptSync(client, invoice);
+
+  return { ok: true as const };
+};
+
+/**
+ * Records the bill the eBarimt portal shows for an unconfirmed receipt, as if PosAPI had
+ * answered with it, then syncs the invoice: a refund or buyer change held meanwhile goes on.
+ * Sent twice with the same bill, the second finds it recorded and answers the same.
+ */
+export const markIssued = async (client: Db, { id, ...bill }: PortalBill) => {
+  const [receipt] = await client
+    .select()
+    .from(ebarimtReceipts)
+    .where(eq(ebarimtReceipts.id, id))
+    .limit(1)
+    .for('update');
+
+  if (!receipt?.invoiceId) throw notFound('Receipt');
+
+  const { invoice } = await invoiceToSync(client, receipt.invoiceId);
+
+  const recorded = receipt.billId === bill.billId && receipt.billDate === bill.billDate;
+
+  if (receipt.status === 'success' && recorded) return { ok: true as const };
+
+  if (receipt.kind !== 'put' || receipt.status !== 'unconfirmed' || receipt.inactiveAt) {
+    throw fail(
+      'RECEIPT_NOT_UNCONFIRMED',
+      'Only an unconfirmed receipt still in force can be recorded as issued',
+    );
+  }
+
+  const lottery = bill.lottery ?? null;
+
+  await recordAnswer(client, invoice, receipt, {
+    ok: true,
+    ...bill,
+    lottery,
+    qrData: null,
+    response: { enteredFrom: 'eBarimt portal', id: bill.billId, date: bill.billDate, lottery },
+  });
+  await recordAudit(client, {
+    action: 'ebarimt.receipt_marked_issued',
+    targetType: 'ebarimt_receipt',
+    targetId: receipt.id,
+    targetLabel: invoice.description,
+    metadata: { invoiceId: invoice.id, ...bill },
   });
   await queueReceiptSync(client, invoice);
 

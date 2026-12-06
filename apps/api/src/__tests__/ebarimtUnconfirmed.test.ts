@@ -16,6 +16,9 @@ const cash = (referenceId: string) => ({
   dedupeKey: `sale-${referenceId}`,
 });
 
+/** A bill number (ДДТД) as the eBarimt portal shows one: 33 digits. */
+const PORTAL_BILL = '037900846788001094060011200061234';
+
 /** A promise that stays pending until `open()`. */
 const gate = () => {
   let resolve: (() => void) | undefined;
@@ -249,6 +252,55 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
       status: 409,
       code: 'RECEIPT_NOT_UNCONFIRMED',
     });
+  });
+
+  it('records the bill the eBarimt portal shows, then returns that one on a refund', async () => {
+    fake.lose = 'cut';
+
+    const invoice = await t.hr().payments.recordPayment(cash('portal'));
+
+    try {
+      await runAll();
+    } finally {
+      fake.lose = null;
+    }
+
+    await t.hr().payments.refund({ id: invoice.id, reason: 'All back', manual: true });
+    await runAll();
+
+    const [held] = await receiptsOf(invoice.id);
+    const before = { puts: fake.puts.length, deletes: fake.deletes.length };
+    const bill = { id: held?.id ?? '', billId: PORTAL_BILL, billDate: '2026-12-06 10:15:00' };
+
+    expect(held?.status).toBe('unconfirmed');
+    expect(held?.error).toContain('waits');
+    await expect(t.other().ebarimt.markIssued(bill)).rejects.toMatchObject({ status: 404 });
+    await expect(t.owner().ebarimt.markIssued({ ...bill, billId: 'BILL1' })).rejects.toMatchObject({
+      status: 400,
+    });
+
+    await t.owner().ebarimt.markIssued({ ...bill, lottery: 'AB 12345678' });
+    // Sent twice: the second finds it recorded as entered.
+    await t.owner().ebarimt.markIssued({ ...bill, lottery: 'AB 12345678' });
+    await expect(
+      t.owner().ebarimt.markIssued({ ...bill, billDate: '2026-12-06 10:16:00' }),
+    ).rejects.toMatchObject({ status: 409, code: 'RECEIPT_NOT_UNCONFIRMED' });
+    expect((await receiptsOf(invoice.id))[0]).toMatchObject({
+      status: 'success',
+      billId: PORTAL_BILL,
+      lottery: 'AB 12345678',
+      error: null,
+    });
+
+    await runAll();
+    expect(fake.puts).toHaveLength(before.puts);
+    expect(fake.deletes.slice(before.deletes)).toEqual([
+      { id: PORTAL_BILL, date: '2026-12-06 10:15:00' },
+    ]);
+    expect(await receiptsOf(invoice.id)).toMatchObject([
+      { kind: 'return', status: 'success' },
+      { kind: 'put', status: 'success', billId: PORTAL_BILL },
+    ]);
   });
 
   it('counts every unconfirmed receipt still in force as needing attention', async () => {

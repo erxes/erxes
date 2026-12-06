@@ -224,8 +224,11 @@ const send = async (posApiUrl: string, plan: Plan) => {
   return putReceipt(posApiUrl, plan.built.request);
 };
 
-/** Records PosAPI's answer; a success makes the receipt it replaced or returned inactive. */
-const record = async (
+/**
+ * Records PosAPI's answer, or what staff read off the eBarimt portal for an unconfirmed one;
+ * a success makes the receipt it replaced or returned inactive.
+ */
+export const recordAnswer = async (
   tx: Db,
   invoice: { id: string; source: string; referenceType: string; referenceId: string },
   receipt: ReceiptRow,
@@ -326,7 +329,7 @@ const syncReceipt = async (orgId: string, invoiceId: string) => {
 
   if (!answer) return { receipt, retry: false };
 
-  const recorded = await withOrg(orgId, (tx) => record(tx, read.invoice, receipt, answer));
+  const recorded = await withOrg(orgId, (tx) => recordAnswer(tx, read.invoice, receipt, answer));
 
   log[answer.ok ? 'info' : 'warn'](
     { orgId, invoiceId, receiptId: receipt.id, kind: receipt.kind, error: recorded.error },
