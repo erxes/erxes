@@ -16,7 +16,13 @@ const CallApiInput = z.object({
     .optional(),
 });
 
-const LoadSkillInput = z.object({ name: z.string() });
+const NamedInput = z.object({ name: z.string() });
+
+const KeyedInput = z.object({ key: z.string() });
+
+const NAMED_TOOLS = new Set(['loadSkill', 'saveSkill', 'removeSkill']);
+
+const KEYED_TOOLS = new Set(['remember', 'forget']);
 
 const Refusal = z.object({ ok: z.literal(false), message: z.string() });
 
@@ -144,13 +150,14 @@ const errorOf = (result: ToolResult | undefined, output: unknown) => {
 const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number | null): Step => {
   const tool = call.name;
   const api = tool === 'callApi' ? CallApiInput.safeParse(call.arguments).data : undefined;
-  const skill = tool === 'loadSkill' ? LoadSkillInput.safeParse(call.arguments).data : undefined;
+  const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
+  const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
   const output = result ? parseJson(resultText(result)) : null;
 
   return {
     key: call.id,
     tool,
-    name: api?.procedure ?? skill?.name ?? tool,
+    name: api?.procedure ?? named?.name ?? keyed?.key ?? tool,
     title: api?.title || null,
     ...stepFields(tool, call.arguments, output, api?.procedure),
     status: statusOf(result, output),

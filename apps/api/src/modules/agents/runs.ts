@@ -20,7 +20,7 @@ import { Denial, jsonOf } from '~/modules/apiTools/results';
 import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
-import type { startRun } from './host';
+import type { startRun } from './agentRun';
 import { RUN_ENTRIES_MAX, runEntries } from './blocks';
 import { readAgentStorage } from './storage';
 import { agentTool } from './tool';

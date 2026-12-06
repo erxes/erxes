@@ -136,6 +136,7 @@ export const assistantAppearances = pgTable(
     body: text({ enum: ASSISTANT_AVATAR_BODIES }).default('circle').notNull(),
     color: text({ enum: ASSISTANT_AVATAR_COLORS }).default('ink').notNull(),
     expression: text({ enum: ASSISTANT_AVATAR_EXPRESSIONS }).default('neutral').notNull(),
+    memory: boolean().default(true).notNull(),
     updatedAt: updatedAt(),
   },
   (table) => [

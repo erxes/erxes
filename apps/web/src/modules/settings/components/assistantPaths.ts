@@ -25,6 +25,11 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
       ? [
           { name: t('agents', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
           {
+            name: t('assistant-memory', 'Memory & skills'),
+            to: paths.settings.assistantMemory,
+            icon: IconBrain,
+          },
+          {
             name: t('assistant-connectors', 'Connectors'),
             to: paths.settings.assistantConnectors,
             icon: IconPlug,

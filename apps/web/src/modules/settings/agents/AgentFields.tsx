@@ -1,19 +1,14 @@
 import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import {
-  IconCoins,
-  IconInfoCircle,
-  IconMessageChatbot,
-  IconUsersGroup,
-  IconWorld,
-} from '@tabler/icons-react';
+import { IconCoins, IconInfoCircle, IconMessageChatbot, IconUsersGroup } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { cn, Form, IconTip, Input, Select, Switch, Textarea, useFormat } from 'erxes-ui';
+import { cn, Form, IconTip, Input, Select, Textarea, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Segmented } from '~/components/Segmented';
 import { QueryState } from '~/components/QueryState';
 import { useOffered } from '~/modules/assistant/providers';
 import { usePlan } from '~/modules/saas/usePlan';
+import { AgentSwitches } from './AgentSwitches';
 
 const DEFAULT = 'default';
 
@@ -287,15 +282,7 @@ export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: nu
           <PortalSelect draft={draft} onChange={onChange} />
         </Form.Section>
       )}
-      <Form.Section title={t('web', 'Web')}>
-        <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
-          <span className="flex items-center gap-2">
-            <IconWorld className="size-4 text-muted-foreground" />
-            {t('web-label', 'Search the web and read pages')}
-          </span>
-          <Switch checked={draft.web} onCheckedChange={(web) => onChange({ ...draft, web })} />
-        </label>
-      </Form.Section>
+      <AgentSwitches draft={draft} onChange={onChange} />
       {draft.inTeam && used !== undefined && (
         <Form.Section title={t('usage', 'Usage')}>
           <TokenLimit draft={draft} used={used} onChange={onChange} />

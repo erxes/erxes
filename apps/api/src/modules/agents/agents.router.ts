@@ -2,28 +2,30 @@ import { AgentFailed, type coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
-import { scoped, unscoped } from '~/orpc';
+import { audited, recordOf, scoped, unscoped } from '~/orpc';
 import {
   agentDetails,
   agentOrThrow,
-  conversationsOf,
   createAgent,
   listAgents,
   notifyRun,
-  openChat,
-  removeAgent,
-  restartConversation,
-  tryKey,
   updateAgent,
 } from './agents.service';
 import { madeAgentName } from './agent';
+import { conversationsOf, openChat, restartConversation, tryKey } from './agentChats.service';
 import {
-  agentNamed,
-  askAgent,
-  removeAgent as removeConversation,
-  startRun,
-  storageKeyOf,
-} from './host';
+  agentMemories,
+  agentSkillsOf,
+  clearAgentMemories,
+  removeAgentMemory,
+  removeAgentSkill,
+  removeAgentWithMind,
+  saveAgentMemory,
+  saveAgentSkill,
+} from './agentMind.service';
+import { askAgent, startRun } from './agentRun';
+import { removeAgent as removeConversation, storageKeyOf } from './host';
+import { agentNamed } from './names';
 import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
 import { chargeTo, refuseOverLimit } from './usage';
@@ -121,11 +123,43 @@ export const agentsRouter = {
   update: scoped.agents.update.handler(({ input: { id, ...input } }) =>
     updateAgent(db(), id, input),
   ),
-  remove: scoped.agents.remove.handler(({ input }) => removeAgent(db(), input.id)),
+  remove: scoped.agents.remove.handler(({ input }) => removeAgentWithMind(db(), input.id)),
   try: unscoped.agents.try.handler(({ input }) => tryAgent(input.id, input.text, input.restart)),
   runs: unscoped.agents.runs.handler(({ input }) => runsOf(input.id, input.key)),
   restart: scoped.agents.restart.handler(({ input }) =>
     restartConversation(db(), input.id, input.key),
   ),
   submit: unscoped.agents.submit.handler(({ input }) => submitToAgent(input)),
+  memories: scoped.agents.memories.handler(({ input }) => agentMemories(db(), input.id)),
+  saveMemory: scoped.agents.saveMemory.handler(({ input: { id, ...change } }) =>
+    audited(
+      (tx) => saveAgentMemory(tx, id, change),
+      (row) => recordOf('agent', 'memory_saved', id, { label: row.key }),
+    ),
+  ),
+  removeMemory: scoped.agents.removeMemory.handler(({ input }) =>
+    audited(
+      (tx) => removeAgentMemory(tx, input.id, input.memoryId),
+      () => recordOf('agent', 'memory_removed', input.id),
+    ),
+  ),
+  clearMemories: scoped.agents.clearMemories.handler(({ input }) =>
+    audited(
+      (tx) => clearAgentMemories(tx, input.id),
+      () => recordOf('agent', 'memories_cleared', input.id),
+    ),
+  ),
+  skills: scoped.agents.skills.handler(({ input }) => agentSkillsOf(db(), input.id)),
+  saveSkill: scoped.agents.saveSkill.handler(({ input: { id, ...change } }) =>
+    audited(
+      (tx) => saveAgentSkill(tx, id, change),
+      (row) => recordOf('agent', 'skill_saved', id, { label: row.name }),
+    ),
+  ),
+  removeSkill: scoped.agents.removeSkill.handler(({ input }) =>
+    audited(
+      (tx) => removeAgentSkill(tx, input.id, input.skillId),
+      () => recordOf('agent', 'skill_removed', input.id),
+    ),
+  ),
 };

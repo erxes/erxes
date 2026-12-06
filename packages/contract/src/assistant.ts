@@ -5,6 +5,7 @@ import { assistantAppearances, assistantSettings } from '@erxes/core-db/schema';
 import { eventIterator, oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { assistantMemoryContract } from './agentMemory';
 import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
 import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -314,4 +315,5 @@ export const assistantContract = {
     })
     .input(AssistantAppearance)
     .output(AssistantAppearance),
+  ...assistantMemoryContract,
 };

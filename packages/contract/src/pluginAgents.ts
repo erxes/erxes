@@ -75,6 +75,7 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
     provider: AgentSettings.shape.provider.default(null),
     model: AgentSettings.shape.model.default(null),
     web: AgentSettings.shape.web.default(false),
+    memory: AgentSettings.shape.memory.default(false),
     keyId: Id.nullable().default(null),
     portalId: AgentSettings.shape.portalId.default(null),
     customerId: Id.nullable().default(null),

@@ -12,7 +12,7 @@ import { requestContext } from '~/http/requestContext';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
-import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/host';
+import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
 import { pluginAgent } from '~/modules/agents/pluginAgent';
 import { assistantAgent } from '~/modules/assistant/agent';
 import { madeAgent } from '~/modules/agents/madeAgent';

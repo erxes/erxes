@@ -3,7 +3,9 @@ import {
   IconBolt,
   IconBook,
   IconBook2,
+  IconBrain,
   IconCompass,
+  IconEraser,
   IconFileText,
   IconFlagCheck,
   IconListCheck,
@@ -14,6 +16,7 @@ import {
   IconSearch,
   IconTerminal2,
   IconTool,
+  IconTrash,
   IconWorld,
 } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
@@ -31,6 +34,10 @@ const TOOL_ICONS: Record<string, Icon> = {
   readWebPage: IconWorld,
   searchApi: IconCompass,
   loadSkill: IconBook,
+  saveSkill: IconBook,
+  removeSkill: IconTrash,
+  remember: IconBrain,
+  forget: IconEraser,
   listConnectable: IconPlug,
   runCode: IconTerminal2,
   createArtifact: IconFileText,

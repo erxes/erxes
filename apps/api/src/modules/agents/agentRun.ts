@@ -1,0 +1,95 @@
+import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import type { AgentChange, Harness, InputSubmissionDraft } from '@earendil-works/pi-durable';
+import { config } from '~/config';
+import { fail } from '~/http/errors';
+import { fixedWindow } from '~/http/rateLimit';
+import type { Agent, AgentScope } from './agent';
+import { runEntries, shownBlocks } from './blocks';
+import { withHarness } from './host';
+import { handOffOf, modelOf, replyOf, runFailureText, type RunUsage, usageOf } from './runs';
+
+let runCount: ReturnType<typeof fixedWindow> | undefined;
+
+/** Counts a run against the organisation's runs a minute across every server; 429 past the limit. */
+const countRun = async (orgId: string) => {
+  runCount ??= fixedWindow({ windowSeconds: 60, max: config.agents.runsPerMinute });
+
+  const retryAfter = await runCount(`agent-runs:${orgId}`);
+
+  if (retryAfter !== null) {
+    throw fail(
+      'TOO_MANY_REQUESTS',
+      `The organisation started too many agent runs: try again in ${retryAfter} seconds`,
+    );
+  }
+};
+
+type Root = Awaited<ReturnType<Harness['root']>>;
+
+/**
+ * Opens the root conversation for a run, counted (`countRun`), applies `change` to its agent
+ * and hands it to `use` while the Harness is open. Rejects with `StorageBusy` while another
+ * server runs the conversation.
+ */
+const inRoot = async <T>(
+  agent: Agent,
+  scope: AgentScope,
+  change: AgentChange | undefined,
+  use: (root: Root) => Promise<T>,
+) => {
+  await countRun(scope.orgId);
+
+  return withHarness(agent, scope, async (harness) => {
+    const root = await harness.root(BACKGROUND_CONTEXT);
+
+    if (change) await root.configure(change, BACKGROUND_CONTEXT);
+
+    return use(root);
+  });
+};
+
+/** Starts a run in the root conversation by submitting `input`; see `inRoot`. */
+export const startRun = (
+  agent: Agent,
+  scope: AgentScope,
+  input: InputSubmissionDraft,
+  change?: AgentChange,
+) => inRoot(agent, scope, change, (root) => root.submit(input, BACKGROUND_CONTEXT));
+
+/**
+ * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model
+ * that gave it and why it handed off; 502 `AGENT_RUN_FAILED` says why it gave none. `spent`
+ * hears the tokens the run used, answered or not.
+ */
+export const askAgent = (
+  agent: Agent,
+  scope: AgentScope,
+  input: InputSubmissionDraft,
+  change?: AgentChange,
+  spent?: (usage: RunUsage) => Promise<unknown>,
+) =>
+  inRoot(agent, scope, change, async (root) => {
+    const submission = await root.submit(input, BACKGROUND_CONTEXT);
+    const settled = await submission.wait(BACKGROUND_CONTEXT);
+    const last = settled.status === 'done' ? settled.answer : undefined;
+    const first = settled.type === 'input' ? settled.entry : undefined;
+    const run = first === undefined ? [] : await runEntries(root, first, last);
+
+    await spent?.(usageOf(run));
+
+    if (settled.status !== 'done')
+      throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));
+
+    const answer = settled.type === 'input' ? replyOf(run, settled.answer) : '';
+
+    if (!answer) {
+      throw fail('AGENT_RUN_FAILED', 'It ended its turn without a word to the customer.');
+    }
+
+    return {
+      answer,
+      blocks: shownBlocks(run),
+      model: modelOf(run) ?? '',
+      handedOff: handOffOf(run)?.reason ?? null,
+    };
+  });

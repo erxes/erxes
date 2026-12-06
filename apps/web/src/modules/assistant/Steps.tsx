@@ -2,7 +2,7 @@ import { IconAlertTriangle, IconCompass } from '@tabler/icons-react';
 import { Button, Collapsible, cn } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ActivityRow, intentsOf, searchLabel, stepLabel } from './stepLabels';
+import { type ActivityRow, intentsOf, searchLabel, stepLabel, stepNote } from './stepLabels';
 import { STATUS_TONE, ToolIcon, useConnectorIcon } from './toolMeta';
 import type { Step } from './transcriptRows';
 import { isWebStep, StepError, WebStepCard } from './WebStepCards';
@@ -117,6 +117,12 @@ const StepDetail = ({ step }: { step: Step }) => {
   return null;
 };
 
+const StepNote = ({ step }: { step: Step }) => {
+  const note = stepNote(step);
+
+  return note ? <p className="text-xs break-words text-foreground">{note}</p> : null;
+};
+
 const RawDetails = ({ step }: { step: Step }) => {
   const { t } = useTranslation('assistant');
 
@@ -192,6 +198,7 @@ const StepRow = ({
         <Collapsible.Panel>
           <div className="flex flex-col gap-2 pt-1 pb-2 pl-9">
             <StepError step={step} />
+            <StepNote step={step} />
             {web ? <WebDetails step={step} /> : <RawDetails step={step} />}
           </div>
         </Collapsible.Panel>

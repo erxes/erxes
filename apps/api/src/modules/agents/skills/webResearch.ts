@@ -1,4 +1,4 @@
-import type { Skill } from './skills';
+import type { Skill } from './builtIn';
 
 export const WEB_RESEARCH_GUIDE = `Use the web only for facts outside the workspace: news, prices, public companies, documentation, laws, anything that changes or you aren't sure of. Workspace data always comes from the API, never the web.
 

@@ -121,8 +121,10 @@ export const paths = {
     agents: '/settings/agents',
     agentNew: '/settings/agents/new',
     agentOf: (agentId: string) => `/settings/agents/${id(agentId)}`,
+    agentTab: (agentId: string, tab: string) => `/settings/agents/${id(agentId)}?tab=${id(tab)}`,
     assistantLook: '/settings/assistant-look',
     assistantConnectors: '/settings/assistant-connectors',
+    assistantMemory: '/settings/assistant-memory',
     /** Data model: custom objects, the fields of each record type, connected plugins. */
     dataModel: '/settings/data-model',
     dataObjects: '/settings/data-model/objects',

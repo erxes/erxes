@@ -20,14 +20,11 @@ import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
-import {
-  closeAgents,
-  registerAgent,
-  startRun,
-  watchConversation,
-  withHarness,
-} from '~/modules/agents/host';
+import { startRun } from '~/modules/agents/agentRun';
+import { closeAgents, withHarness } from '~/modules/agents/host';
+import { registerAgent } from '~/modules/agents/names';
 import { recoverAgents } from '~/modules/agents/recovery';
+import { watchConversation } from '~/modules/agents/watch';
 import { openAgentStorage } from '~/modules/agents/storage';
 import { agentTool } from '~/modules/agents/tool';
 import { useTestDatabase } from './db';

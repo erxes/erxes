@@ -19,6 +19,7 @@ const LiveSignal = z.discriminatedUnion('k', [
   }),
   /** Stop the run of agent storage `s`'s root conversation, on whichever server runs it. */
   z.object({ o: z.string(), k: z.literal('agent-stop'), s: z.string() }),
+  z.object({ o: z.string(), k: z.literal('agent-evict'), s: z.array(z.string()) }),
   /** Many records changed at once (merge, import): refetch everything. */
   z.object({ o: z.string(), k: z.literal('resync') }),
 ]);

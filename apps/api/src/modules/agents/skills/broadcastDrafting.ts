@@ -1,5 +1,5 @@
 import { BROADCAST_PLACEHOLDERS } from '@erxes/core-contract';
-import type { Skill } from './skills';
+import type { Skill } from './builtIn';
 
 const PLACEHOLDERS = BROADCAST_PLACEHOLDERS.join(', ');
 
