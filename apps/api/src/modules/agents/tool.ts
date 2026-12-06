@@ -10,6 +10,7 @@ import { z } from 'zod';
 export interface AgentToolCall {
   callId: string;
   runInputs: () => Promise<(EntryRecord | undefined)[]>;
+  signal: AbortSignal | undefined;
 }
 
 interface AgentToolSpec<Input extends z.ZodObject> {
@@ -41,10 +42,11 @@ export const agentTool = <Input extends z.ZodObject>(spec: AgentToolSpec<Input>)
     name: spec.name,
     description: spec.description,
     parameters: z.toJSONSchema(spec.input),
-    execute: async (args, api) => {
+    execute: async (args, api, context) => {
       const result: unknown = await spec.execute(spec.input.parse(args), {
         callId: api.callId,
         runInputs: () => runInputs(api),
+        signal: context.abortSignal,
       });
 
       return {

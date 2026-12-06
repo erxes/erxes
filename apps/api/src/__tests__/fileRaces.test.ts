@@ -2,7 +2,7 @@ import { files, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vite-plus/test';
-import { pruneUploads, purgeDeletedFiles } from '~/modules/files/files.service';
+import { pruneUploads, purgeDeletedFiles } from '~/modules/files/cleanup';
 import { localPath, setStorage, storage } from '~/modules/files/storage';
 import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';

@@ -106,7 +106,7 @@ export const assistantSettings = pgTable(
   'assistant_settings',
   {
     orgId: orgIdColumn().primaryKey(),
-    codeMode: boolean().default(false).notNull(),
+    codeMode: boolean().default(true).notNull(),
     defaultProvider: text(),
     defaultModel: text(),
     updatedAt: updatedAt(),

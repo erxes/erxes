@@ -1,0 +1,1 @@
+ALTER TABLE "core_assistant_settings" ALTER COLUMN "code_mode" SET DEFAULT true;

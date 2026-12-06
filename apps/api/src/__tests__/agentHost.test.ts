@@ -18,7 +18,6 @@ import { newId, schema, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { config } from '~/config';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
 import { startRun } from '~/modules/agents/agentRun';
 import { closeAgents, withHarness } from '~/modules/agents/host';
@@ -55,7 +54,19 @@ const agent: Agent = {
   }),
 };
 
-registerAgent(agent);
+const capped: Agent = {
+  name: 'capped',
+  setup: async (scope) => ({ ...(await agent.setup(scope)), agent: { model, maxTurns: 3 } }),
+};
+
+for (const registered of [agent, capped]) registerAgent(registered);
+
+const pings = (rounds: number) => [
+  ...Array.from({ length: rounds }, () =>
+    fauxAssistantMessage(fauxToolCall('ping', {}), { stopReason: 'toolUse' }),
+  ),
+  fauxAssistantMessage('Done.'),
+];
 
 const answered = (view: ConversationView | undefined) =>
   JSON.stringify(view?.entries ?? []).includes('Ulaanbaatar');
@@ -71,11 +82,12 @@ const watchUntil = async (
   scope: AgentScope,
   conversationId: Parameters<typeof watchConversation>[2],
   done: (view: ConversationView | undefined) => boolean,
+  watched: Agent = agent,
 ) => {
   let view: ConversationView | undefined;
 
   for await (const event of watchConversation(
-    agent,
+    watched,
     scope,
     conversationId,
     new AbortController().signal,
@@ -183,24 +195,48 @@ describe('agent host', () => {
     await crashed.close(BACKGROUND_CONTEXT);
   });
 
-  it('ends a run that reaches the turn limit with a failure', async () => {
+  it('runs past 30 tool rounds to an answer when no turn limit is set', async () => {
     const scope = { orgId: t.ids.org, key: newId() };
 
-    faux.setResponses(
-      Array.from({ length: config.agents.maxTurns + 1 }, () =>
-        fauxAssistantMessage(fauxToolCall('ping', {}), { stopReason: 'toolUse' }),
-      ),
+    faux.setResponses(pings(35));
+
+    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
+
+    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+  });
+
+  it('clears the turn limit a conversation stored before, so its next long run finishes', async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    const before = await Harness.open(
+      await openAgentStorage(scope.orgId, `probe:${scope.key}`),
+      { models, registry: createRegistry() },
+      BACKGROUND_CONTEXT,
     );
 
-    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping forever.' });
+    const stored = await before.root(BACKGROUND_CONTEXT, { agent: { model, maxTurns: 30 } });
+
+    expect((await stored.agent(BACKGROUND_CONTEXT)).maxTurns).toBe(30);
+    await before.close(BACKGROUND_CONTEXT);
+
+    faux.setResponses(pings(35));
+
+    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
+
+    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+  });
+
+  it("ends a run that reaches an agent's own turn limit with a failure", async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    faux.setResponses(pings(4));
+
+    const submission = await startRun(capped, scope, { type: 'input', content: 'Ping forever.' });
     const settled = await submission.wait(BACKGROUND_CONTEXT);
-    const view = await watchUntil(scope, settled.conversationId, (seen) => !!failure(seen));
+    const view = await watchUntil(scope, settled.conversationId, (seen) => !!failure(seen), capped);
 
     expect(settled.status).toBe('unanswered');
-    expect(failure(view)).toEqual({
-      reason: 'turn_limit',
-      detail: `${config.agents.maxTurns} turns`,
-    });
+    expect(failure(view)).toEqual({ reason: 'turn_limit', detail: '3 turns' });
   });
 
   it('shows what another server committed, and ends', async () => {

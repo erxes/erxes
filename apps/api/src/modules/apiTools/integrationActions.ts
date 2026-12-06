@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { connectedIntegrations, INTEGRATION_ACTIONS } from '~/modules/integrations/actions';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { type ApiProcedure, inputSchemaOf } from './catalog';
-import { bounded, describeError, refusal } from './results';
+import { answered, describeError, refusal } from './results';
 
 /** An action of a connected app (`github.createIssue`), run by its automation handler. */
 export interface IntegrationProcedure extends ApiProcedure {
@@ -79,5 +79,5 @@ export const runIntegrationAction = (
       input,
       context: {},
     })
-    .then((result) => bounded(result), describeError);
+    .then((result) => answered(result), describeError);
 };
