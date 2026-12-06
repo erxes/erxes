@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { ROW_PX, stackRows } from './rowLayout';
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
@@ -152,54 +153,13 @@ const commit = (ops: unknown[]) => {
   for (const stream of server.streams) stream.enqueue(sse({ ops }));
 };
 
-const ROW_PX = 100;
-
-const scrolled = new WeakMap<Element, number>();
-
-const rowsOf = (element: Element) => [...element.querySelectorAll('[data-row]')];
-
-const rowTop = (row: Element) => {
-  const list = row.closest('ol');
-  const scroller = list?.parentElement;
-
-  return list && scroller ? rowsOf(list).indexOf(row) * ROW_PX - (scrolled.get(scroller) ?? 0) : 0;
-};
-
-const layout = () =>
-  Object.defineProperties(HTMLElement.prototype, {
-    scrollHeight: {
-      configurable: true,
-      get(this: HTMLElement) {
-        return rowsOf(this).length * ROW_PX;
-      },
-    },
-    clientHeight: { configurable: true, get: () => 600 },
-    scrollTop: {
-      configurable: true,
-      get(this: HTMLElement) {
-        return scrolled.get(this) ?? 0;
-      },
-      set(this: HTMLElement, value: number) {
-        scrolled.set(this, value);
-      },
-    },
-    getBoundingClientRect: {
-      configurable: true,
-      value(this: HTMLElement) {
-        const top = this.hasAttribute('data-row') ? rowTop(this) : 0;
-
-        return new DOMRect(0, top, 600, this.hasAttribute('data-row') ? ROW_PX : 600);
-      },
-    },
-  });
-
 let root: Root | undefined;
 
 beforeAll(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.stubGlobal('fetch', answer);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  layout();
+  stackRows();
   await Promise.all([import('../AssistantPage'), import('../Conversation'), import('~/i18n')]);
 }, 30_000);
 
@@ -353,5 +313,28 @@ describe('a long conversation’s history', () => {
 
     await vi.waitFor(() => expect(chat.textContent).toContain('Count every order'));
     expect(chat.textContent).not.toContain('Earlier messages did not load');
+  });
+
+  it('follows a new message to the bottom though the reader had scrolled up', async () => {
+    longRun();
+    server.failures = 1;
+
+    const chat = await openThread('Note 260');
+    const element = scroller(chat);
+
+    await vi.waitFor(() => expect(chat.textContent).toContain('Earlier messages did not load'));
+    await act(async () => {
+      element.scrollTop = element.scrollHeight;
+      element.dispatchEvent(new Event('scroll'));
+    });
+    await act(async () => {
+      element.scrollTop = ROW_PX;
+      element.dispatchEvent(new Event('scroll'));
+    });
+
+    await act(async () => commit([['p', ['entries'], 100, 0, [asked(261, 'One more question')]]]));
+
+    await vi.waitFor(() => expect(chat.textContent).toContain('One more question'));
+    expect(element.scrollTop).toBe(element.scrollHeight);
   });
 });

@@ -234,7 +234,7 @@ export const holdHere = async (agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
   const entry = await running.get(storageKey)?.catch(() => null);
 
-  return entry && !entry.closing ? hold(storageKey, entry, 'watchers') : null;
+  return entry && !entry.closing ? hold(storageKey, entry, 'holds') : null;
 };
 
 /**

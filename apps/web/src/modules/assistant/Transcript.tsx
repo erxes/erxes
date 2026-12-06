@@ -83,14 +83,20 @@ const anchorIn = (scroller: Element, list: Element | null): Anchor | null => {
 const rowOf = (list: Element | null, anchor: Anchor) =>
   rowsIn(list).find((element) => element.getAttribute('data-row') === anchor.row);
 
-const useFollowBottom = (asked: string | undefined, history: TranscriptHistory | undefined) => {
+const useFollowBottom = (messages: TranscriptMessage[], history: TranscriptHistory | undefined) => {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
   const anchor = useRef<Anchor | null>(null);
-  const seen = useRef(asked);
+  const keys = useRef<string[]>([]);
+  const lastSeen = useRef<string | undefined>(undefined);
+  const asked = messages.findLast((message) => message.role === 'user')?.key;
   const [away, setAway] = useState(false);
+
+  useLayoutEffect(() => {
+    keys.current = messages.map((message) => message.key);
+  });
 
   useEffect(() => {
     const element = scroller.current;
@@ -110,15 +116,21 @@ const useFollowBottom = (asked: string | undefined, history: TranscriptHistory |
 
   useEffect(() => {
     const element = scroller.current;
-    const was = seen.current;
+    const was = lastSeen.current;
+    const before = was === undefined ? -1 : keys.current.indexOf(was);
 
-    seen.current = asked;
+    const appended =
+      was === undefined || (before >= 0 && keys.current.indexOf(asked ?? '') > before);
 
-    if (!element || !asked || (was === undefined && !pinned.current)) return;
+    if (!element || !asked || !appended) return;
 
     pinned.current = true;
     element.scrollTop = element.scrollHeight;
   }, [asked]);
+
+  useEffect(() => {
+    lastSeen.current = keys.current.at(-1);
+  });
 
   const loadNearTop = (element: HTMLDivElement) => {
     if (!history?.more || history.loading || history.failed) return;
@@ -184,8 +196,7 @@ export const Transcript = ({
   footer?: React.ReactNode;
   history?: TranscriptHistory;
 }) => {
-  const asked = messages.findLast((message) => message.role === 'user')?.key;
-  const { scroller, list, onScroll, away, toLatest } = useFollowBottom(asked, history);
+  const { scroller, list, onScroll, away, toLatest } = useFollowBottom(messages, history);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
