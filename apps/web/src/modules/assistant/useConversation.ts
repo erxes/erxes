@@ -18,7 +18,7 @@ import { useHistory } from './useHistory';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, shownView, useThread } from './useThread';
 
-const useRunEnded = (running: boolean, onEnded: () => void) => {
+export const useRunEnded = (running: boolean, onEnded: () => void) => {
   const previous = useRef(running);
   const ended = useEffectEvent(onEnded);
 

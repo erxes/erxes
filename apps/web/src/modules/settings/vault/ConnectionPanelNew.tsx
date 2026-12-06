@@ -1,23 +1,16 @@
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { messageOf } from '@erxes/core-contract/client';
 import { IconChevronRight } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
 import { CONNECTION_CONTENT_TYPE, PanelFormLayout, Spinner, useToast } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCreatedPanelRecord } from '~/modules/side-panel/useCreatedPanelRecord';
 import { useSidePanel } from '~/modules/side-panel/useSidePanel';
 import type { Integration } from '../integrations/catalog';
-import {
-  ConnectionFieldInputs,
-  connectionKeys,
-  type ConnectionValues,
-  CredentialsHelp,
-  useConnectionsChanged,
-} from '../integrations/ConnectionFields';
+import { CredentialsHelp } from '../integrations/ConnectionFields';
 import { IntegrationMark, useIntegrationText } from '../integrations/IntegrationStatusBadge';
-import { ConnectionNameInput, useConnectionName } from './ConnectionName';
-import { ConnectionScopePicker, useConnectionScope } from './ConnectionScope';
+import { ConnectionScopePicker } from './ConnectionScope';
 import { connectsThroughApp, GithubAppPicker } from './GithubAppPicker';
+import { KeysFields, useKeysForm } from './KeysForm';
 import { isOAuthIntegration, SignInForm } from './SignInForm';
 import { useConnectionDraft, useKeyedIntegrations } from './useVault';
 
@@ -27,32 +20,28 @@ const useLeavePanel = () => {
   return () => (canGoBack ? back() : close());
 };
 
-const useConnect = (onConnected: ((connectionId: string) => void) | undefined) => {
+const useConnected = (onConnected: ((connectionId: string) => void) | undefined) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
   const { toast } = useToast();
-  const changed = useConnectionsChanged();
   const showCreated = useCreatedPanelRecord(CONNECTION_CONTENT_TYPE);
   const leave = useLeavePanel();
 
-  return useMutation(
-    orpc.integrations.connect.mutationOptions({
-      onSuccess: (connection) => {
-        void changed();
-        toast({ title: t('added', '{{name}} is connected', { name: connection.name }) });
+  return {
+    onConnected: (connection: { id: string; name: string }) => {
+      toast({ title: t('added', '{{name}} is connected', { name: connection.name }) });
 
-        if (!onConnected) return showCreated(connection.id);
+      if (!onConnected) return showCreated(connection.id);
 
-        onConnected(connection.id);
-        leave();
-      },
-      onError: (error) =>
-        toast({
-          variant: 'destructive',
-          title: t('add-failed', 'Could not connect'),
-          description: messageOf(error),
-        }),
-    }),
-  );
+      onConnected(connection.id);
+      leave();
+    },
+    onError: (error: Error) =>
+      toast({
+        variant: 'destructive',
+        title: t('add-failed', 'Could not connect'),
+        description: messageOf(error),
+      }),
+  };
 };
 
 const ConnectForm = ({
@@ -65,23 +54,18 @@ const ConnectForm = ({
   onCancel: () => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
-  const id = useId();
   const { toast } = useToast();
   const brand = useIntegrationText()(integration).name;
-  const { name, setName, taken, ready: named } = useConnectionName(integration);
-  const [values, setValues] = useState<ConnectionValues>({});
-  const connect = useConnect(onConnected);
-  const { keys, ready } = connectionKeys(integration, values);
-  const { open, scope, setScope } = useConnectionScope(integration);
+  const form = useKeysForm(integration, useConnected(onConnected));
 
-  if (scope === 'org' && connectsThroughApp(integration.key))
+  if (form.scope === 'org' && connectsThroughApp(integration.key))
     return (
       <div className="space-y-3 p-4">
         <div className="flex items-center gap-3">
           <IntegrationMark integration={integration} />
           <span className="font-medium">{brand}</span>
         </div>
-        <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
+        <ConnectionScopePicker open={form.open} scope={form.scope} onChange={form.setScope} />
         <GithubAppPicker />
       </div>
     );
@@ -92,10 +76,10 @@ const ConnectForm = ({
       onSubmit={(event) => {
         event.preventDefault();
 
-        if (taken) return;
+        if (form.taken) return;
 
-        if (ready && named) {
-          connect.mutate({ key: integration.key, name: name.trim(), scope, keys });
+        if (form.complete) {
+          form.submit();
         } else {
           toast({
             variant: 'destructive',
@@ -106,7 +90,7 @@ const ConnectForm = ({
     >
       <PanelFormLayout
         onCancel={onCancel}
-        saving={connect.isPending}
+        saving={form.saving}
         saveLabel={t('connect-named', 'Connect {{name}}', { name: brand })}
       >
         <div className="space-y-3 p-1">
@@ -115,19 +99,7 @@ const ConnectForm = ({
             <span className="font-medium">{brand}</span>
           </div>
           <CredentialsHelp integration={integration} />
-          <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
-          <ConnectionNameInput
-            id={`${id}-name`}
-            integration={integration}
-            name={name}
-            taken={taken}
-            onChange={setName}
-          />
-          <ConnectionFieldInputs
-            integration={integration}
-            values={values}
-            onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
-          />
+          <KeysFields form={form} />
         </div>
       </PanelFormLayout>
     </form>

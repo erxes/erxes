@@ -3,7 +3,7 @@ import { useToast } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
-import { checkFile, isImage } from './attachments';
+import { checkFile, type FileCheck, isImage } from './attachments';
 
 interface UploadBase {
   key: string;
@@ -22,11 +22,40 @@ export type Upload = UploadBase &
 
 const uploadKey = () => crypto.randomUUID();
 
+const useFileChecks = () => {
+  const batch = useRef(0);
+  const [pending, setPending] = useState(0);
+
+  return {
+    checking: pending > 0,
+    check: async (files: File[]) => {
+      const current = batch.current;
+
+      setPending((count) => count + files.length);
+
+      const checked = await Promise.all(
+        files.map(async (file) => ({ name: file.name, check: await checkFile(file) })),
+      );
+
+      if (current !== batch.current) return [];
+
+      setPending((count) => Math.max(0, count - files.length));
+
+      return checked;
+    },
+    cancel: () => {
+      batch.current += 1;
+      setPending(0);
+    },
+  };
+};
+
 export const useAttachments = () => {
   const { t } = useTranslation('assistant');
   const { toast } = useToast();
   const [items, setItems] = useState<Upload[]>([]);
   const uploads = useRef(new Map<string, AbortController>());
+  const checks = useFileChecks();
 
   useEffect(() => {
     const open = uploads.current;
@@ -73,24 +102,22 @@ export const useAttachments = () => {
 
   const refuse = (title: string) => toast({ variant: 'destructive', title });
 
+  const startChecked = ({ name, check }: { name: string; check: FileCheck }) => {
+    if (check.ok) start(check.file);
+    else if (check.reason === 'type')
+      refuse(t('attach.type', "{{name}} can't be attached", { name }));
+    else refuse(t('attach.size', '{{name}} is over {{max}} MB', { name, max: check.maxSizeMb }));
+  };
+
   const add = async (files: File[]) => {
     const room = ASSISTANT_FILES_MAX - items.length;
 
     if (files.length > room)
       refuse(t('attach.max', 'Attach up to {{max}} files', { max: ASSISTANT_FILES_MAX }));
 
-    const checked = await Promise.all(
-      files
-        .slice(0, Math.max(0, room))
-        .map(async (file) => ({ name: file.name, check: await checkFile(file) })),
-    );
+    const checked = await checks.check(files.slice(0, Math.max(0, room)));
 
-    checked.forEach(({ name, check }) => {
-      if (check.ok) start(check.file);
-      else if (check.reason === 'type')
-        refuse(t('attach.type', "{{name}} can't be attached", { name }));
-      else refuse(t('attach.size', '{{name}} is over {{max}} MB', { name, max: check.maxSizeMb }));
-    });
+    checked.forEach(startChecked);
   };
 
   const remove = (key: string) => {
@@ -103,9 +130,13 @@ export const useAttachments = () => {
     add: (files: File[]) => void add(files),
     remove,
     full: items.length >= ASSISTANT_FILES_MAX,
-    uploading: items.some((item) => item.status === 'uploading'),
+    uploading: checks.checking || items.some((item) => item.status === 'uploading'),
     files: items.flatMap((item) => (item.status === 'ready' ? [item.file] : [])),
-    clear: () => setItems([]),
+    clear: () => {
+      checks.cancel();
+      uploads.current.forEach((upload) => upload.abort());
+      setItems([]);
+    },
   };
 };
 

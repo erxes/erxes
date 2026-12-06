@@ -35,7 +35,7 @@ const UpdatedFallback = ({ scope }: { scope: CrashScope }) => {
   );
 };
 
-const CrashFallback = ({ scope }: { scope: CrashScope }) => {
+const CrashFallback = ({ scope, action }: { scope: CrashScope; action: ReactNode }) => {
   const { t } = useTranslation('common', { keyPrefix: 'crash' });
   const { error, resetBoundary } = useErrorBoundary();
 
@@ -60,6 +60,7 @@ const CrashFallback = ({ scope }: { scope: CrashScope }) => {
           <IconReload />
           {t('reload')}
         </Button>
+        {action}
       </div>
       <p className="max-w-md text-xs text-muted-foreground">{t('reload-hint')}</p>
     </div>
@@ -106,7 +107,15 @@ const DevCrash = ({ scope, children }: { scope: CrashScope; children: ReactNode 
 };
 
 /** A render error below shows what failed, with retry and reload. Moving to another page resets it. */
-export const CrashBoundary = ({ scope, children }: { scope: CrashScope; children: ReactNode }) => {
+export const CrashBoundary = ({
+  scope,
+  action,
+  children,
+}: {
+  scope: CrashScope;
+  action?: ReactNode;
+  children: ReactNode;
+}) => {
   const { pathname } = useLocation();
 
   return (
@@ -115,7 +124,7 @@ export const CrashBoundary = ({ scope, children }: { scope: CrashScope; children
       onError={(error, info) =>
         console.error(`[crash] ${scope} ${pathname}`, error, info.componentStack)
       }
-      fallback={<CrashFallback scope={scope} />}
+      fallback={<CrashFallback scope={scope} action={action} />}
     >
       {import.meta.env.DEV ? <DevCrash scope={scope}>{children}</DevCrash> : children}
     </ErrorBoundary>

@@ -109,8 +109,10 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
   const source = run && !locked ? `${providerLabel(run.provider)} · ` : '';
 
+  const activeLevelName = level && level !== 'off' ? levelName : null;
+
   const name = run
-    ? `${source}${model}${levelName ? ` · ${levelName}` : ''}`
+    ? `${source}${model}${activeLevelName ? ` · ${activeLevelName}` : ''}`
     : t('model.no-key', 'No provider');
 
   return (
@@ -122,7 +124,9 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           <span className="truncate">{run ? model : name}</span>
-          {levelName && <span className="shrink-0 text-muted-foreground">· {levelName}</span>}
+          {activeLevelName && (
+            <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
+          )}
           <IconChevronDown aria-hidden className="size-3.5 shrink-0" />
         </Popover.Trigger>
       </IconTip>
