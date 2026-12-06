@@ -6,6 +6,7 @@ import {
   AI,
   button,
   callsTo,
+  choose,
   click,
   holdWatch,
   FIRST_QUESTION,
@@ -73,6 +74,24 @@ describe('the AI setup progress', () => {
     await click('Try again');
 
     await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
+  });
+});
+
+describe('the channels row', () => {
+  it('stays open while the only matching connection is turned off', async () => {
+    state.connections = [{ id: 'c1', key: 'telegram', status: 'disabled' }];
+    await openStudio();
+    await choose('Sales & CRM');
+    await click('Continue');
+    await choose('Nowhere yet');
+    await click('Continue');
+    await choose('Telegram');
+    await click('Set up my workspace');
+
+    await vi.waitFor(() => expect(text()).toContain('Channels connected'));
+    await settle();
+    expect(readinessRows()).not.toContain('Channels connected');
+    expect(readinessRows()).not.toContain('Channels connected1');
   });
 });
 

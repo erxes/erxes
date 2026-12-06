@@ -15,6 +15,7 @@ import { EssentialsStep } from './components/EssentialsStep';
 import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
+import { RefreshFailed } from './components/RefreshFailed';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
 import { onboardingStepState, useOnboardingScope } from './state/onboardingState';
@@ -41,6 +42,7 @@ const OwnerOnboarding = () => {
   const { user } = useSession();
   const [name, setName] = useState(() => startingName(user));
   const providers = useAssistantProviders();
+  const plan = usePlan();
   const hasAi = providers.isPending ? undefined : (providers.data?.data.length ?? 0) > 0;
   const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = hasAi ? storedStep : 1;
@@ -49,6 +51,7 @@ const OwnerOnboarding = () => {
 
   return (
     <OnboardingShell step={step} showSteps={hasAi === true} finish={finish} busy={savingProfile}>
+      <RefreshFailed queries={[providers, plan]} />
       {providers.isError && !providers.data ? (
         <QueryState query={providers} className="m-auto">
           {() => null}
@@ -98,13 +101,14 @@ export const MainOnboarding = () => {
     return (
       <Centered>
         <div className="w-full max-w-md">
+          <RefreshFailed queries={[plan]} />
           <PasswordSection onContinue={() => undefined} />
         </div>
       </Centered>
     );
   }
 
-  if (user.role === 'owner') return <OwnerOnboarding />;
+  if (user.role === 'owner') return <OwnerOnboarding key={user.id} />;
 
   return (
     <Centered>

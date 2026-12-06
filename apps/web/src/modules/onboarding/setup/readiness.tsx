@@ -67,7 +67,8 @@ export const useReadiness = (live: boolean, answers: SetupAnswers) => {
             key: 'channels',
             count: countOf(
               connections,
-              (data) => data.data.filter((row) => apps.includes(row.key)).length,
+              (data) =>
+                data.data.filter((row) => row.status === 'active' && apps.includes(row.key)).length,
             ),
           },
         ]

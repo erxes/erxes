@@ -1,7 +1,7 @@
 import { IconChevronRight, IconUserPlus, IconX } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, Input, Spinner, TextOverflowTooltip, toast } from 'erxes-ui';
-import { type ChangeEvent, type KeyboardEvent, useState } from 'react';
+import { type ChangeEvent, type KeyboardEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
@@ -155,6 +155,7 @@ export const InviteCard = () => {
   const { t } = useTranslation(ONBOARDING_NS);
   const chips = useEmailChips();
   const invite = useInviteEmails(chips.removeSent);
+  const errorId = useId();
 
   const send = () => {
     const emails = chips.collect();
@@ -179,8 +180,13 @@ export const InviteCard = () => {
           onChange={chips.onChange}
           onKeyDown={chips.onKeyDown}
           aria-invalid={Boolean(chips.error)}
+          aria-describedby={chips.error ? errorId : undefined}
         />
-        {chips.error && <p className="text-xs text-destructive-text">{chips.error}</p>}
+        {chips.error && (
+          <p id={errorId} className="text-xs text-destructive-text">
+            {chips.error}
+          </p>
+        )}
         {chips.emails.length > 0 && <EmailChips emails={chips.emails} onRemove={chips.remove} />}
         <Button
           type="button"

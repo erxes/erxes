@@ -40,6 +40,9 @@ const toCustomers = async () => {
   await click('Continue');
 };
 
+const picked = () =>
+  document.querySelector('[role="radiogroup"] [aria-checked="true"]')?.textContent;
+
 const sentText = () => JSON.stringify(callsTo('/assistant/send')[0]);
 
 const drop = async (file: File) => {
@@ -72,6 +75,35 @@ describe('where the customers are today', () => {
 
     expect(sentText()).toContain('{"type":"data-files","data":{"files":[{"id":"f1"');
     expect(sentText()).toContain('Our customer data is attached. Import every customer from it.');
+  });
+
+  it('drops an uploaded file when the owner switches to Nowhere yet', async () => {
+    await toCustomers();
+    await choose('Spreadsheets or files');
+    await drop(new File(['name\nAda'], 'clients.csv', { type: 'text/csv' }));
+    await vi.waitFor(() => expect(button('Continue')?.disabled).toBe(false));
+    await choose('Nowhere yet');
+    await finish();
+
+    expect(sentText()).not.toContain('data-files');
+    expect(sentText()).toContain('We have no customers yet.');
+  });
+
+  it('moves the choice with the arrow keys', async () => {
+    await toCustomers();
+    await choose('Another CRM');
+
+    const radio = document.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+
+    if (!radio) throw new Error('nothing picked');
+
+    radio.focus();
+    await act(async () => {
+      radio.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+
+    expect(picked()).toMatch(/^Spreadsheets or files/);
+    expect(document.activeElement?.textContent).toMatch(/^Spreadsheets or files/);
   });
 
   it('asks the agent to connect a named system through MCP or its API', async () => {

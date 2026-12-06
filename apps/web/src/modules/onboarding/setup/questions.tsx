@@ -137,7 +137,11 @@ export const SourceQuestion = ({ answers, onAnswers, attachments }: QuestionProp
           icon: SOURCE_ICONS[key],
         }))}
         selected={answers.source ? [answers.source] : []}
-        onPick={(source) => onAnswers({ source })}
+        onPick={(source) => {
+          if (source === 'fresh') attachments.clear();
+
+          onAnswers({ source });
+        }}
       />
       {answers.source === 'tool' && (
         <>
