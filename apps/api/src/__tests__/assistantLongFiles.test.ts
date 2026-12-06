@@ -1,7 +1,7 @@
 import { ASSISTANT_TEXT_MAX } from '@erxes/core-contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { chat } from './assistantChat';
+import { chat, resultsOf } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
 import { useTwoOrgs } from './support';
@@ -82,7 +82,7 @@ describe('assistant with a file too long to show', () => {
   it('shows a long JSON file as its outline, with every section, its size and the file id', async () => {
     model.script(() => ({ text: 'Outlined.' }));
 
-    const file = await upload(t.owner, 'initAccounting.json');
+    const file = await upload(t.owner, 'records.json');
 
     await ask(file);
 
@@ -98,7 +98,7 @@ describe('assistant with a file too long to show', () => {
   });
 
   it("reads the whole of the member's attached file in runCode, and refuses another member's", async () => {
-    const own = await upload(t.owner, 'initAccounting.json');
+    const own = await upload(t.owner, 'records.json');
     const theirs = await upload(t.member, 'theirs.json');
 
     await t.owner().assistant.updateSettings({ codeMode: true });
@@ -128,6 +128,36 @@ describe('assistant with a file too long to show', () => {
     expect(result).toContain('"vat":110');
     expect(result).toContain('"truncated":false');
     expect(result).toContain('"other":"FILE_UNAVAILABLE"');
+  });
+
+  it('reads a part of a long file with the readFile tool even with code mode off', async () => {
+    const own = await upload(t.owner, 'records.json');
+    const theirs = await upload(t.member, 'theirs.json');
+
+    await t.owner().assistant.updateSettings({ codeMode: false });
+    model.script(
+      inSteps(
+        { tool: 'readFile', input: { id: own.id, offset: 100, limit: 50 } },
+        { tool: 'readFile', input: { id: theirs.id } },
+        { text: 'Read.' },
+      ),
+    );
+
+    const { view } = await ask(own);
+    const text = CHART.toString();
+
+    expect(resultsOf(view, 'readFile')).toEqual([
+      {
+        name: 'records.json',
+        text: text.slice(100, 150),
+        offset: 100,
+        total: text.length,
+        more: true,
+      },
+      expect.objectContaining({ ok: false, code: 'FILE_UNAVAILABLE' }),
+    ]);
+
+    await t.owner().assistant.updateSettings({ codeMode: true });
   });
 
   it("refuses readFile to an API key whose access doesn't open files, and reads for one that does", async () => {

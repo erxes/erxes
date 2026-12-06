@@ -278,9 +278,9 @@ const describe = (file: AssistantAttachment) =>
   `"${file.name}" (id ${file.id}, ${file.contentType}, ${sizeOf(file.size)})`;
 
 const CUT_NOTES: Record<NonNullable<Cut>, string> = {
-  start: `[Only the first ${ASSISTANT_TEXT_MAX} characters are shown.]`,
+  start: `[Only the first ${ASSISTANT_TEXT_MAX} characters are shown. Read the rest with readFile and the file's id.]`,
   outline:
-    '[The file is too long to show, so this is its outline: each list shows its first item and how many more it has.]',
+    "[The file is too long to show, so this is its outline: each list shows its first item and how many more it has. Read its text with readFile and the file's id.]",
 };
 
 const textPart = (text: string): TextContent => ({ type: 'text', text });

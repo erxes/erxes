@@ -37,21 +37,28 @@ describe('assistant code mode', () => {
 
   afterAll(() => model.close());
 
-  it('is off until an admin turns it on', async () => {
+  it('is on until an admin turns it off, and reading files stays on', async () => {
+    const hi = { model: 'kimi-k3', message: userMessage('Hi') };
+
     model.script(() => ({ text: 'Hello' }));
 
-    await chat(t.owner(), { model: 'kimi-k3', message: userMessage('Hi') });
+    await chat(t.owner(), hi);
 
     expect(await t.owner().assistant.settings({})).toEqual({
-      codeMode: false,
+      codeMode: true,
       defaultProvider: null,
       defaultModel: null,
     });
-    expect(offeredTools()).toContain('callApi');
-    expect(offeredTools()).not.toContain('runCode');
-    await expect(t.member().assistant.updateSettings({ codeMode: true })).rejects.toMatchObject({
+    expect(offeredTools()).toEqual(expect.arrayContaining(['callApi', 'readFile', 'runCode']));
+    await expect(t.member().assistant.updateSettings({ codeMode: false })).rejects.toMatchObject({
       status: 403,
     });
+
+    await t.owner().assistant.updateSettings({ codeMode: false });
+    await chat(t.owner(), hi);
+
+    expect(offeredTools()).toContain('readFile');
+    expect(offeredTools()).not.toContain('runCode');
 
     expect(await t.owner().assistant.updateSettings({ codeMode: true })).toEqual({
       codeMode: true,

@@ -143,22 +143,22 @@ describe('assistant AI providers, models and settings', () => {
     model.models(['kimi-k3']);
   });
 
-  it('lets admins turn on code mode for their organisation, and members only read it', async () => {
-    const off = { codeMode: false, defaultProvider: null, defaultModel: null };
+  it('lets admins turn off code mode for their organisation, and members only read it', async () => {
+    const on = { codeMode: true, defaultProvider: null, defaultModel: null };
 
-    expect(await t.member().assistant.settings({})).toEqual(off);
+    expect(await t.member().assistant.settings({})).toEqual(on);
 
-    await expect(t.member().assistant.updateSettings({ codeMode: true })).rejects.toMatchObject({
+    await expect(t.member().assistant.updateSettings({ codeMode: false })).rejects.toMatchObject({
       status: 403,
       code: 'NOT_ALLOWED',
     });
 
-    await t.owner().assistant.updateSettings({ codeMode: true });
-
-    expect(await t.member().assistant.settings({})).toEqual({ ...off, codeMode: true });
-    expect(await t.other().assistant.settings({})).toEqual(off);
-
     await t.owner().assistant.updateSettings({ codeMode: false });
+
+    expect(await t.member().assistant.settings({})).toEqual({ ...on, codeMode: false });
+    expect(await t.other().assistant.settings({})).toEqual(on);
+
+    await t.owner().assistant.updateSettings({ codeMode: true });
   });
 
   it('refuses members whose role does not include the assistant', async () => {

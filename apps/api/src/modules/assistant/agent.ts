@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
-import { apiTools, runCode } from '~/modules/apiTools/agentTools';
+import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
@@ -151,6 +151,7 @@ export const assistantAgent: Agent = {
           name: 'assistant',
           tools: [
             ...apiTools({ ...tools, keepsLongResults: true }),
+            readFileTool(tools),
             ...(thread.workId
               ? workTools(scope.orgId, thread.workId, {
                   lastDenial: () => lastDenial,

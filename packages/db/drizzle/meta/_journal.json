@@ -1247,6 +1247,13 @@
       "when": 1796534697724,
       "tag": "0177_agent_memory_and_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796566542410,
+      "tag": "0178_assistant_code_mode_default",
+      "breakpoints": true
     }
   ]
 }
