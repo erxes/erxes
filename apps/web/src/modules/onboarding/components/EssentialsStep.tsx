@@ -1,0 +1,158 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { messageOf, orpc } from '@erxes/core-contract/client';
+import { UserAvatar } from '~/components/UserAvatar';
+import { useSession } from '~/modules/auth/session';
+import { ONBOARDING_NS } from '../i18n';
+import { profileChanges, startingName } from '../profile';
+import type { useFinishOnboarding } from '../useFinishOnboarding';
+import { Appear, EASE_OUT_QUAD } from './Appear';
+import { ExampleDataSwitch } from './ExampleDataSwitch';
+import { InviteCard } from './InviteCard';
+import { ThemePicker } from './ThemePicker';
+
+const useProfileSave = () => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const { user } = useSession();
+  const client = useQueryClient();
+
+  const update = useMutation(
+    orpc.users.update.mutationOptions({
+      onSuccess: (updated) =>
+        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+          current ? { ...current, user: updated } : current,
+        ),
+      onError: (error) =>
+        toast({
+          title: t('profile-failed'),
+          description: messageOf(error),
+          variant: 'destructive',
+        }),
+    }),
+  );
+
+  const save = (name: string, then: () => void) => {
+    const changes = profileChanges(user, name);
+
+    if (changes) update.mutate(changes, { onSuccess: then });
+    else then();
+  };
+
+  return { save, saving: update.isPending };
+};
+
+const NameField = ({ name, onChange }: { name: string; onChange: (name: string) => void }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const { user } = useSession();
+  const id = useId();
+
+  return (
+    <div className="flex items-end gap-3">
+      <UserAvatar
+        name={name || (user.email ?? '')}
+        src={user.avatarUrl}
+        corners="circle"
+        size="xl"
+        className="size-12 shrink-0"
+      />
+      <div className="flex flex-1 flex-col gap-1.5">
+        <Label htmlFor={id}>{t('your-name')}</Label>
+        <Input
+          id={id}
+          value={name}
+          autoComplete="name"
+          maxLength={200}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+    </div>
+  );
+};
+
+const Actions = ({
+  hasAi,
+  busy,
+  exampleData,
+  onExampleData,
+}: {
+  hasAi: boolean | undefined;
+  busy: boolean;
+  exampleData: boolean;
+  onExampleData: (value: boolean) => void;
+}) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+
+  if (hasAi === undefined) {
+    return (
+      <Button size="lg" disabled>
+        <Spinner size="sm" />
+      </Button>
+    );
+  }
+
+  return (
+    <>
+      {!hasAi && (
+        <>
+          <InviteCard />
+          <ExampleDataSwitch
+            label={t('example-data')}
+            checked={exampleData}
+            onChange={onExampleData}
+          />
+        </>
+      )}
+      <Button type="submit" size="lg" disabled={busy}>
+        {busy && <Spinner size="sm" />}
+        {hasAi ? t('continue') : t('open-workspace')}
+      </Button>
+    </>
+  );
+};
+
+export const EssentialsStep = ({
+  hasAi,
+  finish,
+  onContinue,
+}: {
+  hasAi: boolean | undefined;
+  finish: ReturnType<typeof useFinishOnboarding>;
+  onContinue: () => void;
+}) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const { user, organization } = useSession();
+  const [name, setName] = useState(() => startingName(user));
+  const [exampleData, setExampleData] = useState(true);
+  const profile = useProfileSave();
+
+  return (
+    <Appear y={24} duration={500} easing={EASE_OUT_QUAD} className="m-auto w-full max-w-md">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          profile.save(name, () =>
+            hasAi ? onContinue() : finish.mutate({ exampleData, via: 'enter' }),
+          );
+        }}
+        className="flex flex-col gap-5 rounded-2xl border bg-background p-6 shadow-sm"
+      >
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold tracking-tight">
+            {t('welcome-title', { organization: organization.name })}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
+        </div>
+        <NameField name={name} onChange={setName} />
+        <ThemePicker />
+        <Actions
+          hasAi={hasAi}
+          busy={profile.saving || finish.isPending}
+          exampleData={exampleData}
+          onExampleData={setExampleData}
+        />
+      </form>
+    </Appear>
+  );
+};

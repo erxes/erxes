@@ -1,0 +1,138 @@
+import {
+  IconBuildingStore,
+  IconBriefcase,
+  IconChartFunnel,
+  IconHeadset,
+  type Icon,
+} from '@tabler/icons-react';
+import { Spinner } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
+import { Composer, type ComposerMessage } from '~/modules/assistant/Composer';
+import { TranscriptFooter } from '~/modules/assistant/Conversation';
+import { Transcript } from '~/modules/assistant/Transcript';
+import type { useConversation } from '~/modules/assistant/useConversation';
+import { useSession } from '~/modules/auth/session';
+import { ONBOARDING_NS } from '../i18n';
+import { FOCUS_AREAS, type FocusArea, focusAbout, setupPrompt } from '../setupPrompt';
+
+type View = ReturnType<typeof useConversation>;
+
+const FOCUS_ICONS: Record<FocusArea, Icon> = {
+  sales: IconChartFunnel,
+  support: IconHeadset,
+  commerce: IconBuildingStore,
+  agency: IconBriefcase,
+};
+
+const FocusCards = ({
+  disabled,
+  onPick,
+}: {
+  disabled: boolean;
+  onPick: (focus: FocusArea) => void;
+}) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+
+  return (
+    <ul className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+      {FOCUS_AREAS.map((focus) => {
+        const FocusIcon = FOCUS_ICONS[focus];
+
+        return (
+          <li key={focus}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onPick(focus)}
+              className="flex w-full items-start gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+                <FocusIcon className="size-4" />
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-sm font-medium">{t(`focus-${focus}`)}</span>
+                <span className="text-xs text-muted-foreground">{t(`focus-${focus}-hint`)}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const Hero = ({ disabled, onPick }: { disabled: boolean; onPick: (focus: FocusArea) => void }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const { organization } = useSession();
+
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto p-6">
+      <AssistantAvatar size={56} follow />
+      <h2 className="text-center text-xl font-semibold tracking-tight">
+        {t('studio-title', { organization: organization.name })}
+      </h2>
+      <FocusCards disabled={disabled} onPick={onPick} />
+    </div>
+  );
+};
+
+const toMessage = (text: string): ComposerMessage => ({
+  text,
+  mentions: [],
+  page: null,
+  files: [],
+  selections: [],
+});
+
+export const SetupChat = ({ view }: { view: View }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const { organization } = useSession();
+
+  if (!view.loaded) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+
+  const empty =
+    view.transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
+
+  const setUp = (about: string) => view.send(toMessage(setupPrompt(t, organization.name, about)));
+
+  const send = (message: ComposerMessage) =>
+    empty
+      ? view.send({ ...message, text: setupPrompt(t, organization.name, message.text) })
+      : view.send(message);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {empty ? (
+        <Hero disabled={view.block !== null} onPick={(focus) => setUp(focusAbout(t, focus))} />
+      ) : (
+        <Transcript
+          messages={view.transcript.messages}
+          footer={<TranscriptFooter view={view} />}
+          actions={view.actions}
+        />
+      )}
+      <div className="px-3 pb-3">
+        <Composer
+          open
+          roomy={false}
+          model={view.model}
+          agentName={null}
+          busy={view.busy}
+          block={view.block}
+          blockShown={empty}
+          page={null}
+          onHidePage={() => undefined}
+          onSend={send}
+          onStop={view.stop}
+        />
+      </div>
+    </div>
+  );
+};
