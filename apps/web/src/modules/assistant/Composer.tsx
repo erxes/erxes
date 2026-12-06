@@ -86,6 +86,21 @@ export interface ComposerMessage {
 
 const filesOf = (transfer: DataTransfer) => [...transfer.files];
 
+const isJson = (text: string) => {
+  try {
+    JSON.parse(text);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const pastedFile = (pasted: string, name: string) =>
+  isJson(pasted)
+    ? new File([pasted], `${name}.json`, { type: 'application/json' })
+    : new File([pasted], `${name}.txt`, { type: 'text/plain' });
+
 const pastedFiles = (event: ClipboardEvent<HTMLTextAreaElement>, name: string) => {
   if (event.clipboardData.files.length) return filesOf(event.clipboardData);
 
@@ -93,7 +108,7 @@ const pastedFiles = (event: ClipboardEvent<HTMLTextAreaElement>, name: string) =
   const { value, selectionStart, selectionEnd } = event.currentTarget;
   const length = value.length - (selectionEnd - selectionStart) + pasted.length;
 
-  return length > ASSISTANT_TEXT_MAX ? [new File([pasted], name, { type: 'text/plain' })] : [];
+  return length > ASSISTANT_TEXT_MAX ? [pastedFile(pasted, name)] : [];
 };
 
 const useDraft = (
@@ -153,7 +168,7 @@ const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
       add(filesOf(event.dataTransfer));
     },
     onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
-      const files = enabled ? pastedFiles(event, `${t('attach.pasted', 'Pasted text')}.txt`) : [];
+      const files = enabled ? pastedFiles(event, t('attach.pasted', 'Pasted text')) : [];
 
       if (!files.length) return;
 

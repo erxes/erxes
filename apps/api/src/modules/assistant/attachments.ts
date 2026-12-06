@@ -11,9 +11,11 @@ import {
   type AssistantMessagePart as Part,
 } from '@erxes/core-contract';
 import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
-import type { Db } from '@erxes/core-db';
+import { type Db, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { fail } from '~/http/errors';
+import { workerGate } from '~/lib/workers';
+import { refusal } from '~/modules/apiTools/results';
 import { readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
 import { DocumentTextError, documentText } from './documentText';
 import type { DocumentFormat } from './documentText.worker';
@@ -28,9 +30,19 @@ export const DOCUMENT_FORMATS: Record<AssistantDocumentType, DocumentFormat> = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
 };
 
+type Cut = 'start' | 'outline' | null;
+
 type FileContent =
   | { kind: 'image'; data: string; mimeType: string }
-  | { kind: 'text'; text: string; truncated: boolean };
+  | { kind: 'text'; text: string; cut: Cut };
+
+const PROGRAM_TEXT_MAX = 2_000_000;
+
+const fileReads = workerGate(2, 8);
+
+const OUTLINE_STRING_MAX = 200;
+
+const OUTLINE_VALUES_MAX = 20;
 
 export type Contents = Map<string, FileContent>;
 
@@ -122,23 +134,64 @@ const utf8 = (bytes: Buffer) => {
   }
 };
 
-const plainText = (bytes: Buffer) => {
+const skeleton = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    const records = value.some((item) => typeof item === 'object' && item !== null);
+    const shown = records ? 1 : OUTLINE_VALUES_MAX;
+    const items = value.slice(0, shown).map((item) => skeleton(item));
+
+    return value.length > shown ? [...items, `… ${value.length - shown} more`] : items;
+  }
+
+  if (typeof value === 'string' && value.length > OUTLINE_STRING_MAX) {
+    return `${value.slice(0, OUTLINE_STRING_MAX)}…`;
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, skeleton(item)]));
+  }
+
+  return value;
+};
+
+const outlineOf = (text: string) => {
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    return JSON.stringify(skeleton(parsed), null, 1);
+  } catch {
+    return null;
+  }
+};
+
+const shortened = (text: string, maxChars: number, json: boolean) => {
+  if (text.length <= maxChars) return { text, cut: null };
+
+  const outline = json ? outlineOf(text) : null;
+
+  return outline === null
+    ? { text: text.slice(0, maxChars), cut: 'start' as const }
+    : { text: outline.slice(0, maxChars), cut: 'outline' as const };
+};
+
+const plainText = (bytes: Buffer, maxChars: number, json: boolean) => {
   const text = utf8(bytes);
 
   if (text === null || text.includes('\0')) {
     throw new DocumentTextError('The file is not valid UTF-8 text');
   }
 
-  return {
-    text: text.slice(0, ASSISTANT_TEXT_MAX),
-    truncated: text.length > ASSISTANT_TEXT_MAX,
-  };
+  return shortened(text, maxChars, json);
 };
 
 const imageTypeOf = (bytes: Buffer) =>
   AssistantImageType.options.find((type) => IMAGE_SIGNATURES[type](bytes));
 
-const contentOf = async (file: AssistantAttachment, bytes: Buffer): Promise<FileContent> => {
+const contentOf = async (
+  file: AssistantAttachment,
+  bytes: Buffer,
+  maxChars = ASSISTANT_TEXT_MAX,
+): Promise<FileContent> => {
   if (AssistantImageType.safeParse(file.contentType).success) {
     const mediaType = imageTypeOf(bytes);
 
@@ -150,22 +203,67 @@ const contentOf = async (file: AssistantAttachment, bytes: Buffer): Promise<File
   const document = AssistantDocumentType.safeParse(file.contentType);
 
   if (document.success) {
-    const read = await documentText(bytes, DOCUMENT_FORMATS[document.data], ASSISTANT_TEXT_MAX);
+    const read = await documentText(bytes, DOCUMENT_FORMATS[document.data], maxChars);
 
-    return { kind: 'text', ...read };
+    return { kind: 'text', text: read.text, cut: read.truncated ? 'start' : null };
   }
 
-  return { kind: 'text', ...plainText(bytes) };
+  return { kind: 'text', ...plainText(bytes, maxChars, file.contentType === 'application/json') };
 };
 
-const readOne = async (orgId: string, file: AssistantAttachment): Promise<FileContent> => {
-  const { body } = await withTimeout(
-    readFileBytes(orgId, file.id),
-    READ_TIMEOUT_MS,
-    'Reading the file took too long',
+const readOne = async (
+  file: AssistantAttachment,
+  bytes: Promise<{ body: Buffer }>,
+  maxChars?: number,
+): Promise<FileContent> => {
+  const { body } = await withTimeout(bytes, READ_TIMEOUT_MS, 'Reading the file took too long');
+
+  return contentOf(file, body, maxChars);
+};
+
+export const fileText = async (orgId: string, id: string) => {
+  const [row] = await withOrg(orgId, (tx) => readyFilesOfCaller(tx, [id]));
+
+  if (!row) return refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
+
+  if (
+    !AssistantFileType.safeParse(row.contentType).success ||
+    AssistantImageType.safeParse(row.contentType).success
+  ) {
+    return refusal(
+      'FILE_NOT_TEXT',
+      'readFile reads PDF, Word, Excel, CSV, JSON, Markdown and text files',
+    );
+  }
+
+  const maxSizeMb = assistantFileLimitMb(row.contentType);
+
+  if (row.size > maxSizeMb * MB) {
+    return refusal('FILE_TOO_LARGE', `readFile reads files up to ${maxSizeMb} MB`);
+  }
+
+  if ((await fileReads.acquire(AbortSignal.timeout(READ_TIMEOUT_MS))) !== 'granted') {
+    return refusal('FILE_BUSY', 'Other files are being read; try again in a moment');
+  }
+
+  const bytes = readFileBytes(orgId, row.id);
+
+  const settled = bytes.then(
+    () => undefined,
+    () => undefined,
   );
 
-  return contentOf(file, body);
+  try {
+    const content = await readOne(row, bytes, PROGRAM_TEXT_MAX);
+
+    return content.kind === 'text'
+      ? { name: row.name, text: content.text, truncated: content.cut !== null }
+      : refusal('FILE_NOT_TEXT', 'readFile reads text files, not images');
+  } catch (error) {
+    return refusal('FILE_UNREADABLE', reasonOf(error));
+  } finally {
+    void settled.then(fileReads.release);
+  }
 };
 
 const reasonOf = (error: unknown) => {
@@ -183,7 +281,7 @@ export const readContents = async (
   const read = await Promise.all(
     files.map(async (file): Promise<[string, FileContent]> => {
       try {
-        return [file.id, await readOne(orgId, file)];
+        return [file.id, await readOne(file, readFileBytes(orgId, file.id))];
       } catch (error) {
         if (error instanceof DocumentTextError && error.busy) {
           throw fail('ASSISTANT_FILE_BUSY', error.message, { id: file.id });
@@ -201,7 +299,13 @@ const sizeOf = (bytes: number) =>
   bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 const describe = (file: AssistantAttachment) =>
-  `"${file.name}" (${file.contentType}, ${sizeOf(file.size)})`;
+  `"${file.name}" (id ${file.id}, ${file.contentType}, ${sizeOf(file.size)})`;
+
+const CUT_NOTES: Record<NonNullable<Cut>, string> = {
+  start: `[Only the first ${ASSISTANT_TEXT_MAX} characters are shown.]`,
+  outline:
+    '[The file is too long to show, so this is its outline: each list shows its first item and how many more it has.]',
+};
 
 const textPart = (text: string): TextContent => ({ type: 'text', text });
 
@@ -222,11 +326,7 @@ const fileParts = (file: AssistantAttachment, content: FileContent | undefined):
             '<<<',
             content.text,
             '>>>',
-            ...(content.truncated
-              ? [
-                  `[The text was cut off at ${ASSISTANT_TEXT_MAX} characters; ask the member for the part they need.]`,
-                ]
-              : []),
+            ...(content.cut ? [CUT_NOTES[content.cut]] : []),
           ].join('\n'),
         ),
       ];
