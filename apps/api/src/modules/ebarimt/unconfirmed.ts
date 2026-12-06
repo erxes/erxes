@@ -1,5 +1,6 @@
 import { type Db, ebarimtReceipts } from '@erxes/core-db';
-import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { notConfirmed } from './posapi';
 
 // A put PosAPI may have issued without saying so is `unconfirmed`: sending it again could bill the
@@ -9,6 +10,43 @@ import { notConfirmed } from './posapi';
 const STUCK = sql`now() - interval '5 minutes'`;
 
 const WAITS = 'The invoice changed since; its receipt waits until this one is resolved.';
+
+/** Another receipt of the same invoice, in a query about one. */
+const newer = alias(ebarimtReceipts, 'newer');
+
+/**
+ * Where an answer may still land: the receipt as the sync read it, or as what a sync took it for
+ * while the call ran past five minutes. A put taken as cut off and still unresolved takes any
+ * answer; a return taken as failed takes a success (PosAPI did cancel the bill) unless a newer
+ * receipt for the invoice came since. Not once staff resolved it, or it was made inactive.
+ */
+export const answerable = (
+  tx: Db,
+  invoiceId: string,
+  receipt: Pick<typeof ebarimtReceipts.$inferSelect, 'id' | 'status'>,
+  ok: boolean,
+) => {
+  const superseded = tx
+    .select({ id: newer.id })
+    .from(newer)
+    .where(and(eq(newer.invoiceId, invoiceId), gt(newer.createdAt, ebarimtReceipts.createdAt)));
+
+  return and(
+    eq(ebarimtReceipts.id, receipt.id),
+    isNull(ebarimtReceipts.inactiveAt),
+    or(
+      eq(ebarimtReceipts.status, receipt.status),
+      and(eq(ebarimtReceipts.kind, 'put'), eq(ebarimtReceipts.status, 'unconfirmed')),
+      ok
+        ? and(
+            eq(ebarimtReceipts.kind, 'return'),
+            eq(ebarimtReceipts.status, 'failed'),
+            notExists(superseded),
+          )
+        : undefined,
+    ),
+  );
+};
 
 /**
  * Settles what a crash left pending: a put PosAPI may have got is unconfirmed, a return is failed

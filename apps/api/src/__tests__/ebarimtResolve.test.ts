@@ -166,7 +166,7 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
       await t.owner().ebarimt.markIssued(bill(second.id));
       await runAll();
     } finally {
-      await saveEbarimt(t.owner(), settings());
+      await saveEbarimt(t.owner(), { ...settings(), status: 'active' });
     }
 
     expect(await receiptsOf(first.invoiceId)).toMatchObject([
@@ -176,5 +176,91 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
       { id: second.id, status: 'success', billId: PORTAL_BILL },
     ]);
     expect(fake.puts).toHaveLength(puts);
+  });
+
+  it('sends again only while the config that issued the receipt in force is on', async () => {
+    const sale = await t.hr().payments.recordPayment(cash('moved'));
+
+    await runAll();
+
+    const main = (await t.owner().ebarimt.configs()).data.find((row) => row.isDefault);
+
+    const popUp = await t
+      .owner()
+      .ebarimt.createConfig({ ...settings(), name: 'Pop-up', isDefault: true });
+
+    try {
+      // The refund's receipt replaces the sale's, so it goes through the sale's config.
+      fake.lose = 'cut';
+      await t.hr().payments.refund({ id: sale.id, amount: 5_000, reason: 'Late', manual: true });
+
+      try {
+        await runAll();
+      } finally {
+        fake.lose = null;
+      }
+
+      const [held] = await receiptsOf(sale.id);
+
+      expect(held).toMatchObject({ status: 'unconfirmed' });
+      await t
+        .owner()
+        .ebarimt.updateConfig({ ...settings(), id: main?.id ?? '', status: 'disabled' });
+      await expect(t.owner().ebarimt.sendAgain({ id: held?.id ?? '' })).rejects.toMatchObject({
+        status: 409,
+        code: 'EBARIMT_NOT_SET_UP',
+        message: 'The eBarimt config "Main shop" is turned off (Settings › Integrations)',
+      });
+      expect((await receiptsOf(sale.id))[0]).toMatchObject({ id: held?.id, inactiveAt: null });
+    } finally {
+      await t.owner().ebarimt.updateConfig({
+        ...settings(),
+        id: main?.id ?? '',
+        status: 'active',
+        isDefault: true,
+      });
+      await t.owner().ebarimt.removeConfig({ id: popUp.id });
+    }
+  });
+
+  it('records a return PosAPI answered for after a sync gave it up', async () => {
+    const sale = await t.hr().payments.recordPayment(cash('late-return'));
+
+    await runAll();
+
+    const deletes = fake.deletes.length;
+    let answer: (() => void) | undefined;
+
+    fake.holdDeletes = new Promise((done) => {
+      answer = done;
+    });
+    await t.hr().payments.refund({ id: sale.id, reason: 'All back', manual: true });
+
+    const running = settle();
+
+    try {
+      await expect.poll(() => fake.deletes.length).toBe(deletes + 1);
+
+      const back = (await receiptsOf(sale.id)).find((row) => row.kind === 'return');
+
+      expect(back).toMatchObject({ status: 'pending' });
+      // What a sync makes of a return still pending after five minutes.
+      await adminDb()
+        .update(ebarimtReceipts)
+        .set({ status: 'failed', error: 'Interrupted before PosAPI answered' })
+        .where(eq(ebarimtReceipts.id, back?.id ?? ''));
+    } finally {
+      answer?.();
+      fake.holdDeletes = Promise.resolve();
+    }
+
+    await running;
+    await runAll();
+
+    const receipts = await receiptsOf(sale.id);
+
+    expect(receipts.find((row) => row.kind === 'return')).toMatchObject({ status: 'success' });
+    expect(receipts.find((row) => row.kind === 'put')?.inactiveAt).not.toBeNull();
+    expect(fake.deletes).toHaveLength(deletes + 1);
   });
 });

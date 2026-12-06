@@ -81,6 +81,25 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     },
   );
 
+  it('records a bill PosAPI answered for, whatever the HTTP status a gateway put on it', async () => {
+    const before = fake.bills;
+
+    fake.status = 502;
+
+    const invoice = await t.hr().payments.recordPayment(cash('gateway-success'));
+
+    try {
+      await runAll();
+    } finally {
+      fake.status = 200;
+    }
+
+    expect(await receiptsOf(invoice.id)).toMatchObject([
+      { kind: 'put', status: 'success', billId: `BILL${before + 1}`, inactiveAt: null },
+    ]);
+    expect(fake.bills).toBe(before + 1);
+  });
+
   it('keeps a receipt PosAPI took but never answered for as unconfirmed, and sends it no more', async () => {
     const before = { bills: fake.bills, puts: fake.puts.length };
 

@@ -11,7 +11,7 @@ import { and, desc, eq, getTableColumns, isNull, or, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { configOf, configOff, RECEIPT_CURRENCY } from './plan';
+import { activeReceipt, configOf, configOff, RECEIPT_CURRENCY } from './plan';
 import { findCompany } from './posapi';
 import { queueReceiptSync, recordAnswer } from './sync';
 
@@ -108,9 +108,9 @@ const ownInvoice = async (tx: Db, invoiceId: string) => {
   return invoice;
 };
 
-/** The invoice's eBarimt config, which must be on. 409 EBARIMT_NOT_SET_UP. */
-const configOn = async (tx: Db, invoice: { ebarimtId: string | null }) => {
-  const settings = await configOf(tx, invoice.ebarimtId);
+/** An eBarimt config (the default without an id), which must be on. 409 EBARIMT_NOT_SET_UP. */
+const configOn = async (tx: Db, id: string | null) => {
+  const settings = await configOf(tx, id);
 
   if (!settings) {
     throw fail('EBARIMT_NOT_SET_UP', 'Turn eBarimt on first (Settings › Integrations)');
@@ -125,7 +125,7 @@ const configOn = async (tx: Db, invoice: { ebarimtId: string | null }) => {
 const invoiceToSync = async (tx: Db, invoiceId: string) => {
   const invoice = await ownInvoice(tx, invoiceId);
 
-  return { invoice, settings: await configOn(tx, invoice) };
+  return { invoice, settings: await configOn(tx, invoice.ebarimtId) };
 };
 
 /** Queues a sync of the invoice's receipt: a failed one goes again, a missing one is issued. */
@@ -171,7 +171,12 @@ export const sendAgain = async (client: Db, id: string) => {
 
   if (!unconfirmed) throw notUnconfirmed('sent again');
 
-  await configOn(client, invoice);
+  // The config the sync will send through (as `readForSync` picks it): the one that issued the
+  // receipt in force, else the invoice's, else the default.
+  await configOn(
+    client,
+    (await activeReceipt(client, invoice.id))?.settingsId ?? invoice.ebarimtId,
+  );
   await client
     .update(ebarimtReceipts)
     .set({ inactiveAt: sql`now()`, updatedAt: sql`now()` })

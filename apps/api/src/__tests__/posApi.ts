@@ -24,7 +24,8 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
  * the file's tests: `fake` is what PosAPI received (`refuse` makes it
  * refuse receipts; `lose` makes it issue the bill and then never answer,
  * cut the connection, answer something unreadable, or answer as a gateway in front of it that
- * gave up; `holdPuts` keeps the answer to a receipt waiting; `lookupsBeforeHold` and `hold`
+ * gave up; `status` answers an issued bill with another HTTP status; `holdPuts` and `holdDeletes`
+ * keep the answer to a receipt or a return waiting; `lookupsBeforeHold` and `hold`
  * keep company lookups waiting),
  * `settings()` eBarimt settings that point at it.
  * The tax office knows one company, registration 1234567.
@@ -42,6 +43,8 @@ export const usePosApi = () => {
     lookupsBeforeHold: Infinity,
     hold: Promise.resolve(),
     holdPuts: Promise.resolve(),
+    holdDeletes: Promise.resolve(),
+    status: 200,
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -74,7 +77,7 @@ export const usePosApi = () => {
         return answer(res, 502, { status: 'ERROR', message: 'Upstream timed out' });
       }
 
-      return answer(res, 200, {
+      return answer(res, fake.status, {
         status: 'SUCCESS',
         id: `BILL${fake.bills}`,
         date: '2026-11-17 10:00:00',
@@ -85,6 +88,7 @@ export const usePosApi = () => {
 
     if (url.pathname === '/posapi/rest/receipt' && req.method === 'DELETE') {
       fake.deletes.push(await readBody(req));
+      await fake.holdDeletes;
 
       return answer(res, 200, {});
     }

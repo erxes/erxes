@@ -88,9 +88,10 @@ export const notConfirmed = (why: string) =>
 
 /**
  * Sends a receipt; a refusal or an unreachable PosAPI comes back as `ok: false`, and so does a
- * receipt PosAPI got but never clearly answered for, as `unconfirmed`. A refusal is a 2xx answer
- * whose status isn't SUCCESS: any other error (a 5xx, a proxy in front of PosAPI giving up) can
- * come after the bill was issued.
+ * receipt PosAPI got but never clearly answered for, as `unconfirmed`. The body decides first: a
+ * SUCCESS carries the bill's id, so the bill is issued whatever HTTP status came with it. A refusal
+ * is a 2xx answer whose status isn't SUCCESS: any other error (a 5xx, a proxy in front of PosAPI
+ * giving up) can come after the bill was issued.
  */
 export const putReceipt = async (posApiUrl: string, receipt: unknown): Promise<PutResult> => {
   let sent = false;

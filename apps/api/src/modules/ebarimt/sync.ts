@@ -1,5 +1,5 @@
 import { type Db, ebarimtReceipts, newId, paymentInvoices, withOrg } from '@erxes/core-db';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ORPCError } from '@orpc/server';
 import { logger } from '~/logger';
@@ -15,7 +15,7 @@ import {
   type ReceiptRow,
 } from './plan';
 import { deleteReceipt, findCompany, putReceipt } from './posapi';
-import { heldReceipt, noteWaiting } from './unconfirmed';
+import { answerable, heldReceipt, noteWaiting } from './unconfirmed';
 
 const log = logger.child({ component: 'ebarimt' });
 
@@ -234,8 +234,9 @@ const send = async (posApiUrl: string, plan: Plan) => {
 /**
  * Records PosAPI's answer, or what staff read off the eBarimt portal for an unconfirmed one;
  * a success makes the receipt it replaced or returned inactive. Only onto the receipt as it was
- * read, or as the unconfirmed one a sync took it for meanwhile (a call past five minutes): null
- * when staff resolved it first, whose record stands.
+ * read, or as what a sync took it for meanwhile (a call past five minutes): an unconfirmed put, or,
+ * for a success, a failed return no newer receipt followed. Null when staff resolved it first,
+ * whose record stands.
  */
 export const recordAnswer = async (
   tx: Db,
@@ -257,13 +258,7 @@ export const recordAnswer = async (
       qrData: issued?.qrData,
       updatedAt: sql`now()`,
     })
-    .where(
-      and(
-        eq(ebarimtReceipts.id, receipt.id),
-        inArray(ebarimtReceipts.status, [receipt.status, 'unconfirmed']),
-        isNull(ebarimtReceipts.inactiveAt),
-      ),
-    )
+    .where(answerable(tx, invoice.id, receipt, answer.ok))
     .returning();
 
   if (!row) return null;
