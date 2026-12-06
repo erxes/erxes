@@ -14,19 +14,25 @@ const EXAMPLES_WAIT_MS = 6000;
 
 const EXAMPLES_POLL_MS = 1000;
 
-const examplesArrived = (timeout: number) =>
+const customerCount = (timeout: number) =>
   orpc.customers.list
     .call({ limit: 1 }, { signal: AbortSignal.timeout(timeout) })
-    .then((page) => page.data.length > 0)
-    .catch(() => false);
+    .then((page) => page.totalCount ?? page.data.length)
+    .catch(() => null);
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const waitForExamples = async () => {
+const examplesArrived = async (before: number, timeout: number) => {
+  const now = await customerCount(timeout);
+
+  return now !== null && now > before;
+};
+
+const waitForExamples = async (before: number) => {
   const until = Date.now() + EXAMPLES_WAIT_MS;
   let left = EXAMPLES_WAIT_MS;
 
-  while (left > 0 && !(await examplesArrived(left))) {
+  while (left > 0 && !(await examplesArrived(before, left))) {
     await pause(Math.min(EXAMPLES_POLL_MS, Math.max(until - Date.now(), 0)));
     left = until - Date.now();
   }
@@ -45,12 +51,14 @@ export const useFinishOnboarding = () => {
   return useMutation({
     mutationKey: FINISH_ONBOARDING_KEY,
     mutationFn: async ({ exampleData }: { exampleData: boolean; via: 'skip' | 'enter' }) => {
+      const before = exampleData ? ((await customerCount(EXAMPLES_POLL_MS)) ?? 0) : 0;
+
       const session = await orpc.auth.onboarded.call({
         exampleData,
         language: i18n.language.startsWith('mn') ? 'mn' : 'en',
       });
 
-      if (exampleData) await waitForExamples();
+      if (exampleData) await waitForExamples(before);
 
       return session;
     },

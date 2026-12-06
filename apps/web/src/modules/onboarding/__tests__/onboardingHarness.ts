@@ -5,15 +5,28 @@ import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { expect, vi } from 'vite-plus/test';
+import { vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
 import { exampleDataChoiceState, setupAnswersState } from '../setup/answers';
 import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
-import { earlier, type Made, OPENAI, threadRow } from './onboardingFixtures';
+import { earlier, type Made, made, OPENAI, threadRow } from './onboardingFixtures';
 
 export { earlier, made } from './onboardingFixtures';
+
+export {
+  button,
+  choose,
+  click,
+  FIRST_QUESTION,
+  nameInput,
+  readinessRows,
+  setUpWorkspace,
+  submit,
+  text,
+  type,
+} from './onboardingActions';
 
 const fresh = () => ({
   saas: true,
@@ -25,6 +38,8 @@ const fresh = () => ({
   orgSkills: [] as Made[],
   tags: [] as Made[],
   customers: [earlier('c1')],
+  examplesAfter: 0 as number | null,
+  examplesQueued: false,
   runFailure: null as { reason: string; detail: string } | null,
   connections: [] as { id: string; key: string; status: string }[],
   failing: new Set<string>(),
@@ -43,6 +58,20 @@ const fresh = () => ({
 export const state = fresh();
 
 export const AI = { provider: 'erxes', label: 'erxes AI' };
+
+const listCustomers = () => {
+  if (state.examplesQueued && state.examplesAfter !== null) {
+    if (state.examplesAfter > 0) state.examplesAfter -= 1;
+    else {
+      state.examplesQueued = false;
+      state.customers = [...state.customers, made('example')];
+    }
+  }
+
+  return { data: state.customers, totalCount: state.customers.length };
+};
+
+const Onboarded = z.object({ exampleData: z.boolean().optional() }).optional();
 
 const GETS: Record<string, () => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
@@ -64,7 +93,7 @@ const GETS: Record<string, () => unknown> = {
   '/core/v1/tags': () => ({ data: state.tags }),
   '/core/v1/integrations/connections': () => ({ data: state.connections }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
-  '/core/v1/customers': () => ({ data: state.customers }),
+  '/core/v1/customers': () => listCustomers(),
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
 };
@@ -156,6 +185,10 @@ const answer = (method: string, pathname: string, body: unknown) => {
   }
 
   if (method === 'POST' && pathname === '/core/v1/users') return invited(body);
+
+  if (pathname === '/core/v1/auth/onboarded' && Onboarded.parse(body)?.exampleData) {
+    state.examplesQueued = true;
+  }
 
   if (method === 'POST' && pathname === '/core/v1/integrations/openai/connections')
     return connectAi();
@@ -251,51 +284,6 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
   });
 };
 
-export const button = (name: string) =>
-  [...document.querySelectorAll('button')].find((element) => element.textContent?.trim() === name);
-
-export const click = async (name: string) => {
-  await vi.waitFor(() => expect(button(name)).toBeDefined());
-  await act(async () => {
-    button(name)?.click();
-  });
-};
-
-export const text = () => document.body.textContent ?? '';
-
-export const readinessRows = () =>
-  [...document.querySelectorAll('li[data-done]')].map((row) =>
-    [...row.children]
-      .filter((child) => !child.classList.contains('sr-only'))
-      .map((child) => child.textContent)
-      .join(''),
-  );
-
-export const nameInput = () =>
-  document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
-
-export const type = async (element: Element | null, value: string) => {
-  const prototype =
-    element instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-
-  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
-    throw new Error('no field to type in');
-  }
-
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value);
-    element.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-};
-
-export const submit = async (element: Element | null) => {
-  await act(async () => {
-    element?.closest('form')?.requestSubmit();
-  });
-};
-
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const hold = (
@@ -322,26 +310,6 @@ export const holdProviders = () => hold('providersGate');
 export const holdSession = () => hold('sessionGate');
 
 export const holdWatch = () => hold('watchGate');
-
-export const FIRST_QUESTION = 'What does Acme do?';
-
-export const choose = async (label: string) => {
-  const option = [...document.querySelectorAll('button')].find((element) =>
-    element.textContent?.startsWith(label),
-  );
-
-  await act(async () => {
-    option?.click();
-  });
-};
-
-export const setUpWorkspace = async () => {
-  await choose('Sales & CRM');
-  await click('Continue');
-  await choose('Nowhere yet');
-  await click('Continue');
-  await click('Set up my workspace');
-};
 
 export const setUp = async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

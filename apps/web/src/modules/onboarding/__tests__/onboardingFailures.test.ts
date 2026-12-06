@@ -86,7 +86,18 @@ describe('when a lookup fails', () => {
     expect(nameInput()?.value).toBe('Ada Lovelace');
   });
 
+  it('waits for the example data even when the workspace already has customers', async () => {
+    state.examplesAfter = 1;
+    await render();
+    await click('Open workspace');
+
+    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 5000 });
+    expect(callsTo('/customers')).toHaveLength(3);
+  });
+
   it('opens the workspace when the example data deadline passes mid-check', async () => {
+    state.examplesAfter = null;
+
     const start = Date.now();
     const clock = [start, start + 5999];
     const timeout = AbortSignal.timeout.bind(AbortSignal);
@@ -104,7 +115,7 @@ describe('when a lookup fails', () => {
     await click('Open workspace');
 
     await vi.waitFor(() => expect(text()).toBe('Home'));
-    expect(callsTo('/customers')).toHaveLength(1);
+    expect(callsTo('/customers')).toHaveLength(2);
   });
 
   it('shows a readiness error with a retry instead of a zero count', async () => {
