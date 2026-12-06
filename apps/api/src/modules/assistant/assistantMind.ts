@@ -11,6 +11,7 @@ interface Self {
   userId: string;
   agent: { id: string; memory: boolean } | undefined;
   plugins: InstalledPlugin[];
+  canManageOrg: () => Promise<boolean>;
 }
 
 export const assistantMind = async (tx: Db, self: Self) => {
@@ -35,6 +36,7 @@ export const assistantMind = async (tx: Db, self: Self) => {
     owner,
     fixed: [...BUILT_IN_SKILLS, ...pluginSkills(self.plugins)],
     canWrite: true,
+    canManageOrg: self.canManageOrg,
   });
 
   return {

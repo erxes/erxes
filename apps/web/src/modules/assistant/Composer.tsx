@@ -53,7 +53,7 @@ const SendButton = ({
     <IconTip label={t('composer.stop', 'Stop')} hotkey="Esc">
       <Button
         type="button"
-        size="icon"
+        size="round"
         variant="secondary"
         aria-label={t('composer.stop', 'Stop')}
         onClick={onStop}
@@ -63,7 +63,13 @@ const SendButton = ({
     </IconTip>
   ) : (
     <IconTip label={t('composer.send', 'Send')} hotkey="Enter">
-      <Button type="submit" size="icon" aria-label={t('composer.send', 'Send')} disabled={!canSend}>
+      <Button
+        type="submit"
+        size="round"
+        variant={canSend ? 'default' : 'secondary'}
+        aria-label={t('composer.send', 'Send')}
+        disabled={!canSend}
+      >
         <IconSend2 className="icon-pop size-4" />
       </Button>
     </IconTip>
@@ -80,6 +86,21 @@ export interface ComposerMessage {
 
 const filesOf = (transfer: DataTransfer) => [...transfer.files];
 
+const isJson = (text: string) => {
+  try {
+    JSON.parse(text);
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const pastedFile = (pasted: string, name: string) =>
+  isJson(pasted)
+    ? new File([pasted], `${name}.json`, { type: 'application/json' })
+    : new File([pasted], `${name}.txt`, { type: 'text/plain' });
+
 const pastedFiles = (event: ClipboardEvent<HTMLTextAreaElement>, name: string) => {
   if (event.clipboardData.files.length) return filesOf(event.clipboardData);
 
@@ -87,7 +108,7 @@ const pastedFiles = (event: ClipboardEvent<HTMLTextAreaElement>, name: string) =
   const { value, selectionStart, selectionEnd } = event.currentTarget;
   const length = value.length - (selectionEnd - selectionStart) + pasted.length;
 
-  return length > ASSISTANT_TEXT_MAX ? [new File([pasted], name, { type: 'text/plain' })] : [];
+  return length > ASSISTANT_TEXT_MAX ? [pastedFile(pasted, name)] : [];
 };
 
 const useDraft = (
@@ -147,7 +168,7 @@ const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
       add(filesOf(event.dataTransfer));
     },
     onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
-      const files = enabled ? pastedFiles(event, `${t('attach.pasted', 'Pasted text')}.txt`) : [];
+      const files = enabled ? pastedFiles(event, t('attach.pasted', 'Pasted text')) : [];
 
       if (!files.length) return;
 
@@ -215,7 +236,7 @@ export const Composer = ({
     <form
       {...drop}
       data-dropping={over || undefined}
-      className="relative mx-auto flex w-full max-w-3xl flex-col gap-1 rounded-2xl border bg-background p-2 shadow-lg transition-shadow focus-within:shadow-focus data-dropping:border-primary"
+      className="relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md data-dropping:border-primary/50 data-dropping:bg-primary/5"
       onSubmit={(event) => {
         event.preventDefault();
         draft.send();
@@ -248,7 +269,7 @@ export const Composer = ({
           if (!mentions.onKeyDown(event)) composerKey(event, busy ? onStop : null, draft.send);
         }}
       />
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center gap-0.5">
         <AttachButton attachments={draft.attachments} disabled={locked} />
         <PickButton picker={draft.picker} disabled={locked} />
         <span className="flex-1" />

@@ -118,7 +118,7 @@ const runsOf = async (id: string, key: string | undefined) => {
 
 export const agentsRouter = {
   list: scoped.agents.list.handler(() => listAgents(db())),
-  get: scoped.agents.get.handler(({ input }) => agentDetails(db(), input.id)),
+  get: unscoped.agents.get.handler(({ input }) => agentDetails(input.id)),
   create: scoped.agents.create.handler(({ input }) => createAgent(db(), input)),
   update: scoped.agents.update.handler(({ input: { id, ...input } }) =>
     updateAgent(db(), id, input),

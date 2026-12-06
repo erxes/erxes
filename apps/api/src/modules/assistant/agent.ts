@@ -19,6 +19,7 @@ import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { canManageOrgSkills } from './assistantMemory.service';
 import { assistantMind } from './assistantMind';
 
 type Member = Extract<Caller, { type: 'user' }>;
@@ -123,6 +124,11 @@ export const assistantAgent: Agent = {
           userId: thread.userId,
           agent: own?.agent,
           plugins,
+          canManageOrg: async () => {
+            const live = await callerOf(scope.orgId, await threadOf(scope));
+
+            return live !== null && canManageOrgSkills(live);
+          },
         });
 
         let lastDenial: Denial | undefined;

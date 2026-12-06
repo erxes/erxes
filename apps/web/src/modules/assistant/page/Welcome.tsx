@@ -17,8 +17,7 @@ import { ToggleGroup } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGreeting } from '~/lib/useGreeting';
-import { AssistantAvatar } from '../AssistantAvatar';
-import { GENERAL, KeyNotice, type Suggestion } from '../EmptyState';
+import { GENERAL, HaloAvatar, KeyNotice, StarterCard, type Suggestion } from '../EmptyState';
 
 type Job = 'ask' | 'report' | 'change' | 'automate';
 
@@ -58,14 +57,10 @@ export const PageGreeting = ({ winking }: { winking: boolean }) => {
   const { greeting } = useGreeting();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-4 px-6 pb-8 text-center">
-      <AssistantAvatar
-        size={56}
-        state={winking ? 'wink' : 'idle'}
-        follow
-        label={t('empty.avatar', 'Assistant')}
-      />
-      <h1 className="text-2xl font-semibold tracking-tight">{greeting}</h1>
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-3 px-6 pb-8 text-center">
+      <HaloAvatar size={64} winking={winking} />
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-balance">{greeting}</h1>
+      <p className="text-sm text-muted-foreground">{t('empty.title', 'How can I help?')}</p>
     </div>
   );
 };
@@ -103,7 +98,7 @@ export const Starters = ({
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-6 pt-4 pb-8">
       <ToggleGroup
-        variant="outline"
+        variant="pill"
         aria-label={t('empty.suggestions', 'Suggestions')}
         value={[job]}
         onValueChange={(next) => {
@@ -125,7 +120,7 @@ export const Starters = ({
       </ToggleGroup>
       <ul
         key={job}
-        className="grid w-full max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2"
+        className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2"
         aria-label={jobLabels[job]}
         onPointerOver={() => onWink(true)}
         onPointerLeave={() => onWink(false)}
@@ -136,16 +131,7 @@ export const Starters = ({
             className="animate-appear"
             style={{ '--appear-delay': `${index * 50}ms`, '--appear-y': '4px' }}
           >
-            <button
-              type="button"
-              onClick={() => onPick(t(key, text))}
-              className="flex size-full items-center gap-3 rounded-xl border bg-background p-3 text-left text-sm transition-colors outline-none hover:bg-accent focus-visible:shadow-focus"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <Glyph aria-hidden className="size-4" />
-              </span>
-              {t(key, text)}
-            </button>
+            <StarterCard icon={Glyph} label={t(key, text)} onClick={() => onPick(t(key, text))} />
           </li>
         ))}
       </ul>

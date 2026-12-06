@@ -1,7 +1,7 @@
 import type { AssistantPage } from '@erxes/core-contract';
 import { IconLayoutDashboard, IconX } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { badgeVariants, Button, cn, IconTip } from 'erxes-ui';
+import { IconTip } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -53,21 +53,29 @@ export const PageContextChip = ({
   const remove = t('page.remove', "Don't send this page");
 
   return (
-    <div className="flex min-w-0 items-center gap-0.5">
-      <span className={cn(badgeVariants({ variant: 'secondary' }), 'min-w-0')} title={page.path}>
+    <div className="flex min-w-0">
+      <span
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border/60 bg-muted/60 py-0.5 pr-1 pl-2.5 text-xs text-muted-foreground"
+        title={page.path}
+      >
         {page.record ? (
           <RecordIcon type={page.record.type} />
         ) : (
           <IconLayoutDashboard aria-hidden className="size-3.5 shrink-0" />
         )}
-        <span className="text-muted-foreground">{t('page.viewing', 'Viewing')}</span>
-        <span className="truncate">{label}</span>
+        <span className="shrink-0">{t('page.viewing', 'Viewing')}</span>
+        <span className="truncate font-medium text-foreground">{label}</span>
+        <IconTip label={remove}>
+          <button
+            type="button"
+            aria-label={remove}
+            onClick={onRemove}
+            className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-background hover:text-foreground focus-visible:shadow-focus"
+          >
+            <IconX aria-hidden className="size-3" />
+          </button>
+        </IconTip>
       </span>
-      <IconTip label={remove}>
-        <Button variant="ghost" size="icon" tone="muted" aria-label={remove} onClick={onRemove}>
-          <IconX className="size-3.5" />
-        </Button>
-      </IconTip>
     </div>
   );
 };
