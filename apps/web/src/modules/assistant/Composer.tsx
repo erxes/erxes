@@ -204,6 +204,8 @@ interface ComposerProps {
   onHidePage: () => void;
   onSend: (message: ComposerMessage) => void;
   onStop: () => void;
+  placeholder?: string;
+  minimal?: boolean;
 }
 
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
@@ -219,13 +221,20 @@ export const Composer = ({
   onHidePage,
   onSend,
   onStop,
+  placeholder: customPlaceholder,
+  minimal = false,
 }: ComposerProps) => {
   const { t } = useTranslation('assistant');
-  const placeholder = usePlaceholder(blockShown ? null : block, agentName);
+  const shownBlock = blockShown ? null : block;
+  const defaultPlaceholder = usePlaceholder(shownBlock, agentName);
+
+  const placeholder =
+    shownBlock === null && customPlaceholder !== undefined ? customPlaceholder : defaultPlaceholder;
+
   const locked = block !== null;
   const draft = useDraft(!busy && !locked, page, onSend);
   const { mentions, textarea } = draft;
-  const { onPaste, over, ...drop } = useFileDrop(draft.attachments.add, !locked);
+  const { onPaste, over, ...drop } = useFileDrop(draft.attachments.add, !locked && !minimal);
   const listed = mentions.open && mentions.options.length > 0;
 
   useEffect(() => {
@@ -242,7 +251,7 @@ export const Composer = ({
         draft.send();
       }}
     >
-      <MentionMenu mentions={mentions} />
+      {!minimal && <MentionMenu mentions={mentions} />}
       {page && <PageContextChip page={page} onRemove={onHidePage} />}
       <PickHint picker={draft.picker} />
       <AttachmentTray attachments={draft.attachments} picker={draft.picker} />
@@ -262,16 +271,22 @@ export const Composer = ({
         onPaste={onPaste}
         onChange={(event) => {
           draft.setText(event.target.value);
-          mentions.onType(event.target.value, event.target.selectionStart);
+
+          if (!minimal) mentions.onType(event.target.value, event.target.selectionStart);
         }}
         onBlur={() => setTimeout(mentions.close, 150)}
         onKeyDown={(event) => {
-          if (!mentions.onKeyDown(event)) composerKey(event, busy ? onStop : null, draft.send);
+          if (minimal || !mentions.onKeyDown(event))
+            composerKey(event, busy ? onStop : null, draft.send);
         }}
       />
       <div className="flex min-w-0 items-center gap-0.5">
-        <AttachButton attachments={draft.attachments} disabled={locked} />
-        <PickButton picker={draft.picker} disabled={locked} />
+        {!minimal && (
+          <>
+            <AttachButton attachments={draft.attachments} disabled={locked} />
+            <PickButton picker={draft.picker} disabled={locked} />
+          </>
+        )}
         <span className="flex-1" />
         {agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />

@@ -19,7 +19,7 @@ import { conversationOptions, useThread } from './useThread';
 
 const EMPTY_VIEW = { entries: [], docs: {} };
 
-const useRunEnded = (running: boolean, onEnded: () => void) => {
+export const useRunEnded = (running: boolean, onEnded: () => void) => {
   const previous = useRef(running);
   const ended = useEffectEvent(onEnded);
 

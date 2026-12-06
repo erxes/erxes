@@ -104,7 +104,7 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
-const TranscriptFooter = ({ view }: { view: ReturnType<typeof useConversation> }) => {
+export const TranscriptFooter = ({ view }: { view: ReturnType<typeof useConversation> }) => {
   const { t } = useTranslation('assistant');
   const { transcript, watch } = view;
 

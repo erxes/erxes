@@ -1,15 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Form, Input, Spinner, useToast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { useSessionQuery } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 
-/** The API's own rule (`NewPassword`), checked here first. */
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,200}$/;
 
 const getPasswordSchema = (t: (key: string) => string) =>
@@ -29,7 +27,6 @@ const PasswordField = ({
 }: {
   name: keyof PasswordValues;
   label: string;
-  /** What the password must have, under it until it has an error. */
   hint?: string;
 }) => (
   <Form.Field
@@ -47,31 +44,28 @@ const PasswordField = ({
   />
 );
 
-/**
- * For a member without a password (a SaaS owner, signed in from erxes.io):
- * the one they will also sign in with at this workspace's own address.
- */
 export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'onboarding' });
-  const { t: tOnboarding } = useTranslation(ONBOARDING_NS);
+  const { t } = useTranslation(ONBOARDING_NS);
   const { toast } = useToast();
-  const { refetch } = useSessionQuery();
+  const client = useQueryClient();
 
   const form = useForm<PasswordValues>({
-    resolver: zodResolver(getPasswordSchema(tOnboarding)),
+    resolver: zodResolver(getPasswordSchema(t)),
     defaultValues: { password: '', confirm: '' },
   });
 
   const save = useMutation(
     orpc.auth.changePassword.mutationOptions({
-      // The fresh session has the password, so the step leaves the list.
       onSuccess: async () => {
-        await refetch();
+        await client.cancelQueries({ queryKey: orpc.auth.me.queryKey() });
+        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+          current ? { ...current, hasPassword: true } : current,
+        );
         onContinue();
       },
       onError: (error) =>
         toast({
-          title: tOnboarding('password-failed'),
+          title: t('password-failed'),
           description: messageOf(error),
           variant: 'destructive',
         }),
@@ -86,9 +80,9 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
       className="grid gap-5 shadow-sm px-5 pt-7 pb-10 rounded-2xl bg-background h-fit max-sm:mx-2 sm:min-w-md"
     >
       <Appear y={20} duration={500} delay={200} className="flex flex-col gap-2 text-center mb-2">
-        <h2 className="text-2xl font-semibold text-foreground">{tOnboarding('password-title')}</h2>
+        <h2 className="text-2xl font-semibold text-foreground">{t('password-title')}</h2>
         <p className="text-sm text-muted-foreground">
-          {tOnboarding('password-description', { host: window.location.host })}
+          {t('password-description', { host: window.location.host })}
         </p>
       </Appear>
       <Appear y={20} duration={400} delay={300}>
@@ -102,11 +96,7 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
             }
             className="grid gap-3"
           >
-            <PasswordField
-              name="password"
-              label={t('password')}
-              hint={tOnboarding('password-hint')}
-            />
+            <PasswordField name="password" label={t('password')} hint={t('password-hint')} />
             <PasswordField name="confirm" label={t('confirm-password')} />
             <Button
               type="submit"

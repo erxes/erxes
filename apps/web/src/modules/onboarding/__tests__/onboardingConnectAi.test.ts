@@ -1,0 +1,95 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+  button,
+  callsTo,
+  click,
+  FIRST_QUESTION,
+  render,
+  reset,
+  setUp,
+  state,
+  text,
+  type,
+  unmount,
+} from './onboardingHarness';
+import { stubbed } from './sessionStub';
+
+vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
+
+beforeAll(setUp);
+
+beforeEach(() => {
+  reset();
+  state.saas = false;
+  stubbed.hasPassword = true;
+});
+
+afterEach(() => {
+  stubbed.hasPassword = false;
+  unmount();
+});
+
+const aiCard = () =>
+  [...document.querySelectorAll('details')].find((element) =>
+    element.querySelector('summary')?.textContent?.includes('Connect AI'),
+  );
+
+const apiKey = () => aiCard()?.querySelector('input') ?? null;
+
+const connect = async (key: string) => {
+  await act(async () => {
+    aiCard()?.querySelector('summary')?.click();
+  });
+  await type(apiKey(), key);
+  await click('Connect');
+};
+
+describe('a self-hosted owner with no AI provider', () => {
+  it('can connect one in step 1 and continue into setup', async () => {
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+    expect(button('Open workspace')).toBeDefined();
+
+    await connect('sk-good');
+
+    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    expect(JSON.stringify(callsTo('/integrations/openai/connections'))).toContain(
+      '"scope":"org","keys":{"apiKey":"sk-good"}',
+    );
+    expect(text()).toContain('Setup');
+    expect(text()).not.toContain('Connect AI');
+
+    await click('Continue');
+
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+  });
+
+  it('shows a refused key in the card and keeps the plain path', async () => {
+    state.aiKeyRefused = true;
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+
+    await connect('sk-wrong');
+
+    await vi.waitFor(() =>
+      expect(aiCard()?.querySelector('[role="alert"]')?.textContent).toBe('GATEWAY_REFUSED'),
+    );
+    expect(apiKey()).not.toBeNull();
+    expect(button('Open workspace')).toBeDefined();
+  });
+
+  it('opens the workspace as before when the card is left alone', async () => {
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+
+    await click('Open workspace');
+
+    await vi.waitFor(() =>
+      expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: true, language: 'en' }]),
+    );
+    expect(callsTo('/integrations/openai/connections')).toEqual([]);
+  });
+});
