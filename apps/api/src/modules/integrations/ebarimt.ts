@@ -2,6 +2,7 @@ import { CursorQuery } from '@erxes/core-contract';
 import { anyActive, configOf } from '~/modules/ebarimt/plan';
 import { RECEIPT_ACTIONS } from '~/modules/ebarimt/receiptActions';
 import { listReceipts } from '~/modules/ebarimt/receipts.service';
+import { countUnresolved } from '~/modules/ebarimt/unconfirmed';
 import type { PagedIntegration } from './define';
 
 export const ebarimt: PagedIntegration = {
@@ -24,7 +25,8 @@ export const ebarimt: PagedIntegration = {
       recorded: false,
     });
 
-    const count = failed.totalCount ?? 0;
+    // Each unconfirmed one waits for staff to check the eBarimt portal.
+    const count = (failed.totalCount ?? 0) + (await countUnresolved(tx));
 
     return count ? { state: 'attention', count } : { state: 'connected', count: null };
   },

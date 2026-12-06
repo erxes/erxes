@@ -48,6 +48,8 @@ const call = async (
     timeoutMs: 15_000,
     maxBytes: MAX_BYTES,
     onSent,
+    // A put that fails once sent is unconfirmed: a stale kept-alive socket must not look like one.
+    freshConnection: onSent !== undefined,
   });
 
   const text = answer.body.toString('utf8');

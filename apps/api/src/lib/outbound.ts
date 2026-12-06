@@ -105,6 +105,11 @@ export interface OutboundRequest {
    * after the remote got it. A refused connection or an unknown host fails before this.
    */
   onSent?: () => void;
+  /**
+   * Opens a connection of its own instead of reusing a kept-alive one, which the remote may have
+   * closed meanwhile: a reset after `onSent` then means the remote dropped this request.
+   */
+  freshConnection?: boolean;
 }
 
 export interface OutboundAnswer {
@@ -143,6 +148,7 @@ export const requestOutbound = async (raw: string, request: OutboundRequest) => 
             : headers,
         lookup: safeLookup,
         timeout: timeoutMs,
+        ...(request.freshConnection && { agent: false }),
       },
       (res) => {
         const chunks: Buffer[] = [];

@@ -23,7 +23,8 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
  * A merchant's PosAPI and the tax office's lookup on one local server, for
  * the file's tests: `fake` is what PosAPI received (`refuse` makes it
  * refuse receipts; `lose` makes it issue the bill and then never answer,
- * cut the connection, or answer something unreadable),
+ * cut the connection, or answer something unreadable; `lookupsBeforeHold` and `hold`
+ * keep company lookups waiting),
  * `settings()` eBarimt settings that point at it.
  * The tax office knows one company, registration 1234567.
  */
@@ -34,6 +35,11 @@ export const usePosApi = () => {
     refuse: null as string | null,
     lose: null as 'silent' | 'cut' | 'garbled' | null,
     bills: 0,
+    // The connections receipts came on.
+    putSockets: new Set<unknown>(),
+    // Company lookups answered at once; the ones after wait for `hold`.
+    lookupsBeforeHold: Infinity,
+    hold: Promise.resolve(),
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -43,6 +49,7 @@ export const usePosApi = () => {
       return answer(res, 200, { version: '3.0', merchants: [] });
 
     if (url.pathname === '/posapi/rest/receipt' && req.method === 'POST') {
+      fake.putSockets.add(req.socket);
       fake.puts.push(await readBody(req));
 
       if (fake.refuse) return answer(res, 200, { status: 'ERROR', message: fake.refuse });
@@ -76,6 +83,10 @@ export const usePosApi = () => {
     }
 
     if (url.pathname === '/tax/getTinInfo') {
+      fake.lookupsBeforeHold -= 1;
+
+      if (fake.lookupsBeforeHold < 0) await fake.hold;
+
       return url.searchParams.get('regNo') === '1234567'
         ? answer(res, 200, { status: 200, data: 12345678901 })
         : answer(res, 200, { status: 500, data: null });

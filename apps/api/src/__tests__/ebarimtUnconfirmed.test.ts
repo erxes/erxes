@@ -16,6 +16,17 @@ const cash = (referenceId: string) => ({
   dedupeKey: `sale-${referenceId}`,
 });
 
+/** A promise that stays pending until `open()`. */
+const gate = () => {
+  let resolve: (() => void) | undefined;
+
+  const closed = new Promise<void>((done) => {
+    resolve = done;
+  });
+
+  return { closed, open: () => resolve?.() };
+};
+
 /** Runs everything queued, retries included. */
 const runAll = async () => {
   await settle();
@@ -97,6 +108,17 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     ]);
   });
 
+  it('sends each receipt on a connection of its own, never a kept-alive one', async () => {
+    const puts = fake.puts.length;
+    const sockets = fake.putSockets.size;
+
+    await t.hr().payments.recordPayment(cash('fresh-1'));
+    await t.hr().payments.recordPayment(cash('fresh-2'));
+    await runAll();
+    expect(fake.puts).toHaveLength(puts + 2);
+    expect(fake.putSockets.size).toBe(sockets + 2);
+  });
+
   it('sends a receipt that never reached PosAPI again on its own', async () => {
     const before = { bills: fake.bills, puts: fake.puts.length };
 
@@ -112,6 +134,43 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     expect(await receiptsOf(invoice.id)).toMatchObject([{ kind: 'put', status: 'success' }]);
     expect(fake.puts).toHaveLength(before.puts + 1);
     expect(fake.bills).toBe(before.bills + 1);
+  });
+
+  it('lets no second sync send while the first one’s receipt is unconfirmed', async () => {
+    const before = fake.bills;
+
+    const invoice = await t.hr().payments.recordPayment({
+      ...cash('u-twice'),
+      taxBuyer: { companyNo: '1234567' },
+    });
+
+    // Two syncs at once: the first sends and loses the answer, the second looks the company up
+    // until then and only then takes the invoice.
+    await t.owner().ebarimt.sync({ invoiceId: invoice.id });
+    await t.owner().ebarimt.sync({ invoiceId: invoice.id });
+
+    const lookups = gate();
+
+    fake.lookupsBeforeHold = 1;
+    fake.hold = lookups.closed;
+    fake.lose = 'cut';
+
+    try {
+      const running = settle();
+
+      await expect.poll(async () => (await receiptsOf(invoice.id))[0]?.status).toBe('unconfirmed');
+      fake.lose = null;
+      lookups.open();
+      await running;
+    } finally {
+      fake.lookupsBeforeHold = Infinity;
+      fake.lose = null;
+      lookups.open();
+    }
+
+    await runAll();
+    expect(fake.bills).toBe(before + 1);
+    expect(await receiptsOf(invoice.id)).toMatchObject([{ kind: 'put', status: 'unconfirmed' }]);
   });
 
   it('holds a receipt cut off mid-send as unconfirmed, and sends no return or replacement for it', async () => {
@@ -190,5 +249,18 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
       status: 409,
       code: 'RECEIPT_NOT_UNCONFIRMED',
     });
+  });
+
+  it('counts every unconfirmed receipt still in force as needing attention', async () => {
+    const { data } = await t.owner().ebarimt.receipts({ status: 'unconfirmed' });
+    const waiting = data.filter((receipt) => receipt.inactiveAt === null).length;
+
+    const integration = (await t.owner().integrations.list()).data.find(
+      ({ key }) => key === 'ebarimt',
+    );
+
+    expect(waiting).toBeGreaterThan(0);
+    expect(data.length).toBeGreaterThan(waiting);
+    expect(integration?.status).toEqual({ state: 'attention', count: waiting });
   });
 });

@@ -37,6 +37,13 @@ const settleStuck = async (tx: Db, invoiceId: string) => {
     .where(stuck('return'));
 };
 
+/** Unconfirmed puts staff haven't set aside yet (the pending key lets an invoice have one). */
+const unresolved = and(
+  eq(ebarimtReceipts.kind, 'put'),
+  eq(ebarimtReceipts.status, 'unconfirmed'),
+  isNull(ebarimtReceipts.inactiveAt),
+);
+
 /** The invoice's unconfirmed receipt staff haven't resolved yet: while there is one, nothing is sent. */
 export const heldReceipt = async (tx: Db, invoiceId: string) => {
   await settleStuck(tx, invoiceId);
@@ -44,19 +51,15 @@ export const heldReceipt = async (tx: Db, invoiceId: string) => {
   const [row] = await tx
     .select()
     .from(ebarimtReceipts)
-    .where(
-      and(
-        eq(ebarimtReceipts.invoiceId, invoiceId),
-        eq(ebarimtReceipts.kind, 'put'),
-        eq(ebarimtReceipts.status, 'unconfirmed'),
-        isNull(ebarimtReceipts.inactiveAt),
-      ),
-    )
+    .where(and(eq(ebarimtReceipts.invoiceId, invoiceId), unresolved))
     .orderBy(desc(ebarimtReceipts.createdAt))
     .limit(1);
 
   return row ?? null;
 };
+
+/** How many unconfirmed receipts wait for staff to check the eBarimt portal. */
+export const countUnresolved = (tx: Db) => tx.$count(ebarimtReceipts, unresolved);
 
 /** Tells staff, on the held receipt, that the invoice wants a different one once it is resolved. */
 export const noteWaiting = async (tx: Db, held: { id: string; error: string | null }) => {

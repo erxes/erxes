@@ -1,5 +1,5 @@
 {
-  "id": "8f885f7c-4030-4443-9de0-7b0bf0e960a4",
+  "id": "d3dca205-3a10-4e68-b8bd-da19a69406c2",
   "prevId": "a45f592e-e2f9-4dff-9708-efa22910994a",
   "version": "7",
   "dialect": "postgresql",
@@ -16385,7 +16385,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"core_ebarimt_receipts\".\"status\" = 'pending'",
+          "where": "\"core_ebarimt_receipts\".\"status\" = 'pending' or (\"core_ebarimt_receipts\".\"kind\" = 'put' and \"core_ebarimt_receipts\".\"status\" = 'unconfirmed' and \"core_ebarimt_receipts\".\"inactive_at\" is null)",
           "concurrently": false,
           "method": "btree",
           "with": {}
