@@ -1,36 +1,17 @@
 import type { ConversationView } from '@earendil-works/pi-durable';
 import { outOfAiCredits } from '@erxes/core-contract';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { chat, textOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
+import { useErxesGateway } from './erxesGateway';
 import { connectProvider, fakeModel } from './fakeModel';
 import { useTwoOrgs } from './support';
-
-const PLATFORM_TOKEN = 'erxes-io-platform-token-for-tests-0001';
 
 const OWN_KEY = 'own-openai-key-for-tests-0001';
 
 const BUY_URL = 'https://erxes.io/organizations/acme/credits';
-
-const gatewayKey = async (orgId: string) => {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(PLATFORM_TOKEN),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(`erxes-ai:${orgId}`),
-  );
-
-  return `ai_${orgId}.${Buffer.from(signature).toString('base64url')}`;
-};
 
 const runFailureOf = (view: ConversationView) =>
   z
@@ -41,18 +22,17 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
   useTestDatabase();
 
   const t = useTwoOrgs();
-  let gateway: Awaited<ReturnType<typeof fakeModel>>;
 
-  beforeAll(async () => {
-    gateway = await fakeModel(await gatewayKey(t.ids.org));
-    gateway.models(['anthropic/claude-sonnet-5.5', 'openai/gpt-5.6', 'openai/text-embedding-3']);
-    Object.assign(config.assistant.endpoints, { erxes: gateway.url });
-    Object.assign(config.saas, { enabled: true, platformToken: PLATFORM_TOKEN });
-  });
+  const served = useErxesGateway(t, [
+    'anthropic/claude-sonnet-5.5',
+    'openai/gpt-5.6',
+    'openai/text-embedding-3',
+  ]);
 
-  afterAll(async () => {
-    Object.assign(config.saas, { enabled: false, platformToken: undefined });
-    await gateway.close();
+  let gateway: ReturnType<typeof served>;
+
+  beforeAll(() => {
+    gateway = served();
   });
 
   it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {

@@ -16,7 +16,7 @@ import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { opensSomething } from '~/modules/apiKeys/keyRulesInput';
 import { apiTools } from '~/modules/apiTools/agentTools';
 import { installedPlugins } from '~/modules/apiTools/plugins';
-import { modelKey } from '~/modules/assistant/connections.service';
+import { modelKey, withServedModel } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
 import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
@@ -271,10 +271,17 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     ],
   });
 
+  return { key, extension, shouldReopen: mind.shouldReopen };
+};
+
+export const servedSetup = async (setup: Awaited<ReturnType<typeof agentSetup>>) => {
+  const key = await withServedModel(setup.key);
+  const extensions = [setup.extension];
+
   return {
     models: modelsFor([key]),
-    extensions: [extension],
-    agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
-    shouldReopen: mind.shouldReopen,
+    extensions,
+    agent: { extensions, model: { provider: key.provider, modelId: key.model } },
+    shouldReopen: setup.shouldReopen,
   };
 };

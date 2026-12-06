@@ -1,8 +1,9 @@
-import type { AgentSkill, SkillSummary } from '@erxes/core-contract/agentMemory';
-import { IconBook, IconEye, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import type { AgentSkill } from '@erxes/core-contract/agentMemory';
+import { IconBook, IconPlus } from '@tabler/icons-react';
 import { Badge, Button, Empty, useConfirm } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AuthorBadge, MindCard, MindIcon, RowActions } from './mindParts';
 import type { SkillScope, SkillsStore } from './mindStores';
 import { SkillDialog } from './SkillDialog';
 
@@ -35,6 +36,12 @@ const Section = ({
   </section>
 );
 
+const shownName = (name: string) => {
+  const words = name.replaceAll('-', ' ');
+
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const SkillCard = ({
   skill,
   editable,
@@ -47,56 +54,21 @@ const SkillCard = ({
   busy: boolean;
   onOpen: () => void;
   onRemove: () => void;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'mind' });
-
-  return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <IconBook className="size-4 shrink-0 text-muted-foreground" />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-1.5">
-          <code className="truncate text-sm font-medium">{skill.name}</code>
-          <Badge variant={skill.author === 'agent' ? 'info' : 'secondary'} size="sm">
-            {skill.author === 'agent' ? t('auto', 'Auto') : t('manual', 'Manual')}
-          </Badge>
-        </span>
-        <span className="truncate text-xs text-muted-foreground">{skill.description}</span>
-      </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={editable ? t('edit', 'Edit') : t('view', 'View')}
-        onClick={onOpen}
-      >
-        {editable ? <IconPencil /> : <IconEye />}
-      </Button>
-      {editable && (
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={busy}
-          aria-label={t('delete', 'Delete')}
-          onClick={onRemove}
-        >
-          <IconTrash />
-        </Button>
-      )}
-    </li>
-  );
-};
-
-const FixedSkills = ({ skills }: { skills: SkillSummary[] }) => (
-  <ul className="grid gap-2 sm:grid-cols-2">
-    {skills.map((skill) => (
-      <li key={skill.name} className="flex min-w-0 flex-col rounded-lg border px-3 py-2">
-        <code className="truncate text-xs font-medium">{skill.name}</code>
-        <span className="line-clamp-2 text-xs text-muted-foreground">{skill.description}</span>
-      </li>
-    ))}
-  </ul>
+}) => (
+  <MindCard>
+    <MindIcon icon={IconBook} />
+    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate text-sm font-medium">{shownName(skill.name)}</span>
+        <AuthorBadge auto={skill.author === 'agent'} />
+      </span>
+      <span className="truncate text-xs text-muted-foreground">{skill.description}</span>
+    </div>
+    <RowActions editable={editable} busy={busy} onOpen={onOpen} onRemove={onRemove} />
+  </MindCard>
 );
 
-const NoSkills = () => {
+const NoSkills = ({ action }: { action: ReactNode }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'mind' });
 
   return (
@@ -107,6 +79,7 @@ const NoSkills = () => {
         </Empty.Media>
         <Empty.Title>{t('skills-empty', 'No skills yet')}</Empty.Title>
       </Empty.Header>
+      {action && <Empty.Content>{action}</Empty.Content>}
     </Empty>
   );
 };
@@ -124,7 +97,7 @@ const SkillCards = ({
   onOpen: (skill: AgentSkill) => void;
   onRemove: (skill: AgentSkill) => void;
 }) => (
-  <ul className="divide-y rounded-lg border">
+  <ul className="flex flex-col gap-2">
     {skills.map((skill) => (
       <SkillCard
         key={skill.id}
@@ -138,10 +111,19 @@ const SkillCards = ({
   </ul>
 );
 
+const useTag = (editing: Editing | null) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'mind' });
+
+  if (editing?.readOnly) return t('read-only', 'Read only');
+
+  return editing?.scope === 'org' ? t('workspace', 'Workspace') : undefined;
+};
+
 export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitle: string }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'mind' });
   const { confirm } = useConfirm();
   const [editing, setEditing] = useState<Editing | null>(null);
+  const tag = useTag(editing);
   const own = store.own ?? [];
 
   const remove = (skill: AgentSkill) =>
@@ -150,10 +132,10 @@ export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitl
       options: { okLabel: t('delete', 'Delete'), variants: { ok: 'destructive' } },
     }).then(() => store.remove(skill.id));
 
-  const add = (scope: SkillScope) => (
+  const add = (scope: SkillScope, variant: 'outline' | 'default' = 'outline') => (
     <Button
       size="sm"
-      variant="outline"
+      variant={variant}
       onClick={() => setEditing({ skill: null, scope, readOnly: false })}
     >
       <IconPlus />
@@ -163,7 +145,7 @@ export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitl
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title={ownTitle} count={own.length} action={add('member')}>
+      <Section title={ownTitle} count={own.length} action={own.length > 0 && add('member')}>
         {own.length ? (
           <SkillCards
             skills={own}
@@ -173,14 +155,14 @@ export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitl
             onRemove={remove}
           />
         ) : (
-          <NoSkills />
+          <NoSkills action={add('member', 'default')} />
         )}
       </Section>
       {(store.org.length > 0 || store.canManageOrg) && (
         <Section
           title={t('workspace-skills', 'Workspace skills')}
           count={store.org.length}
-          action={store.canManageOrg ? add('org') : undefined}
+          action={store.canManageOrg && store.org.length > 0 && add('org')}
         >
           {store.org.length ? (
             <SkillCards
@@ -191,18 +173,14 @@ export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitl
               onRemove={remove}
             />
           ) : (
-            <NoSkills />
+            <NoSkills action={store.canManageOrg && add('org', 'default')} />
           )}
-        </Section>
-      )}
-      {store.fixed.length > 0 && (
-        <Section title={t('fixed-skills', 'Built-in & plugin skills')} count={store.fixed.length}>
-          <FixedSkills skills={store.fixed} />
         </Section>
       )}
       <SkillDialog
         open={editing !== null}
         skill={editing?.skill ?? null}
+        tag={tag}
         readOnly={editing?.readOnly ?? false}
         busy={store.busy}
         onClose={() => setEditing(null)}

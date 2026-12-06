@@ -1,7 +1,9 @@
 import type { AgentMemory } from '@erxes/core-contract/agentMemory';
-import { Button, Dialog, Input, Label, Spinner } from 'erxes-ui';
+import { IconBrain } from '@tabler/icons-react';
+import { Dialog, Input, Label, Textarea } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MindDialogFooter, MindDialogHeader } from './mindParts';
 import type { MemoryDraft } from './mindStores';
 
 const MemoryForm = ({
@@ -34,44 +36,38 @@ const MemoryForm = ({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-      <Dialog.Header>
-        <Dialog.Title>
-          {memory ? t('edit-fact', 'Edit fact') : t('add-fact', 'Add fact')}
-        </Dialog.Title>
-        <Dialog.Description className="sr-only">{t('fact', 'Fact')}</Dialog.Description>
-      </Dialog.Header>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={factId}>{t('fact', 'Fact')}</Label>
-        <Input
-          id={factId}
-          maxLength={500}
-          value={content}
-          placeholder={t('fact-placeholder', 'Always quote prices in MNT')}
-          onChange={(event) => setContent(event.target.value)}
-        />
+    <form onSubmit={submit} className="flex flex-col" noValidate>
+      <MindDialogHeader
+        icon={IconBrain}
+        title={memory ? t('edit-fact', 'Edit fact') : t('add-fact', 'Add fact')}
+      />
+      <div className="flex flex-col gap-5 py-5">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={factId}>{t('fact', 'Fact')}</Label>
+          <Textarea
+            id={factId}
+            rows={3}
+            maxLength={500}
+            value={content}
+            placeholder={t('fact-placeholder', 'Always quote prices in MNT')}
+            onChange={(event) => setContent(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={topicId}>{t('topic', 'Topic')}</Label>
+          <Input
+            id={topicId}
+            maxLength={64}
+            value={key}
+            text="code"
+            placeholder={t('topic-placeholder', 'auto')}
+            onChange={(event) =>
+              setKey(event.target.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'))
+            }
+          />
+        </div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={topicId}>{t('topic', 'Topic')}</Label>
-        <Input
-          id={topicId}
-          maxLength={64}
-          value={key}
-          placeholder={t('topic-placeholder', 'auto')}
-          onChange={(event) =>
-            setKey(event.target.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'))
-          }
-        />
-      </div>
-      <Dialog.Footer>
-        <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-          {t('cancel', 'Cancel')}
-        </Button>
-        <Button type="submit" disabled={busy || !content.trim()}>
-          {busy && <Spinner size="sm" />}
-          {t('save', 'Save')}
-        </Button>
-      </Dialog.Footer>
+      <MindDialogFooter busy={busy} ready={Boolean(content.trim())} onClose={onClose} />
     </form>
   );
 };
@@ -90,7 +86,7 @@ export const MemoryDialog = ({
   onClose: () => void;
 }) => (
   <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-    <Dialog.Content className="max-w-md">
+    <Dialog.Content className="max-w-xl">
       {open && <MemoryForm memory={memory} busy={busy} onSave={onSave} onClose={onClose} />}
     </Dialog.Content>
   </Dialog>

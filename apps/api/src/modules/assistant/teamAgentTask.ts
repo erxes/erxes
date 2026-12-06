@@ -4,7 +4,7 @@ import { fail } from '~/http/errors';
 import { askAgent } from '~/modules/agents/agentRun';
 import { agentNamed } from '~/modules/agents/names';
 import { countUsage, overLimit } from '~/modules/agents/usage';
-import { modelKey } from './connections.service';
+import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
 
@@ -36,14 +36,16 @@ export const askTeamAgent = async (
 
   if (agent?.over) throw fail('LIMIT_EXCEEDED', `${agent.name} reached its monthly token limit`);
 
-  const key = await inScope(async (tx) => {
-    await task.check?.(tx);
+  const key = await withServedModel(
+    await inScope(async (tx) => {
+      await task.check?.(tx);
 
-    return modelKey(tx, {
-      provider: agent?.provider ?? undefined,
-      model: agent?.model ?? undefined,
-    });
-  });
+      return modelKey(tx, {
+        provider: agent?.provider ?? undefined,
+        model: agent?.model ?? undefined,
+      });
+    }),
+  );
 
   const threadId = task.threadId ?? newId();
 

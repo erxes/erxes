@@ -17,7 +17,7 @@ import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
-import { chosenModel } from '~/modules/assistant/connections.service';
+import { chosenModel, resolveGatewayModel } from '~/modules/assistant/connections.service';
 import {
   isModelSelectionLocked,
   refuseModelChoice,
@@ -267,22 +267,34 @@ export const removeAgent = async (client: Db, id: string) => {
 };
 
 /** One agent for its page: its key, the model it runs on now, and the plugins that send to it. */
-export const agentDetails = async (client: Db, id: string) => {
-  const agent = await agentOrThrow(client, id);
+export const agentDetails = async (id: string) => {
+  const { agent, key, chosen, senders } = await withOrg(requestOrgId(), async (client) => {
+    const row = await agentOrThrow(client, id);
 
-  const { connection, model } = await chosenModel(client, {
-    provider: agent.provider ?? undefined,
-    model: agent.model ?? undefined,
+    return {
+      agent: row,
+      key: await agentKey(client, row.keyId),
+      chosen: await chosenModel(client, {
+        provider: row.provider ?? undefined,
+        model: row.model ?? undefined,
+      }),
+      senders: await client
+        .selectDistinct({ plugin: agentChats.plugin })
+        .from(agentChats)
+        .where(eq(agentChats.agentId, id)),
+    };
   });
 
-  const senders = await client
-    .selectDistinct({ plugin: agentChats.plugin })
-    .from(agentChats)
-    .where(eq(agentChats.agentId, id));
+  const { connection } = chosen;
+
+  const model =
+    connection?.key && chosen.model
+      ? await resolveGatewayModel(connection.key, chosen.model)
+      : chosen.model;
 
   return {
     ...shownAgent(agent),
-    key: await agentKey(client, agent.keyId),
+    key,
     runsOn:
       connection && model
         ? { provider: shownProvider(connection.provider), model: shownModel(model) }

@@ -195,11 +195,11 @@ const apiOf = (provider: AssistantProvider) => {
 
 /**
  * Every model the member can pick for the provider, at its connection's address: pi-ai's
- * catalog, then the models.dev ids and the default it lacks, with the settings of the catalog's
- * first model.
+ * catalog, then the models.dev ids, the default and the asked ids it lacks, with the settings of
+ * the catalog's first model.
  */
 const modelsOf = <TApi extends Api>(
-  { provider, baseUrl }: BuiltinEndpoint,
+  { provider, baseUrl, models = [] }: BuiltinEndpoint,
   known: readonly Model<TApi>[],
 ) => {
   const ids = new Set(known.map((model) => model.id));
@@ -208,6 +208,7 @@ const modelsOf = <TApi extends Api>(
   const described = [
     ...listModelsDevModels(provider).map((model) => ({ id: model.id, reasoning: model.reasoning })),
     { id: DEFAULT_MODELS[provider], reasoning: false },
+    ...models.map((id) => ({ id, reasoning: false })),
   ].flatMap(({ id, reasoning }) => {
     if (!first || ids.has(id)) return [];
 
@@ -275,7 +276,11 @@ const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string)
   const custom = customProviderOf(provider);
   const key = keys.find((entry) => entry.provider === provider);
 
-  return custom && key ? customModel(custom, key.baseUrl, id) : undefined;
+  if (!key) return undefined;
+
+  if (custom) return customModel(custom, key.baseUrl, id);
+
+  return provider === 'erxes' ? modelOf(key, id) : undefined;
 };
 
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */

@@ -22,13 +22,15 @@ import { memoryOn } from './appearance.service';
 
 const MANAGE = 'assistant.manage';
 
+export const canManageOrgSkills = (member: Parameters<typeof can>[0]) => can(member, MANAGE);
+
 const me = () => {
   const member = caller('user');
 
   return {
     member,
     owner: { ownerKind: 'member' as const, ownerId: member.userId },
-    canManageOrg: can(member, MANAGE),
+    canManageOrg: canManageOrgSkills(member),
   };
 };
 

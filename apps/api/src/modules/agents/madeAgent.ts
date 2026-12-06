@@ -1,7 +1,7 @@
 import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
-import { agentSetup } from './agentSetup';
+import { agentSetup, servedSetup } from './agentSetup';
 import { chatOf, tryKey } from './agentChats.service';
 import { agentOrThrow, notifyRun } from './agents.service';
 import { chargeTo } from './usage';
@@ -14,33 +14,35 @@ import { chargeTo } from './usage';
  */
 export const madeAgent = (id: string): Agent => ({
   name: madeAgentName(id),
-  setup: (scope) =>
-    withOrg(scope.orgId, async (tx) => {
-      const row = await agentOrThrow(tx, id);
-      const chat = await chatOf(tx, id, scope.key);
+  setup: async (scope) =>
+    servedSetup(
+      await withOrg(scope.orgId, async (tx) => {
+        const row = await agentOrThrow(tx, id);
+        const chat = await chatOf(tx, id, scope.key);
 
-      return agentSetup(tx, scope, {
-        ...row,
-        actorId: id,
-        owner: { ownerKind: 'agent', ownerId: id },
-        trusted: chat === null && scope.key.startsWith(tryKey('')),
-        audience: 'customer',
-        customerId: chat?.customerId ?? null,
-        ...(chat && {
-          finished: async ({ answer, blocks, handOff, usage }) => {
-            const to = { agentId: id, plugin: chat.plugin, key: scope.key };
-            const finished = AgentFinished.parse({ ...to, answer, blocks, usage });
+        return agentSetup(tx, scope, {
+          ...row,
+          actorId: id,
+          owner: { ownerKind: 'agent', ownerId: id },
+          trusted: chat === null && scope.key.startsWith(tryKey('')),
+          audience: 'customer',
+          customerId: chat?.customerId ?? null,
+          ...(chat && {
+            finished: async ({ answer, blocks, handOff, usage }) => {
+              const to = { agentId: id, plugin: chat.plugin, key: scope.key };
+              const finished = AgentFinished.parse({ ...to, answer, blocks, usage });
 
-            await chargeTo(scope.orgId, row)(usage);
-            await notifyRun(scope.orgId, 'core.agent.finished', finished);
+              await chargeTo(scope.orgId, row)(usage);
+              await notifyRun(scope.orgId, 'core.agent.finished', finished);
 
-            if (handOff) {
-              const payload = AgentHandedOff.parse({ ...to, reason: handOff.reason });
+              if (handOff) {
+                const payload = AgentHandedOff.parse({ ...to, reason: handOff.reason });
 
-              await notifyRun(scope.orgId, 'core.agent.handed_off', payload);
-            }
-          },
-        }),
-      });
-    }),
+                await notifyRun(scope.orgId, 'core.agent.handed_off', payload);
+              }
+            },
+          }),
+        });
+      }),
+    ),
 });
