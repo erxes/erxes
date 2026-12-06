@@ -966,8 +966,25 @@
       "status": {
         "pending": "Sending",
         "success": "Sent",
-        "failed": "Failed"
+        "failed": "Failed",
+        "unconfirmed": "Unconfirmed"
       },
+      "unconfirmed-help": "PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows the bill, record it as already issued; if not, send it again.",
+      "unconfirmed-confirm": "Send it again only if the eBarimt portal shows no bill for this sale. Otherwise the sale is billed twice.",
+      "already-issued": "Already issued",
+      "issued-title": "Record the bill the eBarimt portal shows",
+      "issued-description": "Copy the bill number and date exactly as the portal shows them: a refund later returns the bill by them, and a wrong one cannot be returned.",
+      "bill-id": "Bill number (ДДТД)",
+      "bill-id-hint": "33 digits",
+      "bill-id-format": "The bill number has 33 digits",
+      "bill-date": "Date issued",
+      "bill-date-hint": "YYYY-MM-DD HH:MM:SS",
+      "bill-date-format": "As the portal shows it: YYYY-MM-DD HH:MM:SS",
+      "lottery": "Lottery number",
+      "lottery-hint": "If the bill has one",
+      "cancel": "Cancel",
+      "record-issued": "Record as issued",
+      "issued-recorded": "Recorded as issued",
       "filter": "Receipts by state",
       "all": "All",
       "more": "Show more"

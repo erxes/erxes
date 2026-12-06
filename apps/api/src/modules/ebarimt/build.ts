@@ -1,5 +1,9 @@
-import type { EBARIMT_TAX_TYPES, PAYMENT_METHODS } from '@erxes/core-db/enums';
-import type { EbarimtTaxRule, InvoiceLine, ebarimtSettings } from '@erxes/core-db';
+import {
+  type EBARIMT_TAX_TYPES,
+  type PAYMENT_METHODS,
+  RECORDED_PAYMENT_METHODS,
+} from '@erxes/core-db/enums';
+import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
 // smallest unit; PosAPI takes tögrög with two decimals, so amounts are
@@ -50,10 +54,24 @@ export interface BuildInput {
   paidAt: Date;
   /** The bill this receipt replaces. */
   inactiveId: string | null;
-  /** How the invoice was paid: cash goes to PosAPI as `CASH`. */
-  method: (typeof PAYMENT_METHODS)[number];
+  /** How it was paid, each method's share cut down to what is still paid: cash goes to PosAPI as `CASH`. */
+  payments: { method: (typeof PAYMENT_METHODS)[number]; amount: number }[];
   today?: Date;
 }
+
+/** Each of `amounts` (adding up to `whole`) cut to its share of `part`, rounded, the last taking the rounding. */
+const scaledShares = (amounts: number[], whole: number, part: number) => {
+  const ratio = part / whole;
+  let left = part;
+
+  return amounts.map((value, index) => {
+    const share = index === amounts.length - 1 ? left : Math.round(value * ratio);
+
+    left -= share;
+
+    return share;
+  });
+};
 
 /**
  * The invoice's lines for `amount` of its total (what is left after a
@@ -79,16 +97,48 @@ export const linesFor = (
 
   if (amount === invoice.amount) return lines;
 
-  const ratio = amount / invoice.amount;
-  let left = amount;
+  const shares = scaledShares(
+    lines.map((line) => line.amount),
+    invoice.amount,
+    amount,
+  );
 
   return lines.map((line, index) => {
-    const share = index === lines.length - 1 ? left : Math.round(line.amount * ratio);
-
-    left -= share;
+    const share = shares[index] ?? 0;
 
     return { ...line, amount: share, unitPrice: Math.round(share / line.quantity) };
   });
+};
+
+/**
+ * The methods that paid the invoice, for `amount` of its total: a split is cut in
+ * proportion like the lines, in a fixed order (cash, card, transfer) so the last one's rounding
+ * doesn't depend on the order it was sent in; an invoice paid one way is that method for it all.
+ */
+export const paymentsFor = (
+  invoice: {
+    amount: number;
+    method: BuildInput['payments'][number]['method'];
+    methodSplit: MethodShare[] | null;
+  },
+  amount: number,
+): BuildInput['payments'] => {
+  if (!invoice.methodSplit) return [{ method: invoice.method, amount }];
+
+  const split = invoice.methodSplit.toSorted(
+    (a, b) =>
+      RECORDED_PAYMENT_METHODS.indexOf(a.method) - RECORDED_PAYMENT_METHODS.indexOf(b.method),
+  );
+
+  const shares = scaledShares(
+    split.map((share) => share.amount),
+    invoice.amount,
+    amount,
+  );
+
+  return split
+    .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
+    .filter((share) => share.amount > 0);
 };
 
 const ruleFor = (rules: EbarimtTaxRule[], productId: string | null, path: string[]) =>
@@ -171,6 +221,23 @@ const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Setti
   };
 };
 
+/** The payments cut to the receipt's total, which is less than what was paid when lines are left off (NOT_SEND). */
+const paidParts = (payments: BuildInput['payments'], total: number) => {
+  const paid = payments.reduce((all, payment) => all + payment.amount, 0);
+
+  if (paid === total) return payments;
+
+  const shares = scaledShares(
+    payments.map((payment) => payment.amount),
+    paid,
+    total,
+  );
+
+  return payments
+    .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
+    .filter((payment) => payment.amount > 0);
+};
+
 const sum = (items: Item[], pick: (item: Item) => number) =>
   items.reduce((total, item) => total + pick(item), 0);
 
@@ -230,14 +297,12 @@ export const buildReceipt = (input: BuildInput) => {
         data: {},
         items: group.map((item) => posItem(item, settings)),
       })),
-      payments: [
-        {
-          code: input.method === 'cash' ? 'CASH' : 'PAYMENT_CARD',
-          exchangeCode: '',
-          status: 'PAID',
-          paidAmount: toTugrik(totals.totalAmount),
-        },
-      ],
+      payments: paidParts(input.payments, totals.totalAmount).map((payment) => ({
+        code: payment.method === 'cash' ? 'CASH' : 'PAYMENT_CARD',
+        exchangeCode: '',
+        status: 'PAID',
+        paidAmount: toTugrik(payment.amount),
+      })),
     },
   };
 };

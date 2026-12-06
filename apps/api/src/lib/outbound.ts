@@ -100,6 +100,16 @@ export interface OutboundRequest {
   maxBytes?: number;
   /** `fail` rejects an answer longer than `maxBytes` instead of cutting it. */
   overflow?: 'cut' | 'fail';
+  /**
+   * Called once the whole request is handed to the network: from then on a failure may come
+   * after the remote got it. A refused connection or an unknown host fails before this.
+   */
+  onSent?: () => void;
+  /**
+   * Opens a connection of its own instead of reusing a kept-alive one, which the remote may have
+   * closed meanwhile: a reset after `onSent` then means the remote dropped this request.
+   */
+  freshConnection?: boolean;
 }
 
 export interface OutboundAnswer {
@@ -138,6 +148,7 @@ export const requestOutbound = async (raw: string, request: OutboundRequest) => 
             : headers,
         lookup: safeLookup,
         timeout: timeoutMs,
+        ...(request.freshConnection && { agent: false }),
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -166,6 +177,8 @@ export const requestOutbound = async (raw: string, request: OutboundRequest) => 
     req.on('timeout', () =>
       req.destroy(new OutboundError(`no answer within ${timeoutMs / 1000} s`)),
     );
+
+    if (request.onSent) req.on('finish', request.onSent);
     req.on('error', reject);
     req.end(body);
   });

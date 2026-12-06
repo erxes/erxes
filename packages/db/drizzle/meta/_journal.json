@@ -1226,6 +1226,20 @@
       "when": 1796512352813,
       "tag": "0174_mcp_server_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796522290815,
+      "tag": "0175_great_manta",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796522330397,
+      "tag": "0176_ebarimt_unconfirmed_receipts",
+      "breakpoints": true
     }
   ]
 }

@@ -40,6 +40,8 @@ export const PAYMENT_ACCESS = {
   // A plugin that sends its own receipts (`taxReceipts: 'own'`) records them in core's register.
   'ebarimt.recordReceipt': { plugin: 'payments:write' },
   'ebarimt.sync': { member: 'payments.manage', plugin: 'payments:write' },
+  'ebarimt.sendAgain': { member: 'payments.manage', plugin: 'payments:write' },
+  'ebarimt.markIssued': { member: 'payments.manage', plugin: 'payments:write' },
   'ebarimt.setBuyer': { member: 'payments.manage', plugin: 'payments:write' },
   'ebarimt.findCompany': { member: 'any', plugin: 'payments:read' },
   'ebarimt.printTemplates': needs('integrations.manage'),

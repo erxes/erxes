@@ -88,7 +88,7 @@ export const RecordedReceipt = createUpdateSchema(ebarimtReceipts, {
   billDate: shortText(40),
   lottery: shortText(40),
   qrData: shortText(2000),
-  status: () => EbarimtReceiptStatus.exclude(['pending']),
+  status: () => EbarimtReceiptStatus.exclude(['pending', 'unconfirmed']),
   error: shortText(500),
   request: () => z.record(z.string(), z.unknown()),
   response: () => z.unknown(),

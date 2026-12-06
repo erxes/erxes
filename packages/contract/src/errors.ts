@@ -205,6 +205,7 @@ export const ERRORS = {
   NOT_PENDING: { status: 409 },
   NOT_TEST: { status: 400 },
   LINES_MISMATCH: { status: 400 },
+  SPLIT_MISMATCH: { status: 400 },
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
 
@@ -236,6 +237,8 @@ export const ERRORS = {
   TAX_RECEIPTS_NOT_OWN: { status: 403 },
   // A recorded return or replacement names a receipt that isn't an issued one still in force.
   RECEIPT_NOT_IN_FORCE: { status: 409 },
+  // Only an unconfirmed receipt still in force is sent again by hand.
+  RECEIPT_NOT_UNCONFIRMED: { status: 409 },
   COMPANY_NOT_FOUND: { status: 404 },
   TAX_OFFICE_UNAVAILABLE: { status: 503 },
 

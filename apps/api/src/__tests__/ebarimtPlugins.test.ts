@@ -94,6 +94,109 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
     ]);
   });
 
+  it('lists each method of a split on one receipt, and cuts them with a refund', async () => {
+    const puts = fake.puts.length;
+
+    const invoice = await t.hr().payments.recordPayment({
+      method: 'cash',
+      amount: 20_000,
+      currency: 'MNT',
+      description: 'Stay',
+      referenceType: 'order',
+      referenceId: 'split1',
+      split: [
+        { method: 'cash', amount: 12_000 },
+        { method: 'card', amount: 8_000 },
+      ],
+    });
+
+    await settle();
+    expect(fake.puts).toHaveLength(puts + 1);
+    expect(fake.puts.at(-1)).toMatchObject({
+      totalAmount: 200,
+      payments: [
+        { code: 'CASH', paidAmount: 120 },
+        { code: 'PAYMENT_CARD', paidAmount: 80 },
+      ],
+    });
+
+    await t
+      .owner()
+      .payments.refund({ id: invoice.id, amount: 5_000, reason: 'Late', manual: true });
+    await settle();
+    expect(fake.puts).toHaveLength(puts + 2);
+    expect(fake.puts.at(-1)).toMatchObject({
+      totalAmount: 150,
+      payments: [
+        { code: 'CASH', paidAmount: 90 },
+        { code: 'PAYMENT_CARD', paidAmount: 60 },
+      ],
+    });
+  });
+
+  it('cuts a split the same after a refund whatever order its shares came in', async () => {
+    const shares = [
+      { method: 'cash' as const, amount: 4_901 },
+      { method: 'card' as const, amount: 4_899 },
+      { method: 'transfer' as const, amount: 201 },
+    ];
+
+    const cutCash = async (referenceId: string, split: typeof shares) => {
+      const invoice = await t.hr().payments.recordPayment({
+        method: 'cash',
+        amount: 10_001,
+        currency: 'MNT',
+        description: 'Stay',
+        referenceType: 'order',
+        referenceId,
+        split,
+      });
+
+      await t
+        .owner()
+        .payments.refund({ id: invoice.id, amount: 5_000, reason: 'Late', manual: true });
+      await settle();
+
+      return fake.puts.at(-1)?.payments;
+    };
+
+    const forward = await cutCash('order1', shares);
+
+    expect(forward).toMatchObject([{ code: 'CASH', paidAmount: 24.51 }, {}, {}]);
+    expect(await cutCash('order2', shares.toReversed())).toEqual(forward);
+  });
+
+  it('keeps a split adding up to the receipt when a line is left off it', async () => {
+    await t.hr().payments.recordPayment({
+      method: 'cash',
+      amount: 30_000,
+      currency: 'MNT',
+      description: 'Stay and deposit',
+      referenceType: 'order',
+      referenceId: 'split2',
+      lines: [
+        { name: 'Room', quantity: 1, unitPrice: 20_000 },
+        { name: 'Deposit', quantity: 1, unitPrice: 10_000, tax: { category: 'outside' } },
+      ],
+      split: [
+        { method: 'cash', amount: 18_000 },
+        { method: 'card', amount: 12_000 },
+      ],
+    });
+
+    await settle();
+
+    const put = fake.puts.at(-1);
+
+    expect(put).toMatchObject({
+      totalAmount: 200,
+      payments: [
+        { code: 'CASH', paidAmount: 120 },
+        { code: 'PAYMENT_CARD', paidAmount: 80 },
+      ],
+    });
+  });
+
   it('issues receipts for every plugin’s invoices and core’s own, with no plugin picked', async () => {
     const ours = await t.owner().payments.createInvoice({
       amount: 30_000,

@@ -86,6 +86,7 @@ export const eventPayload = (
   amount: invoice.amount,
   currency: invoice.currency,
   method: invoice.method,
+  methodSplit: invoice.methodSplit,
   metadata: invoice.metadata,
   lines: invoice.lines,
 });

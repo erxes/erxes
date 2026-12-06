@@ -11,6 +11,7 @@ import { DedupeKey } from './platform';
 import { TaxBuyer } from './ebarimt';
 import { InvoiceLine, InvoiceLineInput } from './invoiceLines';
 import { IntegrationConnection } from './integrations';
+import { MethodShare } from './paymentMethods';
 import { PayerInstructions } from './paymentPayer';
 
 /** The caller's own data on an invoice (order lines, room number): at most 8 KB of JSON, returned in events. */
@@ -49,6 +50,7 @@ export const Invoice = createSelectSchema(paymentInvoices, {
   amount: int,
   metadata: z.record(z.string(), z.unknown()),
   lines: z.array(InvoiceLine),
+  methodSplit: () => z.array(MethodShare),
   taxBuyer: () => z.object({ companyNo: z.string().optional(), consumerNo: z.string().optional() }),
   paidAmount: int,
   refundedAmount: int,
@@ -63,6 +65,8 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     gatewayId: true,
     /** `gateway`, or `cash`, `card` or `transfer` for a payment recorded by hand (`recordPayment`). */
     method: true,
+    /** What each method paid when a recorded payment used several; null: all of it was `method`. */
+    methodSplit: true,
     source: true,
     /** In the currency's smallest unit: $12.50 → 1250, ₮1,500 → 150000, ¥500 → 500 (`currencyDigits`). */
     amount: true,
@@ -139,7 +143,18 @@ export const RefundRequest = z.object({
 export type RefundRequest = z.infer<typeof RefundRequest>;
 
 /** A payment taken outside a gateway, recorded as a paid invoice. */
-export const RecordedPayment = InvoiceFields.extend({ method: z.enum(RECORDED_PAYMENT_METHODS) });
+export const RecordedPayment = InvoiceFields.extend({
+  /** The method that paid most of it: what lists and the audit trail show. */
+  method: z.enum(RECORDED_PAYMENT_METHODS),
+  /**
+   * Taken with several methods, each once, `method` the largest share (400 SPLIT_MISMATCH unless
+   * the shares add up to `amount`; a retry with its `dedupeKey` gets the stored payment). One eBarimt
+   * receipt lists each share by what PosAPI tells apart: cash as cash, card and transfer as
+   * non-cash. Cut after a partial refund, the shares round in the order cash, card, transfer, the
+   * last taking the remainder.
+   */
+  split: z.array(MethodShare).min(2).optional(),
+});
 
 export type RecordedPayment = z.infer<typeof RecordedPayment>;
 
@@ -162,6 +177,7 @@ const {
   NOT_TEST,
   NO_GATEWAY,
   PARTIAL_NOT_SUPPORTED,
+  SPLIT_MISMATCH,
   SUBJECT_REQUIRED,
 } = ERRORS;
 
@@ -181,6 +197,7 @@ const base = oc.errors({
   NOT_TEST,
   NO_GATEWAY,
   PARTIAL_NOT_SUPPORTED,
+  SPLIT_MISMATCH,
   SUBJECT_REQUIRED,
 });
 
@@ -242,7 +259,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Record an outside payment',
       description:
-        'Record a payment taken outside a gateway (cash, a card terminal, a bank transfer) as a paid invoice (plugins: payments:write). It publishes core.payment.paid, so eBarimt issues its receipt; refunds are recorded by hand. 400 LINES_MISMATCH, INVALID_PRODUCT; 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the payment gets a receipt from it',
+        'Record a payment taken outside a gateway (cash, a card terminal, a bank transfer) as a paid invoice (plugins: payments:write). It publishes core.payment.paid, so eBarimt issues its receipt; refunds are recorded by hand. 400 LINES_MISMATCH, INVALID_PRODUCT, SPLIT_MISMATCH; 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the payment gets a receipt from it',
     })
     .input(RecordedPayment)
     .output(Invoice),
