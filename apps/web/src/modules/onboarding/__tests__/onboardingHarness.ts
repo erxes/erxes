@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createStore, Provider } from 'jotai';
 import { RESET } from 'jotai/utils';
-import { act, createElement } from 'react';
+import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -20,9 +20,12 @@ const fresh = () => ({
   orgSkills: [] as { id: string }[],
   tags: [] as { id: string }[],
   failing: new Set<string>(),
+  onboardedAt: null as string | null,
   sendFailures: 0,
   inviteRefused: new Set<string>(),
   inviteGate: null as Promise<void> | null,
+  profileGate: null as Promise<void> | null,
+  missingThreads: new Set<string>(),
   calls: [] as { method: string; path: string; body: unknown }[],
 });
 
@@ -32,6 +35,12 @@ export const AI = { provider: 'erxes', label: 'erxes AI' };
 
 const GETS: Record<string, () => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
+  '/core/v1/auth/me': () => ({
+    user: { id: 'u1', email: 'owner@acme.test', role: 'owner', onboardedAt: state.onboardedAt },
+    organization: { id: 'o1', name: 'Acme' },
+    permissions: [],
+    hasPassword: false,
+  }),
   '/core/v1/assistant/providers': () => ({ data: state.providers, locked: false }),
   '/core/v1/assistant/memories': () => ({ data: state.memories, enabled: true }),
   '/core/v1/assistant/skills': () => ({
@@ -50,7 +59,7 @@ const GETS: Record<string, () => unknown> = {
 const POSTS: Record<string, () => unknown> = {
   '/core/v1/auth/onboarded': () => ({ ok: true }),
   '/core/v1/assistant/send': () => ({ threadId: 'thread-1' }),
-  '/core/v1/users/u1': () => ({ id: 'u1' }),
+  '/core/v1/users/u1': () => ({ id: 'u1', fullName: 'owner', onboardedAt: null }),
 };
 
 const Invite = z.object({ email: z.string() });
@@ -76,8 +85,20 @@ const refusedSend = () => {
   return failure(502, 'AGENT_RUN_FAILED');
 };
 
+const threadOf = (pathname: string) =>
+  /^\/core\/v1\/assistant\/threads\/([^/]+)/.exec(pathname)?.[1];
+
 const answer = (method: string, pathname: string, body: unknown) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
+
+  const thread = threadOf(pathname);
+
+  if (thread && state.missingThreads.has(thread)) {
+    return Response.json(
+      { defined: true, code: 'NOT_FOUND', status: 404, message: 'Thread not found' },
+      { status: 404 },
+    );
+  }
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
     return new Promise<Response>(() => undefined);
@@ -105,6 +126,8 @@ const handleFetch = async (request: Request) => {
 
   if (pathname === '/core/v1/assistant/providers') await state.providersGate;
 
+  if (pathname === '/core/v1/users/u1') await state.profileGate;
+
   return answer(request.method, pathname, body);
 };
 
@@ -131,11 +154,14 @@ const forget = () => {
 
 let root: Root | undefined;
 
-export const render = async () => {
+export let queryClient = new QueryClient();
+
+export const render = async (page: ReactElement = createElement(MainOnboarding)) => {
   const container = document.createElement('div');
 
   document.body.append(container);
   root = createRoot(container);
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   await act(async () => {
     root?.render(
@@ -144,7 +170,7 @@ export const render = async () => {
         { store: createStore() },
         createElement(
           QueryClientProvider,
-          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          { client: queryClient },
           createElement(
             I18nextProvider,
             { i18n },
@@ -154,7 +180,7 @@ export const render = async () => {
               createElement(
                 Routes,
                 null,
-                createElement(Route, { path: '/welcome', element: createElement(MainOnboarding) }),
+                createElement(Route, { path: '/welcome', element: page }),
                 createElement(Route, { path: '/', element: createElement('main', null, 'Home') }),
               ),
             ),
@@ -209,10 +235,10 @@ export const submit = async (element: Element | null) => {
 
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-export const holdInvites = () => {
+const hold = (gate: 'inviteGate' | 'profileGate' | 'providersGate') => {
   const waiting: (() => void)[] = [];
 
-  state.inviteGate = new Promise<void>((resolve) => {
+  state[gate] = new Promise<void>((resolve) => {
     waiting.push(resolve);
   });
 
@@ -222,18 +248,11 @@ export const holdInvites = () => {
     });
 };
 
-export const holdProviders = () => {
-  const waiting: (() => void)[] = [];
+export const holdInvites = () => hold('inviteGate');
 
-  state.providersGate = new Promise<void>((resolve) => {
-    waiting.push(resolve);
-  });
+export const holdProfile = () => hold('profileGate');
 
-  return () =>
-    act(async () => {
-      for (const release of waiting) release();
-    });
-};
+export const holdProviders = () => hold('providersGate');
 
 export const pickSales = async () => {
   const focus = [...document.querySelectorAll('button')].find((element) =>

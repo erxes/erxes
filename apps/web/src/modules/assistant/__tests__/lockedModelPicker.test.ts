@@ -89,7 +89,10 @@ describe('the model picker on a server locked to one model', () => {
 
     const trigger = () => container.querySelector('button');
 
-    await vi.waitFor(() => expect(trigger()?.textContent).toBe('Erxes AI'));
+    await vi.waitFor(() => {
+      expect(trigger()?.textContent).toBe('Erxes AI');
+      expect(trigger()?.disabled).toBe(false);
+    });
     expect(trigger()?.getAttribute('aria-label')).toBe('Model: Erxes AI');
 
     await act(async () => {

@@ -7,7 +7,7 @@ import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { namePartTooLong, profileChanges } from '../profile';
-import type { useFinishOnboarding } from '../useFinishOnboarding';
+import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 import { ExampleDataSwitch } from './ExampleDataSwitch';
 import { InviteCard } from './InviteCard';
@@ -22,7 +22,12 @@ const useProfileSave = () => {
     orpc.users.update.mutationOptions({
       onSuccess: (updated) =>
         client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-          current ? { ...current, user: updated } : current,
+          current
+            ? {
+                ...current,
+                user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
+              }
+            : current,
         ),
       onError: (error) =>
         toast({
@@ -41,6 +46,12 @@ const useProfileSave = () => {
   };
 
   return { save, saving: update.isPending };
+};
+
+const nameErrorKey = (name: string, tried: boolean) => {
+  if (namePartTooLong(name)) return 'name-too-long';
+
+  return tried && !name.trim() ? 'name-required' : null;
 };
 
 const NameField = ({
@@ -146,8 +157,11 @@ export const EssentialsStep = ({
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
   const [exampleData, setExampleData] = useState(true);
+  const client = useQueryClient();
   const profile = useProfileSave();
-  const nameError = namePartTooLong(name) ? t('name-too-long') : null;
+  const [tried, setTried] = useState(false);
+  const blank = !name.trim();
+  const nameError = nameErrorKey(name, tried);
   const busy = profile.saving || finish.isPending;
 
   return (
@@ -156,11 +170,16 @@ export const EssentialsStep = ({
         onSubmit={(event) => {
           event.preventDefault();
 
-          if (hasAi === undefined || nameError || busy) return;
+          setTried(true);
 
-          profile.save(name, () =>
-            hasAi ? onContinue() : finish.mutate({ exampleData, via: 'enter' }),
-          );
+          if (hasAi === undefined || blank || namePartTooLong(name) || busy) return;
+
+          profile.save(name, () => {
+            if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
+
+            if (hasAi) onContinue();
+            else finish.mutate({ exampleData, via: 'enter' });
+          });
         }}
         className="flex flex-col gap-5 rounded-2xl border bg-background p-6 shadow-sm"
       >
@@ -170,7 +189,7 @@ export const EssentialsStep = ({
           </h1>
           <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
         </div>
-        <NameField name={name} error={nameError} onChange={onName} />
+        <NameField name={name} error={nameError && t(nameError)} onChange={onName} />
         <ThemePicker />
         <Actions
           hasAi={hasAi}

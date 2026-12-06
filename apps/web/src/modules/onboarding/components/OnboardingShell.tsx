@@ -35,11 +35,13 @@ export const OnboardingShell = ({
   step,
   showSteps,
   finish,
+  busy,
   children,
 }: {
   step: 1 | 2;
   showSteps: boolean;
   finish: Finish;
+  busy: boolean;
   children: ReactNode;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -56,7 +58,7 @@ export const OnboardingShell = ({
               variant="ghost"
               size="sm"
               tone="muted"
-              disabled={finish.isPending}
+              disabled={finish.isPending || busy}
               onClick={() => finish.mutate({ exampleData: false, via: 'skip' })}
             >
               {skipping ? <Spinner size="sm" /> : <IconArrowRight />}

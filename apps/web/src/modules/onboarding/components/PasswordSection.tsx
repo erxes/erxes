@@ -1,11 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Form, Input, Spinner, useToast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { useSessionQuery } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 
@@ -48,7 +47,7 @@ const PasswordField = ({
 export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { toast } = useToast();
-  const { refetch } = useSessionQuery();
+  const client = useQueryClient();
 
   const form = useForm<PasswordValues>({
     resolver: zodResolver(getPasswordSchema(t)),
@@ -57,8 +56,10 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
 
   const save = useMutation(
     orpc.auth.changePassword.mutationOptions({
-      onSuccess: async () => {
-        await refetch();
+      onSuccess: () => {
+        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+          current ? { ...current, hasPassword: true } : current,
+        );
         onContinue();
       },
       onError: (error) =>

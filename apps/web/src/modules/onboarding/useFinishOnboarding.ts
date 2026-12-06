@@ -32,6 +32,8 @@ const waitForExamples = async () => {
   }
 };
 
+export const FINISH_ONBOARDING_KEY = ['onboarding', 'finish'];
+
 export const useFinishOnboarding = () => {
   const { i18n } = useTranslation();
   const client = useQueryClient();
@@ -41,6 +43,7 @@ export const useFinishOnboarding = () => {
   const setThread = useSetAtom(onboardingThreadState(scope));
 
   return useMutation({
+    mutationKey: FINISH_ONBOARDING_KEY,
     mutationFn: async ({ exampleData }: { exampleData: boolean; via: 'skip' | 'enter' }) => {
       const session = await orpc.auth.onboarded.call({
         exampleData,

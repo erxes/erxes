@@ -3,11 +3,13 @@ import {
   IconBriefcase,
   IconChartFunnel,
   IconHeadset,
+  IconRefresh,
   type Icon,
 } from '@tabler/icons-react';
-import { Spinner } from 'erxes-ui';
+import { Button, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@erxes/core-contract/client';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { Composer, type ComposerMessage } from '~/modules/assistant/Composer';
 import { TranscriptFooter } from '~/modules/assistant/Conversation';
@@ -88,10 +90,52 @@ const toMessage = (text: string): ComposerMessage => ({
   selections: [],
 });
 
-export const SetupChat = ({ view, threadId }: { view: View; threadId: string | null }) => {
+const threadMissing = (view: View, threadId: string | null) =>
+  threadId !== null &&
+  [view.thread.error, view.watch.error, view.sendError].some((error) =>
+    isApiError(error, 'NOT_FOUND'),
+  );
+
+const Missing = ({ onReset }: { onReset: () => void }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm"
+    >
+      <p className="text-muted-foreground">{t('thread-missing')}</p>
+      <Button variant="outline" size="sm" onClick={onReset}>
+        <IconRefresh />
+        {t('start-fresh')}
+      </Button>
+    </div>
+  );
+};
+
+export const SetupChat = ({
+  view,
+  threadId,
+  onReset,
+}: {
+  view: View;
+  threadId: string | null;
+  onReset: () => void;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
   const [starting, setStarting] = useState(false);
+
+  if (threadMissing(view, threadId)) {
+    return (
+      <Missing
+        onReset={() => {
+          setStarting(false);
+          onReset();
+        }}
+      />
+    );
+  }
 
   if (!view.loaded) {
     return (

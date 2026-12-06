@@ -1,8 +1,10 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { Spinner, usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { orpc } from '@erxes/core-contract/client';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
@@ -43,9 +45,10 @@ const OwnerOnboarding = () => {
   const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = hasAi ? storedStep : 1;
   const finish = useFinishOnboarding();
+  const savingProfile = useIsMutating({ mutationKey: orpc.users.update.mutationKey() }) > 0;
 
   return (
-    <OnboardingShell step={step} showSteps={hasAi === true} finish={finish}>
+    <OnboardingShell step={step} showSteps={hasAi === true} finish={finish} busy={savingProfile}>
       {providers.isError && !providers.data ? (
         <QueryState query={providers} className="m-auto">
           {() => null}

@@ -1,7 +1,7 @@
 import { IconAlertTriangle, IconArrowRight, IconCheck } from '@tabler/icons-react';
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
@@ -108,7 +108,25 @@ const Readiness = ({ readiness }: { readiness: ReturnType<typeof useReadiness> }
   );
 };
 
-export const StudioStep = ({ finish }: { finish: ReturnType<typeof useFinishOnboarding> }) => {
+type Finish = ReturnType<typeof useFinishOnboarding>;
+
+export const StudioStep = ({ finish }: { finish: Finish }) => {
+  const setThreadId = useSetAtom(onboardingThreadState(useOnboardingScope()));
+  const [chat, setChat] = useState(0);
+
+  return (
+    <Studio
+      key={chat}
+      finish={finish}
+      onReset={() => {
+        setThreadId(null);
+        setChat((current) => current + 1);
+      }}
+    />
+  );
+};
+
+const Studio = ({ finish, onReset }: { finish: Finish; onReset: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const [threadId, setThreadId] = useAtom(onboardingThreadState(useOnboardingScope()));
   const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, null);
@@ -123,7 +141,7 @@ export const StudioStep = ({ finish }: { finish: ReturnType<typeof useFinishOnbo
   return (
     <div className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-4 lg:grid-cols-3">
       <section className="flex min-h-128 flex-col overflow-hidden rounded-2xl border bg-background shadow-sm lg:col-span-2 lg:h-160">
-        <SetupChat view={view} threadId={threadId} />
+        <SetupChat view={view} threadId={threadId} onReset={onReset} />
       </section>
       <aside className="flex flex-col gap-3">
         <Readiness readiness={readiness} />
