@@ -243,8 +243,8 @@ const send = async (posApiUrl: string, plan: Plan) => {
  * Records PosAPI's answer, or what staff read off the eBarimt portal for an unconfirmed one;
  * a success makes the receipt it replaced or returned inactive. Only onto the receipt as it was
  * read, or as what a sync took it for meanwhile (a call past five minutes): an unconfirmed put, or,
- * for a success, a failed return no newer receipt followed. Null when staff resolved it first,
- * whose record stands.
+ * for a success, a failed return no newer receipt followed, whose invoice is then synced again.
+ * Null when staff resolved it first, whose record stands.
  */
 export const recordAnswer = async (
   tx: Db,
@@ -253,6 +253,12 @@ export const recordAnswer = async (
   answer: NonNullable<Awaited<ReturnType<typeof send>>>,
 ) => {
   const issued = answer.ok && 'billId' in answer ? answer : null;
+
+  const [before] = await tx
+    .select({ status: ebarimtReceipts.status })
+    .from(ebarimtReceipts)
+    .where(eq(ebarimtReceipts.id, receipt.id))
+    .for('update');
 
   const [row] = await tx
     .update(ebarimtReceipts)
@@ -283,6 +289,11 @@ export const recordAnswer = async (
       .update(ebarimtReceipts)
       .set({ inactiveAt: sql`now()` })
       .where(eq(ebarimtReceipts.id, receipt.id));
+
+    // A return a sync had taken as failed: syncs since then relied on the receipt it took out.
+    if (before?.status !== receipt.status) {
+      await queueReceiptSync(tx, { orgId: row.orgId, id: invoice.id });
+    }
   }
 
   if (issued) {

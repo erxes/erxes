@@ -1,5 +1,5 @@
 import { ebarimtReceipts } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
 import { saveEbarimt, usePosApi } from './posApi';
@@ -289,4 +289,74 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     expect(receipts.find((row) => row.kind === 'put')?.inactiveAt).not.toBeNull();
     expect(fake.deletes).toHaveLength(deletes + 1);
   });
+
+  it('syncs again once a late return answer takes out the receipt a sync relied on', async () => {
+    const sale = await t.hr().payments.recordPayment(cash('late-return-on-again'));
+
+    await runAll();
+
+    const [first] = await receiptsOf(sale.id);
+    const puts = fake.puts.length;
+    let answer: (() => void) | undefined;
+
+    fake.holdDeletes = new Promise((done) => {
+      answer = done;
+    });
+    await t.hr().ebarimt.setBuyer({ invoiceId: sale.id, taxReceipt: false });
+
+    const running = settle();
+    let meanwhile: Promise<void> | undefined;
+
+    try {
+      await expect
+        .poll(async () => (await receiptsOf(sale.id)).some((row) => row.kind === 'return'), {
+          timeout: 30_000,
+        })
+        .toBe(true);
+
+      const back = (await receiptsOf(sale.id)).find((row) => row.kind === 'return');
+
+      // The sweep takes the return as failed; staff turn the receipt back on, and that sync (on a
+      // second worker, as another replica's) finds the first receipt in force: nothing to do.
+      await adminDb()
+        .update(ebarimtReceipts)
+        .set({ status: 'failed', error: 'Interrupted before PosAPI answered' })
+        .where(eq(ebarimtReceipts.id, back?.id ?? ''));
+      await t.hr().ebarimt.setBuyer({ invoiceId: sale.id, taxReceipt: true });
+      meanwhile = settle();
+      await expect.poll(syncsLeft, { timeout: 30_000 }).toBe(1);
+      expect(fake.puts).toHaveLength(puts);
+    } finally {
+      answer?.();
+      fake.holdDeletes = Promise.resolve();
+    }
+
+    await Promise.all([running, meanwhile]);
+    await runAll();
+
+    const receipts = await receiptsOf(sale.id);
+
+    expect(receipts.find((row) => row.id === first?.id)?.inactiveAt).not.toBeNull();
+    expect(receipts.find((row) => row.kind === 'return')).toMatchObject({ status: 'success' });
+    expect(receipts.filter((row) => row.kind === 'put' && row.inactiveAt === null)).toMatchObject([
+      { status: 'success' },
+    ]);
+    expect(fake.puts).toHaveLength(puts + 1);
+  });
 });
+
+/** pg-boss's states of a job not finished yet: new, waiting for its retry, or running. */
+const UNFINISHED = ['created', 'retry', 'active'];
+
+/** eBarimt syncs not finished yet. */
+const syncsLeft = async () => {
+  const { rows } = await adminDb().execute<{ left: number }>(sql`
+    select count(*)::int as left from core_queue.job
+    where name = 'ebarimt.sync' and state::text in (${sql.join(
+      UNFINISHED.map((state) => sql`${state}`),
+      sql`, `,
+    )})
+  `);
+
+  return rows[0]?.left ?? 0;
+};
