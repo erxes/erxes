@@ -6,7 +6,7 @@ import { fixedWindow } from '~/http/rateLimit';
 import type { Agent, AgentScope } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { withHarness } from './host';
-import { handOffOf, modelOf, replyOf, runFailureText, type RunUsage, usageOf } from './runs';
+import { handOffOf, modelOf, replyOf, runFailureText } from './runs';
 
 let runCount: ReturnType<typeof fixedWindow> | undefined;
 
@@ -58,27 +58,23 @@ export const startRun = (
 
 /**
  * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model
- * that gave it and why it handed off; 502 `AGENT_RUN_FAILED` says why it gave none. `spent`
- * hears the tokens the run used, answered or not.
+ * that gave it and why it handed off; 502 `AGENT_RUN_FAILED` says why it gave none.
  */
 export const askAgent = (
   agent: Agent,
   scope: AgentScope,
   input: InputSubmissionDraft,
   change?: AgentChange,
-  spent?: (usage: RunUsage) => Promise<unknown>,
 ) =>
   inRoot(agent, scope, change, async (root) => {
     const submission = await root.submit(input, BACKGROUND_CONTEXT);
     const settled = await submission.wait(BACKGROUND_CONTEXT);
-    const last = settled.status === 'done' ? settled.answer : undefined;
-    const first = settled.type === 'input' ? settled.entry : undefined;
-    const run = first === undefined ? [] : await runEntries(root, first, last);
-
-    await spent?.(usageOf(run));
 
     if (settled.status !== 'done')
       throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));
+
+    const first = settled.type === 'input' ? settled.entry : undefined;
+    const run = first === undefined ? [] : await runEntries(root, first, settled.answer);
 
     const answer = settled.type === 'input' ? replyOf(run, settled.answer) : '';
 

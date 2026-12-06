@@ -1,3 +1,4 @@
+import { AI_USAGE_SOURCES } from '@erxes/core-db/assistantEnums';
 import { afterAll, beforeAll } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -8,9 +9,12 @@ import type { useTwoOrgs } from './support';
 const PLATFORM_TOKEN = 'erxes-io-platform-token-for-tests-0001';
 
 const GatewayActor = z.strictObject({
-  u: z.string().min(1).max(128),
+  u: z.string().min(1).max(128).optional(),
   e: z.string().min(1).max(254).optional(),
   n: z.string().min(1).max(120).optional(),
+  s: z.enum(AI_USAGE_SOURCES).optional(),
+  a: z.string().min(1).max(128).optional(),
+  an: z.string().min(1).max(80).optional(),
 });
 
 type GatewayActor = z.infer<typeof GatewayActor>;

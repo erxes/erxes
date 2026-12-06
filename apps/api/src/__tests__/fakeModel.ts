@@ -28,6 +28,7 @@ export type ChatRequest = z.infer<typeof ChatRequest>;
 interface Tokens {
   prompt: number;
   completion: number;
+  cached?: number;
 }
 
 export type Reply =
@@ -43,6 +44,8 @@ export type Reply =
   | { status: number; error: string; details?: Record<string, string> };
 
 export type Script = (request: ChatRequest) => Reply;
+
+export const TITLE_TOKENS = { prompt: 30, completion: 5 };
 
 export type Titles = (prompt: string) => string;
 
@@ -136,8 +139,13 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
   }
 
   if (reply.tokens) {
-    const { prompt, completion } = reply.tokens;
-    const usage = { prompt_tokens: prompt, completion_tokens: completion };
+    const { prompt, completion, cached } = reply.tokens;
+
+    const usage = {
+      prompt_tokens: prompt,
+      completion_tokens: completion,
+      ...(cached ? { prompt_tokens_details: { cached_tokens: cached } } : {}),
+    };
 
     res.write(`data: ${JSON.stringify({ id: 'chatcmpl-test', choices: [], usage })}\n\n`);
   }
@@ -224,7 +232,7 @@ export const fakeModel = async (
       requests.push(request);
 
       const reply = isTitleRequest(request)
-        ? { text: titleOf(request, state.titles) }
+        ? { text: titleOf(request, state.titles), tokens: TITLE_TOKENS }
         : state.script(request);
 
       if ('status' in reply) {

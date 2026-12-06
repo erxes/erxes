@@ -1,18 +1,15 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint,
   boolean,
   check,
-  date,
   foreignKey,
   index,
   integer,
   primaryKey,
   text,
-  timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { AGENT_TEMPLATES } from '../assistantEnums';
+import { AGENT_TEMPLATES, AI_USAGE_SOURCES } from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
@@ -115,32 +112,42 @@ export const agentChats = pgTable(
   ],
 );
 
-/** The tokens an AI employee used in one UTC month (`month`, its first day). */
-export const agentUsage = pgTable(
-  'agent_usage',
+export const aiUsage = pgTable(
+  'ai_usage',
   {
+    id: text().primaryKey(),
     orgId: orgIdColumn(),
-    agentId: text().notNull(),
-    month: date({ mode: 'string' }).notNull(),
-    tokens: bigint({ mode: 'number' }).default(0).notNull(),
-    /** When its maker heard it reached its limit this month. */
-    toldAt: timestamp({ withTimezone: true, mode: 'date' }),
-    updatedAt: updatedAt(),
+    source: text({ enum: AI_USAGE_SOURCES }).notNull(),
+    agentId: text(),
+    plugin: text(),
+    agentKey: text(),
+    userId: text(),
+    conversation: text().notNull(),
+    provider: text().notNull(),
+    model: text().notNull(),
+    responseId: text(),
+    inputTokens: integer().notNull(),
+    cacheReadTokens: integer().notNull(),
+    cacheWriteTokens: integer().notNull(),
+    outputTokens: integer().notNull(),
+    createdAt: createdAt(),
   },
   (table) => [
-    primaryKey({
-      columns: [table.orgId, table.agentId, table.month],
-      name: 'core_agent_usage_pkey',
-    }),
-    foreignKey({
-      columns: [table.agentId],
-      foreignColumns: [agents.id],
-      name: 'core_agent_usage_agent_id_fkey',
-    }).onDelete('cascade'),
+    index('core_ai_usage_org_created_idx').on(table.orgId, table.createdAt),
+    index('core_ai_usage_org_agent_created_idx').on(table.orgId, table.agentId, table.createdAt),
+    check('core_ai_usage_source_check', inList(table.source, AI_USAGE_SOURCES)),
+    check(
+      'core_ai_usage_ran_check',
+      sql`CASE ${table.source}
+        WHEN 'agent' THEN ${table.agentId} IS NOT NULL AND ${table.plugin} IS NULL AND ${table.agentKey} IS NULL
+        WHEN 'plugin_agent' THEN ${table.plugin} IS NOT NULL AND ${table.agentKey} IS NOT NULL AND ${table.agentId} IS NULL
+        ELSE ${table.userId} IS NOT NULL AND ${table.agentId} IS NULL AND ${table.plugin} IS NULL AND ${table.agentKey} IS NULL
+      END`,
+    ),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],
-      name: 'core_agent_usage_org_id_fkey',
+      name: 'core_ai_usage_org_id_fkey',
     }).onDelete('cascade'),
   ],
 );

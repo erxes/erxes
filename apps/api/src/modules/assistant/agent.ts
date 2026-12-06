@@ -9,7 +9,7 @@ import { assistantThreads, assistantWorks, type Caller, enterScope, withOrg } fr
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
-import type { Agent, AgentScope } from '~/modules/agents/agent';
+import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins } from '~/modules/apiTools/plugins';
@@ -115,8 +115,13 @@ export const assistantAgent: Agent = {
       withOrg(scope.orgId, async (tx) => {
         const { codeMode } = await getSettings(tx);
         const plugins = await installedPlugins(tx);
-        const connected = await connectedProviders(tx);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
+
+        const usedBy: UsedBy = own
+          ? { source: 'agent', agentId: own.agent.id, userId: thread.worker ?? thread.userId }
+          : { source: 'assistant', userId: thread.userId };
+
+        const connected = await connectedProviders(tx, { usedBy });
         const mcpLine = await connectedMcpLine(tx);
 
         const mind = await assistantMind(tx, {
@@ -177,6 +182,7 @@ export const assistantAgent: Agent = {
         return {
           models: modelsFor(keys),
           extensions: [extension],
+          usedBy,
           agent: { extensions: [extension] },
           shouldReopen: mind.shouldReopen,
         };

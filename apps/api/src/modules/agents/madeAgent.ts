@@ -2,9 +2,8 @@ import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup, servedSetup } from './agentSetup';
-import { chatOf, tryKey } from './agentChats.service';
+import { chatOf, triedBy } from './agentChats.service';
 import { agentOrThrow, notifyRun } from './agents.service';
-import { chargeTo } from './usage';
 
 /**
  * An agent an admin made. It calls the API by its key's rules, and with a portal also the
@@ -19,13 +18,15 @@ export const madeAgent = (id: string): Agent => ({
       await withOrg(scope.orgId, async (tx) => {
         const row = await agentOrThrow(tx, id);
         const chat = await chatOf(tx, id, scope.key);
+        const tried = chat === null ? triedBy(scope.key) : null;
 
         return agentSetup(tx, scope, {
           ...row,
           actorId: id,
           actorUserId: null,
+          usedBy: { source: 'agent', agentId: id, userId: tried },
           owner: { ownerKind: 'agent', ownerId: id },
-          trusted: chat === null && scope.key.startsWith(tryKey('')),
+          trusted: tried !== null,
           audience: 'customer',
           customerId: chat?.customerId ?? null,
           ...(chat && {
@@ -33,7 +34,6 @@ export const madeAgent = (id: string): Agent => ({
               const to = { agentId: id, plugin: chat.plugin, key: scope.key };
               const finished = AgentFinished.parse({ ...to, answer, blocks, usage });
 
-              await chargeTo(scope.orgId, row)(usage);
               await notifyRun(scope.orgId, 'core.agent.finished', finished);
 
               if (handOff) {

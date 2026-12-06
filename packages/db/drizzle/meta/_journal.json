@@ -1254,6 +1254,13 @@
       "when": 1796566542410,
       "tag": "0178_assistant_code_mode_default",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796583045539,
+      "tag": "0179_ai_usage",
+      "breakpoints": true
     }
   ]
 }

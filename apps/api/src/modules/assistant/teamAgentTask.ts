@@ -3,7 +3,7 @@ import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/co
 import { fail } from '~/http/errors';
 import { askAgent } from '~/modules/agents/agentRun';
 import { agentNamed } from '~/modules/agents/names';
-import { countUsage, overLimit } from '~/modules/agents/usage';
+import { overLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -65,7 +65,6 @@ export const askTeamAgent = async (
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
-    async (usage) => agent && withOrg(orgId, (tx) => countUsage(tx, agent.id, usage)),
   );
 
   return { answer: reply.answer, threadId, permissions: assistant.permissions };
