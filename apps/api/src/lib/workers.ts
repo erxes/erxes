@@ -21,6 +21,8 @@ export const workerGate = (atOnce: number, waiting: number) => {
   const gate = { running: 0, queue: [] as (() => void)[] };
 
   const acquire = (signal: AbortSignal) => {
+    if (signal.aborted) return Promise.resolve('timed-out' as const);
+
     if (gate.running < atOnce) {
       gate.running += 1;
 
@@ -61,6 +63,12 @@ export const runWorker = <T>(
   answerOf: (message: unknown, reply: (message: unknown) => void) => T | undefined,
 ) =>
   new Promise<WorkerEnd<T>>((resolve) => {
+    if (signal.aborted) {
+      resolve({ ended: 'aborted' });
+
+      return;
+    }
+
     const worker = new Worker(file, {
       workerData: data,
       execArgv: [],

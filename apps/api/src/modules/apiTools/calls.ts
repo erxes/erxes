@@ -16,7 +16,7 @@ import {
 import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
-import { bounded, Denial, describeError, type IssuedReference, refusal } from './results';
+import { answered, Denial, describeError, type IssuedReference, refusal } from './results';
 
 export type { Denial } from './results';
 
@@ -272,7 +272,7 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
 };
 
 const withReferences = async (scope: ToolScope, schema: unknown, result: unknown) =>
-  bounded(result, (await scope.references?.(schema, result)) ?? []);
+  answered(result, (await scope.references?.(schema, result)) ?? []);
 
 const runCore = async (scope: ToolScope, name: string, input: Record<string, unknown>) => {
   const path = name.split('.');

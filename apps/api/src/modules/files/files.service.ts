@@ -3,16 +3,13 @@ import {
   actorOf,
   caller,
   type Db,
-  fileBuckets,
   files,
   newId,
   requestOrgId,
-  secrets,
   sourceOf,
   withOrg,
-  withSystem,
 } from '@erxes/core-db';
-import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { config } from '~/config';
 import { callerCan } from '~/http/access';
@@ -21,19 +18,14 @@ import { unique } from '~/lib/contacts';
 import { randomToken } from '~/lib/crypto';
 import { lockRows } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
-import { inOrder } from '~/lib/sequence';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { assertStreamable, queueCloudflareMove } from './cloudflareMove';
 import { fileWithUrl } from './fileColumns';
 import { assertUploadAllowed, fileSettingsOf } from './fileSettings';
-import { bucketAndSecret, storeOf, storeWith, uploadedTo, uploadStore } from './bucket';
+import { storeOf, uploadedTo, uploadStore } from './bucket';
 import { linkFor } from './pluginLink';
 import { canShowInline } from './storage';
-import { logger } from '~/logger';
-import { withSecret } from '~/modules/secrets/vault';
 import { guardDeletions } from '~/lib/deletionGuard';
-
-const log = logger.child({ component: 'files' });
 
 type FileRow = typeof files.$inferSelect;
 
@@ -48,10 +40,10 @@ const storageKey = (orgId: string, id: string) => {
 };
 
 /** The `source`, `actor_type` and `actor_id` of a file the caller stores. */
-const uploadedBy = () => {
+const uploadedBy = (source?: string) => {
   const who = caller();
 
-  return { source: sourceOf(who), ...actorOf(who) };
+  return { source: source ?? sourceOf(who), ...actorOf(who) };
 };
 
 /**
@@ -297,70 +289,6 @@ export const removeFile = async (client: Db, id: string) => {
 };
 
 /**
- * Finishes deletions: removes the bytes of `deleting` files, then their rows.
- * Storage is called between two short system scopes, never inside one. A
- * storage failure leaves the tombstone for the next run (all organisations).
- */
-export const purgeDeletedFiles = async (olderThanSeconds = 0) => {
-  const rows = await withSystem('files: deletions to purge', (tx) =>
-    tx
-      .select({ id: files.id, key: files.key, storage: files.storage, ...bucketAndSecret })
-      .from(files)
-      .leftJoin(fileBuckets, eq(fileBuckets.orgId, files.orgId))
-      .leftJoin(secrets, eq(secrets.id, fileBuckets.secretId))
-      .where(
-        and(
-          eq(files.status, 'deleting'),
-          lt(files.updatedAt, sql`now() - make_interval(secs => ${olderThanSeconds})`),
-        ),
-      )
-      .limit(500),
-  );
-
-  const removed: string[] = [];
-
-  // One object at a time: the store never gets 500 deletes at once.
-  await inOrder(rows, async (row) => {
-    try {
-      await storeWith(row.storage, withSecret(row.bucket, row.secret)).remove(row.key);
-      removed.push(row.id);
-    } catch (error) {
-      log.error({ key: row.key, err: error }, 'could not delete stored file; will retry');
-    }
-  });
-
-  if (!removed.length) return 0;
-
-  const deleted = await withSystem('files: purge rows', (tx) =>
-    tx
-      .delete(files)
-      .where(and(inArray(files.id, removed), eq(files.status, 'deleting')))
-      .returning({ id: files.id }),
-  );
-
-  return deleted.length;
-};
-
-/**
- * Unfinished uploads past their time are claimed (`pending` → `deleting`, a
- * conditional update a completion in progress blocks); `purgeDeletedFiles`
- * removes them after.
- */
-export const pruneUploads = async (client: Db, hours: number) => {
-  const claimed = await client.execute(sql`
-    update ${files} set status = 'deleting', updated_at = now()
-    where id in (
-      select id from ${files}
-      where status = 'pending' and created_at < now() - make_interval(hours => ${hours})
-      limit 500
-      for update skip locked
-    )
-  `);
-
-  return claimed.rowCount ?? 0;
-};
-
-/**
  * A file core made itself (an export): stored under core's own key and ready
  * at once — no upload link ever existed for it. Downloads go through
  * `/files/:id/download` like any other file. The bytes are written before
@@ -368,7 +296,7 @@ export const pruneUploads = async (client: Db, hours: number) => {
  */
 export const storeServerFile = async (
   orgId: string,
-  input: { name: string; contentType: string; body: Buffer },
+  input: { name: string; contentType: string; body: Buffer; source?: string },
 ) => {
   const id = newId();
   const key = storageKey(orgId, id);
@@ -393,7 +321,7 @@ export const storeServerFile = async (
           contentType: input.contentType,
           size: input.body.length,
           status: 'ready',
-          ...uploadedBy(),
+          ...uploadedBy(input.source),
         })
         .returning(),
     );

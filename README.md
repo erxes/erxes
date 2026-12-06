@@ -104,7 +104,6 @@ feature, it belongs in that plugin.
 - **erxes | Tourism & Hotels** – Tours, bookings and property management in one place. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | Industry plugins** – Cargo, auto service, education, restaurants, memberships, events and loans for non-bank financial institutions. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 
-
 ## Architecture overview
 
 ```

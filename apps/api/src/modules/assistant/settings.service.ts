@@ -17,7 +17,7 @@ export const getSettings = async (client: Db) => {
     !isModelSelectionLocked() && row?.defaultProvider && offers(row.defaultProvider) ? row : null;
 
   return {
-    codeMode: row?.codeMode ?? false,
+    codeMode: row?.codeMode ?? true,
     defaultProvider: offered?.defaultProvider ?? null,
     defaultModel: offered?.defaultModel ?? null,
   };

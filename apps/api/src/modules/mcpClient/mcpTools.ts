@@ -2,7 +2,7 @@ import { type Db, mcpServers, withOrg } from '@erxes/core-db';
 import { asc } from 'drizzle-orm';
 import { OutboundError } from '~/lib/outbound';
 import type { ApiProcedure } from '~/modules/apiTools/catalog';
-import { bounded, refusal } from '~/modules/apiTools/results';
+import { answered, refusal } from '~/modules/apiTools/results';
 import { reachableServers } from './access';
 import { loadServer, markNeedsAuth, withServer } from './connection';
 import { McpAuthError, McpReachError } from './remote';
@@ -93,7 +93,7 @@ export const runMcpTool = async (
 
     return result.isError
       ? refusal('TOOL_ERROR', `${entry.serverName}: ${text.join('\n').slice(0, 2000)}`)
-      : bounded(result);
+      : answered(result);
   } catch (error) {
     return failed(orgId, entry, loaded.row.auth, error);
   }

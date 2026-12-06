@@ -15,7 +15,7 @@ import { type Db, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { fail } from '~/http/errors';
 import { workerGate } from '~/lib/workers';
-import { refusal } from '~/modules/apiTools/results';
+import { outlineOf, refusal } from '~/modules/apiTools/results';
 import { readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
 import { DocumentTextError, documentText } from './documentText';
 import type { DocumentFormat } from './documentText.worker';
@@ -39,10 +39,6 @@ type FileContent =
 const PROGRAM_TEXT_MAX = 2_000_000;
 
 const fileReads = workerGate(2, 8);
-
-const OUTLINE_STRING_MAX = 200;
-
-const OUTLINE_VALUES_MAX = 20;
 
 export type Contents = Map<string, FileContent>;
 
@@ -134,31 +130,11 @@ const utf8 = (bytes: Buffer) => {
   }
 };
 
-const skeleton = (value: unknown): unknown => {
-  if (Array.isArray(value)) {
-    const records = value.some((item) => typeof item === 'object' && item !== null);
-    const shown = records ? 1 : OUTLINE_VALUES_MAX;
-    const items = value.slice(0, shown).map((item) => skeleton(item));
-
-    return value.length > shown ? [...items, `… ${value.length - shown} more`] : items;
-  }
-
-  if (typeof value === 'string' && value.length > OUTLINE_STRING_MAX) {
-    return `${value.slice(0, OUTLINE_STRING_MAX)}…`;
-  }
-
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, skeleton(item)]));
-  }
-
-  return value;
-};
-
-const outlineOf = (text: string) => {
+const textOutline = (text: string) => {
   try {
     const parsed: unknown = JSON.parse(text);
 
-    return JSON.stringify(skeleton(parsed), null, 1);
+    return outlineOf(parsed);
   } catch {
     return null;
   }
@@ -167,7 +143,7 @@ const outlineOf = (text: string) => {
 const shortened = (text: string, maxChars: number, json: boolean) => {
   if (text.length <= maxChars) return { text, cut: null };
 
-  const outline = json ? outlineOf(text) : null;
+  const outline = json ? textOutline(text) : null;
 
   return outline === null
     ? { text: text.slice(0, maxChars), cut: 'start' as const }
@@ -302,9 +278,9 @@ const describe = (file: AssistantAttachment) =>
   `"${file.name}" (id ${file.id}, ${file.contentType}, ${sizeOf(file.size)})`;
 
 const CUT_NOTES: Record<NonNullable<Cut>, string> = {
-  start: `[Only the first ${ASSISTANT_TEXT_MAX} characters are shown.]`,
+  start: `[Only the first ${ASSISTANT_TEXT_MAX} characters are shown. Read the rest with readFile and the file's id.]`,
   outline:
-    '[The file is too long to show, so this is its outline: each list shows its first item and how many more it has.]',
+    "[The file is too long to show, so this is its outline: each list shows its first item and how many more it has. Read its text with readFile and the file's id.]",
 };
 
 const textPart = (text: string): TextContent => ({ type: 'text', text });
