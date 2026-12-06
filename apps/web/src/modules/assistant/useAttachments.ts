@@ -24,14 +24,22 @@ const uploadKey = () => crypto.randomUUID();
 
 const useFileChecks = () => {
   const batch = useRef(0);
+  const counted = useRef(0);
   const [pending, setPending] = useState(0);
+
+  const track = (change: number) => {
+    counted.current = Math.max(0, counted.current + change);
+    setPending(counted.current);
+  };
 
   return {
     checking: pending > 0,
+    pending,
+    counted: () => counted.current,
     check: async (files: File[]) => {
       const current = batch.current;
 
-      setPending((count) => count + files.length);
+      track(files.length);
 
       const checked = await Promise.all(
         files.map(async (file) => ({ name: file.name, check: await checkFile(file) })),
@@ -39,12 +47,13 @@ const useFileChecks = () => {
 
       if (current !== batch.current) return [];
 
-      setPending((count) => Math.max(0, count - files.length));
+      track(-files.length);
 
       return checked;
     },
     cancel: () => {
       batch.current += 1;
+      counted.current = 0;
       setPending(0);
     },
   };
@@ -110,7 +119,7 @@ export const useAttachments = () => {
   };
 
   const add = async (files: File[]) => {
-    const room = ASSISTANT_FILES_MAX - items.length;
+    const room = ASSISTANT_FILES_MAX - items.length - checks.counted();
 
     if (files.length > room)
       refuse(t('attach.max', 'Attach up to {{max}} files', { max: ASSISTANT_FILES_MAX }));
@@ -129,7 +138,7 @@ export const useAttachments = () => {
     items,
     add: (files: File[]) => void add(files),
     remove,
-    full: items.length >= ASSISTANT_FILES_MAX,
+    full: items.length + checks.pending >= ASSISTANT_FILES_MAX,
     uploading: checks.checking || items.some((item) => item.status === 'uploading'),
     files: items.flatMap((item) => (item.status === 'ready' ? [item.file] : [])),
     clear: () => {

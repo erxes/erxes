@@ -6,6 +6,7 @@ import {
   callsTo,
   click,
   holdInvites,
+  earlier,
   holdProviders,
   made,
   nameInput,
@@ -86,12 +87,19 @@ describe('when a lookup fails', () => {
     expect(nameInput()?.value).toBe('Ada Lovelace');
   });
 
-  it('waits for the example data even when the workspace already has customers', async () => {
-    state.examplesAfter = 1;
+  it('waits for the example records, not for other customers arriving', async () => {
+    let imported = 0;
+
+    state.examplesAfter = 2;
+    state.onCustomers = () => {
+      imported += 1;
+      state.customers = [...state.customers, earlier(`imported-${imported}`)];
+    };
+
     await render();
     await click('Open workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 5000 });
+    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 6000 });
     expect(callsTo('/customers')).toHaveLength(3);
   });
 
@@ -115,7 +123,7 @@ describe('when a lookup fails', () => {
     await click('Open workspace');
 
     await vi.waitFor(() => expect(text()).toBe('Home'));
-    expect(callsTo('/customers')).toHaveLength(2);
+    expect(callsTo('/customers')).toHaveLength(1);
   });
 
   it('shows a readiness error with a retry instead of a zero count', async () => {

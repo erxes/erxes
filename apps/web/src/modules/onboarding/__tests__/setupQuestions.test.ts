@@ -62,14 +62,16 @@ const toCustomers = async () => {
 const picked = () =>
   document.querySelector('[role="radiogroup"] [aria-checked="true"]')?.textContent;
 
+const csv = (name: string) => new File(['name\nAda'], name, { type: 'text/csv' });
+
 const sentText = () => JSON.stringify(callsTo('/assistant/send')[0]);
 
-const drop = async (file: File) => {
+const drop = async (...files: File[]) => {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');
 
   if (!input) throw new Error('no file input');
 
-  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
@@ -149,6 +151,25 @@ describe('where the customers are today', () => {
     await finish();
 
     expect(sentText()).not.toContain('data-files');
+  });
+
+  it('counts files still being checked toward the file limit', async () => {
+    const gate: { open?: () => void } = {};
+
+    checking.gate = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+
+    await toCustomers();
+    await choose('Spreadsheets or files');
+    await drop(csv('a.csv'), csv('b.csv'), csv('c.csv'));
+    await drop(csv('d.csv'), csv('e.csv'), csv('f.csv'));
+    await act(async () => {
+      gate.open?.();
+    });
+
+    await vi.waitFor(() => expect(button('Continue')?.disabled).toBe(false));
+    expect(document.querySelectorAll('li[title$=".csv"]')).toHaveLength(5);
   });
 
   it('asks the agent to connect a named system through MCP or its API', async () => {

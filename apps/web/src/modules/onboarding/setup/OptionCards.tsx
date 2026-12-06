@@ -22,6 +22,7 @@ export const OptionCards = <K extends string>({
   selected,
   multiple = false,
   compact = false,
+  disabled = false,
   onPick,
 }: {
   label: string;
@@ -29,6 +30,7 @@ export const OptionCards = <K extends string>({
   selected: readonly K[];
   multiple?: boolean;
   compact?: boolean;
+  disabled?: boolean;
   onPick: (key: K) => void;
 }) => {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -70,6 +72,7 @@ export const OptionCards = <K extends string>({
             aria-checked={on}
             tabIndex={multiple || index === current ? 0 : -1}
             data-on={on || undefined}
+            disabled={disabled}
             onClick={() => onPick(key)}
             onKeyDown={multiple ? undefined : onArrow(index)}
             className={compact ? CHIP : CARD}

@@ -7,12 +7,14 @@ import {
 import { Button, IconTip, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { messageOf } from '@erxes/core-contract/client';
+import { useIsMutating } from '@tanstack/react-query';
+import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useManagedAi, useOffered } from '~/modules/assistant/providers';
 import type { Integration } from '~/modules/settings/integrations/catalog';
 import { useIntegrationText } from '~/modules/settings/integrations/IntegrationStatusBadge';
 import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
+import { usePlan } from '~/modules/saas/usePlan';
 import { ONBOARDING_NS } from '../i18n';
 import { OptionCards } from '../setup/OptionCards';
 import { LookupFailed } from './LookupFailed';
@@ -55,6 +57,8 @@ export const ConnectAiCard = () => {
   const text = useIntegrationText();
   const offered = useOffered();
   const managed = useManagedAi();
+  const plan = usePlan();
+  const connecting = useIsMutating({ mutationKey: orpc.integrations.connect.mutationKey() }) > 0;
   const { integrations, listed } = useKeyedIntegrations();
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -65,7 +69,7 @@ export const ConnectAiCard = () => {
 
   const integration = providers.find(({ key }) => key === picked) ?? providers[0];
 
-  if (managed) return null;
+  if (!plan.data || managed) return null;
 
   if (listed.isError) return <LookupFailed queries={[listed]} />;
 
@@ -94,6 +98,7 @@ export const ConnectAiCard = () => {
           label={t('ai-connect')}
           options={providers.map((item) => ({ key: item.key, label: text(item).name }))}
           selected={[integration.key]}
+          disabled={connecting}
           onPick={setPicked}
         />
         <ProviderKeys key={integration.key} integration={integration} />

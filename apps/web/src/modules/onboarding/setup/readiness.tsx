@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import { type UseQueryResult, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { ONBOARDING_NS } from '../i18n';
@@ -46,6 +46,18 @@ const madeSince = (since: string | null) => {
   return (row: { createdAt: string; updatedAt?: string }) =>
     start !== null && Date.parse(row.updatedAt ?? row.createdAt) >= start;
 };
+
+type Connection = { key: string; status: string; createdAt: string };
+
+const connectedSince = (
+  rows: readonly Connection[],
+  apps: readonly string[],
+  fresh: ReturnType<typeof madeSince>,
+) =>
+  rows.filter(
+    (row) =>
+      row.status === 'active' && apps.includes(row.key) && fresh({ createdAt: row.createdAt }),
+  ).length;
 
 export const useReadiness = (live: boolean, answers: SetupAnswers, since: string | null) => {
   const refetchInterval = live ? LIVE_POLL_MS : false;
@@ -110,11 +122,7 @@ export const useReadiness = (live: boolean, answers: SetupAnswers, since: string
           {
             key: 'channels',
             shown: true,
-            count: countOf(
-              connections,
-              (data) =>
-                data.data.filter((row) => row.status === 'active' && apps.includes(row.key)).length,
-            ),
+            count: countOf(connections, (data) => connectedSince(data.data, apps, fresh)),
           },
         ]
       : []),
@@ -145,6 +153,7 @@ const stateKey = (failed: boolean, done: boolean) => {
 
 const ReadinessRow = ({ label, row }: { label: string; row: Row | null }) => {
   const { t } = useTranslation(ONBOARDING_NS);
+  const format = useFormat();
   const count = row?.count ?? null;
   const done = count === null || (count !== 'failed' && count > 0);
   const failed = count === 'failed';
@@ -169,7 +178,7 @@ const ReadinessRow = ({ label, row }: { label: string; row: Row | null }) => {
       <span className="flex-1 text-muted-foreground group-data-done:text-foreground">{label}</span>
       {row?.shown && typeof count === 'number' && count > 0 && (
         <span className="text-xs tabular-nums text-muted-foreground">
-          {row.capped ? `${count}+` : count}
+          {format.count(count, row.capped)}
         </span>
       )}
     </li>

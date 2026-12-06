@@ -5,7 +5,9 @@ import {
   button,
   callsTo,
   click,
+  holdPlan,
   holdProfile,
+  holdProviders,
   nameInput,
   FIRST_QUESTION,
   render,
@@ -136,6 +138,32 @@ describe('a self-hosted owner with no AI provider', () => {
 
     await connect('sk-good');
     await vi.waitFor(() => expect(text()).not.toContain('Connect AI'));
+    await release();
+
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    expect(callsTo('/auth/onboarded')).toEqual([]);
+  });
+
+  it('waits for the plan before offering Connect AI', async () => {
+    const release = holdPlan();
+
+    await render();
+    await vi.waitFor(() => expect(button('Open workspace')).toBeDefined());
+    expect(text()).not.toContain('Connect AI');
+
+    await release();
+
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+  });
+
+  it('opens setup when Open workspace is clicked before the provider list refreshes', async () => {
+    await render();
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+
+    const release = holdProviders();
+
+    await connect('sk-good');
+    await click('Open workspace');
     await release();
 
     await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
