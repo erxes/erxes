@@ -78,8 +78,9 @@ describe('assistant with a tool result too long to show', () => {
     );
 
     const [kept] = resultsOf(view, 'callApi');
-    const shown = Kept.extend({ result: z.undefined() }).parse(kept);
+    const shown = Kept.parse(kept);
 
+    expect(kept).not.toHaveProperty('result');
     expect(shown.outline).toContain(`… ${CUSTOMERS - 1} more`);
     expect(JSON.stringify(kept).length).toBeLessThan(15_000);
 
