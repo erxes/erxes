@@ -116,7 +116,7 @@ const findFile = async (client: Db, id: string) => {
   return row;
 };
 
-const isUploader = (row: FileRow) => {
+export const isUploader = (row: FileRow) => {
   const { actorType, actorId } = actorOf(caller());
 
   return row.actorType === actorType && row.actorId === actorId;
