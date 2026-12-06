@@ -169,6 +169,7 @@ export type AgentDefinition = Pick<
   trusted: boolean;
   /** Names the agent in the portal and customer tokens it acts with. */
   actorId: string;
+  actorUserId?: string | null;
   keyId: string | null;
   customerId: string | null;
   audience: PluginAgentAudience;
@@ -204,6 +205,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
   const key = await modelKey(tx, {
     provider: definition.provider ?? undefined,
     model: definition.model ?? undefined,
+    actorUserId: definition.actorUserId,
   });
 
   const portal = await portalOf(tx, definition.portalId);

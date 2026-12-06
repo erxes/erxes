@@ -1,10 +1,12 @@
 import type { ConversationView } from '@earendil-works/pi-durable';
 import { outOfAiCredits } from '@erxes/core-contract';
+import { users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { chat, textOf, userMessage } from './assistantChat';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { connectProvider, fakeModel } from './fakeModel';
 import { useTwoOrgs } from './support';
@@ -31,8 +33,45 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
 
   let gateway: ReturnType<typeof served>;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     gateway = served();
+
+    await adminDb().update(users).set({ fullName: 'Saraa Bat' }).where(eq(users.id, t.ids.member));
+    await adminDb()
+      .update(users)
+      .set({ firstName: 'Bold', lastName: 'Dorj' })
+      .where(eq(users.id, t.ids.owner));
+  });
+
+  it("signs each member's chat with the workspace and that member", async () => {
+    gateway.script(() => ({ text: 'Hello member' }));
+
+    const asMember = await chat(t.member(), { message: userMessage('Hi') });
+
+    expect(textOf(asMember.view)).toBe('Hello member');
+    expect(gateway.lastActor()).toEqual({ u: t.ids.member, e: 'member@acme.mn', n: 'Saraa Bat' });
+
+    gateway.script(() => ({ text: 'Hello owner' }));
+
+    const asOwner = await chat(t.owner(), { message: userMessage('Hi') });
+
+    expect(textOf(asOwner.view)).toBe('Hello owner');
+    expect(gateway.lastActor()).toEqual({ u: t.ids.owner, e: 'owner@acme.mn', n: 'Bold Dorj' });
+  });
+
+  it('signs an AI employee run with the workspace alone, never the admin who tries it', async () => {
+    gateway.script(() => ({ text: 'Hello visitor' }));
+
+    const { id } = await t.owner().agents.create({
+      name: 'Front desk',
+      instructions: 'Greet people.',
+      access: { areas: { products: 'read' } },
+    });
+
+    await expect(t.owner().agents.try({ id, text: 'Hi', restart: true })).resolves.toMatchObject({
+      answer: 'Hello visitor',
+    });
+    expect(gateway.lastActor()).toBeNull();
   });
 
   it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {

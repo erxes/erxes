@@ -23,6 +23,7 @@ export const madeAgent = (id: string): Agent => ({
         return agentSetup(tx, scope, {
           ...row,
           actorId: id,
+          actorUserId: null,
           owner: { ownerKind: 'agent', ownerId: id },
           trusted: chat === null && scope.key.startsWith(tryKey('')),
           audience: 'customer',

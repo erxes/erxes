@@ -22,7 +22,11 @@ const LISTING_LIMIT = 128;
 
 const listings = new Map<string, { until: number; ids: string[] }>();
 
-const listingKey = (key: ProviderKey) => sha256(`${key.modelsUrl}\n${key.apiKey}`);
+const listingKey = (key: ProviderKey) => {
+  const token = key.provider === 'erxes' ? (key.apiKey.split('.')[0] ?? key.apiKey) : key.apiKey;
+
+  return sha256(`${key.modelsUrl}\n${token}`);
+};
 
 const pruneListings = (now: number) => {
   for (const [cacheKey, cached] of listings) {
@@ -75,7 +79,11 @@ export const withServedModel = async <K extends ProviderKey & { model: string }>
   model: await resolveGatewayModel(key, key.model),
 });
 
-type Asked = { provider?: AssistantProvider | undefined; model?: string | undefined };
+type Asked = {
+  provider?: AssistantProvider | undefined;
+  model?: string | undefined;
+  actorUserId?: string | null | undefined;
+};
 
 /**
  * The connection and model a run asks for, else the organisation's default provider and model;
@@ -83,7 +91,7 @@ type Asked = { provider?: AssistantProvider | undefined; model?: string | undefi
  * with its model, counts as not asked.
  */
 export const chosenModel = async (client: Db, asked: Asked = {}) => {
-  const connected = await connectedProviders(client);
+  const connected = await connectedProviders(client, { actorUserId: asked.actorUserId });
   const settings = await getSettings(client);
 
   const offered =

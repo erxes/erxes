@@ -167,7 +167,21 @@ export const connectProvider = (
   name = `${provider} (tests)`,
 ) => client.integrations.connect({ key: provider, name, keys: { apiKey } });
 
-export const fakeModel = async (apiKey: string | null, port = 0) => {
+const refused = (
+  apiKey: string | ((authorization: string | undefined) => boolean) | null,
+  headers: IncomingHttpHeaders,
+) => {
+  if (apiKey === null) return (headers.authorization ?? headers['x-api-key']) !== undefined;
+
+  if (typeof apiKey === 'function') return !apiKey(headers.authorization);
+
+  return headers.authorization !== `Bearer ${apiKey}`;
+};
+
+export const fakeModel = async (
+  apiKey: string | ((authorization: string | undefined) => boolean) | null,
+  port = 0,
+) => {
   const requests: ChatRequest[] = [];
   const headers: IncomingHttpHeaders[] = [];
 
@@ -187,11 +201,7 @@ export const fakeModel = async (apiKey: string | null, port = 0) => {
     req.on('end', () => {
       headers.push(req.headers);
 
-      const sentAuth = req.headers.authorization ?? req.headers['x-api-key'];
-
-      if (
-        apiKey === null ? sentAuth !== undefined : req.headers.authorization !== `Bearer ${apiKey}`
-      ) {
+      if (refused(apiKey, req.headers)) {
         res.writeHead(401, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             error: { message: `Invalid key ${String(req.headers.authorization)}` },
