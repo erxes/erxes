@@ -154,6 +154,7 @@
     "web-searched": "“{{query}}” хайлаа",
     "web-searched-any": "Вэбээс хайлаа",
     "web-search-failed": "Вэб хайлт амжилтгүй",
+    "connectors-failed": "Холболтуудыг ачаалж чадсангүй",
     "page": "хуудас",
     "page-reading": "{{domain}} уншиж байна",
     "page-read": "{{domain}} уншлаа",

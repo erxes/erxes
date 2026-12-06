@@ -2,7 +2,7 @@ import { IconPlugConnected } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { useState } from 'react';
 
-const SAFE_ICON = /^(https?:\/\/|data:image\/(png|jpeg|webp|gif|x-icon);base64,)/i;
+const SAFE_ICON = /^data:image\/(png|jpeg|webp|gif|x-icon);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 const FRAME = {
   xs: 'size-4 rounded-sm p-px',

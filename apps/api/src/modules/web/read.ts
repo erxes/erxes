@@ -1,7 +1,7 @@
 import { type ArticleData, extractFromHtml } from '@extractus/article-extractor';
 import { ASSISTANT_TEXT_MAX, AssistantDocumentType } from '@erxes/core-contract';
 import { NodeHtmlMarkdown } from 'node-html-markdown';
-import { linkUrl } from '~/lib/outbound';
+import { publicLinkUrl } from '~/lib/outbound';
 import { DOCUMENT_FORMATS } from '~/modules/assistant/attachments';
 import { documentText } from '~/modules/assistant/documentText';
 import { getPage, type Page } from './getPage';
@@ -30,20 +30,27 @@ const NO_META = {
 
 const textOr = (value: string | undefined, max?: number) => value?.trim().slice(0, max) || null;
 
-const linkOr = (value: string | undefined, base: string) =>
-  (value && linkUrl(value, base)?.href) || null;
+const linkOr = async (value: string | undefined, base: string) =>
+  (value && (await publicLinkUrl(value, base))?.href) || null;
 
-const metaOf = (article: ArticleData | null, base: string) => ({
-  description: textOr(article?.description, DESCRIPTION_CHARS),
-  siteName: textOr(article?.source),
-  image: linkOr(article?.image, base),
-  favicon: linkOr(article?.favicon, base),
-  published: textOr(article?.published),
-  ttr:
-    article?.ttr && Number.isFinite(article.ttr) && article.ttr > 0
-      ? Math.round(article.ttr)
-      : null,
-});
+const metaOf = async (article: ArticleData | null, base: string) => {
+  const [image, favicon] = await Promise.all([
+    linkOr(article?.image, base),
+    linkOr(article?.favicon, base),
+  ]);
+
+  return {
+    description: textOr(article?.description, DESCRIPTION_CHARS),
+    siteName: textOr(article?.source),
+    image,
+    favicon,
+    published: textOr(article?.published),
+    ttr:
+      article?.ttr && Number.isFinite(article.ttr) && article.ttr > 0
+        ? Math.round(article.ttr)
+        : null,
+  };
+};
 
 const fromHtml = async (page: Page) => {
   const html = page.text();
@@ -56,7 +63,7 @@ const fromHtml = async (page: Page) => {
   return {
     title: article?.title ?? '',
     text: NodeHtmlMarkdown.translate(article?.content ?? html, { ignore: MEDIA }),
-    ...metaOf(article, page.url),
+    ...(await metaOf(article, page.url)),
   };
 };
 

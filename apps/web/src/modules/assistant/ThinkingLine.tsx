@@ -21,6 +21,12 @@ const useSteadyAction = ({ label, step }: Action) => {
 
   const since = useRef(0);
 
+  const stale =
+    label === slots.shown.label &&
+    (step?.key !== slots.shown.step?.key || step?.status !== slots.shown.step?.status);
+
+  if (stale) setSlots((current) => ({ ...current, shown: { label, step } }));
+
   useEffect(() => {
     since.current = performance.now();
   }, []);

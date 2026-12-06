@@ -154,6 +154,7 @@
     "web-searched": "Searched “{{query}}”",
     "web-searched-any": "Searched the web",
     "web-search-failed": "Web search failed",
+    "connectors-failed": "Could not load connectors",
     "page": "a page",
     "page-reading": "Reading {{domain}}",
     "page-read": "Read {{domain}}",

@@ -73,8 +73,6 @@ const ownHosts = () => {
 };
 
 export const isErxesHost = (url: string) => {
-  if (config.outbound.allowPrivate) return false;
-
   const host = hostOf(url)?.toLowerCase();
 
   if (!host) return false;
@@ -85,7 +83,7 @@ export const isErxesHost = (url: string) => {
 };
 
 const ensureExternal = (url: string) => {
-  if (isErxesHost(url)) {
+  if (!config.outbound.allowPrivate && isErxesHost(url)) {
     throw new OutboundError('Connect to an external MCP server, not erxes itself');
   }
 };

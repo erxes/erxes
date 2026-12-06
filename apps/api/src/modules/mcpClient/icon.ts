@@ -1,100 +1,50 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { load } from 'cheerio';
-import { fetchOutbound, linkUrl } from '~/lib/outbound';
-import { repeatWhile } from '~/lib/sequence';
-import { isErxesHost, type ServerInfo } from './remote';
+import { linkUrl } from '~/lib/outbound';
+import { logger } from '~/logger';
+import { fetchChecked, inlineData, inlineImage, readCapped } from './iconFetch';
+import { apexOf, sameSite } from './iconSite';
+import type { ServerInfo } from './remote';
 
-const DATA_BYTES = 32 * 1024;
+const log = logger.child({ component: 'mcp-icon' });
 
 const HTML_BYTES = 256 * 1024;
 
-const TIMEOUT_MS = 4000;
-
 const DEADLINE_MS = 9000;
 
-const RASTER_DATA = /^data:image\/(png|jpeg|webp|gif|x-icon);base64,[A-Za-z0-9+/]+={0,2}$/;
+const MAX_CANDIDATES = 5;
 
-const TWO_PART_SUFFIXES = new Set([
-  'co.uk',
-  'org.uk',
-  'ac.uk',
-  'gov.uk',
-  'com.au',
-  'net.au',
-  'org.au',
-  'co.nz',
-  'co.jp',
-  'co.kr',
-  'co.in',
-  'co.za',
-  'com.br',
-  'com.cn',
-  'com.mx',
-  'com.sg',
-  'com.tr',
-  'com.mn',
-  'org.mn',
-  'gov.mn',
-  'edu.mn',
-]);
+const RASTER_TYPE = /png|webp|icon|jpe?g|gif/;
 
-const iconHref = (raw: string, base?: string) => {
-  const value = raw.trim();
+const RASTER_HREF = /\.(png|webp|ico|jpe?g|gif)(\?|#|$)/i;
 
-  if (value.startsWith('data:')) {
-    return RASTER_DATA.test(value) && value.length <= DATA_BYTES ? value : null;
-  }
-
-  return linkUrl(value, base)?.href ?? null;
-};
-
-const fetchable = (url: string) => !isErxesHost(url);
-
-const apexOf = (url: URL) => {
-  const labels = url.hostname.split('.');
-
-  if (labels.length < 3 || /^[\d.]+$/.test(url.hostname)) return null;
-
-  const suffix = labels.slice(-2).join('.');
-  const keep = TWO_PART_SUFFIXES.has(suffix) ? 3 : 2;
-
-  if (labels.length <= keep) return null;
-
-  return `${url.protocol}//${labels.slice(-keep).join('.')}${url.port ? `:${url.port}` : ''}`;
-};
-
-const readCapped = async (response: Response) => {
-  const reader = response.body?.getReader();
-
-  if (!reader) return '';
-
-  const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-
-  await repeatWhile(HTML_BYTES / 1024, async () => {
-    const chunk: unknown = (await reader.read()).value;
-
-    if (!(chunk instanceof Uint8Array)) return false;
-
-    size += chunk.byteLength;
-    text += decoder.decode(chunk, { stream: true });
-
-    return size < HTML_BYTES && !text.includes('</head>');
-  });
-
-  await reader.cancel().catch(() => undefined);
-
-  return text;
-};
+interface Link {
+  rel: string[];
+  type: string;
+  href: string;
+  size: number;
+}
 
 const RANKS = [
-  (rel: string[], type: string, href: string) =>
-    rel.includes('icon') && (/svg|png/.test(type) || /\.(svg|png)(\?|$)/i.test(href)),
-  (rel: string[]) => rel.includes('apple-touch-icon'),
-  (rel: string[]) => rel.includes('shortcut') && rel.includes('icon'),
-  (rel: string[]) => rel.includes('icon'),
+  (link: Link) => link.rel.some((rel) => rel.startsWith('apple-touch-icon')),
+  (link: Link) =>
+    link.rel.includes('icon') && (RASTER_TYPE.test(link.type) || RASTER_HREF.test(link.href)),
+  (link: Link) => link.rel.includes('icon'),
 ];
+
+const isSvg = (link: Link) =>
+  link.type.includes('svg') ||
+  /\.svg(\?|#|$)/i.test(link.href) ||
+  link.href.startsWith('data:image/svg');
+
+const sizeOf = (sizes: string) =>
+  Math.max(0, ...[...sizes.matchAll(/(\d+)x\d+/gi)].map((match) => Number(match[1])));
+
+const unique = (values: (string | null | undefined)[]) => [
+  ...new Set(values.filter((value) => typeof value === 'string')),
+];
+
+const candidateOf = (href: string, base: string) =>
+  href.startsWith('data:') ? href : (linkUrl(href, base)?.href ?? null);
 
 const linkIcon = (html: string, base: string) => {
   const $ = load(html);
@@ -104,89 +54,150 @@ const linkIcon = (html: string, base: string) => {
     .map((link) => ({
       rel: ($(link).attr('rel') ?? '').toLowerCase().split(/\s+/),
       type: ($(link).attr('type') ?? '').toLowerCase(),
-      href: $(link).attr('href') ?? '',
-    }));
+      href: ($(link).attr('href') ?? '').trim(),
+      size: sizeOf($(link).attr('sizes') ?? ''),
+    }))
+    .filter((link) => !isSvg(link));
 
-  const ranked = RANKS.flatMap((rank) =>
-    links.filter((link) => rank(link.rel, link.type, link.href)),
-  );
+  const ranked = RANKS.flatMap((rank) => links.filter(rank).toSorted((a, b) => b.size - a.size));
 
-  return ranked.map((link) => iconHref(link.href, base)).find((href) => href !== null) ?? null;
+  return unique(ranked.map((link) => candidateOf(link.href, base))).slice(0, MAX_CANDIDATES);
 };
 
-const send = fetchOutbound({ timeoutMs: TIMEOUT_MS });
+const failed = (url: string, signal: AbortSignal) => (err: unknown) => {
+  if (!signal.aborted) log.warn({ url, err }, 'MCP icon lookup failed');
 
-const htmlIcon = async (origin: string) => {
-  if (!fetchable(origin)) return null;
+  return null;
+};
 
-  const response = await send(origin, { headers: { accept: 'text/html' } });
-  const type = response.headers.get('content-type') ?? '';
+const iconFrom = (candidate: string, signal: AbortSignal) =>
+  candidate.startsWith('data:')
+    ? Promise.resolve(inlineData(candidate))
+    : inlineImage(candidate, signal).catch(failed(candidate, signal));
 
-  if (!response.ok || !type.includes('text/html')) {
-    await response.body?.cancel();
+const firstInOrder = async (candidates: string[], signal: AbortSignal): Promise<string | null> => {
+  const [head, ...rest] = candidates;
+
+  if (head === undefined || signal.aborted) return null;
+
+  return (await iconFrom(head, signal)) ?? firstInOrder(rest, signal);
+};
+
+const htmlIcon = async (target: string, signal: AbortSignal) => {
+  const checked = await fetchChecked(target, 'text/html', HTML_BYTES * 4, signal);
+
+  if (!checked) return null;
+
+  const { response, finalUrl } = checked;
+
+  if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) {
+    await response.body?.cancel().catch(() => undefined);
 
     return null;
   }
 
-  return linkIcon(await readCapped(response), origin);
+  const decoder = new TextDecoder();
+  let html = '';
+
+  await readCapped(response, HTML_BYTES, signal, (chunk) => {
+    html += decoder.decode(chunk, { stream: true });
+
+    return html.includes('</head>');
+  });
+
+  return signal.aborted ? null : firstInOrder(linkIcon(html, finalUrl), signal);
 };
 
-const isImage = (response: Response) => {
-  const type = response.headers.get('content-type') ?? '';
+const faviconAt = (origin: string, signal: AbortSignal) =>
+  inlineImage(new URL('/favicon.ico', origin).href, signal);
 
-  return response.ok && (type.startsWith('image/') || type.includes('x-icon'));
+const firstOf = async (lookups: Promise<string | null>[], index = 0): Promise<string | null> => {
+  const lookup = lookups[index];
+
+  if (!lookup) return null;
+
+  return (await lookup) ?? firstOf(lookups, index + 1);
 };
 
-const faviconAt = async (origin: string) => {
-  const url = `${origin}/favicon.ico`;
+const firstFound = async (
+  targets: string[],
+  find: (target: string, signal: AbortSignal) => Promise<string | null>,
+  deadline: AbortSignal,
+) => {
+  const stage = new AbortController();
+  const stop = () => stage.abort();
 
-  if (!fetchable(url)) return null;
+  deadline.addEventListener('abort', stop, { once: true });
 
-  const head = await send(url, { method: 'HEAD' });
-  const response = head.status === 405 ? await send(url, { method: 'GET' }) : head;
-
-  await response.body?.cancel();
-
-  return isImage(response) ? url : null;
+  try {
+    return await firstOf(
+      targets.map((target) => find(target, stage.signal).catch(failed(target, stage.signal))),
+    );
+  } finally {
+    deadline.removeEventListener('abort', stop);
+    stage.abort();
+  }
 };
 
-const firstFound = async (origins: string[], find: (origin: string) => Promise<string | null>) => {
-  const found = await Promise.all(origins.map((origin) => find(origin).catch(() => null)));
+const declaredIcon = (info: ServerInfo | null, sites: URL[], signal: AbortSignal) => {
+  const allowed = (src: string) => {
+    const url = linkUrl(src);
 
-  return found.find((icon) => icon !== null) ?? null;
+    return url !== null && sites.some((site) => sameSite(url, site));
+  };
+
+  const candidates = (info?.icons ?? [])
+    .map((icon) => icon.src.trim())
+    .filter((src) => src.startsWith('data:') || allowed(src))
+    .slice(0, MAX_CANDIDATES);
+
+  return firstInOrder(candidates, signal);
 };
 
-const unique = (origins: (string | null)[]) => [
-  ...new Set(origins.filter((origin) => origin !== null)),
-];
-
-const declaredIcon = (info: ServerInfo | null | undefined) =>
-  (info?.icons ?? []).map((icon) => iconHref(icon.src)).find((href) => href !== null) ?? null;
-
-const discover = async (url: string, info: ServerInfo | null | undefined) => {
-  const declared = declaredIcon(info);
-
-  if (declared) return declared;
-
+const discover = async (url: string, info: ServerInfo | null, signal: AbortSignal) => {
   const mcp = linkUrl(url);
 
   if (!mcp) return null;
 
-  const website = (info?.websiteUrl && linkUrl(info.websiteUrl)?.origin) || null;
-  const own = unique([mcp.origin, apexOf(mcp)]);
+  const website = info?.websiteUrl ? linkUrl(info.websiteUrl) : null;
+  const declared = await declaredIcon(info, website ? [mcp, website] : [mcp], signal);
 
-  return (
-    (await firstFound(unique([website, ...own]), htmlIcon)) ?? (await firstFound(own, faviconAt))
-  );
+  if (declared) return declared;
+
+  const own = unique([`${mcp.origin}/`, apexOf(mcp) && `${apexOf(mcp)}/`]);
+  const pages = unique([website?.href, website && `${website.origin}/`, ...own]);
+  const found = await firstFound(pages, htmlIcon, signal);
+
+  return found ?? (signal.aborted ? null : firstFound(own, faviconAt, signal));
 };
+
+const expiry = (signal: AbortSignal) =>
+  new Promise<null>((resolve) => signal.addEventListener('abort', () => resolve(null)));
 
 export const discoverMcpIcon = async (
   url: string,
   info?: ServerInfo | null,
 ): Promise<string | null> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DEADLINE_MS);
+
+  timer.unref();
+
   try {
-    return await Promise.race([discover(url, info), sleep(DEADLINE_MS, null, { ref: false })]);
-  } catch {
+    const icon = await Promise.race([
+      discover(url, info ?? null, controller.signal),
+      expiry(controller.signal),
+    ]);
+
+    if (!icon && controller.signal.aborted) log.warn({ url }, 'MCP icon lookup ran out of time');
+
+    return icon;
+  } catch (err) {
+    log.warn({ url, err }, 'MCP icon lookup failed');
+
     return null;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
 };

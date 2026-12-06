@@ -10,6 +10,7 @@ import {
   IconMessageQuestion,
   IconPlug,
   IconPlugConnected,
+  IconPlugConnectedX,
   IconSearch,
   IconTerminal2,
   IconTool,
@@ -17,6 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { createElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useConnectors } from '~/modules/settings/assistant/connectors/useConnectors';
 import { ConnectorIcon } from './ConnectorIcon';
 import type { Step } from './transcriptRows';
@@ -61,11 +63,29 @@ export const useConnectorIcon = (slug: string) => {
   const connectors = useConnectors();
   const server = connectors.data?.data.find((row) => row.slug === slug);
 
-  return server ? { iconUrl: server.iconUrl, name: server.name } : null;
+  return {
+    connector: server ? { iconUrl: server.iconUrl, name: server.name } : null,
+    failed: connectors.isError && !connectors.data,
+  };
 };
 
 const McpGlyph = ({ slug, className }: { slug: string; className?: string }) => {
-  const connector = useConnectorIcon(slug);
+  const { t } = useTranslation('assistant');
+  const { connector, failed } = useConnectorIcon(slug);
+
+  if (failed) {
+    const label = t('step.connectors-failed', 'Could not load connectors');
+
+    return (
+      <span title={label} className="inline-grid place-items-center">
+        <IconPlugConnectedX
+          aria-hidden
+          className={cn('size-3.5 text-destructive-text', className)}
+        />
+        <span className="sr-only">{label}</span>
+      </span>
+    );
+  }
 
   if (!connector?.iconUrl) {
     return <IconPlugConnected aria-hidden className={cn('size-3.5', className)} />;

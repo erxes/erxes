@@ -163,5 +163,7 @@ export const liveLabel = (rows: ActivityRow[], t: TFunction<'assistant'>) =>
 export const liveStep = (rows: ActivityRow[]) => {
   const last = rows.at(-1);
 
-  return last?.kind === 'steps' ? (last.steps.at(-1) ?? null) : null;
+  const step = last?.kind === 'steps' ? last.steps.at(-1) : undefined;
+
+  return step?.status === 'running' ? step : null;
 };

@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { publicLinkUrl } from '~/lib/outbound';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
@@ -202,5 +203,30 @@ describe('web search and pages', () => {
     expect(await owner.agents.get({ id })).toMatchObject({ web: true });
     expect(toolNames[0]).not.toContain('webSearch');
     expect(toolNames[1]).toEqual(expect.arrayContaining(['webSearch', 'readWebPage']));
+  });
+});
+
+describe('page preview images and favicons', () => {
+  const PRIVATE = [
+    'https://127.0.0.1/og.png',
+    'https://localhost/favicon.ico',
+    'https://10.1.2.3/og.png',
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::1]/favicon.ico',
+    '/og.png',
+  ];
+
+  it('drops a private, loopback or metadata address when private addresses are refused', async () => {
+    const allowed = config.outbound.allowPrivate;
+
+    Object.assign(config.outbound, { allowPrivate: false });
+
+    const [kept, ...links] = await Promise.all([
+      publicLinkUrl('https://93.184.215.14/og.png'),
+      ...PRIVATE.map((raw) => publicLinkUrl(raw, 'https://192.168.1.5/article')),
+    ]).finally(() => Object.assign(config.outbound, { allowPrivate: allowed }));
+
+    expect(links).toEqual(PRIVATE.map(() => null));
+    expect(kept?.href).toBe('https://93.184.215.14/og.png');
   });
 });

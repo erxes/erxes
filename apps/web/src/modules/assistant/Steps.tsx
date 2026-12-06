@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconCompass } from '@tabler/icons-react';
 import { Button, Collapsible, cn } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActivityRow, intentsOf, searchLabel, stepLabel } from './stepLabels';
 import { STATUS_TONE, ToolIcon, useConnectorIcon } from './toolMeta';
@@ -91,7 +91,18 @@ const Detail = ({ children }: { children: ReactNode }) => (
 );
 
 const McpDetail = ({ slug }: { slug: string }) => {
-  const connector = useConnectorIcon(slug);
+  const { t } = useTranslation('assistant');
+  const { connector, failed } = useConnectorIcon(slug);
+
+  if (failed) {
+    return (
+      <Detail>
+        <span className="text-destructive-text">
+          {t('step.connectors-failed', 'Could not load connectors')}
+        </span>
+      </Detail>
+    );
+  }
 
   return <Detail>{connector?.name ?? slug}</Detail>;
 };
@@ -151,10 +162,18 @@ const StepRow = ({
   const { t } = useTranslation('assistant');
   const failed = step.status === 'failed';
   const web = isWebStep(step);
+  const [wasWeb, setWasWeb] = useState(web);
+  const [open, setOpen] = useState(web);
+
+  if (web !== wasWeb) {
+    setWasWeb(web);
+
+    if (web) setOpen(true);
+  }
 
   return (
     <li className="tl-rail step-reveal" style={{ '--step-index': String(index) }}>
-      <Collapsible defaultOpen={web}>
+      <Collapsible open={open} onOpenChange={setOpen}>
         <LineTrigger className="w-full">
           <Node status={step.status}>
             {failed && !step.mcp ? (
@@ -181,6 +200,12 @@ const StepRow = ({
   );
 };
 
+const groupStatus = (searches: Step[]): Step['status'] => {
+  if (searches.some((step) => step.status === 'running')) return 'running';
+
+  return searches.some((step) => step.status === 'failed') ? 'failed' : 'done';
+};
+
 const SearchesRow = ({
   searches,
   startedAt,
@@ -191,16 +216,20 @@ const SearchesRow = ({
   index: number;
 }) => {
   const { t } = useTranslation('assistant');
-  const running = searches.some((step) => step.status === 'running');
+  const status = groupStatus(searches);
+  const running = status === 'running';
+  const failed = status === 'failed';
 
   return (
     <li className="tl-rail step-reveal" style={{ '--step-index': String(index) }}>
       <Collapsible>
         <LineTrigger className="w-full">
-          <Node status={running ? 'running' : 'done'}>
+          <Node status={status}>
             <IconCompass aria-hidden className="size-3" />
           </Node>
-          <span className="min-w-0 truncate">{searchLabel(running, t)}</span>
+          <span className={cn('min-w-0 truncate', failed && 'text-destructive-text')}>
+            {searchLabel(running, t)}
+          </span>
           {searches.length > 1 && <Detail>×{searches.length}</Detail>}
           <Caret />
           <Time at={running ? null : (searches.at(-1)?.at ?? null)} startedAt={startedAt} />

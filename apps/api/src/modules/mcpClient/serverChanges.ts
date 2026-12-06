@@ -14,9 +14,19 @@ import { listTools, McpAuthError, McpReachError, type ServerInfo, serverInfoOf }
 
 type Row = Partial<Omit<ServerRow, 'id' | 'orgId'>>;
 
-const saveChanges = (id: string, row: Row, sealed: Sealed | null) =>
+interface Write {
+  row: Row;
+  sealed: Sealed | null;
+}
+
+const saveChanges = (id: string, plan: (before: ServerRow) => Write | null) =>
   withOrg(requestOrgId(), async (tx) => {
     const { row: before } = await editableServer(tx, id);
+    const write = plan(before);
+
+    if (!write) return visibleServer(tx, id);
+
+    const { row, sealed } = write;
     const secretId = sealed ? await saveSealed(tx, sealed, before.secretId) : before.secretId;
 
     await tx
@@ -101,7 +111,7 @@ export const updateServer = async (input: McpServerChanges) => {
   const name = input.name ? { name: input.name } : {};
 
   if (input.enabled === false) {
-    return saveChanges(input.id, { ...name, status: 'disabled' }, null);
+    return saveChanges(input.id, () => ({ row: { ...name, status: 'disabled' }, sealed: null }));
   }
 
   const changes = await keyChanges(loaded, input, url);
@@ -112,7 +122,11 @@ export const updateServer = async (input: McpServerChanges) => {
       ? { iconUrl: await discoverMcpIcon(url, info) }
       : {};
 
-  return saveChanges(input.id, { ...name, ...changes.row, ...icon }, changes.sealed);
+  return saveChanges(input.id, (before) =>
+    input.url === undefined && before.url !== loaded.row.url
+      ? { row: name, sealed: null }
+      : { row: { ...name, ...changes.row, ...icon }, sealed: changes.sealed },
+  );
 };
 
 const fetched = async (client: Client) => ({
@@ -157,5 +171,9 @@ export const syncServer = async (id: string) => {
 
   const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
 
-  return saveChanges(id, { ...synced(tools), ...kept, ...(await iconFor(row, info)) }, null);
+  const changes = { ...synced(tools), ...kept, ...(await iconFor(row, info)) };
+
+  return saveChanges(id, (before) =>
+    before.url !== row.url || before.auth !== row.auth ? null : { row: changes, sealed: null },
+  );
 };

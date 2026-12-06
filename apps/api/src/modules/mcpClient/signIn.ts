@@ -96,10 +96,15 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
     async (client) => ({ tools: await listTools(client), info: serverInfoOf(client) }),
   );
 
-  const icon = row.iconUrl ? {} : { iconUrl: await discoverMcpIcon(row.url, info) };
+  const iconUrl = row.iconUrl ? null : await discoverMcpIcon(row.url, info);
 
   await withOrg(state.orgId, async (tx) => {
-    const secretId = await saveSealed(tx, sealed, row.secretId);
+    const { row: current } = await loadServer(tx, row.id);
+
+    if (current.url !== row.url || current.auth !== 'oauth') return;
+
+    const icon = iconUrl && !current.iconUrl ? { iconUrl } : {};
+    const secretId = await saveSealed(tx, sealed, current.secretId);
 
     await tx
       .update(mcpServers)

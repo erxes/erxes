@@ -32,7 +32,12 @@ import {
   useReturnTo,
 } from './connectCard';
 
-type FormProps = ConnectProps & { list: McpServer[]; onFound: (iconUrl: string | null) => void };
+interface FoundIcon {
+  url: string;
+  iconUrl: string | null;
+}
+
+type FormProps = ConnectProps & { list: McpServer[]; onFound: (found: FoundIcon | null) => void };
 
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
@@ -45,13 +50,19 @@ const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound 
     wanted && open.includes(wanted) ? wanted : 'personal',
   );
 
-  const [url, setUrl] = useState(target ?? '');
+  const [url, setUrlState] = useState(target ?? '');
+
+  const setUrl = (next: string) => {
+    setUrlState(next);
+    onFound(null);
+  };
+
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const [done, setDone] = useState<Connected | null>(null);
 
   const probe = useProbe((result) => {
     setAuth(emptyAuth(result.auth));
-    onFound(result.iconUrl);
+    onFound({ url: result.url, iconUrl: result.iconUrl });
   });
 
   const signIn = useSignIn();
@@ -164,7 +175,7 @@ export const ConnectMcp = (props: ConnectProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
   const servers = useConnectors();
   const [again, setAgain] = useState(false);
-  const [foundIcon, setFoundIcon] = useState<string | null>(null);
+  const [foundIcon, setFoundIcon] = useState<FoundIcon | null>(null);
   const { target, live, returned, scope } = props;
   const title = props.label ?? (target ? hostOf(target) : t('mcp', 'MCP server'));
 
@@ -173,7 +184,8 @@ export const ConnectMcp = (props: ConnectProps) => {
   );
 
   const connected = matches.find((server) => server.status === 'active');
-  const iconUrl = (connected ?? matches[0])?.iconUrl ?? foundIcon;
+  const probed = foundIcon && (!target || foundIcon.url === target) ? foundIcon.iconUrl : null;
+  const iconUrl = (connected ?? matches[0])?.iconUrl ?? probed;
 
   return (
     <ConnectCard title={title} mark={<ConnectorIcon iconUrl={iconUrl} name={title} size="md" />}>
