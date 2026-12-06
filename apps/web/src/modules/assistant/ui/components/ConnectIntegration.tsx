@@ -3,27 +3,21 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLogin2, IconPlugConnected } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, buttonVariants, cn, Spinner, useToast } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import type { Integration } from '~/modules/settings/integrations/catalog';
 import {
-  ConnectionFieldInputs,
-  connectionKeys,
-  type ConnectionValues,
-  useConnectionsChanged,
-} from '~/modules/settings/integrations/ConnectionFields';
-import {
   IntegrationMark,
   useIntegrationText,
 } from '~/modules/settings/integrations/IntegrationStatusBadge';
-import { ConnectionNameInput, useConnectionName } from '~/modules/settings/vault/ConnectionName';
 import {
   ConnectionScopePicker,
   useConnectionScope,
 } from '~/modules/settings/vault/ConnectionScope';
 import { connectsThroughApp } from '~/modules/settings/vault/GithubAppPicker';
+import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
 import {
   ConnectCard,
@@ -85,33 +79,23 @@ const SignIn = ({ card, integration, brand, scope: wanted }: FormProps) => {
 
 const KeysForm = ({ integration, brand, scope: wanted, onDone }: FormProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
-  const id = useId();
-  const onError = useFailed();
-  const changed = useConnectionsChanged();
-  const { open, scope, setScope } = useConnectionScope(integration, wanted);
-  const { name, setName, taken, ready: named } = useConnectionName(integration);
-  const [values, setValues] = useState<ConnectionValues>({});
   const [done, setDone] = useState(false);
-  const { keys, ready } = connectionKeys(integration, values);
 
-  const connect = useMutation(
-    orpc.integrations.connect.mutationOptions({
-      onSuccess: (connection) => {
-        setValues({});
-        setDone(true);
-        void changed();
-        onDone({ kind: 'integration', id: connection.id, name: connection.name });
-      },
-      onError,
-    }),
-  );
+  const form = useKeysForm(integration, {
+    scope: wanted,
+    onConnected: (connection) => {
+      setDone(true);
+      onDone({ kind: 'integration', id: connection.id, name: connection.name });
+    },
+    onError: useFailed(),
+  });
 
   if (done) return <ConnectedRow />;
 
-  if (scope === 'org' && connectsThroughApp(integration.key)) {
+  if (form.scope === 'org' && connectsThroughApp(integration.key)) {
     return (
       <>
-        <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
+        <ConnectionScopePicker open={form.open} scope={form.scope} onChange={form.setScope} />
         <Link
           to={paths.settings.integration(integration.key)}
           className={cn(buttonVariants({ size: 'sm' }), 'self-end')}
@@ -128,28 +112,11 @@ const KeysForm = ({ integration, brand, scope: wanted, onDone }: FormProps) => {
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ key: integration.key, name: name.trim(), scope, keys });
+        form.submit();
       }}
     >
-      <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
-      <ConnectionNameInput
-        id={`${id}-name`}
-        integration={integration}
-        name={name}
-        taken={taken}
-        onChange={setName}
-      />
-      <ConnectionFieldInputs
-        integration={integration}
-        values={values}
-        onChange={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
-      />
-      <Button
-        type="submit"
-        size="sm"
-        className="self-end"
-        disabled={!ready || !named || connect.isPending}
-      >
+      <KeysFields form={form} />
+      <Button type="submit" size="sm" className="self-end" disabled={!form.complete || form.saving}>
         <IconPlugConnected />
         {t('connect-named', 'Connect {{name}}', { name: brand })}
       </Button>

@@ -17,6 +17,7 @@ const fresh = () => ({
   providers: [] as { provider: string; label: string }[],
   providersHang: false,
   providersGate: null as Promise<void> | null,
+  aiKeyRefused: false,
   memories: [] as { id: string }[],
   orgSkills: [] as { id: string }[],
   tags: [] as { id: string }[],
@@ -57,9 +58,49 @@ const GETS: Record<string, () => unknown> = {
   }),
   '/core/v1/tags': () => ({ data: state.tags }),
   '/core/v1/integrations/connections': () => ({ data: state.connections }),
+  '/core/v1/integrations': () => ({ data: [OPENAI] }),
   '/core/v1/customers': () => ({ data: [{ id: 'c1' }] }),
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+};
+
+const OPENAI = {
+  key: 'openai',
+  plugin: null,
+  connection: null,
+  name: 'OpenAI',
+  summary: '',
+  category: 'ai',
+  countries: [],
+  permission: 'assistant.manage',
+  scopes: ['org', 'personal'],
+  dashboard: null,
+  keyed: true,
+  fields: [{ key: 'apiKey', label: 'API key', type: 'secret', optional: false }],
+  payments: null,
+  sms: false,
+  oauth: null,
+  status: { state: 'not-set-up', count: 0 },
+  actions: [],
+};
+
+const connectAi = () => {
+  if (state.aiKeyRefused) return failure(400, 'GATEWAY_REFUSED');
+
+  state.providers = [{ provider: 'openai', label: 'OpenAI' }];
+
+  return Response.json(
+    {
+      id: 'conn-ai',
+      key: 'openai',
+      name: 'OpenAI',
+      settings: {},
+      status: 'active',
+      ownerId: null,
+      createdAt: '2026-12-07T00:00:00.000Z',
+    },
+    { status: 201 },
+  );
 };
 
 const POSTS: Record<string, () => unknown> = {
@@ -123,6 +164,9 @@ const answer = (method: string, pathname: string, body: unknown) => {
   }
 
   if (method === 'POST' && pathname === '/core/v1/users') return invited(body);
+
+  if (method === 'POST' && pathname === '/core/v1/integrations/openai/connections')
+    return connectAi();
 
   if (pathname === '/core/v1/assistant/send') {
     const refused = refusedSend();

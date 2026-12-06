@@ -1,3 +1,5 @@
+export const stubbed = { hasPassword: false };
+
 export const sessionModule = {
   useSession: () => ({
     user: {
@@ -11,7 +13,7 @@ export const sessionModule = {
     },
     organization: { id: 'o1', name: 'Acme' },
     permissions: [],
-    hasPassword: false,
+    hasPassword: stubbed.hasPassword,
   }),
   useCan: () => () => true,
   useSessionQuery: () => ({ refetch: () => Promise.resolve() }),

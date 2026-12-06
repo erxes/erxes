@@ -9,6 +9,7 @@ import { ONBOARDING_NS } from '../i18n';
 import { namePartTooLong, profileChanges } from '../profile';
 import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
+import { ConnectAiCard } from './ConnectAiCard';
 import { ExampleDataSwitch } from './ExampleDataSwitch';
 import { InviteCard } from './InviteCard';
 import { ThemePicker } from './ThemePicker';
@@ -170,7 +171,12 @@ export const EssentialsStep = ({
   const busy = profile.saving || finish.isPending;
 
   return (
-    <Appear y={24} duration={500} easing={EASE_OUT_QUAD} className="m-auto w-full max-w-md">
+    <Appear
+      y={24}
+      duration={500}
+      easing={EASE_OUT_QUAD}
+      className="m-auto flex w-full max-w-md flex-col gap-3"
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -208,6 +214,7 @@ export const EssentialsStep = ({
           onExampleData={setExampleData}
         />
       </form>
+      {hasAi === false && <ConnectAiCard />}
     </Appear>
   );
 };
