@@ -249,7 +249,7 @@ const Env = z
     MASS_DELETE_ALERT: positive(100),
     MASS_DELETE_LIMIT: positive(500),
 
-    AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()).transform((value) => value ?? 30),
+    AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()),
     AGENT_RUNS_PER_MINUTE: positive(60),
   })
   .superRefine((env, ctx) => {
