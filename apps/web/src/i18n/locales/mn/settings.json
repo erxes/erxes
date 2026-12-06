@@ -250,6 +250,14 @@
       "actions-chosen": "{{total}}-с {{count}} үйлдэл",
       "plugin-actions": "Үйлдэл",
       "access-text": "Бэлэн сонголтоос эхлээд доорх хэсгүүдийг өөрчилнө. \"Сонгох\" нь API дуудлагыг нэг нэгээр нь сонгоно.",
+      "customize-access": "Эрхийг нарийвчлах",
+      "summary-areas_one": "{{count}} хэсэг",
+      "summary-areas_other": "{{count}} хэсэг",
+      "summary-plugins_one": "{{count}} плагин",
+      "summary-plugins_other": "{{count}} плагин",
+      "summary-connected_one": "{{count}} холбогдсон",
+      "summary-connected_other": "{{count}} холбогдсон",
+      "summary-none": "Эрхгүй",
       "tab-access": "Эрх",
       "tab-try": "Эрх шалгах"
     },
@@ -1827,7 +1835,18 @@
     "try-placeholder-team": "Өнөөдрийн нээлттэй хэлцлүүдийг товчил",
     "try-placeholder": "Энэ M размертай байгаа юу?",
     "access-blind": "Энэ AI ажилтан өөрт нь оноосон эсвэл дурдсан харилцагчийг нээж чадахгүй",
-    "access-blind-fix": "Харилцагч унших эрх өгөх"
+    "access-blind-fix": "Харилцагч унших эрх өгөх",
+    "starters": "Эхлэл",
+    "starter": {
+      "daily-report": "Өдрийн тайлан",
+      "sales-follow-up": "Борлуулалт дагах",
+      "support-triage": "Дэмжлэг ангилах"
+    },
+    "more-options": "Нэмэлт тохиргоо",
+    "summary-default-model": "Үндсэн загвар",
+    "summary-memory-on": "Санах ой асаалттай",
+    "summary-memory-off": "Санах ой унтарсан",
+    "summary-web-on": "Вэб асаалттай"
   },
   "mind": {
     "title": "Санах ой ба ур чадвар",

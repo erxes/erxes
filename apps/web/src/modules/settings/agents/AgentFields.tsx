@@ -157,7 +157,7 @@ export const InfoTip = ({ label }: { label: string }) => (
 
 type FieldsProps = { draft: AgentSettings; onChange: (draft: AgentSettings) => void };
 
-const WordsFields = ({ draft, onChange }: FieldsProps) => {
+export const WordsFields = ({ draft, rows = 14, onChange }: FieldsProps & { rows?: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const team = draft.inTeam;
 
@@ -181,7 +181,7 @@ const WordsFields = ({ draft, onChange }: FieldsProps) => {
           aria-label={t('instructions', 'Instructions')}
           value={draft.instructions}
           maxLength={12_000}
-          rows={14}
+          rows={rows}
           placeholder={
             team
               ? t(
@@ -242,13 +242,12 @@ const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) =
   );
 };
 
-export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: number }) => {
+export const AgentExtraFields = ({ draft, onChange }: FieldsProps) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const plan = usePlan();
 
   return (
-    <div className="space-y-4">
-      <WordsFields draft={draft} onChange={onChange} />
+    <>
       <QueryState query={plan} loading={false} className="items-start p-0">
         {({ aiLocked, saas }) =>
           aiLocked ? null : (
@@ -283,6 +282,17 @@ export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: nu
         </Form.Section>
       )}
       <AgentSwitches draft={draft} onChange={onChange} />
+    </>
+  );
+};
+
+export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: number }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+
+  return (
+    <div className="space-y-4">
+      <WordsFields draft={draft} onChange={onChange} />
+      <AgentExtraFields draft={draft} onChange={onChange} />
       {draft.inTeam && used !== undefined && (
         <Form.Section title={t('usage', 'Usage')}>
           <TokenLimit draft={draft} used={used} onChange={onChange} />

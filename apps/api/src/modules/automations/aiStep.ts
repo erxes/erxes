@@ -17,8 +17,11 @@ const startedBy = (context: RunContext) => {
   return facts.length > MAX_START ? `${facts.slice(0, MAX_START)}…` : facts;
 };
 
-const unattended = (workflow: string, goal: string, context: RunContext) =>
-  `The AI workflow "${workflow}" started this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up and your tools, and deliver what it asks for.\n\nWhat started it: ${startedBy(context)}\n\n${goal}`;
+const unattended = (workflow: string, goal: string, context: RunContext) => {
+  const task = goal.trim() || 'Follow your instructions for what started this.';
+
+  return `The AI workflow "${workflow}" started this on its own: nobody is there to answer a question or fill a form. Do it with what you can look up and your tools, and deliver what it asks for.\n\nWhat started it: ${startedBy(context)}\n\n${task}`;
+};
 
 export const aiProblems = async (client: Db, steps: AutomationStep[]) => {
   const [step] = steps;
@@ -26,8 +29,6 @@ export const aiProblems = async (client: Db, steps: AutomationStep[]) => {
   if (step?.type !== 'ai') return [];
 
   if (!step.agentId) return ['Choose an AI employee'];
-
-  if (!step.goal) return ['Say what the AI employee should do'];
 
   return (await teamAgentOf(client, step.agentId))
     ? []
@@ -44,15 +45,17 @@ export const askEmployee = async (
   goal: string,
   context: RunContext,
 ) => {
+  const task = goal.trim();
+
   const { answer, threadId } = await askTeamAgent(orgId, caller('user').userId, {
     agentId: step.agentId,
     title: workflow.name,
-    content: unattended(workflow.name, goal, context),
+    content: unattended(workflow.name, task, context),
     entry: {
       kind: MEMBER_ENTRY,
       data: [
         { type: 'data-automation', data: workflow },
-        { type: 'text', text: goal },
+        ...(task ? [{ type: 'text' as const, text: task }] : []),
       ],
     },
   });

@@ -10,7 +10,7 @@ import type { SettingsProps } from './stepSettingsProps';
 import { TemplateInput } from './TemplateInput';
 import { useStepData } from './useStepData';
 
-const aiEmployeesQuery = () =>
+export const aiEmployeesQuery = () =>
   orpc.users.list.queryOptions({ input: { kind: 'agent', status: 'active', limit: 100 } });
 
 const AiEmployeeSelect = ({
@@ -66,19 +66,18 @@ export const AiSettings = ({ step, subject, disabled, onChange }: SettingsProps<
           onChange={(agentId) => onChange({ ...step, agentId })}
         />
       </Field>
-      <Field label={t('ai-goal', 'Goal')} required invalid={!step.goal.trim()}>
+      <Field label={t('ai-instructions', 'Instructions')}>
         <TemplateInput
-          label={t('ai-goal', 'Goal')}
+          label={t('ai-instructions', 'Instructions')}
           value={step.goal}
           onChange={(goal) => onChange({ ...step, goal })}
           fields={dataFields}
           subject={subject}
           multiline
           placeholder={t(
-            'ai-goal-placeholder',
-            "Summarize last week's new deals and email me the top 5",
+            'ai-goal-optional-placeholder',
+            "Optional — follows the AI employee's own instructions if blank",
           )}
-          invalid={!step.goal.trim()}
           disabled={disabled}
         />
       </Field>

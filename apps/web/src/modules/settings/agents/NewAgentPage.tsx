@@ -17,11 +17,20 @@ import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AccessSection } from '../developer/keys/KeyAccess';
-import { fitLimits, type KeyDraft, keyRules, newDraft } from '../developer/keys/keyDraft';
+import {
+  fitLimits,
+  type Giver,
+  type KeyDraft,
+  keyRules,
+  newDraft,
+  presetAccess,
+} from '../developer/keys/keyDraft';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { AGENT_MODES, AgentFields, type AgentMode, ModeSwitch } from './AgentFields';
+import { AGENT_MODES, type AgentMode, ModeSwitch } from './AgentFields';
+import { NewAgentFields } from './NewAgentFields';
 import { type Template, TEMPLATES, templateAccess } from './agentTemplates';
 import { withContacts } from './teamAccess';
+import type { TeamStarter } from './teamStarters';
 
 const BLANK = TEMPLATES.find((template) => template.id === null) ?? null;
 
@@ -61,47 +70,27 @@ const TemplateCard = ({
   );
 };
 
-const AgentForm = ({
-  mode,
-  template,
-  plugin,
-  portalId,
-}: {
-  mode: AgentMode;
-  template: Template;
-  plugin: KeyPlugin | undefined;
-  portalId: string | null;
-}) => {
+const initialAccess = (
+  team: boolean,
+  template: Template,
+  plugin: KeyPlugin | undefined,
+  giver: Giver,
+) =>
+  team
+    ? withContacts(fitLimits(newDraft(giver)), giver)
+    : fitLimits({
+        ...newDraft(giver),
+        preset: 'custom',
+        ...templateAccess(template, plugin),
+      });
+
+const useCreateAgent = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { toast } = useToast();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const giver = useGiver();
-  const team = mode === 'team';
 
-  const [draft, setDraft] = useState<AgentSettings>({
-    name: template.name,
-    instructions: template.instructions,
-    provider: null,
-    model: null,
-    portalId: team ? null : portalId,
-    web: false,
-    memory: true,
-    inTeam: team,
-    monthlyTokenLimit: null,
-  });
-
-  const [access, setAccess] = useState<KeyDraft>(() => {
-    const start: KeyDraft = {
-      ...newDraft(giver),
-      preset: 'custom',
-      ...templateAccess(template, plugin),
-    };
-
-    return team ? withContacts(start, giver) : start;
-  });
-
-  const create = useMutation(
+  return useMutation(
     orpc.agents.create.mutationOptions({
       onSuccess: (agent) => {
         void client.invalidateQueries({ queryKey: orpc.agents.list.key() });
@@ -116,14 +105,71 @@ const AgentForm = ({
         }),
     }),
   );
+};
+
+const AgentForm = ({
+  mode,
+  template,
+  plugin,
+  portalId,
+}: {
+  mode: AgentMode;
+  template: Template;
+  plugin: KeyPlugin | undefined;
+  portalId: string | null;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const giver = useGiver();
+  const team = mode === 'team';
+  const create = useCreateAgent();
+
+  const [draft, setDraft] = useState<AgentSettings>({
+    name: template.name,
+    instructions: template.instructions,
+    provider: null,
+    model: null,
+    portalId: team ? null : portalId,
+    web: false,
+    memory: true,
+    inTeam: team,
+    monthlyTokenLimit: null,
+  });
+
+  const [access, setAccess] = useState<KeyDraft>(() =>
+    initialAccess(team, template, plugin, giver),
+  );
+
+  const applyStarter = (starter: TeamStarter) => {
+    setDraft((was) => ({ ...was, name: starter.name, instructions: starter.instructions }));
+    setAccess((was) =>
+      withContacts(
+        fitLimits({
+          ...was,
+          preset: starter.preset,
+          ...presetAccess(was.kind, starter.preset, giver),
+        }),
+        giver,
+      ),
+    );
+  };
 
   const { areas, pluginAccess, actions, integrations, mcpServers } = keyRules(access);
   const ready = draft.name.trim() && draft.instructions.trim();
 
   return (
     <div className="space-y-4">
-      <AgentFields draft={draft} onChange={setDraft} />
-      <AccessSection agent draft={access} onChange={(next) => setAccess(fitLimits(next))} />
+      <NewAgentFields
+        draft={draft}
+        needsPortal={template.customers}
+        onChange={setDraft}
+        onStarter={team ? applyStarter : undefined}
+      />
+      <AccessSection
+        agent
+        collapsible
+        draft={access}
+        onChange={(next) => setAccess(fitLimits(next))}
+      />
       <div className="flex justify-end">
         <Button
           disabled={create.isPending || !ready}

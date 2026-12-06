@@ -381,5 +381,7 @@
   "n-paths_other": "{{count}} paths",
   "n-steps_one": "{{count}} step",
   "n-steps_other": "{{count}} steps",
-  "fold-paths": "Fold paths"
+  "fold-paths": "Fold paths",
+  "ai-instructions": "Instructions",
+  "ai-goal-optional-placeholder": "Optional — follows the AI employee's own instructions if blank"
 }

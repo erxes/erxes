@@ -364,7 +364,7 @@ export const describeStep = (
       const goal = readableTemplate(step.goal, context.fields).trim();
 
       return {
-        title: step.label || (goal ? truncate(goal) : 'No goal yet'),
+        title: step.label || (goal ? truncate(goal) : 'AI employee'),
         detail: 'AI employee',
       };
     }
