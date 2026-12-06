@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { chat, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { type ChatRequest, systemOf, textOf } from './fakeModel';
@@ -57,6 +57,11 @@ describe('turning memory on or off reaches open conversations', () => {
     model.script(() => ({ text: 'Ok' }));
   });
 
+  beforeEach(async () => {
+    await t.owner().assistant.clearMemories();
+    await t.owner().assistant.setMemory({ enabled: true });
+  });
+
   afterAll(() => Promise.all([model.close(), hr.close()]));
 
   const send = (threadId?: string) =>
@@ -97,6 +102,7 @@ describe('turning memory on or off reaches open conversations', () => {
     await events.next();
 
     await t.owner().assistant.setMemory({ enabled: false });
+    await t.owner().assistant.saveMemory({ content: FACT });
     await send(threadId);
     expectOff();
     await expect(drain(events)).resolves.toBe(true);

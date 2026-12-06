@@ -140,6 +140,12 @@ const inUse = (entry: Running) => entry.holds > 0 || entry.harness.wake().active
 const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
   const entry = await (running.get(storageKey) ?? start(agent, scope, storageKey));
 
+  if (entry.closing) {
+    await entry.closing;
+
+    return current(agent, scope, storageKey);
+  }
+
   if (inUse(entry)) return entry;
 
   const reopen = !entry.stale && !entry.closing && Boolean(await entry.shouldReopen?.());
@@ -172,6 +178,12 @@ const settle = (storageKey: string, entry: Running) => {
 const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watchers') => {
   const storageKey = storageKeyOf(agent, scope.key);
   const entry = await current(agent, scope, storageKey);
+
+  if (entry.closing) {
+    await entry.closing;
+
+    return acquire(agent, scope, kind);
+  }
 
   entry[kind] += 1;
   clearTimeout(entry.idle);
