@@ -7,14 +7,19 @@ import { withoutUi } from './ui/blocks';
 
 const Timestamp = z.number().optional();
 
-const CallApiInput = z.object({
-  procedure: z.string(),
-  input: z.record(z.string(), z.unknown()).optional(),
+const Titled = z.object({
   title: z
     .string()
     .transform((title) => title.slice(0, 120))
     .optional(),
 });
+
+const CallApiInput = Titled.extend({
+  procedure: z.string(),
+  input: z.record(z.string(), z.unknown()).optional(),
+});
+
+const TITLED_TOOLS = new Set(['callApi', 'runCode']);
 
 const NamedInput = z.object({ name: z.string() });
 
@@ -150,6 +155,7 @@ const errorOf = (result: ToolResult | undefined, output: unknown) => {
 const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number | null): Step => {
   const tool = call.name;
   const api = tool === 'callApi' ? CallApiInput.safeParse(call.arguments).data : undefined;
+  const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
   const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
   const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
   const output = result ? parseJson(resultText(result)) : null;
@@ -158,7 +164,7 @@ const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number
     key: call.id,
     tool,
     name: api?.procedure ?? named?.name ?? keyed?.key ?? tool,
-    title: api?.title || null,
+    title: titled?.title || null,
     ...stepFields(tool, call.arguments, output, api?.procedure),
     status: statusOf(result, output),
     input: api?.input ?? call.arguments,
