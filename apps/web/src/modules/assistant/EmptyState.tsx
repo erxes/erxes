@@ -9,7 +9,7 @@ import {
   IconUsersGroup,
   type Icon,
 } from '@tabler/icons-react';
-import { Button, buttonVariants, cn } from 'erxes-ui';
+import { buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AssistantAvatar } from './AssistantAvatar';
@@ -46,7 +46,7 @@ export const KeyNotice = () => {
   const erxesAiOnly = useManagedAi();
 
   return (
-    <div className="flex items-start gap-3 rounded-lg border bg-muted p-3 text-left text-sm">
+    <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-muted/50 p-3 text-left text-sm">
       <IconKey aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="flex flex-col gap-2">
         {erxesAiOnly ? (
@@ -74,23 +74,64 @@ export const KeyNotice = () => {
   );
 };
 
+export const HaloAvatar = ({ size, winking }: { size: number; winking: boolean }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <div className="relative flex items-center justify-center">
+      <span
+        aria-hidden
+        className="absolute -inset-5 rounded-full bg-primary/10 blur-2xl dark:bg-primary/15"
+      />
+      <span
+        aria-hidden
+        className="absolute -inset-1.5 rounded-full bg-background/60 ring-1 ring-border/40"
+      />
+      <span className="relative">
+        <AssistantAvatar
+          size={size}
+          state={winking ? 'wink' : 'idle'}
+          follow
+          label={t('empty.avatar', 'Assistant')}
+        />
+      </span>
+    </div>
+  );
+};
+
 export const EmptyHero = ({ winking }: { winking: boolean }) => {
   const { t } = useTranslation('assistant');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-4 px-4 pb-6 text-center">
-      <AssistantAvatar
-        size={64}
-        state={winking ? 'wink' : 'idle'}
-        follow
-        label={t('empty.avatar', 'Assistant')}
-      />
-      <h2 className="text-2xl font-semibold tracking-tight">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-3 px-4 pb-6 text-center">
+      <HaloAvatar size={60} winking={winking} />
+      <h2 className="mt-2 text-xl font-semibold tracking-tight">
         {t('empty.title', 'How can I help?')}
       </h2>
     </div>
   );
 };
+
+export const StarterCard = ({
+  icon: Glyph,
+  label,
+  onClick,
+}: {
+  icon: Icon;
+  label: string;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="group flex size-full items-center gap-2.5 rounded-xl border border-border/60 bg-muted/35 px-3 py-2.5 text-left text-sm leading-snug font-medium text-foreground/90 transition-all duration-200 outline-none hover:-translate-y-px hover:border-border hover:bg-muted/70 hover:text-foreground focus-visible:shadow-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+  >
+    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/50 bg-background/80 text-muted-foreground transition-colors group-hover:text-foreground">
+      <Glyph aria-hidden className="size-3.5" />
+    </span>
+    <span className="min-w-0">{label}</span>
+  </button>
+);
 
 export const Suggestions = ({
   noKey,
@@ -107,14 +148,14 @@ export const Suggestions = ({
   const suggestions = [...(record ? ABOUT_RECORD[record] : []), ...GENERAL].slice(0, 4);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-2 pb-6">
+    <div className="@container flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-3 pb-6">
       {noKey ? (
         <div className="w-full max-w-3xl">
           <KeyNotice />
         </div>
       ) : (
         <ul
-          className="flex w-full max-w-3xl flex-wrap justify-center gap-2"
+          className="grid w-full max-w-2xl grid-cols-1 gap-2 @md:grid-cols-2"
           aria-label={t('empty.suggestions', 'Suggestions')}
           onPointerOver={() => onWink(true)}
           onPointerLeave={() => onWink(false)}
@@ -125,10 +166,7 @@ export const Suggestions = ({
               className="animate-appear"
               style={{ '--appear-delay': `${index * 60}ms`, '--appear-y': '4px' }}
             >
-              <Button variant="outline" tone="muted" onClick={() => onPick(t(key, text))}>
-                <Glyph aria-hidden />
-                {t(key, text)}
-              </Button>
+              <StarterCard icon={Glyph} label={t(key, text)} onClick={() => onPick(t(key, text))} />
             </li>
           ))}
         </ul>

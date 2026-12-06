@@ -72,7 +72,7 @@ const ActionValues = ({ parts }: { parts: AssistantMessagePart[] }) => {
   if (!values.length) return null;
 
   return (
-    <dl className="flex max-w-5/6 flex-col gap-1 rounded-xl border px-3 py-2 text-xs text-muted-foreground">
+    <dl className="flex max-w-5/6 flex-col gap-1 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
       {values.map(({ name, items }) => (
         <div key={name} className="flex items-center justify-between gap-3">
           <dt className="shrink-0">{name}</dt>
@@ -120,14 +120,14 @@ export const UserMessage = ({
       {postedBy && <PostedBy plugin={postedBy} />}
       <MessageAttachments parts={parts} />
       {text && (
-        <div className="group flex w-full items-start justify-end gap-1">
+        <div className="group flex w-full items-center justify-end gap-1.5">
           <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             <CopyButton text={text} />
           </div>
           <p
             className={cn(
-              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-md px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-xs',
-              postedBy ? 'border border-dashed bg-background' : 'bg-muted',
+              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-sm border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
+              postedBy ? 'border-dashed bg-background' : 'border-border/40 bg-muted/75',
             )}
           >
             {automation && (

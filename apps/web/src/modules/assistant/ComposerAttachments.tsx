@@ -164,7 +164,7 @@ export const AttachButton = ({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-lg"
           tone="muted"
           aria-label={label}
           disabled={disabled || attachments.full}
@@ -189,7 +189,7 @@ export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled:
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="icon-lg"
         tone="muted"
         aria-label={label}
         aria-pressed={picker.picking}

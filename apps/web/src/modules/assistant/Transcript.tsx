@@ -90,7 +90,7 @@ export const Transcript = ({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4 pt-6 pb-8">
+        <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-8">
           {messages.map((message, index) => (
             <li key={message.key} className="animate-in fade-in slide-in-from-bottom-1">
               {message.role === 'user' ? (

@@ -85,13 +85,18 @@ const ChatSwitcher = ({ tabs, onHistory }: { tabs: AssistantTabs; onHistory: () 
         aria-label={t('open-conversations', '{{title}}, open conversations', {
           title: extra > 0 ? `${title} +${extra}` : title,
         })}
-        render={<Button variant="ghost" size="sm" className="max-w-full min-w-0 justify-start" />}
+        render={
+          <Button variant="ghost" size="sm" className="h-7 max-w-full min-w-0 justify-start" />
+        }
       >
         {agent && <AgentTile agent={agent} size="sm" />}
         <span className="min-w-0 truncate font-semibold">{title}</span>
         {agent && <PluginBadge agent={agent} />}
         {extra > 0 && (
-          <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+          <span
+            aria-hidden
+            className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium text-muted-foreground"
+          >
             +{extra}
           </span>
         )}
@@ -147,6 +152,7 @@ export const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('new-chat', 'New chat')}
           onClick={() => {
             if (tabs.active?.threadId) wantComposerFocus();
@@ -166,6 +172,7 @@ export const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('expand', 'Open as a page')}
           onClick={onExpand}
         >
@@ -176,6 +183,7 @@ export const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('close-panel', 'Close assistant')}
           onClick={onClose}
         >
@@ -195,7 +203,7 @@ export const PanelHeader = ({
 
   return (
     <RecordSidePanel.Header
-      className="bg-background/85 backdrop-blur-md"
+      className="border-border/50 bg-background/80 backdrop-blur-xl"
       title={<ChatSwitcher tabs={tabs} onHistory={() => setHistory(true)} />}
       heading={false}
       actions={actions}
