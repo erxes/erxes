@@ -23,13 +23,8 @@ import {
   saveAgentMemory,
   saveAgentSkill,
 } from './agentMind.service';
-import {
-  agentNamed,
-  askAgent,
-  removeAgent as removeConversation,
-  startRun,
-  storageKeyOf,
-} from './host';
+import { askAgent, removeAgent as removeConversation, startRun, storageKeyOf } from './host';
+import { agentNamed } from './names';
 import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
 import { busy } from './storage';
 import { chargeTo, refuseOverLimit } from './usage';

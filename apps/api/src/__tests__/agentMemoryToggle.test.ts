@@ -59,14 +59,17 @@ describe('turning memory on or off reaches open conversations', () => {
 
   afterAll(() => Promise.all([model.close(), hr.close()]));
 
-  it("follows the member's switch in the same thread", async () => {
-    const send = (threadId?: string) =>
-      chat(t.owner(), {
-        model: 'kimi-k3',
-        message: userMessage('Hello'),
-        ...(threadId ? { threadId } : {}),
-      });
+  const send = (threadId?: string) =>
+    chat(t.owner(), {
+      model: 'kimi-k3',
+      message: userMessage('Hello'),
+      ...(threadId ? { threadId } : {}),
+    });
 
+  const drain = async (events: AsyncIterator<unknown>): Promise<boolean> =>
+    (await events.next()).done ? true : drain(events);
+
+  it("follows the member's switch in the same thread", async () => {
     const { threadId } = await send();
 
     expect(lastRequest().tools).toContain('remember');
@@ -76,6 +79,27 @@ describe('turning memory on or off reaches open conversations', () => {
     await t.owner().assistant.saveMemory({ content: FACT });
     await send(threadId);
     expectOff();
+
+    await t.owner().assistant.setMemory({ enabled: true });
+    await send(threadId);
+    expectOn();
+  });
+
+  it('follows the switch while another tab watches the thread, and ends that watch', async () => {
+    const { threadId } = await send();
+
+    const watch = await t
+      .owner()
+      .assistant.watch({ id: threadId }, { signal: AbortSignal.timeout(15_000) });
+
+    const events = watch[Symbol.asyncIterator]();
+
+    await events.next();
+
+    await t.owner().assistant.setMemory({ enabled: false });
+    await send(threadId);
+    expectOff();
+    await expect(drain(events)).resolves.toBe(true);
 
     await t.owner().assistant.setMemory({ enabled: true });
     await send(threadId);

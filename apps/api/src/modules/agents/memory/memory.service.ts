@@ -195,7 +195,8 @@ const freeKey = async (client: Db, scope: MemoryScope, content: string) => {
     .from(agentMemories)
     .where(and(inScope(scope), eq(agentMemories.content, content)))
     .orderBy(desc(agentMemories.updatedAt))
-    .limit(1);
+    .limit(1)
+    .for('update');
 
   if (same) return same.key;
 

@@ -2,7 +2,8 @@ import { schema, withSystem } from '@erxes/core-db';
 import { and, eq, exists, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { agentByName, withHarness } from './host';
+import { withHarness } from './host';
+import { agentByName } from './names';
 import { StorageBusy } from './storage';
 
 /** How often the sweep runs (`agents.recover` in `lib/maintenance.ts`): it opens sleeps due before the next one. */

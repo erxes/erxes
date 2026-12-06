@@ -15,7 +15,7 @@ import { fixedWindow } from '~/http/rateLimit';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
-import { type Agent, type AgentScope, madeAgentId, pluginAgentOf, READ_ONLY_SETUP } from './agent';
+import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
 import { runEntries, shownBlocks } from './blocks';
 import { handOffOf, modelOf, replyOf, runFailureText, type RunUsage, usageOf } from './runs';
 import { openAgentStorage } from './storage';
@@ -28,6 +28,7 @@ const log = logger.child({ component: 'agents' });
 interface Running {
   harness: Harness;
   holds: number;
+  watchers: number;
   idle?: NodeJS.Timeout;
   stale?: boolean;
   closing?: Promise<void>;
@@ -35,50 +36,6 @@ interface Running {
 }
 
 const running = new Map<string, Promise<Running>>();
-
-const agents = new Map<string, Agent>();
-
-/** Makes an agent available by its name; the app registers each agent once at start. */
-export const registerAgent = (agent: Agent) => {
-  agents.set(agent.name, agent);
-};
-
-let madeAgents: ((id: string) => Agent) | undefined;
-
-/** How agents admins make (`agent.<id>`) run; the app sets it once at start. */
-export const registerMadeAgents = (make: (id: string) => Agent) => {
-  madeAgents = make;
-};
-
-let pluginAgents: ((plugin: string, key: string) => Agent) | undefined;
-
-/** How plugins' agents (`plugin.<plugin>.<key>`) run; the app sets it once at start. */
-export const registerPluginAgents = (make: (plugin: string, key: string) => Agent) => {
-  pluginAgents = make;
-};
-
-/**
- * A registered agent, one an admin made (`agent.<id>`), whose setup reads its row, or a plugin's
- * (`plugin.<plugin>.<key>`), whose setup asks the plugin.
- */
-export const agentByName = (name: string) => {
-  const id = madeAgentId(name);
-  const plugin = pluginAgentOf(name);
-
-  if (agents.has(name)) return agents.get(name);
-
-  if (id !== null) return madeAgents?.(id);
-
-  return plugin ? pluginAgents?.(plugin.plugin, plugin.key) : undefined;
-};
-
-export const agentNamed = (name: string) => {
-  const agent = agentByName(name);
-
-  if (!agent) throw new Error(`No agent is named ${name}`);
-
-  return agent;
-};
 
 export const storageKeyOf = (agent: Agent, key: string) => `${agent.name}:${key}`;
 
@@ -141,7 +98,7 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
   entry.idle = setTimeout(() => {
     const wake = entry.harness.wake();
 
-    if (entry.holds > 0) return;
+    if (entry.holds > 0 || entry.watchers > 0) return;
 
     // A sleep due later than the next check closes too: the recovery sweep opens it when it is due.
     if (wake.active || (wake.at !== undefined && wake.at < Date.now() + IDLE_MS))
@@ -153,7 +110,12 @@ const closeWhenIdle = (storageKey: string, entry: Running) => {
 
 const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   const started = open(agent, scope, false).then(({ harness, shouldReopen }) => {
-    const entry: Running = { harness, holds: 0, ...(shouldReopen ? { shouldReopen } : {}) };
+    const entry: Running = {
+      harness,
+      holds: 0,
+      watchers: 0,
+      ...(shouldReopen ? { shouldReopen } : {}),
+    };
 
     // A storage error or a lost lease ends the Harness; the next use opens it again.
     void harness.closed.finally(() => {
@@ -180,7 +142,15 @@ const current = async (agent: Agent, scope: AgentScope, storageKey: string): Pro
 
   if (inUse(entry)) return entry;
 
-  if (!entry.stale && !(await entry.shouldReopen?.())) return entry;
+  const reopen = !entry.stale && !entry.closing && Boolean(await entry.shouldReopen?.());
+
+  if (entry.closing) {
+    await close(storageKey, entry);
+
+    return current(agent, scope, storageKey);
+  }
+
+  if (!entry.stale && !reopen) return entry;
 
   entry.stale = true;
 
@@ -191,26 +161,35 @@ const current = async (agent: Agent, scope: AgentScope, storageKey: string): Pro
   return current(agent, scope, storageKey);
 };
 
+const settle = (storageKey: string, entry: Running) => {
+  if (entry.holds > 0) return;
+
+  if (entry.stale && !entry.harness.wake().active) void close(storageKey, entry);
+  else if (entry.watchers === 0) closeWhenIdle(storageKey, entry);
+};
+
 /** The conversation's Harness on this server, held until `release()`; rejects with `StorageBusy`. */
-export const hold = async (agent: Agent, scope: AgentScope) => {
+const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watchers') => {
   const storageKey = storageKeyOf(agent, scope.key);
   const entry = await current(agent, scope, storageKey);
 
-  entry.holds += 1;
+  entry[kind] += 1;
   clearTimeout(entry.idle);
 
   return {
     harness: entry.harness,
     release: () => {
-      entry.holds -= 1;
-
-      if (entry.holds > 0) return;
-
-      if (entry.stale && !entry.harness.wake().active) void close(storageKey, entry);
-      else closeWhenIdle(storageKey, entry);
+      entry[kind] -= 1;
+      settle(storageKey, entry);
     },
   };
 };
+
+/**
+ * Holds the Harness for a client following the conversation: it stays open, but a reopen still
+ * closes it, which ends the watch.
+ */
+export const watchHold = (agent: Agent, scope: AgentScope) => acquire(agent, scope, 'watchers');
 
 /**
  * Runs `fn` with the conversation's Harness on this server, opening it when no server runs it.
@@ -222,7 +201,7 @@ export const withHarness = async <T>(
   scope: AgentScope,
   fn: (harness: Harness) => Promise<T>,
 ) => {
-  const held = await hold(agent, scope);
+  const held = await acquire(agent, scope, 'holds');
 
   try {
     return await fn(held.harness);

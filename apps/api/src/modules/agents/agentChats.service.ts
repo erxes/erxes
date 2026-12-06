@@ -5,7 +5,8 @@ import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { madeAgentName } from './agent';
 import { agentOrThrow } from './agents.service';
-import { agentNamed, removeAgent as removeConversation } from './host';
+import { removeAgent as removeConversation } from './host';
+import { agentNamed } from './names';
 
 export const refuseUnknownCustomer = async (client: Db, customerId: string) => {
   const [found] = await client

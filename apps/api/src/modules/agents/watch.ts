@@ -3,7 +3,7 @@ import type { Op } from '@earendil-works/chord/delta';
 import type { ConversationId, ConversationView, Harness } from '@earendil-works/pi-durable';
 import { Repeater } from '@repeaterjs/repeater';
 import type { Agent, AgentScope } from './agent';
-import { hold, open } from './host';
+import { open, watchHold } from './host';
 import { StorageBusy } from './storage';
 
 /** Reads a conversation as stored: a read-only Harness over what was committed, with no setup. */
@@ -65,7 +65,7 @@ export async function* watchConversation(
   conversationId: ConversationId,
   signal: AbortSignal,
 ): AsyncGenerator<AgentWatchEvent> {
-  const held = await hold(agent, scope).catch((error: unknown) => ({ error }));
+  const held = await watchHold(agent, scope).catch((error: unknown) => ({ error }));
 
   if ('error' in held) {
     const value = await readView(agent, scope, conversationId);
