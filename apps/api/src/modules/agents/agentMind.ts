@@ -53,6 +53,7 @@ export const agentMind = async (tx: Db, mind: Mind) => {
     owner: mind.owner,
     fixed: mind.audience === 'team' ? [...teamSkills, ...plugin] : plugin,
     canWrite: mind.trusted,
+    canManageOrg: false,
   });
 
   return {

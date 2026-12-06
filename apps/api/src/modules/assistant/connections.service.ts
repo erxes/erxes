@@ -1,7 +1,8 @@
 import type { AssistantProvider } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { fail } from '~/http/errors';
-import { type ConnectedProvider, connectedProviders } from './connectedProviders';
+import { type ConnectedProvider, connectedProviders, type ProviderKey } from './connectedProviders';
+import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked } from './locked';
 import { defaultModelOf, noConnection, offers, providerLabel, unreadableKey } from './providers';
 import { getSettings } from './settings.service';
@@ -12,6 +13,32 @@ const usable = (connected: ConnectedProvider | undefined) => {
   if (!connected.key) throw fail('ASSISTANT_KEY_UNREADABLE', unreadableKey(connected.provider));
 
   return connected.key;
+};
+
+const LISTING_TTL_MS = 60_000;
+
+const listings = new Map<string, { until: number; ids: Promise<string[]> }>();
+
+const servedIds = (key: ProviderKey) => {
+  const cacheKey = `${key.modelsUrl}\n${key.apiKey}`;
+  const cached = listings.get(cacheKey);
+
+  if (cached && cached.until > Date.now()) return cached.ids;
+
+  const ids = fetchProviderModels(key).then(({ entries }) => entries.map(({ id }) => id));
+
+  listings.set(cacheKey, { until: Date.now() + LISTING_TTL_MS, ids });
+
+  return ids;
+};
+
+const servedDefault = async (key: ProviderKey, model: string) => {
+  if (key.provider !== 'erxes' || model !== defaultModelOf(key.provider)) return model;
+
+  const ids = await servedIds(key);
+  const [first] = ids;
+
+  return first && !ids.includes(model) ? first : model;
 };
 
 type Asked = { provider?: AssistantProvider | undefined; model?: string | undefined };
@@ -36,9 +63,12 @@ export const chosenModel = async (client: Db, asked: Asked = {}) => {
       ? settings.defaultModel
       : provider && defaultModelOf(provider);
 
+  const connection = connected.find((entry) => entry.provider === provider);
+  const model = offered.model ?? fallback;
+
   return {
-    connection: connected.find((entry) => entry.provider === provider),
-    model: offered.model ?? fallback,
+    connection,
+    model: connection?.key && model ? await servedDefault(connection.key, model) : model,
   };
 };
 

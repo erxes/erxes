@@ -24,6 +24,16 @@ export const SkillName = z
   .trim()
   .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'lower case letters, digits and -');
 
+export const skillSlug = (value: string) =>
+  value
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+
 export const SkillDescription = z.string().trim().min(1).max(200);
 
 export const SkillInstructions = z.string().trim().min(1).max(12_000);

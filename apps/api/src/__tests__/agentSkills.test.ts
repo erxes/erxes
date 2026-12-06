@@ -168,4 +168,62 @@ describe('self-authored skills', () => {
     await t.owner().assistant.removeSkill({ id: org.id });
     expect((await t.member().assistant.skills()).org).toEqual([]);
   });
+
+  it('names a skill from a plain title, and saves workspace skills only for members who manage the assistant', async () => {
+    const role = await t
+      .owner()
+      .roles.create({ name: 'Chats only', permissions: ['assistant.chat'] });
+
+    await adminDb().update(users).set({ role: role.key }).where(eq(users.id, t.ids.member));
+
+    model.script(
+      inSteps(
+        { tool: 'saveSkill', input: { ...WEEKLY, name: 'Weekly Sales_Summary!' } },
+        { tool: 'saveSkill', input: { ...WEEKLY, name: 'Team handbook', scope: 'org' } },
+        { text: 'Saved.' },
+      ),
+    );
+    await ask('Save the weekly summary for me and the handbook for everyone');
+
+    expect(await t.owner().assistant.skills()).toMatchObject({
+      personal: [expect.objectContaining({ name: 'weekly-sales-summary', author: 'agent' })],
+      org: [expect.objectContaining({ name: 'team-handbook', ownerKind: 'org' })],
+    });
+
+    model.script(
+      inSteps(
+        { tool: 'saveSkill', input: { ...WEEKLY, name: 'Member rules', scope: 'org' } },
+        { text: 'Could not.' },
+      ),
+    );
+    await chat(t.member(), { model: 'kimi-k3', message: userMessage('Share my rules') });
+
+    expect(model.lastToolResult()).toContain('"NOT_ALLOWED"');
+    expect((await t.member().assistant.skills()).org.map((skill) => skill.name)).toEqual([
+      'team-handbook',
+    ]);
+  });
+
+  it('lets the assistant teach an AI employee a skill through agents.saveSkill', async () => {
+    const agent = await t.owner().agents.create({
+      name: 'Teller',
+      instructions: 'You help.',
+      access: { areas: {} },
+    });
+
+    model.script(
+      inSteps(
+        {
+          tool: 'callApi',
+          input: { procedure: 'agents.saveSkill', input: { id: agent.id, ...WEEKLY } },
+        },
+        { text: 'Taught.' },
+      ),
+    );
+    await ask('Teach Teller the weekly sales summary');
+
+    expect((await t.owner().agents.skills({ id: agent.id })).own).toEqual([
+      expect.objectContaining({ name: WEEKLY.name, author: 'member' }),
+    ]);
+  });
 });
