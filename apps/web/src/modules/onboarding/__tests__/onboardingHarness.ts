@@ -25,6 +25,9 @@ const fresh = () => ({
   inviteRefused: new Set<string>(),
   inviteGate: null as Promise<void> | null,
   profileGate: null as Promise<void> | null,
+  sessionGate: null as Promise<void> | null,
+  watchGate: null as Promise<void> | null,
+  onWatch: null as (() => void) | null,
   missingThreads: new Set<string>(),
   calls: [] as { method: string; path: string; body: unknown }[],
 });
@@ -88,6 +91,16 @@ const refusedSend = () => {
 const threadOf = (pathname: string) =>
   /^\/core\/v1\/assistant\/threads\/([^/]+)/.exec(pathname)?.[1];
 
+const IDLE_VIEW = { value: { entries: [], docs: {} } };
+
+const watched = () => {
+  state.onWatch?.();
+
+  return new Response(`event: message\ndata: ${JSON.stringify(IDLE_VIEW)}\n\nevent: done\n\n`, {
+    headers: { 'content-type': 'text/event-stream' },
+  });
+};
+
 const answer = (method: string, pathname: string, body: unknown) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
 
@@ -99,6 +112,8 @@ const answer = (method: string, pathname: string, body: unknown) => {
       { status: 404 },
     );
   }
+
+  if (thread && pathname.endsWith('/watch')) return watched();
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
     return new Promise<Response>(() => undefined);
@@ -127,6 +142,10 @@ const handleFetch = async (request: Request) => {
   if (pathname === '/core/v1/assistant/providers') await state.providersGate;
 
   if (pathname === '/core/v1/users/u1') await state.profileGate;
+
+  if (pathname === '/core/v1/auth/me') await state.sessionGate;
+
+  if (pathname.endsWith('/watch')) await state.watchGate;
 
   return answer(request.method, pathname, body);
 };
@@ -235,7 +254,9 @@ export const submit = async (element: Element | null) => {
 
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-const hold = (gate: 'inviteGate' | 'profileGate' | 'providersGate') => {
+const hold = (
+  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'watchGate',
+) => {
   const waiting: (() => void)[] = [];
 
   state[gate] = new Promise<void>((resolve) => {
@@ -253,6 +274,10 @@ export const holdInvites = () => hold('inviteGate');
 export const holdProfile = () => hold('profileGate');
 
 export const holdProviders = () => hold('providersGate');
+
+export const holdSession = () => hold('sessionGate');
+
+export const holdWatch = () => hold('watchGate');
 
 export const pickSales = async () => {
   const focus = [...document.querySelectorAll('button')].find((element) =>

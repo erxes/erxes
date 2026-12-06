@@ -56,7 +56,8 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
 
   const save = useMutation(
     orpc.auth.changePassword.mutationOptions({
-      onSuccess: () => {
+      onSuccess: async () => {
+        await client.cancelQueries({ queryKey: orpc.auth.me.queryKey() });
         client.setQueryData(orpc.auth.me.queryKey(), (current) =>
           current ? { ...current, hasPassword: true } : current,
         );

@@ -10,6 +10,7 @@ import { Button, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@erxes/core-contract/client';
+import { QueryState } from '~/components/QueryState';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
 import { Composer, type ComposerMessage } from '~/modules/assistant/Composer';
 import { TranscriptFooter } from '~/modules/assistant/Conversation';
@@ -113,6 +114,28 @@ const Missing = ({ onReset }: { onReset: () => void }) => {
   );
 };
 
+const unavailable = (view: View, threadId: string | null, onReset: () => void) => {
+  if (threadMissing(view, threadId)) return <Missing onReset={onReset} />;
+
+  if (view.thread.isError) {
+    return (
+      <QueryState query={view.thread} className="m-auto">
+        {() => null}
+      </QueryState>
+    );
+  }
+
+  if (!view.loaded) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+
+  return null;
+};
+
 export const SetupChat = ({
   view,
   threadId,
@@ -126,24 +149,12 @@ export const SetupChat = ({
   const { organization } = useSession();
   const [starting, setStarting] = useState(false);
 
-  if (threadMissing(view, threadId)) {
-    return (
-      <Missing
-        onReset={() => {
-          setStarting(false);
-          onReset();
-        }}
-      />
-    );
-  }
+  const blocked = unavailable(view, threadId, () => {
+    setStarting(false);
+    onReset();
+  });
 
-  if (!view.loaded) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
-    );
-  }
+  if (blocked) return blocked;
 
   const empty =
     view.transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;

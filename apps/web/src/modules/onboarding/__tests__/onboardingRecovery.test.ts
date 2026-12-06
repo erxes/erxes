@@ -68,6 +68,25 @@ describe('while the profile saves', () => {
       '2026-12-06T00:00:00.000Z',
     );
   });
+
+  it('locks the name until the save answers, then lets a failed save be corrected', async () => {
+    state.providers = [AI];
+    state.failing.add('/core/v1/users/u1');
+    const release = holdProfile();
+
+    await render();
+    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    await type(nameInput(), 'Ada Lovelace');
+    await click('Continue');
+
+    await vi.waitFor(() => expect(nameInput()?.disabled).toBe(true));
+
+    await release();
+
+    await vi.waitFor(() => expect(nameInput()?.disabled).toBe(false));
+    expect(nameInput()?.value).toBe('Ada Lovelace');
+    expect(text()).not.toContain('Tell me about Acme');
+  });
 });
 
 describe('a saved setup chat that was deleted', () => {

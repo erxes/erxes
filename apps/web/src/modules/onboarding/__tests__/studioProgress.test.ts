@@ -1,0 +1,93 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { orpc } from '@erxes/core-contract/client';
+import {
+  AI,
+  button,
+  callsTo,
+  click,
+  holdWatch,
+  pickSales,
+  queryClient,
+  readinessRows,
+  remember,
+  render,
+  reset,
+  settle,
+  setUp,
+  state,
+  text,
+  unmount,
+} from './onboardingHarness';
+
+vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
+
+beforeAll(setUp);
+
+beforeEach(reset);
+
+afterEach(unmount);
+
+const openStudio = async () => {
+  state.providers = [AI];
+  await render();
+  await click('Continue');
+  await vi.waitFor(() => expect(text()).toContain('Tell me about Acme'), { timeout: 10_000 });
+};
+
+describe('the AI setup progress', () => {
+  it('counts what a reply set up when the reply ended before the chat first loaded', async () => {
+    await openStudio();
+    const release = holdWatch();
+
+    await pickSales();
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    await settle();
+
+    state.onWatch = () => {
+      state.memories = [{ id: 'm1' }];
+    };
+
+    await release();
+
+    await vi.waitFor(() => expect(readinessRows()).toContain('Business context in memory1'), {
+      timeout: 3000,
+    });
+  });
+
+  it('shows a failed refresh with a retry while the last counts stay on screen', async () => {
+    state.memories = [{ id: 'm1' }];
+    await openStudio();
+    await vi.waitFor(() => expect(readinessRows()).toContain('Business context in memory1'));
+
+    state.failing.add('/core/v1/assistant/memories');
+    await act(() => queryClient.refetchQueries({ queryKey: orpc.assistant.memories.key() }));
+
+    await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'));
+    expect(readinessRows()).toContain('Business context in memory1');
+
+    state.failing.clear();
+    await click('Try again');
+
+    await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
+  });
+});
+
+describe('a saved setup chat that cannot be loaded', () => {
+  it('shows the error with a retry that loads it again', async () => {
+    state.providers = [AI];
+    state.failing.add('/core/v1/assistant/threads/thread-9');
+    remember('o1:u1', 2, 'thread-9');
+    await render();
+
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined(), { timeout: 10_000 });
+    expect(document.querySelector('textarea')).toBeNull();
+
+    state.failing.clear();
+    await click('Try again');
+
+    await vi.waitFor(() => expect(document.querySelector('textarea')).not.toBeNull());
+    expect(callsTo('/assistant/threads/thread-9')).toHaveLength(2);
+  });
+});

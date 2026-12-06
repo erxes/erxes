@@ -37,7 +37,7 @@ const useReadiness = (live: boolean) => {
     tags: countOf(tags, (data) => data.data.length),
   };
 
-  const failed = [memories, skills, tags].filter((query) => query.isError && !query.data);
+  const failed = [memories, skills, tags].filter((query) => query.isError);
 
   return {
     counts,
@@ -130,13 +130,14 @@ const Studio = ({ finish, onReset }: { finish: Finish; onReset: () => void }) =>
   const { t } = useTranslation(ONBOARDING_NS);
   const [threadId, setThreadId] = useAtom(onboardingThreadState(useOnboardingScope()));
   const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, null);
-  const readiness = useReadiness(view.busy);
+  const running = view.busy || (threadId !== null && view.watch.isPending);
+  const readiness = useReadiness(running);
   const refresh = useRefreshReadiness();
   const [exampleData, setExampleData] = useState(false);
   const ready = Object.values(readiness.counts).every((count) => count !== 'failed' && count > 0);
   const entering = finish.isPending && finish.variables.via === 'enter';
 
-  useRunEnded(view.busy, () => void refresh());
+  useRunEnded(running, () => void refresh());
 
   return (
     <div className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-4 lg:grid-cols-3">

@@ -57,10 +57,12 @@ const nameErrorKey = (name: string, tried: boolean) => {
 const NameField = ({
   name,
   error,
+  disabled,
   onChange,
 }: {
   name: string;
   error: string | null;
+  disabled: boolean;
   onChange: (name: string) => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -86,6 +88,7 @@ const NameField = ({
           value={name}
           autoComplete="name"
           maxLength={200}
+          disabled={disabled}
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
           onChange={(event) => onChange(event.target.value)}
@@ -189,7 +192,12 @@ export const EssentialsStep = ({
           </h1>
           <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
         </div>
-        <NameField name={name} error={nameError && t(nameError)} onChange={onName} />
+        <NameField
+          name={name}
+          error={nameError && t(nameError)}
+          disabled={busy}
+          onChange={onName}
+        />
         <ThemePicker />
         <Actions
           hasAi={hasAi}
