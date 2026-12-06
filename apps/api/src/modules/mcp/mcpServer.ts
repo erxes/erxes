@@ -9,6 +9,7 @@ import {
 } from '~/modules/apiTools/calls';
 import { programGate } from '~/modules/apiTools/codeMode';
 import { PROGRAM_LIMITS, runApiProgram } from '~/modules/apiTools/program';
+import { bounded } from '~/modules/apiTools/results';
 
 /** MCP clients' programs: they never hold up the assistant's. */
 const gate = programGate();
@@ -69,7 +70,8 @@ export const mcpServer = (scope: ToolScope, codeMode: boolean) => {
       inputSchema: Call,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ procedure, input }) => answer(await callProcedure(scope, procedure, input, 'read')),
+    async ({ procedure, input }) =>
+      answer(bounded(await callProcedure(scope, procedure, input, 'read'))),
   );
 
   server.registerTool(
@@ -81,7 +83,7 @@ export const mcpServer = (scope: ToolScope, codeMode: boolean) => {
       inputSchema: Call,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ procedure, input }) => answer(await callProcedure(scope, procedure, input)),
+    async ({ procedure, input }) => answer(bounded(await callProcedure(scope, procedure, input))),
   );
 
   if (codeMode) {

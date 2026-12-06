@@ -150,7 +150,7 @@ export const assistantAgent: Agent = {
         const extension = defineExtension({
           name: 'assistant',
           tools: [
-            ...apiTools(tools),
+            ...apiTools({ ...tools, keepsLongResults: true }),
             ...(thread.workId
               ? workTools(scope.orgId, thread.workId, {
                   lastDenial: () => lastDenial,

@@ -2,7 +2,7 @@ import { files } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { purgeDeletedFiles } from '~/modules/files/files.service';
+import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { adminDb, useTestDatabase } from './db';
 import { ACCESS_KEY_ID, useFakeS3 } from './s3.fixture';
 import { type CoreClient, useTwoOrgs } from './support';

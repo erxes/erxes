@@ -21,14 +21,17 @@ globalThis.callApi = async (procedure, input) => JSON.parse(await __host_callApi
 globalThis.readFile = async (id) => JSON.parse(await __host_readFile(String(id)));
 `;
 
-const readFromProgram = async (scope: ToolScope, [id = '']: string[]) => {
+type Member = NonNullable<Awaited<ReturnType<ToolScope['caller']>>>;
+
+export const opensFiles = (member: Member) =>
+  !member.key || decideKeyCall({ ...member, key: member.key }, 'files.get').allowed;
+
+export const readOwnFile = async (scope: ToolScope, id: string) => {
   const member = await scope.caller();
 
   if (!member) return refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
 
-  if (member.key && !decideKeyCall({ ...member, key: member.key }, 'files.get').allowed) {
-    return refusal('DENIED', "This key's access doesn't open files");
-  }
+  if (!opensFiles(member)) return refusal('DENIED', "This key's access doesn't open files");
 
   return enterScope(member, scope.orgId, () => fileText(scope.orgId, id));
 };
@@ -64,7 +67,7 @@ export const runApiProgram = (
         searchApi: ([query = '', limit = '']) =>
           searchApi(scope, query, Math.min(Number(limit) || SEARCH_LIMIT, SEARCH_MAX)),
         callApi: (args) => callFromProgram(scope, kind, args),
-        readFile: (args) => readFromProgram(scope, args),
+        readFile: ([id = '']) => readOwnFile(scope, id),
       },
     },
     gate,

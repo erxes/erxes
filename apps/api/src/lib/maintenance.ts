@@ -9,7 +9,8 @@ import { pruneRunDetails } from '~/modules/automations/runs.service';
 import { tickAutomations } from '~/modules/automations/triggers';
 import { pruneEmailDeliveries } from '~/modules/email/deliveries';
 import { pruneEvents } from '~/modules/events/events.service';
-import { pruneUploads, purgeDeletedFiles } from '~/modules/files/files.service';
+import { RESULT_FILES } from '~/modules/apiTools/results';
+import { pruneServerFiles, pruneUploads, purgeDeletedFiles } from '~/modules/files/cleanup';
 import { storage } from '~/modules/files/storage';
 import { pruneCustomerNotifications } from '~/modules/customerNotifications/customerNotifications.service';
 import { pruneNotifications } from '~/modules/notifications/inbox.service';
@@ -25,13 +26,17 @@ const log = logger.child({ component: 'maintenance' });
 const HOUR = 60 * 60 * 1000;
 
 /**
- * Unfinished uploads, old audit entries, read notifications, webhook
+ * Unfinished uploads, the assistant's old result files, old audit entries, read notifications, webhook
  * deliveries and old events, the recycle bin and SaaS entitlements. Each
  * step spans organisations (a system scope of its own) and is idempotent.
  */
 const cleanup = async () => {
   const uploads = await withSystem('cleanup: uploads', (tx) =>
     pruneUploads(tx, config.files.pendingTtlHours),
+  );
+
+  const results = await withSystem('cleanup: assistant result files', (tx) =>
+    pruneServerFiles(tx, RESULT_FILES.source, RESULT_FILES.days),
   );
 
   await purgeDeletedFiles();
@@ -72,9 +77,9 @@ const cleanup = async () => {
     pruneEvents(tx, config.retention.eventDays),
   );
 
-  if (uploads || audit || read || handled || runs) {
+  if (uploads || results || audit || read || handled || runs) {
     log.info(
-      { uploads, audit, notifications: read, events: handled, runDetails: runs },
+      { uploads, results, audit, notifications: read, events: handled, runDetails: runs },
       'cleanup removed old records',
     );
   }
