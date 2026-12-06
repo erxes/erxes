@@ -9,6 +9,7 @@ import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
+import { setupAnswersState } from '../setup/answers';
 import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
 
 const fresh = () => ({
@@ -168,6 +169,7 @@ const forget = () => {
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingThreadState(scope), RESET);
+    store.set(setupAnswersState(scope), RESET);
   }
 };
 
@@ -228,8 +230,6 @@ export const readinessRows = () =>
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
 
-export const composer = () => document.querySelector('textarea');
-
 export const type = async (element: Element | null, value: string) => {
   const prototype =
     element instanceof HTMLTextAreaElement
@@ -279,14 +279,24 @@ export const holdSession = () => hold('sessionGate');
 
 export const holdWatch = () => hold('watchGate');
 
-export const pickSales = async () => {
-  const focus = [...document.querySelectorAll('button')].find((element) =>
-    element.textContent?.startsWith('Sales & CRM'),
+export const FIRST_QUESTION = 'What does Acme do?';
+
+export const choose = async (label: string) => {
+  const option = [...document.querySelectorAll('button')].find((element) =>
+    element.textContent?.startsWith(label),
   );
 
   await act(async () => {
-    focus?.click();
+    option?.click();
   });
+};
+
+export const setUpWorkspace = async () => {
+  await choose('Sales & CRM');
+  await click('Continue');
+  await choose('Nowhere yet');
+  await click('Continue');
+  await click('Set up my workspace');
 };
 
 export const setUp = async () => {

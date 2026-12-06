@@ -8,7 +8,8 @@ import {
   callsTo,
   click,
   holdWatch,
-  pickSales,
+  FIRST_QUESTION,
+  setUpWorkspace,
   queryClient,
   readinessRows,
   remember,
@@ -33,7 +34,7 @@ const openStudio = async () => {
   state.providers = [AI];
   await render();
   await click('Continue');
-  await vi.waitFor(() => expect(text()).toContain('Tell me about Acme'), { timeout: 10_000 });
+  await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
 };
 
 describe('the AI setup progress', () => {
@@ -41,7 +42,7 @@ describe('the AI setup progress', () => {
     await openStudio();
     const release = holdWatch();
 
-    await pickSales();
+    await setUpWorkspace();
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
     await settle();
 
@@ -59,6 +60,7 @@ describe('the AI setup progress', () => {
   it('shows a failed refresh with a retry while the last counts stay on screen', async () => {
     state.memories = [{ id: 'm1' }];
     await openStudio();
+    await setUpWorkspace();
     await vi.waitFor(() => expect(readinessRows()).toContain('Business context in memory1'));
 
     state.failing.add('/core/v1/assistant/memories');
@@ -82,12 +84,12 @@ describe('a saved setup chat that cannot be loaded', () => {
     await render();
 
     await vi.waitFor(() => expect(button('Try again')).toBeDefined(), { timeout: 10_000 });
-    expect(document.querySelector('textarea')).toBeNull();
+    expect(text()).not.toContain('Acme is set up');
 
     state.failing.clear();
     await click('Try again');
 
-    await vi.waitFor(() => expect(document.querySelector('textarea')).not.toBeNull());
+    await vi.waitFor(() => expect(text()).toContain('Acme is set up'));
     expect(callsTo('/assistant/threads/thread-9')).toHaveLength(2);
   });
 });

@@ -9,7 +9,8 @@ import {
   click,
   holdProfile,
   nameInput,
-  pickSales,
+  FIRST_QUESTION,
+  setUpWorkspace,
   queryClient,
   remember,
   render,
@@ -63,7 +64,7 @@ describe('while the profile saves', () => {
 
     await release();
 
-    await vi.waitFor(() => expect(text()).toContain('Tell me about Acme'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
     expect(queryClient.getQueryData(orpc.auth.me.queryKey())?.user.onboardedAt).toBe(
       '2026-12-06T00:00:00.000Z',
     );
@@ -85,7 +86,7 @@ describe('while the profile saves', () => {
 
     await vi.waitFor(() => expect(nameInput()?.disabled).toBe(false));
     expect(nameInput()?.value).toBe('Ada Lovelace');
-    expect(text()).not.toContain('Tell me about Acme');
+    expect(text()).not.toContain(FIRST_QUESTION);
   });
 });
 
@@ -96,14 +97,14 @@ describe('a saved setup chat that was deleted', () => {
     remember('o1:u1', 2, 'gone');
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Previous setup chat was deleted'), {
+    await vi.waitFor(() => expect(text()).toContain('This setup was deleted'), {
       timeout: 10_000,
     });
 
-    await click('Start new setup chat');
+    await click('Start setup again');
 
-    await vi.waitFor(() => expect(text()).toContain('Tell me about Acme'));
-    await pickSales();
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION));
+    await setUpWorkspace();
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
     expect(callsTo('/assistant/send')[0]).not.toHaveProperty('threadId');
   });

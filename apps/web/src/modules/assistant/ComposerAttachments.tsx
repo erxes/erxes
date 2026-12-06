@@ -62,7 +62,7 @@ const UploadStatus = ({ item }: { item: Upload }) => {
   }
 };
 
-const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) => {
+export const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (

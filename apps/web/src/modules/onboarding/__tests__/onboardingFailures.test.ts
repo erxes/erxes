@@ -5,11 +5,11 @@ import {
   button,
   callsTo,
   click,
-  composer,
   holdInvites,
   holdProviders,
   nameInput,
-  pickSales,
+  FIRST_QUESTION,
+  setUpWorkspace,
   readinessRows,
   render,
   reset,
@@ -110,6 +110,8 @@ describe('when a lookup fails', () => {
     state.failing.add('/core/v1/assistant/memories');
     await render();
     await click('Continue');
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    await setUpWorkspace();
 
     await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
       timeout: 10_000,
@@ -171,30 +173,21 @@ describe('Essentials', () => {
   });
 });
 
-describe('the AI setup chat', () => {
-  it('still sends the typed message from /welcome when the first message failed', async () => {
+describe('the AI setup run', () => {
+  it('sends the same answers again from Try again when the first send failed', async () => {
     state.providers = [AI];
     state.sendFailures = 1;
     await render();
     await click('Continue');
 
-    await vi.waitFor(() => expect(text()).toContain('Tell me about Acme'), { timeout: 10_000 });
-    await pickSales();
-    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    await setUpWorkspace();
+    await vi.waitFor(() => expect(text()).toContain('Setup stopped'));
 
-    await vi.waitFor(() => expect(composer()?.disabled).toBe(false));
-    await type(composer(), 'We sell running shoes');
-    await submit(composer());
+    await click('Try again');
 
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(2));
-
-    expect(callsTo('/assistant/send')[1]).toMatchObject({
-      message: {
-        parts: [
-          { type: 'text', text: 'We sell running shoes' },
-          { type: 'data-page', data: { path: '/welcome' } },
-        ],
-      },
-    });
+    expect(callsTo('/assistant/send')[1]).toEqual(callsTo('/assistant/send')[0]);
+    expect(document.querySelector('textarea')).toBeNull();
   });
 });
