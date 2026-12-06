@@ -119,11 +119,13 @@ export const UserMessage = ({
     <div className="flex flex-col items-end gap-1.5">
       {postedBy && <PostedBy plugin={postedBy} />}
       <MessageAttachments parts={parts} />
-      {text && (
+      {(text || automation) && (
         <div className="group flex w-full items-center justify-end gap-1.5">
-          <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-            <CopyButton text={text} />
-          </div>
+          {text && (
+            <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+              <CopyButton text={text} />
+            </div>
+          )}
           <p
             className={cn(
               'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-sm border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
@@ -135,9 +137,11 @@ export const UserMessage = ({
                 <RecordChip type="automation" id={automation.id} label={automation.name} />
               </span>
             )}
-            <span className="min-w-0">
-              <MessageText text={text} mentions={mentionsOf(parts)} />
-            </span>
+            {text && (
+              <span className="min-w-0">
+                <MessageText text={text} mentions={mentionsOf(parts)} />
+              </span>
+            )}
           </p>
         </div>
       )}

@@ -381,5 +381,7 @@
   "n-paths_other": "{{count}} зам",
   "n-steps_one": "{{count}} алхам",
   "n-steps_other": "{{count}} алхам",
-  "fold-paths": "Замуудыг хураах"
+  "fold-paths": "Замуудыг хураах",
+  "ai-instructions": "Заавар",
+  "ai-goal-optional-placeholder": "Заавал биш — хоосон бол AI ажилтны өөрийн зааврыг дагана"
 }

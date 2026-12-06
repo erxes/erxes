@@ -46,4 +46,10 @@ describe('a step’s line on its card', () => {
 
     expect(line).toEqual({ title: 'Weekly report', detail: 'AI employee' });
   });
+
+  it('falls back to AI employee when the optional goal is blank', () => {
+    const line = describeStep({ id: 'ai', type: 'ai', agentId: 'agent-17', goal: '' }, context);
+
+    expect(line).toEqual({ title: 'AI employee', detail: 'AI employee' });
+  });
 });

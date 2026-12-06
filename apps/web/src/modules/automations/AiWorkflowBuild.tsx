@@ -1,11 +1,12 @@
 import type { Automation, AutomationStep } from '@erxes/core-contract';
 import { IconArrowDown } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import { cn, ScrollArea } from 'erxes-ui';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TriggerPanel } from './AutomationInspector';
 import type { Catalog } from './automationQueries';
-import { AiSettings } from './builder/AiSettings';
+import { AiSettings, aiEmployeesQuery } from './builder/AiSettings';
 import { replaceStep } from './builder/flowModel';
 import { LOOK, useStepLook } from './builder/stepLook';
 import type { useBuilder } from './builder/useBuilder';
@@ -55,13 +56,21 @@ const AiCard = ({
 }) => {
   const { t } = useTranslation('automations');
   const look = useStepLook(step, built.actions);
+  const employees = useQuery(aiEmployeesQuery());
+  const employeeName = employees.data?.data.find((item) => item.id === step.agentId)?.fullName;
+
+  const title =
+    step.label ||
+    (step.goal.trim()
+      ? look.title
+      : (employeeName ?? t('choose-ai-employee', 'Choose an AI employee')));
 
   return (
     <Card
       icon={look.icon}
       tone={look.tone}
       kind={t('ai-employee-does', 'AI employee does')}
-      title={look.title}
+      title={title}
     >
       <AiSettings step={step} subject={built.subject} disabled={disabled} onChange={onChange} />
     </Card>

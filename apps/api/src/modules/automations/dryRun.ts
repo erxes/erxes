@@ -135,7 +135,9 @@ const probeStep = (step: AutomationStep, cursor: Cursor, dry: DryRun, arms: bool
 
   if (step.type === 'ai')
     return {
-      outcome: 'Would hand the goal to the AI employee',
+      outcome: step.goal.trim()
+        ? 'Would hand the goal to the AI employee'
+        : 'Would run the AI employee',
       input: render({ agentId: step.agentId, goal: step.goal }, dry.context),
       output: { answer: null, link: null, threadId: null },
       next,

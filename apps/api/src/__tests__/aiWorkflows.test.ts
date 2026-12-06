@@ -107,22 +107,37 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(run.status).toBe('failed');
   });
 
-  it('turns on only with an AI employee on the team and a goal', async () => {
+  it('turns on only with an active AI employee on the team', async () => {
     const noEmployee = await aiWorkflow('No employee', GOAL, '');
-    const noGoal = await aiWorkflow('No goal', '');
     const gone = await aiWorkflow('Gone employee', GOAL, t.ids.member);
 
     await expect(t.owner().automations.activate({ id: noEmployee.id })).rejects.toMatchObject({
       code: 'INVALID_AUTOMATION',
       message: 'Choose an AI employee',
     });
-    await expect(t.owner().automations.activate({ id: noGoal.id })).rejects.toMatchObject({
-      code: 'INVALID_AUTOMATION',
-      message: 'Say what the AI employee should do',
-    });
     await expect(t.owner().automations.activate({ id: gone.id })).rejects.toMatchObject({
       code: 'INVALID_AUTOMATION',
     });
+  });
+
+  it('runs with no extra goal using the AI employee’s own instructions', async () => {
+    model.script(() => ({ text: 'Triaged from instructions.' }));
+
+    const { id } = await aiWorkflow('Pure workflow', '');
+    const { run, steps } = await runOnce(id);
+
+    expect(run.status).toBe('succeeded');
+
+    const output = steps.find((step) => step.stepId === 'ai')?.output;
+    const { threadId } = z.object({ threadId: z.string() }).parse(output);
+    const view = await follow(t.owner(), threadId);
+
+    expect(view.entries.find((entry) => entry.kind === 'assistant.user')?.data).toEqual([
+      { type: 'data-automation', data: { id: run.automationId, name: 'Pure workflow' } },
+    ]);
+    expect(JSON.stringify(model.chats().at(-1)?.messages.at(-1))).toContain(
+      'Follow your instructions for what started this.',
+    );
   });
 
   it('fails its run when the AI employee leaves the team after it was turned on', async () => {

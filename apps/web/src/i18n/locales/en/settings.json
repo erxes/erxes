@@ -250,6 +250,14 @@
       "actions-chosen": "{{count}} of {{total}} actions",
       "plugin-actions": "Actions",
       "access-text": "Start from a preset, then change any area below. \"Choose\" picks single API calls.",
+      "customize-access": "Customize access",
+      "summary-areas_one": "{{count}} area",
+      "summary-areas_other": "{{count}} areas",
+      "summary-plugins_one": "{{count}} plugin",
+      "summary-plugins_other": "{{count}} plugins",
+      "summary-connected_one": "{{count}} connected",
+      "summary-connected_other": "{{count}} connected",
+      "summary-none": "No access",
       "tab-access": "Access",
       "tab-try": "Check access"
     },
@@ -1750,6 +1758,17 @@
     "try-placeholder-team": "Summarize today's open deals",
     "try-placeholder": "Do you have this in size M?",
     "access-blind": "This AI employee can't open contacts it's assigned or mentioned on",
-    "access-blind-fix": "Let it read contacts"
+    "access-blind-fix": "Let it read contacts",
+    "starters": "Starters",
+    "starter": {
+      "daily-report": "Daily report",
+      "sales-follow-up": "Sales follow-up",
+      "support-triage": "Support triage"
+    },
+    "more-options": "More options",
+    "summary-default-model": "Default model",
+    "summary-memory-on": "Memory on",
+    "summary-memory-off": "Memory off",
+    "summary-web-on": "Web on"
   }
 }
