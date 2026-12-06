@@ -146,7 +146,13 @@ export type RefundRequest = z.infer<typeof RefundRequest>;
 export const RecordedPayment = InvoiceFields.extend({
   /** The method that paid most of it: what lists and the audit trail show. */
   method: z.enum(RECORDED_PAYMENT_METHODS),
-  /** Taken with several methods, each once, `method` the largest share (400 SPLIT_MISMATCH unless the shares add up to `amount`); one receipt lists each. */
+  /**
+   * Taken with several methods, each once, `method` the largest share (400 SPLIT_MISMATCH unless
+   * the shares add up to `amount`; a retry with its `dedupeKey` gets the stored payment). One eBarimt
+   * receipt lists each share by what PosAPI tells apart: cash as cash, card and transfer as
+   * non-cash. Cut after a partial refund, the shares round in the order cash, card, transfer, the
+   * last taking the remainder.
+   */
   split: z.array(MethodShare).min(2).optional(),
 });
 

@@ -95,6 +95,8 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
   });
 
   it('lists each method of a split on one receipt, and cuts them with a refund', async () => {
+    const puts = fake.puts.length;
+
     const invoice = await t.hr().payments.recordPayment({
       method: 'cash',
       amount: 20_000,
@@ -109,6 +111,7 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
     });
 
     await settle();
+    expect(fake.puts).toHaveLength(puts + 1);
     expect(fake.puts.at(-1)).toMatchObject({
       totalAmount: 200,
       payments: [
@@ -121,6 +124,7 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
       .owner()
       .payments.refund({ id: invoice.id, amount: 5_000, reason: 'Late', manual: true });
     await settle();
+    expect(fake.puts).toHaveLength(puts + 2);
     expect(fake.puts.at(-1)).toMatchObject({
       totalAmount: 150,
       payments: [
@@ -128,6 +132,38 @@ describe('ebarimt and plugins', { timeout: 240_000 }, () => {
         { code: 'PAYMENT_CARD', paidAmount: 60 },
       ],
     });
+  });
+
+  it('cuts a split the same after a refund whatever order its shares came in', async () => {
+    const shares = [
+      { method: 'cash' as const, amount: 4_901 },
+      { method: 'card' as const, amount: 4_899 },
+      { method: 'transfer' as const, amount: 201 },
+    ];
+
+    const cutCash = async (referenceId: string, split: typeof shares) => {
+      const invoice = await t.hr().payments.recordPayment({
+        method: 'cash',
+        amount: 10_001,
+        currency: 'MNT',
+        description: 'Stay',
+        referenceType: 'order',
+        referenceId,
+        split,
+      });
+
+      await t
+        .owner()
+        .payments.refund({ id: invoice.id, amount: 5_000, reason: 'Late', manual: true });
+      await settle();
+
+      return fake.puts.at(-1)?.payments;
+    };
+
+    const forward = await cutCash('order1', shares);
+
+    expect(forward).toMatchObject([{ code: 'CASH', paidAmount: 24.51 }, {}, {}]);
+    expect(await cutCash('order2', shares.toReversed())).toEqual(forward);
   });
 
   it('keeps a split adding up to the receipt when a line is left off it', async () => {

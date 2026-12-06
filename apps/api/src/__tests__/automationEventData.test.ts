@@ -149,6 +149,7 @@ describe('automation data learned from events', () => {
       'amount',
       'currency',
       'method',
+      'methodSplit',
       'source',
       'referenceType',
       'referenceId',

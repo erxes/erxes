@@ -49,7 +49,7 @@ const BillField = ({
         <Form.Item>
           <Form.Label required={required}>{label}</Form.Label>
           <Form.Control>
-            <Input {...field} autoComplete="off" />
+            <Input {...field} autoComplete="off" aria-required={required} />
           </Form.Control>
           <Form.Description>{hint}</Form.Description>
           <Form.Message />

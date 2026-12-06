@@ -23,7 +23,8 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
  * A merchant's PosAPI and the tax office's lookup on one local server, for
  * the file's tests: `fake` is what PosAPI received (`refuse` makes it
  * refuse receipts; `lose` makes it issue the bill and then never answer,
- * cut the connection, or answer something unreadable; `lookupsBeforeHold` and `hold`
+ * cut the connection, answer something unreadable, or answer as a gateway in front of it that
+ * gave up; `holdPuts` keeps the answer to a receipt waiting; `lookupsBeforeHold` and `hold`
  * keep company lookups waiting),
  * `settings()` eBarimt settings that point at it.
  * The tax office knows one company, registration 1234567.
@@ -33,13 +34,14 @@ export const usePosApi = () => {
     puts: [] as Record<string, unknown>[],
     deletes: [] as Record<string, unknown>[],
     refuse: null as string | null,
-    lose: null as 'silent' | 'cut' | 'garbled' | null,
+    lose: null as 'silent' | 'cut' | 'garbled' | 'gateway' | null,
     bills: 0,
     // The connections receipts came on.
     putSockets: new Set<unknown>(),
     // Company lookups answered at once; the ones after wait for `hold`.
     lookupsBeforeHold: Infinity,
     hold: Promise.resolve(),
+    holdPuts: Promise.resolve(),
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -55,6 +57,7 @@ export const usePosApi = () => {
       if (fake.refuse) return answer(res, 200, { status: 'ERROR', message: fake.refuse });
 
       fake.bills += 1;
+      await fake.holdPuts;
 
       // The bill is issued, but its answer is lost.
       if (fake.lose === 'silent') return;
@@ -65,6 +68,10 @@ export const usePosApi = () => {
         res.writeHead(502, { 'Content-Type': 'text/html' });
 
         return res.end('<html>Bad gateway</html>');
+      }
+
+      if (fake.lose === 'gateway') {
+        return answer(res, 502, { status: 'ERROR', message: 'Upstream timed out' });
       }
 
       return answer(res, 200, {

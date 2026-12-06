@@ -61,12 +61,15 @@ export const heldReceipt = async (tx: Db, invoiceId: string) => {
 /** How many unconfirmed receipts wait for staff to check the eBarimt portal. */
 export const countUnresolved = (tx: Db) => tx.$count(ebarimtReceipts, unresolved);
 
-/** Tells staff, on the held receipt, that the invoice wants a different one once it is resolved. */
+/**
+ * Tells staff, on the held receipt, that the invoice wants a different one once it is resolved;
+ * not once they have (meanwhile), so a resolved receipt keeps no stale error.
+ */
 export const noteWaiting = async (tx: Db, held: { id: string; error: string | null }) => {
   if (held.error?.startsWith(WAITS)) return;
 
   await tx
     .update(ebarimtReceipts)
     .set({ error: `${WAITS} ${held.error ?? ''}`.trim().slice(0, 500), updatedAt: sql`now()` })
-    .where(eq(ebarimtReceipts.id, held.id));
+    .where(and(eq(ebarimtReceipts.id, held.id), unresolved));
 };

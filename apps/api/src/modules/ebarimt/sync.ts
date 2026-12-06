@@ -1,8 +1,7 @@
-import { type Db, ebarimtReceipts, newId, withOrg } from '@erxes/core-db';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { type Db, ebarimtReceipts, newId, paymentInvoices, withOrg } from '@erxes/core-db';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ORPCError } from '@orpc/server';
-import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { defineJob } from '~/modules/jobs/jobs';
@@ -164,6 +163,14 @@ const claim = async (
   plan: Plan,
   refused: string | null,
 ) => {
+  // Staff resolving the invoice's unconfirmed receipt take this lock too: the check and the insert
+  // below see what they did, never half of it.
+  await tx
+    .select({ id: paymentInvoices.id })
+    .from(paymentInvoices)
+    .where(eq(paymentInvoices.id, invoiceId))
+    .for('no key update');
+
   if ((await activeReceipt(tx, invoiceId))?.id !== (plan.previous?.id ?? undefined)) {
     throw new InvoiceBusy();
   }
@@ -226,7 +233,9 @@ const send = async (posApiUrl: string, plan: Plan) => {
 
 /**
  * Records PosAPI's answer, or what staff read off the eBarimt portal for an unconfirmed one;
- * a success makes the receipt it replaced or returned inactive.
+ * a success makes the receipt it replaced or returned inactive. Only onto the receipt as it was
+ * read, or as the unconfirmed one a sync took it for meanwhile (a call past five minutes): null
+ * when staff resolved it first, whose record stands.
  */
 export const recordAnswer = async (
   tx: Db,
@@ -236,22 +245,28 @@ export const recordAnswer = async (
 ) => {
   const issued = answer.ok && 'billId' in answer ? answer : null;
 
-  const row = oneRow(
-    await tx
-      .update(ebarimtReceipts)
-      .set({
-        status: answer.ok ? 'success' : answer.unconfirmed ? 'unconfirmed' : 'failed',
-        error: answer.ok ? null : answer.error.slice(0, 500),
-        response: answer.response,
-        billId: issued?.billId,
-        billDate: issued?.billDate,
-        lottery: issued?.lottery,
-        qrData: issued?.qrData,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(ebarimtReceipts.id, receipt.id))
-      .returning(),
-  );
+  const [row] = await tx
+    .update(ebarimtReceipts)
+    .set({
+      status: answer.ok ? 'success' : answer.unconfirmed ? 'unconfirmed' : 'failed',
+      error: answer.ok ? null : answer.error.slice(0, 500),
+      response: answer.response,
+      billId: issued?.billId,
+      billDate: issued?.billDate,
+      lottery: issued?.lottery,
+      qrData: issued?.qrData,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(ebarimtReceipts.id, receipt.id),
+        inArray(ebarimtReceipts.status, [receipt.status, 'unconfirmed']),
+        isNull(ebarimtReceipts.inactiveAt),
+      ),
+    )
+    .returning();
+
+  if (!row) return null;
 
   if (answer.ok && receipt.previousId) {
     await tx
@@ -330,6 +345,15 @@ const syncReceipt = async (orgId: string, invoiceId: string) => {
   if (!answer) return { receipt, retry: false };
 
   const recorded = await withOrg(orgId, (tx) => recordAnswer(tx, read.invoice, receipt, answer));
+
+  if (!recorded) {
+    log.warn(
+      { orgId, invoiceId, receiptId: receipt.id, answer: answer.response },
+      'PosAPI answered for an eBarimt receipt staff had already resolved; their record stands',
+    );
+
+    return { receipt, retry: false };
+  }
 
   log[answer.ok ? 'info' : 'warn'](
     { orgId, invoiceId, receiptId: receipt.id, kind: receipt.kind, error: recorded.error },

@@ -56,7 +56,8 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
 
   let silentId = '';
 
-  it.each(['cut', 'garbled'] as const)(
+  // `gateway`: a proxy in front of PosAPI answers 502 with a body that reads like a refusal.
+  it.each(['cut', 'garbled', 'gateway'] as const)(
     'keeps a receipt whose answer was %s as unconfirmed',
     async (lose) => {
       const before = fake.bills;
@@ -71,6 +72,7 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
         fake.lose = null;
       }
 
+      await t.owner().ebarimt.sync({ invoiceId: invoice.id });
       await runAll();
       expect(await receiptsOf(invoice.id)).toMatchObject([
         { kind: 'put', status: 'unconfirmed', inactiveAt: null },
@@ -115,7 +117,9 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     const puts = fake.puts.length;
     const sockets = fake.putSockets.size;
 
+    // One after the other, so a kept-alive socket would be free to take the second.
     await t.hr().payments.recordPayment(cash('fresh-1'));
+    await runAll();
     await t.hr().payments.recordPayment(cash('fresh-2'));
     await runAll();
     expect(fake.puts).toHaveLength(puts + 2);
@@ -280,7 +284,9 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     });
 
     await t.owner().ebarimt.markIssued({ ...bill, lottery: 'AB 12345678' });
-    // Sent twice: the second finds it recorded as entered.
+    // Sent twice: the second finds it recorded as entered, and queues the invoice's sync again,
+    // in case the first one's was lost.
+    await adminDb().execute(sql`delete from core_queue.job where name = 'ebarimt.sync'`);
     await t.owner().ebarimt.markIssued({ ...bill, lottery: 'AB 12345678' });
     await expect(
       t.owner().ebarimt.markIssued({ ...bill, billDate: '2026-12-06 10:16:00' }),

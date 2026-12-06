@@ -40,11 +40,12 @@ const checkSplit = (
  * automations, the plugin) treat both alike. Retry-safe with `dedupeKey`.
  */
 export const recordPayment = async (client: Db, input: RecordedPayment) => {
-  if (input.split) checkSplit(input.split, input.method, input.amount);
-
   const existing = input.dedupeKey ? await invoiceByDedupeKey(client, input.dedupeKey) : null;
 
+  // A retry gets what the first call stored, whatever it sends this time.
   if (existing) return existing;
+
+  if (input.split) checkSplit(input.split, input.method, input.amount);
 
   const currency = input.currency ?? (await getOrganization(client)).currency;
   const ebarimtId = await ebarimtIdOf(client, { ...input, currency });

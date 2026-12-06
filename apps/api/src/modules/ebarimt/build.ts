@@ -1,4 +1,8 @@
-import type { EBARIMT_TAX_TYPES, PAYMENT_METHODS } from '@erxes/core-db/enums';
+import {
+  type EBARIMT_TAX_TYPES,
+  type PAYMENT_METHODS,
+  RECORDED_PAYMENT_METHODS,
+} from '@erxes/core-db/enums';
 import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
@@ -108,7 +112,8 @@ export const linesFor = (
 
 /**
  * The methods that paid the invoice, for `amount` of its total: a split is cut in
- * proportion like the lines; an invoice paid one way is that method for it all.
+ * proportion like the lines, in a fixed order (cash, card, transfer) so the last one's rounding
+ * doesn't depend on the order it was sent in; an invoice paid one way is that method for it all.
  */
 export const paymentsFor = (
   invoice: {
@@ -120,13 +125,18 @@ export const paymentsFor = (
 ): BuildInput['payments'] => {
   if (!invoice.methodSplit) return [{ method: invoice.method, amount }];
 
+  const split = invoice.methodSplit.toSorted(
+    (a, b) =>
+      RECORDED_PAYMENT_METHODS.indexOf(a.method) - RECORDED_PAYMENT_METHODS.indexOf(b.method),
+  );
+
   const shares = scaledShares(
-    invoice.methodSplit.map((share) => share.amount),
+    split.map((share) => share.amount),
     invoice.amount,
     amount,
   );
 
-  return invoice.methodSplit
+  return split
     .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
     .filter((share) => share.amount > 0);
 };

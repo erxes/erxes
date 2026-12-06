@@ -65,7 +65,26 @@ describe('recorded payments', { timeout: 240_000 }, () => {
     const replay = await t.hr().payments.recordPayment(input);
 
     expect(replay).toMatchObject({ id: invoice.id, methodSplit: split });
+    // A retry that changed the split still gets the payment stored first, as for any other field.
+    await expect(
+      t.hr().payments.recordPayment({
+        ...input,
+        split: [
+          { method: 'cash', amount: 1_000 },
+          { method: 'card', amount: 1_000 },
+        ],
+      }),
+    ).resolves.toMatchObject({ id: invoice.id, methodSplit: split });
     expect((await t.hr().payments.recordPayment({ ...cash })).methodSplit).toBeNull();
+
+    // Its events carry the split too.
+    for (const type of ['core.payment.created', 'core.payment.paid'] as const) {
+      const events = (await t.owner().events.list({ type })).data;
+
+      expect(events.find((event) => event.payload.invoiceId === invoice.id)?.payload).toMatchObject(
+        { method: 'cash', methodSplit: split },
+      );
+    }
   });
 
   it('refuses a split that does not add up to the amount', async () => {

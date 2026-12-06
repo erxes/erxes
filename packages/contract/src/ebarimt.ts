@@ -144,6 +144,21 @@ const base = oc.errors({
 
 const InvoiceRef = z.object({ invoiceId: Id });
 
+/** Whether `YYYY-MM-DD HH:MM:SS` names a real moment (not 2026-02-30, not 24:00:00). */
+const isPortalDate = (value: string) => {
+  const [y, mo, d, h, mi, s] = value.split(/[- :]/).map(Number);
+  const at = new Date(Date.UTC(y ?? 0, (mo ?? 0) - 1, d, h, mi, s));
+
+  return (
+    at.getUTCFullYear() === y &&
+    at.getUTCMonth() + 1 === mo &&
+    at.getUTCDate() === d &&
+    at.getUTCHours() === h &&
+    at.getUTCMinutes() === mi &&
+    at.getUTCSeconds() === s
+  );
+};
+
 /**
  * A bill the eBarimt portal shows, as it shows it: the number (ДДТД, 33 digits), the date and
  * time it was issued, and its lottery number when it has one.
@@ -157,7 +172,8 @@ export const PortalBill = z.object({
   billDate: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, 'YYYY-MM-DD HH:MM:SS'),
+    .regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, 'YYYY-MM-DD HH:MM:SS')
+    .refine(isPortalDate, 'Not a date and time that exists'),
   lottery: z.string().trim().min(1).max(40).optional(),
 });
 
@@ -175,7 +191,8 @@ export type PortalBill = z.infer<typeof PortalBill>;
  * one for what is left. Receipts are sent in the background; a failed one is
  * kept with its error and sent again by `sync`. One PosAPI may have issued without answering
  * (timed out, cut off) is `unconfirmed`: nothing more is sent for its invoice, not even by `sync`,
- * until staff check the eBarimt portal and `sendAgain` it. A receipt whose config is turned off is kept as
+ * until staff check the eBarimt portal: `markIssued` records the bill it shows, `sendAgain` sends
+ * one when it shows none. A receipt whose config is turned off is kept as
  * failed too ("… is off"), not dropped, so turning it back on and syncing sends it. A plugin that
  * sends its own records them with `recordReceipt`, so every receipt of the organisation lists,
  * prints and reports in one place.
@@ -261,7 +278,7 @@ export const ebarimtContract = {
       path: '/ebarimt/invoices/{invoiceId}/sync',
       summary: 'Sync an invoice’s receipt',
       description:
-        'Bring the invoice’s receipt up to date in the background: send a failed one again, issue a missing one. An unconfirmed receipt holds the invoice until `sendAgain`. 409 EBARIMT_NOT_SET_UP',
+        'Bring the invoice’s receipt up to date in the background: send a failed one again, issue a missing one. An unconfirmed receipt holds the invoice until staff resolve it: `markIssued` when the eBarimt portal shows its bill, `sendAgain` when it shows none. 409 EBARIMT_NOT_SET_UP',
     })
     .input(InvoiceRef)
     .output(z.object({ ok: z.literal(true) })),
@@ -271,7 +288,7 @@ export const ebarimtContract = {
       path: '/ebarimt/receipts/{id}/send-again',
       summary: 'Send an unconfirmed receipt again',
       description:
-        'Set an unconfirmed receipt aside (it stays listed, inactive) and sync its invoice, which issues a new receipt. Only when the eBarimt portal shows no bill for the sale: else the sale is billed twice. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
+        'Set an unconfirmed receipt aside (it stays listed, inactive) and sync its invoice, which issues a new receipt while the invoice has an amount left to receipt (none once it is all refunded). Only when the eBarimt portal shows no bill for the sale: else the sale is billed twice, so its config must be on. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),
@@ -281,7 +298,7 @@ export const ebarimtContract = {
       path: '/ebarimt/receipts/{id}/issued',
       summary: 'Record an unconfirmed receipt as issued',
       description:
-        'The eBarimt portal shows the bill PosAPI never confirmed: record its number (ДДТД) and date exactly as the portal shows them, so a later refund returns that bill. Then the invoice syncs as usual. Sent again with the same bill it answers ok. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
+        'The eBarimt portal shows the bill PosAPI never confirmed: record its number (ДДТД) and date exactly as the portal shows them, so a later refund returns that bill. Then the invoice syncs as usual. It only records, so it works with the config turned off too. Sent again with the same bill it answers ok and queues the sync again. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED',
     })
     .input(PortalBill)
     .output(z.object({ ok: z.literal(true) })),
