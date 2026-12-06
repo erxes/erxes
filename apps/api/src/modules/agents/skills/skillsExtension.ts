@@ -1,10 +1,6 @@
 import { section } from '@earendil-works/pi-durable';
-import {
-  SkillDescription,
-  SkillInstructions,
-  SkillName,
-  skillSlug,
-} from '@erxes/core-contract/agentMemory';
+import { skillSlug } from '@erxes/core-contract/skillNames';
+import { SkillDescription, SkillInstructions, SkillName } from '@erxes/core-contract/agentMemory';
 import { withOrg } from '@erxes/core-db';
 import { SKILL_SCOPES } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
