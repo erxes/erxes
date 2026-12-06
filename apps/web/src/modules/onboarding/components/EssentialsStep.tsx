@@ -168,6 +168,17 @@ export const EssentialsStep = ({
   const nameError = nameErrorKey(name, tried);
   const busy = profile.saving || finish.isPending;
 
+  const advance = async () => {
+    const listed = await client
+      .query({ ...orpc.assistant.providers.queryOptions(), staleTime: 0 })
+      .catch(() => client.getQueryData(orpc.assistant.providers.queryKey()));
+
+    if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
+
+    if (hasAiProvider(listed)) onContinue();
+    else finish.mutate({ exampleData, via: 'enter' });
+  };
+
   return (
     <Appear
       y={24}
@@ -183,13 +194,7 @@ export const EssentialsStep = ({
 
           if (hasAi === undefined || blank || busy) return;
 
-          profile.save(name, () => {
-            if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
-
-            if (hasAiProvider(client.getQueryData(orpc.assistant.providers.queryKey())))
-              onContinue();
-            else finish.mutate({ exampleData, via: 'enter' });
-          });
+          profile.save(name, () => void advance());
         }}
         className="flex flex-col gap-5 rounded-2xl border bg-background p-6 shadow-sm"
       >

@@ -33,6 +33,8 @@ const fresh = () => ({
   providers: [] as { provider: string; label: string }[],
   providersHang: false,
   providersGate: null as Promise<void> | null,
+  planGate: null as Promise<void> | null,
+  onCustomers: null as (() => void) | null,
   aiKeyRefused: false,
   memories: [] as Made[],
   orgSkills: [] as Made[],
@@ -41,7 +43,7 @@ const fresh = () => ({
   examplesAfter: 0 as number | null,
   examplesQueued: false,
   runFailure: null as { reason: string; detail: string } | null,
-  connections: [] as { id: string; key: string; status: string }[],
+  connections: [] as { id: string; key: string; status: string; createdAt: string }[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
   sendFailures: 0,
@@ -59,7 +61,9 @@ export const state = fresh();
 
 export const AI = { provider: 'erxes', label: 'erxes AI' };
 
-const listCustomers = () => {
+const listCustomers = (query: URLSearchParams) => {
+  state.onCustomers?.();
+
   if (state.examplesQueued && state.examplesAfter !== null) {
     if (state.examplesAfter > 0) state.examplesAfter -= 1;
     else {
@@ -68,12 +72,17 @@ const listCustomers = () => {
     }
   }
 
-  return { data: state.customers, totalCount: state.customers.length };
+  const data =
+    query.get('search') === '@example.com'
+      ? state.customers.filter(({ id }) => id.startsWith('example'))
+      : state.customers;
+
+  return { data, totalCount: data.length };
 };
 
 const Onboarded = z.object({ exampleData: z.boolean().optional() }).optional();
 
-const GETS: Record<string, () => unknown> = {
+const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
   '/core/v1/auth/me': () => ({
     user: { id: 'u1', email: 'owner@acme.test', role: 'owner', onboardedAt: state.onboardedAt },
@@ -93,7 +102,7 @@ const GETS: Record<string, () => unknown> = {
   '/core/v1/tags': () => ({ data: state.tags }),
   '/core/v1/integrations/connections': () => ({ data: state.connections }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
-  '/core/v1/customers': () => listCustomers(),
+  '/core/v1/customers': listCustomers,
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
 };
@@ -164,7 +173,7 @@ const watched = () => {
   });
 };
 
-const answer = (method: string, pathname: string, body: unknown) => {
+const answer = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
 
   const thread = threadOf(pathname);
@@ -201,11 +210,11 @@ const answer = (method: string, pathname: string, body: unknown) => {
 
   const known = (method === 'GET' ? GETS : POSTS)[pathname];
 
-  return Response.json(known ? known() : { data: [] });
+  return Response.json(known ? known(query) : { data: [] });
 };
 
 const handleFetch = async (request: Request) => {
-  const { pathname } = new URL(request.url);
+  const { pathname, searchParams } = new URL(request.url);
   const text = request.method === 'GET' ? '' : await request.text();
   const body: unknown = text ? JSON.parse(text) : undefined;
 
@@ -213,13 +222,15 @@ const handleFetch = async (request: Request) => {
 
   if (pathname === '/core/v1/assistant/providers') await state.providersGate;
 
+  if (pathname === '/core/v1/plan') await state.planGate;
+
   if (pathname === '/core/v1/users/u1') await state.profileGate;
 
   if (pathname === '/core/v1/auth/me') await state.sessionGate;
 
   if (pathname.endsWith('/watch')) await state.watchGate;
 
-  return answer(request.method, pathname, body);
+  return answer(request.method, pathname, body, searchParams);
 };
 
 export const callsTo = (path: string) =>
@@ -287,7 +298,7 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const hold = (
-  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'watchGate',
+  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'watchGate' | 'planGate',
 ) => {
   const waiting: (() => void)[] = [];
 
@@ -310,6 +321,8 @@ export const holdProviders = () => hold('providersGate');
 export const holdSession = () => hold('sessionGate');
 
 export const holdWatch = () => hold('watchGate');
+
+export const holdPlan = () => hold('planGate');
 
 export const setUp = async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });

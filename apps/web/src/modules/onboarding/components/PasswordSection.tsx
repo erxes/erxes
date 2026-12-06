@@ -56,13 +56,6 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
 
   const save = useMutation(
     orpc.auth.changePassword.mutationOptions({
-      onSuccess: async () => {
-        await client.cancelQueries({ queryKey: orpc.auth.me.queryKey() });
-        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-          current ? { ...current, hasPassword: true } : current,
-        );
-        onContinue();
-      },
       onError: (error) =>
         toast({
           title: t('password-failed'),
@@ -71,6 +64,25 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
         }),
     }),
   );
+
+  const markSaved = async (memberId: string | undefined) => {
+    await client.cancelQueries({ queryKey: orpc.auth.me.queryKey() });
+    client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+      current && current.user.id === memberId ? { ...current, hasPassword: true } : current,
+    );
+    onContinue();
+  };
+
+  const submit = (newPassword: string) => {
+    const memberId = client.getQueryData(orpc.auth.me.queryKey())?.user.id;
+
+    save.mutate(
+      { newPassword },
+      {
+        onSuccess: () => void markSaved(memberId),
+      },
+    );
+  };
 
   return (
     <Appear
@@ -89,11 +101,7 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
         <Form {...form}>
           <form
             noValidate
-            onSubmit={(event) =>
-              void form.handleSubmit(({ password }) => save.mutate({ newPassword: password }))(
-                event,
-              )
-            }
+            onSubmit={(event) => void form.handleSubmit(({ password }) => submit(password))(event)}
             className="grid gap-3"
           >
             <PasswordField name="password" label={t('password')} hint={t('password-hint')} />

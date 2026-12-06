@@ -153,7 +153,7 @@ describe('a setup run that stopped', () => {
 
 describe('the channels row', () => {
   it('stays open while the only matching connection is turned off', async () => {
-    state.connections = [{ id: 'c1', key: 'telegram', status: 'disabled' }];
+    state.connections = [{ ...made('c1'), key: 'telegram', status: 'disabled' }];
     await openStudio();
     await choose('Sales & CRM');
     await click('Continue');
@@ -166,6 +166,40 @@ describe('the channels row', () => {
     await settle();
     expect(readinessRows()).not.toContain('Channels connected');
     expect(readinessRows()).not.toContain('Channels connected1');
+  });
+});
+
+describe('a channel connected before setup', () => {
+  it('is not counted as connected by setup', async () => {
+    state.connections = [{ ...earlier('c1'), key: 'telegram', status: 'active' }];
+    await openStudio();
+    await choose('Sales & CRM');
+    await click('Continue');
+    await choose('Nowhere yet');
+    await click('Continue');
+    await choose('Telegram');
+    await click('Set up my workspace');
+
+    await vi.waitFor(() => expect(text()).toContain('Acme is set up'), { timeout: 10_000 });
+    await settle();
+    expect(readinessRows()).not.toContain('Channels connected1');
+  });
+});
+
+describe('a setup run that ran out of credits', () => {
+  it('continues the same setup from the Continue button', async () => {
+    state.providers = [AI];
+    state.runFailure = { reason: 'model_error', detail: '402 {"code":"insufficient_credits"}' };
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Out of AI credits'), { timeout: 10_000 });
+
+    state.runFailure = null;
+    await click('Continue');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    expect(callsTo('/assistant/send')[0]).toMatchObject({ threadId: 'thread-1' });
   });
 });
 

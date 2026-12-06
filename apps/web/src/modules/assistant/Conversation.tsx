@@ -1,10 +1,8 @@
 import type { AssistantRecordType } from '@erxes/core-contract';
-import { IconAlertTriangle, IconCoins } from '@tabler/icons-react';
-import { Alert, Button, buttonVariants, cn, Spinner } from 'erxes-ui';
+import { Button, cn, Spinner } from 'erxes-ui';
 import { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
-import { usePlan } from '~/modules/saas/usePlan';
 import { AgentBar, AgentDown, AgentHero, AgentOff, AgentRefused } from './AgentParts';
 import type { AssistantTab } from './assistantState';
 import { type ChatAgent, ChatAgentContext, useChatAgent } from './chatAgent';
@@ -14,59 +12,8 @@ import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
 import { PageGreeting, Starters } from './page/Welcome';
 import type { TranscriptFailure } from './runFailure';
+import { ChatFailure, type FailureAction, OutOfCredits } from './RunNotices';
 import { useConversation } from './useConversation';
-
-const ChatFailure = ({
-  message,
-  action,
-}: {
-  message: string;
-  action?: { label: string; onClick: () => void };
-}) => {
-  const { t } = useTranslation('assistant');
-
-  return (
-    <Alert variant="destructive">
-      <IconAlertTriangle />
-      <Alert.Title>{t('failed', 'The reply stopped')}</Alert.Title>
-      <Alert.Description>
-        <p>{message}</p>
-        {action && (
-          <Button className="mt-1 self-start" size="sm" onClick={action.onClick}>
-            {action.label}
-          </Button>
-        )}
-      </Alert.Description>
-    </Alert>
-  );
-};
-
-const OutOfCredits = ({ buyUrl }: { buyUrl: string | null }) => {
-  const { t } = useTranslation('assistant');
-  const plan = usePlan();
-  const href = buyUrl ?? plan.data?.manageUrl;
-
-  return (
-    <Alert variant="warning">
-      <IconCoins />
-      <Alert.Title>{t('credits.out', 'Out of AI credits')}</Alert.Title>
-      {href && (
-        <Alert.Description>
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(buttonVariants({ size: 'sm' }), 'mt-1 self-start')}
-          >
-            {t('credits.buy', 'Buy credits')}
-          </a>
-        </Alert.Description>
-      )}
-    </Alert>
-  );
-};
-
-type FailureAction = { label: string; onClick: () => void };
 
 const RunFailure = ({
   failure,
@@ -76,7 +23,7 @@ const RunFailure = ({
   resume: FailureAction | undefined;
 }) =>
   failure.kind === 'credits' ? (
-    <OutOfCredits buyUrl={failure.buyUrl} />
+    <OutOfCredits buyUrl={failure.buyUrl} resume={resume} />
   ) : (
     <ChatFailure message={failure.message} action={resume} />
   );
