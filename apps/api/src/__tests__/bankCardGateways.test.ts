@@ -77,7 +77,9 @@ describe('Golomt driver', () => {
   });
 
   it('pays only a SENT inquiry of the whole amount, and makes no refunds', async () => {
-    const { gateway, payments, client } = connect([['/api/inquiry', { status: 'SENT' }]]);
+    const { gateway, payments, client } = connect([
+      ['/api/inquiry', { status: 'SENT', errorCode: '000' }],
+    ]);
 
     expect(await payments.check(client, invoiceOf('inv1'))).toEqual({
       paid: true,
@@ -96,12 +98,27 @@ describe('Golomt driver', () => {
       return opened.payments.check(opened.client, invoiceOf('inv1'));
     };
 
-    expect(await check({ status: 'SENT', amount: '1000' })).toEqual({
+    expect(await check({ status: 'SENT', errorCode: '000', amount: '1000' })).toEqual({
       paid: false,
       paidAmount: 100_000,
       paymentId: 'inv1',
     });
     expect(await check({ status: 'PENDING', amount: '1500' })).toEqual(UNPAID);
+    // a numeric success code reads as '000'
+    expect(await check({ status: 'SENT', errorCode: 0, amount: '1500' })).toEqual({
+      paid: true,
+      paidAmount: 150_000,
+      paymentId: 'inv1',
+    });
+    // a declined card is SENT too, with a non-000 errorCode
+    expect(
+      await check({
+        status: 'SENT',
+        errorCode: '300',
+        errorDesc: 'Картын хугацаа дууссан',
+        amount: '1500',
+      }),
+    ).toEqual(UNPAID);
     await expect(check({ status: 7 })).rejects.toMatchObject({
       name: 'GatewayError',
       message: 'Golomt gave an unreadable inquiry',
