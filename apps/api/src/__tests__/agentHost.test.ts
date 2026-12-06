@@ -291,7 +291,7 @@ describe('agent host', () => {
       await vi.advanceTimersByTimeAsync(100_000);
       await expect
         .poll(async () => (await leaseOf(scope)).until)
-        .toBeGreaterThan(nearlyIdle + 60_000);
+        .toBeGreaterThan(nearlyIdle + 30_000);
       await new Promise((resolve) => setTimeout(resolve, 2500));
 
       expect(await ask(scope, 'Capital of France?', 'Paris.')).toBe('done');

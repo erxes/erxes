@@ -29,7 +29,13 @@ import { saveFile } from '~/lib/files';
 import { useAssistantSettingsPath, useMemoryPath } from './settingsPath';
 import { threadMarkdown } from './exportMarkdown';
 import { transcriptOf } from './transcriptRows';
-import { conversationOptions, threadTitle, useThread } from './useThread';
+import {
+  conversationOptions,
+  loadWholeHistory,
+  shownView,
+  threadTitle,
+  useThread,
+} from './useThread';
 
 /** Rename, pin, export and delete a conversation, with an error toast for each that fails. */
 export const useThreadActions = (onDeleted: (threadId: string) => void) => {
@@ -70,9 +76,10 @@ export const useThreadActions = (onDeleted: (threadId: string) => void) => {
     exportMarkdown: (thread: AssistantThread) =>
       void client
         .query({ ...conversationOptions(thread.id), staleTime: 'static' })
-        .then((view) => {
+        .then(() => loadWholeHistory(client, thread.id))
+        .then((data) => {
           const title = threadTitle(thread, t);
-          const messages = view ? transcriptOf(view).messages : [];
+          const { messages } = transcriptOf(shownView(data));
           const text = threadMarkdown(title, messages, window.location.origin);
 
           return saveFile(new Blob([text], { type: 'text/markdown' }), `${title}.md`);

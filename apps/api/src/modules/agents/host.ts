@@ -203,6 +203,19 @@ const settle = (storageKey: string, entry: Running) => {
   else if (entry.watchers === 0) closeWhenIdle(storageKey, entry);
 };
 
+const hold = (storageKey: string, entry: Running, kind: 'holds' | 'watchers') => {
+  entry[kind] += 1;
+  clearTimeout(entry.idle);
+
+  return {
+    harness: entry.harness,
+    release: () => {
+      entry[kind] -= 1;
+      settle(storageKey, entry);
+    },
+  };
+};
+
 /** The conversation's Harness on this server, held until `release()`; rejects with `StorageBusy`. */
 const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watchers') => {
   const storageKey = storageKeyOf(agent, scope.key);
@@ -214,16 +227,14 @@ const acquire = async (agent: Agent, scope: AgentScope, kind: 'holds' | 'watcher
     return acquire(agent, scope, kind);
   }
 
-  entry[kind] += 1;
-  clearTimeout(entry.idle);
+  return hold(storageKey, entry, kind);
+};
 
-  return {
-    harness: entry.harness,
-    release: () => {
-      entry[kind] -= 1;
-      settle(storageKey, entry);
-    },
-  };
+export const holdHere = async (agent: Agent, scope: AgentScope) => {
+  const storageKey = storageKeyOf(agent, scope.key);
+  const entry = await running.get(storageKey)?.catch(() => null);
+
+  return entry && !entry.closing ? hold(storageKey, entry, 'holds') : null;
 };
 
 /**

@@ -10,7 +10,7 @@ import {
   saveMyMemory,
   saveMySkill,
 } from './assistantMemory.service';
-import { deleteThread, sendMessage, stopThread, watchThread } from './chat.service';
+import { deleteThread, sendMessage, stopThread, threadEntries, watchThread } from './chat.service';
 import { listModels, listProviders } from './models.service';
 import { readRecord, UNAVAILABLE } from './records';
 import { findReference } from './references.service';
@@ -29,6 +29,7 @@ export const assistantRouter = {
 
     return watchThread(input.id, signal ?? AbortSignal.any([]));
   }),
+  entries: unscoped.assistant.entries.handler(({ input }) => threadEntries(input)),
   updateThread: scoped.assistant.updateThread.handler(({ input: { id, ...changes } }) =>
     updateThread(db(), id, changes),
   ),

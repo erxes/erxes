@@ -6,6 +6,7 @@ import { eventIterator, oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { assistantMemoryContract } from './agentMemory';
+import { assistantEntriesContract } from './assistantEntries';
 import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
 import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -221,6 +222,7 @@ export const assistantContract = {
     })
     .input(z.object({ id: Id }))
     .output(eventIterator(AssistantWatchEvent)),
+  ...assistantEntriesContract,
   updateThread: base
     .route({
       method: 'PATCH',

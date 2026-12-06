@@ -1,6 +1,7 @@
 import { applyImmutable, diffRevisions, type JsonValue } from '@earendil-works/chord/delta';
 import { copyJson } from '@earendil-works/chord/json';
-import type { ConversationView } from '@earendil-works/pi-durable';
+import type { ConversationView, EntryRecord } from '@earendil-works/pi-durable';
+import { AssistantEntry } from '@erxes/core-contract/assistantEntries';
 import { z } from 'zod';
 import type { AgentWatchEvent } from '~/modules/agents/watch';
 import { isModelSelectionLocked, redactIdentity } from './locked';
@@ -79,6 +80,13 @@ const shownView = (view: JsonValue): JsonValue =>
 const View = z.custom<ConversationView>(
   (value) => typeof value === 'object' && value !== null && 'entries' in value && 'docs' in value,
 );
+
+const Entries = z.array(AssistantEntry);
+
+export const lockedEntries = (entries: EntryRecord[]) =>
+  isModelSelectionLocked()
+    ? Entries.parse(scrub(copyJson(entries, { omitUndefinedProperties: true })))
+    : entries;
 
 export async function* lockedEvents(
   events: AsyncIterable<AgentWatchEvent>,

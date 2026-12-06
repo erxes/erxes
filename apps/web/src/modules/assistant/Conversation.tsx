@@ -287,6 +287,7 @@ export const Conversation = ({
         ) : (
           <Transcript
             messages={transcript.messages}
+            history={view.history}
             footer={<TranscriptFooter view={view} />}
             actions={view.actions}
           />
