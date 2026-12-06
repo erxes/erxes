@@ -2,9 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { CanvasFile } from '../artifacts/ArtifactCanvas';
 import { transcriptOf } from '../transcriptRows';
-import { conversationOptions } from '../useThread';
-
-const EMPTY_VIEW = { entries: [], docs: {} };
+import { conversationOptions, shownView } from '../useThread';
 
 /**
  * The chat's files and the one its canvas shows. A file a reply makes while the chat is open
@@ -14,7 +12,7 @@ export const useCanvas = (threadId: string | null) => {
   const watch = useQuery(conversationOptions(threadId));
   const loaded = threadId === null || watch.status !== 'pending';
 
-  const files: CanvasFile[] = transcriptOf(watch.data ?? EMPTY_VIEW).messages.flatMap((message) =>
+  const files: CanvasFile[] = transcriptOf(shownView(watch.data)).messages.flatMap((message) =>
     message.role === 'assistant'
       ? message.rows.flatMap((row) =>
           row.kind === 'artifact' ? [{ key: row.key, artifact: row.artifact }] : [],

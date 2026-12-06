@@ -37,6 +37,8 @@
   },
   "reload": "Reload conversation",
   "retry": "Try again",
+  "earlier-failed": "Earlier messages did not load",
+  "loading-earlier": "Loading earlier messages",
   "failed": "The reply stopped",
   "credits": {
     "out": "Out of AI credits",

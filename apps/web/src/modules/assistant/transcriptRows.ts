@@ -245,6 +245,7 @@ const rowsOf = (parts: ReplyPart[], results: Results) => {
 };
 
 interface ReplyMessage {
+  id: string;
   content: Content[];
   streaming: boolean;
   at: number | null;
@@ -260,16 +261,15 @@ type Item =
     }
   | { role: 'assistant'; key: string; messages: ReplyMessage[]; endedAt: number | null };
 
-const replyParts = (key: string, messages: ReplyMessage[]) =>
-  messages
-    .flatMap(({ content, streaming, at }) =>
-      content.map((part, index) => ({
-        part,
-        at,
-        streaming: streaming && index === content.length - 1,
-      })),
-    )
-    .map((part, index) => ({ ...part, key: `${key}-${index}` }));
+const replyParts = (messages: ReplyMessage[]) =>
+  messages.flatMap(({ id, content, streaming, at }) =>
+    content.map((part, index) => ({
+      part,
+      at,
+      streaming: streaming && index === content.length - 1,
+      key: `${id}-${index}`,
+    })),
+  );
 
 const later = (current: number | null, next: number | undefined) =>
   next === undefined ? current : Math.max(current ?? next, next);
@@ -301,8 +301,8 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
     if (entry && side) {
       items.push({ role: 'user', key: entry.id, ...side });
-    } else {
-      for (const message of entry?.model ?? []) {
+    } else if (entry) {
+      for (const [index, message] of (entry.model ?? []).entries()) {
         const parsed = ModelMessage.safeParse(message).data;
 
         if (!parsed) continue;
@@ -313,6 +313,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
         if (parsed.role === 'assistant') {
           current.messages.push({
+            id: `${entry.id}.${index}`,
             content: parsed.content,
             streaming: false,
             at: parsed.timestamp ?? null,
@@ -324,7 +325,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
     }
   }
 
-  if (streamed) reply().messages.push({ content: streamed, streaming: true, at: null });
+  if (streamed) reply().messages.push({ id: 'live', content: streamed, streaming: true, at: null });
 
   return { items, results };
 };
@@ -363,7 +364,7 @@ export const transcriptOf = (view: ViewLike) => {
       return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
-    const rows = rowsOf(replyParts(item.key, item.messages), results);
+    const rows = rowsOf(replyParts(item.messages), results);
     const { key, endedAt } = item;
 
     return rows.length ? [{ role: 'assistant', key, rows, startedAt: askedAt, endedAt }] : [];

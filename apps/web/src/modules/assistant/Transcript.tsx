@@ -1,12 +1,21 @@
-import { IconArrowDown } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
-import { useEffect, useRef, useState } from 'react';
+import { IconAlertTriangle, IconArrowDown } from '@tabler/icons-react';
+import { Button, Spinner } from 'erxes-ui';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssistantTurn, type TranscriptActions } from './AssistantTurn';
 import type { TranscriptMessage } from './transcriptRows';
 import { UserMessage } from './UserMessage';
 
 export { type TranscriptActions, WorkingRow } from './AssistantTurn';
+
+export interface TranscriptHistory {
+  more: boolean;
+  loading: boolean;
+  failed: boolean;
+  load: () => void;
+}
+
+const NEAR_TOP_PX = 320;
 
 const LatestButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation('assistant');
@@ -24,11 +33,63 @@ const LatestButton = ({ onClick }: { onClick: () => void }) => {
   );
 };
 
-const useFollowBottom = (asked: string | undefined) => {
+const EarlierRow = ({ history }: { history: TranscriptHistory }) => {
+  const { t } = useTranslation('assistant');
+
+  if (history.failed) {
+    return (
+      <li className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <IconAlertTriangle className="size-4 text-destructive" />
+        {t('earlier-failed', 'Earlier messages did not load')}
+        <Button variant="outline" size="sm" onClick={history.load}>
+          {t('retry', 'Try again')}
+        </Button>
+      </li>
+    );
+  }
+
+  if (history.loading) {
+    return (
+      <li
+        className="flex justify-center"
+        aria-label={t('loading-earlier', 'Loading earlier messages')}
+      >
+        <Spinner />
+      </li>
+    );
+  }
+
+  return null;
+};
+
+interface Anchor {
+  row: string;
+  offset: number;
+}
+
+const offsetOf = (scroller: Element, element: Element) =>
+  element.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+const rowsIn = (list: Element | null) => [...(list?.querySelectorAll('[data-row]') ?? [])];
+
+const anchorIn = (scroller: Element, list: Element | null): Anchor | null => {
+  const top = scroller.getBoundingClientRect().top;
+  const shown = rowsIn(list).find((element) => element.getBoundingClientRect().bottom > top);
+  const row = shown?.getAttribute('data-row');
+
+  return shown && row ? { row, offset: offsetOf(scroller, shown) } : null;
+};
+
+const rowOf = (list: Element | null, anchor: Anchor) =>
+  rowsIn(list).find((element) => element.getAttribute('data-row') === anchor.row);
+
+const useFollowBottom = (asked: string | undefined, history: TranscriptHistory | undefined) => {
   const scroller = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   const top = useRef(0);
+  const anchor = useRef<Anchor | null>(null);
+  const seen = useRef(asked);
   const [away, setAway] = useState(false);
 
   useEffect(() => {
@@ -49,12 +110,43 @@ const useFollowBottom = (asked: string | undefined) => {
 
   useEffect(() => {
     const element = scroller.current;
+    const was = seen.current;
 
-    if (!element || !asked) return;
+    seen.current = asked;
+
+    if (!element || !asked || (was === undefined && !pinned.current)) return;
 
     pinned.current = true;
     element.scrollTop = element.scrollHeight;
   }, [asked]);
+
+  const loadNearTop = (element: HTMLDivElement) => {
+    if (!history?.more || history.loading || history.failed) return;
+
+    if (element.scrollTop > NEAR_TOP_PX) return;
+
+    anchor.current = pinned.current ? null : anchorIn(element, list.current);
+    history.load();
+  };
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    const held = anchor.current;
+    const row = held && rowOf(list.current, held);
+
+    if (!element || !held) return;
+
+    if (row) {
+      element.scrollTop += offsetOf(element, row) - held.offset;
+      top.current = element.scrollTop;
+    }
+
+    if (!history?.loading) anchor.current = null;
+  });
+
+  useEffect(() => {
+    if (scroller.current) loadNearTop(scroller.current);
+  });
 
   const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const element = event.currentTarget;
@@ -65,6 +157,12 @@ const useFollowBottom = (asked: string | undefined) => {
 
     top.current = element.scrollTop;
     setAway(gap > 240);
+
+    const row = anchor.current && rowOf(list.current, anchor.current);
+
+    if (anchor.current && row) anchor.current.offset = offsetOf(element, row);
+
+    loadNearTop(element);
   };
 
   const toLatest = () => {
@@ -79,20 +177,27 @@ export const Transcript = ({
   messages,
   actions,
   footer,
+  history,
 }: {
   messages: TranscriptMessage[];
   actions: TranscriptActions;
   footer?: React.ReactNode;
+  history?: TranscriptHistory;
 }) => {
   const asked = messages.findLast((message) => message.role === 'user')?.key;
-  const { scroller, list, onScroll, away, toLatest } = useFollowBottom(asked);
+  const { scroller, list, onScroll, away, toLatest } = useFollowBottom(asked, history);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-8">
+          {history && <EarlierRow history={history} />}
           {messages.map((message, index) => (
-            <li key={message.key} className="animate-in fade-in slide-in-from-bottom-1">
+            <li
+              key={message.key}
+              data-row={message.role === 'user' ? message.key : undefined}
+              className="animate-in fade-in slide-in-from-bottom-1"
+            >
               {message.role === 'user' ? (
                 <UserMessage parts={message.parts} postedBy={message.postedBy} />
               ) : (
