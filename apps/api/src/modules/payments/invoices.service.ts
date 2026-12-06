@@ -189,7 +189,11 @@ export const getInvoice = async (id: string) => {
   return withOrg(requestOrgId(), (tx) => shownInvoice(tx, id));
 };
 
-/** Cancels a pending invoice with the gateway (best effort), then here. Call it outside any scope. */
+/**
+ * Cancels a pending invoice with the gateway (best effort), then here. A payment
+ * the payer still makes is recorded when the gateway calls back (`refresh`).
+ * Call it outside any scope.
+ */
 export const cancelInvoice = async (id: string) => {
   const { invoice, gateway } = await visibleInvoice(id, 'owner');
 
@@ -257,7 +261,11 @@ export const listInvoices = async (
   );
 };
 
-/** Test gateway only: the payer "pays". Call it outside any scope. */
+/**
+ * Test gateway only: the payer "pays" and the gateway calls back, so an invoice
+ * cancelled or expired meanwhile is paid too, as with a real gateway. Call it
+ * outside any scope.
+ */
 export const payTestInvoice = async (id: string) => {
   const orgId = requestOrgId();
 
@@ -273,7 +281,7 @@ export const payTestInvoice = async (id: string) => {
       .where(eq(paymentInvoices.id, id));
   });
 
-  await refresh(orgId, id);
+  await refresh(orgId, id, {});
 
   return withOrg(orgId, (tx) => shownInvoice(tx, id));
 };
