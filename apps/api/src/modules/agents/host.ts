@@ -40,6 +40,7 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
   try {
     const setup = readOnly ? READ_ONLY_SETUP : await agent.setup(scope);
     const registry = createRegistry();
+    const { maxTurns } = config.agents;
 
     for (const extension of setup.extensions) registry.install(extension);
 
@@ -50,9 +51,9 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
         registry,
         readOnly,
         ...(setup.settings ? { settings: setup.settings } : {}),
-        // Every conversation, subagents' too, caps a run's tool rounds; an agent's own `maxTurns` wins.
-        conversationCreated: (tx, conversation) =>
-          configure(tx, conversation.id, { maxTurns: config.agents.maxTurns }),
+        conversationCreated: async (tx, conversation) => {
+          if (maxTurns !== undefined) await configure(tx, conversation.id, { maxTurns });
+        },
         onReport: (report) =>
           log.warn(
             { err: report.error, kind: report.kind, storageKey },
@@ -62,8 +63,21 @@ export const open = async (agent: Agent, scope: AgentScope, readOnly: boolean) =
       BACKGROUND_CONTEXT,
     );
 
-    if (!readOnly)
-      await harness.root(BACKGROUND_CONTEXT, setup.agent ? { agent: setup.agent } : {});
+    if (!readOnly) {
+      const root = await harness.root(
+        BACKGROUND_CONTEXT,
+        setup.agent ? { agent: setup.agent } : {},
+      );
+
+      const current = await root.agent(BACKGROUND_CONTEXT);
+
+      if (
+        maxTurns === undefined &&
+        setup.agent?.maxTurns === undefined &&
+        current.maxTurns !== undefined
+      )
+        await root.configure({ maxTurns: null }, BACKGROUND_CONTEXT);
+    }
 
     return { harness, shouldReopen: setup.shouldReopen };
   } catch (error) {
