@@ -7,6 +7,7 @@ import {
   click,
   composer,
   holdInvites,
+  holdProviders,
   nameInput,
   pickSales,
   readinessRows,
@@ -62,6 +63,46 @@ describe('when a lookup fails', () => {
     await click('Try again');
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+  });
+
+  it('keeps the typed name through an AI provider error and its retry', async () => {
+    const release = holdProviders();
+
+    await render();
+    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await type(nameInput(), 'Ada Lovelace');
+
+    state.failing.add('/core/v1/assistant/providers');
+    await release();
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+
+    state.failing.clear();
+    state.providers = [AI];
+    await click('Try again');
+
+    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    expect(nameInput()?.value).toBe('Ada Lovelace');
+  });
+
+  it('opens the workspace when the example data deadline passes mid-check', async () => {
+    const start = Date.now();
+    const clock = [start, start + 5999];
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      if (ms < 0) throw new RangeError(`negative timeout ${ms}`);
+
+      return timeout(ms);
+    });
+    vi.spyOn(Date, 'now').mockImplementation(() =>
+      callsTo('/auth/onboarded').length > 0 ? (clock.shift() ?? start + 6001) : start,
+    );
+
+    await render();
+    await click('Open workspace');
+
+    await vi.waitFor(() => expect(text()).toBe('Home'));
+    expect(callsTo('/customers')).toHaveLength(1);
   });
 
   it('shows a readiness error with a retry instead of a zero count', async () => {

@@ -24,10 +24,11 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const waitForExamples = async () => {
   const until = Date.now() + EXAMPLES_WAIT_MS;
-  const left = () => until - Date.now();
+  let left = EXAMPLES_WAIT_MS;
 
-  while (left() > 0 && !(await examplesArrived(left()))) {
-    await pause(Math.min(EXAMPLES_POLL_MS, Math.max(left(), 0)));
+  while (left > 0 && !(await examplesArrived(left))) {
+    await pause(Math.min(EXAMPLES_POLL_MS, Math.max(until - Date.now(), 0)));
+    left = until - Date.now();
   }
 };
 

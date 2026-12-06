@@ -6,7 +6,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { namePartTooLong, profileChanges, startingName } from '../profile';
+import { namePartTooLong, profileChanges } from '../profile';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 import { ExampleDataSwitch } from './ExampleDataSwitch';
@@ -131,15 +131,18 @@ const Actions = ({
 export const EssentialsStep = ({
   hasAi,
   finish,
+  name,
+  onName,
   onContinue,
 }: {
   hasAi: boolean | undefined;
   finish: ReturnType<typeof useFinishOnboarding>;
+  name: string;
+  onName: (name: string) => void;
   onContinue: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const { user, organization } = useSession();
-  const [name, setName] = useState(() => startingName(user));
+  const { organization } = useSession();
   const [exampleData, setExampleData] = useState(true);
   const profile = useProfileSave();
   const nameError = namePartTooLong(name) ? t('name-too-long') : null;
@@ -165,7 +168,7 @@ export const EssentialsStep = ({
           </h1>
           <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
         </div>
-        <NameField name={name} error={nameError} onChange={setName} />
+        <NameField name={name} error={nameError} onChange={onName} />
         <ThemePicker />
         <Actions
           hasAi={hasAi}

@@ -4,7 +4,7 @@ import { RESET } from 'jotai/utils';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
@@ -15,6 +15,7 @@ const fresh = () => ({
   saas: true,
   providers: [] as { provider: string; label: string }[],
   providersHang: false,
+  providersGate: null as Promise<void> | null,
   memories: [] as { id: string }[],
   orgSkills: [] as { id: string }[],
   tags: [] as { id: string }[],
@@ -102,6 +103,8 @@ const handleFetch = async (request: Request) => {
 
   state.calls.push({ method: request.method, path: pathname, body });
 
+  if (pathname === '/core/v1/assistant/providers') await state.providersGate;
+
   return answer(request.method, pathname, body);
 };
 
@@ -148,7 +151,12 @@ export const render = async () => {
             createElement(
               MemoryRouter,
               { initialEntries: ['/welcome'] },
-              createElement(MainOnboarding),
+              createElement(
+                Routes,
+                null,
+                createElement(Route, { path: '/welcome', element: createElement(MainOnboarding) }),
+                createElement(Route, { path: '/', element: createElement('main', null, 'Home') }),
+              ),
             ),
           ),
         ),
@@ -214,6 +222,19 @@ export const holdInvites = () => {
     });
 };
 
+export const holdProviders = () => {
+  const waiting: (() => void)[] = [];
+
+  state.providersGate = new Promise<void>((resolve) => {
+    waiting.push(resolve);
+  });
+
+  return () =>
+    act(async () => {
+      for (const release of waiting) release();
+    });
+};
+
 export const pickSales = async () => {
   const focus = [...document.querySelectorAll('button')].find((element) =>
     element.textContent?.startsWith('Sales & CRM'),
@@ -237,6 +258,7 @@ export const reset = () => {
 };
 
 export const unmount = () => {
+  vi.restoreAllMocks();
   act(() => root?.unmount());
   document.body.innerHTML = '';
 };

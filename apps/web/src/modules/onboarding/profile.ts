@@ -1,6 +1,9 @@
 import type { Session } from '@erxes/core-contract';
 
-type Member = Pick<Session['user'], 'id' | 'email' | 'fullName' | 'username'>;
+type Member = Pick<
+  Session['user'],
+  'id' | 'email' | 'fullName' | 'username' | 'middleName' | 'lastName'
+>;
 
 const USERNAME_MAX = 60;
 
@@ -46,7 +49,8 @@ export const profileChanges = (user: Member, name: string) => {
     id: user.id,
     fullName,
     firstName,
-    ...(lastName ? { lastName } : {}),
+    ...(user.middleName ? { middleName: '' } : {}),
+    ...(lastName || user.lastName ? { lastName } : {}),
     ...(user.username ? {} : { username: usernameFor(user, fullName) }),
   };
 };

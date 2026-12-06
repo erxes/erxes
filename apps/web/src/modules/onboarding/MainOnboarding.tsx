@@ -1,7 +1,7 @@
 import { Spinner, usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -14,6 +14,7 @@ import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
 import { useNeedsOnboarding } from './OnboardingGuard';
+import { startingName } from './profile';
 import { onboardingStepState, useOnboardingScope } from './state/onboardingState';
 import { useFinishOnboarding } from './useFinishOnboarding';
 
@@ -35,6 +36,8 @@ const Centered = ({ children }: { children: ReactNode }) => (
 );
 
 const OwnerOnboarding = () => {
+  const { user } = useSession();
+  const [name, setName] = useState(() => startingName(user));
   const providers = useAssistantProviders();
   const hasAi = providers.isPending ? undefined : (providers.data?.data.length ?? 0) > 0;
   const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
@@ -48,7 +51,13 @@ const OwnerOnboarding = () => {
           {() => null}
         </QueryState>
       ) : step === 1 ? (
-        <EssentialsStep hasAi={hasAi} finish={finish} onContinue={() => setStep(2)} />
+        <EssentialsStep
+          hasAi={hasAi}
+          finish={finish}
+          name={name}
+          onName={setName}
+          onContinue={() => setStep(2)}
+        />
       ) : (
         <Suspense
           fallback={
