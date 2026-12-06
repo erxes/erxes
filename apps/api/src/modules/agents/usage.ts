@@ -1,17 +1,6 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import { GenerationTask, hook } from '@earendil-works/pi-durable';
-import {
-  agents,
-  aiUsage,
-  type Db,
-  newId,
-  requestOrgId,
-  runAs,
-  system,
-  users,
-  withOrg,
-  withOrgDetached,
-} from '@erxes/core-db';
+import { agents, aiUsage, type Db, newId, runAs, system, users, withOrg } from '@erxes/core-db';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
@@ -47,35 +36,34 @@ const tokensOf = async (client: Db, agentId: string) => {
   return row?.tokens ?? 0;
 };
 
-const tellMaker = (agent: Limited) =>
-  withOrgDetached(requestOrgId(), (tx) =>
-    runAs(system("an AI employee's limit notice"), () =>
-      notify(tx, {
-        userIds: [agent.createdBy],
-        kind: 'core.assistant.limit',
-        title: `${agent.name} reached its monthly token limit`,
-        body: 'Nothing new starts until next month or a higher limit.',
-        link: `/settings/agents/${encodeURIComponent(agent.id)}`,
-        dedupeKey: `agent-limit:${agent.id}:${new Date().toISOString().slice(0, 7)}`,
-        data: { agent: agent.name },
-        ...(agent.userId ? { actorUserId: agent.userId } : {}),
-      }),
-    ),
+const tellMaker = (client: Db, agent: Limited) =>
+  runAs(system("an AI employee's limit notice"), () =>
+    notify(client, {
+      userIds: [agent.createdBy],
+      kind: 'core.assistant.limit',
+      title: `${agent.name} reached its monthly token limit`,
+      body: 'Nothing new starts until next month or a higher limit.',
+      link: `/settings/agents/${encodeURIComponent(agent.id)}`,
+      dedupeKey: `agent-limit:${agent.id}:${new Date().toISOString().slice(0, 7)}`,
+      data: { agent: agent.name },
+      ...(agent.userId ? { actorUserId: agent.userId } : {}),
+    }),
   );
 
-/** Its tokens this month reached its limit; the first time this month, its maker hears. */
-export const overLimit = async (client: Db, agent: Limited) => {
+const overLimit = async (client: Db, agent: Limited) => {
   if (agent.monthlyTokenLimit === null) return false;
 
   if ((await tokensOf(client, agent.id)) < agent.monthlyTokenLimit) return false;
 
-  await tellMaker(agent);
+  await tellMaker(client, agent);
 
   return true;
 };
 
-export const refuseOverLimit = async (client: Db, agent: Employee) => {
-  if (agent.inTeam && (await overLimit(client, agent)))
+export const refuseOverLimit = async (orgId: string, agent: Employee) => {
+  if (!agent.inTeam) return;
+
+  if (await withOrg(orgId, (tx) => overLimit(tx, agent)))
     throw fail('LIMIT_EXCEEDED', `${agent.name} reached its monthly token limit`);
 };
 

@@ -64,6 +64,12 @@ const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string)
     : { source: 'assistant', userId };
 };
 
+const threadEmployee = async (client: Db, threadId: string) => {
+  const { actsAs } = await findThread(client, threadId);
+
+  return actsAs ? (await teamAgentOf(client, actsAs))?.agent : undefined;
+};
+
 const cleanTitle = (text: string) =>
   text
     .replace(/^["'`\s]+|["'`.\s]+$/g, '')
@@ -130,16 +136,14 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const turn = await withOrg(orgId, () => readTurnContext(request.message));
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
+  const { threadId } = request;
+  const employee = threadId && (await withOrg(orgId, (tx) => threadEmployee(tx, threadId)));
+
+  if (employee) await refuseOverLimit(orgId, { ...employee, inTeam: true });
+
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
-    const row = request.threadId
-      ? await findThread(tx, request.threadId)
-      : await createThread(tx, request);
-
-    const employee = row.actsAs ? await teamAgentOf(tx, row.actsAs) : undefined;
-
-    if (employee) await refuseOverLimit(tx, { ...employee.agent, inTeam: true });
-
-    const ran = threadUsedBy(row, employee?.agent.id);
+    const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
+    const ran = threadUsedBy(row, employee ? employee.id : undefined);
 
     const usable = await pickedModelKey(tx, {
       provider: request.provider,

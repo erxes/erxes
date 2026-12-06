@@ -36,11 +36,11 @@ type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit']
 const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
-  const chat = await withOrg(orgId, async (tx) => {
-    await refuseOverLimit(tx, await agentOrThrow(tx, id));
+  await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
-    return openChat(tx, { agentId: id, key, customerId: customerId ?? null });
-  });
+  const chat = await withOrg(orgId, (tx) =>
+    openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
+  );
 
   const scope = { orgId, key };
   const agent = agentNamed(madeAgentName(id));
@@ -75,11 +75,9 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
   const agent = agentNamed(madeAgentName(id));
   const scope = { orgId, key: tryKey(userId) };
 
-  await withOrg(orgId, async (tx) => {
-    await refuseOverLimit(tx, await agentOrThrow(tx, id));
+  await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
-    if (restart) await removeConversation(tx, agent, scope);
-  });
+  if (restart) await withOrg(orgId, (tx) => removeConversation(tx, agent, scope));
 
   return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
 };

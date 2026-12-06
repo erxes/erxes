@@ -3,7 +3,7 @@ import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/co
 import { fail } from '~/http/errors';
 import { askAgent } from '~/modules/agents/agentRun';
 import { agentNamed } from '~/modules/agents/names';
-import { overLimit } from '~/modules/agents/usage';
+import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -28,13 +28,9 @@ export const askTeamAgent = async (
   const inScope = <T>(work: (tx: Db) => Promise<T>) =>
     enterScope(assistant, orgId, () => withOrg(orgId, work));
 
-  const agent = await inScope(async (tx) => {
-    const found = await teamAgentOf(tx, task.agentId);
+  const agent = (await inScope((tx) => teamAgentOf(tx, task.agentId)))?.agent;
 
-    return found && { ...found.agent, over: await overLimit(tx, found.agent) };
-  });
-
-  if (agent?.over) throw fail('LIMIT_EXCEEDED', `${agent.name} reached its monthly token limit`);
+  if (agent) await refuseOverLimit(orgId, { ...agent, inTeam: true });
 
   const key = await withServedModel(
     await inScope(async (tx) => {
