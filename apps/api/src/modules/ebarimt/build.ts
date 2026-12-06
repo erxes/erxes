@@ -6,14 +6,22 @@ import {
 import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
-// smallest unit; PosAPI takes tögrög with two decimals, so amounts are
-// divided by 100 only here.
+// smallest unit; PosAPI takes tögrög, so amounts are divided by 100 only here.
 
 type Settings = typeof ebarimtSettings.$inferSelect;
 
 type TaxType = (typeof EBARIMT_TAX_TYPES)[number];
 
 const toTugrik = (minor: number) => Math.round(minor) / 100;
+
+/**
+ * A tax in tögrög to four decimals. PosAPI checks each line's and each
+ * sub-receipt's tax against its amount's share, so taxes go unrounded to the
+ * möngö: rounded per line, a sub-receipt's lines would not add up to its own
+ * share (25,000 and 5,000 give 2,727.28 for 30,000's 2,727.27). erxes 3 sent
+ * them so.
+ */
+const toTugrikTax = (minor: number) => Math.round(minor * 100) / 10_000;
 
 /** A GS1 barcode (EAN-8, UPC, EAN-13, GTIN-14, SSCC) whose check digit adds up. */
 const isGs1Barcode = (barcode: string) => {
@@ -154,6 +162,7 @@ interface Item {
   product: ProductInfo | null;
   taxType: TaxType;
   taxCode: string | null;
+  /** The line's taxes in the smallest unit, unrounded. */
   vat: number;
   cityTax: number;
 }
@@ -187,7 +196,7 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
   const taxed = taxType === 'VAT_ABLE';
   const vatPercent = taxed ? input.settings.vatPercent : 0;
   const cityTaxPercent = taxed ? input.settings.cityTaxPercent : 0;
-  // Prices include the taxes: VAT is its share of the price.
+  // Prices include the taxes: each tax is its share of the price, left unrounded.
   const whole = 100 + vatPercent + cityTaxPercent;
 
   return {
@@ -195,8 +204,8 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
     product,
     taxType,
     taxCode,
-    vat: Math.round((line.amount * vatPercent) / whole),
-    cityTax: Math.round((line.amount * cityTaxPercent) / whole),
+    vat: (line.amount * vatPercent) / whole,
+    cityTax: (line.amount * cityTaxPercent) / whole,
   };
 };
 
@@ -214,8 +223,8 @@ const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Setti
     qty: line.quantity,
     unitPrice: toTugrik(line.unitPrice),
     totalBonus: 0,
-    totalVAT: toTugrik(vat),
-    totalCityTax: toTugrik(cityTax),
+    totalVAT: toTugrikTax(vat),
+    totalCityTax: toTugrikTax(cityTax),
     totalAmount: toTugrik(line.amount),
     data: {},
   };
@@ -255,11 +264,14 @@ export const buildReceipt = (input: BuildInput) => {
   if (!items.length) return null;
 
   const { settings, buyer } = input;
+  const vat = sum(items, (item) => item.vat);
+  const cityTax = sum(items, (item) => item.cityTax);
 
+  // What core keeps, in whole smallest units.
   const totals = {
     totalAmount: sum(items, (item) => item.line.amount),
-    totalVat: sum(items, (item) => item.vat),
-    totalCityTax: sum(items, (item) => item.cityTax),
+    totalVat: Math.round(vat),
+    totalCityTax: Math.round(cityTax),
   };
 
   const today = input.today ?? new Date();
@@ -276,8 +288,8 @@ export const buildReceipt = (input: BuildInput) => {
     totals,
     request: {
       totalAmount: toTugrik(totals.totalAmount),
-      totalVAT: toTugrik(totals.totalVat),
-      totalCityTax: toTugrik(totals.totalCityTax),
+      totalVAT: toTugrikTax(vat),
+      totalCityTax: toTugrikTax(cityTax),
       districtCode: settings.districtCode,
       branchNo: settings.branchNo,
       merchantTin: settings.merchantTin,
@@ -291,8 +303,8 @@ export const buildReceipt = (input: BuildInput) => {
       receipts: [...byType].map(([taxType, group]) => ({
         merchantTin: settings.merchantTin,
         totalAmount: toTugrik(sum(group, (item) => item.line.amount)),
-        totalVAT: toTugrik(sum(group, (item) => item.vat)),
-        totalCityTax: toTugrik(sum(group, (item) => item.cityTax)),
+        totalVAT: toTugrikTax(sum(group, (item) => item.vat)),
+        totalCityTax: toTugrikTax(sum(group, (item) => item.cityTax)),
         taxType,
         data: {},
         items: group.map((item) => posItem(item, settings)),
