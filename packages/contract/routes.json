@@ -3272,6 +3272,16 @@
         }
       }
     },
+    "sendAgain": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/receipts/{id}/send-again"
+        }
+      }
+    },
     "setBuyer": {
       "~orpc": {
         "errorMap": {},

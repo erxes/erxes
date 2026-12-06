@@ -1,0 +1,194 @@
+import { ebarimtReceipts, newId, paymentInvoices } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { adminDb, useTestDatabase } from './db';
+import { saveEbarimt, usePosApi } from './posApi';
+import { makeDue, settle } from './settle';
+import { useTwoOrgs } from './support';
+
+const cash = (referenceId: string) => ({
+  method: 'cash' as const,
+  amount: 20_000,
+  currency: 'MNT',
+  description: `Sale ${referenceId}`,
+  referenceType: 'order',
+  referenceId,
+  dedupeKey: `sale-${referenceId}`,
+});
+
+/** Runs everything queued, retries included. */
+const runAll = async () => {
+  await settle();
+  await makeDue();
+  await settle();
+};
+
+/**
+ * A receipt PosAPI may have issued without saying so is never sent again on its own: a second
+ * bill for one sale is worse than a missing one. Staff check the eBarimt portal and send it again.
+ */
+describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  const { fake, settings } = usePosApi();
+
+  beforeAll(async () => {
+    await saveEbarimt(t.owner(), settings());
+  });
+
+  const receiptsOf = async (invoiceId: string) =>
+    (await t.owner().ebarimt.receipts({ invoiceId })).data;
+
+  let silentId = '';
+
+  it.each(['cut', 'garbled'] as const)(
+    'keeps a receipt whose answer was %s as unconfirmed',
+    async (lose) => {
+      const before = fake.bills;
+
+      fake.lose = lose;
+
+      const invoice = await t.hr().payments.recordPayment(cash(`lost-${lose}`));
+
+      try {
+        await runAll();
+      } finally {
+        fake.lose = null;
+      }
+
+      await runAll();
+      expect(await receiptsOf(invoice.id)).toMatchObject([
+        { kind: 'put', status: 'unconfirmed', inactiveAt: null },
+      ]);
+      expect(fake.bills).toBe(before + 1);
+    },
+  );
+
+  it('keeps a receipt PosAPI took but never answered for as unconfirmed, and sends it no more', async () => {
+    const before = { bills: fake.bills, puts: fake.puts.length };
+
+    fake.lose = 'silent';
+
+    const invoice = await t.hr().payments.recordPayment(cash('u1'));
+
+    silentId = invoice.id;
+
+    try {
+      await runAll();
+    } finally {
+      fake.lose = null;
+    }
+
+    const [receipt] = await receiptsOf(invoice.id);
+
+    expect(receipt).toMatchObject({ kind: 'put', status: 'unconfirmed', inactiveAt: null });
+    expect(receipt?.error).toContain('eBarimt portal');
+    expect(fake.bills).toBe(before.bills + 1);
+
+    // Asked again every way there is: nothing more is sent.
+    await t.owner().ebarimt.sync({ invoiceId: invoice.id });
+    await t.hr().payments.recordPayment(cash('u1'));
+    await runAll();
+    expect(fake.puts).toHaveLength(before.puts + 1);
+    expect(fake.bills).toBe(before.bills + 1);
+    expect(await receiptsOf(invoice.id)).toMatchObject([
+      { id: receipt?.id, status: 'unconfirmed' },
+    ]);
+  });
+
+  it('sends a receipt that never reached PosAPI again on its own', async () => {
+    const before = { bills: fake.bills, puts: fake.puts.length };
+
+    await saveEbarimt(t.owner(), { ...settings(), posApiUrl: 'http://127.0.0.1:1/posapi' });
+
+    const invoice = await t.hr().payments.recordPayment(cash('u2'));
+
+    await settle();
+    expect(await receiptsOf(invoice.id)).toMatchObject([{ kind: 'put', status: 'failed' }]);
+
+    await saveEbarimt(t.owner(), settings());
+    await runAll();
+    expect(await receiptsOf(invoice.id)).toMatchObject([{ kind: 'put', status: 'success' }]);
+    expect(fake.puts).toHaveLength(before.puts + 1);
+    expect(fake.bills).toBe(before.bills + 1);
+  });
+
+  it('holds a receipt cut off mid-send as unconfirmed, and sends no return or replacement for it', async () => {
+    const puts = fake.puts.length;
+    const deletes = fake.deletes.length;
+    const invoice = await t.hr().payments.recordPayment(cash('u3'));
+
+    // A sync that crashed while PosAPI had the receipt, ten minutes ago.
+    const [row] = await adminDb()
+      .select({ orgId: paymentInvoices.orgId })
+      .from(paymentInvoices)
+      .where(eq(paymentInvoices.id, invoice.id));
+
+    const stuck = newId();
+
+    await adminDb()
+      .insert(ebarimtReceipts)
+      .values({
+        id: stuck,
+        orgId: row?.orgId ?? '',
+        invoiceId: invoice.id,
+        kind: 'put',
+        status: 'pending',
+        buyerType: 'B2C_RECEIPT',
+        totalAmount: 20_000,
+        createdAt: sql`now() - interval '10 minutes'`,
+        updatedAt: sql`now() - interval '10 minutes'`,
+      });
+    await runAll();
+    expect(await receiptsOf(invoice.id)).toMatchObject([{ id: stuck, status: 'unconfirmed' }]);
+    expect(fake.puts).toHaveLength(puts);
+
+    await t.hr().payments.refund({
+      id: invoice.id,
+      amount: 5_000,
+      reason: 'One item back',
+      manual: true,
+    });
+    await runAll();
+
+    const receipts = await receiptsOf(invoice.id);
+
+    expect(receipts).toMatchObject([{ id: stuck, status: 'unconfirmed' }]);
+    expect(receipts[0]?.error).toContain('waits');
+    expect(fake.puts).toHaveLength(puts);
+    expect(fake.deletes).toHaveLength(deletes);
+  });
+
+  it('sends an unconfirmed receipt again once staff ask, exactly once', async () => {
+    const [held] = await receiptsOf(silentId);
+    const puts = fake.puts.length;
+
+    await expect(t.other().ebarimt.sendAgain({ id: held?.id ?? '' })).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+
+    await t.owner().ebarimt.sendAgain({ id: held?.id ?? '' });
+    await runAll();
+
+    const receipts = await receiptsOf(silentId);
+
+    expect(receipts).toMatchObject([
+      { kind: 'put', status: 'success', inactiveAt: null },
+      { id: held?.id, status: 'unconfirmed' },
+    ]);
+    expect(receipts[1]?.inactiveAt).not.toBeNull();
+    expect(fake.puts).toHaveLength(puts + 1);
+
+    // Only an unconfirmed receipt still in force goes again.
+    await expect(t.owner().ebarimt.sendAgain({ id: held?.id ?? '' })).rejects.toMatchObject({
+      status: 409,
+      code: 'RECEIPT_NOT_UNCONFIRMED',
+    });
+    await expect(t.owner().ebarimt.sendAgain({ id: receipts[0]?.id ?? '' })).rejects.toMatchObject({
+      status: 409,
+      code: 'RECEIPT_NOT_UNCONFIRMED',
+    });
+  });
+});

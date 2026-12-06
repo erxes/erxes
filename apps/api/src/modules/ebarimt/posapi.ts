@@ -34,13 +34,20 @@ const TaxpayerAnswer = z.object({
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : 'Could not reach PosAPI';
 
-const call = async (posApiUrl: string, method: string, path: string, body?: unknown) => {
+const call = async (
+  posApiUrl: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  onSent?: () => void,
+) => {
   const answer = await requestOutbound(`${posApiUrl.replace(/\/+$/, '')}${path}`, {
     method,
     body: body === undefined ? '' : JSON.stringify(body),
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     timeoutMs: 15_000,
     maxBytes: MAX_BYTES,
+    onSent,
   });
 
   const text = answer.body.toString('utf8');
@@ -65,19 +72,47 @@ export type PutResult =
       qrData: string | null;
       response: unknown;
     }
-  | { ok: false; error: string; response: unknown };
+  | {
+      ok: false;
+      error: string;
+      response: unknown;
+      /** PosAPI got the receipt and may have issued it, but its answer was lost or unreadable. */
+      unconfirmed: boolean;
+    };
 
-/** Sends a receipt; a refusal or an unreachable PosAPI comes back as `ok: false`. */
+/** What an unconfirmed receipt's error says, so staff check before sending it again. */
+export const notConfirmed = (why: string) =>
+  `PosAPI did not confirm this receipt (${why}). Check the eBarimt portal: send it again only if it shows no bill for this sale.`;
+
+/**
+ * Sends a receipt; a refusal or an unreachable PosAPI comes back as `ok: false`, and so does a
+ * receipt PosAPI got but never clearly answered for, as `unconfirmed`.
+ */
 export const putReceipt = async (posApiUrl: string, receipt: unknown): Promise<PutResult> => {
+  let sent = false;
+
   try {
-    const { json } = await call(posApiUrl, 'POST', '/rest/receipt', receipt);
+    const { json } = await call(posApiUrl, 'POST', '/rest/receipt', receipt, () => {
+      sent = true;
+    });
+
     const answer = PutAnswer.safeParse(json);
 
-    if (!answer.success || answer.data.status !== 'SUCCESS') {
+    if (!answer.success || typeof answer.data.status !== 'string') {
       return {
         ok: false,
-        error: answer.data?.message ?? 'PosAPI refused the receipt',
+        error: notConfirmed('its answer could not be read'),
         response: json,
+        unconfirmed: true,
+      };
+    }
+
+    if (answer.data.status !== 'SUCCESS') {
+      return {
+        ok: false,
+        error: answer.data.message ?? 'PosAPI refused the receipt',
+        response: json,
+        unconfirmed: false,
       };
     }
 
@@ -90,7 +125,9 @@ export const putReceipt = async (posApiUrl: string, receipt: unknown): Promise<P
       response: json,
     };
   } catch (error) {
-    return { ok: false, error: describe(error), response: null };
+    return sent
+      ? { ok: false, error: notConfirmed(describe(error)), response: null, unconfirmed: true }
+      : { ok: false, error: describe(error), response: null, unconfirmed: false };
   }
 };
 

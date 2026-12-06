@@ -966,8 +966,11 @@
       "status": {
         "pending": "Sending",
         "success": "Sent",
-        "failed": "Failed"
+        "failed": "Failed",
+        "unconfirmed": "Unconfirmed"
       },
+      "unconfirmed-help": "PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows no bill for the sale, send it again.",
+      "unconfirmed-confirm": "Send it again only if the eBarimt portal shows no bill for this sale. Otherwise the sale is billed twice.",
       "filter": "Receipts by state",
       "all": "All",
       "more": "Show more"

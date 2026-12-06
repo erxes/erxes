@@ -128,6 +128,7 @@ const {
   EBARIMT_CONFIG_IN_USE,
   EBARIMT_NOT_SET_UP,
   INVALID_URL,
+  RECEIPT_NOT_UNCONFIRMED,
   TAX_OFFICE_UNAVAILABLE,
 } = ERRORS;
 
@@ -137,6 +138,7 @@ const base = oc.errors({
   EBARIMT_CONFIG_IN_USE,
   EBARIMT_NOT_SET_UP,
   INVALID_URL,
+  RECEIPT_NOT_UNCONFIRMED,
   TAX_OFFICE_UNAVAILABLE,
 });
 
@@ -152,7 +154,9 @@ const InvoiceRef = z.object({ invoiceId: Id });
  * by the organisation's rule for its product, else by the line's `tax`,
  * else with VAT. A refund returns the receipt, or replaces it with
  * one for what is left. Receipts are sent in the background; a failed one is
- * kept with its error and sent again by `sync`. A receipt whose config is turned off is kept as
+ * kept with its error and sent again by `sync`. One PosAPI may have issued without answering
+ * (timed out, cut off) is `unconfirmed`: nothing more is sent for its invoice, not even by `sync`,
+ * until staff check the eBarimt portal and `sendAgain` it. A receipt whose config is turned off is kept as
  * failed too ("… is off"), not dropped, so turning it back on and syncing sends it. A plugin that
  * sends its own records them with `recordReceipt`, so every receipt of the organisation lists,
  * prints and reports in one place.
@@ -238,9 +242,19 @@ export const ebarimtContract = {
       path: '/ebarimt/invoices/{invoiceId}/sync',
       summary: 'Sync an invoice’s receipt',
       description:
-        'Bring the invoice’s receipt up to date in the background: send a failed one again, issue a missing one. 409 EBARIMT_NOT_SET_UP',
+        'Bring the invoice’s receipt up to date in the background: send a failed one again, issue a missing one. An unconfirmed receipt holds the invoice until `sendAgain`. 409 EBARIMT_NOT_SET_UP',
     })
     .input(InvoiceRef)
+    .output(z.object({ ok: z.literal(true) })),
+  sendAgain: base
+    .route({
+      method: 'POST',
+      path: '/ebarimt/receipts/{id}/send-again',
+      summary: 'Send an unconfirmed receipt again',
+      description:
+        'Set an unconfirmed receipt aside (it stays listed, inactive) and sync its invoice, which issues a new receipt. Only when the eBarimt portal shows no bill for the sale: else the sale is billed twice. 404 NOT_FOUND, 409 RECEIPT_NOT_UNCONFIRMED, EBARIMT_NOT_SET_UP',
+    })
+    .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),
   setBuyer: base
     .route({

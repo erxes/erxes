@@ -21,8 +21,10 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
 
 /**
  * A merchant's PosAPI and the tax office's lookup on one local server, for
- * the file's tests: `fake` is what PosAPI received (and `refuse` makes it
- * refuse receipts), `settings()` eBarimt settings that point at it.
+ * the file's tests: `fake` is what PosAPI received (`refuse` makes it
+ * refuse receipts; `lose` makes it issue the bill and then never answer,
+ * cut the connection, or answer something unreadable),
+ * `settings()` eBarimt settings that point at it.
  * The tax office knows one company, registration 1234567.
  */
 export const usePosApi = () => {
@@ -30,6 +32,7 @@ export const usePosApi = () => {
     puts: [] as Record<string, unknown>[],
     deletes: [] as Record<string, unknown>[],
     refuse: null as string | null,
+    lose: null as 'silent' | 'cut' | 'garbled' | null,
     bills: 0,
   };
 
@@ -45,6 +48,17 @@ export const usePosApi = () => {
       if (fake.refuse) return answer(res, 200, { status: 'ERROR', message: fake.refuse });
 
       fake.bills += 1;
+
+      // The bill is issued, but its answer is lost.
+      if (fake.lose === 'silent') return;
+
+      if (fake.lose === 'cut') return req.socket.destroy();
+
+      if (fake.lose === 'garbled') {
+        res.writeHead(502, { 'Content-Type': 'text/html' });
+
+        return res.end('<html>Bad gateway</html>');
+      }
 
       return answer(res, 200, {
         status: 'SUCCESS',

@@ -7,7 +7,7 @@ import {
   savePrintTemplate,
 } from '~/modules/ebarimt/printTemplates.service';
 import { emailReceipt } from '~/modules/ebarimt/receiptEmail.service';
-import { listReceipts, requestSync, setBuyer } from '~/modules/ebarimt/receipts.service';
+import { listReceipts, requestSync, sendAgain, setBuyer } from '~/modules/ebarimt/receipts.service';
 import { recordReceipt } from '~/modules/ebarimt/recordReceipt.service';
 import {
   configs,
@@ -30,6 +30,7 @@ export const ebarimtRouter = {
   receipts: scoped.ebarimt.receipts.handler(({ input }) => listReceipts(db(), input)),
   recordReceipt: scoped.ebarimt.recordReceipt.handler(({ input }) => recordReceipt(db(), input)),
   sync: scoped.ebarimt.sync.handler(({ input }) => requestSync(db(), input.invoiceId)),
+  sendAgain: scoped.ebarimt.sendAgain.handler(({ input }) => sendAgain(db(), input.id)),
   setBuyer: unscoped.ebarimt.setBuyer.handler(({ input }) => setBuyer(input)),
   findCompany: unscoped.ebarimt.findCompany.handler(({ input }) => lookUpCompany(input)),
   printTemplates: scoped.ebarimt.printTemplates.handler(() => listPrintTemplates(db())),

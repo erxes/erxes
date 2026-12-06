@@ -123,6 +123,54 @@ export const requestSync = async (client: Db, invoiceId: string) => {
 };
 
 /**
+ * Sets an unconfirmed receipt aside (inactive, still listed) and syncs its invoice, which issues a
+ * new one. Staff do it once the eBarimt portal shows no bill for the sale.
+ * 404, 409 RECEIPT_NOT_UNCONFIRMED / EBARIMT_NOT_SET_UP.
+ */
+export const sendAgain = async (client: Db, id: string) => {
+  const [receipt] = await client
+    .select()
+    .from(ebarimtReceipts)
+    .where(eq(ebarimtReceipts.id, id))
+    .limit(1);
+
+  if (!receipt?.invoiceId) throw notFound('Receipt');
+
+  const { invoice } = await invoiceToSync(client, receipt.invoiceId);
+
+  const [aside] = await client
+    .update(ebarimtReceipts)
+    .set({ inactiveAt: sql`now()`, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(ebarimtReceipts.id, receipt.id),
+        eq(ebarimtReceipts.kind, 'put'),
+        eq(ebarimtReceipts.status, 'unconfirmed'),
+        isNull(ebarimtReceipts.inactiveAt),
+      ),
+    )
+    .returning({ id: ebarimtReceipts.id });
+
+  if (!aside) {
+    throw fail(
+      'RECEIPT_NOT_UNCONFIRMED',
+      'Only an unconfirmed receipt still in force can be sent again',
+    );
+  }
+
+  await recordAudit(client, {
+    action: 'ebarimt.receipt_sent_again',
+    targetType: 'ebarimt_receipt',
+    targetId: receipt.id,
+    targetLabel: invoice.description,
+    metadata: { invoiceId: invoice.id },
+  });
+  await queueReceiptSync(client, invoice);
+
+  return { ok: true as const };
+};
+
+/**
  * Changes who the invoice's receipt is for, or whether it gets one, then syncs
  * it: an issued receipt is replaced, or returned when it gets none. A company
  * number is checked with the tax office first, so a wrong one fails here.

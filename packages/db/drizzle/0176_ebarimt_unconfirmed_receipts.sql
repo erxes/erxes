@@ -1,0 +1,2 @@
+ALTER TABLE "core_ebarimt_receipts" DROP CONSTRAINT "core_ebarimt_receipts_status_check";--> statement-breakpoint
+ALTER TABLE "core_ebarimt_receipts" ADD CONSTRAINT "core_ebarimt_receipts_status_check" CHECK ("core_ebarimt_receipts"."status" IN ('pending', 'success', 'failed', 'unconfirmed'));

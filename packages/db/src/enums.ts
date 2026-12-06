@@ -506,7 +506,11 @@ export const EBARIMT_TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'
 /** `put` issues (or replaces) a receipt; `return` cancels one. */
 export const EBARIMT_RECEIPT_KINDS = ['put', 'return'] as const;
 
-export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed'] as const;
+/**
+ * `unconfirmed`: a put PosAPI may have issued without answering. It is never sent again on its
+ * own, since a second try could bill the sale twice; staff check the eBarimt portal first.
+ */
+export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unconfirmed'] as const;
 
 /** A receipt for a person (B2C) or a company (B2B, with its tax number). */
 export const EBARIMT_BUYER_TYPES = ['B2C_RECEIPT', 'B2B_RECEIPT'] as const;

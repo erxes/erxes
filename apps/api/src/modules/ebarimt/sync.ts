@@ -1,5 +1,5 @@
 import { type Db, ebarimtReceipts, newId, withOrg } from '@erxes/core-db';
-import { and, eq, lt, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { ORPCError } from '@orpc/server';
 import { oneRow } from '~/lib/rows';
@@ -16,11 +16,9 @@ import {
   type ReceiptRow,
 } from './plan';
 import { deleteReceipt, findCompany, putReceipt } from './posapi';
+import { heldReceipt, noteWaiting } from './unconfirmed';
 
 const log = logger.child({ component: 'ebarimt' });
-
-/** A receipt pending this long was cut off mid-call: it no longer holds the invoice. */
-const STUCK = sql`now() - interval '5 minutes'`;
 
 /** Thrown while another sync holds the invoice: the job runs again later. */
 class InvoiceBusy extends Error {
@@ -110,6 +108,17 @@ const planFor = async (read: Read) => {
   return { kind: 'put', previous: active, buyer, built } satisfies Plan;
 };
 
+/** Whether the invoice now wants another receipt than the unconfirmed one it holds. */
+const wantsOther = (held: ReceiptRow, plan: Plan | null, read: Read) => {
+  if (!plan) return (read.invoice.taxReceipt ? keptAmount(read.invoice) : 0) !== held.totalAmount;
+
+  return (
+    plan.kind !== 'put' ||
+    plan.built.totals.totalAmount !== held.totalAmount ||
+    !sameBuyer(held, plan.buyer)
+  );
+};
+
 const buyerColumns = (buyer: Buyer) => ({
   buyerType: buyer.type,
   customerTin: buyer.customerTin,
@@ -144,10 +153,9 @@ const rowOf = (plan: Plan) => {
 
 /**
  * Takes the invoice for this sync: a pending receipt row, one per invoice
- * (a unique index). A row left pending by a crash frees the invoice after
- * a while. Throws InvoiceBusy when another sync holds it or the issued
- * receipt changed since it was read. With `refused`, the row is stored as
- * failed with it instead, and nothing is sent.
+ * (a unique index; `heldReceipt` frees one a crash left). Throws InvoiceBusy
+ * when another sync holds it or the issued receipt changed since it was read.
+ * With `refused`, the row is stored as failed with it instead, and nothing is sent.
  */
 const claim = async (
   tx: Db,
@@ -156,17 +164,6 @@ const claim = async (
   plan: Plan,
   refused: string | null,
 ) => {
-  await tx
-    .update(ebarimtReceipts)
-    .set({ status: 'failed', error: 'Interrupted before PosAPI answered', updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(ebarimtReceipts.invoiceId, invoiceId),
-        eq(ebarimtReceipts.status, 'pending'),
-        lt(ebarimtReceipts.updatedAt, STUCK),
-      ),
-    );
-
   if ((await activeReceipt(tx, invoiceId))?.id !== (plan.previous?.id ?? undefined)) {
     throw new InvoiceBusy();
   }
@@ -218,7 +215,7 @@ const send = async (posApiUrl: string, plan: Plan) => {
       billId && billDate ? await deleteReceipt(posApiUrl, { id: billId, date: billDate }) : null;
 
     return error
-      ? { ok: false as const, error, response: null }
+      ? { ok: false as const, error, response: null, unconfirmed: false }
       : { ok: true as const, response: null };
   }
 
@@ -240,7 +237,7 @@ const record = async (
     await tx
       .update(ebarimtReceipts)
       .set({
-        status: answer.ok ? 'success' : 'failed',
+        status: answer.ok ? 'success' : answer.unconfirmed ? 'unconfirmed' : 'failed',
         error: answer.ok ? null : answer.error.slice(0, 500),
         response: answer.response,
         billId: issued?.billId,
@@ -305,7 +302,15 @@ const syncReceipt = async (orgId: string, invoiceId: string) => {
 
   if (!read) return null;
 
+  const held = await withOrg(orgId, (tx) => heldReceipt(tx, invoiceId));
   const plan = await planFor(read);
+
+  if (held) {
+    if (wantsOther(held, plan, read)) await withOrg(orgId, (tx) => noteWaiting(tx, held));
+    log.info({ orgId, invoiceId, receiptId: held.id }, 'eBarimt receipt waits for staff');
+
+    return null;
+  }
 
   if (!plan) return null;
 
@@ -325,11 +330,15 @@ const syncReceipt = async (orgId: string, invoiceId: string) => {
 
   log[answer.ok ? 'info' : 'warn'](
     { orgId, invoiceId, receiptId: receipt.id, kind: receipt.kind, error: recorded.error },
-    answer.ok ? 'eBarimt receipt sent' : 'PosAPI refused an eBarimt receipt',
+    answer.ok ? 'eBarimt receipt sent' : 'PosAPI refused or did not confirm an eBarimt receipt',
   );
 
-  // No answer at all (unreachable, timed out): worth another try. A refusal waits for a fix.
-  return { receipt: recorded, retry: !answer.ok && answer.response === null };
+  // PosAPI never got it (unreachable): worth another try. A refusal waits for a fix, an
+  // unconfirmed receipt for staff.
+  return {
+    receipt: recorded,
+    retry: !answer.ok && !answer.unconfirmed && answer.response === null,
+  };
 };
 
 /** Syncs an invoice's receipt; tried again while another sync holds the invoice or PosAPI is down. */
