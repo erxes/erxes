@@ -1,12 +1,16 @@
-export const stubbed = { hasPassword: false };
+export const stubbed = {
+  hasPassword: false,
+  fullName: null as string | null,
+  username: null as string | null,
+};
 
 export const sessionModule = {
   useSession: () => ({
     user: {
       id: 'u1',
       email: 'owner@acme.test',
-      fullName: null,
-      username: null,
+      fullName: stubbed.fullName,
+      username: stubbed.username,
       avatarUrl: null,
       role: 'owner',
       onboardedAt: null,

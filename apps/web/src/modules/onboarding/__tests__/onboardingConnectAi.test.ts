@@ -81,6 +81,30 @@ describe('a self-hosted owner with no AI provider', () => {
     expect(button('Open workspace')).toBeDefined();
   });
 
+  it('shows a failed plan lookup with a retry', async () => {
+    state.failing.add('/core/v1/plan');
+    await render();
+
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+
+    state.failing.clear();
+    await click('Try again');
+
+    await vi.waitFor(() => expect(button('Try again')).toBeUndefined());
+  });
+
+  it('shows a failed provider list with a retry instead of hiding the card', async () => {
+    state.failing.add('/core/v1/integrations');
+    await render();
+
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+
+    state.failing.clear();
+    await click('Try again');
+
+    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
+  });
+
   it('opens the workspace as before when the card is left alone', async () => {
     await render();
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));

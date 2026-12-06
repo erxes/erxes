@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type * as Files from '~/lib/files';
+import type * as Attachments from '~/modules/assistant/attachments';
 import {
   AI,
   button,
@@ -20,6 +21,21 @@ import {
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
+const checking = vi.hoisted(() => ({ gate: null as Promise<void> | null }));
+
+vi.mock('~/modules/assistant/attachments', async (original) => {
+  const actual = await original<typeof Attachments>();
+
+  return {
+    ...actual,
+    checkFile: async (file: File) => {
+      await checking.gate;
+
+      return actual.checkFile(file);
+    },
+  };
+});
+
 vi.mock('~/lib/files', async (original) => ({
   ...(await original<typeof Files>()),
   uploadFile: (file: File) => Promise.resolve({ id: 'f1', name: file.name }),
@@ -27,7 +43,10 @@ vi.mock('~/lib/files', async (original) => ({
 
 beforeAll(setUp);
 
-beforeEach(reset);
+beforeEach(() => {
+  reset();
+  checking.gate = null;
+});
 
 afterEach(unmount);
 
@@ -104,6 +123,29 @@ describe('where the customers are today', () => {
 
     expect(picked()).toMatch(/^Spreadsheets or files/);
     expect(document.activeElement?.textContent).toMatch(/^Spreadsheets or files/);
+  });
+
+  it('waits for a file still being checked, and drops it once Nowhere yet is picked', async () => {
+    const gate: { open?: () => void } = {};
+
+    checking.gate = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+
+    await toCustomers();
+    await choose('Another CRM');
+    await choose('HubSpot');
+    await drop(new File(['name\nAda'], 'export.csv', { type: 'text/csv' }));
+
+    expect(button('Continue')?.disabled).toBe(true);
+
+    await choose('Nowhere yet');
+    await act(async () => {
+      gate.open?.();
+    });
+    await finish();
+
+    expect(sentText()).not.toContain('data-files');
   });
 
   it('asks the agent to connect a named system through MCP or its API', async () => {

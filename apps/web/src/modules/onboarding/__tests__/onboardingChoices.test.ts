@@ -20,6 +20,7 @@ import {
   unmount,
   FIRST_QUESTION,
   choose,
+  setUpWorkspace,
 } from './onboardingHarness';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
@@ -82,6 +83,41 @@ describe('the example data choice', () => {
 
     await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull());
     expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+const startFresh = async () => {
+  state.providers = [AI];
+  await render();
+  await click('Continue');
+  await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+  await setUpWorkspace();
+  await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull());
+};
+
+const reload = async () => {
+  unmount();
+  await render();
+  await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull(), { timeout: 10_000 });
+};
+
+describe('the example data choice after a reload', () => {
+  it('stays on for a fresh start', async () => {
+    await startFresh();
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+
+    await reload();
+
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('stays off once the owner turned it off', async () => {
+    await startFresh();
+    await flip();
+
+    await reload();
+
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
   });
 });
 

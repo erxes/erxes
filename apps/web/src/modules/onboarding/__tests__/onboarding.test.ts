@@ -8,6 +8,8 @@ import {
   nameInput,
   FIRST_QUESTION,
   choose,
+  earlier,
+  made,
   readinessRows,
   remember,
   render,
@@ -75,9 +77,7 @@ describe('without an AI provider', () => {
     await vi.waitFor(() =>
       expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: true, language: 'en' }]),
     );
-    expect(callsTo('/users/u1')).toEqual([
-      { fullName: 'owner', firstName: 'owner', username: 'owner' },
-    ]);
+    expect(callsTo('/users/u1')).toEqual([{ fullName: 'owner', username: 'owner' }]);
   });
 });
 
@@ -108,8 +108,9 @@ describe('saved onboarding progress', () => {
 describe('with an AI provider', () => {
   it('asks three questions with no chat box, sends the answers once from /welcome, and the checklist follows live counts', async () => {
     state.providers = [AI];
-    state.memories = [{ id: 'm1' }, { id: 'm2' }];
-    state.tags = [{ id: 't1' }, { id: 't2' }, { id: 't3' }];
+    state.memories = [made('m1', 'business_profile'), earlier('m2', 'preferred_language')];
+    state.tags = [made('t1'), made('t2'), earlier('t3')];
+    state.orgSkills = [earlier('s1')];
     await render();
 
     await vi.waitFor(() => expect(text()).toContain('Setup'));
@@ -149,8 +150,8 @@ describe('with an AI provider', () => {
     await vi.waitFor(() =>
       expect(readinessRows()).toEqual([
         'Profile & theme',
-        'Business context in memory2',
-        'Customer tags ready3',
+        'Business profile saved',
+        'Customer tags created2',
       ]),
     );
     expect(document.querySelector('textarea')).toBeNull();

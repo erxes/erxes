@@ -10,6 +10,10 @@ const LIVE_POLL_MS = 4000;
 
 const TAGS_INPUT = { type: 'customer' } as const;
 
+const NEWEST_CUSTOMERS = { limit: 100 } as const;
+
+const BUSINESS_PROFILE = 'business_profile';
+
 const CHANNEL_APPS: Record<Channel, readonly string[]> = {
   messenger: ['facebook'],
   email: ['smtp', 'amazon-ses', 'sendgrid'],
@@ -19,6 +23,8 @@ const CHANNEL_APPS: Record<Channel, readonly string[]> = {
 };
 
 type Count = number | 'failed';
+
+type Row = { key: string; count: Count; shown: boolean; capped?: boolean };
 
 const countOf = <T,>(query: UseQueryResult<T>, count: (data: T) => number): Count => {
   if (query.data !== undefined) return count(query.data);
@@ -34,16 +40,28 @@ const READINESS_KEYS = [
   orpc.integrations.connections.key(),
 ];
 
-export const useReadiness = (live: boolean, answers: SetupAnswers) => {
+const madeSince = (since: string | null) => {
+  const start = since === null ? null : Date.parse(since);
+
+  return (row: { createdAt: string; updatedAt?: string }) =>
+    start !== null && Date.parse(row.updatedAt ?? row.createdAt) >= start;
+};
+
+export const useReadiness = (live: boolean, answers: SetupAnswers, since: string | null) => {
   const refetchInterval = live ? LIVE_POLL_MS : false;
   const importing = answers.source === 'tool' || answers.source === 'files';
   const apps = answers.channels.flatMap((channel) => CHANNEL_APPS[channel]);
+  const fresh = madeSince(since);
   const memories = useQuery(orpc.assistant.memories.queryOptions({ refetchInterval }));
   const skills = useQuery(orpc.assistant.skills.queryOptions({ refetchInterval }));
   const tags = useQuery(orpc.tags.list.queryOptions({ input: TAGS_INPUT, refetchInterval }));
 
   const customers = useQuery(
-    orpc.customers.list.queryOptions({ input: { limit: 1 }, refetchInterval, enabled: importing }),
+    orpc.customers.list.queryOptions({
+      input: NEWEST_CUSTOMERS,
+      refetchInterval,
+      enabled: importing,
+    }),
   );
 
   const connections = useQuery(
@@ -54,17 +72,44 @@ export const useReadiness = (live: boolean, answers: SetupAnswers) => {
     }),
   );
 
-  const rows = [
-    { key: 'memory', count: countOf(memories, (data) => data.data.length) },
-    { key: 'skill', count: countOf(skills, (data) => data.personal.length + data.org.length) },
-    { key: 'tags', count: countOf(tags, (data) => data.data.length) },
+  const imported = countOf(
+    customers,
+    (data) => data.data.filter(({ createdAt }) => fresh({ createdAt })).length,
+  );
+
+  const rows: Row[] = [
+    {
+      key: 'memory',
+      shown: false,
+      count: countOf(
+        memories,
+        (data) => data.data.filter((row) => row.key === BUSINESS_PROFILE && fresh(row)).length,
+      ),
+    },
+    { key: 'skill', shown: false, count: countOf(skills, (data) => data.org.filter(fresh).length) },
+    {
+      key: 'tags',
+      shown: true,
+      count: countOf(
+        tags,
+        (data) => data.data.filter(({ createdAt }) => fresh({ createdAt })).length,
+      ),
+    },
     ...(importing
-      ? [{ key: 'customers', count: countOf(customers, (data) => data.totalCount ?? 0) }]
+      ? [
+          {
+            key: 'customers',
+            shown: true,
+            count: imported,
+            capped: imported === NEWEST_CUSTOMERS.limit,
+          },
+        ]
       : []),
     ...(apps.length > 0
       ? [
           {
             key: 'channels',
+            shown: true,
             count: countOf(
               connections,
               (data) =>
@@ -92,7 +137,8 @@ export const useRefreshReadiness = () => {
     Promise.all(READINESS_KEYS.map((queryKey) => client.invalidateQueries({ queryKey })));
 };
 
-const ReadinessRow = ({ label, count }: { label: string; count: Count | null }) => {
+const ReadinessRow = ({ label, row }: { label: string; row: Row | null }) => {
+  const count = row?.count ?? null;
   const done = count === null || (count !== 'failed' && count > 0);
   const failed = count === 'failed';
 
@@ -110,8 +156,10 @@ const ReadinessRow = ({ label, count }: { label: string; count: Count | null }) 
         )}
       </span>
       <span className="flex-1 text-muted-foreground group-data-done:text-foreground">{label}</span>
-      {typeof count === 'number' && count > 0 && (
-        <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+      {row?.shown && typeof count === 'number' && count > 0 && (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {row.capped ? `${count}+` : count}
+        </span>
       )}
     </li>
   );
@@ -125,9 +173,9 @@ export const Readiness = ({ readiness }: { readiness: ReturnType<typeof useReadi
     <section className="flex flex-col gap-3 rounded-xl border bg-background p-4">
       <h2 className="text-sm font-semibold">{t('ready-title')}</h2>
       <ul className="flex flex-col gap-2.5" aria-label={t('ready-title')}>
-        <ReadinessRow label={t('ready-profile')} count={null} />
-        {readiness.rows.map(({ key, count }) => (
-          <ReadinessRow key={key} label={t(`ready-${key}`)} count={count} />
+        <ReadinessRow label={t('ready-profile')} row={null} />
+        {readiness.rows.map((row) => (
+          <ReadinessRow key={row.key} label={t(`ready-${row.key}`)} row={row} />
         ))}
       </ul>
       {readiness.failed && (

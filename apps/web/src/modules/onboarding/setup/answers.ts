@@ -34,6 +34,12 @@ export const setupAnswersState = storedFamily({
   initial: { focus: null, size: null, source: null, tool: '', channels: [] },
 });
 
+export const exampleDataChoiceState = storedFamily({
+  key: 'erxes:onboarding:example-data',
+  schema: z.boolean().nullable(),
+  initial: null,
+});
+
 type T = TFunction<'core-onboarding'>;
 
 const RAW = { interpolation: { escapeValue: false } };

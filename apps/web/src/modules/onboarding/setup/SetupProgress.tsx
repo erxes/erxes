@@ -57,8 +57,8 @@ const unavailable = (view: View, threadId: string | null, onReset: () => void) =
   return null;
 };
 
-const progressTitle = (view: View) => {
-  if (view.busy) return 'setting-up';
+const progressTitle = (view: View, running: boolean) => {
+  if (running) return 'setting-up';
 
   return view.sendError || view.transcript.failure ? 'setup-stopped' : 'set-up';
 };
@@ -66,10 +66,14 @@ const progressTitle = (view: View) => {
 export const SetupProgress = ({
   view,
   threadId,
+  running,
+  onResume,
   onReset,
 }: {
   view: View;
   threadId: string | null;
+  running: boolean;
+  onResume: () => void;
   onReset: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -83,12 +87,12 @@ export const SetupProgress = ({
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <AssistantAvatar size={28} follow />
         <h2 className="text-sm font-semibold">
-          {t(progressTitle(view), { organization: organization.name })}
+          {t(progressTitle(view, running), { organization: organization.name })}
         </h2>
       </header>
       <Transcript
         messages={view.transcript.messages.filter((message) => message.role !== 'user')}
-        footer={<TranscriptFooter view={view} />}
+        footer={<TranscriptFooter view={view} resume={{ label: t('resume'), onClick: onResume }} />}
         actions={view.actions}
       />
     </div>

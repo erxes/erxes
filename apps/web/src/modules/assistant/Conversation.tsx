@@ -66,11 +66,19 @@ const OutOfCredits = ({ buyUrl }: { buyUrl: string | null }) => {
   );
 };
 
-const RunFailure = ({ failure }: { failure: TranscriptFailure }) =>
+type FailureAction = { label: string; onClick: () => void };
+
+const RunFailure = ({
+  failure,
+  resume,
+}: {
+  failure: TranscriptFailure;
+  resume: FailureAction | undefined;
+}) =>
   failure.kind === 'credits' ? (
     <OutOfCredits buyUrl={failure.buyUrl} />
   ) : (
-    <ChatFailure message={failure.message} />
+    <ChatFailure message={failure.message} action={resume} />
   );
 
 const SendFailure = ({ error, onRetry }: { error: Error; onRetry: () => void }) => {
@@ -104,7 +112,13 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
-export const TranscriptFooter = ({ view }: { view: ReturnType<typeof useConversation> }) => {
+export const TranscriptFooter = ({
+  view,
+  resume,
+}: {
+  view: ReturnType<typeof useConversation>;
+  resume?: FailureAction;
+}) => {
   const { t } = useTranslation('assistant');
   const { transcript, watch } = view;
 
@@ -113,7 +127,7 @@ export const TranscriptFooter = ({ view }: { view: ReturnType<typeof useConversa
       {view.busy && transcript.messages.at(-1)?.role !== 'assistant' && (
         <WorkingRow label={t('working', 'Working on it…')} />
       )}
-      {transcript.failure && <RunFailure failure={transcript.failure} />}
+      {transcript.failure && <RunFailure failure={transcript.failure} resume={resume} />}
       {view.sendError && <SendFailure error={view.sendError} onRetry={view.retry} />}
       {watch.error && (
         <ChatFailure

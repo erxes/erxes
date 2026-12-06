@@ -1,13 +1,8 @@
 import type { Session } from '@erxes/core-contract';
 
-type Member = Pick<
-  Session['user'],
-  'id' | 'email' | 'fullName' | 'username' | 'middleName' | 'lastName'
->;
+type Member = Pick<Session['user'], 'id' | 'email' | 'fullName' | 'username'>;
 
 const USERNAME_MAX = 60;
-
-const NAME_PART_MAX = 100;
 
 const emailName = (email: string | null) => email?.split('@')[0] ?? '';
 
@@ -29,28 +24,15 @@ const usernameFor = (user: Member, fullName: string) =>
 
 const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
 
-const nameParts = (fullName: string) => {
-  const [firstName = fullName, ...rest] = fullName.split(' ');
-
-  return { firstName, lastName: rest.join(' ') };
-};
-
-export const namePartTooLong = (name: string) =>
-  Object.values(nameParts(tidy(name))).some((part) => part.length > NAME_PART_MAX);
-
 export const profileChanges = (user: Member, name: string) => {
   const fullName = tidy(name);
+  const renamed = fullName !== '' && fullName !== user.fullName;
 
-  if (!fullName || (fullName === user.fullName && user.username)) return null;
-
-  const { firstName, lastName } = nameParts(fullName);
+  if (!fullName || (!renamed && user.username)) return null;
 
   return {
     id: user.id,
-    fullName,
-    firstName,
-    ...(user.middleName ? { middleName: '' } : {}),
-    ...(lastName || user.lastName ? { lastName } : {}),
+    ...(renamed ? { fullName } : {}),
     ...(user.username ? {} : { username: usernameFor(user, fullName) }),
   };
 };

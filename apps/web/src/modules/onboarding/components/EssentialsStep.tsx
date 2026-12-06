@@ -6,7 +6,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { namePartTooLong, profileChanges } from '../profile';
+import { profileChanges } from '../profile';
 import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 import { ConnectAiCard } from './ConnectAiCard';
@@ -23,7 +23,7 @@ const useProfileSave = () => {
     orpc.users.update.mutationOptions({
       onSuccess: (updated) =>
         client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-          current
+          current?.user.id === updated.id
             ? {
                 ...current,
                 user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
@@ -49,11 +49,8 @@ const useProfileSave = () => {
   return { save, saving: update.isPending };
 };
 
-const nameErrorKey = (name: string, tried: boolean) => {
-  if (namePartTooLong(name)) return 'name-too-long';
-
-  return tried && !name.trim() ? 'name-required' : null;
-};
+const nameErrorKey = (name: string, tried: boolean) =>
+  tried && !name.trim() ? 'name-required' : null;
 
 const NameField = ({
   name,
@@ -183,7 +180,7 @@ export const EssentialsStep = ({
 
           setTried(true);
 
-          if (hasAi === undefined || blank || namePartTooLong(name) || busy) return;
+          if (hasAi === undefined || blank || busy) return;
 
           profile.save(name, () => {
             if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;

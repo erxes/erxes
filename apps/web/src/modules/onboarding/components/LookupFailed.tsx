@@ -2,16 +2,15 @@ import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
 
-type Refreshed = {
+type Lookup = {
   isError: boolean;
-  data: unknown;
   error: Error | null;
   refetch: () => Promise<unknown>;
 };
 
-export const RefreshFailed = ({ queries }: { queries: Refreshed[] }) => {
+export const LookupFailed = ({ queries }: { queries: Lookup[] }) => {
   const { t } = useTranslation('common', { keyPrefix: 'query-state' });
-  const failed = queries.filter((query) => query.isError && query.data !== undefined);
+  const failed = queries.filter((query) => query.isError);
   const [first] = failed;
 
   if (!first) return null;

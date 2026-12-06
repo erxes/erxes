@@ -9,8 +9,11 @@ import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
-import { setupAnswersState } from '../setup/answers';
+import { exampleDataChoiceState, setupAnswersState } from '../setup/answers';
 import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
+import { earlier, type Made, OPENAI, threadRow } from './onboardingFixtures';
+
+export { earlier, made } from './onboardingFixtures';
 
 const fresh = () => ({
   saas: true,
@@ -18,9 +21,11 @@ const fresh = () => ({
   providersHang: false,
   providersGate: null as Promise<void> | null,
   aiKeyRefused: false,
-  memories: [] as { id: string }[],
-  orgSkills: [] as { id: string }[],
-  tags: [] as { id: string }[],
+  memories: [] as Made[],
+  orgSkills: [] as Made[],
+  tags: [] as Made[],
+  customers: [earlier('c1')],
+  runFailure: null as { reason: string; detail: string } | null,
   connections: [] as { id: string; key: string; status: string }[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
@@ -59,29 +64,9 @@ const GETS: Record<string, () => unknown> = {
   '/core/v1/tags': () => ({ data: state.tags }),
   '/core/v1/integrations/connections': () => ({ data: state.connections }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
-  '/core/v1/customers': () => ({ data: [{ id: 'c1' }] }),
+  '/core/v1/customers': () => ({ data: state.customers }),
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
-};
-
-const OPENAI = {
-  key: 'openai',
-  plugin: null,
-  connection: null,
-  name: 'OpenAI',
-  summary: '',
-  category: 'ai',
-  countries: [],
-  permission: 'assistant.manage',
-  scopes: ['org', 'personal'],
-  dashboard: null,
-  keyed: true,
-  fields: [{ key: 'apiKey', label: 'API key', type: 'secret', optional: false }],
-  payments: null,
-  sms: false,
-  oauth: null,
-  status: { state: 'not-set-up', count: 0 },
-  actions: [],
 };
 
 const connectAi = () => {
@@ -135,12 +120,17 @@ const refusedSend = () => {
 const threadOf = (pathname: string) =>
   /^\/core\/v1\/assistant\/threads\/([^/]+)/.exec(pathname)?.[1];
 
-const IDLE_VIEW = { value: { entries: [], docs: {} } };
+const idleView = () => ({
+  value: {
+    entries: [],
+    docs: state.runFailure ? { 'pi.live': { runFailure: state.runFailure } } : {},
+  },
+});
 
 const watched = () => {
   state.onWatch?.();
 
-  return new Response(`event: message\ndata: ${JSON.stringify(IDLE_VIEW)}\n\nevent: done\n\n`, {
+  return new Response(`event: message\ndata: ${JSON.stringify(idleView())}\n\nevent: done\n\n`, {
     headers: { 'content-type': 'text/event-stream' },
   });
 };
@@ -158,6 +148,8 @@ const answer = (method: string, pathname: string, body: unknown) => {
   }
 
   if (thread && pathname.endsWith('/watch')) return watched();
+
+  if (thread && method === 'GET') return Response.json(threadRow(thread));
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
     return new Promise<Response>(() => undefined);
@@ -216,6 +208,7 @@ const forget = () => {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingThreadState(scope), RESET);
     store.set(setupAnswersState(scope), RESET);
+    store.set(exampleDataChoiceState(scope), RESET);
   }
 };
 

@@ -15,6 +15,7 @@ import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
 import { ONBOARDING_NS } from '../i18n';
 import { OptionCards } from '../setup/OptionCards';
+import { LookupFailed } from './LookupFailed';
 
 const ProviderKeys = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -53,7 +54,7 @@ export const ConnectAiCard = () => {
   const text = useIntegrationText();
   const offered = useOffered();
   const managed = useManagedAi();
-  const { integrations } = useKeyedIntegrations();
+  const { integrations, listed } = useKeyedIntegrations();
   const [picked, setPicked] = useState<string | null>(null);
 
   const providers = integrations.filter(
@@ -63,7 +64,11 @@ export const ConnectAiCard = () => {
 
   const integration = providers.find(({ key }) => key === picked) ?? providers[0];
 
-  if (managed || !integration) return null;
+  if (managed) return null;
+
+  if (listed.isError) return <LookupFailed queries={[listed]} />;
+
+  if (!integration) return null;
 
   return (
     <details className="group rounded-xl border bg-background">

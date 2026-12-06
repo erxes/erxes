@@ -27,6 +27,8 @@ export const useAttachments = () => {
   const { toast } = useToast();
   const [items, setItems] = useState<Upload[]>([]);
   const uploads = useRef(new Map<string, AbortController>());
+  const batch = useRef(0);
+  const [checking, setChecking] = useState(0);
 
   useEffect(() => {
     const open = uploads.current;
@@ -79,11 +81,18 @@ export const useAttachments = () => {
     if (files.length > room)
       refuse(t('attach.max', 'Attach up to {{max}} files', { max: ASSISTANT_FILES_MAX }));
 
+    const picked = files.slice(0, Math.max(0, room));
+    const current = batch.current;
+
+    setChecking((count) => count + picked.length);
+
     const checked = await Promise.all(
-      files
-        .slice(0, Math.max(0, room))
-        .map(async (file) => ({ name: file.name, check: await checkFile(file) })),
+      picked.map(async (file) => ({ name: file.name, check: await checkFile(file) })),
     );
+
+    setChecking((count) => Math.max(0, count - picked.length));
+
+    if (current !== batch.current) return;
 
     checked.forEach(({ name, check }) => {
       if (check.ok) start(check.file);
@@ -103,9 +112,13 @@ export const useAttachments = () => {
     add: (files: File[]) => void add(files),
     remove,
     full: items.length >= ASSISTANT_FILES_MAX,
-    uploading: items.some((item) => item.status === 'uploading'),
+    uploading: checking > 0 || items.some((item) => item.status === 'uploading'),
     files: items.flatMap((item) => (item.status === 'ready' ? [item.file] : [])),
-    clear: () => setItems([]),
+    clear: () => {
+      batch.current += 1;
+      uploads.current.forEach((upload) => upload.abort());
+      setItems([]);
+    },
   };
 };
 

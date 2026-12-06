@@ -7,6 +7,7 @@ import {
   click,
   holdInvites,
   holdProviders,
+  made,
   nameInput,
   FIRST_QUESTION,
   setUpWorkspace,
@@ -21,6 +22,7 @@ import {
   type,
   unmount,
 } from './onboardingHarness';
+import { stubbed } from './sessionStub';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
@@ -118,11 +120,11 @@ describe('when a lookup fails', () => {
     });
 
     state.failing.clear();
-    state.memories = [{ id: 'm1' }];
+    state.memories = [made('m1', 'business_profile')];
     await click('Try again');
 
     await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
-    expect(readinessRows()).toEqual(['Profile & theme', 'Business context in memory1']);
+    expect(readinessRows()).toEqual(['Profile & theme', 'Business profile saved']);
   });
 });
 
@@ -139,19 +141,31 @@ describe('Essentials', () => {
     expect(callsTo('/auth/onboarded')).toEqual([]);
   });
 
-  it('blocks a name part over 100 characters with an inline message', async () => {
+  it('saves a long name whole and lets the server split it', async () => {
+    const long = `Mary Jane ${'a'.repeat(100)}`;
+
     await render();
-
     await vi.waitFor(() => expect(nameInput()).not.toBeNull());
-    await type(nameInput(), `${'a'.repeat(101)} Smith`);
-
-    expect(text()).toContain('First and last name: 100 characters each at most');
-
+    await type(nameInput(), long);
     await click('Open workspace');
-    await settle();
 
-    expect(callsTo('/users/u1')).toEqual([]);
-    expect(callsTo('/auth/onboarded')).toEqual([]);
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toHaveLength(1));
+    expect(callsTo('/users/u1')).toEqual([{ fullName: long, username: 'owner' }]);
+  });
+
+  it('adds only the missing username when the name is unchanged', async () => {
+    stubbed.fullName = 'Ada Byron Lovelace';
+
+    try {
+      await render();
+      await vi.waitFor(() => expect(nameInput()?.value).toBe('Ada Byron Lovelace'));
+      await click('Open workspace');
+
+      await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toHaveLength(1));
+      expect(callsTo('/users/u1')).toEqual([{ username: 'owner' }]);
+    } finally {
+      stubbed.fullName = null;
+    }
   });
 
   it('keeps failed and newly typed invite emails, and drops the ones sent', async () => {

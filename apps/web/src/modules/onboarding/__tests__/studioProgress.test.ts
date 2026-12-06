@@ -8,7 +8,9 @@ import {
   callsTo,
   choose,
   click,
+  earlier,
   holdWatch,
+  made,
   FIRST_QUESTION,
   setUpWorkspace,
   queryClient,
@@ -47,33 +49,90 @@ describe('the AI setup progress', () => {
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
     await settle();
 
+    expect(text()).toContain('Setting up Acme…');
+
     state.onWatch = () => {
-      state.memories = [{ id: 'm1' }];
+      state.memories = [made('m1', 'business_profile')];
     };
 
     await release();
 
-    await vi.waitFor(() => expect(readinessRows()).toContain('Business context in memory1'), {
+    await vi.waitFor(() => expect(readinessRows()).toContain('Business profile saved'), {
       timeout: 3000,
     });
   });
 
   it('shows a failed refresh with a retry while the last counts stay on screen', async () => {
-    state.memories = [{ id: 'm1' }];
+    state.memories = [made('m1', 'business_profile')];
     await openStudio();
     await setUpWorkspace();
-    await vi.waitFor(() => expect(readinessRows()).toContain('Business context in memory1'));
+    await vi.waitFor(() => expect(readinessRows()).toContain('Business profile saved'));
 
     state.failing.add('/core/v1/assistant/memories');
     await act(() => queryClient.refetchQueries({ queryKey: orpc.assistant.memories.key() }));
 
     await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'));
-    expect(readinessRows()).toContain('Business context in memory1');
+    expect(readinessRows()).toContain('Business profile saved');
 
     state.failing.clear();
     await click('Try again');
 
     await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
+  });
+});
+
+describe('the checklist', () => {
+  it('ticks only what this setup saved, not what the workspace already had', async () => {
+    state.providers = [AI];
+    state.memories = [earlier('m1', 'business_profile'), made('m2', 'preferred_language')];
+    state.orgSkills = [earlier('s1')];
+    state.tags = [earlier('t1')];
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Acme is set up'), { timeout: 10_000 });
+    await settle();
+    expect(readinessRows()).toEqual(['Profile & theme']);
+
+    state.memories = [made('m1', 'business_profile')];
+    state.orgSkills = [made('s2')];
+    state.tags = [earlier('t1'), made('t2')];
+    await act(() => queryClient.invalidateQueries());
+
+    await vi.waitFor(() =>
+      expect(readinessRows()).toEqual([
+        'Profile & theme',
+        'Business profile saved',
+        'Workspace skill saved',
+        'Customer tags created1',
+      ]),
+    );
+  });
+});
+
+describe('a setup run that stopped', () => {
+  it('continues the same setup from the Continue button', async () => {
+    state.providers = [AI];
+    state.runFailure = { reason: 'no_model', detail: 'Model openai/x is not available' };
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Setup stopped'), { timeout: 10_000 });
+    expect(text()).toContain('Model openai/x is not available');
+
+    state.runFailure = null;
+    await click('Continue');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    expect(callsTo('/assistant/send')[0]).toMatchObject({
+      threadId: 'thread-1',
+      message: {
+        parts: [
+          { type: 'text', text: 'Continue setting up from where you stopped.' },
+          { type: 'data-page', data: { path: '/welcome' } },
+        ],
+      },
+    });
   });
 });
 

@@ -1,10 +1,13 @@
+import { IconArrowRight } from '@tabler/icons-react';
 import { useIsMutating } from '@tanstack/react-query';
-import { Spinner, usePreviousHotkeyScope } from 'erxes-ui';
+import { Button, Spinner, usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
+import { CrashBoundary } from '~/components/CrashBoundary';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
@@ -15,7 +18,8 @@ import { EssentialsStep } from './components/EssentialsStep';
 import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
-import { RefreshFailed } from './components/RefreshFailed';
+import { LookupFailed } from './components/LookupFailed';
+import { ONBOARDING_NS } from './i18n';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
 import { onboardingStepState, useOnboardingScope } from './state/onboardingState';
@@ -38,6 +42,21 @@ const Centered = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-screen w-full items-center justify-center px-6">{children}</div>
 );
 
+const SkipToWorkspace = ({ finish }: { finish: ReturnType<typeof useFinishOnboarding> }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+
+  return (
+    <Button
+      variant="ghost"
+      disabled={finish.isPending}
+      onClick={() => finish.mutate({ exampleData: false, via: 'skip' })}
+    >
+      <IconArrowRight />
+      {t('skip')}
+    </Button>
+  );
+};
+
 const OwnerOnboarding = () => {
   const { user } = useSession();
   const [name, setName] = useState(() => startingName(user));
@@ -51,7 +70,7 @@ const OwnerOnboarding = () => {
 
   return (
     <OnboardingShell step={step} showSteps={hasAi === true} finish={finish} busy={savingProfile}>
-      <RefreshFailed queries={[providers, plan]} />
+      <LookupFailed queries={providers.data ? [providers, plan] : [plan]} />
       {providers.isError && !providers.data ? (
         <QueryState query={providers} className="m-auto">
           {() => null}
@@ -65,15 +84,17 @@ const OwnerOnboarding = () => {
           onContinue={() => setStep(2)}
         />
       ) : (
-        <Suspense
-          fallback={
-            <div className="flex flex-1 items-center justify-center">
-              <Spinner />
-            </div>
-          }
-        >
-          <StudioStep finish={finish} />
-        </Suspense>
+        <CrashBoundary scope="page" action={<SkipToWorkspace finish={finish} />}>
+          <Suspense
+            fallback={
+              <div className="flex flex-1 items-center justify-center">
+                <Spinner />
+              </div>
+            }
+          >
+            <StudioStep finish={finish} />
+          </Suspense>
+        </CrashBoundary>
       )}
     </OnboardingShell>
   );
@@ -101,7 +122,7 @@ export const MainOnboarding = () => {
     return (
       <Centered>
         <div className="w-full max-w-md">
-          <RefreshFailed queries={[plan]} />
+          <LookupFailed queries={[plan]} />
           <PasswordSection onContinue={() => undefined} />
         </div>
       </Centered>
