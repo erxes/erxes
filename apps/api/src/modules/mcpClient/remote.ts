@@ -9,6 +9,7 @@ import {
 import { config } from '~/config';
 import { fetchOutbound, OutboundError } from '~/lib/outbound';
 import { repeatWhile } from '~/lib/sequence';
+import { z } from 'zod';
 
 const MAX_TOOLS = 200;
 
@@ -71,17 +72,20 @@ const ownHosts = () => {
   };
 };
 
-const ensureExternal = (url: string) => {
-  if (config.outbound.allowPrivate) return;
-
+export const isErxesHost = (url: string) => {
   const host = hostOf(url)?.toLowerCase();
 
-  if (!host) return;
+  if (!host) return false;
 
   const own = ownHosts();
-  const itself = own.exact.includes(host) || Boolean(own.suffix && host.endsWith(`.${own.suffix}`));
 
-  if (itself) throw new OutboundError('Connect to an external MCP server, not erxes itself');
+  return own.exact.includes(host) || Boolean(own.suffix && host.endsWith(`.${own.suffix}`));
+};
+
+const ensureExternal = (url: string) => {
+  if (!config.outbound.allowPrivate && isErxesHost(url)) {
+    throw new OutboundError('Connect to an external MCP server, not erxes itself');
+  }
 };
 
 export const withClient = async <T>(endpoint: Endpoint, run: (client: Client) => Promise<T>) => {
@@ -134,11 +138,19 @@ export const listTools = async (client: Client) => {
   return tools.slice(0, MAX_TOOLS);
 };
 
-export const serverNameOf = (client: Client) => {
-  const version = client.getServerVersion();
+const ServerInfo = z.object({
+  name: z.string().optional(),
+  title: z.string().optional(),
+  websiteUrl: z.string().optional(),
+  icons: z.array(z.object({ src: z.string(), mimeType: z.string().optional() })).optional(),
+});
 
-  return version?.title ?? version?.name ?? null;
-};
+export type ServerInfo = z.infer<typeof ServerInfo>;
+
+export const serverInfoOf = (client: Client): ServerInfo | null =>
+  ServerInfo.safeParse(client.getServerVersion()).data ?? null;
+
+export const serverNameOf = (info: ServerInfo | null) => info?.title ?? info?.name ?? null;
 
 const INITIALIZE = JSON.stringify({
   jsonrpc: '2.0',

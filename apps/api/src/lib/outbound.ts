@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { lookup as dnsLookupAll } from 'node:dns/promises';
-import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
+import { type IncomingHttpHeaders, type IncomingMessage, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { Readable, Transform } from 'node:stream';
@@ -238,6 +238,19 @@ const sendOnce = async (url: URL, request: Request, options: Required<FetchOutbo
   const headers = Object.fromEntries(request.headers);
 
   return new Promise<Response>((resolve, reject) => {
+    let answer: IncomingMessage | null = null;
+    let piped: Transform | null = null;
+
+    const abort = () => {
+      const error = new OutboundError('the request was cancelled');
+
+      piped?.destroy(error);
+      answer?.destroy(error);
+      req.destroy(error);
+    };
+
+    const detach = () => request.signal.removeEventListener('abort', abort);
+
     const req = send(
       url,
       {
@@ -249,17 +262,25 @@ const sendOnce = async (url: URL, request: Request, options: Required<FetchOutbo
       (res) => {
         const status = res.statusCode ?? 0;
         const empty = NO_BODY_STATUSES.has(status) || request.method === 'HEAD';
-        const stream = empty ? null : Readable.toWeb(res.pipe(capped(options.maxBytes)));
-
-        resolve(new Response(stream, { status, headers: headersOf(res.headers) }));
+        piped = empty ? null : res.pipe(capped(options.maxBytes));
+        answer = res;
+        res.once('end', detach);
+        res.once('close', detach);
+        resolve(
+          new Response(piped ? Readable.toWeb(piped) : null, {
+            status,
+            headers: headersOf(res.headers),
+          }),
+        );
       },
     );
 
-    const abort = () => req.destroy(new OutboundError('the request was cancelled'));
+    req.once('close', () => {
+      if (!answer) detach();
+    });
 
     if (request.signal.aborted) abort();
-
-    request.signal.addEventListener('abort', abort, { once: true });
+    else request.signal.addEventListener('abort', abort, { once: true });
     req.on('timeout', () =>
       req.destroy(new OutboundError(`no answer within ${options.timeoutMs / 1000} s`)),
     );
@@ -310,3 +331,28 @@ export const fetchOutbound =
 
     return followed(raw, new Request(raw, init), { timeoutMs, maxBytes }, MAX_REDIRECTS);
   };
+
+export const linkUrl = (raw: string, base?: string) => {
+  const url = URL.parse(raw.trim(), base);
+
+  if (!url || url.href.length > 2000 || url.username || url.password) return null;
+
+  const http = url.protocol === 'http:' && config.outbound.allowPrivate;
+
+  return url.protocol === 'https:' || http ? url : null;
+};
+
+export const publicLinkUrl = async (raw: string, base?: string): Promise<URL | null> => {
+  const url = linkUrl(raw, base);
+
+  if (!url || config.outbound.allowPrivate) return url;
+
+  try {
+    assertOutboundUrl(url.href);
+    await publicAddressOf(url.hostname.replace(/^\[(.*)\]$/, '$1'));
+
+    return url;
+  } catch {
+    return null;
+  }
+};

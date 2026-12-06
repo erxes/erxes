@@ -4,7 +4,6 @@ import {
   IconDots,
   IconLogin2,
   IconPencil,
-  IconPlug,
   IconRefresh,
   IconTrash,
 } from '@tabler/icons-react';
@@ -16,6 +15,7 @@ import {
   useSyncConnector,
   useUpdateConnector,
 } from './useConnectors';
+import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 
 const STATUS_VARIANT = { active: 'success', needs_auth: 'warning', disabled: 'muted' } as const;
 
@@ -140,9 +140,7 @@ export const ConnectorRow = ({ server, onEdit }: { server: McpServer; onEdit: ()
     <li className="overflow-hidden rounded-lg border bg-background">
       <Collapsible className="group/connector">
         <div className="flex items-center gap-3 p-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
-            <IconPlug className="size-4 text-muted-foreground" />
-          </span>
+          <ConnectorIcon iconUrl={server.iconUrl} name={server.name} size="lg" />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span className="truncate font-medium">{server.name}</span>

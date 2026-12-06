@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { publicLinkUrl } from '~/lib/outbound';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
@@ -19,7 +20,12 @@ const result = (url: string, title: string, snippet: string, ad = false) => `
   </div>
 </div>`;
 
-const ARTICLE = `<!doctype html><html><head><title>Naadam 2026 | Visit Mongolia</title></head><body>
+const ARTICLE = `<!doctype html><html><head><title>Naadam 2026 | Visit Mongolia</title>
+<meta name="description" content="Dates, tickets and events of the Naadam festival.">
+<meta property="og:site_name" content="Visit Mongolia">
+<meta property="og:image" content="/img/naadam.jpg">
+<link rel="icon" href="/favicon.png">
+</head><body>
 <nav><a href="/">Home</a> <a href="/hotels">Hotels</a> <a href="/login">Sign in</a></nav>
 <article>
   <h1>Naadam 2026</h1>
@@ -129,7 +135,15 @@ describe('web search and pages', () => {
 
     const [page] = resultsOf(view, 'readWebPage');
 
-    expect(page).toMatchObject({ ok: true, url: `${base}/naadam`, truncated: false });
+    expect(page).toMatchObject({
+      ok: true,
+      url: `${base}/naadam`,
+      truncated: false,
+      description: 'Dates, tickets and events of the Naadam festival.',
+      siteName: 'Visit Mongolia',
+      image: `${base}/img/naadam.jpg`,
+      favicon: `${base}/favicon.png`,
+    });
     expect(page).toHaveProperty(
       'content',
       expect.stringContaining('**11 to 13 July 2026** at the Central Stadium'),
@@ -189,5 +203,30 @@ describe('web search and pages', () => {
     expect(await owner.agents.get({ id })).toMatchObject({ web: true });
     expect(toolNames[0]).not.toContain('webSearch');
     expect(toolNames[1]).toEqual(expect.arrayContaining(['webSearch', 'readWebPage']));
+  });
+});
+
+describe('page preview images and favicons', () => {
+  const PRIVATE = [
+    'https://127.0.0.1/og.png',
+    'https://localhost/favicon.ico',
+    'https://10.1.2.3/og.png',
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::1]/favicon.ico',
+    '/og.png',
+  ];
+
+  it('drops a private, loopback or metadata address when private addresses are refused', async () => {
+    const allowed = config.outbound.allowPrivate;
+
+    Object.assign(config.outbound, { allowPrivate: false });
+
+    const [kept, ...links] = await Promise.all([
+      publicLinkUrl('https://93.184.215.14/og.png'),
+      ...PRIVATE.map((raw) => publicLinkUrl(raw, 'https://192.168.1.5/article')),
+    ]).finally(() => Object.assign(config.outbound, { allowPrivate: allowed }));
+
+    expect(links).toEqual(PRIVATE.map(() => null));
+    expect(kept?.href).toBe('https://93.184.215.14/og.png');
   });
 });

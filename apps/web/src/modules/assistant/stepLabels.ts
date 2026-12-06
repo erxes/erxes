@@ -4,6 +4,8 @@ import type { Step, TranscriptRow } from './transcriptRows';
 
 export type ActivityRow = Extract<TranscriptRow, { kind: 'thinking' | 'steps' }>;
 
+type Status = Step['status'];
+
 const HEADING = /^\s*\*\*(.+?)\*\*\s*$/gm;
 
 const SENTENCE = /^(.+?[.!?])(?:\s|$)/;
@@ -24,7 +26,9 @@ export const intentsOf = (thought: string) => {
 
 const sentenceCase = (words: string) =>
   words
+    .replace(/[_-]+/g, ' ')
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .trim()
     .toLowerCase()
     .replace(/^./, (letter) => letter.toUpperCase());
 
@@ -34,49 +38,110 @@ const procedureLabel = (procedure: string) => {
   return verb.length && group ? `${sentenceCase(verb.join(' '))} ${group}` : procedure;
 };
 
-const artifactStepLabel = (step: Step, t: TFunction<'assistant'>) => {
-  const title = Titled.safeParse(step.input).data?.title ?? '';
-
-  return step.status === 'failed'
-    ? t('step.artifact-failed', 'Could not create “{{title}}”', { title })
-    : t('step.artifact', 'Creating “{{title}}”', { title });
-};
+export const domainOf = (url: string | null) =>
+  (url && URL.parse(url)?.hostname.replace(/^www\./, '')) || null;
 
 export const searchLabel = (running: boolean, t: TFunction<'assistant'>) =>
   running
     ? t('step.searching', 'Looking up how to do it')
     : t('step.search', 'Looked up how to do it');
 
-export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
-  if (step.tool === 'searchApi') return searchLabel(step.status === 'running', t);
+const byStatus = (status: Status, labels: Record<Status, string>) => labels[status];
 
-  if (step.tool === 'createArtifact') return artifactStepLabel(step, t);
+const artifactLabel = (step: Step, t: TFunction<'assistant'>) => {
+  const title = Titled.safeParse(step.input).data?.title ?? '';
 
-  if (step.tool === 'listConnectable') {
-    return {
-      running: t('step.connectable-running', 'Checking what can connect'),
-      done: t('step.connectable', 'Checked what can connect'),
-      failed: t('step.connectable-failed', 'Could not check what can connect'),
-    }[step.status];
-  }
+  return byStatus(step.status, {
+    running: t('step.artifact', 'Creating “{{title}}”', { title }),
+    done: t('step.artifact-done', 'Created “{{title}}”', { title }),
+    failed: t('step.artifact-failed', 'Could not create “{{title}}”', { title }),
+  });
+};
 
-  if (step.tool === 'loadSkill') {
-    return step.status === 'failed'
-      ? t('step.skill-failed', 'Could not read the {{name}} skill', { name: step.name })
-      : t('step.skill', 'Read the {{name}} skill', { name: step.name });
-  }
+const webSearchLabel = (step: Step, t: TFunction<'assistant'>) =>
+  byStatus(step.status, {
+    running: t('step.web-searching', 'Searching the web'),
+    done: step.query
+      ? t('step.web-searched', 'Searched “{{query}}”', { query: step.query })
+      : t('step.web-searched-any', 'Searched the web'),
+    failed: t('step.web-search-failed', 'Web search failed'),
+  });
 
-  if (step.tool === 'runCode') {
-    return {
-      running: t('step.code-running', 'Running a program'),
-      done: t('step.code-done', 'Ran a program'),
-      failed: t('step.code-failed', 'The program failed'),
-    }[step.status];
-  }
+const readPageLabel = (step: Step, t: TFunction<'assistant'>) => {
+  const domain = domainOf(step.url) ?? t('step.page', 'a page');
 
-  const name = step.title ?? procedureLabel(step.name);
+  return byStatus(step.status, {
+    running: t('step.page-reading', 'Reading {{domain}}', { domain }),
+    done: t('step.page-read', 'Read {{domain}}', { domain }),
+    failed: t('step.page-failed', 'Could not read {{domain}}', { domain }),
+  });
+};
+
+const skillLabel = (step: Step, t: TFunction<'assistant'>) =>
+  byStatus(step.status, {
+    running: t('step.skill-reading', 'Reading the {{name}} skill', { name: step.name }),
+    done: t('step.skill', 'Read the {{name}} skill', { name: step.name }),
+    failed: t('step.skill-failed', 'Could not read the {{name}} skill', { name: step.name }),
+  });
+
+const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string>> = {
+  listConnectable: (t) => ({
+    running: t('step.connectable-running', 'Checking what can connect'),
+    done: t('step.connectable', 'Checked what can connect'),
+    failed: t('step.connectable-failed', 'Could not check what can connect'),
+  }),
+  runCode: (t) => ({
+    running: t('step.code-running', 'Running a program'),
+    done: t('step.code-done', 'Ran a program'),
+    failed: t('step.code-failed', 'The program failed'),
+  }),
+  reportSteps: (t) => ({
+    running: t('step.plan-running', 'Updating the plan'),
+    done: t('step.plan-done', 'Updated the plan'),
+    failed: t('step.plan-failed', 'Could not update the plan'),
+  }),
+  askTeam: (t) => ({
+    running: t('step.ask-running', 'Asking the team'),
+    done: t('step.ask-done', 'Asked the team'),
+    failed: t('step.ask-failed', 'Could not ask the team'),
+  }),
+  finishWork: (t) => ({
+    running: t('step.finish-running', 'Finishing up'),
+    done: t('step.finish-done', 'Finished the work'),
+    failed: t('step.finish-failed', 'Could not finish the work'),
+  }),
+};
+
+const callLabel = (step: Step, t: TFunction<'assistant'>) => {
+  const name = step.title ?? (step.mcp ? sentenceCase(step.mcp.tool) : procedureLabel(step.name));
 
   return step.status === 'failed' ? t('step.failed', 'Could not: {{name}}', { name }) : name;
+};
+
+export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
+  const fixed = FIXED[step.tool];
+
+  if (fixed) return byStatus(step.status, fixed(t));
+
+  switch (step.tool) {
+    case 'searchApi':
+      return searchLabel(step.status === 'running', t);
+    case 'webSearch':
+      return webSearchLabel(step, t);
+    case 'readWebPage':
+      return readPageLabel(step, t);
+    case 'createArtifact':
+      return artifactLabel(step, t);
+    case 'loadSkill':
+      return skillLabel(step, t);
+    case 'callApi':
+      return callLabel(step, t);
+    default: {
+      const name = sentenceCase(step.tool);
+
+      return step.status === 'failed' ? t('step.failed', 'Could not: {{name}}', { name }) : name;
+    }
+  }
 };
 
 const labelOf = (row: ActivityRow, t: TFunction<'assistant'>) => {
@@ -94,3 +159,11 @@ export const liveLabel = (rows: ActivityRow[], t: TFunction<'assistant'>) =>
     .toReversed()
     .map((row) => labelOf(row, t))
     .find(Boolean) ?? t('working', 'Working on it…');
+
+export const liveStep = (rows: ActivityRow[]) => {
+  const last = rows.at(-1);
+
+  const step = last?.kind === 'steps' ? last.steps.at(-1) : undefined;
+
+  return step?.status === 'running' ? step : null;
+};

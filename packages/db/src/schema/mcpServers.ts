@@ -44,6 +44,7 @@ export const mcpServers = pgTable(
     ownerId: text(),
     secretId: text(),
     oauthMeta: jsonb().$type<McpOAuthMeta>(),
+    iconUrl: text(),
     tools: jsonb().$type<McpTool[]>().default([]).notNull(),
     toolsSyncedAt: timestamptz(),
     lastError: text(),

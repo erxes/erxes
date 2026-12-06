@@ -12,15 +12,15 @@ const LatestButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="absolute bottom-3 left-1/2 -translate-x-1/2"
-      onClick={onClick}
+    <div
+      className="absolute bottom-3 left-1/2 -translate-x-1/2 animate-appear rounded-full bg-background/80 shadow-md backdrop-blur-md"
+      style={{ '--appear-y': '8px', '--appear-easing': 'var(--ease-out-quint)' }}
     >
-      <IconArrowDown className="size-3.5" />
-      {t('latest', 'Latest')}
-    </Button>
+      <Button variant="outline" size="sm" onClick={onClick}>
+        <IconArrowDown className="size-3.5" />
+        {t('latest', 'Latest')}
+      </Button>
+    </div>
   );
 };
 

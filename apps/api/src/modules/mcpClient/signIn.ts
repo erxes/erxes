@@ -13,7 +13,8 @@ import {
   type State,
 } from './oauth';
 import { editableServer } from './queries';
-import { listTools, withClient } from './remote';
+import { discoverMcpIcon } from './icon';
+import { listTools, serverInfoOf, withClient } from './remote';
 
 const registered = async (id: string, redirectUri: string) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
@@ -90,13 +91,20 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
     redirectUri,
   });
 
-  const tools = await withClient(
+  const { tools, info } = await withClient(
     { url: row.url, headers: authHeaders('oauth', sealed) },
-    listTools,
+    async (client) => ({ tools: await listTools(client), info: serverInfoOf(client) }),
   );
 
+  const iconUrl = row.iconUrl ? null : await discoverMcpIcon(row.url, info);
+
   await withOrg(state.orgId, async (tx) => {
-    const secretId = await saveSealed(tx, sealed, row.secretId);
+    const { row: current } = await loadServer(tx, row.id);
+
+    if (current.url !== row.url || current.auth !== 'oauth') return;
+
+    const icon = iconUrl && !current.iconUrl ? { iconUrl } : {};
+    const secretId = await saveSealed(tx, sealed, current.secretId);
 
     await tx
       .update(mcpServers)
@@ -106,6 +114,7 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
         tools,
         toolsSyncedAt: new Date(),
         lastError: null,
+        ...icon,
         updatedAt: sql`now()`,
       })
       .where(eq(mcpServers.id, row.id));

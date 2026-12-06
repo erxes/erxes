@@ -58,13 +58,13 @@ const SendButton = ({
         aria-label={t('composer.stop', 'Stop')}
         onClick={onStop}
       >
-        <IconPlayerStopFilled className="size-3.5" />
+        <IconPlayerStopFilled className="icon-pop size-3.5" />
       </Button>
     </IconTip>
   ) : (
     <IconTip label={t('composer.send', 'Send')} hotkey="Enter">
       <Button type="submit" size="icon" aria-label={t('composer.send', 'Send')} disabled={!canSend}>
-        <IconSend2 className="size-4" />
+        <IconSend2 className="icon-pop size-4" />
       </Button>
     </IconTip>
   );

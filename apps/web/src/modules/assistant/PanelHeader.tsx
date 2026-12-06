@@ -195,6 +195,7 @@ export const PanelHeader = ({
 
   return (
     <RecordSidePanel.Header
+      className="bg-background/85 backdrop-blur-md"
       title={<ChatSwitcher tabs={tabs} onHistory={() => setHistory(true)} />}
       heading={false}
       actions={actions}
