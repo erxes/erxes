@@ -91,7 +91,7 @@ export const SetupQuestions = ({
   const ready = answered(index, answers, attachments);
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-4 lg:grid-cols-3">
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-4 lg:grid-cols-3">
       <form
         onSubmit={(event) => {
           event.preventDefault();
