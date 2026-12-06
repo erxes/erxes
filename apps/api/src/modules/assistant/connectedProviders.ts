@@ -1,6 +1,6 @@
 import { MODEL_PROVIDERS, type ModelClient } from '@erxes/integrations/server';
 import type { AssistantProvider } from '@erxes/core-contract';
-import { type Db, integrationConnections, requestOrgId } from '@erxes/core-db';
+import { currentScope, type Db, integrationConnections, requestOrgId, users } from '@erxes/core-db';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
@@ -59,8 +59,56 @@ const opened = async (
   }
 };
 
-const erxesAiKey = (orgId: string, token: string): ProviderKey => {
-  const apiKey = `ai_${orgId}.${hmacSha256(token, `erxes-ai:${orgId}`, 'base64url')}`;
+type ErxesAiActor = { u: string; e?: string; n?: string };
+
+const erxesAiActor = async (
+  client: Db,
+  actorUserId?: string | null,
+): Promise<ErxesAiActor | null> => {
+  const who = currentScope()?.caller;
+
+  const userId =
+    actorUserId !== undefined
+      ? actorUserId
+      : who?.type === 'user'
+        ? (who.onBehalfOf?.userId ?? who.userId)
+        : null;
+
+  if (!userId) return null;
+
+  const [row] = await client
+    .select({
+      id: users.id,
+      email: users.email,
+      fullName: users.fullName,
+      firstName: users.firstName,
+      lastName: users.lastName,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  const u = (row?.id ?? userId).trim().slice(0, 128);
+
+  if (!u) return null;
+
+  const e = row?.email?.trim().slice(0, 254) || undefined;
+
+  const n =
+    (
+      row?.fullName?.trim() || [row?.firstName, row?.lastName].filter(Boolean).join(' ').trim()
+    ).slice(0, 120) || undefined;
+
+  return { u, ...(e ? { e } : {}), ...(n ? { n } : {}) };
+};
+
+const erxesAiKey = (orgId: string, token: string, actor: ErxesAiActor | null): ProviderKey => {
+  const payload = actor ? Buffer.from(JSON.stringify(actor), 'utf8').toString('base64url') : null;
+
+  const apiKey = payload
+    ? `ai_${orgId}.${payload}.${hmacSha256(token, `erxes-ai:${orgId}.${payload}`, 'base64url')}`
+    : `ai_${orgId}.${hmacSha256(token, `erxes-ai:${orgId}`, 'base64url')}`;
+
   const baseUrl = config.assistant.endpoints.erxes ?? `${config.saas.platformUrl}/api/ai/v1`;
 
   return {
@@ -72,12 +120,14 @@ const erxesAiKey = (orgId: string, token: string): ProviderKey => {
   };
 };
 
-const erxesAi = (): ConnectedProvider[] => {
+const erxesAi = async (client: Db, actorUserId?: string | null): Promise<ConnectedProvider[]> => {
   const token = config.saas.platformToken;
 
-  return offers('erxes') && token
-    ? [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token) }]
-    : [];
+  if (!offers('erxes') || !token) return [];
+
+  const actor = await erxesAiActor(client, actorUserId);
+
+  return [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token, actor) }];
 };
 
 const customAuth = ({ api, apiKey }: CustomProvider): Record<string, string> => {
@@ -102,7 +152,10 @@ const custom = (): ConnectedProvider[] =>
     .map((provider) => ({ provider: provider.id, key: customKey(provider) }));
 
 /** The providers this deployment offers that the organisation can run on now. */
-export const connectedProviders = async (client: Db) => {
+export const connectedProviders = async (
+  client: Db,
+  options?: { actorUserId?: string | null | undefined },
+) => {
   const keyed = KeyedProvider.options.filter(offers);
   const rows = keyed.length ? await activeRows(client, keyed) : [];
   const seen = new Set<KeyedProvider>();
@@ -119,5 +172,5 @@ export const connectedProviders = async (client: Db) => {
 
   const own = await Promise.all(firsts.map(({ provider, row }) => opened(client, provider, row)));
 
-  return [...erxesAi(), ...own, ...custom()];
+  return [...(await erxesAi(client, options?.actorUserId)), ...own, ...custom()];
 };
