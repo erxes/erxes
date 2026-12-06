@@ -4,6 +4,7 @@ import { Command } from 'commander';
 import { x } from 'tinyexec';
 import pkg from '../package.json' with { type: 'json' };
 import {
+  askBot,
   askCheckout,
   askMigrate,
   askName,
@@ -28,6 +29,7 @@ type Plan = {
   names: PluginNames;
   description: string;
   migration: Migration | undefined;
+  bot: boolean;
   install: boolean;
   git: boolean;
   pnpmVersion: string;
@@ -76,6 +78,7 @@ const ask = async (directory: string | undefined, cli: CliOptions): Promise<Plan
     cli.yes,
   );
 
+  const bot = await askBot(cli);
   const install = cli.install && (await askYes('Install dependencies now?', cli.yes));
   const git = cli.git && (await askYes('Initialize a git repository?', cli.yes));
 
@@ -84,6 +87,7 @@ const ask = async (directory: string | undefined, cli: CliOptions): Promise<Plan
     names: derivePluginNames(name, title),
     description,
     migration,
+    bot,
     install,
     git,
     pnpmVersion: await pnpmVersion(),
@@ -128,6 +132,7 @@ const create = async (plan: Plan) => {
     uiPort: UI_PORT,
     pnpmVersion: plan.pnpmVersion,
     migrateFrom: migration?.plugin,
+    bot: plan.bot,
   });
   p.log.success(`Created ${relative(process.cwd(), targetDir) || '.'}`);
 
@@ -239,6 +244,7 @@ export const runCli = async (argv: string[]) => {
     .option('-d, --description <text>', 'one-line description')
     .option('--no-install', 'skip installing dependencies')
     .option('--no-git', 'skip git init')
+    .option('--bot', 'add the example bot (asks for users:write and timelines:write)')
     .option('-y, --yes', 'accept defaults for every unanswered question')
     .action(main);
 

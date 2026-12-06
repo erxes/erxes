@@ -1,5 +1,5 @@
 import type { AgentSettings, coreContract } from '@erxes/core-contract';
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { orpc } from '@erxes/core-contract/client';
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import { IconRobot, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,20 +12,26 @@ import {
   ScrollArea,
   Spinner,
   Tabs,
+  useConfirm,
   useToast,
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryState } from 'nuqs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
-import { PROVIDER_LABELS } from '~/modules/assistant/providers';
+import { providerName, useAssistantProviders, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
-import { AgentFields } from './AgentFields';
+import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
+import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
+import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
 import { TEMPLATES } from './agentTemplates';
+import { NoProvider } from './NoProvider';
 import { TryAgent } from './TryAgent';
+import { useFailed } from './useFailed';
 
 type SavedAgent = InferContractRouterOutputs<typeof coreContract>['agents']['get'];
 
@@ -36,6 +42,7 @@ const useRefresh = (id: string) => {
     Promise.all([
       client.invalidateQueries({ queryKey: orpc.agents.list.key() }),
       client.invalidateQueries({ queryKey: orpc.agents.get.key({ input: { id } }) }),
+      client.invalidateQueries({ queryKey: orpc.users.key() }),
     ]);
 };
 
@@ -43,23 +50,35 @@ const useRefresh = (id: string) => {
 const RunsOn = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { runsOn } = agent;
+  const offered = useOffered();
+  const providers = useAssistantProviders();
 
-  if (!runsOn) {
+  if (!runsOn) return <NoProvider />;
+
+  if (providers.data?.locked) {
     return (
-      <p className="text-sm text-destructive-text">
-        {t('runs-on-none', 'No AI provider is connected: connect one in Settings › Integrations.')}
+      <p className="text-sm text-muted-foreground">
+        {t('runs-on', 'Answers with {{model}}.', { model: runsOn.model })}
       </p>
     );
   }
 
-  const model = `${PROVIDER_LABELS[runsOn.provider]} · ${runsOn.model}`;
-
   return (
-    <p className="text-sm text-muted-foreground">
-      {agent.provider
-        ? t('runs-on', 'Answers with {{model}}.', { model })
-        : t('runs-on-default', "Answers with {{model}}, the organisation's default.", { model })}
-    </p>
+    <QueryState query={providers} loading={null} className="items-start p-0">
+      {({ data }) => {
+        const model = `${providerName(runsOn.provider, data)} · ${runsOn.model}`;
+
+        return (
+          <p className="text-sm text-muted-foreground">
+            {agent.provider && offered(agent.provider)
+              ? t('runs-on', 'Answers with {{model}}.', { model })
+              : t('runs-on-default', "Answers with {{model}}, the organization's default.", {
+                  model,
+                })}
+          </p>
+        );
+      }}
+    </QueryState>
   );
 };
 
@@ -68,7 +87,7 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const sells = TEMPLATES.some(({ id, customers }) => customers && id === agent.template);
 
-  if (!sells || agent.portalId) return null;
+  if (!sells || agent.inTeam || agent.portalId) return null;
 
   return (
     <Alert variant="destructive">
@@ -82,29 +101,11 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
-const Setup = ({ agent }: { agent: SavedAgent }) => {
+const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { toast } = useToast();
   const navigate = useNavigate();
   const refresh = useRefresh(agent.id);
-  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
-
-  const failed = (failure: Error) =>
-    toast({
-      variant: 'destructive',
-      title: t('failed', 'Not saved'),
-      description: messageOf(failure),
-    });
-
-  const update = useMutation(
-    orpc.agents.update.mutationOptions({
-      onSuccess: () => {
-        void refresh();
-        toast({ title: t('saved', 'Saved') });
-      },
-      onError: failed,
-    }),
-  );
+  const { confirm } = useConfirm();
 
   const remove = useMutation(
     orpc.agents.remove.mutationOptions({
@@ -112,38 +113,121 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
         void refresh();
         void navigate(paths.settings.agents);
       },
-      onError: failed,
+      onError: useFailed(),
     }),
   );
 
-  const { name, instructions, provider, model, portalId, web } = draft;
+  return (
+    <Button
+      variant="ghost"
+      tone="destructive"
+      disabled={remove.isPending}
+      onClick={() =>
+        void confirm({
+          message: t('remove-confirm', 'Delete {{name}}?', { name: agent.name }),
+          options: {
+            okLabel: t('remove', 'Delete'),
+            variants: { ok: 'destructive' },
+          },
+        }).then(() => remove.mutate({ id: agent.id }))
+      }
+    >
+      <IconTrash />
+      {t('remove', 'Delete')}
+    </Button>
+  );
+};
+
+const Setup = ({ agent }: { agent: SavedAgent }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const { toast } = useToast();
+  const refresh = useRefresh(agent.id);
+  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
+
+  const update = useMutation(
+    orpc.agents.update.mutationOptions({
+      onSuccess: () => {
+        void refresh();
+        toast({ title: t('saved', 'Saved') });
+      },
+      onError: useFailed(),
+    }),
+  );
+
+  const { name, instructions, provider, model, portalId, web, memory, inTeam, monthlyTokenLimit } =
+    draft;
 
   return (
     <div className="space-y-4">
+      <ModeSwitch mode={modeOf(draft)} onChange={(mode) => setDraft(withMode(draft, mode))} />
       <NoPortal agent={agent} />
       <RunsOn agent={agent} />
-      <AgentFields draft={draft} onChange={setDraft} />
+      <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
       <div className="flex justify-between gap-2">
-        <Button
-          variant="ghost"
-          tone="destructive"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate({ id: agent.id })}
-        >
-          <IconTrash />
-          {t('remove', 'Delete agent')}
-        </Button>
+        <DeleteAgent agent={agent} />
         <Button
           disabled={update.isPending || !name.trim() || !instructions.trim()}
           onClick={() =>
-            update.mutate({ id: agent.id, name, instructions, provider, model, portalId, web })
+            update.mutate({
+              id: agent.id,
+              name,
+              instructions,
+              provider,
+              model,
+              portalId,
+              web,
+              memory,
+              inTeam,
+              monthlyTokenLimit,
+            })
           }
         >
           {update.isPending && <Spinner size="sm" />}
           {t('save', 'Save')}
         </Button>
       </div>
+      <div className="pt-4">
+        <AgentPluginSections agentId={agent.id} />
+      </div>
     </div>
+  );
+};
+
+const AgentTabs = ({ saved, onSaved }: { saved: SavedAgent; onSaved: () => void }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const pluginTabs = useAgentPluginTabs(saved.id);
+  const mindTabs = useAgentMindTabs(saved);
+  const [openTab] = useQueryState('tab');
+
+  return (
+    <Tabs defaultValue={openTab ?? 'setup'}>
+      <Tabs.List variant="underline" className="mb-4">
+        <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
+        <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
+        {mindTabs.map((tab) => tab.trigger)}
+        {pluginTabs.map((tab) => tab.trigger)}
+        <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="setup">
+        <Setup key={saved.updatedAt} agent={saved} />
+      </Tabs.Content>
+      <Tabs.Content value="access">
+        <AgentAccess
+          key={String(saved.key.updatedAt)}
+          agent={saved}
+          apiKey={saved.key}
+          onSaved={onSaved}
+        />
+      </Tabs.Content>
+      {mindTabs.map((tab) => tab.content)}
+      {pluginTabs.map((tab) => tab.content)}
+      <Tabs.Content value="try">
+        <div className="flex flex-col gap-8">
+          <TryAgent agentId={saved.id} mode={modeOf(saved)} connected={Boolean(saved.runsOn)} />
+          <AgentRuns agentId={saved.id} />
+        </div>
+      </Tabs.Content>
+    </Tabs>
   );
 };
 
@@ -161,7 +245,7 @@ export const AgentPage = () => {
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot },
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
               { label: agent.data?.name ?? '…', to: paths.settings.agentOf(id) },
             ]}
           />
@@ -173,32 +257,7 @@ export const AgentPage = () => {
             <Spinner className="mx-auto my-12" />
           ) : (
             <QueryState query={agent} className="py-12">
-              {(saved) => (
-                <Tabs defaultValue="setup">
-                  <Tabs.List variant="underline" className="mb-4">
-                    <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
-                    <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
-                    <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
-                  </Tabs.List>
-                  <Tabs.Content value="setup">
-                    <Setup key={saved.updatedAt} agent={saved} />
-                  </Tabs.Content>
-                  <Tabs.Content value="access">
-                    <AgentAccess
-                      key={String(saved.key.updatedAt)}
-                      agent={saved}
-                      apiKey={saved.key}
-                      onSaved={() => void refresh()}
-                    />
-                  </Tabs.Content>
-                  <Tabs.Content value="try">
-                    <div className="flex flex-col gap-8">
-                      <TryAgent agentId={saved.id} />
-                      <AgentRuns agentId={saved.id} />
-                    </div>
-                  </Tabs.Content>
-                </Tabs>
-              )}
+              {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
             </QueryState>
           )}
         </div>

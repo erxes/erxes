@@ -79,6 +79,30 @@ const ownTransfers = (plugin: string, manifest: PluginManifest) => {
   }
 };
 
+/** Objects are the plugin's own record types, read and changed with its own permissions. */
+const ownObjects = (plugin: string, manifest: PluginManifest) => {
+  const objects = manifest.objects ?? [];
+  const declared = new Set(manifest.permissions?.map((item) => item.action));
+
+  namespaced(
+    plugin,
+    objects.map((object) => object.type),
+    'Object types',
+  );
+
+  const unknown = objects
+    .flatMap((object) => [object.permission, object.updatePermission])
+    .find((action) => action !== undefined && !declared.has(action));
+
+  if (unknown) {
+    throw fail(
+      'UNKNOWN_PERMISSION',
+      `An object needs ${unknown}, which the manifest's permissions don't declare`,
+      { permissions: [unknown] },
+    );
+  }
+};
+
 /** Its integrations need one of its own permissions; its actions name only its own integrations. */
 const ownIntegrations = (manifest: PluginManifest) => {
   const declared = new Set(manifest.permissions?.map((item) => item.action));
@@ -114,18 +138,26 @@ const othersReads = (plugin: string, manifest: PluginManifest) => {
   }
 };
 
-/** A plugin uses the connections of core's integrations that sign in with OAuth, each once. */
+/**
+ * What a plugin may use: an integration that signs in with OAuth (its token), or a card
+ * terminal (its settings, which the plugin's till reads to reach the terminal).
+ */
+const usableByPlugins = (item: (typeof INTEGRATIONS)[number]) =>
+  Boolean(item.oauth) || item.category === 'card_terminals';
+
+/** A plugin uses the connections of core's integrations it may use, each once. */
 const usableConnections = (manifest: PluginManifest) => {
   const uses = manifest.connections ?? [];
 
   const wrong = uses.find(
-    ({ integration }) => !INTEGRATIONS.some((item) => item.key === integration && item.oauth),
+    ({ integration }) =>
+      !INTEGRATIONS.some((item) => item.key === integration && usableByPlugins(item)),
   );
 
   if (wrong) {
     throw fail(
       'UNKNOWN_INTEGRATION',
-      `connections names "${wrong.integration}", which isn't one of core's integrations that sign in with OAuth`,
+      `connections names "${wrong.integration}", which isn't one of core's integrations that sign in with OAuth or a card terminal`,
     );
   }
 
@@ -169,6 +201,7 @@ export const checkManifest = (plugin: string, manifest: PluginManifest) => {
   );
 
   ownRelations(plugin, manifest);
+  ownObjects(plugin, manifest);
   ownIntegrations(manifest);
   othersReads(plugin, manifest);
   usableConnections(manifest);

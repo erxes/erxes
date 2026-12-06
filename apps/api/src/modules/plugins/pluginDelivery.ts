@@ -32,7 +32,7 @@ interface Delivery {
   path: string;
   orgId: string;
   /** The token's subject is `<kind>:<id>` and its claims carry `<kind>: <id>`; the id is the `Idempotency-Key`. */
-  kind: 'event' | 'job' | 'access' | 'transfer';
+  kind: 'event' | 'job' | 'access' | 'transfer' | 'agent';
   id: string;
   body: string;
   typ: string;
@@ -40,6 +40,16 @@ interface Delivery {
   timeoutMs?: number;
   /** Read the whole answer up to this size (an answer over it fails); else its first 2 KB. */
   maxBytes?: number;
+}
+
+export class PluginAnswered extends Error {
+  constructor(
+    plugin: string,
+    readonly status: number,
+    body: string,
+  ) {
+    super(`${plugin} answered ${status}: ${body.slice(0, 300)}`);
+  }
 }
 
 /**
@@ -71,9 +81,7 @@ export const deliverToPlugin = async (delivery: Delivery) => {
   );
 
   if (response.status < 200 || response.status >= 300) {
-    throw new Error(
-      `${delivery.plugin} answered ${response.status}: ${response.body.slice(0, 300)}`,
-    );
+    throw new PluginAnswered(delivery.plugin, response.status, response.body);
   }
 
   return response.body;

@@ -1,0 +1,4 @@
+ALTER TABLE "core_assistant_threads" ADD COLUMN "plugin" text;--> statement-breakpoint
+ALTER TABLE "core_assistant_threads" ADD COLUMN "agent_key" text;--> statement-breakpoint
+ALTER TABLE "core_assistant_threads" ADD COLUMN "instance" text;--> statement-breakpoint
+ALTER TABLE "core_assistant_threads" ADD CONSTRAINT "core_assistant_threads_agent_check" CHECK (("core_assistant_threads"."plugin" IS NULL AND "core_assistant_threads"."agent_key" IS NULL AND "core_assistant_threads"."instance" IS NULL) OR ("core_assistant_threads"."plugin" IS NOT NULL AND "core_assistant_threads"."agent_key" IS NOT NULL AND "core_assistant_threads"."instance" IS NOT NULL));

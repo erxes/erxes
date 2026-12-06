@@ -94,7 +94,7 @@ const HOW_IT_WORKS = [
 
 const HOW_IT_WORKS_SERVER = [
   ['all', 'Invitations, sign-in, notifications and any email with no Mail service use it.'],
-  ['server', 'Every email goes out from erxes’ address under your organisation’s name.'],
+  ['server', 'Every email goes out from erxes’ address under your organization’s name.'],
   ['label', 'A broadcast or automation adds a label after the name, such as “Marketing”.'],
   ['reply-to', 'Replies go only to the Reply-To addresses you confirmed.'],
 ] as const;
@@ -269,7 +269,7 @@ const EmailPage = ({ sender, saved }: { sender: EmailSender; saved: EmailSetting
           <p className="text-sm text-muted-foreground">
             {t(
               'catalog.email',
-              'Invitations, sign-in codes, notifications and whatever else erxes emails under your organisation’s name. Websites, broadcasts and automations may send through a Mail service connection instead.',
+              'Invitations, sign-in codes, notifications and whatever else erxes emails under your organization’s name. Websites, broadcasts and automations may send through a Mail service connection instead.',
             )}
           </p>
         </div>

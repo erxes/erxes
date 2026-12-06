@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -16,6 +17,16 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
+
+/**
+ * Another unit the product is counted in, and how many of the product's own unit one of it
+ * holds: a box of 12 pieces is `{ unit: 'box', ratio: 12 }`, 500 g of a kilogram product is
+ * `{ unit: 'g', ratio: 0.001 }`.
+ */
+export interface ProductSubUnit {
+  unit: string;
+  ratio: number;
+}
 
 /** Groups of products, nested by `parentId`. */
 export const productCategories = pgTable(
@@ -71,13 +82,22 @@ export const products = pgTable(
     kind: text({ enum: PRODUCT_KINDS }).notNull(),
     status: text({ enum: PRODUCT_STATUSES }).default('active').notNull(),
     name: text().notNull(),
+    /** A shorter name for receipts and small screens. */
+    shortName: text(),
     /** The organisation's own code (SKU), unique when set. */
     code: text(),
+    /**
+     * The first of `core_product_barcodes`, written with it for API images from before that
+     * table, which read this column while a deploy rolls or after a rollback. Nothing reads it
+     * now; a later migration drops it.
+     */
     barcode: text(),
     categoryId: text(),
     description: text(),
     /** `pcs`, `kg`, `night`, `km` … */
     unit: text().default('pcs').notNull(),
+    /** Other units it is counted in, each with how many of `unit` one holds. */
+    subUnits: jsonb().$type<ProductSubUnit[]>().default([]).notNull(),
     price: bigint({ mode: 'number' }).default(0).notNull(),
     /** ISO 4217; the organisation's currency when the product was made. */
     currency: text().notNull(),
@@ -117,8 +137,10 @@ export const products = pgTable(
       .where(sql`${table.barcode} IS NOT NULL`),
     // In the list's order (newest first, as keysetPage sorts), so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
-    // Search: "contains" on the name and the code.
+    // Search: "contains" on the names and the code. Each branch of the search has an index, so
+    // Postgres ORs them instead of reading every product.
     index('core_products_name_trgm_idx').using('gin', table.name.op('gin_trgm_ops')),
+    index('core_products_short_name_trgm_idx').using('gin', table.shortName.op('gin_trgm_ops')),
     index('core_products_code_trgm_idx').using('gin', table.code.op('gin_trgm_ops')),
     index('core_products_org_category_idx').on(table.orgId, table.categoryId),
     index('core_products_org_parent_idx')
@@ -148,6 +170,36 @@ export const products = pgTable(
       'core_products_size_check',
       sql`coalesce(${table.weightGrams}, 0) >= 0 AND coalesce(${table.lengthMm}, 0) >= 0 AND coalesce(${table.widthMm}, 0) >= 0 AND coalesce(${table.heightMm}, 0) >= 0`,
     ),
+  ],
+);
+
+/**
+ * The barcodes a product is sold under, in its order: the first is the one a receipt shows.
+ * Packs or flavours that share the product's stock and price are more barcodes on it; a version
+ * with its own stock or price is a variant (`parentId`). No barcode is on two products.
+ */
+export const productBarcodes = pgTable(
+  'product_barcodes',
+  {
+    orgId: orgIdColumn(),
+    productId: text().notNull(),
+    barcode: text().notNull(),
+    /** 0 for the first. */
+    position: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.productId, table.position], name: 'core_product_barcodes_pkey' }),
+    uniqueIndex('core_product_barcodes_org_barcode_key').on(table.orgId, table.barcode),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_product_barcodes_org_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.orgId, table.productId],
+      foreignColumns: [products.orgId, products.id],
+      name: 'core_product_barcodes_product_fkey',
+    }).onDelete('cascade'),
   ],
 );
 

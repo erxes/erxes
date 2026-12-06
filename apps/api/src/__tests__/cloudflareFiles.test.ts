@@ -1,7 +1,7 @@
 import { files } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { purgeDeletedFiles } from '~/modules/files/files.service';
+import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { BUCKET, useCloudflare } from './cloudflare.fixture';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';

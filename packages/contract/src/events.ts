@@ -10,15 +10,22 @@ import { AppLink, DedupeKey, EntityType, EventType } from './platform';
 import { NotificationText } from './pluginTranslations';
 
 /** What a published event asks core to notify (as `POST /notifications`). */
-export const EventNotify = z.object({
-  userIds: z.array(Id).min(1).max(500),
-  title: z.string().trim().min(1).max(200),
-  body: z.string().trim().max(2000).optional(),
-  link: AppLink.optional(),
-  priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
-  /** The same in the reader's language: becomes the notification's `data.text`. */
-  text: NotificationText.optional(),
-});
+export const EventNotify = z
+  .object({
+    userIds: z.array(Id).max(500),
+    title: z.string().trim().min(1).max(200),
+    body: z.string().trim().max(2000).optional(),
+    link: AppLink.optional(),
+    priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
+    /** The same in the reader's language: becomes the notification's `data.text`. */
+    text: NotificationText.optional(),
+    assigns: z.literal(true).optional(),
+    recordName: z.string().trim().min(1).max(200).optional(),
+  })
+  .refine((notify) => notify.userIds.length > 0 || notify.assigns, {
+    message: 'Name at least one member, or set assigns for a record that nobody owns now',
+    path: ['userIds'],
+  });
 
 export const EventInput = createUpdateSchema(events, {
   type: () => EventType,
@@ -56,7 +63,11 @@ export const EventInput = createUpdateSchema(events, {
     entityId: true,
   })
   .required({ type: true })
-  .extend({ actorUserId: Id.optional() })
+  .extend({
+    actorUserId: Id.optional(),
+    /** An agent acting for the actor did it: the API key it called with (`PluginMember.agentKeyId`). */
+    agentKeyId: Id.optional(),
+  })
   .refine(
     (value) => (value.subjectType === undefined) === (value.subjectId === undefined),
     'subjectType and subjectId go together',
@@ -88,6 +99,8 @@ export const CoreEvent = createSelectSchema(events, {
   /** A team member (`actorId` = user id), a plugin (its name) or `system`. */
   actorType: true,
   actorId: true,
+  /** An agent acting for the actor caused it: the API key it called with; null for a person's own change. */
+  agentKeyId: true,
   payload: true,
   summary: true,
   link: true,

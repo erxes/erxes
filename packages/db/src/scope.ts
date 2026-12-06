@@ -21,6 +21,8 @@ export interface KeyRules {
   plugins: ApiKeyPlugins;
   /** Where it uses only some actions, by area or plugin name. */
   actions: ApiKeyActions;
+  integrations: readonly string[];
+  mcpServers: readonly string[];
   rows: RowLimits;
 }
 
@@ -43,6 +45,12 @@ export type Caller =
       key?: KeyRules;
       /** Set for erxes support on a visit: an owner, minus what would outlast the visit. */
       support?: true;
+      assistant?: 'personal' | 'org';
+      onBehalfOf?: {
+        userId: string;
+        agentAllows: readonly string[];
+        memberAllows: readonly string[];
+      };
     }
   | { type: 'plugin'; plugin: string; scopes: readonly string[] }
   | {
@@ -133,6 +141,10 @@ export const actorOf = (who: Caller): { actorType: ActorType; actorId: string | 
       return { actorType: 'system', actorId: null };
   }
 };
+
+/** The API key an agent acting for the member (`onBehalfOf`) calls with; null for anyone else. */
+export const agentKeyOf = (who: Caller) =>
+  who.type === 'user' && who.onBehalfOf ? (who.apiKeyId ?? null) : null;
 
 /** `core`, the plugin that is calling, or `mcp` for a member's call through the MCP server. */
 export const sourceOf = (who: Caller) => {

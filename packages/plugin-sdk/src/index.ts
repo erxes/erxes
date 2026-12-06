@@ -58,6 +58,18 @@
  *
  *   const worker = await core.forOrg(orgId).users.add({ fullName, employeeId, phone });
  *
+ * A bot (scope `users:write`; subscribe to `core.notification.created`): the plugin's own team member
+ * people @mention in notes and assign records to, shown with the plugin's name. Only the plugin
+ * edits it; people switch it off and on, and uninstalling switches it off until a reinstall. What
+ * it is notified of comes to `/events` as `core.notification.created` (`BotNotification`: `userId`,
+ * `kind`, `title`, `entityType`, `entityId`, a mention's `noteId` and `noteBody`, and `agentKeyId`
+ * when an agent acting for the actor caused it, so a bot need not answer agents), never to an
+ * inbox or email. `users.list` returns bots only with `kind: 'bot'`. With `timelines:write` it writes on
+ * other plugins' record timelines too, as the plugin or its bot, dated now.
+ *
+ *   const bot = await core.forOrg(orgId).users.add({ fullName: 'Helper', bot: true });
+ *   await core.forOrg(orgId).activities.create({ targetType, targetId, type: 'hr.bot.replied', summary, actorUserId: bot.id });
+ *
  * Branches and departments (scopes `units:read`, `units:write`; subscribe to `core.unit.*`): core's,
  * shared by plugins. Keep a read-only copy for your own visibility queries and refresh it whenever
  * a `core.unit.*` event arrives (the event names the unit in `entityId`); bring your old units in
@@ -86,9 +98,17 @@
  * then write their values. Members see them read-only and filter by them; no timeline entry or event.
  *
  *   fields: [{ code: 'total_spent', contentType: 'customer', label: 'Total spent', type: 'number' }],
- *   await core.forOrg(orgId).fields.setPluginValues({
+ *   await core.forOrg(orgId).dataValues.setPluginValues({
  *     contentType: 'customer', values: [{ recordId: customerId, code: 'total_spent', value: 150000 }],
  *   });                                   // → { written, skipped }; up to 500, value null clears
+ *
+ * Fields members add to the plugin's own record types (manifest `objects`): keep their values in
+ * the record's `custom_fields` by field id, exposed in the type's view, and check a patch first.
+ *
+ *   const { values } = await core.forOrg(orgId).dataValues.check({
+ *     recordType: 'sales.deal', current: deal.customFields, patch, userId, appliesTo: { board: [id] },
+ *   });                                   // the record's values to save; 400 INVALID_INPUT otherwise
+ *   const { data } = await core.forOrg(orgId).dataFields.list({ recordType: 'sales.deal' });
  *
  * Email and texts go out through core, never the plugin's own SMTP or SMS provider:
  *
@@ -176,6 +196,36 @@
  *     category: 'social', permission: 'frontline.integration.manage' }],
  *   await core.reportIntegration(orgId, 'facebook', 'connected', pages.length);  // or 'off', 'attention', 'not-set-up'
  *
+ * Agents (scope `agents:run`): declare each kind in the manifest and core runs it on its agent
+ * engine with the organisation's AI provider. Core asks `<api.url>/agents/<key>/setup` what each
+ * conversation runs with whenever a server opens it; `keyId` is a key a member made for the plugin
+ * (`apiKeys.create` with `plugin`), null for none; `audience: 'team'` for an agent members talk
+ * with (it may name permissions and records), else `customer`. `forUserId` on a message acts for
+ * that member: the run does only what both the key and the member may (a refused call in
+ * `pluginRuns` names its `permission` and who is `lacking` it), and the plugin's routes it
+ * calls get that member as `PluginMember.userId`, with `agentKeyId` set; an event the plugin
+ * publishes for that member passes it next to the actor (`agentKeyId`, `p_agent_key_id`), so its
+ * timeline entry and a notified bot show an agent did it. Without `forUserId` the run
+ * has the key's own rights: only for the plugin's own background work; a run a person starts
+ * names them. `whenBusy: 'steer'` adds a message to the run that is working, which answers both;
+ * else it waits for the next run. Answers come back as `core.plugin_agent.*` events, `finished` and
+ * `failed` with the run's `usage` (`inputTokens`, `outputTokens`; null when unknown):
+ *
+ *   agents: [{ key: 'helper', name: 'Helper', summary: 'Answers questions about tickets' }],
+ *   subscriptions: ['core.plugin_agent.*'],
+ *   app.post('/api/agents/:key/setup', express.text({ type: '*\/*' }), async (req, res) => {
+ *     const asked = await verifyCoreAgentSetup(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     const answer: PluginAgentSetupAnswer = { instructions: await instructionsOf(asked.orgId, asked.instance) };
+ *     res.json(answer);                  // also provider, model, keyId, web, audience, portalId, customerId
+ *   });
+ *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
+ *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
+ *   // In a member's assistant chat: the setup request's userId and permissions are theirs; answer
+ *   // 403 for an instance they may not use (they get AGENT_REFUSED, not an outage), and shown is
+ *   // what the chat shows, as posted by the plugin.
+ *   const { threadId } = await core.forOrg(orgId).agents.pluginThread({ key: 'helper', instance: botId, forUserId });
+ *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: threadId, text, shown });
+ *
  * A timeline whose records not every member may read declares `recordAccess: true`; core asks the
  * plugin before a member reads or notes on one, and anything but `{ allowed: true }` within 5 s is no:
  *
@@ -250,7 +300,8 @@
  *
  * The client secret is only ever sent to `POST /plugins/token`; API calls use
  * 15-minute tokens, fetched and renewed here. Plugins on core's database can
- * also call `core_publish_event()`, `core_record_audit()` and
+ * also call `core_publish_event()` (the member as `p_actor_user_id`, and their
+ * `agentKeyId` as `p_agent_key_id`), `core_record_audit()` and
  * `core_live_signal()` inside their own transactions.
  */
 
@@ -263,5 +314,7 @@ export * from './jobs';
 export { PluginCallError } from './pluginCalls';
 
 export * from './portal';
+
+export * from './signIn';
 
 export * from './verify';

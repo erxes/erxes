@@ -5,6 +5,7 @@ import {
   type AutomationTrigger,
   appEventType,
   type ConditionGroup,
+  type DecisionProvider,
   type HookSubject,
 } from '@erxes/core-contract';
 import { isRule, textOf } from 'erxes-ui';
@@ -12,6 +13,11 @@ import { zoneLabel } from '~/lib/timeZones';
 import { pathShare } from './flowModel';
 import { readableTemplate } from './templateText';
 import type { FieldInfo } from './useAutomationFields';
+
+export const DECISION_PROVIDERS: Record<DecisionProvider, string> = {
+  typesafe: 'TypeSafe',
+  openai: 'OpenAI',
+};
 
 /** Words for the trigger and the cards on the canvas. */
 
@@ -246,10 +252,8 @@ type DescribeContext = {
 
 const namedValue = (type: ActionField['type'], value: unknown, context: DescribeContext) => {
   switch (type) {
-    case 'custom_field':
-      return context.fields
-        .find((item) => item.path === `subject.customFields.${String(value)}`)
-        ?.label.replace(/ \(custom\)$/, '');
+    case 'data_field':
+      return context.fields.find((item) => item.path === `subject.data.${String(value)}`)?.label;
     case 'lead_stage':
       return context.stages?.find((stage) => stage.id === value)?.name;
     case 'automation':
@@ -347,12 +351,21 @@ export const describeStep = (
       };
     case 'decide': {
       const question = readableTemplate(step.question, context.fields).trim();
-      const provider = step.provider === 'typesafe' ? 'TypeSafe' : 'OpenAI';
+      const provider = DECISION_PROVIDERS[step.provider];
       const paths = step.paths.map((path, index) => path.label || `Path ${index + 1}`).join(' / ');
 
       return {
         title: step.label || (question ? truncate(question) : 'No question yet'),
         detail: `${provider} · ${paths}`,
+      };
+    }
+
+    case 'ai': {
+      const goal = readableTemplate(step.goal, context.fields).trim();
+
+      return {
+        title: step.label || (goal ? truncate(goal) : 'No goal yet'),
+        detail: 'AI employee',
       };
     }
 

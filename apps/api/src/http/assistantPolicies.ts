@@ -1,4 +1,4 @@
-import { needs } from './policyRules';
+import { MEMBER, needs } from './policyRules';
 
 /** The assistant's part of the access map (`ACCESS` in `./policies`). */
 export const ASSISTANT_ACCESS = {
@@ -17,4 +17,26 @@ export const ASSISTANT_ACCESS = {
   'assistant.updateSettings': needs('assistant.manage'),
   'assistant.appearance': needs('assistant.chat'),
   'assistant.updateAppearance': needs('assistant.chat'),
+  'assistant.memories': needs('assistant.chat'),
+  'assistant.setMemory': needs('assistant.chat'),
+  'assistant.saveMemory': needs('assistant.chat'),
+  'assistant.removeMemory': needs('assistant.chat'),
+  'assistant.clearMemories': needs('assistant.chat'),
+  'assistant.skills': needs('assistant.chat'),
+  'assistant.saveSkill': needs('assistant.chat'),
+  'assistant.removeSkill': needs('assistant.chat'),
+  'assistantWorks.get': MEMBER,
+  'assistantWorks.answer': MEMBER,
+  'assistantWorks.stop': MEMBER,
+  'assistantWorks.escalate': MEMBER,
+  'assistantWorks.share': MEMBER,
+  'assistantWorks.decline': MEMBER,
+  'assistant.probeMcpServer': needs('assistant.chat'),
+  'assistant.mcpServers': needs('assistant.chat'),
+  'assistant.mcpServer': needs('assistant.chat'),
+  'assistant.addMcpServer': needs('assistant.chat'),
+  'assistant.updateMcpServer': needs('assistant.chat'),
+  'assistant.removeMcpServer': needs('assistant.chat'),
+  'assistant.syncMcpServer': needs('assistant.chat'),
+  'assistant.authorizeMcpServer': needs('assistant.chat'),
 } as const;

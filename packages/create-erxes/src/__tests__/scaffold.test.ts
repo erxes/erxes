@@ -19,7 +19,7 @@ const options: ScaffoldOptions = {
 };
 
 // Template tokens only; `__tests__` folders are real names.
-const TOKEN = /__(id|Pascal|title|description|apiPort|uiPort|pnpmVersion|migrationSkill)__/;
+const TOKEN = /__(id|Pascal|title|description|apiPort|uiPort|pnpmVersion|migrationSkill|botDoc)__/;
 
 const PackageJson = z.object({
   name: z.string(),
@@ -61,6 +61,31 @@ afterAll(async () => {
 });
 
 describe('scaffold', () => {
+  it('adds the example bot only when asked, with the scopes it needs', async () => {
+    const plain = join(root, 'plain');
+    const withBot = join(root, 'with-bot');
+
+    await scaffold(plain, options);
+    await scaffold(withBot, { ...options, bot: true });
+
+    const plainManifest = await read(plain, 'api/src/manifest.ts');
+
+    expect(existsSync(join(plain, 'api/src/modules/bot'))).toBe(false);
+    expect(plainManifest).not.toContain('users:write');
+    expect(plainManifest).not.toContain('timelines:write');
+    expect(await read(plain, 'api/AGENTS.md')).not.toContain('src/modules/bot');
+
+    expect(await withTokens(withBot)).toEqual([]);
+    expect(missing(withBot, ['api/src/modules/bot/bot.ts'])).toEqual([]);
+    expect(await read(withBot, 'api/src/manifest.ts')).toContain(
+      "'users:write', 'activities:write', 'timelines:write'",
+    );
+    expect(await read(withBot, 'api/src/manifest.ts')).toContain("'core.notification.created'");
+    expect(await read(withBot, 'api/src/jobs.ts')).toContain("'bot.join'");
+    expect(await read(withBot, 'api/src/coreCalls.ts')).toContain('await onBotEvent(event)');
+    expect(await read(withBot, 'api/AGENTS.md')).toContain('src/modules/bot');
+  });
+
   it('writes a new plugin with one identity and no migration kit', async () => {
     const dir = join(root, 'new');
 
@@ -80,10 +105,10 @@ describe('scaffold', () => {
     expect(pkg.packageManager).toBe('pnpm@11.5.2');
     expect(pkg.scripts['migrate:inventory']).toBeUndefined();
 
-    const core = await read(dir, 'api/src/core.ts');
+    const manifest = await read(dir, 'api/src/manifest.ts');
 
-    expect(core).toMatch(/remote: 'erxes_agent_v2_ui'/);
-    expect(core).toContain("title: 'Agent\\'s desk'");
+    expect(manifest).toMatch(/remote: 'erxes_agent_v2_ui'/);
+    expect(manifest).toContain("title: 'Agent\\'s desk'");
     expect(await read(dir, 'api/src/config.ts')).toMatch(/PLUGIN = 'erxes_agent_v2'/);
     expect(await read(dir, 'api/drizzle/0000_items.sql')).toMatch(
       /core_enable_tenant_rls\('erxes_agent_v2_items'\)/,
@@ -116,7 +141,7 @@ describe('scaffold', () => {
       /CREATE EXTENSION IF NOT EXISTS btree_gist;[\s\S]*FUNCTION core_tenant_visible[\s\S]*FUNCTION core_enable_tenant_rls/,
     );
     expect(await read(dir, 'api/src/test/core-calls.sql')).toMatch(
-      /FUNCTION core_publish_event[\s\S]*CREATE TABLE "core_events"[\s\S]*CREATE TABLE "core_audit_logs"/,
+      /FUNCTION core_publish_event[\s\S]*CREATE TABLE "core_events"[\s\S]*CREATE TABLE "core_audit_logs"[\s\S]*CREATE TABLE "core_api_keys"/,
     );
   });
 

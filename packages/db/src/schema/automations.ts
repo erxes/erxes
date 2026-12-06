@@ -1,4 +1,5 @@
 import {
+  AUTOMATION_KINDS,
   AUTOMATION_STATUSES,
   CONTENT_TYPES,
   FINISHED_RUN_STATUSES,
@@ -39,6 +40,11 @@ export const automations = pgTable(
     description: text(),
     status: text({ enum: AUTOMATION_STATUSES }).default('draft').notNull(),
     definition: jsonb().$type<AutomationDefinition>().notNull(),
+    kind: text({ enum: AUTOMATION_KINDS })
+      .generatedAlwaysAs(
+        sql`(CASE WHEN definition->'steps'->0->>'type' = 'ai' THEN 'ai' ELSE 'flow' END)`,
+      )
+      .notNull(),
     /** Copied from the definition for matching events quickly (`schedule:`, `date:`, `manual` for the others). */
     triggerEvent: text().notNull(),
     /** Scheduled and date triggers: when the next tick is due. */

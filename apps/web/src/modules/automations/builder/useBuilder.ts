@@ -1,6 +1,7 @@
 import type { AutomationDefinition } from '@erxes/core-contract';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useOffered } from '~/modules/assistant/providers';
 import { type Catalog, outputsQuery, statsQuery } from '../automationQueries';
 import { startingEventType } from './AppTriggerSettings';
 import { flowProblems, stepOutputFields } from './flowChecks';
@@ -31,9 +32,11 @@ export const useBuilder = (
     [catalog, definition.trigger],
   );
 
+  const offered = useOffered();
+
   const problems = useMemo(
-    () => flowProblems(definition.steps, actions, catalog.actions),
-    [definition, actions, catalog.actions],
+    () => flowProblems(definition.steps, { actions, known: catalog.actions, offered }),
+    [definition, actions, catalog.actions, offered],
   );
 
   const builder = useMemo(() => {

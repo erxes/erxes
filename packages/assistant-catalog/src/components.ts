@@ -203,3 +203,30 @@ export const SuggestionsApi = {
       'The likely next questions or steps, as chips. Put one at the end of the root Column when the member could go on from here.',
     ),
 };
+
+export const CONNECT_KINDS = ['integration', 'mcp'] as const;
+
+export const ConnectApi = {
+  name: 'Connect',
+  schema: z
+    .object({
+      kind: z
+        .enum(CONNECT_KINDS)
+        .describe('integration for a built-in app or AI provider, mcp for an outside MCP server.'),
+      target: z
+        .string()
+        .max(500)
+        .optional()
+        .describe(
+          'An integration key from listConnectable, such as "openai", or an MCP server URL, such as "https://mcp.fal.ai/mcp-relay". Leave it out for mcp to let the member paste the URL.',
+        ),
+      label: z.string().max(60).optional().describe('The card heading, such as "Fal.ai".'),
+      scope: z
+        .enum(['personal', 'org'])
+        .optional()
+        .describe('personal for the member alone, org for the whole team.'),
+    })
+    .describe(
+      'A secure card where the member signs in or enters a key straight into the erxes vault. You never see what they enter; their next message says it is connected.',
+    ),
+};

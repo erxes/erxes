@@ -100,7 +100,7 @@
     "firstName": "First name",
     "fullName": "Full name",
     "lastName": "Last name",
-    "organization": "Your organisation",
+    "organization": "Your organization",
     "phone": "Phone",
     "position": "Position"
   },
@@ -203,7 +203,7 @@
   "schedule": "Schedule",
   "schedule-at": "Send at",
   "schedule-confirm": "Schedule",
-  "schedule-hint": "{{zone}}, the organisation’s time zone. The audience is fixed when it starts.",
+  "schedule-hint": "{{zone}}, the organization’s time zone. The audience is fixed when it starts.",
   "schedule-too-soon": "Pick a time at least a minute from now.",
   "send-confirm": "Send “{{name}}” now?",
   "send-description": "It goes to {{formatted}} people and can’t be unsent.",

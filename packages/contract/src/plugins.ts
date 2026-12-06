@@ -11,12 +11,14 @@ import { Country } from './money';
 import { EventType } from './platform';
 import { PluginName } from './values';
 import { PluginAssistant } from './pluginAssistant';
-import { PluginFields } from './pluginFields';
+import { PluginFields } from './dataPluginFields';
 import { PluginConnectionUse } from './connectionUse';
 import { PluginIntegrations } from './pluginIntegrations';
+import { PluginAgents } from './pluginAgents';
 import { PluginRelations } from './pluginRelations';
 import { PluginJobs } from './pluginJobs';
 import { PluginTransfers } from './pluginTransfer';
+import { PluginObjects } from './recordTypes';
 import { ManifestPermissionSet } from './roles';
 import { PluginTimeline } from './timelines';
 import { PluginTranslations } from './pluginTranslations';
@@ -55,6 +57,23 @@ export const PluginManifest = z.object({
    * none for an `own` plugin's invoices, so no invoice gets two.
    */
   taxReceipts: z.enum(TAX_RECEIPT_ISSUERS).optional(),
+  /**
+   * Self-hosted, it runs only where the server's erxes license names it (`ERXES_LICENSE`):
+   * without one, members can't open it. On erxes.io the plan decides, as for every plugin.
+   */
+  requiresLicense: z.boolean().optional(),
+  /**
+   * Whose part it is: `core`, or the plugin it extends (`sales`, for sales' enterprise edition).
+   * Web lists its apps with that one's: with core's modules, or right after the plugin's.
+   */
+  extends: z.union([z.literal('core'), PluginName]).optional(),
+  /**
+   * A sign-in provider: members sign in with their account in another system (a company
+   * directory). The sign-in screen offers it under `label`; core POSTs what they type to
+   * `<api.url>/auth/sign-in` (`verifyCoreSignIn`) and the plugin answers who they are. Only where
+   * the owner granted `users:sign_in`.
+   */
+  signIn: z.object({ label: z.string().trim().min(1).max(60) }).optional(),
   /** Module Federation remote: container name and `remoteEntry.js` address. */
   ui: z
     .object({
@@ -152,6 +171,8 @@ export const PluginManifest = z.object({
   actions: z.array(PluginAction).max(200).optional(),
   /** Its own record types that get a timeline in erxes (notes, mentions, entries), and who may see it. */
   timelines: z.array(PluginTimeline).max(50).optional(),
+  /** Its record types members may add fields to through Data Extensions (`PluginObjects`). */
+  objects: PluginObjects.optional(),
   /**
    * Its integrations in Settings › Integrations (`PluginIntegration`), listed next to core's
    * with the state it reports (`integrations.report`).
@@ -189,7 +210,7 @@ export const PluginManifest = z.object({
   subscriptions: z.array(EventPattern).max(100).optional(),
   /** Background work at its API (`PluginJobs`): core POSTs each job to `<api.url>/jobs/<name>`. */
   jobs: PluginJobs.optional(),
-  /** Fields it keeps on customers and companies (`PluginFields`): read-only custom fields to members. */
+  /** Fields it keeps on customers and companies (`PluginFields`): Data Extensions fields members read. */
   fields: PluginFields.optional(),
   /** Its records members import and export through core (`PluginTransfers`): core asks `<api.url>/transfer/*` for the rows. */
   transfer: PluginTransfers.optional(),
@@ -219,6 +240,12 @@ export const PluginManifest = z.object({
     .max(500)
     .optional(),
   assistant: PluginAssistant.optional(),
+  /**
+   * The kinds of agent it runs on core's engine (`PluginAgent`), with the organisation's AI
+   * provider, through `agents.pluginSubmit` and `agents.pluginAsk` (scope `agents:run`). Core
+   * asks `<api.url>/agents/<key>/setup` what each conversation runs with.
+   */
+  agents: PluginAgents.optional(),
 });
 
 export type PluginManifest = z.infer<typeof PluginManifest>;
@@ -243,11 +270,13 @@ export const Plugin = createSelectSchema(plugins, {
       version: true,
       description: true,
       countries: true,
+      extends: true,
       ui: true,
       api: true,
       search: true,
       pluginReads: true,
       connections: true,
+      agents: true,
     }),
 })
   .pick({ name: true, manifest: true })

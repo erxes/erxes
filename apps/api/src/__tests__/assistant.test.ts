@@ -34,7 +34,7 @@ describe('assistant AI providers, models and settings', () => {
 
     const listed = await t.member().assistant.providers({});
 
-    expect(listed.data).toEqual([{ provider: 'kimi' }]);
+    expect(listed.data).toEqual([{ provider: 'kimi', label: 'Kimi Moonshot API' }]);
 
     const [stored] = await adminDb()
       .select({ sealed: secrets.sealed, settings: integrationConnections.settings })
@@ -55,7 +55,9 @@ describe('assistant AI providers, models and settings', () => {
     await expect(refused).rejects.toThrow(
       'Kimi Moonshot API refused these credentials: the API key was not accepted (401)',
     );
-    expect((await t.owner().assistant.providers({})).data).toEqual([{ provider: 'kimi' }]);
+    expect((await t.owner().assistant.providers({})).data).toEqual([
+      { provider: 'kimi', label: 'Kimi Moonshot API' },
+    ]);
   });
 
   it('lists a provider once however many connections it has, while one of them is active', async () => {
@@ -66,10 +68,14 @@ describe('assistant AI providers, models and settings', () => {
 
     const second = await connectProvider(owner, KEY, 'kimi', 'kimi (second)');
 
-    expect((await owner.assistant.providers({})).data).toEqual([{ provider: 'kimi' }]);
+    expect((await owner.assistant.providers({})).data).toEqual([
+      { provider: 'kimi', label: 'Kimi Moonshot API' },
+    ]);
 
     await owner.integrations.update({ key: 'kimi', id: first.id, status: 'disabled' });
-    expect((await owner.assistant.providers({})).data).toEqual([{ provider: 'kimi' }]);
+    expect((await owner.assistant.providers({})).data).toEqual([
+      { provider: 'kimi', label: 'Kimi Moonshot API' },
+    ]);
 
     await owner.integrations.update({ key: 'kimi', id: second.id, status: 'disabled' });
     expect((await owner.assistant.providers({})).data).toEqual([]);
@@ -106,8 +112,8 @@ describe('assistant AI providers, models and settings', () => {
     });
 
     expect((await owner.assistant.providers({})).data).toEqual([
-      { provider: 'kimi' },
-      { provider: 'openai' },
+      { provider: 'kimi', label: 'Kimi Moonshot API' },
+      { provider: 'openai', label: 'OpenAI' },
     ]);
 
     await owner.assistant.updateSettings({ defaultProvider: null, defaultModel: null });
@@ -137,22 +143,22 @@ describe('assistant AI providers, models and settings', () => {
     model.models(['kimi-k3']);
   });
 
-  it('lets admins turn on code mode for their organisation, and members only read it', async () => {
-    const off = { codeMode: false, defaultProvider: null, defaultModel: null };
+  it('lets admins turn off code mode for their organisation, and members only read it', async () => {
+    const on = { codeMode: true, defaultProvider: null, defaultModel: null };
 
-    expect(await t.member().assistant.settings({})).toEqual(off);
+    expect(await t.member().assistant.settings({})).toEqual(on);
 
-    await expect(t.member().assistant.updateSettings({ codeMode: true })).rejects.toMatchObject({
+    await expect(t.member().assistant.updateSettings({ codeMode: false })).rejects.toMatchObject({
       status: 403,
       code: 'NOT_ALLOWED',
     });
 
-    await t.owner().assistant.updateSettings({ codeMode: true });
-
-    expect(await t.member().assistant.settings({})).toEqual({ ...off, codeMode: true });
-    expect(await t.other().assistant.settings({})).toEqual(off);
-
     await t.owner().assistant.updateSettings({ codeMode: false });
+
+    expect(await t.member().assistant.settings({})).toEqual({ ...on, codeMode: false });
+    expect(await t.other().assistant.settings({})).toEqual(on);
+
+    await t.owner().assistant.updateSettings({ codeMode: true });
   });
 
   it('refuses members whose role does not include the assistant', async () => {

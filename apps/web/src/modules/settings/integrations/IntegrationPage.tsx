@@ -8,10 +8,12 @@ import { type Integration, joinedTab, useIntegrations, useMayOpenIntegrations } 
 import { ConnectionsIntegration } from './ConnectionsIntegration';
 import { BanksIntegration } from './banks/BanksIntegration';
 import { EbarimtIntegration } from './EbarimtIntegration';
+import { MsdIntegration } from './msdynamics/MsdIntegration';
 import { PluginIntegration } from './PluginIntegration';
 
 const OWN_PAGES = new Map<string, (integration: Integration) => ReactNode>([
   ['ebarimt', (integration) => <EbarimtIntegration integration={integration} />],
+  ['msdynamics', (integration) => <MsdIntegration integration={integration} />],
   ...['khanbank-cgw', 'golomt-cgw', 'tdb-cgw'].map(
     (key) =>
       [key, (integration: Integration) => <BanksIntegration integration={integration} />] as const,

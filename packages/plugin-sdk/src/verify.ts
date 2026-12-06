@@ -1,6 +1,8 @@
 import {
   CoreEvent,
   PluginAccess,
+  type PluginAgentSetup,
+  PluginAgentSetupRequest,
   PluginJobDelivery,
   PluginTier,
   PluginTransferRequest,
@@ -8,11 +10,17 @@ import {
   RecordAccessCheck,
 } from '@erxes/core-contract';
 import { z } from 'zod';
-import { verifyCoreToken } from './coreToken';
+import { bodyDigest, verifyCoreToken, type VerifyOptions } from './coreToken';
 
 /** The signed-in member a plugin UI calls the plugin's API for. */
 export interface PluginMember {
+  /** Who the call is for: the member, also when an agent acting for them calls (`agentKeyId`). */
   userId: string;
+  /**
+   * Set when an agent made the call for `userId`: the API key it acts by. Its `permissions` are
+   * what both the key and the member allow.
+   */
+  agentKeyId?: string;
   orgId: string;
   /** `owner`, `admin`, `member` or a custom role key. */
   role: string;
@@ -79,11 +87,6 @@ export const DeliveredEvent = z.object({
 
 export type DeliveredEvent = z.infer<typeof DeliveredEvent>;
 
-interface VerifyOptions {
-  coreUrl: string;
-  plugin: string;
-}
-
 // A claim of the wrong type or an unknown value fails verification: it never grants access.
 const Tier = PluginTier.nullable();
 
@@ -97,8 +100,10 @@ const member = (claims: {
   saas: boolean;
   bundles: string[];
   support?: boolean;
+  agentKey?: string;
 }): PluginMember => ({
   userId: claims.sub,
+  ...(claims.agentKey ? { agentKeyId: claims.agentKey } : {}),
   orgId: claims.org,
   role: claims.role,
   permissions: claims.permissions,
@@ -129,6 +134,7 @@ const SessionClaims = z.object({
   role: z.string(),
   permissions: z.array(z.string()),
   support: SupportClaim,
+  agentKey: z.string().min(1).optional(),
   ...PlanClaims,
 });
 
@@ -335,21 +341,6 @@ export const verifyPortalToken = async (
   return verifyCoreToken(token, options, 'portal+jwt', PortalClaims, 'erxes-portal');
 };
 
-/** A body's SHA-256, base64url: text as UTF-8, or its bytes as they came. */
-const sha256 = async (body: string | Uint8Array<ArrayBuffer>) => {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest(
-      'SHA-256',
-      typeof body === 'string' ? new TextEncoder().encode(body) : body,
-    ),
-  );
-
-  return btoa(String.fromCharCode(...digest))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-};
-
 const EventClaims = z.object({ sha: z.string(), event: z.string(), org: z.string() });
 
 /**
@@ -370,7 +361,8 @@ export const verifyCoreEvent = async (
 
   const claims = await verifyCoreToken(token, options, 'erxes-core-event+jwt', EventClaims);
 
-  if (claims.sha !== (await sha256(rawBody))) throw new Error('the body does not match the token');
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
 
   const event = DeliveredEvent.parse(JSON.parse(rawBody));
 
@@ -408,7 +400,8 @@ export const verifyPublicCall = async (
 
   const claims = await verifyCoreToken(token, options, 'erxes-core-public+jwt', PublicClaims);
 
-  if (claims.sha !== (await sha256(rawBody))) throw new Error('the body does not match the token');
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
 
   return { orgId: claims.org, callId: claims.public };
 };
@@ -433,7 +426,8 @@ export const verifyCoreJob = async (
 
   const claims = await verifyCoreToken(token, options, 'erxes-core-job+jwt', JobClaims);
 
-  if (claims.sha !== (await sha256(rawBody))) throw new Error('the body does not match the token');
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
 
   const job = PluginJobDelivery.parse(JSON.parse(rawBody));
 
@@ -441,6 +435,41 @@ export const verifyCoreJob = async (
     throw new Error('the job does not match the token');
 
   return job;
+};
+
+const AgentClaims = z.object({ sha: z.string(), agent: z.string(), org: z.string() });
+
+/** What a plugin answers core's agent setup request with (`PluginAgentSetup`, defaults left out). */
+export type PluginAgentSetupAnswer = z.input<typeof PluginAgentSetup>;
+
+/**
+ * Verifies core's request for one conversation's setup of an agent the manifest's `agents`
+ * declares (`POST <api.url>/agents/<key>/setup`) and returns it: the token is core's, for this
+ * plugin, unexpired, and signs this exact body (pass the raw body text). Throws if anything is off.
+ * Answer 200 with a `PluginAgentSetupAnswer` for `orgId`, `instance` and `conversation` within
+ * 10 seconds, or 403 to refuse the conversation (a member who may not use `instance`: they get
+ * `AGENT_REFUSED`); anything else fails the run. Core asks again whenever a server opens the
+ * conversation.
+ */
+export const verifyCoreAgentSetup = async (
+  authorization: string | undefined | null,
+  rawBody: string,
+  options: VerifyOptions,
+): Promise<PluginAgentSetupRequest> => {
+  const token = bearerOf(authorization);
+
+  if (!token) throw new Error('no core token');
+
+  const claims = await verifyCoreToken(token, options, 'erxes-core-agent+jwt', AgentClaims);
+
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
+
+  const request = PluginAgentSetupRequest.parse(JSON.parse(rawBody));
+
+  if (request.orgId !== claims.org) throw new Error('the request does not match the token');
+
+  return request;
 };
 
 const AccessClaims = z.object({ sha: z.string(), access: z.string(), org: z.string() });
@@ -462,7 +491,8 @@ export const verifyCoreAccessCheck = async (
 
   const claims = await verifyCoreToken(token, options, 'erxes-core-access+jwt', AccessClaims);
 
-  if (claims.sha !== (await sha256(rawBody))) throw new Error('the body does not match the token');
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
 
   const check = RecordAccessCheck.parse(JSON.parse(rawBody));
 
@@ -494,7 +524,8 @@ export const verifyCoreTransfer = async (
 
   const claims = await verifyCoreToken(token, options, 'erxes-core-transfer+jwt', TransferClaims);
 
-  if (claims.sha !== (await sha256(rawBody))) throw new Error('the body does not match the token');
+  if (claims.sha !== (await bodyDigest(rawBody)))
+    throw new Error('the body does not match the token');
 
   const request = PluginTransferRequest.parse(JSON.parse(rawBody));
 

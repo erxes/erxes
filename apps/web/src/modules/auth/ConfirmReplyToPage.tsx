@@ -36,7 +36,7 @@ export const ConfirmReplyToPage = () => {
       title={t('reply-to-title', 'Confirm this address')}
       subtitle={t(
         'reply-to-subtitle',
-        'An organisation on erxes asked for replies to its emails to come to this address.',
+        'An organization on erxes asked for replies to its emails to come to this address.',
       )}
     >
       <ErrorLine error={confirm.error} />

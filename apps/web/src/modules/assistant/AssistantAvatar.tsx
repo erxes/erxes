@@ -4,7 +4,7 @@ import { lazy, Suspense } from 'react';
 import { orpc } from '@erxes/core-contract/client';
 import type { BloubAvatarProps } from './bloub/BloubAvatar';
 
-const BloubAvatar = lazy(() =>
+export const BloubAvatar = lazy(() =>
   import('./bloub/BloubAvatar').then((module) => ({ default: module.BloubAvatar })),
 );
 

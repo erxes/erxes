@@ -1,10 +1,10 @@
 import type { Product } from '@erxes/core-contract';
-import { IconCoin, IconCurrencyDollar, IconRulerMeasure, IconWeight } from '@tabler/icons-react';
+import { IconCurrencyDollar, IconRulerMeasure, IconWeight } from '@tabler/icons-react';
 import {
+  amountStep,
   fromAmountInput,
   NumberField,
   toAmountInput,
-  useMoney,
   useToast,
   useFormat,
   PanelField,
@@ -14,14 +14,17 @@ import { CurrencySelect } from '~/components/RegionSelect';
 import { PRODUCT_PANEL_SCOPE } from './ProductPanelFields';
 import { useProductEdit } from './useProductEdit';
 
+/** The decimals a currency's amounts have: 2 for USD (step 0.01), 0 for JPY. */
+const decimalsOf = (currency: string) => Math.max(0, Math.round(-Math.log10(amountStep(currency))));
+
 /**
- * Price as people read it (in the currency's units), and its currency. A new
+ * Price as people read it (in the currency's units), with its currency on the same row. A new
  * currency keeps the amount people see: 12.50 USD becomes 12.50 EUR.
  */
-export const ProductPriceRows = ({ product }: { product: Product }) => {
+export const ProductPriceRow = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const { toast } = useToast();
-  const money = useMoney();
+  const fmt = useFormat();
   const edit = useProductEdit();
   const { id, price, currency } = product;
 
@@ -41,31 +44,35 @@ export const ProductPriceRows = ({ product }: { product: Product }) => {
   };
 
   return (
-    <>
-      <PanelField icon={IconCurrencyDollar} label={t('fields.price', 'Price')}>
-        <NumberField
-          scope={`${PRODUCT_PANEL_SCOPE}.${id}.price`}
-          value={Number(toAmountInput(price, currency))}
-          formatValue={() => money(price, currency)}
-          variant="field"
-          onSave={savePrice}
-        />
-      </PanelField>
-      <PanelField icon={IconCoin} label={t('fields.currency', 'Currency')}>
-        <CurrencySelect
-          value={currency}
-          variant="ghost"
-          onChange={(next) => {
-            if (next === currency) return;
-            edit.mutate({
-              id,
-              currency: next,
-              price: fromAmountInput(toAmountInput(price, currency), next),
-            });
-          }}
-        />
-      </PanelField>
-    </>
+    <PanelField icon={IconCurrencyDollar} label={t('fields.price', 'Price')}>
+      <div className="flex min-w-0 items-center gap-1">
+        <div className="min-w-0 flex-1">
+          <NumberField
+            scope={`${PRODUCT_PANEL_SCOPE}.${id}.price`}
+            value={Number(toAmountInput(price, currency))}
+            // The currency is beside it, so only the amount: 4,998,000.00.
+            formatValue={(next) => fmt.number(next, { decimals: decimalsOf(currency) })}
+            variant="field"
+            onSave={savePrice}
+          />
+        </div>
+        <div className="w-24 flex-none">
+          <CurrencySelect
+            value={currency}
+            variant="ghost"
+            short
+            onChange={(next) => {
+              if (next === currency) return;
+              edit.mutate({
+                id,
+                currency: next,
+                price: fromAmountInput(toAmountInput(price, currency), next),
+              });
+            }}
+          />
+        </div>
+      </div>
+    </PanelField>
   );
 };
 

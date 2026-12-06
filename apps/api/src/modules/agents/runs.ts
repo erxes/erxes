@@ -7,14 +7,25 @@ import {
   type SubmissionRecord,
   ToolTask,
 } from '@earendil-works/pi-durable';
-import { AGENT_CALLS_MAX, AGENT_RUNS_MAX, AgentCall } from '@erxes/core-contract';
+import {
+  AGENT_CALLS_MAX,
+  AGENT_RUNS_MAX,
+  AgentCall,
+  type AgentRunUsage,
+  outOfAiCredits,
+} from '@erxes/core-contract';
 import { z } from 'zod';
-import { jsonOf } from '~/modules/apiTools/results';
+import { logger } from '~/logger';
+import { Denial, jsonOf } from '~/modules/apiTools/results';
+import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
+import type { startRun } from './agentRun';
 import { RUN_ENTRIES_MAX, runEntries } from './blocks';
 import { readAgentStorage } from './storage';
 import { agentTool } from './tool';
+
+const log = logger.child({ component: 'agents' });
 
 const HAND_OFF = 'handOff';
 
@@ -57,12 +68,14 @@ const BLOCKED = `${FAILURES_MAX} calls failed for this message, so no more calls
 
 const CallInput = z.object({ procedure: z.string().optional(), query: z.string().optional() });
 
-const Refused = z.object({
-  ok: z.literal(false),
-  code: z.string(),
-  message: z.string(),
-  status: z.int().optional(),
-});
+const Refused = z
+  .object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+    status: z.int().optional(),
+  })
+  .extend(Denial.partial().shape);
 
 type Message = NonNullable<EntryRecord['model']>[number];
 
@@ -102,6 +115,8 @@ const callsOf = (entries: readonly EntryRecord[]) => {
         code: refused?.code ?? (blocked ? 'BLOCKED' : failed ? 'ERROR' : null),
         message:
           refused?.message ?? (blocked ? BLOCKED : failed ? text.slice(0, MESSAGE_MAX) : null),
+        permission: refused?.permission ?? null,
+        lacking: refused?.lacking ?? null,
       },
     ];
   });
@@ -137,9 +152,33 @@ export const replyOf = (entries: readonly EntryRecord[], answer: EntryRecord['id
   answerText(entries.find((entry) => entry.id === answer)) || (handOffOf(entries)?.message ?? '');
 
 /** The model that answered last in these entries. */
-export const modelOf = (entries: readonly EntryRecord[]) =>
-  entries.flatMap((entry) => entry.model ?? []).findLast((message) => message.role === 'assistant')
-    ?.model ?? null;
+export const modelOf = (entries: readonly EntryRecord[]) => {
+  const answered = entries
+    .flatMap((entry) => entry.model ?? [])
+    .findLast((message) => message.role === 'assistant')?.model;
+
+  return answered ? shownModel(answered) : null;
+};
+
+export type RunUsage = z.output<typeof AgentRunUsage>['usage'];
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The tokens these entries' model replies used (`AgentRunUsage`); null when none reported any. */
+export const usageOf = (entries: readonly EntryRecord[]): RunUsage => {
+  const used = entries
+    .flatMap((entry) => entry.model ?? [])
+    .flatMap((message) =>
+      message.role === 'assistant' && message.usage.totalTokens > 0 ? [message.usage] : [],
+    );
+
+  if (!used.length) return null;
+
+  return {
+    inputTokens: sum(used.map((usage) => usage.input + usage.cacheRead + usage.cacheWrite)),
+    outputTokens: sum(used.map((usage) => usage.output)),
+  };
+};
 
 const isInput = (entry: EntryRecord) => entry.model?.[0]?.role === 'user';
 
@@ -187,6 +226,11 @@ const PROVIDER_FAILURES: [RegExp, string][] = [
 /** Why a run ended without an answer, for an admin: a provider's refusal by its cause. */
 export const runFailureText = (reason: string, detail: unknown) => {
   const said = sanitizeProviderMessage(detail, '');
+  const credits = typeof detail === 'string' ? outOfAiCredits(detail) : null;
+
+  if (reason === 'model_error' && credits) {
+    return `Out of AI credits.${credits.buyUrl ? ` Buy credits at ${credits.buyUrl}` : ''}`;
+  }
 
   if (reason === 'model_error') {
     const [, known] = PROVIDER_FAILURES.find(([pattern]) => pattern.test(said)) ?? [];
@@ -227,19 +271,44 @@ const runOf = (input: Input, entries: readonly EntryRecord[]) => {
   };
 };
 
+type Stored = NonNullable<Awaited<ReturnType<typeof readAgentStorage>>>;
+
 /**
- * A conversation's newest runs, newest first, read from its stored entries without opening it:
- * the server that runs it may be another.
+ * Reads a conversation's root as stored, without opening it (the server that runs it may be
+ * another); `empty` when it never ran.
  */
-export const conversationRuns = async (orgId: string, storageKey: string) => {
+const readStored = async <T>(
+  { orgId, storageKey }: StoredConversation,
+  empty: T,
+  read: (reader: Parameters<typeof runEntries>[0], storage: Stored) => Promise<T>,
+) => {
   const storage = await readAgentStorage(orgId, storageKey);
 
-  if (!storage) return [];
-  const conversationId = ROOT_CONVERSATION_ID;
+  if (!storage) return empty;
+
+  const reader = {
+    entries: (...[query, ...rest]: Parameters<HookApi['entries']>) =>
+      storage.scanEntries({ ...query, conversationId: ROOT_CONVERSATION_ID }, ...rest),
+  };
 
   try {
+    return await read(reader, storage);
+  } finally {
+    await storage.close(BACKGROUND_CONTEXT);
+  }
+};
+
+/** Where a conversation is stored: its organisation and `storageKeyOf` its agent and scope. */
+export interface StoredConversation {
+  orgId: string;
+  storageKey: string;
+}
+
+/** A conversation's newest runs, newest first, read from its stored entries. */
+export const conversationRuns = (orgId: string, storageKey: string) =>
+  readStored({ orgId, storageKey }, [], async (reader, storage) => {
     const { items } = await storage.scanSubmissions(
-      { conversationId, order: 'descending' },
+      { conversationId: ROOT_CONVERSATION_ID, order: 'descending' },
       AGENT_RUNS_MAX * 4,
       undefined,
       BACKGROUND_CONTEXT,
@@ -251,12 +320,7 @@ export const conversationRuns = async (orgId: string, storageKey: string) => {
       )
       .slice(0, AGENT_RUNS_MAX);
 
-    const reader = {
-      entries: (...[query, ...rest]: Parameters<HookApi['entries']>) =>
-        storage.scanEntries({ ...query, conversationId }, ...rest),
-    };
-
-    return await Promise.all(
+    return Promise.all(
       inputs.map(async ({ input, first }, index) => {
         const next = inputs[index - 1]?.first;
         const entries = await runEntries(reader, first, next);
@@ -264,7 +328,40 @@ export const conversationRuns = async (orgId: string, storageKey: string) => {
         return runOf(input, next ? entries.filter((entry) => entry.id < next) : entries);
       }),
     );
-  } finally {
-    await storage.close(BACKGROUND_CONTEXT);
-  }
+  });
+
+/** The tokens a run that ended without an answer used, from its input on; null when unknown. */
+const failedRunUsage = async (stored: StoredConversation, settled: SubmissionRecord) => {
+  const first = settled.type === 'input' ? settled.entry : undefined;
+
+  if (first === undefined) return null;
+
+  return readStored(stored, null, async (reader) => usageOf(await runEntries(reader, first))).catch(
+    (error: unknown) => {
+      log.warn({ err: error, ...stored }, "agents: could not read a failed run's usage");
+
+      return null;
+    },
+  );
+};
+
+/**
+ * Calls `failed` with why and the tokens the run used, once a run that goes on after its request
+ * ends without an answer.
+ */
+export const whenUnanswered = (
+  submission: Awaited<ReturnType<typeof startRun>>,
+  stored: StoredConversation,
+  failed: (reason: string, usage: RunUsage) => unknown,
+) => {
+  void submission.wait(BACKGROUND_CONTEXT).then(
+    async (settled) =>
+      settled.status === 'done'
+        ? undefined
+        : failed(
+            runFailureText(settled.reason, settled.detail),
+            await failedRunUsage(stored, settled),
+          ),
+    (error: unknown) => failed(error instanceof Error ? error.message : 'failed', null),
+  );
 };

@@ -214,7 +214,9 @@ describe('automation decision model node', { timeout: 180_000 }, () => {
   it('reuses the OpenAI AI provider connection, lists decision models, and enforces assistant.manage', async () => {
     const conn = await connect('openai', OPENAI_KEY, 'OpenAI');
 
-    expect((await t.owner().assistant.providers({})).data).toEqual([{ provider: 'openai' }]);
+    expect((await t.owner().assistant.providers({})).data).toEqual([
+      { provider: 'openai', label: 'OpenAI' },
+    ]);
 
     const openAiCatalog = await t
       .owner()

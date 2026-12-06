@@ -16,6 +16,8 @@ const entry = (row: Partial<AuditEntry>): AuditEntry => ({
   userAgent: null,
   source: 'core',
   createdAt: '2026-11-22T00:00:00.000Z',
+  agentKeyId: null,
+  agentKeyName: null,
   ...row,
 });
 
@@ -113,13 +115,13 @@ describe('an audit entry as a sentence', () => {
     ['auth.sign_in_failed', { targetLabel: 'bold@acme.mn' }, 'failed to sign in as bold@acme.mn'],
     ['auth.password_changed', {}, 'changed their password'],
     ['auth.password_set', {}, 'set their password'],
-    ['organization.created', { targetLabel: 'Acme' }, 'created the organisation Acme'],
+    ['organization.created', { targetLabel: 'Acme' }, 'created the organization Acme'],
     [
       'organization.updated',
       { changes: { name: ['Acme', 'Acme LLC'], primaryEmail: [null, 'hi@acme.mn'] } },
-      "changed the organisation's name, primary email",
+      "changed the organization's name, primary email",
     ],
-    ['organization.updated', {}, "changed the organisation's details"],
+    ['organization.updated', {}, "changed the organization's details"],
     [
       'user.invited',
       { targetLabel: 'bold@acme.mn', metadata: { role: 'admin' } },

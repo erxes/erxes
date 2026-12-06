@@ -23,10 +23,8 @@ export interface OnboardingStepDef {
  * from erxes.io), so they set one right after the welcome.
  */
 export function getOnboardingSteps({
-  canInvite,
   needsPassword,
 }: {
-  canInvite?: boolean;
   needsPassword?: boolean;
 } = {}): OnboardingStepDef[] {
   const welcome: Omit<OnboardingStepDef, 'step'> = {
@@ -83,14 +81,9 @@ export function getOnboardingSteps({
     icon: IconCircleCheck,
   };
 
-  return [
-    welcome,
-    ...(needsPassword ? [password] : []),
-    profile,
-    theme,
-    ...(canInvite ? [inviteTeam] : []),
-    allSet,
-  ].map((def, index) => ({ ...def, step: index + 1 }));
+  return [welcome, ...(needsPassword ? [password] : []), profile, theme, inviteTeam, allSet].map(
+    (def, index) => ({ ...def, step: index + 1 }),
+  );
 }
 
 export function getOnboardingStepForScreen(steps: OnboardingStepDef[], screenStep: number) {

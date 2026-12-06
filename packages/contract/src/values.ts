@@ -31,7 +31,6 @@ import {
   ASSISTANT_AVATAR_BODIES,
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
-  ASSISTANT_PROVIDERS,
   ASSISTANT_THINKING_LEVELS,
 } from '@erxes/core-db/assistantEnums';
 import {
@@ -84,6 +83,9 @@ export type ApiKeyAreas = z.infer<typeof ApiKeyAreas>;
 export const ApiKeyPlugins = z.record(PluginName, ApiKeyAccess);
 
 export type ApiKeyPlugins = z.infer<typeof ApiKeyPlugins>;
+
+/** The apps whose organisation connections a regular key uses, by integration key (`github`). */
+export const ApiKeyIntegrations = z.array(z.string().min(1).max(100)).max(50);
 
 /**
  * Where a key does only some things: in an area, the API calls it may make
@@ -361,6 +363,11 @@ export const IntegrationScope = z.enum(INTEGRATION_SCOPES);
 
 export type IntegrationScope = z.infer<typeof IntegrationScope>;
 
+/** The plugin's key for one conversation, such as its own conversation id. */
+export const AgentConversationKey = z
+  .string()
+  .regex(/^[A-Za-z0-9._-]{1,128}$/, 'letters, digits, dots, hyphens and underscores');
+
 /** An integration's key, core's (`qpay`) or one a plugin declares (`facebook`). */
 export const IntegrationKey = z
   .string()
@@ -459,7 +466,7 @@ export type BroadcastPlaceholder = (typeof BROADCAST_PLACEHOLDERS)[number];
 export { EMAIL_MARK_TYPES, EMAIL_NODE_TYPES } from '@erxes/core-db/emailEnums';
 
 /** Who traded a portal token (`knd`): a portal key's kind, or core's agent. */
-export { PORTAL_KEY_KINDS, PORTAL_TOKEN_KINDS } from '@erxes/core-db/enums';
+export { EBARIMT_TAXPAYER_URL, PORTAL_KEY_KINDS, PORTAL_TOKEN_KINDS } from '@erxes/core-db/enums';
 
 export { AutomationDefinition } from '@erxes/core-db/automationDefinition';
 
@@ -487,10 +494,6 @@ export type EbarimtPaperSize = z.infer<typeof EbarimtPaperSize>;
 
 /** How the live stream reaches this browser, in its `hello` event: pushing, or polling while it can't listen. */
 export const LiveMode = z.enum(LIVE_MODES);
-
-export const AssistantProvider = z.enum(ASSISTANT_PROVIDERS);
-
-export type AssistantProvider = z.infer<typeof AssistantProvider>;
 
 export const AssistantThinkingLevel = z.enum(ASSISTANT_THINKING_LEVELS);
 

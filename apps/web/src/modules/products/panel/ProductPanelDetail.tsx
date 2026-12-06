@@ -1,4 +1,4 @@
-import type { Product } from '@erxes/core-contract';
+import type { Product, ProductWithValues } from '@erxes/core-contract';
 import { useTranslation } from 'react-i18next';
 import {
   PanelDescriptionEditor,
@@ -17,9 +17,12 @@ import {
   ProductTagsRow,
   ProductTextRow,
 } from './ProductPanelFields';
+import { ProductPanelData } from './ProductPanelData';
 import { ProductPanelVariants } from './ProductPanelVariants';
 import { ProductPanelImages } from './ProductPanelImages';
-import { ProductPriceRows, ProductSizeRows } from './ProductPanelMeasures';
+import { ProductPriceRow, ProductSizeRows } from './ProductPanelMeasures';
+import { AddSubUnitButton, ProductSubUnitsRow } from './ProductPanelSubUnits';
+import { ProductBarcodesRow } from './ProductPanelBarcodes';
 import { useProductEdit } from './useProductEdit';
 
 /**
@@ -53,8 +56,9 @@ export const ProductDescription = ({
   );
 };
 
-// The product's fields as record table cells: click a value to edit it.
-export const ProductPanelDetail = ({ product }: { product: Product }) => {
+// The product's fields as record table cells: click a value to edit it. Its Data Extensions
+// fields follow, under their groups.
+export const ProductPanelDetail = ({ product }: { product: ProductWithValues }) => {
   const { t } = useTranslation('product');
   const expanded = usePanelExpanded();
 
@@ -63,18 +67,24 @@ export const ProductPanelDetail = ({ product }: { product: Product }) => {
       <ProductFieldset>
         <div className="border-b px-3 pb-2">
           <PanelSection title={t('panel.general', 'General')} nested>
+            <ProductCategoryRow product={product} />
             <ProductKindRow product={product} />
             <ProductTextRow product={product} code="code" label={t('fields.code', 'Code')} />
+            <ProductTextRow product={product} code="name" label={t('fields.name', 'Name')} />
             <ProductTextRow
               product={product}
-              code="barcode"
-              label={t('fields.barcode', 'Barcode')}
+              code="shortName"
+              label={t('fields.short-name', 'Short name')}
             />
-            <ProductCategoryRow product={product} />
-            <ProductTextRow product={product} code="unit" label={t('fields.unit', 'Unit')} />
-          </PanelSection>
-          <PanelSection title={t('panel.pricing', 'Pricing')} nested>
-            <ProductPriceRows product={product} />
+            <ProductBarcodesRow product={product} />
+            <ProductTextRow
+              product={product}
+              code="unit"
+              label={t('fields.unit', 'Unit')}
+              action={<AddSubUnitButton product={product} />}
+            />
+            <ProductSubUnitsRow product={product} />
+            <ProductPriceRow product={product} />
           </PanelSection>
           {product.kind === 'goods' && (
             <PanelSection title={t('panel.size', 'Size and weight')} nested>
@@ -89,6 +99,9 @@ export const ProductPanelDetail = ({ product }: { product: Product }) => {
             <ProductTagsRow product={product} />
           </PanelSection>
           {!expanded && <ProductDescription product={product} />}
+        </div>
+        <div className="border-b px-3 py-2">
+          <ProductPanelData product={product} />
         </div>
         <PanelSection title={t('fields.images', 'Images')}>
           <ProductPanelImages product={product} />

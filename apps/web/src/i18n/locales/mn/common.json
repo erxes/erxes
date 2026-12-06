@@ -60,7 +60,7 @@
     "open-sidebar": "Хажуугийн самбарыг нээх",
     "toggle-sidebar": "Хажуугийн самбарыг харуулах эсвэл нуух",
     "assistant": "Туслах",
-    "assistant-shortcut": "Туслах (Ctrl+J)",
+    "assistant-shortcut": "Туслах ({{shortcut}})",
     "assistant-unread": "Шинэ хариулт",
     "back": "Буцах",
     "open-app": "Апп нээх",
@@ -70,6 +70,7 @@
       "automations": "Автоматжуулалт",
       "broadcasts": "Мэдээлэл түгээх",
       "reports": "Тайлан",
+      "objects": "Объектууд",
       "settings": "Тохиргоо"
     }
   },
@@ -107,6 +108,10 @@
     "core-modules": "Үндсэн модулиуд",
     "templates": "Загварууд",
     "exit-settings": "Тохиргооноос гарах",
+    "data-model": "Өгөгдлийн загвар",
+    "data-objects": "Объектууд",
+    "data-fields": "Талбарууд",
+    "data-plugins": "Холбосон плагинууд",
     "approval-requests": "Зөвшөөрлийн хүсэлтүүд",
     "favorites": "Дуртай",
     "my-inbox": "Миний инбокс",
@@ -118,7 +123,7 @@
     "email-delivery": "Имэйл хүргэлт",
     "import-export": "Импорт, экспорт",
     "message-pro": "Message Pro",
-    "agents": "AI туслах",
+    "agents": "AI ажилтнууд",
     "ldap": "LDAP",
     "two-factor": "Хоёр шатлалт баталгаажуулалт",
     "my-activity": "Миний идэвх",
@@ -138,16 +143,19 @@
     "payments": "Төлбөр",
     "recycle-bin": "Хогийн сав",
     "plan": "Багц",
+    "license": "Лиценз",
     "lead-stages": "Үе шатууд",
     "settings": "Тохиргоо",
     "contacts-settings": "Харилцагчийн тохиргоо",
     "assistant": "Туслах",
-    "assistant-model": "Үндсэн загвар",
-    "assistant-code-mode": "Код горим",
-    "assistant-appearance": "Төрх",
+    "assistant-model": "Загвар",
+    "ai-providers": "AI үйлчилгээ",
+    "assistant-look": "Туслахын төрх",
+    "assistant-connectors": "Холбогч",
     "email-sending": "Байгууллагын имэйл",
     "integrations": "Холболтууд",
-    "exchange-rates": "Ханш"
+    "exchange-rates": "Ханш",
+    "assistant-memory": "Санах ой ба ур чадвар"
   },
   "connect": {
     "title": "{{app}}-д таны нэрээр erxes ашиглахыг зөвшөөрөх үү?",
@@ -185,6 +193,8 @@
     "enter-your-email": "Имэйлээ оруулна уу",
     "continue": "Үргэлжлүүлэх",
     "or": "ЭСВЭЛ",
+    "provider-login": "Нэвтрэх нэр эсвэл имэйл",
+    "provider-login-required": "Нэвтрэх нэрээ оруулна уу",
     "success": "Амжилттай",
     "something-went-wrong-title": "Уучлаарай! Алдаа гарлаа.",
     "something-went-wrong": "Алдаа гарлаа",
@@ -628,8 +638,9 @@
     "not-found-description": "Энэ холбоос ямар нэг бичлэг рүү заагаагүй байна.",
     "detail": "Дэлгэрэнгүй",
     "activity": "Үйл ажиллагаа",
-    "properties": "Шинж чанарууд",
+    "fields": "Талбарууд",
     "untitled": "Нэргүй",
+    "extension-not-saved": "{{title}} хадгалагдсангүй",
     "chat": {
       "title": "Туслах",
       "welcome-title": "Юугаар туслах вэ?",
@@ -675,7 +686,6 @@
     "no-properties-hint": "Эхний шинж чанараа үүсгэж эхлээрэй.",
     "required": "заавал",
     "create-property": "Шинж чанар үүсгэх",
-    "properties-not-saved": "Шинж чанарыг хадгалж чадсангүй",
     "empty": "Хоосон",
     "resize": "Хажуу самбарын өргөнийг өөрчлөх",
     "drag-to-resize": "Чирж өргөнийг өөрчилнө үү",
@@ -763,7 +773,10 @@
           "password_set": "Админ таны нууц үгийг сольсон"
         },
         "note": {
-          "mentioned": "Таныг тэмдэглэлд дурдсан"
+          "mentioned": "Таныг тэмдэглэлд дурдсан",
+          "mentioned_on": "{{record}} дээрх тэмдэглэлд таныг дурдсан",
+          "mentioned_answered": "{{agent}} {{record}} дээр танд хариуллаа",
+          "mentioned_assistant": "{{agent}} танд хариуллаа"
         },
         "email": {
           "halted": "Имэйл илгээлт зогслоо",
@@ -771,6 +784,20 @@
           "limit_reached": "Өнөөдрийн имэйлийн хязгаар дүүрлээ",
           "events_refused": "Bounce тоологдохгүй байна",
           "resumed": "Имэйл илгээлтийг сэргээлээ"
+        },
+        "assistant": {
+          "work": "{{agent}}-аас мэдээ ирлээ",
+          "work_needs_you": "{{agent}}-д {{record}} дээр таны хариу хэрэгтэй",
+          "work_done": "{{agent}} {{record}}-г дуусгалаа",
+          "work_partial": "{{agent}} {{record}}-г хэсэгчлэн дуусгалаа",
+          "work_blocked": "{{agent}} {{record}} дээр саатлаа",
+          "escalation": "AI ажилтны хүсэлт",
+          "escalation_asked": "{{asker}} таны тусламж хүсэж байна",
+          "escalation_asked_on": "{{asker}} {{record}} дээр таны тусламж хүсэж байна",
+          "escalation_shared": "{{holder}} таны хүсэлтэд хариуллаа",
+          "escalation_declined": "{{holder}} таны хүсэлтээс татгалзлаа",
+          "escalation_expired": "Таны хүсэлтэд 7 хоногт хэн ч хариулсангүй",
+          "limit": "{{agent}} сарын токены хязгаартаа хүрлээ"
         }
       }
     },
@@ -817,7 +844,7 @@
       "hints": {
         "assigned": "Харилцагч эсвэл байгууллага танд оноогдох",
         "records": "Таны хариуцсан харилцагч, байгууллагыг өөр хүн өөрчлөх, нэгтгэх, устгах эсвэл залгаас түүхэнд нь нэмэх",
-        "mentions": "Хэн нэгэн тэмдэглэлд таныг дурдах",
+        "mentions": "Хэн нэгэн тэмдэглэлд таныг дурдах, эсвэл AI ажилтнаас мэдээ ирэх",
         "automations": "Автоматжуулалтын мессеж, таны асаасан автоматжуулалт алдаа гаргах",
         "transfer": "Таны импорт дуусах, экспорт бэлэн болох",
         "security": "Таны эрх эсвэл нууц үг өөрчлөгдөх, шинэ нэвтрэлт, эзэмшигчдэд аюулгүй байдлын сэрэмжлүүлэг"
@@ -844,6 +871,8 @@
       "lead-moved": "<b>{{actor}}</b> потенциал харилцагчийг <stage/> үе шат руу шилжүүлсэн",
       "lead-reopened": "<b>{{actor}}</b> дахин потенциал харилцагч болгосон, <stage/> үе шатанд",
       "other": "<b>{{actor}}</b> · {{type}}",
+      "data-changed": "<b>{{actor}}</b> өгөгдөл өөрчилсөн",
+      "data-created": "<b>{{actor}}</b> энэ бичлэгийг үүсгэсэн",
       "emailed": "Имэйл илгээсэн: <b>{{subject}}</b>",
       "email-failed": "Имэйл илгээгдээгүй: <b>{{subject}}</b>",
       "email-bounced": "Имэйл буцсан: <b>{{subject}}</b>",
@@ -926,6 +955,10 @@
     "note-actions": "Тэмдэглэлийн үйлдэл",
     "pin": "Дээр бэхлэх",
     "unpin": "Бэхэлгээг авах",
+    "agent": "AI ажилтан",
+    "assistant-working": "AI ажилтан ажиллаж байна…",
+    "answer-hidden": "Нуугдсан: таны эрхэд байхгүй хандалт ашигласан",
+    "open-access": "Хандалтыг нь нээх",
     "pinned": "Бэхэлсэн",
     "open": "Нээх",
     "edited": "засварласан"
@@ -990,5 +1023,40 @@
     "reload-hint": "Дахин оролдвол бусад хэсэгт бичсэн зүйл тань хадгалагдана. Дахин ачаалбал хадгалаагүй өөрчлөлт устна.",
     "updated-title": "erxes шинэчлэгдсэн",
     "updated-hint": "Шинэ хувилбарыг ачаалахын тулд дахин ачаална уу."
+  },
+  "assistant-work": {
+    "title": "AI ажилтан",
+    "working": "Ажиллаж байна",
+    "needs-you": "Таны хариу хэрэгтэй",
+    "cant-approve": "Та зөвшөөрөх эрхгүй",
+    "blocked": "Дуусгаж чадсангүй",
+    "done": "Дууссан",
+    "partial": "Хэсэгчлэн дууссан",
+    "stopped": "Зогсоосон",
+    "answer-hidden": "Нуугдсан: таны эрхэд байхгүй хандалт ашигласан",
+    "open-access": "Хандалтыг нь нээх",
+    "stop": "Зогсоох",
+    "steps_one": "{{count}} алхам",
+    "steps_other": "{{count}} алхам",
+    "show-more": "Цааш үзэх",
+    "show-less": "Хураах",
+    "ask-who-can": "Эрхтэй хүнээс асуух",
+    "waiting": "Хүлээж байна",
+    "labels-failed": "Ачаалж чадсангүй",
+    "retry": "Дахин оролдох",
+    "unknown-permission": "Одоо байхгүй эрх",
+    "decline-note": "Тайлбар",
+    "decline-placeholder": "{{name}}-д татгалзсан шалтгаан",
+    "decline": "Татгалзах",
+    "cancel": "Болих",
+    "answer": "Хариулт",
+    "answer-placeholder": "{{name}}-д очих хариулт",
+    "share": "Хуваалцах",
+    "expired": "7 хоногт хэн ч хариулсангүй",
+    "shared-by": "{{name}} хуваалцлаа",
+    "declined-by": "{{name}} татгалзлаа",
+    "someone": "Багийн гишүүн",
+    "agent-lacks": "Хандалтад нь дутуу",
+    "member-lacks": "Шаардлагатай"
   }
 }

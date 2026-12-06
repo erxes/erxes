@@ -1,6 +1,6 @@
 {
   "name": "@erxes/plugin-sdk",
-  "version": "0.1.0-v2.52",
+  "version": "0.1.0-v2.60",
   "private": false,
   "description": "For erxes plugin servers: a typed core client with automatic plugin tokens, verification of members' plugin session tokens and of core's deliveries, plugin jobs, and the tools to write integrations",
   "license": "AGPL-3.0-only",
@@ -25,6 +25,7 @@
     "./openapi": "./src/openapi.ts",
     "./pluginCalls": "./src/pluginCalls.ts",
     "./portal": "./src/portal.ts",
+    "./signIn": "./src/signIn.ts",
     "./verify": "./src/verify.ts",
     "./package.json": "./package.json"
   },
@@ -40,6 +41,7 @@
       "./openapi": "./dist/openapi.js",
       "./pluginCalls": "./dist/pluginCalls.js",
       "./portal": "./dist/portal.js",
+      "./signIn": "./dist/signIn.js",
       "./verify": "./dist/verify.js",
       "./package.json": "./package.json"
     },

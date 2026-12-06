@@ -13,6 +13,7 @@ import { NotificationSettingsPage } from './notifications/NotificationSettingsPa
 import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
 import { RolesSettingsPage } from './roles/RolesSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
+import { LicensePage } from './license/LicensePage';
 import { PlanPage } from './plan/PlanPage';
 import { RecycleBinPage } from './recycle-bin/RecycleBinPage';
 import { ProfileSettingsPage } from './profile/ProfileSettingsPage';
@@ -20,9 +21,9 @@ import { SecuritySettingsPage } from './profile/SecuritySettingsPage';
 import { SettingsLayout } from './SettingsLayout';
 import { TeamMemberSettingsRoutes } from './team-members/TeamMemberSettingsRoutes';
 
-const PluginPropertiesSettings = lazyNamed(
-  () => import('./properties/PluginPropertiesSettings'),
-  'PluginPropertiesSettings',
+const DataModelRoutes = lazyNamed(
+  () => import('~/modules/dataExtensions/settings/DataModelRoutes'),
+  'DataModelRoutes',
 );
 
 const AssistantModelPage = lazyNamed(
@@ -30,9 +31,14 @@ const AssistantModelPage = lazyNamed(
   'AssistantModelPage',
 );
 
-const AssistantCodeModePage = lazyNamed(
-  () => import('./assistant/AssistantCodeModePage'),
-  'AssistantCodeModePage',
+const AssistantMemoryPage = lazyNamed(
+  () => import('./assistant/AssistantMemoryPage'),
+  'AssistantMemoryPage',
+);
+
+const ConnectorsPage = lazyNamed(
+  () => import('./assistant/connectors/ConnectorsPage'),
+  'ConnectorsPage',
 );
 
 const AssistantAppearancePage = lazyNamed(
@@ -131,6 +137,7 @@ export const SettingsRoutes = () => (
       />
       <Route path="recycle-bin" element={<RecycleBinPage />} />
       <Route path="plan" element={<PlanPage />} />
+      <Route path="license" element={<LicensePage />} />
       <Route path="support-access" element={<SupportAccessPage />} />
       <Route path="notifications" element={<NotificationSettingsPage />} />
       <Route path="profile" element={<ProfileSettingsPage />} />
@@ -139,9 +146,10 @@ export const SettingsRoutes = () => (
       <Route path="agents" element={<AgentsPage />} />
       <Route path="agents/new" element={<NewAgentPage />} />
       <Route path="agents/:id" element={<AgentPage />} />
-      <Route path="assistant-code-mode" element={<AssistantCodeModePage />} />
-      <Route path="assistant-appearance" element={<AssistantAppearancePage />} />
-      <Route path="properties/*" element={<PluginPropertiesSettings />} />
+      <Route path="assistant-look" element={<AssistantAppearancePage />} />
+      <Route path="assistant-connectors" element={<ConnectorsPage />} />
+      <Route path="assistant-memory" element={<AssistantMemoryPage />} />
+      <Route path="data-model/*" element={<DataModelRoutes />} />
       <Route path="*" element={<NotFoundPage />} />
     </Route>
   </Routes>

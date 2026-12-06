@@ -1,6 +1,7 @@
 import { closeDb, configureDb, type MigrationSteps, rootDb, runMigrations } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
+import { noteBlockText } from '~/modules/activities/noteBlockText';
 import { splitConnectionValues } from '~/modules/integrations/splitConnectionValues';
 
 /**
@@ -10,6 +11,7 @@ import { splitConnectionValues } from '~/modules/integrations/splitConnectionVal
  */
 export const MIGRATION_STEPS: MigrationSteps = {
   '0119_connection_settings': splitConnectionValues,
+  '0172_note_block_text': noteBlockText,
 };
 
 export const migrateAsOwner = async (applicationName: string) => {

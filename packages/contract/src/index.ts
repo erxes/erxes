@@ -1,6 +1,9 @@
 import { activitiesContract } from './activities';
 import { agentsContract } from './agents';
+import { pluginAgentsContract } from './pluginAgents';
 import { assistantContract } from './assistant';
+import { mcpServersContract } from './mcpServers';
+import { assistantWorksContract } from './assistantWorks';
 import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
 import { broadcastsContract } from './broadcasts';
@@ -10,26 +13,33 @@ import { auditContract } from './audit';
 import { authContract } from './auth';
 import { companiesContract } from './companies';
 import { emailsContract } from './emails';
+import { msdynamicsContract } from './msdynamics';
 import { emailTemplatesContract } from './emailTemplates';
 import { smsContract } from './sms';
 import { eventsContract } from './events';
 import { exchangeRatesContract } from './exchangeRates';
 import { customersContract } from './customers';
+import { dataFieldsContract, dataObjectsContract } from './dataExtensions';
+import { dataChangesContract } from './dataChanges';
+import { dataFieldGroupsContract } from './dataFieldGroups';
+import { dataPluginsContract } from './dataPlugins';
+import { dataRecordsContract, dataValuesContract } from './dataRecords';
 import { favoritesContract } from './favorites';
 import { customerAccountContract } from './customerAccount';
 import { customerAuthContract } from './customerAuth';
 import { customerNotificationsContract } from './customerNotifications';
-import { fieldGroupsContract } from './fieldGroups';
-import { fieldsContract } from './fields';
 import { filesContract } from './files';
 import { notificationsContract } from './notifications';
 import { oauthConsentContract } from './oauthConsent';
 import { organizationsContract } from './organizations';
+import { paymentImportRoutes } from './paymentImports';
 import { paymentsContract } from './payments';
 import { ebarimtContract } from './ebarimt';
 import { pluginsContract } from './plugins';
 import { productInventoriesContract } from './productInventories';
-import { productCategoriesContract, productsContract } from './products';
+import { productCategoriesContract } from './productCategories';
+import { productsContract } from './products';
+import { recordTypesContract } from './recordTypes';
 import { banksContract } from './banks';
 import { integrationsContract } from './integrations';
 import { githubAppContract } from './githubApp';
@@ -43,18 +53,21 @@ import { usersContract } from './users';
 import { webhooksContract } from './webhooks';
 import { portalAuthContract } from './portalKeys';
 import { portalContactContract } from './portalContact';
+import { customerAccountImportRoutes } from './customerAccountImports';
 import { customerAccountsContract, portalsContract } from './portals';
 import { saasContract } from './saas';
 import { supportAccessContract } from './supportAccess';
 import { viewsContract } from './views';
 import { transferContract } from './transfer';
 import { leadsContract } from './leads';
+import { licenseContract } from './license';
 
 /** The whole core API's type, each module by name, so its declaration stays small. */
 export type CoreContract = {
   activities: typeof activitiesContract;
-  agents: typeof agentsContract;
-  assistant: typeof assistantContract;
+  agents: typeof agentsContract & typeof pluginAgentsContract;
+  assistant: typeof assistantContract & typeof mcpServersContract;
+  assistantWorks: typeof assistantWorksContract;
   apiKeys: typeof apiKeysContract;
   automations: typeof automationsContract;
   audit: typeof auditContract;
@@ -63,28 +76,36 @@ export type CoreContract = {
   broadcastSchedules: typeof broadcastSchedulesContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
+  dataFields: typeof dataFieldsContract;
+  dataObjects: typeof dataObjectsContract;
+  dataFieldGroups: typeof dataFieldGroupsContract;
+  dataPlugins: typeof dataPluginsContract;
+  dataChanges: typeof dataChangesContract;
+  dataRecords: typeof dataRecordsContract;
+  dataValues: typeof dataValuesContract;
   favorites: typeof favoritesContract;
   customerAccount: typeof customerAccountContract;
   customerAuth: typeof customerAuthContract;
   customerNotifications: typeof customerNotificationsContract;
   emails: typeof emailsContract;
+  msdynamics: typeof msdynamicsContract;
   emailTemplates: typeof emailTemplatesContract;
   sms: typeof smsContract;
   events: typeof eventsContract;
   exchangeRates: typeof exchangeRatesContract;
-  fieldGroups: typeof fieldGroupsContract;
-  fields: typeof fieldsContract;
   files: typeof filesContract;
   leads: typeof leadsContract;
+  license: typeof licenseContract;
   notifications: typeof notificationsContract;
   oauthConsent: typeof oauthConsentContract;
   organizations: typeof organizationsContract;
-  payments: typeof paymentsContract;
+  payments: typeof paymentsContract & typeof paymentImportRoutes;
   ebarimt: typeof ebarimtContract;
   plugins: typeof pluginsContract;
   productCategories: typeof productCategoriesContract;
   productInventories: typeof productInventoriesContract;
   products: typeof productsContract;
+  recordTypes: typeof recordTypesContract;
   roles: typeof rolesContract;
   saas: typeof saasContract;
   search: typeof searchContract;
@@ -105,14 +126,15 @@ export type CoreContract = {
   portals: typeof portalsContract;
   portalAuth: typeof portalAuthContract;
   portalContact: typeof portalContactContract;
-  customerAccounts: typeof customerAccountsContract;
+  customerAccounts: typeof customerAccountsContract & typeof customerAccountImportRoutes;
 };
 
 /** The whole core API. Core implements it; plugins call it with a typed client. */
 export const coreContract: CoreContract = {
   activities: activitiesContract,
-  agents: agentsContract,
-  assistant: assistantContract,
+  agents: { ...agentsContract, ...pluginAgentsContract },
+  assistant: { ...assistantContract, ...mcpServersContract },
+  assistantWorks: assistantWorksContract,
   apiKeys: apiKeysContract,
   automations: automationsContract,
   audit: auditContract,
@@ -121,28 +143,36 @@ export const coreContract: CoreContract = {
   broadcastSchedules: broadcastSchedulesContract,
   companies: companiesContract,
   customers: customersContract,
+  dataFields: dataFieldsContract,
+  dataObjects: dataObjectsContract,
+  dataFieldGroups: dataFieldGroupsContract,
+  dataPlugins: dataPluginsContract,
+  dataChanges: dataChangesContract,
+  dataRecords: dataRecordsContract,
+  dataValues: dataValuesContract,
   favorites: favoritesContract,
   customerAccount: customerAccountContract,
   customerAuth: customerAuthContract,
   customerNotifications: customerNotificationsContract,
   emails: emailsContract,
+  msdynamics: msdynamicsContract,
   emailTemplates: emailTemplatesContract,
   sms: smsContract,
   events: eventsContract,
   exchangeRates: exchangeRatesContract,
-  fieldGroups: fieldGroupsContract,
-  fields: fieldsContract,
   files: filesContract,
   leads: leadsContract,
+  license: licenseContract,
   notifications: notificationsContract,
   oauthConsent: oauthConsentContract,
   organizations: organizationsContract,
-  payments: paymentsContract,
+  payments: { ...paymentsContract, ...paymentImportRoutes },
   ebarimt: ebarimtContract,
   plugins: pluginsContract,
   productCategories: productCategoriesContract,
   productInventories: productInventoriesContract,
   products: productsContract,
+  recordTypes: recordTypesContract,
   roles: rolesContract,
   saas: saasContract,
   search: searchContract,
@@ -163,16 +193,22 @@ export const coreContract: CoreContract = {
   portals: portalsContract,
   portalAuth: portalAuthContract,
   portalContact: portalContactContract,
-  customerAccounts: customerAccountsContract,
+  customerAccounts: { ...customerAccountsContract, ...customerAccountImportRoutes },
 };
 
 export * from './activities';
 
 export * from './agents';
 
+export * from './aiCredits';
+
 export * from './assistant';
 
 export * from './assistantParts';
+
+export * from './assistantThreads';
+
+export * from './assistantWorks';
 
 export * from './activityEntries';
 
@@ -212,13 +248,37 @@ export * from './contactLinks';
 
 export * from './customers';
 
+export * from './dataExtensionFields';
+
+export * from './dataExtensions';
+
+export * from './dataChanges';
+
+export * from './dataPlugins';
+
+export * from './dataPluginFields';
+
+export * from './dataExtensionConditions';
+
+export * from './dataFieldGroups';
+
+export * from './recordNativeFields';
+
+export * from './dataExtensionValues';
+
+export * from './dataRecords';
+
 export * from './customerAccount';
+
+export * from './customerAccountImports';
 
 export * from './customerAuth';
 
 export * from './customerNotifications';
 
 export * from './emails';
+
+export * from './msdynamics';
 
 export * from './sms';
 
@@ -228,11 +288,7 @@ export * from './exchangeRates';
 
 export * from './favorites';
 
-export * from './fieldGroups';
-
-export * from './fieldLogic';
-
-export * from './fields';
+export * from './recordTypes';
 
 export * from './files';
 
@@ -258,7 +314,11 @@ export * from './integrations';
 
 export * from './pluginIntegrations';
 
+export * from './pluginAgents';
+
 export * from './githubApp';
+
+export * from './paymentImports';
 
 export * from './payments';
 
@@ -282,11 +342,11 @@ export * from './emailLimits';
 
 export * from './pluginJobs';
 
+export * from './pluginSignIn';
+
 export * from './plugins';
 
 export * from './pluginAssistant';
-
-export * from './pluginFields';
 
 export * from './pluginRelations';
 
@@ -300,9 +360,13 @@ export * from './productInventories';
 
 export * from './products';
 
+export * from './productCategories';
+
 export * from './records';
 
 export * from './roles';
+
+export * from './license';
 
 export * from './saas';
 

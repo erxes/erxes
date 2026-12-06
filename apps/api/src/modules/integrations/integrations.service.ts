@@ -21,7 +21,7 @@ import { ensureNameFree } from './connectionNames';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { type KeyedIntegration, splitValues } from './define';
 import { connectionTurned, hooksSyncing, listenersOf } from './listeners';
-import { keyedOf } from './registry';
+import { ensureOffered, keyedOf } from './registry';
 import { ensureEditable, ownerFor } from './scopes';
 import { ensureNotAppOnly } from './githubApp';
 
@@ -129,6 +129,9 @@ type Inputs = InferContractRouterInputs<typeof coreContract>['integrations'];
 
 export const connect = async (input: Inputs['connect'] & { scope: IntegrationScope }) => {
   const integration = keyedOf(input.key);
+
+  ensureOffered(integration);
+
   const ownerId = ownerFor(integration, input.scope);
 
   ensureNotAppOnly(integration.key, ownerId);
@@ -155,6 +158,9 @@ export const connect = async (input: Inputs['connect'] & { scope: IntegrationSco
 
 export const updateConnection = async (input: Inputs['update']) => {
   const integration = keyedOf(input.key);
+
+  ensureOffered(integration);
+
   const orgId = requestOrgId();
 
   const before = await withOrg(orgId, async (tx) => {

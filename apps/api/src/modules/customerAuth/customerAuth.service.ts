@@ -3,13 +3,14 @@ import {
   customerAccounts,
   type CustomerLoginKind,
   customerLogins,
+  customerSessions,
   type Db,
   newId,
   runAs,
   system,
   withOrg,
 } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { requestInfo } from '~/http/requestContext';
 import { publishCoreEvents } from '~/modules/events/events.service';
@@ -45,6 +46,14 @@ export const accountOf = async (tx: Db, portalId: string, customerId: string) =>
   if (!made) throw new Error('the account was not saved');
 
   return { ...made, signedUp: true };
+};
+
+export const setPassword = async (tx: Db, accountId: string, passwordHash: string) => {
+  await tx.update(customerAccounts).set({ passwordHash }).where(eq(customerAccounts.id, accountId));
+  await tx
+    .update(customerSessions)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(customerSessions.accountId, accountId), isNull(customerSessions.revokedAt)));
 };
 
 /**
@@ -112,7 +121,11 @@ const noAccount = () =>
   fail('NO_ACCOUNT', 'This phone has no account on the portal: sign up with it');
 
 /** Signs in to the portal's account with a code: a new session, and its tokens. */
-export const signInWithCode = async (input: Address & { code: string }, request: SignInRequest) => {
+export const signInWithCode = async (
+  input: Address & { code: string },
+  request: SignInRequest,
+  passwordHash?: string,
+) => {
   const { portal } = request;
   const address = addressOf(input);
   const used = await proveCode(portal, address, 'sign_in', input.code);
@@ -124,6 +137,8 @@ export const signInWithCode = async (input: Address & { code: string }, request:
       // A texted code proved the phone, which has no account; or the login went after the code
       // was sent (removed, or merged away).
       if (!login) throw used.replySessionId ? noAccount() : invalidCode();
+
+      if (passwordHash) await setPassword(tx, login.accountId, passwordHash);
 
       await tx
         .update(customerLogins)

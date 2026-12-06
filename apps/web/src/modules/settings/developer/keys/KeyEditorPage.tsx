@@ -1,6 +1,6 @@
 import type { ApiKey } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconKey } from '@tabler/icons-react';
+import { IconKey, IconRobot } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -12,6 +12,7 @@ import {
   useToast,
   AppBreadcrumb,
 } from 'erxes-ui';
+import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -24,7 +25,11 @@ import { KeySummary } from './KeySummary';
 import { TryKey } from './TryKey';
 import { useGiver, useKeyPlugins } from './useKeyPlugins';
 
-const useSaveKey = (saved: ApiKey | undefined, onCreated: (key: string, id: string) => void) => {
+const useSaveKey = (
+  saved: ApiKey | undefined,
+  plugin: string | undefined,
+  onCreated: (key: string, id: string) => void,
+) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const { toast } = useToast();
   const client = useQueryClient();
@@ -67,20 +72,24 @@ const useSaveKey = (saved: ApiKey | undefined, onCreated: (key: string, id: stri
         ...(draft.lifetime === 'keep' ? {} : { lifetimeDays: draft.lifetime }),
       });
     } else {
-      create.mutate({ ...rules, lifetimeDays: draft.lifetime === 'keep' ? null : draft.lifetime });
+      create.mutate({
+        ...rules,
+        lifetimeDays: draft.lifetime === 'keep' ? null : draft.lifetime,
+        plugin,
+      });
     }
   };
 
   return { save, busy: create.isPending || update.isPending };
 };
 
-const KeyEditor = ({ saved }: { saved?: ApiKey }) => {
+const KeyEditor = ({ saved, plugin }: { saved?: ApiKey; plugin?: string }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const giver = useGiver();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(() => (saved ? draftOf(saved, giver) : newDraft(giver)));
   const [shown, setShown] = useState<{ key: string; id: string } | null>(null);
-  const { save, busy } = useSaveKey(saved, (key, id) => setShown({ key, id }));
+  const { save, busy } = useSaveKey(saved, plugin, (key, id) => setShown({ key, id }));
 
   const form = (
     <div className="grid items-start gap-6 lg:grid-cols-3">
@@ -145,7 +154,9 @@ export const KeyEditorPage = () => {
   const { id } = useParams();
   const keys = useQuery({ ...orpc.apiKeys.list.queryOptions(), enabled: Boolean(id) });
   const saved = keys.data?.data.find((key) => key.id === id);
-  const { loading: pluginsLoading } = useKeyPlugins();
+  const { loading: pluginsLoading, titleOf } = useKeyPlugins();
+  const [newFor] = useQueryState('plugin');
+  const plugin = id ? saved?.plugin : newFor;
 
   return (
     <PageContainer>
@@ -154,9 +165,23 @@ export const KeyEditorPage = () => {
           <AppBreadcrumb
             items={[
               { label: t('title', 'API keys'), to: paths.settings.apiKeys, icon: IconKey },
+              ...(plugin
+                ? [
+                    {
+                      label: t('plugin-crumb', '{{plugin}} AI employees', {
+                        plugin: titleOf(plugin),
+                      }),
+                      to: paths.settings.pluginKeys,
+                      icon: IconRobot,
+                    },
+                  ]
+                : []),
               id
                 ? { label: saved?.name ?? '…', to: paths.settings.apiKeyOf(id) }
-                : { label: t('form.new', 'New key'), to: paths.settings.apiKeyNew },
+                : {
+                    label: t('form.new', 'New key'),
+                    to: plugin ? paths.settings.apiKeyNewFor(plugin) : paths.settings.apiKeyNew,
+                  },
             ]}
           />
         </PageHeader.Start>
@@ -175,7 +200,7 @@ export const KeyEditorPage = () => {
             }
           </QueryState>
         ) : (
-          <KeyEditor />
+          <KeyEditor key={plugin ?? ''} plugin={plugin ?? undefined} />
         )}
       </ScrollArea>
     </PageContainer>

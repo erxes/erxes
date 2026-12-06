@@ -1,5 +1,6 @@
-import { INTEGRATIONS as PACKAGED } from '@erxes/integrations/server';
+import { MODEL_PROVIDERS, INTEGRATIONS as PACKAGED } from '@erxes/integrations/server';
 import { fail, notFound } from '~/http/errors';
+import { offers } from '~/modules/assistant/providers';
 import { facebook } from './apps/facebook';
 import { github } from './apps/github';
 import { googleSheets } from './apps/googleSheets';
@@ -21,6 +22,8 @@ import { toki } from './gateways/toki';
 import { golomtTransfer, khanbankTransfer, tdbTransfer } from './gateways/transfers';
 import { wechatpay } from './gateways/wechatpay';
 import { MAIL_INTEGRATIONS } from './mail';
+import { msdynamics } from './msdynamics';
+import { TERMINAL_INTEGRATIONS } from './terminals';
 
 export const INTEGRATIONS: readonly Integration[] = [
   ebarimt,
@@ -40,6 +43,8 @@ export const INTEGRATIONS: readonly Integration[] = [
   hipay,
   paypal,
   wechatpay,
+  ...TERMINAL_INTEGRATIONS,
+  msdynamics,
   github,
   telegram,
   googleSheets,
@@ -58,6 +63,18 @@ const integrationOf = (key: string) => {
   if (!integration) throw notFound('Integration');
 
   return integration;
+};
+
+/** Shown and connectable here: not an own-key AI provider this deployment doesn't offer. */
+export const offeredHere = (integration: Pick<Integration, 'key'>) =>
+  !Object.hasOwn(MODEL_PROVIDERS, integration.key) || offers(integration.key);
+
+export const ensureOffered = (integration: Pick<Integration, 'key' | 'name'>) => {
+  if (!offeredHere(integration))
+    throw fail(
+      'NOT_IN_PLAN',
+      `${integration.name} keys come with self-hosted erxes; this workspace runs on erxes AI`,
+    );
 };
 
 export const keyedOf = (key: string) => {

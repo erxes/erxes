@@ -1,6 +1,7 @@
 /** Automation lists, kept with `./enums` (which re-exports them). */
 
 export const AUTOMATION_STATUSES = ['draft', 'active', 'paused'] as const;
+export const AUTOMATION_KINDS = ['flow', 'ai'] as const;
 export const FINISHED_RUN_STATUSES = ['succeeded', 'failed', 'cancelled'] as const;
 export const RUN_STATUSES = ['running', 'waiting', ...FINISHED_RUN_STATUSES] as const;
 export const RUN_STEP_STATUSES = ['succeeded', 'failed', 'skipped'] as const;
@@ -51,7 +52,7 @@ export const ACTION_FIELD_TYPES = [
   'tags',
   'json',
   'key_values',
-  'custom_field',
+  'data_field',
   'lead_stage',
   'recipients',
   'plugin_record',

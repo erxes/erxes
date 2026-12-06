@@ -1,10 +1,12 @@
 import type { CursorQuery, ProductKind, ProductStatus } from '@erxes/core-contract';
 import { caller, type Db, productCategories, products } from '@erxes/core-db';
-import { and, arrayContains, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, arrayContains, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { unique } from '~/lib/contacts';
 import { containsPattern, keysetPage } from '~/lib/keyset';
 import { hasAnyTag } from '~/modules/tags/tagLinks';
+import { type DataSortInput, dataSort } from '~/modules/views/dataFilterFields';
 import { compileRecordFilter } from '~/modules/views/recordFilter';
+import { hasBarcode } from './productBarcodes';
 import { productColumns } from './productChecks';
 import { remainderFilter } from './productInventories.service';
 
@@ -42,18 +44,22 @@ const usedBy = (query: ProductQuery) => {
   return plugin ? arrayContains(products.plugins, [plugin]) : undefined;
 };
 
-/** Name or code contains the text, or the barcode is it. */
+/** Name, short name or code contains the text, or one of the barcodes is it. */
 export const productSearch = (search: string) => {
   const pattern = containsPattern(search);
 
   return or(
     ilike(products.name, pattern),
+    ilike(products.shortName, pattern),
     ilike(products.code, pattern),
-    eq(products.barcode, search),
+    hasBarcode(products.id, search),
   );
 };
 
-export const listProducts = async (client: Db, query: CursorQuery & ProductQuery) => {
+export const listProducts = async (
+  client: Db,
+  query: CursorQuery & ProductQuery & DataSortInput,
+) => {
   const filter = await compileRecordFilter(client, 'product', query.filter);
 
   return keysetPage(
@@ -62,6 +68,7 @@ export const listProducts = async (client: Db, query: CursorQuery & ProductQuery
       table: products,
       id: products.id,
       createdAt: products.createdAt,
+      sort: await dataSort(client, 'product', query),
     },
     and(
       eq(products.status, query.status),
@@ -83,6 +90,61 @@ export const listProducts = async (client: Db, query: CursorQuery & ProductQuery
         .orderBy(...orderBy)
         .limit(limit),
   );
+};
+
+/** How many codes after the highest are tried before giving up on a suggestion. */
+const NEXT_CODE_TRIES = 50;
+
+/**
+ * The codes after this one: its last number plus 1, 2 …, as long as it was (`A-009` → `A-010`,
+ * `A-99` → `A-100`). None when it doesn't end in a number.
+ */
+const followingCodes = (code: string): string[] => {
+  const digits = /\d+$/.exec(code)?.[0];
+
+  if (!digits) return [];
+
+  const prefix = code.slice(0, -digits.length);
+
+  return Array.from(
+    { length: NEXT_CODE_TRIES },
+    (_, step) =>
+      `${prefix}${(BigInt(digits) + BigInt(step + 1)).toString().padStart(digits.length, '0')}`,
+  );
+};
+
+/**
+ * The first free code after the highest in the category and its subcategories (the longest,
+ * then the greatest). Codes are unique across the catalog, so one another category took is
+ * skipped. Null when the highest doesn't end in a number.
+ */
+export const nextProductCode = async (client: Db, categoryId: string) => {
+  const [last] = await client
+    .select({ code: products.code })
+    .from(products)
+    .where(and(inCategory(categoryId), isNotNull(products.code)))
+    .orderBy(desc(sql`char_length(${products.code})`), desc(products.code))
+    .limit(1);
+
+  const candidates = last?.code ? followingCodes(last.code) : [];
+
+  if (!candidates.length) return { code: null };
+
+  const taken = new Set(
+    (
+      await client
+        .select({ code: sql<string>`lower(${products.code})` })
+        .from(products)
+        .where(
+          inArray(
+            sql`lower(${products.code})`,
+            candidates.map((code) => code.toLowerCase()),
+          ),
+        )
+    ).map((row) => row.code),
+  );
+
+  return { code: candidates.find((code) => !taken.has(code.toLowerCase())) ?? null };
 };
 
 /** The given products in the order asked, archived ones too; unknown ids are left out. */

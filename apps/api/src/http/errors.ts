@@ -24,8 +24,28 @@ export const fail = <C extends ErrorCode>(
 
 export const notFound = (what: string) => fail('NOT_FOUND', `${what} not found`);
 
-export const notAllowed = (permission: string, message = "Your role doesn't allow this") =>
-  fail('NOT_ALLOWED', message, { permission });
+const lackingSide = (permission: string) => {
+  const who = caller();
+
+  if (who.type !== 'user' || !who.onBehalfOf) return undefined;
+
+  return who.onBehalfOf.agentAllows.includes(permission) ? 'member' : 'agent';
+};
+
+export const lackingMessage = (permission: string, lacking: 'member' | 'agent') =>
+  lacking === 'agent'
+    ? `The agent's access doesn't allow ${permission}`
+    : `You don't have ${permission}, so the agent can't do it for you`;
+
+export const notAllowed = (
+  permission: string,
+  message = "Your role doesn't allow this",
+  lacking: 'member' | 'agent' | undefined = lackingSide(permission),
+) => {
+  if (!lacking) return fail('NOT_ALLOWED', message, { permission });
+
+  return fail('NOT_ALLOWED', lackingMessage(permission, lacking), { permission, lacking });
+};
 
 export const inputIssues = ({ issues }: Pick<ValidationError, 'issues'>) => ({
   issues: issues.map((issue) => ({
@@ -51,6 +71,9 @@ const databaseError = (error: unknown, depth = 0): DatabaseError | undefined => 
 
 /** The SQLSTATE of the pg error behind `error`, e.g. 23505 for a unique violation. */
 export const pgCode = (error: unknown) => databaseError(error)?.code;
+
+/** The constraint or index the pg error behind `error` names, if any. */
+export const pgConstraint = (error: unknown) => databaseError(error)?.constraint;
 
 /**
  * The unique indexes and foreign keys input can run into, by constraint name:
@@ -112,7 +135,11 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
-  core_products_org_barcode_key: { field: 'barcode', message: 'Another product has this barcode' },
+  core_products_org_barcode_key: { field: 'barcodes', message: 'Another product has this barcode' },
+  core_product_barcodes_org_barcode_key: {
+    field: 'barcodes',
+    message: 'Another product has this barcode',
+  },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',
@@ -137,6 +164,19 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     field: 'code',
     message: 'Another unit of this kind has this code',
   },
+  core_data_objects_org_key_key: {
+    field: 'key',
+    message: 'An object with this key already exists',
+  },
+  core_data_fields_org_type_key_key: {
+    field: 'key',
+    message: 'This record type already has a field with this key',
+  },
+  core_data_field_groups_org_type_code_key: {
+    field: 'code',
+    message: 'This record type already has a group with this code',
+  },
+  core_data_fields_group_id_fkey: { field: 'groupId', message: 'No such field group' },
   core_org_unit_types_org_kind_code_key: {
     field: 'code',
     message: 'Another unit type of this kind has this code',
@@ -154,7 +194,12 @@ export const fromDatabase = (error: unknown) => {
   // Row level security refused a key's new row: its contact limits (core_api_key_rows).
   const who = caller();
 
-  if (pg?.code === '42501' && who.type === 'user' && who.key) {
+  if (
+    pg?.code === '42501' &&
+    pg.message.includes('row-level security') &&
+    who.type === 'user' &&
+    who.key
+  ) {
     return fail('KEY_NOT_ALLOWED', "This key can't write a contact outside its limits", {
       rule: 'rows',
     });

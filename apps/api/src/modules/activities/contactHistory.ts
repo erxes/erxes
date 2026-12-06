@@ -7,6 +7,7 @@ import { notify } from '~/modules/notifications/notifications.service';
 import { newOwnerNotice, ownerNotice } from './contactNotices';
 import { moveActivities, removeActivities } from './activities.service';
 import { recordActivity } from './record';
+import { customerName } from './names';
 import {
   contactChanges,
   contactLabel,
@@ -229,11 +230,6 @@ export const contactsTagged = async (
     })),
   );
 };
-
-/** A customer's full name, else its email or phone. */
-const customerName = sql<
-  string | null
->`coalesce(nullif(trim(concat_ws(' ', ${customers.firstName}, ${customers.lastName})), ''), ${customers.primaryEmail}, ${customers.primaryPhone})`;
 
 /**
  * Customers' and companies' names by id, in one query: a customer's full name, else

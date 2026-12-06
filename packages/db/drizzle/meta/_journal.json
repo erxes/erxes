@@ -1009,6 +1009,251 @@
       "when": 1795711111957,
       "tag": "0143_agent_web",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1795764520940,
+      "tag": "0144_identities_and_server_license",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1795841456695,
+      "tag": "0145_data_extensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1795841929331,
+      "tag": "0146_data_plugins",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1795842827868,
+      "tag": "0147_data_field_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1795844297662,
+      "tag": "0148_copy_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1795844298678,
+      "tag": "0149_drop_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1795889027929,
+      "tag": "0150_erxes_ai_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1795944714679,
+      "tag": "0151_customer_passwords",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1795961220146,
+      "tag": "0152_org_assistant",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1795964898213,
+      "tag": "0153_note_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1795966973962,
+      "tag": "0154_assistant_works",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1795970478664,
+      "tag": "0155_agents_in_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1795970487372,
+      "tag": "0156_api_key_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796009915606,
+      "tag": "0157_data_plugins_connected",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796036240739,
+      "tag": "0158_work_partial",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796167481943,
+      "tag": "0159_plugin_agent_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796188916150,
+      "tag": "0160_keyed_runtime_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796192554671,
+      "tag": "0161_plugin_bots",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796206644497,
+      "tag": "0162_assistant_thread_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796208347108,
+      "tag": "0163_agent_key_on_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796245010219,
+      "tag": "0164_plugin_event_agent_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796363917662,
+      "tag": "0165_ebarimt_taxpayer_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796364995064,
+      "tag": "0166_msdynamics",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796370778274,
+      "tag": "0167_product_units_barcodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796427956509,
+      "tag": "0168_ai_employees",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796441182420,
+      "tag": "0169_automation_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796441211604,
+      "tag": "0170_keyed_data_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796441489460,
+      "tag": "0171_mcp_servers",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796479825029,
+      "tag": "0172_note_block_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796496731052,
+      "tag": "0173_custom_assistant_providers",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1796512352813,
+      "tag": "0174_mcp_server_icon",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796522290815,
+      "tag": "0175_great_manta",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796522330397,
+      "tag": "0176_ebarimt_unconfirmed_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796534697724,
+      "tag": "0177_agent_memory_and_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796566542410,
+      "tag": "0178_assistant_code_mode_default",
+      "breakpoints": true
     }
   ]
 }

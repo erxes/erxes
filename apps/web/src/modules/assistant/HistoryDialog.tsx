@@ -7,15 +7,29 @@ import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { forwardPaging } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
+import { AgentTile, PluginBadge } from './AgentParts';
+import { agentRefOf, useChatAgent } from './chatAgent';
 import { threadTitle } from './useThread';
 
 const PAGE = 50;
 
 type Period = 'pinned' | 'today' | 'yesterday' | 'week' | 'older';
 
-const PERIODS: Period[] = ['pinned', 'today', 'yesterday', 'week', 'older'];
+export const PERIODS: Period[] = ['pinned', 'today', 'yesterday', 'week', 'older'];
 
-const periodOf = (thread: AssistantThread): Period => {
+export const usePeriodHeadings = (): Record<Period, string> => {
+  const { t } = useTranslation('assistant');
+
+  return {
+    pinned: t('history-group.pinned', 'Pinned'),
+    today: t('history-group.today', 'Today'),
+    yesterday: t('history-group.yesterday', 'Yesterday'),
+    week: t('history-group.week', 'Last 7 days'),
+    older: t('history-group.older', 'Older'),
+  };
+};
+
+export const periodOf = (thread: AssistantThread): Period => {
   const updated = new Date(thread.updatedAt);
 
   if (thread.pinned) return 'pinned';
@@ -27,10 +41,11 @@ const periodOf = (thread: AssistantThread): Period => {
   return updated > subDays(new Date(), 7) ? 'week' : 'older';
 };
 
-const useThreadPages = () =>
+/** The member's conversations, 50 a page; `search` keeps those whose title has every word. */
+export const useThreadPages = (search = '') =>
   useInfiniteQuery(
     orpc.assistant.threads.infiniteOptions({
-      input: (page: CursorQuery) => page,
+      input: (page: CursorQuery) => (search ? { ...page, search } : page),
       ...forwardPaging(PAGE),
       ...liveOptions(['assistant'], false),
     }),
@@ -40,12 +55,21 @@ const ThreadItem = ({ thread, onOpen }: { thread: AssistantThread; onOpen: () =>
   const { t } = useTranslation('assistant');
   const format = useFormat();
   const title = threadTitle(thread, t);
+  const agent = useChatAgent(agentRefOf(thread));
   const Icon = thread.pinned ? IconPin : IconMessage;
 
   return (
-    <Command.Item value={`${title} ${thread.id}`} onSelect={onOpen}>
-      <Icon aria-hidden className="text-muted-foreground" />
+    <Command.Item
+      value={`${title} ${agent ? `${agent.name} ${agent.pluginTitle}` : ''} ${thread.id}`}
+      onSelect={onOpen}
+    >
+      {agent ? (
+        <AgentTile agent={agent} size="sm" />
+      ) : (
+        <Icon aria-hidden className="text-muted-foreground" />
+      )}
       <span className="min-w-0 flex-1 truncate">{title}</span>
+      {agent && <PluginBadge agent={agent} />}
       <time dateTime={thread.updatedAt} className="shrink-0 text-xs text-muted-foreground">
         {format.date(thread.updatedAt, 'MMM d')}
       </time>
@@ -53,33 +77,31 @@ const ThreadItem = ({ thread, onOpen }: { thread: AssistantThread; onOpen: () =>
   );
 };
 
-export const HistoryList = ({ onOpen }: { onOpen: (id: string) => void }) => {
+/** The list of conversations failed to load: say so, with a retry. */
+export const HistoryFailed = ({ onRetry }: { onRetry: () => void }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <div role="alert" className="flex flex-col items-center gap-2 py-6 text-sm">
+      <p className="text-muted-foreground">
+        {t('history-failed', 'Could not load your conversations.')}
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        {t('retry', 'Try again')}
+      </Button>
+    </div>
+  );
+};
+
+const HistoryList = ({ onOpen }: { onOpen: (id: string) => void }) => {
   const { t } = useTranslation('assistant');
   const query = useThreadPages();
   const threads = query.data?.pages.flatMap((page) => page.data) ?? [];
-
-  const headings: Record<Period, string> = {
-    pinned: t('history-group.pinned', 'Pinned'),
-    today: t('history-group.today', 'Today'),
-    yesterday: t('history-group.yesterday', 'Yesterday'),
-    week: t('history-group.week', 'Last 7 days'),
-    older: t('history-group.older', 'Older'),
-  };
+  const headings = usePeriodHeadings();
 
   if (query.isPending) return <Spinner size="sm" className="my-6" />;
 
-  if (query.isError) {
-    return (
-      <div role="alert" className="flex flex-col items-center gap-2 py-6 text-sm">
-        <p className="text-muted-foreground">
-          {t('history-failed', 'Could not load your conversations.')}
-        </p>
-        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-          {t('retry', 'Try again')}
-        </Button>
-      </div>
-    );
-  }
+  if (query.isError) return <HistoryFailed onRetry={() => void query.refetch()} />;
 
   return (
     <>

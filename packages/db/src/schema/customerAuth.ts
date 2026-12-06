@@ -9,8 +9,9 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type { z } from 'zod';
 import { inList, orgIdColumn, pgTable } from '../table';
-import { createdAt, type CustomValue } from './common';
+import { createdAt } from './common';
 import { customers } from './customers';
 import { organizations } from './organizations';
 import { portals } from './portals';
@@ -23,12 +24,12 @@ export type CustomerAddressKind = (typeof CUSTOMER_ADDRESS_KINDS)[number];
 
 /** A sign-up form, checked when sent: the customer's name and the fields customers may fill. */
 export interface CustomerSignUpData {
-  firstName: string;
+  firstName?: string;
   lastName?: string | null;
   /** `YYYY-MM-DD` */
   birthDate?: string | null;
-  /** By field id, as `customers.update` takes them. */
-  customFields?: Record<string, CustomValue>;
+  /** Data Extensions values by field key, as `customers.update` takes them. */
+  values?: Record<string, z.core.util.JSONType | null>;
 }
 
 /**
@@ -42,6 +43,7 @@ export const customerAccounts = pgTable(
     orgId: orgIdColumn(),
     portalId: text().notNull(),
     customerId: text().notNull(),
+    passwordHash: text(),
     createdAt: createdAt(),
     lastSignedInAt: timestamptz(),
   },
@@ -132,6 +134,7 @@ export const customerCodes = pgTable(
     accountId: text(),
     /** `sign_up`: what the sign-up form sent, saved on the customer once the code is confirmed. */
     signUp: jsonb().$type<CustomerSignUpData>(),
+    passwordHash: text(),
     codeHash: text().notNull(),
     /** The phone-reply service's session the customer texts the code to (verify.mn). */
     replySessionId: text(),

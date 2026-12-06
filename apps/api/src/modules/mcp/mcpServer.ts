@@ -7,8 +7,9 @@ import {
   searchApi,
   type ToolScope,
 } from '~/modules/apiTools/calls';
-import { programGate } from '~/modules/apiTools/codeMode';
-import { PROGRAM_LIMITS, runApiProgram } from '~/modules/apiTools/program';
+import { CODE_LIMITS, programGate } from '~/modules/apiTools/codeMode';
+import { programLimits, runApiProgram } from '~/modules/apiTools/program';
+import { bounded } from '~/modules/apiTools/results';
 
 /** MCP clients' programs: they never hold up the assistant's. */
 const gate = programGate();
@@ -69,7 +70,8 @@ export const mcpServer = (scope: ToolScope, codeMode: boolean) => {
       inputSchema: Call,
       annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ procedure, input }) => answer(await callProcedure(scope, procedure, input, 'read')),
+    async ({ procedure, input }) =>
+      answer(bounded(await callProcedure(scope, procedure, input, 'read'))),
   );
 
   server.registerTool(
@@ -81,7 +83,7 @@ export const mcpServer = (scope: ToolScope, codeMode: boolean) => {
       inputSchema: Call,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
-    async ({ procedure, input }) => answer(await callProcedure(scope, procedure, input)),
+    async ({ procedure, input }) => answer(bounded(await callProcedure(scope, procedure, input))),
   );
 
   if (codeMode) {
@@ -89,11 +91,12 @@ export const mcpServer = (scope: ToolScope, codeMode: boolean) => {
       'execute',
       {
         title: 'Run a program over erxes',
-        description: `Run a JavaScript program with two async functions, searchApi(query, limit) and callApi(procedure, input), to page through records, join and aggregate them, and return one JSON value; console.log lines come back too. callApi only reads here: make changes with write. ${PROGRAM_LIMITS}`,
+        description: `Run a JavaScript program with two async functions, searchApi(query, limit) and callApi(procedure, input), to page through records, join and aggregate them, and return one JSON value; console.log lines come back too. callApi only reads here: make changes with write. ${programLimits(CODE_LIMITS)}`,
         inputSchema: Execute,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async ({ code }) => answer(await runApiProgram(scope, code, { kind: 'read', gate })),
+      async ({ code }) =>
+        answer(await runApiProgram(scope, code, { kind: 'read', gate, limits: CODE_LIMITS })),
     );
   }
 

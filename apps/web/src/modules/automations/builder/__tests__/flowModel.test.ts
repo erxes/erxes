@@ -1,5 +1,6 @@
 import type { ActionInfo, AutomationStep } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
+import { offeredHere } from '~/modules/assistant/providers';
 import { countSteps, flowProblems, stepOutputFields } from '../flowChecks';
 import {
   actionDefaults,
@@ -13,6 +14,8 @@ import {
   replaceStep,
 } from '../flowModel';
 import { describeConditions, describeStep } from '../flowText';
+
+const selfHosted = (provider: string) => offeredHere(provider, false);
 
 const wait: AutomationStep = {
   id: 'w',
@@ -220,7 +223,7 @@ describe('flow model', () => {
         ...flow,
         { id: 'e', type: 'branch', conditions: { match: 'all', rules: [] }, then: [], else: [] },
       ],
-      actions,
+      { actions, known: actions, offered: selfHosted },
     );
 
     expect(problems.get('a')).toEqual(['Fill in members to rotate through']);
@@ -235,11 +238,14 @@ describe('flow model', () => {
         { id: 'tag', type: 'action', action: 'core.company.tag', input: {} },
         { id: 'gone', type: 'action', action: 'gone.thing.do', input: {} },
       ],
-      [],
-      [
-        needing('core.note.add', 'Add a note', 'any'),
-        needing('core.company.tag', 'Tag the company', 'company'),
-      ],
+      {
+        actions: [],
+        known: [
+          needing('core.note.add', 'Add a note', 'any'),
+          needing('core.company.tag', 'Tag the company', 'company'),
+        ],
+        offered: selfHosted,
+      },
     );
 
     expect(problems.get('note')).toEqual([
@@ -283,14 +289,14 @@ describe('action inputs', () => {
   };
 
   const setField: ActionInfo = {
-    type: 'core.customer.set_field',
-    label: 'Set a custom field',
+    type: 'core.customer.set_data_value',
+    label: 'Set a field',
     description: null,
     source: 'core',
     integration: null,
     integrationName: null,
     subject: 'customer',
-    fields: [{ key: 'fieldId', label: 'Field', type: 'custom_field', required: true }],
+    fields: [{ key: 'field', label: 'Field', type: 'data_field', required: true }],
     outputs: [],
   };
 
@@ -299,13 +305,11 @@ describe('action inputs', () => {
     expect(actionDefaults(move)).toEqual({});
   });
 
-  it('names stages and custom fields on the card, not their ids', () => {
+  it('names stages and data fields on the card, not their ids or keys', () => {
     const context = {
       actions: [move, setField],
       events: [],
-      fields: [
-        { path: 'subject.customFields.f1', label: 'Plan (custom)', type: 'select' as const },
-      ],
+      fields: [{ path: 'subject.data.plan', label: 'Plan', type: 'select' as const }],
       stages: [{ id: 's1', name: 'Qualified' }],
     };
 
@@ -317,7 +321,12 @@ describe('action inputs', () => {
     ).toBe('Stage: Qualified');
     expect(
       describeStep(
-        { id: 'f', type: 'action', action: 'core.customer.set_field', input: { fieldId: 'f1' } },
+        {
+          id: 'f',
+          type: 'action',
+          action: 'core.customer.set_data_value',
+          input: { field: 'plan' },
+        },
         context,
       ).detail,
     ).toBe('Field: Plan');

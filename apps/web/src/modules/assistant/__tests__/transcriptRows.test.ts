@@ -45,10 +45,10 @@ const replyRows = (entries: Fields[], docs: Fields = {}) => {
   return last.rows;
 };
 
-const failureOf = (reason: string) =>
+const failureOf = (reason: string, detail = 'Bad key') =>
   transcriptOf({
     entries: [member(1, 'Hi')],
-    docs: { 'pi.live': { runFailure: { taskId: 't', inputs: [], reason, detail: 'Bad key' } } },
+    docs: { 'pi.live': { runFailure: { taskId: 't', inputs: [], reason, detail } } },
   }).failure;
 
 const changedBy = (output: Fields) =>
@@ -62,6 +62,35 @@ const changedBy = (output: Fields) =>
   }).changed;
 
 describe('transcriptOf', () => {
+  it("shows what a plugin posted in the member's chat as the plugin's, never as the member's", () => {
+    const { messages } = transcriptOf({
+      entries: [
+        {
+          id: 1,
+          kind: 'assistant.plugin',
+          data: {
+            postedBy: { plugin: 'inventory' },
+            parts: [{ type: 'text', text: 'What legs does it have?' }],
+            sent: 'Answer the note about legs.',
+          },
+        },
+        said(2, { type: 'text', text: 'Oak legs.' }),
+        member(3, 'Thanks'),
+      ],
+      docs: {},
+    });
+
+    expect(
+      messages.map((message) =>
+        message.role === 'user' ? [message.postedBy, message.parts] : message.role,
+      ),
+    ).toEqual([
+      ['inventory', [{ type: 'text', text: 'What legs does it have?' }]],
+      'assistant',
+      [null, [{ type: 'text', text: 'Thanks' }]],
+    ]);
+  });
+
   it('groups tool calls into one steps row whose count matches the rows it lists', () => {
     const rows = replyRows([
       member(1, 'Show me deals'),
@@ -124,6 +153,29 @@ describe('transcriptOf', () => {
         steps: [
           { tool: 'loadSkill', name: 'author-automation', status: 'done' },
           { tool: 'runCode', status: 'failed', error: 'The program ran past 10 seconds' },
+        ],
+      },
+    ]);
+  });
+
+  it('names a remembered fact by its key and a saved skill by its name', () => {
+    const rows = replyRows([
+      member(1, 'Prices in MNT from now on'),
+      said(
+        2,
+        call('m1', 'remember', { key: 'currency', content: 'Quote prices in MNT' }),
+        call('k1', 'saveSkill', { name: 'weekly-summary', description: 'Sum the week' }),
+      ),
+      result('m1', { ok: true, key: 'currency', content: 'Quote prices in MNT' }),
+      result('k1', { ok: false, code: 'TAKEN', message: 'A built-in skill has the name' }),
+    ]);
+
+    expect(rows).toMatchObject([
+      {
+        kind: 'steps',
+        steps: [
+          { tool: 'remember', name: 'currency', status: 'done' },
+          { tool: 'saveSkill', name: 'weekly-summary', status: 'failed' },
         ],
       },
     ]);
@@ -207,8 +259,33 @@ describe('transcriptOf', () => {
   });
 
   it('says why the last run ended without an answer, unless the member stopped it', () => {
-    expect(failureOf('model_error')).toBe('Bad key');
+    expect(failureOf('model_error')).toEqual({ kind: 'error', message: 'Bad key' });
     expect(failureOf('aborted')).toBeNull();
+  });
+
+  it('says the workspace is out of erxes AI credits, with where to buy them', () => {
+    const refusal = {
+      message: 'Out of credits',
+      type: 'insufficient_credits',
+      code: 'insufficient_credits',
+      buy_url: 'https://erxes.io/organizations/acme/credits',
+    };
+
+    expect(failureOf('model_error', `402: ${JSON.stringify(refusal)}`)).toEqual({
+      kind: 'credits',
+      buyUrl: 'https://erxes.io/organizations/acme/credits',
+    });
+
+    expect(
+      failureOf(
+        'model_error',
+        `402: ${JSON.stringify({ ...refusal, buy_url: 'javascript:alert(1)' })}`,
+      ),
+    ).toEqual({ kind: 'credits', buyUrl: null });
+
+    expect(failureOf('model_error', '402: {"code":"insufficient_quota"}')).toMatchObject({
+      kind: 'error',
+    });
   });
 
   it('notices a reply that changed records', () => {

@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { defineJob } from '~/modules/jobs/jobs';
 import type { AutomationStep } from '@erxes/core-contract';
 import { coreAction } from './actions/catalog';
+import { type AiStep, aiGoal, askEmployee } from './aiStep';
 import { type CallContext, text } from './actions/context';
 import { pluginForAction, runPluginAction } from './actions/plugin';
 import { automationChecker } from './conditionCheck';
@@ -146,6 +147,8 @@ export const callJob = callJobOn('automation.call', 120, RETRY);
 export const slowCallJob = callJobOn('automation.call.slow', 600, { ...RETRY, attempts: 1 });
 
 const isSlow = (step: AutomationStep) => {
+  if (step.type === 'ai') return true;
+
   const action = step.type === 'action' ? coreAction(step.action) : undefined;
 
   return action !== undefined && 'call' in action && action.slow === true;
@@ -233,6 +236,39 @@ const prepareDecision = async (
   };
 };
 
+const prepareAi = async (
+  tx: Db,
+  { orgId, run, automation, steps, context, member }: CallSetup,
+  step: AiStep,
+): Promise<PreparedCall> => {
+  const goal = await aiGoal(tx, step, context);
+  const workflow = { id: automation.id, name: automation.name };
+
+  return {
+    step,
+    input: { agentId: step.agentId, goal },
+    call: async () => ({
+      output: await enterScope(member, orgId, () =>
+        askEmployee(orgId, workflow, step, goal, context),
+      ),
+      next: nextCursor(steps, run.cursor),
+    }),
+  };
+};
+
+const prepareFor = (tx: Db, setup: CallSetup, step: CallStep) => {
+  if (step.type === 'decide') return prepareDecision(tx, setup, step);
+
+  if (step.type === 'ai') return prepareAi(tx, setup, step);
+
+  return prepareAction(tx, setup, step);
+};
+
+type CallStep = Extract<AutomationStep, { type: 'action' | 'decide' | 'ai' }>;
+
+const calls = (step: AutomationStep): step is CallStep =>
+  step.type === 'action' || step.type === 'decide' || step.type === 'ai';
+
 /** What a call needs, read in a short transaction; null when the run moved on. */
 const prepareCall = async (
   tx: Db,
@@ -245,9 +281,10 @@ const prepareCall = async (
 
   const loaded = await loadStep(tx, run);
 
-  if (!loaded || (loaded.step.type !== 'action' && loaded.step.type !== 'decide')) return null;
+  if (!loaded || !calls(loaded.step)) return null;
 
-  const { automation, step, steps } = loaded;
+  const { automation, steps } = loaded;
+  const step = loaded.step;
 
   const setup: CallSetup = {
     orgId,
@@ -258,7 +295,7 @@ const prepareCall = async (
     member: await automationMember(orgId, automation.activatedBy),
   };
 
-  return step.type === 'decide' ? prepareDecision(tx, setup, step) : prepareAction(tx, setup, step);
+  return prepareFor(tx, setup, step);
 };
 
 /**

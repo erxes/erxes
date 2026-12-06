@@ -151,6 +151,8 @@ describe('assistant chat (send and watch)', () => {
     expect((await t.owner().assistant.providers({})).data).toEqual([]);
 
     await t.owner().integrations.update({ key: 'kimi', id: connection.id, status: 'active' });
-    expect((await t.owner().assistant.providers({})).data).toEqual([{ provider: 'kimi' }]);
+    expect((await t.owner().assistant.providers({})).data).toEqual([
+      { provider: 'kimi', label: 'Kimi Moonshot API' },
+    ]);
   });
 });

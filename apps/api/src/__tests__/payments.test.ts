@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { signJwt } from '~/lib/signing';
 import { sha256 } from '~/lib/crypto';
 import { CORE_EVENT_TYP } from '~/modules/plugins/pluginEvents';
+import { callbackSignature } from '~/modules/payments/invoiceState';
 import { adminDb, useTestDatabase } from './db';
 import { pluginApi } from './pluginApi';
 import { settle } from './settle';
@@ -46,6 +47,14 @@ describe('payments', { timeout: 240_000 }, () => {
     expect((await fetch(t.url(`/core/v1/payments/callback/${id}/forged`))).status).toBe(403);
     expect(await t.owner().payments.payTestInvoice({ id })).toMatchObject({ status: 'paid' });
     expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+
+    // A payer back from a card page with no returnUrl to go on to sees a page, not JSON.
+    const back = await fetch(
+      t.url(`/core/v1/payments/callback/${id}/${callbackSignature(id)}/return`),
+    );
+
+    expect(back.headers.get('content-type')).toContain('text/html');
+    expect(await back.text()).toContain('Payment received');
 
     const events = await t.owner().events.list({ type: 'core.payment.paid' });
 
@@ -259,6 +268,7 @@ describe('payments', { timeout: 240_000 }, () => {
         entityId: 'i1',
         actorType: 'system',
         actorId: null,
+        agentKeyId: null,
         payload: { amount: 150_000 },
         summary: null,
         link: null,

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { foreignKey, index, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { foreignKey, index, jsonb, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { orgIdColumn, pgTable } from '../table';
 import { createdAt } from './common';
 import { organizations } from './organizations';
@@ -34,8 +34,17 @@ export const notes = pgTable(
     pinnedAt: timestamptz(),
     /** Last reworded. */
     editedAt: timestamptz(),
+    replyTo: text(),
+    visibleWith: text().array(),
+    denied: jsonb().$type<{ permission: string; lacking: 'member' | 'agent' }>(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.replyTo],
+      foreignColumns: [table.id],
+      name: 'core_notes_reply_to_fkey',
+    }).onDelete('set null'),
+    index('core_notes_reply_to_idx').on(table.orgId, table.replyTo),
     foreignKey({
       columns: [table.id],
       foreignColumns: [activities.id],

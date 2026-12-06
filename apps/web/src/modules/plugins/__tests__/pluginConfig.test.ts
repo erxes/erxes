@@ -36,7 +36,7 @@ const room = {
   detailPath: (id: string) => `/pms/rooms/${id}`,
   activity: 'pms:room',
   contacts: (id: string) => ({ queryKey: ['room-contacts', id] }),
-  properties: {
+  dataFields: {
     type: 'pms.room',
     values: async () => ({}),
     save: async () => undefined,
@@ -49,7 +49,7 @@ const FULL = {
   name: 'pms',
   path: 'pms',
   icon: slot,
-  modules: [{ name: 'Rooms', path: 'rooms', icon: slot }],
+  modules: [{ name: 'pms', path: 'pms', icon: slot }],
   checkAccess: async () => true,
   recordSections: [
     { contentType: 'core:customer', title: 'Stays', icon: slot, component: slot },
@@ -58,6 +58,10 @@ const FULL = {
   recordTypes: [service, room],
   relationTabs: [
     { name: 'stays', title: 'Stays', icon: slot, hosts: ['core:customer'], component: slot },
+  ],
+  recordExtensions: [
+    { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Detail: slot, New: slot },
+    { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal', 'tasks:task'], New: slot },
   ],
   settings: [{ path: '/pms/settings', label: 'Rates', icon: slot }],
   integrations: [
@@ -78,6 +82,8 @@ const FULL = {
       component: slot,
     },
   ],
+  reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
+  assistantAgents: [{ key: 'concierge', icon: slot, Card: slot }],
   floatingWidget: slot,
 };
 
@@ -129,41 +135,41 @@ describe('a plugin’s record types', () => {
     ['a page that is no address', { detailPath: () => 42 }],
     ['contacts that are no function', { contacts: 'room-contacts' }],
     ['an empty activity type', { activity: '' }],
-    ['properties of another plugin', { properties: { ...room.properties, type: 'hr.room' } }],
-    ['limits without appliesTo', { properties: { ...room.properties, appliesTo: undefined } }],
+    ['fields of another plugin', { dataFields: { ...room.dataFields, type: 'hr.room' } }],
+    ['limits without appliesTo', { dataFields: { ...room.dataFields, appliesTo: undefined } }],
     [
       'a limit key that is not snake case',
       {
-        properties: {
-          ...room.properties,
-          limits: [{ ...room.properties.limits[0], key: 'room type' }],
+        dataFields: {
+          ...room.dataFields,
+          limits: [{ ...room.dataFields.limits[0], key: 'room type' }],
         },
       },
     ],
     [
       'a limit key that starts with a capital',
       {
-        properties: {
-          ...room.properties,
-          limits: [{ ...room.properties.limits[0], key: 'Room' }],
+        dataFields: {
+          ...room.dataFields,
+          limits: [{ ...room.dataFields.limits[0], key: 'Room' }],
         },
       },
     ],
     [
       'limit options that are missing',
       {
-        properties: {
-          ...room.properties,
-          limits: [{ ...room.properties.limits[0], options: null }],
+        dataFields: {
+          ...room.dataFields,
+          limits: [{ ...room.dataFields.limits[0], options: null }],
         },
       },
     ],
     [
       'limit options that are text',
       {
-        properties: {
-          ...room.properties,
-          limits: [{ ...room.properties.limits[0], options: 'room-types' }],
+        dataFields: {
+          ...room.dataFields,
+          limits: [{ ...room.dataFields.limits[0], options: 'room-types' }],
         },
       },
     ],
@@ -178,6 +184,26 @@ describe('the other lists a plugin adds', () => {
       'recordSections',
       { contentType: 'core:deal', title: 'Deals', icon: slot, component: slot },
       { contentType: 'core:customer', title: 'Stays', icon: slot, component: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'] },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Detail: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['core:customer'], Detail: slot },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], New: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: [], Detail: slot },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['tasks:task'], Detail: slot },
+    ],
+    [
+      'recordExtensions',
+      { name: 'guest', title: 'Guest', icon: slot, hosts: ['sales:deal'], Card: 'Guest' },
+      { name: 'room', title: 'Room', icon: slot, hosts: ['sales:deal'], Card: slot },
     ],
     [
       'settings',
@@ -197,6 +223,17 @@ describe('the other lists a plugin adds', () => {
       'dashboardWidgets',
       { name: 'occupancy', title: 'Occupancy', icon: slot, size: { w: 0, h: 1 }, component: slot },
       { name: 'arrivals', title: 'Arrivals', icon: slot, component: slot },
+    ],
+    [
+      'reports',
+      { name: 'Daily Revenue', title: 'Daily revenue', icon: slot, component: slot },
+      {
+        name: 'daily-revenue',
+        title: 'Daily revenue',
+        icon: slot,
+        permission: 'pms.reports.view',
+        component: slot,
+      },
     ],
   ])('leaves a broken entry out of %s and keeps the rest', async (key, broken, valid) => {
     const { parsed, logged } = await parseList(key, [broken, valid]);
@@ -238,6 +275,58 @@ describe('where a plugin mounts', () => {
     expect(
       (await parse({ name: 'pms', path: '//hotel/pms//', settings: [page] }))?.settings,
     ).toEqual([page]);
+  });
+
+  it('mounts each of its apps at its own path, and keeps their pages', async () => {
+    const { pluginApps } = await load();
+
+    const apps = [
+      { name: 'rooms', path: 'rooms', icon: slot },
+      { name: 'stays', path: 'stays', icon: slot },
+    ];
+
+    const stay = {
+      ...service,
+      contentType: 'pms:stay',
+      detailPath: (id: string) => `/stays/${id}`,
+    };
+
+    const rates = { path: '/rooms/rates', label: 'Rates', icon: slot };
+
+    const parsed = await parse({
+      name: 'pms',
+      path: 'pms',
+      modules: apps,
+      recordTypes: [stay],
+      settings: [rates],
+    });
+
+    expect(parsed && pluginApps(parsed)).toEqual(apps);
+    expect(parsed).toMatchObject({ recordTypes: [stay], settings: [rates] });
+  });
+
+  it('mounts a plugin without apps as one, at its path', async () => {
+    const { pluginApps } = await load();
+
+    expect(pluginApps({ name: 'pms', path: 'pms', icon: slot })).toEqual([
+      { name: 'pms', path: 'pms', icon: slot },
+    ]);
+  });
+
+  it('leaves out a page under none of its apps, even under its own path', async () => {
+    using errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(
+      (
+        await parse({
+          name: 'pms',
+          path: 'pms',
+          modules: [{ name: 'rooms', path: 'rooms' }],
+          settings: [{ path: '/pms/rates', label: 'Rates', icon: slot }],
+        })
+      )?.settings,
+    ).toEqual([]);
+    expect(errors).toHaveBeenCalledOnce();
   });
 
   it.each([

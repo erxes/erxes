@@ -71,6 +71,42 @@ export const plannedFiles = (matrix: string) => {
   );
 };
 
+export const plannedLines = (matrix: string) => {
+  const parsed: unknown = matrix ? JSON.parse(matrix) : [];
+  const lines = new Map<string, [number, number][]>();
+
+  for (const entry of list(parsed))
+    for (const target of text(json(entry).mutate).split(',')) {
+      const { file, from, to } = /^(?<file>.+):(?<from>\d+)-(?<to>\d+)$/.exec(target)?.groups ?? {};
+
+      if (file && from && to)
+        lines.set(file, [...(lines.get(file) ?? []), [Number(from), Number(to)]]);
+    }
+
+  return lines;
+};
+
+export const withinLines = (report: Json, lines: Map<string, [number, number][]>) => ({
+  ...report,
+  files: Object.fromEntries(
+    Object.entries(json(report.files)).map(([path, entry]) => {
+      const ranges = lines.get(path);
+
+      if (!ranges) return [path, entry];
+
+      const mutants = list(json(entry).mutants).filter((raw) => {
+        const { start, end } = json(json(raw).location);
+
+        return ranges.some(
+          ([from, to]) => count(json(start).line) >= from && count(json(end).line) <= to,
+        );
+      });
+
+      return [path, { ...json(entry), mutants }];
+    }),
+  ),
+});
+
 const shardOf = (path: string) => Number(/mutation-(\d+)/.exec(path)?.[1] ?? 0);
 
 /**

@@ -304,6 +304,6 @@ describe('Mongolian gateways', () => {
       refundId: 'corr-1',
     });
     await payments.cancel(client, { gatewayInvoiceId: 'HPS1', amount: 150_000, state: {} });
-    expect(gateway.sent('/checkout/cancel')).toEqual({ checkoutId: 'HPS1' });
+    expect(gateway.sent('/checkout/cancel')).toEqual({ entityId: 'e1', checkoutId: 'HPS1' });
   });
 });

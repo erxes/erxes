@@ -10,20 +10,21 @@ import { Button, cn, IconTip, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
+import { AgentTile, PluginBadge } from './AgentParts';
+import { ASSISTANT_SHORTCUT } from './AssistantButton';
 import { type AssistantTab, wantComposerFocus } from './assistantState';
+import type { ChatAgent } from './chatAgent';
 import { HistoryDialog } from './HistoryDialog';
 import { ThreadActions } from './ThreadActions';
 import type { AssistantTabs } from './useAssistantTabs';
-import { threadTitle, useThread } from './useThread';
+import { useTabTitle } from './useThread';
 
-const useTabTitle = (tab: AssistantTab) => {
-  const { t } = useTranslation('assistant');
-  const thread = useThread(tab.threadId).data;
+const TabMark = ({ agent, pinned }: { agent: ChatAgent | null; pinned: boolean }) => {
+  if (agent) return <AgentTile agent={agent} size="sm" />;
 
-  return {
-    title: tab.threadId === null ? t('new-chat', 'New chat') : threadTitle(thread, t),
-    pinned: thread?.pinned === true,
-  };
+  return pinned ? (
+    <IconPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+  ) : null;
 };
 
 const OpenChat = ({
@@ -38,7 +39,7 @@ const OpenChat = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation('assistant');
-  const { title, pinned } = useTabTitle(tab);
+  const { title, pinned, agent } = useTabTitle(tab);
 
   return (
     <li
@@ -53,8 +54,9 @@ const OpenChat = ({
         onClick={onSelect}
         className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm outline-none focus-visible:shadow-focus"
       >
-        {pinned && <IconPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
+        <TabMark agent={agent} pinned={pinned} />
         <span className="min-w-0 flex-1 truncate">{title}</span>
+        {agent && <PluginBadge agent={agent} />}
       </button>
       <IconTip label={t('close-tab', 'Close tab (the conversation stays in history)')}>
         <Button
@@ -74,7 +76,7 @@ const ChatSwitcher = ({ tabs, onHistory }: { tabs: AssistantTabs; onHistory: () 
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
   const active = tabs.active ?? tabs.tabs[0];
-  const { title } = useTabTitle(active ?? { key: '', threadId: null });
+  const { title, agent } = useTabTitle(active ?? { key: '', threadId: null });
   const extra = tabs.tabs.length - 1;
 
   return (
@@ -83,11 +85,18 @@ const ChatSwitcher = ({ tabs, onHistory }: { tabs: AssistantTabs; onHistory: () 
         aria-label={t('open-conversations', '{{title}}, open conversations', {
           title: extra > 0 ? `${title} +${extra}` : title,
         })}
-        render={<Button variant="ghost" size="sm" className="min-w-0 justify-start" />}
+        render={
+          <Button variant="ghost" size="sm" className="h-7 max-w-full min-w-0 justify-start" />
+        }
       >
+        {agent && <AgentTile agent={agent} size="sm" />}
         <span className="min-w-0 truncate font-semibold">{title}</span>
+        {agent && <PluginBadge agent={agent} />}
         {extra > 0 && (
-          <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+          <span
+            aria-hidden
+            className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-2xs leading-none font-medium text-muted-foreground"
+          >
             +{extra}
           </span>
         )}
@@ -143,6 +152,7 @@ export const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('new-chat', 'New chat')}
           onClick={() => {
             if (tabs.active?.threadId) wantComposerFocus();
@@ -162,16 +172,18 @@ export const PanelHeader = ({
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('expand', 'Open as a page')}
           onClick={onExpand}
         >
           <IconArrowsMaximize className="size-4" />
         </Button>
       </IconTip>
-      <IconTip label={t('close-panel', 'Close assistant')} hotkey="Ctrl+J">
+      <IconTip label={t('close-panel', 'Close assistant')} hotkey={ASSISTANT_SHORTCUT}>
         <Button
           variant="ghost"
           size="icon"
+          tone="muted"
           aria-label={t('close-panel', 'Close assistant')}
           onClick={onClose}
         >
@@ -191,6 +203,7 @@ export const PanelHeader = ({
 
   return (
     <RecordSidePanel.Header
+      className="border-border/50 bg-background/80 backdrop-blur-xl"
       title={<ChatSwitcher tabs={tabs} onHistory={() => setHistory(true)} />}
       heading={false}
       actions={actions}

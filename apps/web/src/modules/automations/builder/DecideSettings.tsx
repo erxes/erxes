@@ -2,6 +2,7 @@ import { DecisionProvider } from '@erxes/core-contract';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { Badge, Button, cn, ConnectionPicker, Input, Select, useItemKeys } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useOffered } from '~/modules/assistant/providers';
 import { useIntegrations } from '~/modules/settings/integrations/catalog';
 import {
   IntegrationMark,
@@ -9,6 +10,7 @@ import {
 } from '~/modules/settings/integrations/IntegrationStatusBadge';
 import { DecisionModelPicker } from './DecisionModelPicker';
 import { Field } from './Field';
+import { DECISION_PROVIDERS } from './flowText';
 import type { SettingsProps } from './stepSettingsProps';
 import { TemplateInput } from './TemplateInput';
 import { useStepData } from './useStepData';
@@ -23,17 +25,14 @@ const CONFIDENCE_LEVELS = [50, 60, 70, 80, 90, 95] as const;
 
 const ANY_CONFIDENCE = 'any';
 
-const PROVIDER_NAMES: Record<DecideProps['step']['provider'], string> = {
-  typesafe: 'TypeSafe',
-  openai: 'OpenAI',
-};
-
 const Providers = ({ step, disabled, onChange }: DecideProps) => {
   const { integrations } = useIntegrations();
+  const offered = useOffered();
+  const shown = DecisionProvider.options.filter((provider) => offered(provider));
 
   return (
     <div className="grid grid-cols-2 gap-2">
-      {DecisionProvider.options.map((provider) => {
+      {shown.map((provider) => {
         const integration = integrations.find((item) => item.key === provider);
         const picked = step.provider === provider;
 
@@ -61,7 +60,7 @@ const Providers = ({ step, disabled, onChange }: DecideProps) => {
             {integration && <IntegrationMark integration={integration} />}
             <span className="min-w-0 flex-1 space-y-0.5">
               <span className="block truncate font-medium">
-                {integration?.name ?? PROVIDER_NAMES[provider]}
+                {integration?.name ?? DECISION_PROVIDERS[provider]}
               </span>
               {integration && integration.status.state !== 'not-set-up' && (
                 <IntegrationStatusBadge status={integration.status} />

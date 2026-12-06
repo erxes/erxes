@@ -1,6 +1,6 @@
 import type { ApiKey } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconKey, IconPlus, IconUser, IconWorldWww } from '@tabler/icons-react';
+import { IconKey, IconPlus, IconRobot, IconUser, IconWorldWww } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,
@@ -22,6 +22,7 @@ import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { apiKeyColumns } from './apiKeyColumns';
 import { NewPortalKey, PortalKeys } from './keys/PortalKeys';
+import { useKeyPlugins } from './keys/useKeyPlugins';
 
 const NoKeys = ({ title, description }: { title: string; description: string }) => (
   <Empty>
@@ -35,16 +36,24 @@ const NoKeys = ({ title, description }: { title: string; description: string }) 
   </Empty>
 );
 
-const KeyTable = ({ keys, everyone }: { keys: ApiKey[]; everyone: boolean }) => {
+const KeyTable = ({
+  keys,
+  everyone,
+  plugins,
+}: {
+  keys: ApiKey[];
+  everyone: boolean;
+  plugins: boolean;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
 
   return (
     <RecordTable.Provider
-      key={String(everyone)}
-      columns={apiKeyColumns(t, everyone)}
+      key={`${everyone}-${plugins}`}
+      columns={apiKeyColumns(t, { everyone, plugins })}
       data={keys}
       className="m-3"
-      tableId="core_api_keys"
+      tableId={plugins ? 'core_plugin_api_keys' : 'core_api_keys'}
     >
       <RecordTable.CursorProvider
         dataLength={keys.length}
@@ -62,36 +71,53 @@ const KeyTable = ({ keys, everyone }: { keys: ApiKey[]; everyone: boolean }) => 
   );
 };
 
-/** The keys of team members: each acts as the member who made it, within its rules. */
-const MemberKeys = () => {
+/**
+ * Keys that act within their maker's rules: team members' own, or with `plugins` the ones a
+ * plugin's agents act by.
+ */
+const MemberKeys = ({ plugins }: { plugins: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
   const can = useCan();
   const keys = useQuery(orpc.apiKeys.list.queryOptions());
+  const shown = (data: ApiKey[]) => data.filter((key) => Boolean(key.plugin) === plugins);
 
   return (
     <QueryState
       query={keys}
       className="py-12"
-      isEmpty={({ data }) => !data.length}
+      isEmpty={({ data }) => !shown(data).length}
       empty={
-        <NoKeys
-          title={t('empty', 'No API keys yet')}
-          description={t('empty-description', 'Scripts and other systems call the API with a key.')}
-        />
+        plugins ? (
+          <NoKeys
+            title={t('plugins-empty', 'No plugin AI employee keys yet')}
+            description={t('plugins-empty-description', 'A plugin’s AI employees act by one.')}
+          />
+        ) : (
+          <NoKeys
+            title={t('empty', 'No API keys yet')}
+            description={t(
+              'empty-description',
+              'Scripts and other systems call the API with a key.',
+            )}
+          />
+        )
       }
     >
-      {({ data }) => <KeyTable keys={data} everyone={can('api_keys.manage')} />}
+      {({ data }) => (
+        <KeyTable keys={shown(data)} everyone={can('api_keys.manage')} plugins={plugins} />
+      )}
     </QueryState>
   );
 };
 
-const KEY_TABS = ['members', 'portal'] as const;
+const KEY_TABS = ['members', 'plugins', 'portal'] as const;
 
-/** Create key: a team member key (its own page) or a portal's key (a dialog). */
+/** Create key: a team member key or a plugin agents' key (their own page), or a portal's key (a dialog). */
 const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
   const can = useCan();
   const navigate = useNavigate();
+  const { withAgents } = useKeyPlugins();
 
   if (!can('api_keys.create') && !can('portals.manage')) return null;
 
@@ -113,6 +139,23 @@ const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
             </span>
           </DropdownMenu.Item>
         )}
+        {can('api_keys.create') &&
+          withAgents.map((plugin) => (
+            <DropdownMenu.Item
+              key={plugin.name}
+              onClick={() => void navigate(paths.settings.apiKeyNewFor(plugin.name))}
+            >
+              <IconRobot />
+              <span className="min-w-0">
+                <span className="block truncate">
+                  {t('plugin-key', '{{plugin}} AI employees key', { plugin: plugin.title })}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {t('plugin-key-help', 'Its AI employees act by it, within rules')}
+                </span>
+              </span>
+            </DropdownMenu.Item>
+          ))}
         {can('portals.manage') && (
           <DropdownMenu.Item onClick={onPortalKey}>
             <IconWorldWww />
@@ -130,16 +173,39 @@ const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
 };
 
 /**
- * Settings › API keys: team member keys, which act as their maker within rules, and customer
- * keys, which a portal's server uses for what its customers may see.
+ * The tab shown: plugin agents' keys once a plugin with agents is installed or a key is left from
+ * one, portal keys for those who manage portals.
+ */
+const useKeyTab = () => {
+  const can = useCan();
+
+  const [chosen, setTab] = useQueryState(
+    'tab',
+    parseAsStringLiteral(KEY_TABS).withDefault('members'),
+  );
+
+  const keys = useQuery(orpc.apiKeys.list.queryOptions());
+  const { withAgents } = useKeyPlugins();
+
+  const pluginKeys =
+    withAgents.length > 0 || Boolean(keys.data?.data.some((key) => key.plugin !== null));
+
+  const portalKeys = can('portals.manage');
+  const shown = { members: true, plugins: pluginKeys, portal: portalKeys };
+
+  return { tab: shown[chosen] ? chosen : 'members', setTab, pluginKeys, portalKeys };
+};
+
+/**
+ * Settings › API keys: team member keys, which act as their maker within rules, the keys a
+ * plugin's agents act by, within the same rules, and customer keys, which a portal's server uses
+ * for what its customers may see.
  */
 export const ApiKeysPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
-  const can = useCan();
-  const [tab, setTab] = useQueryState('tab', parseAsStringLiteral(KEY_TABS).withDefault('members'));
+  const { tab, setTab, pluginKeys, portalKeys } = useKeyTab();
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
-  const portalKeys = can('portals.manage');
 
   return (
     <PageContainer>
@@ -154,27 +220,34 @@ export const ApiKeysPage = () => {
         </PageHeader.End>
       </PageHeader>
       <PageSubHeader className="items-center">
-        {portalKeys && (
+        {(pluginKeys || portalKeys) && (
           <Tabs value={tab} onValueChange={(next) => void setTab(next)}>
             <Tabs.List variant="flush" className="h-9">
               <Tabs.Trigger value="members">{t('tab-members', 'Team member keys')}</Tabs.Trigger>
-              <Tabs.Trigger value="portal">{t('tab-portal', 'Portal keys')}</Tabs.Trigger>
+              {pluginKeys && (
+                <Tabs.Trigger value="plugins">
+                  {t('tab-plugins', 'Plugin AI employee keys')}
+                </Tabs.Trigger>
+              )}
+              {portalKeys && (
+                <Tabs.Trigger value="portal">{t('tab-portal', 'Portal keys')}</Tabs.Trigger>
+              )}
             </Tabs.List>
           </Tabs>
         )}
         <span className="text-sm text-muted-foreground">
-          {tab === 'portal' && portalKeys
+          {tab === 'portal'
             ? t(
                 'intro-portal',
                 'A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.',
               )
             : t(
                 'intro',
-                'Keys let other systems use erxes. A regular key works with data, a management key sets up the organisation. A key never does more than the person who made it.',
+                'Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.',
               )}
         </span>
       </PageSubHeader>
-      {tab === 'portal' && portalKeys ? (
+      {tab === 'portal' ? (
         <PortalKeys
           secret={secret}
           empty={
@@ -188,7 +261,7 @@ export const ApiKeysPage = () => {
           }
         />
       ) : (
-        <MemberKeys />
+        <MemberKeys key={tab} plugins={tab === 'plugins'} />
       )}
       {portalKeys && (
         <NewPortalKey

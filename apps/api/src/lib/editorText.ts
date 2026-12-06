@@ -17,17 +17,91 @@ const blocksOf = (content: string): unknown[] | false => {
   }
 };
 
-/** The text inside a block tree in reading order; each block ends its line (erxes-ui's `editorText`). */
-const textOf = (node: unknown): string => {
-  if (Array.isArray(node)) return node.map(textOf).join('');
+type Node = Record<string, unknown>;
 
-  if (typeof node !== 'object' || node === null) return '';
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
-  if ('text' in node && typeof node.text === 'string') return node.text;
+const stringOf = (value: unknown) => (typeof value === 'string' ? value : '');
 
-  const inner = Object.values(node).map(textOf).join('');
+const propsOf = (node: Node) => (isNode(node.props) ? node.props : {});
 
-  return 'id' in node ? `${inner}\n` : inner;
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+const MEDIA = new Set(['file', 'image', 'video', 'audio']);
+
+const inlineText = (node: unknown): string => {
+  if (Array.isArray(node)) return node.map(inlineText).join('');
+
+  if (!isNode(node)) return '';
+
+  if (typeof node.text === 'string') return node.text;
+
+  if (node.type === 'mention') return `@${stringOf(propsOf(node).fullName)}`;
+
+  if (node.type === 'link') {
+    const text = inlineText(node.content);
+    const href = stringOf(node.href);
+
+    return href && href !== text ? `${text} (${href})` : text;
+  }
+
+  if (node.type === 'tableContent') {
+    return listOf(node.rows)
+      .map((row) => (isNode(row) ? listOf(row.cells).map(inlineText).join(' | ') : ''))
+      .join('\n');
+  }
+
+  return Object.values(node).map(inlineText).join('');
+};
+
+const markerOf = (block: Node, number: number) => {
+  if (block.type === 'bulletListItem') return '• ';
+
+  if (block.type === 'numberedListItem') return `${number}. `;
+
+  if (block.type === 'checkListItem') return propsOf(block).checked === true ? '☑ ' : '☐ ';
+
+  return '';
+};
+
+const blocksText = (blocks: unknown[], depth = 0): string =>
+  blocks
+    .reduce<{ lines: string[]; number: number }>(
+      (acc, block) => {
+        if (!isNode(block)) return acc;
+
+        const number = block.type === 'numberedListItem' ? acc.number + 1 : 0;
+
+        const own = MEDIA.has(stringOf(block.type))
+          ? stringOf(propsOf(block).name) || stringOf(propsOf(block).url)
+          : inlineText(block.content);
+
+        return {
+          lines: [
+            ...acc.lines,
+            `${'  '.repeat(depth)}${markerOf(block, number)}${own}\n`,
+            blocksText(listOf(block.children), depth + 1),
+          ],
+          number,
+        };
+      },
+      { lines: [], number: 0 },
+    )
+    .lines.join('');
+
+const mentionsOf = (node: unknown): string[] => {
+  if (Array.isArray(node)) return node.flatMap(mentionsOf);
+
+  if (!isNode(node)) return [];
+
+  if (node.type === 'mention') {
+    const { _id: id } = propsOf(node);
+
+    return [stringOf(id)].filter(Boolean);
+  }
+
+  return Object.values(node).flatMap(mentionsOf);
 };
 
 const ENTITIES: Record<string, string> = {
@@ -58,10 +132,20 @@ const htmlText = (html: string) =>
     .replaceAll(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, entity);
 
 /** Stored editor content, block JSON or HTML, as the plain text it shows: what a file holds. */
+const tidy = (text: string) => text.replaceAll(/\n{3,}/g, '\n\n').trim();
+
 export const editorText = (content: string) => {
   const blocks = blocksOf(content);
 
-  return (blocks ? textOf(blocks) : htmlText(content)).replaceAll(/\n{3,}/g, '\n\n').trim();
+  return tidy(blocks ? blocksText(blocks) : htmlText(content));
+};
+
+export const noteText = (body: string) => {
+  const blocks = blocksOf(body);
+
+  return blocks
+    ? { body: tidy(blocksText(blocks)), mentions: [...new Set(mentionsOf(blocks))] }
+    : { body, mentions: [] };
 };
 
 /**

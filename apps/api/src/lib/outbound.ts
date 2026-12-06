@@ -1,8 +1,9 @@
 import { lookup as dnsLookup } from 'node:dns';
 import { lookup as dnsLookupAll } from 'node:dns/promises';
-import { type IncomingHttpHeaders, request as httpRequest } from 'node:http';
+import { type IncomingHttpHeaders, type IncomingMessage, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
+import { Readable, Transform } from 'node:stream';
 import { openScope } from '@erxes/core-db';
 import ipaddr from 'ipaddr.js';
 import { config } from '~/config';
@@ -99,6 +100,16 @@ export interface OutboundRequest {
   maxBytes?: number;
   /** `fail` rejects an answer longer than `maxBytes` instead of cutting it. */
   overflow?: 'cut' | 'fail';
+  /**
+   * Called once the whole request is handed to the network: from then on a failure may come
+   * after the remote got it. A refused connection or an unknown host fails before this.
+   */
+  onSent?: () => void;
+  /**
+   * Opens a connection of its own instead of reusing a kept-alive one, which the remote may have
+   * closed meanwhile: a reset after `onSent` then means the remote dropped this request.
+   */
+  freshConnection?: boolean;
 }
 
 export interface OutboundAnswer {
@@ -137,6 +148,7 @@ export const requestOutbound = async (raw: string, request: OutboundRequest) => 
             : headers,
         lookup: safeLookup,
         timeout: timeoutMs,
+        ...(request.freshConnection && { agent: false }),
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -165,6 +177,8 @@ export const requestOutbound = async (raw: string, request: OutboundRequest) => 
     req.on('timeout', () =>
       req.destroy(new OutboundError(`no answer within ${timeoutMs / 1000} s`)),
     );
+
+    if (request.onSent) req.on('finish', request.onSent);
     req.on('error', reject);
     req.end(body);
   });
@@ -193,4 +207,165 @@ export const postOutbound = async (
     body: answer.body.toString('utf8').slice(0, maxBytes ? undefined : 2048),
     ms: answer.ms,
   };
+};
+
+const NO_BODY_STATUSES = new Set([101, 204, 205, 304]);
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+
+const MAX_REDIRECTS = 5;
+
+const capped = (maxBytes: number) => {
+  let size = 0;
+
+  return new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+
+      if (size > maxBytes) return done(new OutboundError(`the answer is over ${maxBytes} bytes`));
+
+      return done(null, chunk);
+    },
+  });
+};
+
+const headersOf = (raw: IncomingHttpHeaders) => {
+  const headers = new Headers();
+
+  for (const [name, value] of Object.entries(raw)) {
+    if (Array.isArray(value)) value.forEach((item) => headers.append(name, item));
+    else if (value !== undefined) headers.set(name, value);
+  }
+
+  return headers;
+};
+
+export interface FetchOutboundOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+}
+
+const sendOnce = async (url: URL, request: Request, options: Required<FetchOutboundOptions>) => {
+  const body = request.body ? Buffer.from(await request.arrayBuffer()) : null;
+  const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  const headers = Object.fromEntries(request.headers);
+
+  return new Promise<Response>((resolve, reject) => {
+    let answer: IncomingMessage | null = null;
+    let piped: Transform | null = null;
+
+    const abort = () => {
+      const error = new OutboundError('the request was cancelled');
+
+      piped?.destroy(error);
+      answer?.destroy(error);
+      req.destroy(error);
+    };
+
+    const detach = () => request.signal.removeEventListener('abort', abort);
+
+    const req = send(
+      url,
+      {
+        method: request.method,
+        headers: body ? { ...headers, 'content-length': String(body.length) } : headers,
+        lookup: safeLookup,
+        timeout: options.timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        const empty = NO_BODY_STATUSES.has(status) || request.method === 'HEAD';
+        piped = empty ? null : res.pipe(capped(options.maxBytes));
+        answer = res;
+        res.once('end', detach);
+        res.once('close', detach);
+        resolve(
+          new Response(piped ? Readable.toWeb(piped) : null, {
+            status,
+            headers: headersOf(res.headers),
+          }),
+        );
+      },
+    );
+
+    req.once('close', () => {
+      if (!answer) detach();
+    });
+
+    if (request.signal.aborted) abort();
+    else request.signal.addEventListener('abort', abort, { once: true });
+    req.on('timeout', () =>
+      req.destroy(new OutboundError(`no answer within ${options.timeoutMs / 1000} s`)),
+    );
+    req.on('error', reject);
+    req.end(body ?? undefined);
+  });
+};
+
+const followed = async (
+  raw: string,
+  request: Request,
+  options: Required<FetchOutboundOptions>,
+  left: number,
+): Promise<Response> => {
+  const url = assertOutboundUrl(raw);
+  const response = await sendOnce(url, request, options);
+  const location = response.headers.get('location');
+
+  if (!REDIRECTS.has(response.status) || !location || request.redirect === 'manual') {
+    return response;
+  }
+
+  if (left <= 0) throw new OutboundError('too many redirects');
+
+  await response.body?.cancel();
+
+  const next = new URL(location, url).toString();
+  const asGet = response.status === 303 || request.method === 'POST';
+
+  return followed(
+    next,
+    asGet ? new Request(next, { method: 'GET', headers: request.headers }) : request,
+    options,
+    left - 1,
+  );
+};
+
+export const fetchOutbound =
+  ({ timeoutMs = 30_000, maxBytes = 5_000_000 }: FetchOutboundOptions = {}) =>
+  async (input: string | URL, init?: RequestInit): Promise<Response> => {
+    if (openScope()) {
+      throw new Error(
+        'An outbound call was made inside a database transaction; call out after it ends',
+      );
+    }
+
+    const raw = String(input);
+
+    return followed(raw, new Request(raw, init), { timeoutMs, maxBytes }, MAX_REDIRECTS);
+  };
+
+export const linkUrl = (raw: string, base?: string) => {
+  const url = URL.parse(raw.trim(), base);
+
+  if (!url || url.href.length > 2000 || url.username || url.password) return null;
+
+  const http = url.protocol === 'http:' && config.outbound.allowPrivate;
+
+  return url.protocol === 'https:' || http ? url : null;
+};
+
+export const publicLinkUrl = async (raw: string, base?: string): Promise<URL | null> => {
+  const url = linkUrl(raw, base);
+
+  if (!url || config.outbound.allowPrivate) return url;
+
+  try {
+    assertOutboundUrl(url.href);
+    await publicAddressOf(url.hostname.replace(/^\[(.*)\]$/, '$1'));
+
+    return url;
+  } catch {
+    return null;
+  }
 };

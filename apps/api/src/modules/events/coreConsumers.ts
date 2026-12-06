@@ -11,6 +11,7 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { pluginTimeline } from '~/modules/activities/timelineAccess';
+import { followAssignment } from '~/modules/assistant/works/works.service';
 import { notify } from '~/modules/notifications/notifications.service';
 import type { EventConsumer } from './consumers';
 
@@ -48,6 +49,7 @@ const addEntry = async (
       link: event.link,
       actorType: event.actorType,
       actorId: event.actorId,
+      agentKeyId: event.agentKeyId,
       occurredAt: event.occurredAt,
     })
     .onConflictDoNothing()
@@ -117,6 +119,7 @@ const addSubjectEntry = async (tx: Db, event: EventRow) => {
         entityId: event.entityId ?? subjectId,
         data: { targetType: subjectType, targetId: subjectId },
         actorUserId: actorUserOf(event),
+        agentKeyId: event.agentKeyId,
         dedupeKey: `event:${event.id}:owner`,
       }),
     );
@@ -146,10 +149,32 @@ export const notificationsConsumer: EventConsumer = {
     }
 
     const request = EventNotify.parse(event.notify);
+    const actor = actorUserOf(event);
+
+    const agent =
+      request.assigns && event.entityType && event.entityId
+        ? await followAssignment(
+            tx,
+            event.orgId,
+            { recordType: event.entityType, recordId: event.entityId },
+            {
+              userIds: request.userIds,
+              by: actor,
+              title: request.title,
+              recordName: request.recordName,
+            },
+          )
+        : undefined;
+
+    const userIds = request.userIds.filter(
+      (id) => id !== agent && !(request.assigns && id === actor),
+    );
+
+    if (!userIds.length) return;
 
     await runAs(publisherOf(event), () =>
       notify(tx, {
-        userIds: request.userIds,
+        userIds,
         kind: event.type,
         title: request.title,
         body: request.body,
@@ -159,6 +184,7 @@ export const notificationsConsumer: EventConsumer = {
         entityType: event.entityType ?? undefined,
         entityId: event.entityId ?? undefined,
         actorUserId: actorUserOf(event),
+        agentKeyId: event.agentKeyId,
         dedupeKey: `event:${event.id}`,
       }),
     );

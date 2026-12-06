@@ -115,19 +115,19 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('Settings › Integrations › Decision model section', () => {
-  it('shows TypeSafe and OpenAI in Decision model and marks OpenAI connected in both sections together', async () => {
+describe('Settings › Integrations › Automation decisions section', () => {
+  it('shows TypeSafe and OpenAI in Automation decisions and marks OpenAI connected in both sections together', async () => {
     state.openaiConnected = true;
 
     const container = await mount();
 
     await vi.waitFor(() => {
-      expect(sectionByTitle(container, 'AI Provider')).toBeDefined();
-      expect(sectionByTitle(container, 'Decision model')).toBeDefined();
+      expect(sectionByTitle(container, 'AI providers')).toBeDefined();
+      expect(sectionByTitle(container, 'Automation decisions')).toBeDefined();
     });
 
-    const aiSection = sectionByTitle(container, 'AI Provider');
-    const decisionSection = sectionByTitle(container, 'Decision model');
+    const aiSection = sectionByTitle(container, 'AI providers');
+    const decisionSection = sectionByTitle(container, 'Automation decisions');
 
     expect(aiSection?.textContent).toContain('OpenAI');
     expect(aiSection?.textContent).toContain('Anthropic');
@@ -151,15 +151,15 @@ describe('Settings › Integrations › Decision model section', () => {
     expect(decisionOpenAi?.getAttribute('href')).toBe('/settings/integrations/openai');
   });
 
-  it('filters to only the Decision model section when the Decision model category is chosen', async () => {
+  it('filters to only the Automation decisions section when that category is chosen', async () => {
     const container = await mount('/settings/integrations?tab=browse&category=decision');
 
     await vi.waitFor(() => {
-      expect(sectionByTitle(container, 'Decision model')).toBeDefined();
+      expect(sectionByTitle(container, 'Automation decisions')).toBeDefined();
     });
 
-    expect(sectionByTitle(container, 'AI Provider')).toBeUndefined();
-    expect(sectionByTitle(container, 'Decision model')?.textContent).toContain('TypeSafe');
-    expect(sectionByTitle(container, 'Decision model')?.textContent).toContain('OpenAI');
+    expect(sectionByTitle(container, 'AI providers')).toBeUndefined();
+    expect(sectionByTitle(container, 'Automation decisions')?.textContent).toContain('TypeSafe');
+    expect(sectionByTitle(container, 'Automation decisions')?.textContent).toContain('OpenAI');
   });
 });

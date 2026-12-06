@@ -11,13 +11,16 @@ import {
   useMeId,
   useMembersById,
 } from './members';
+import { AiMark, isAiMember } from './AiMark';
 import { pickerFamily } from './selectFamilyParts';
 
 const MemberItem = ({ item }: { item: Member }) => (
   <span className="flex min-w-0 items-center gap-2">
     <Avatar size="lg">
       <Avatar.Image src={readImage(item.avatarUrl)} />
-      <Avatar.Fallback>{memberName(item).charAt(0)}</Avatar.Fallback>
+      <Avatar.Fallback>
+        {isAiMember(item) ? <AiMark /> : memberName(item).charAt(0)}
+      </Avatar.Fallback>
     </Avatar>
     <span className="truncate">{memberName(item)}</span>
   </span>

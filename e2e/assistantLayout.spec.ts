@@ -46,6 +46,9 @@ test('dragging the panel edge resizes it as the pointer moves, and it still fits
   const panel = await openAssistant(page);
   const handle = panel.getByRole('separator', { name: 'Resize side panel' });
   const width = async () => Math.round((await panel.boundingBox())?.width ?? 0);
+
+  await handle.hover();
+
   const edge = await handle.boundingBox();
 
   expect(edge).not.toBeNull();

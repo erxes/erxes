@@ -1,3 +1,4 @@
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import type { ErrorMap } from '@orpc/contract';
 import { z } from 'zod';
 import { InvalidInput } from './common';
@@ -14,7 +15,12 @@ const Permissions = z.object({ permissions: z.array(z.string()) });
 export const ERRORS = {
   // Who may call (http/access.ts) and the organisation's standing.
   UNAUTHORIZED: { status: 401 },
-  NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }).optional() },
+  NOT_ALLOWED: {
+    status: 403,
+    data: z
+      .object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING).optional() })
+      .optional(),
+  },
   // An API key's rules refuse the call; `rule` names the one that decided.
   KEY_NOT_ALLOWED: { status: 403, data: z.object({ rule: z.string() }) },
   PLUGIN_ONLY: { status: 403 },
@@ -93,7 +99,10 @@ export const ERRORS = {
   TOO_MANY_CODES: { status: 429 },
   ORIGIN_NOT_ALLOWED: { status: 403 },
   UNKNOWN_PORTAL: { status: 400 },
-  /** The portal doesn't sign in this way, or codes can't reach this kind of address here. */
+  /**
+   * The portal doesn't sign in this way, or codes can't reach this kind of address here; for
+   * members, the plugin named isn't a sign-in provider of the organisation.
+   */
   SIGN_IN_UNAVAILABLE: { status: 400 },
   LAST_LOGIN: { status: 409 },
   /** The customer hasn't texted the code yet (verify.mn): ask again in a moment. */
@@ -148,6 +157,15 @@ export const ERRORS = {
   INVALID_FIELD_VALUE: { status: 400, data: z.object({ fieldId: z.string() }) },
   INVALID_FIELD_GROUP: { status: 400, data: z.object({ groupId: z.string() }).optional() },
   FIELD_IN_USE: { status: 409, data: z.object({ fieldId: z.string() }).optional() },
+  /** Converting a field would clear this many values that don't fit its new type. */
+  UNCONVERTIBLE: { status: 409, data: z.object({ count: z.int() }) },
+  // Data Extensions (the `dataextension` plugin): another change to the organisation's data
+  // model held its tables past the lock timeout; the same change can be sent again.
+  SCHEMA_BUSY: { status: 409 },
+  // Only an archived object or field is deleted, which drops its data.
+  ARCHIVE_FIRST: { status: 409 },
+  // A Data Extensions field group still has fields: move or delete them first.
+  GROUP_IN_USE: { status: 409, data: z.object({ count: z.int() }) },
   // A field a plugin declared: only that plugin changes it or writes its values.
   PLUGIN_FIELD: { status: 403, data: z.object({ fieldId: z.string(), plugin: z.string() }) },
   // `views.matches` on a member's own view: only views shared with the team decide for plugins.
@@ -187,6 +205,7 @@ export const ERRORS = {
   NOT_PENDING: { status: 409 },
   NOT_TEST: { status: 400 },
   LINES_MISMATCH: { status: 400 },
+  SPLIT_MISMATCH: { status: 400 },
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
 
@@ -218,6 +237,8 @@ export const ERRORS = {
   TAX_RECEIPTS_NOT_OWN: { status: 403 },
   // A recorded return or replacement names a receipt that isn't an issued one still in force.
   RECEIPT_NOT_IN_FORCE: { status: 409 },
+  // Only an unconfirmed receipt still in force is sent again by hand.
+  RECEIPT_NOT_UNCONFIRMED: { status: 409 },
   COMPANY_NOT_FOUND: { status: 404 },
   TAX_OFFICE_UNAVAILABLE: { status: 503 },
 
@@ -273,6 +294,8 @@ export const ERRORS = {
   ASSISTANT_BUSY: { status: 409 },
   // An agent's run ended without an answer: the AI provider refused it, or it ran out of turns.
   AGENT_RUN_FAILED: { status: 502 },
+  // A plugin's agent setup refused this conversation (its member may not use it here).
+  AGENT_REFUSED: { status: 403, data: z.object({ plugin: z.string() }) },
 
   // Import and export.
   UNSUPPORTED_FILE: { status: 400 },
@@ -283,6 +306,8 @@ export const ERRORS = {
   NOT_UNDOABLE: { status: 409 },
   NOT_SUPPORTED: { status: 400 },
   BANK_REFUSED: { status: 502 },
+  MCP_UNREACHABLE: { status: 502 },
+  MCP_REFUSED: { status: 400 },
   BANK_IN_USE: { status: 409 },
   TRANSFER_REPEATED: { status: 409 },
 } satisfies ErrorMap;

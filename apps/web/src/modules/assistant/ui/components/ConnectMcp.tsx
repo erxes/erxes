@@ -1,0 +1,216 @@
+import type { IntegrationScope } from '@erxes/core-contract';
+import type { McpServer } from '@erxes/core-contract/mcpServers';
+import { IconLoader2, IconLogin2, IconPlugConnected } from '@tabler/icons-react';
+import { Button } from 'erxes-ui';
+import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
+import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
+import { useCan } from '~/modules/auth/session';
+import {
+  type AuthDraft,
+  AuthFields,
+  credentialsOf,
+  emptyAuth,
+} from '~/modules/settings/assistant/connectors/AuthFields';
+import { Found, UrlField } from '~/modules/settings/assistant/connectors/ConnectorSheet';
+import {
+  useAddConnector,
+  useConnectors,
+  useProbe,
+  useSignIn,
+} from '~/modules/settings/assistant/connectors/useConnectors';
+import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
+import {
+  ConnectCard,
+  type Connected,
+  ConnectedRow,
+  type ConnectProps,
+  mcpConnected,
+  Problem,
+  useRememberSignIn,
+  useReturnTo,
+} from './connectCard';
+
+interface FoundIcon {
+  url: string;
+  iconUrl: string | null;
+}
+
+type FormProps = ConnectProps & { list: McpServer[]; onFound: (found: FoundIcon | null) => void };
+
+const hostOf = (url: string) => URL.parse(url)?.host ?? url;
+
+const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound }: FormProps) => {
+  const returnTo = useReturnTo();
+  const manages = useCan()('assistant.manage');
+  const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
+
+  const [scope, setScope] = useState<IntegrationScope>(
+    wanted && open.includes(wanted) ? wanted : 'personal',
+  );
+
+  const [url, setUrlState] = useState(target ?? '');
+
+  const setUrl = (next: string) => {
+    setUrlState(next);
+    onFound(null);
+  };
+
+  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
+  const [done, setDone] = useState<Connected | null>(null);
+
+  const probe = useProbe((result) => {
+    setAuth(emptyAuth(result.auth));
+    onFound({ url: result.url, iconUrl: result.iconUrl });
+  });
+
+  const signIn = useSignIn();
+  const rememberSignIn = useRememberSignIn();
+  const found = probe.data?.url === url.trim() ? probe.data : null;
+
+  const authorize = (id: string) => {
+    rememberSignIn(card);
+    signIn.mutate({ id, returnTo });
+  };
+
+  const add = useAddConnector((server) => {
+    if (server.auth === 'oauth') return authorize(server.id);
+
+    setAuth(emptyAuth(server.auth));
+    setDone(mcpConnected(server));
+    onDone(mcpConnected(server));
+  });
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!found) return url.trim() && probe.run(url.trim());
+
+    const waiting = list.find(
+      (server) =>
+        server.url === found.url &&
+        server.scope === scope &&
+        server.auth === 'oauth' &&
+        server.status === 'needs_auth',
+    );
+
+    if (auth.auth === 'oauth' && waiting) return authorize(waiting.id);
+
+    add.mutate({
+      url: found.url,
+      scope,
+      auth: auth.auth,
+      ...(label ? { name: label } : {}),
+      ...credentialsOf(auth),
+    });
+  };
+
+  return {
+    fields: { url, setUrl, scope, setScope, open, auth, setAuth },
+    probe,
+    found,
+    done,
+    submit,
+    pending: probe.checking(url) || add.isPending || signIn.isPending,
+  };
+};
+
+const McpForm = (props: FormProps) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
+  const id = useId();
+  const form = useMcpForm(props);
+  const probed = useRef(false);
+  const { url, setUrl, scope, setScope, open, auth, setAuth } = form.fields;
+  const { found, probe } = form;
+
+  useEffect(() => {
+    if (probed.current || !props.target) return;
+
+    probed.current = true;
+    probe.run(props.target);
+  });
+
+  if (form.done) return <ConnectedRow />;
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={form.submit}>
+      {props.target ? (
+        <>
+          {probe.checking(url) && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
+              {t('checking', 'Checking…')}
+            </p>
+          )}
+          <Problem text={probe.error(url)} onRetry={() => probe.run(url)} />
+        </>
+      ) : (
+        <UrlField id={id} url={url} onChange={setUrl} probe={probe} />
+      )}
+      {found && (
+        <>
+          <Found probe={found} />
+          <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
+          <AuthFields
+            methods={found.authMethods}
+            draft={auth}
+            onChange={setAuth}
+            keep={false}
+            registers={Boolean(found.oauth?.dynamicRegistration)}
+            serverApp={Boolean(found.oauth?.serverApp)}
+            callbackUrl={found.callbackUrl}
+          />
+          <Button type="submit" size="sm" className="self-end" disabled={form.pending}>
+            {auth.auth === 'oauth' ? <IconLogin2 /> : <IconPlugConnected />}
+            {auth.auth === 'oauth' ? t('sign-in', 'Sign in') : t('connect', 'Connect')}
+          </Button>
+        </>
+      )}
+    </form>
+  );
+};
+
+export const ConnectMcp = (props: ConnectProps) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
+  const servers = useConnectors();
+  const [again, setAgain] = useState(false);
+  const [foundIcon, setFoundIcon] = useState<FoundIcon | null>(null);
+  const { target, live, returned, scope } = props;
+  const title = props.label ?? (target ? hostOf(target) : t('mcp', 'MCP server'));
+
+  const matches = (servers.data?.data ?? []).filter(
+    (server) => server.url === target && (!scope || server.scope === scope),
+  );
+
+  const connected = matches.find((server) => server.status === 'active');
+  const probed = foundIcon && (!target || foundIcon.url === target) ? foundIcon.iconUrl : null;
+  const iconUrl = (connected ?? matches[0])?.iconUrl ?? probed;
+
+  return (
+    <ConnectCard title={title} mark={<ConnectorIcon iconUrl={iconUrl} name={title} size="md" />}>
+      <QueryState query={servers} className="p-2">
+        {({ data: list }) => {
+          if (returned.done || (connected && !again)) {
+            return (
+              <ConnectedRow onAgain={live && !returned.done ? () => setAgain(true) : undefined} />
+            );
+          }
+
+          return (
+            <>
+              <Problem text={returned.error} onRetry={returned.retry} />
+              {live ? (
+                <McpForm key={target ?? ''} {...props} list={list} onFound={setFoundIcon} />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t('not-connected', 'Not connected')}
+                </p>
+              )}
+            </>
+          );
+        }}
+      </QueryState>
+    </ConnectCard>
+  );
+};

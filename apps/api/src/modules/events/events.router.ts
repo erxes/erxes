@@ -2,10 +2,10 @@ import { db } from '@erxes/core-db';
 import {
   dismissEventFailures,
   listEventFailures,
-  listEvents,
-  publishPluginEvents,
   retryEventFailures,
-} from '~/modules/events/events.service';
+} from '~/modules/events/eventFailures.service';
+import { listEvents } from '~/modules/events/events.service';
+import { publishPluginEvents } from '~/modules/events/pluginPublish.service';
 import { scoped } from '~/orpc';
 
 export const eventsRouter = {

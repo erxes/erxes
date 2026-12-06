@@ -5,6 +5,7 @@ import type {
   Extension,
   HarnessSettings,
 } from '@earendil-works/pi-durable';
+import { modelsFor } from '~/modules/assistant/providers';
 
 /** One conversation of an agent: its organisation, and the key the agent names it by, such as a thread id. */
 export interface AgentScope {
@@ -19,7 +20,11 @@ interface AgentSetup {
   settings?: HarnessSettings;
   /** The root conversation's agent when the conversation is new. */
   agent?: AgentChange;
+  shouldReopen?: () => Promise<boolean>;
 }
+
+/** What a read-only view opens with: no models or tools, so it needs no agent's setup. */
+export const READ_ONLY_SETUP: AgentSetup = { models: modelsFor([]), extensions: [] };
 
 /**
  * An agent core runs on pi-durable. Its name prefixes its storages (`<name>:<key>`). `setup` runs
@@ -38,6 +43,20 @@ export const madeAgentName = (id: string) => `${MADE_PREFIX}${id}`;
 /** The id of an agent an admin made, from its name; null for a registered agent's. */
 export const madeAgentId = (name: string) =>
   name.startsWith(MADE_PREFIX) ? name.slice(MADE_PREFIX.length) : null;
+
+const PLUGIN_PREFIX = 'plugin.';
+
+/** The name a plugin's agent runs under: `plugin.<plugin>.<key>`; neither part has a dot. */
+export const pluginAgentName = (plugin: string, key: string) => `${PLUGIN_PREFIX}${plugin}.${key}`;
+
+/** The plugin and agent key from a plugin agent's name; null for any other agent's. */
+export const pluginAgentOf = (name: string) => {
+  const [plugin, key, ...rest] = name.startsWith(PLUGIN_PREFIX)
+    ? name.slice(PLUGIN_PREFIX.length).split('.')
+    : [];
+
+  return plugin && key && !rest.length ? { plugin, key } : null;
+};
 
 const assistantParts = (entries: readonly (EntryRecord | undefined)[]) =>
   entries

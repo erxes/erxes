@@ -21,6 +21,7 @@ import { useCan, useSession } from '~/modules/auth/session';
 /** What each scope lets a plugin do in core, in words. */
 const SCOPE_LABELS: Record<string, string> = {
   'activities:write': 'Add entries to customer and company timelines',
+  'agents:run': 'Run its AI employees on your AI provider',
   'audit:write': 'Record its changes in the audit log',
   'customers:read': 'Read and search customers and companies',
   'customers:write': 'Create and edit customers and companies',
@@ -41,11 +42,13 @@ const SCOPE_LABELS: Record<string, string> = {
   'products:write': 'Create and edit products',
   'secrets:write': 'Keep its passwords and keys in the vault',
   'sms:write': 'Send texts from erxes',
+  'timelines:write': "Add entries to other plugins' record timelines",
   'portals:write': 'Put its stores and sites on portals customers sign in to',
   'units:read': 'Read branches and departments',
   'units:write': 'Change branches and departments, and who is in them',
   'users:read': 'Read team members',
-  'users:write': "Add team members who don't sign in, and change them",
+  'users:write': "Add team members who don't sign in and its own bots, and change them",
+  'users:sign_in': 'Sign team members in with their account in another system',
   'views:read': "Use the team's shared views as segments",
 };
 
@@ -105,7 +108,7 @@ const PluginScopes = ({ plugin }: { plugin: Plugin }) => {
     );
 
     if (use)
-      return t('scope.uses', 'Use the organisation’s {{integration}} connections: {{reason}}', {
+      return t('scope.uses', 'Use the organization’s {{integration}} connections: {{reason}}', {
         integration: use.integration,
         reason: use.reason,
       });

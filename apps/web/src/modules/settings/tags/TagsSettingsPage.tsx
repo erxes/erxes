@@ -57,9 +57,11 @@ const AddTag = ({ type, count }: { type: FieldContentType; count: number }) => {
         open={open}
         onOpenChange={setOpen}
         title={
-          type === 'company'
-            ? t('add-company-tag', 'Add company tag')
-            : t('add-customer-tag', 'Add customer tag')
+          {
+            customer: t('add-customer-tag', 'Add customer tag'),
+            company: t('add-company-tag', 'Add company tag'),
+            product: t('add-product-tag', 'Add product tag'),
+          }[type]
         }
         submitLabel={t('create', 'Create tag')}
         submitting={create.isPending}
@@ -98,10 +100,11 @@ const AddTag = ({ type, count }: { type: FieldContentType; count: number }) => {
   );
 };
 
-/** Settings › Tags: the tags for customers and for companies. */
-export const TagsSettingsPage = () => {
+/** Settings › Tags: one record type's tags, from `type` or else the `?type=` switch. */
+export const TagsSettingsPage = ({ type: fixedType }: { type?: FieldContentType }) => {
   const { t } = useTranslation('workspace', { keyPrefix: 'tags' });
-  const [type] = useContentTypeParam();
+  const [paramType] = useContentTypeParam();
+  const type = fixedType ?? paramType;
   const { tags, loading, error } = useTags(type);
   const manager = useCan()('tags.delete');
 
@@ -110,7 +113,13 @@ export const TagsSettingsPage = () => {
       <PageHeader>
         <PageHeader.Start>
           <AppBreadcrumb
-            items={[{ label: t('_', 'Tags'), to: paths.contacts.tags, icon: IconTags }]}
+            items={[
+              {
+                label: t('_', 'Tags'),
+                to: fixedType === 'product' ? paths.products.tags : paths.contacts.tags,
+                icon: IconTags,
+              },
+            ]}
           />
         </PageHeader.Start>
         <PageHeader.End>
@@ -118,7 +127,7 @@ export const TagsSettingsPage = () => {
         </PageHeader.End>
       </PageHeader>
       <PageSubHeader className="items-center">
-        <ContentTypeSwitch />
+        {!fixedType && <ContentTypeSwitch />}
         <span className="text-sm font-medium text-muted-foreground">
           {t('count', '{{count}} tags', { count: tags.length })}
         </span>

@@ -4,8 +4,6 @@ export * from './companies';
 
 export * from './customers';
 
-export * from './fields';
-
 export * from './organizations';
 
 export * from './tags';
@@ -44,8 +42,6 @@ export * from './views';
 
 export * from './transfer';
 
-export * from './fieldValues';
-
 export * from './leadStages';
 
 export * from './leads';
@@ -64,7 +60,13 @@ export * from './assistant';
 
 export * from './agent';
 
+export * from './dataExtensions';
+
+export * from './dataFieldGroups';
+
 export * from './agents';
+
+export * from './agentMemory';
 
 export * from './orgUnits';
 
@@ -76,6 +78,10 @@ export * from './broadcastSchedules';
 
 export * from './ebarimt';
 
+export * from './msdynamics';
+
+export * from './mcpServers';
+
 export * from './email';
 
 export * from './favorites';
@@ -85,3 +91,7 @@ export * from './secrets';
 export * from './exchangeRates';
 
 export * from './supportVisits';
+
+export * from './identities';
+
+export * from './license';

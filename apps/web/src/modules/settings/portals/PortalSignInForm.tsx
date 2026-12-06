@@ -14,6 +14,7 @@ type SignIn = Pick<
   Portal,
   | 'emailSignIn'
   | 'phoneSignIn'
+  | 'passwordSignIn'
   | 'phoneConnectionId'
   | 'phoneTexts'
   | 'smsConnectionId'
@@ -171,13 +172,42 @@ const PhoneCodes = ({
           <ConnectionSelect
             integrations={sms}
             label={t('sms-connection', 'SMS connection')}
-            offLabel={t('sms-default', 'The organisation’s first SMS connection')}
+            offLabel={t('sms-default', 'The organization’s first SMS connection')}
             value={draft.smsConnectionId}
             disabled={disabled}
             onChange={(smsConnectionId) => onChange({ smsConnectionId })}
           />
         )}
       </div>
+    </Form.Section>
+  );
+};
+
+const Passwords = ({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'portals' });
+
+  return (
+    <Form.Section
+      title={t('passwords', 'Passwords')}
+      description={t(
+        'passwords-description',
+        'Customers set a password when they sign up and sign in with it. A forgotten one is reset with a code.',
+      )}
+    >
+      <Toggle
+        label={t('password-sign-in', 'Sign in with a password')}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+      />
     </Form.Section>
   );
 };
@@ -218,6 +248,11 @@ export const PortalSignInForm = ({ portal, canEdit }: { portal: Portal; canEdit:
           onChange={(phone) => setDraft({ ...draft, ...phone })}
         />
       )}
+      <Passwords
+        checked={draft.passwordSignIn}
+        disabled={disabled}
+        onChange={(passwordSignIn) => setDraft({ ...draft, passwordSignIn })}
+      />
       <Form.Section
         title={t('social', 'Google, Apple and Facebook')}
         description={t(

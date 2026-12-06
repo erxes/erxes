@@ -2,6 +2,7 @@ import {
   ACTOR_TYPES,
   INVOICE_STATUSES,
   PAYMENT_METHODS,
+  type RECORDED_PAYMENT_METHODS,
   REFUND_METHODS,
   REFUND_STATUSES,
   type TAX_CATEGORIES,
@@ -42,6 +43,12 @@ export interface InvoiceLine {
   tax?: { category: (typeof TAX_CATEGORIES)[number]; code?: string };
 }
 
+/** One method's share of a payment taken with several (12,000 cash + 8,000 card). */
+export interface MethodShare {
+  method: (typeof RECORDED_PAYMENT_METHODS)[number];
+  amount: number;
+}
+
 /**
  * Who a paid invoice's tax receipt is for (eBarimt): a company by its
  * registration or tax number, or a person by their eBarimt consumer number.
@@ -67,6 +74,8 @@ export const paymentInvoices = pgTable(
     gatewayId: text(),
     /** `gateway`, or how a payment taken outside one was made (cash, card, transfer). */
     method: text({ enum: PAYMENT_METHODS }).default('gateway').notNull(),
+    /** What each method paid when a recorded payment used several; null: all of it was `method`. */
+    methodSplit: jsonb().$type<MethodShare[]>(),
     /** `core` or the plugin that asked for it. */
     source: text().notNull(),
     /** The plugin's own record (`order`, `abc123`). */

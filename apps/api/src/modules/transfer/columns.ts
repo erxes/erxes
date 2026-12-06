@@ -1,15 +1,14 @@
 import type { TransferColumn, TransferRecordType } from '@erxes/core-contract';
-import { type Db, fields } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import type { Db } from '@erxes/core-db';
+import { z } from 'zod';
+import { type DataColumnField, dataColumns } from './dataColumns';
 import { type CoreRecordType, isCoreType, pluginTransfer } from './pluginTransfer';
-
-type FieldType = (typeof fields.$inferSelect)['type'];
 
 export interface Column extends TransferColumn {
   /** Other header names that mean this column (auto-mapping), lower case. */
   aliases: string[];
-  /** Custom fields: their type, for converting cells. */
-  fieldType?: FieldType;
+  /** Data Extensions fields (`data.<key>`): the field, for converting cells. */
+  dataField?: DataColumnField;
 }
 
 const column = (key: string, label: string, extra: Partial<Column> = {}): Column => ({
@@ -103,7 +102,10 @@ const relationColumns = (isCompany: boolean): Column[] => [
           aliases: ['company', 'organization', 'байгууллага', 'компани'],
         }),
       ]),
-  column('createdAt', 'Created', { importable: false, default: false }),
+  column('createdAt', 'Created', {
+    default: false,
+    aliases: ['created at', 'created date', 'date created', 'үүсгэсэн огноо', 'бүртгэсэн огноо'],
+  }),
   column('updatedAt', 'Updated', { importable: false, default: false }),
 ];
 
@@ -130,31 +132,9 @@ export const transferColumns = async (
 
   const isCompany = recordType === 'company';
 
-  const builtIn = isCompany ? COMPANY_COLUMNS : customerColumns(recordType);
-
-  const custom = await client
-    .select({
-      id: fields.id,
-      label: fields.label,
-      type: fields.type,
-      code: fields.code,
-      plugin: fields.plugin,
-    })
-    .from(fields)
-    .where(eq(fields.contentType, isCompany ? 'company' : 'customer'));
-
   return [
-    ...builtIn,
-    ...custom.map((field) =>
-      column(`customFields.${field.id}`, field.label, {
-        group: 'custom',
-        default: false,
-        fieldType: field.type,
-        // A plugin's fields export; their values are the plugin's to write.
-        importable: !field.plugin,
-        aliases: field.code && !field.plugin ? [field.code.toLowerCase()] : [],
-      }),
-    ),
+    ...(isCompany ? COMPANY_COLUMNS : customerColumns(recordType)),
+    ...(await dataColumns(client, recordType)),
     ...relationColumns(isCompany),
   ];
 };
@@ -202,30 +182,73 @@ export const splitList = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
-/** YYYY-MM-DD from `2024-03-05`, `2024/3/5`, `2024.03.05`, `05.03.2024`, `05/03/2024` (day first) or an ISO time. */
+const YEAR_FIRST = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/;
+const DAY_FIRST = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/;
+
+/**
+ * Midnight UTC of the day the whole text names (`2024-03-05`, `2024/3/5`, `2024.03.05`,
+ * `05.03.2024`, `05/03/2024`, day first); null for any other text, a day the calendar
+ * lacks (`2024-02-30`) or a year before 1000.
+ */
+const dayOf = (text: string): Date | null => {
+  const ymd = YEAR_FIRST.exec(text);
+  const dmy = ymd ? null : DAY_FIRST.exec(text);
+  const parts = ymd ? [ymd[1], ymd[2], ymd[3]] : dmy ? [dmy[3], dmy[2], dmy[1]] : null;
+
+  if (!parts) return null;
+
+  const [year, month, day] = parts.map(Number);
+
+  if (year === undefined || month === undefined || day === undefined || year < 1000) return null;
+
+  // setUTCFullYear, unlike Date.UTC, keeps a year as written.
+  const date = new Date(0);
+
+  date.setUTCFullYear(year, month - 1, day);
+
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+};
+
+const DateTime = z.iso.datetime({ local: true, offset: true });
+
+/** The moment an ISO time names (`2024-03-05T10:00:00Z`; UTC without an offset), else null. */
+const instantOf = (text: string): Date | null => {
+  if (!DateTime.safeParse(text).success || !dayOf(text.slice(0, 10))) return null;
+
+  const time = new Date(/(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(text) ? text : `${text}Z`);
+
+  return Number.isNaN(time.getTime()) ? null : time;
+};
+
+/** YYYY-MM-DD from a date `dayOf` reads, or the date of an ISO time. */
 export const parseDate = (value: string): string => {
   const text = value.trim();
-  let match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
-  let [year, month, day] = match ? [match[1], match[2], match[3]] : [];
+  const day = dayOf(text) ?? (instantOf(text) ? dayOf(text.slice(0, 10)) : null);
 
-  if (!match) {
-    match = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(text);
+  if (!day) throw new CellError(`“${text}” is not a date (use YYYY-MM-DD)`);
 
-    if (match) [day, month, year] = [match[1], match[2], match[3]];
-  }
+  return day.toISOString().slice(0, 10);
+};
 
-  const date = match ? new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))) : null;
+/**
+ * A moment in the past: an ISO time (`2024-03-05T10:00:00Z`, `2024-03-05 10:00`; UTC
+ * without an offset) or a date `dayOf` reads (midnight UTC).
+ */
+export const parseTime = (value: string): Date => {
+  const text = value.trim();
+  const time = dayOf(text) ?? instantOf(text.replace(' ', 'T'));
 
-  if (!date || Number.isNaN(date.getTime()) || date.getUTCMonth() !== Number(month) - 1)
-    throw new CellError(`“${text}” is not a date (use YYYY-MM-DD)`);
+  if (!time) throw new CellError(`“${text}” is not a date (use YYYY-MM-DD or an ISO time)`);
 
-  return date.toISOString().slice(0, 10);
+  if (time.getTime() > Date.now()) throw new CellError(`“${text}” is in the future`);
+
+  return time;
 };
 
 const YES = new Set(['yes', 'y', 'true', '1', 'тийм', 'үнэн', 'x', '✓']);
 const NO = new Set(['no', 'n', 'false', '0', 'үгүй', 'худал']);
 
-const parseBoolean = (value: string) => {
+export const parseBoolean = (value: string) => {
   const text = value.trim().toLowerCase();
 
   if (YES.has(text)) return true;
@@ -243,26 +266,8 @@ export const parseNumber = (value: string) => {
   return number;
 };
 
-/** A custom field's cell as the field stores it. */
-export const customValue = (type: FieldType | undefined, value: string): unknown => {
-  switch (type) {
-    case 'number':
-      return parseNumber(value);
-    case 'date':
-      return parseDate(value);
-    case 'boolean':
-      return parseBoolean(value);
-    case 'multiselect':
-    case 'check':
-    case 'list':
-      return splitList(value);
-    default:
-      return value.trim();
-  }
-};
-
-/** A stored custom value as one cell. */
-export const customCell = (value: unknown): string | number => {
+/** A stored value as one cell. */
+export const valueCell = (value: unknown): string | number => {
   if (Array.isArray(value)) return value.join('; ');
 
   if (value === true) return 'yes';

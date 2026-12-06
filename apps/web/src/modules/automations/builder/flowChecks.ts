@@ -7,6 +7,7 @@ import {
 } from '@erxes/core-contract';
 import type { StartingEvent } from './BuilderContext';
 import { armsOf } from './flowModel';
+import { DECISION_PROVIDERS } from './flowText';
 import type { FieldInfo } from './useAutomationFields';
 
 export const isEmpty = (value: unknown) =>
@@ -39,12 +40,14 @@ const missingAction = (type: string, known: ActionInfo[]) => {
   return 'This action is not available (its plugin may be uninstalled)';
 };
 
+type FlowContext = {
+  actions: ActionInfo[];
+  known: ActionInfo[];
+  offered: (provider: string) => boolean;
+};
+
 /** What keeps a step from working, before the server says so. */
-const stepProblems = (
-  step: AutomationStep,
-  actions: ActionInfo[],
-  known: ActionInfo[],
-): string[] => {
+const stepProblems = (step: AutomationStep, { actions, known, offered }: FlowContext): string[] => {
   switch (step.type) {
     case 'action': {
       const action = actions.find((item) => item.type === step.action);
@@ -62,8 +65,16 @@ const stepProblems = (
         : [];
     case 'delay':
       return step.until === '' ? ['Choose the date to wait until'] : [];
+    case 'ai':
+      return [
+        ...(step.agentId ? [] : ['Choose an AI employee']),
+        ...(step.goal.trim() ? [] : ['Say what the AI employee should do']),
+      ];
     case 'decide': {
       const problems: string[] = [];
+
+      if (!offered(step.provider))
+        problems.push(`${DECISION_PROVIDERS[step.provider]} comes with self-hosted erxes`);
 
       if (!step.question.trim()) problems.push('Ask the model a question');
 
@@ -85,16 +96,15 @@ const stepProblems = (
 /** Every problem in the flow, by step id. */
 export const flowProblems = (
   steps: AutomationStep[],
-  actions: ActionInfo[],
-  known: ActionInfo[] = actions,
+  context: FlowContext,
   into = new Map<string, string[]>(),
 ) => {
   for (const step of steps) {
-    const problems = stepProblems(step, actions, known);
+    const problems = stepProblems(step, context);
 
     if (problems.length) into.set(step.id, problems);
 
-    for (const arm of armsOf(step)) flowProblems(arm.steps, actions, known, into);
+    for (const arm of armsOf(step)) flowProblems(arm.steps, context, into);
   }
 
   return into;

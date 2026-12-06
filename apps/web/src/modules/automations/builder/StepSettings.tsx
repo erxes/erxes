@@ -4,6 +4,7 @@ import { Button, Input, Switch } from 'erxes-ui';
 import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFieldInput } from './ActionFieldInput';
+import { AiSettings } from './AiSettings';
 import { appOf } from './recordSelects';
 import { SplitPaths, SwitchCases } from './ArmSettings';
 import { BuilderContext } from './BuilderContext';
@@ -230,6 +231,8 @@ const StepBody = ({
       return <SplitPaths step={step} disabled={disabled} onChange={onChange} />;
     case 'decide':
       return <DecideSettings {...props} step={step} />;
+    case 'ai':
+      return <AiSettings {...props} step={step} />;
     default:
       return null;
   }
@@ -244,7 +247,9 @@ export const StepSettings = ({
 
   return (
     <div className="space-y-4">
-      {step.type !== 'action' && <NameField step={step} disabled={disabled} onChange={onChange} />}
+      {step.type !== 'action' && step.type !== 'ai' && (
+        <NameField step={step} disabled={disabled} onChange={onChange} />
+      )}
       <StepBody {...props} actions={actions} outputs={outputsBefore(step.id)} />
     </div>
   );

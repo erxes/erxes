@@ -45,7 +45,15 @@ export const useContactsOverview = () => {
     }),
   );
 
-  return { customers, leads, companies, users };
+  const agents = useQuery(
+    orpc.users.list.queryOptions({
+      input: { limit: 1, status: 'active', kind: 'agent' },
+      select: count,
+      staleTime: STALE_TIME,
+    }),
+  );
+
+  return { customers, leads, companies, users, agents };
 };
 
 export const useRecentCustomers = () =>

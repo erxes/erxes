@@ -1,6 +1,7 @@
 import { db } from '@erxes/core-db';
 import { audited, httpOf, recordOf, scoped, unscoped } from '~/orpc';
 import { portalOfCall } from '~/modules/customerAuth/portalCalls';
+import { importCustomerAccount } from './customerAccountImports';
 import { sendContactMessage } from './portalContact';
 import { createPortalKey, listPortalKeys, portalToken, removePortalKey } from './portalKeys';
 import {
@@ -10,6 +11,7 @@ import {
   getPortal,
   listCustomerAccounts,
   listPortals,
+  removeCustomerAccount,
   removePortal,
   savePortal,
   updatePortal,
@@ -97,5 +99,16 @@ export const portalContactRouter = {
 export const customerAccountsRouter = {
   list: scoped.customerAccounts.list.handler(({ input }) =>
     listCustomerAccounts(db(), input.customerId),
+  ),
+  import: scoped.customerAccounts.import.handler(({ input }) => importCustomerAccount(db(), input)),
+  remove: scoped.customerAccounts.remove.handler(({ input }) =>
+    audited(
+      (tx) => removeCustomerAccount(tx, input),
+      // Labelled by its portal: the logins the customer asked to be rid of aren't kept.
+      (account) => ({
+        ...recordOf('customer_account', 'deleted', account.id, { name: account.portalName }),
+        metadata: { portalId: account.portalId, customerId: account.customerId },
+      }),
+    ).then(() => ok),
   ),
 };

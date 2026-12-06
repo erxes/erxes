@@ -1,0 +1,100 @@
+import { holdsMany } from '@erxes/core-contract/dataExtensionValues';
+import { memberQueries } from '@erxes/core-contract/client';
+import { LookupPicker, MultipleSelector, Select, useMemberOptions } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { stringsOf, textOfValue, type ValueInputProps } from './inputProps';
+import { idsOf, useRelationOptions } from './relationOptions';
+
+const NONE = '__none';
+
+export const SelectValueInput = ({ field, value, onChange, id, disabled }: ValueInputProps) => {
+  const { t } = useTranslation('data', { keyPrefix: 'form' });
+
+  return (
+    <Select
+      value={textOfValue(value) || NONE}
+      disabled={disabled}
+      onValueChange={(next) => onChange(next === NONE ? null : next)}
+    >
+      <Select.Trigger id={id} variant="bordered">
+        <Select.Value />
+      </Select.Trigger>
+      <Select.Content>
+        <Select.Item value={NONE}>{field.settings.placeholder ?? t('none', 'None')}</Select.Item>
+        {field.options.map((option) => (
+          <Select.Item key={option.value} value={option.value}>
+            {option.label}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
+};
+
+export const MultiSelectValueInput = ({
+  field,
+  value,
+  onChange,
+  id,
+  disabled,
+}: ValueInputProps) => {
+  const options = field.options.map((option) => ({ value: option.value, label: option.label }));
+  const picked = stringsOf(value);
+
+  return (
+    <MultipleSelector
+      id={id}
+      disabled={disabled}
+      options={options}
+      value={options.filter((option) => picked.includes(option.value))}
+      placeholder={field.settings.placeholder}
+      hidePlaceholderWhenSelected
+      onChange={(next) => onChange(next.map((option) => option.value))}
+    />
+  );
+};
+
+/** One id, or several when `many`; an empty pick clears it. */
+const pickedValue = (ids: string[], many: boolean) => (many ? ids : (ids[0] ?? null));
+
+export const MemberValueInput = ({ field, value, onChange, disabled }: ValueInputProps) => {
+  const { t } = useTranslation('data', { keyPrefix: 'form' });
+  const ids = idsOf(value);
+  const many = Boolean(field.settings.multiple);
+  const lookup = useMemberOptions(memberQueries, !disabled, ids);
+
+  return (
+    <LookupPicker
+      lookup={lookup}
+      value={ids}
+      multiple={many}
+      disabled={disabled}
+      placeholder={field.settings.placeholder ?? t('pick-member', 'Pick a team member')}
+      onValueChange={(next) => onChange(pickedValue(next, many))}
+    />
+  );
+};
+
+/** Links to records of the relation's target type: one, or several on its "many" side. */
+export const RelationValueInput = ({ field, value, onChange, disabled }: ValueInputProps) => {
+  const { t } = useTranslation('data', { keyPrefix: 'form' });
+  const ids = idsOf(value);
+  const relation = field.relation;
+  const lookup = useRelationOptions(relation?.targetRecordType ?? '', ids);
+  const many = relation ? holdsMany(relation) : false;
+
+  if (!lookup) {
+    return <p className="text-sm text-muted-foreground">{ids.join(', ') || '—'}</p>;
+  }
+
+  return (
+    <LookupPicker
+      lookup={lookup}
+      value={ids}
+      multiple={many}
+      disabled={disabled}
+      placeholder={t('pick-record', 'Pick a record')}
+      onValueChange={(next) => onChange(pickedValue(next, many))}
+    />
+  );
+};

@@ -59,6 +59,12 @@ export interface StoredPluginManifest {
   countries?: string[];
   /** `own`: it issues its invoices' tax receipts itself, so core's eBarimt never does. */
   taxReceipts?: (typeof TAX_RECEIPT_ISSUERS)[number];
+  /** Self-hosted, it runs only where the server's erxes license names it. */
+  requiresLicense?: boolean;
+  /** Whose part it is: `core`, or the plugin it extends; web lists its apps with that one's. */
+  extends?: string;
+  /** A sign-in provider: members sign in with their account in another system, shown as `label`. */
+  signIn?: { label: string };
   ui?: { remote: string; entry: string };
   /** `docs`: its OpenAPI documents' paths under `url`, one per audience, shown in the API reference. */
   api?: {
@@ -105,7 +111,27 @@ export interface StoredPluginManifest {
     onInstall?: boolean;
     retry?: { attempts: number; delay: number; maxDelay: number };
   }[];
-  timelines?: { type: string; label: string; permission?: string; recordAccess?: boolean }[];
+  timelines?: {
+    type: string;
+    label: string;
+    permission?: string;
+    recordAccess?: boolean;
+    link?: string;
+  }[];
+  /**
+   * Its record types Data Extensions may add fields to, with the permissions over their
+   * records, and the view (and its columns) their own fields are read from.
+   */
+  objects?: {
+    type: string;
+    label: string;
+    singularLabel: string;
+    icon?: string;
+    permission?: string;
+    updatePermission?: string;
+    view?: string;
+    fields?: Omit<StoredPluginRelation['fields'][number], 'measures'>[];
+  }[];
   /** Fields it keeps on customers or companies: core stores them as custom fields, the plugin their values. */
   fields?: {
     code: string;
@@ -170,6 +196,8 @@ export interface StoredPluginManifest {
   assistant?: {
     skills: { name: string; description: string; instructions: string }[];
   };
+  /** The kinds of agent it runs on core's engine; core asks `<api.url>/agents/<key>/setup` for each conversation's setup. */
+  agents?: { key: string; name: string; summary: string }[];
 }
 
 /**

@@ -107,9 +107,9 @@ const Tools = () => {
             <Trans
               t={t}
               i18nKey="tool-execute"
-              defaults="Run a short program that reads through the API and computes totals, when <codeMode>code mode</codeMode> is on. A program can't change anything."
+              defaults="Run a short program that reads through the API and computes totals, when <codeMode>Calculate over many records</codeMode> is on. A program can't change anything."
               components={{
-                codeMode: <Link to={paths.settings.assistantCodeMode} className="underline" />,
+                codeMode: <Link to={paths.settings.assistantModel} className="underline" />,
               }}
             />
           }

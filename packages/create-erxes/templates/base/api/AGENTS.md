@@ -5,7 +5,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/main.ts` starts in this order: migrations, `core.registerManifest(manifest)`,
   then the server. Core installs the plugin itself in development
   (`PLUGINS_AUTO_INSTALL`).
-- `src/core.ts` holds the core client and the manifest. Every permission, event
+- `src/core.ts` holds the core client, `src/manifest.ts` the manifest. Every permission, event
   and kind in the manifest starts with `__id__.`. A new scope waits for the
   owner's approval, so ask for one only when a procedure needs it. Owners and
   admins hold every permission; a permission set with `defaultRoles: ['member']`
@@ -30,7 +30,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   a flat payload, `entityType` (a type in the manifest's `timelines`) and
   `entityId`. It appears on the record's Activity tab, and on the customer's or
   company's too when it names `subjectType` and `subjectId`. A retried event
-  adds nothing. `activities.create` is for entries that are not events. Tests
+  adds nothing. A member's change names them as `p_actor_user_id` and
+  `context.member.agentKeyId` as `p_agent_key_id`, so a change an agent made for
+  them shows "Agent" and a notified bot can tell. `activities.create` is for entries that are not events. Tests
   run on core's own `core_publish_event` (`src/test/core-calls.sql`): assert an
   event by reading `core_events` in `withOrg`, and an audit entry in `core_audit_logs`.
 - Background work is a job in `src/jobs.ts`, which the manifest declares
@@ -39,6 +41,24 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `@erxes/plugin-sdk`, so it exists only if the change commits. Core POSTs it
   to `/api/jobs/<name>`, which `src/server.ts` checks with `verifyCoreJob`, and
   retries until it answers 2xx. A job may run twice: key its effect by `jobId`.
+- An agent the plugin runs on core's engine, with the organisation's AI provider, is an entry
+  in the manifest's `agents` (`{ key, name, summary }`, scope `agents:run`), as
+  `src/modules/helper` does. Core POSTs `{ orgId, key, instance, conversation }` to
+  `/api/agents/<key>/setup` whenever it opens a conversation; `src/coreCalls.ts` checks it with
+  `verifyCoreAgentSetup` and answers `PluginAgentSetupAnswer` (instructions, and optionally
+  provider, model, `keyId`, `web`, `audience`, `portalId`, `customerId`). `keyId` is a key a
+  member made for the plugin (`apiKeys.create` with `plugin`); without one the agent answers from
+  its instructions. `audience: 'team'` is for an agent members talk with, like the helper.
+  Run it with `core.forOrg(orgId).agents.pluginAsk(...)` (waits for the answer)
+  or `pluginSubmit` (the answer comes to `/api/events` as `core.plugin_agent.finished`),
+  outside `context.tx`: build that procedure on `callsCore(action)`. Pass the asking member as
+  `forUserId`, so the run does only what both its key and that member may; leave it out only for
+  the plugin's own background work, which then has the key's rights. When the agent calls this
+  plugin's routes, `context.member.userId` is that member and `agentKeyId` names the key, so
+  "my items" stays the member's. In a member's assistant chat the setup request names them
+  (`userId`, with their `permissions` here) and they chose the `instance`: answer 403 for an
+  instance they may not use, as `src/coreCalls.ts` does when `helperSetup` has none; the member
+  then reads "not allowed", not an outage.__botDoc__
 - An automation action is an entry in the manifest's `actions`; core POSTs
   each run to `/api/automations/actions/<type>`, checked with `verifyCoreCall`.
   An action that acts through one of the manifest's `integrations` names it
@@ -59,7 +79,7 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `type`: number, date, text, select or multiselect). Core shows it read-only
   and members filter and save views by it; `filterable: false` keeps it a
   column and sort key only, when a relation filters by the same records. Write values with
-  `core.forOrg(orgId).fields.setPluginValues({ contentType, values })` (scope
+  `core.forOrg(orgId).dataValues.setPluginValues({ contentType, values })` (scope
   `fields:write`, up to 500, `value: null` clears) after the change commits; it
   adds nothing to the timeline and sends no event. Members see the fields only
   while the plugin has `fields:write` there, so fill the values that existed
@@ -79,6 +99,14 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `GRANT SELECT ON sales_customer_deals TO erxes_core_reader;`. It reads the
   plugin's tables as their owner, so their row level security keeps it to the
   organisation. Index what it joins on (`org_id`, the customer id).
+- Fields members add to the plugin's own records (Data Extensions) go on a record type in
+  the manifest's `objects`, each naming a view `<plugin>_*` its role owns and grants to
+  `erxes_core_reader`, with `id`, a column per own field and `custom_fields jsonb`.
+  Keep the values in a `custom_fields` jsonb column by field id, and before saving check
+  the patch with `core.forOrg(orgId).dataValues.check({ recordType, current, patch,
+  create, userId, appliesTo })`: it answers the record's values to save, or 400
+  INVALID_INPUT naming each value. Read the fields with `dataFields.list` and their
+  groups with `dataFieldGroups.list`; filter and sort lists by `custom_fields`.
 - A segment (a price list's audience, a campaign's) is a shared view members
   build in core. Store its id; `views.list({ recordType })` lists the shared
   ones and `views.matches({ viewId, recordIds })` says which records it

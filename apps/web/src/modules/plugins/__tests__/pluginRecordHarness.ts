@@ -89,11 +89,11 @@ export const CONFIGS: Record<string, unknown> = {
           queryKey: ['task-contacts', id],
           queryFn: async () => ({ customerIds: ['c1'], companyIds: [] }),
         }),
-        // Custom fields core defines, values the plugin keeps.
-        properties: {
+        // Data Extensions fields core defines, values the plugin keeps.
+        dataFields: {
           type: 'tasks.task',
           values: (id: string) => ({
-            queryKey: ['task-properties', id],
+            queryKey: ['task-fields', id],
             queryFn: async () => ({}),
           }),
           save: async () => undefined,
@@ -175,7 +175,7 @@ const QueryState = ({ children }: { children?: ReactNode }) => {
   return createElement(NuqsAdapter, props);
 };
 
-/** A plugin's list: it opens a draft deal in a stage, and a contract on a tab. */
+/** A plugin's list: it opens a draft deal in a stage, a contract on a tab, and saved deals. */
 const DealsList = () => {
   const { open, openNew } = useOpenRecord();
 
@@ -194,6 +194,17 @@ const DealsList = () => {
           onClick: () => open({ contentType: 'sales:contract', contentId: 'k1', tab }),
         },
         `Contract on ${tab}`,
+      ),
+    ),
+    ...['d1', 'd2'].map((id) =>
+      createElement(
+        'button',
+        {
+          key: id,
+          type: 'button',
+          onClick: () => open({ contentType: 'sales:deal', contentId: id }),
+        },
+        `Open ${id}`,
       ),
     ),
   ];

@@ -1,4 +1,4 @@
-import { USER_STATUSES } from '@erxes/core-db/enums';
+import { USER_KINDS, USER_STATUSES } from '@erxes/core-db/enums';
 import { users } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -49,6 +49,8 @@ export const User = createSelectSchema(users, {
   avatarUrl: true,
   role: true,
   status: true,
+  kind: true,
+  plugin: true,
   firstName: true,
   middleName: true,
   lastName: true,
@@ -168,7 +170,9 @@ export const NewMember = UserFields.pick({
   workStartedDate: true,
   description: true,
   role: true,
-}).required({ fullName: true });
+})
+  .required({ fullName: true })
+  .extend({ bot: z.boolean().optional() });
 
 export type NewMember = z.infer<typeof NewMember>;
 
@@ -203,7 +207,8 @@ export const usersContract = {
       method: 'GET',
       path: '/users',
       summary: 'List team members',
-      description: 'Team members of the organisation, newest first',
+      description:
+        'Team members of the organisation, newest first. A plugin gets people only unless it asks for a kind (bot)',
     })
     .input(
       CursorQuery.extend({
@@ -216,6 +221,7 @@ export const usersContract = {
         permission: PermissionAction.optional(),
         /** `false`: only the members who don't sign in. */
         canSignIn: QueryBoolean.optional(),
+        kind: z.enum(USER_KINDS).optional(),
         ids: IdList.optional(),
         /** The team members list's filter bar: JSON of a condition group on `subject.<field>` paths (role, status, dates…). */
         filter: z.string().max(20_000).optional(),
@@ -267,7 +273,7 @@ export const usersContract = {
       successStatus: 201,
       summary: 'Add a member who doesn’t sign in',
       description:
-        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as HR’s. Members with team.invite; plugins with users:write. 409 TAKEN when the email is a member’s',
+        'Add someone to the team who doesn’t sign in (no seat): a worker who uses a plugin’s own app, such as HR’s. Members with team.invite; plugins with users:write. A plugin adds its own bot with bot: true: people mention it and assign it records, only that plugin edits it, people who manage the team switch it off and on, and its notifications go to the plugin as core.notification.created. 409 TAKEN when the email is a member’s',
     })
     .input(NewMember)
     .output(User),

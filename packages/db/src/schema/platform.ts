@@ -213,6 +213,8 @@ export const activities = pgTable(
     link: text(),
     actorType: text({ enum: ACTOR_TYPES }).notNull(),
     actorId: text(),
+    /** The API key an agent acting for the actor called with. */
+    agentKeyId: text(),
     dedupeKey: text(),
     occurredAt: timestamptz().defaultNow().notNull(),
     createdAt: createdAt(),

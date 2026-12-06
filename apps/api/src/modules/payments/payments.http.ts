@@ -11,6 +11,21 @@ const ReturnTo = z.object({ returnUrl: z.url({ protocol: /^https?$/ }).optional(
 
 const Params = z.object({ id: z.string(), sig: z.string() });
 
+/**
+ * What a payer back from a card page sees when the invoice's caller gave no
+ * `returnUrl`: a page saying where the payment stands, not a JSON answer.
+ */
+const returnPage = (paid: boolean) => {
+  const [title, text] = paid
+    ? ['Төлбөр төлөгдлөө · Payment received', 'Энэ хуудсыг хааж болно. You can close this page.']
+    : [
+        'Төлбөрийг шалгаж байна · Checking the payment',
+        'Төлбөр баталгаажмагц захиалга тань шинэчлэгдэнэ. Энэ хуудсыг хааж болно. Your order updates once the payment is confirmed; you can close this page.',
+      ];
+
+  return `<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><h1>${title}</h1><p>${text}</p></body></html>`;
+};
+
 /** The organisation of the invoice the signed address names. */
 const ownerOf = async (req: Request) => {
   const { id, sig } = Params.parse(req.params);
@@ -66,7 +81,11 @@ paymentCallbackRouter.all('/payments/callback/:id/:sig/return', async (req, res)
   const back = ReturnTo.safeParse(checked?.invoice.payment ?? {});
 
   if (back.success && back.data.returnUrl) res.redirect(303, back.data.returnUrl);
-  else res.status(200).json({ ok: true });
+  else
+    res
+      .status(200)
+      .type('html')
+      .send(returnPage(checked?.invoice.status === 'paid'));
 });
 
 /** What Golomt pushes: the transaction (the invoice id core sent) and how it ended ('000': paid). */

@@ -61,6 +61,7 @@ export const SubscriptionInfo = z.object({
    * is hidden.
    */
   pluginsManaged: z.boolean(),
+  aiLocked: z.boolean(),
   organizationStatus: OrganizationStatus,
   plugins: z.array(
     z.object({

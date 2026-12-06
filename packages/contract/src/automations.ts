@@ -261,7 +261,7 @@ export const automationsContract = {
       path: '/automations/decision-models',
       summary: 'List decision models',
       description:
-        'Models available on the chosen decision provider connection (the default active one when connection is omitted); empty with `error` when the provider cannot be reached. 403 NOT_ALLOWED; 404 NOT_FOUND when the named connection is missing or off',
+        'Models available on the chosen decision provider connection (the default active one when connection is omitted); empty with `error` when the provider cannot be reached. 402 NOT_IN_PLAN for OpenAI on SaaS; 403 NOT_ALLOWED; 404 NOT_FOUND when the named connection is missing or off',
     })
     .input(z.object({ provider: DecisionProvider, connection: Id.optional() }))
     .output(

@@ -1,0 +1,1 @@
+ALTER TABLE "core_data_plugins" ADD COLUMN "connected" boolean DEFAULT true NOT NULL;

@@ -5,11 +5,13 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
 import { assistantOpenState } from './assistantState';
+import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
 
 export const AssistantHost = () => {
-  const open = useAtomValue(assistantOpenState);
+  const onPage = useOnAssistantPage();
+  const open = useAtomValue(assistantOpenState) && !onPage;
   const allowed = useCan()('assistant.chat');
   const [loaded, setLoaded] = useState(open);
 

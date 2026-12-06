@@ -41,6 +41,12 @@ assignee = MemberPicker("Assign to", $/form/assignee)
 due = DateTimeInput($/form/due, true, false, _, _, "Due date")
 send = Button(Text("Create task"), "primary", Event("create_task", {priority: $/form/priority, assignee: $/form/assignee, due: $/form/due}))
 </a2ui>`,
+  `Sign in to Fal.ai here; I won't see your key.
+
+<a2ui>
+surface("connect-fal")
+root = Connect("mcp", "https://mcp.fal.ai/mcp-relay", "Fal.ai")
+</a2ui>`,
 ];
 
 export const uiFormat = () => processor().promptSnippet;

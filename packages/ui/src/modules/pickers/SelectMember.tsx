@@ -12,6 +12,7 @@ import { readImage } from '../../utils/core';
 import { PopoverScoped } from '../hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from '../record-table/components/RecordTableCellInline';
 import { MemberLink } from '../records/MemberLink';
+import { AiMark, isAiMember } from './AiMark';
 import { EntityPicker } from './EntityPicker';
 import { lazyFamily } from './lazyPickers';
 
@@ -34,8 +35,8 @@ const MemberLabel = ({ member }: { member: Member }) => {
   return member.status === 'active' ? (
     <>{memberName(member)}</>
   ) : (
-    <span className="inline-flex items-center gap-1">
-      <span>{memberName(member)}</span>
+    <span className="inline-flex min-w-0 items-center gap-1">
+      <span className="truncate">{memberName(member)}</span>
       <Badge variant="destructive" size="sm" className="h-5 shrink-0">
         {t('inactive', 'Inactive')}
       </Badge>
@@ -65,7 +66,9 @@ export const MemberInline = ({
       {member && (
         <Avatar size={size}>
           <Avatar.Image src={readImage(member.avatarUrl)} />
-          <Avatar.Fallback>{memberName(member).charAt(0)}</Avatar.Fallback>
+          <Avatar.Fallback>
+            {isAiMember(member) ? <AiMark /> : memberName(member).charAt(0)}
+          </Avatar.Fallback>
         </Avatar>
       )}
       <Combobox.Value

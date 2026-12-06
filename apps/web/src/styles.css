@@ -62,3 +62,202 @@
     background-position: 0% 0;
   }
 }
+
+@property --agent-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@utility agent-glow {
+  position: relative;
+  animation: agent-glow-pulse 2.4s ease-in-out infinite;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--agent-glow-angle),
+      transparent 0deg,
+      var(--color-primary) 70deg,
+      transparent 140deg
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    animation: agent-glow-spin 3s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    &::before {
+      animation: none;
+    }
+  }
+}
+
+@keyframes agent-glow-spin {
+  to {
+    --agent-glow-angle: 360deg;
+  }
+}
+
+@keyframes agent-glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 24px -6px color-mix(in oklab, var(--color-primary) 60%, transparent);
+  }
+}
+
+@utility progress-sheen {
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-primary) 30%, transparent) 20%,
+    var(--color-primary) 50%,
+    color-mix(in oklab, var(--color-primary) 30%, transparent) 80%
+  );
+  background-size: 250% 100%;
+  box-shadow: 0 0 8px color-mix(in oklab, var(--color-primary) 60%, transparent);
+  animation: shimmer-text 1.6s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility action-enter {
+  animation: action-enter 320ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility action-exit {
+  animation: action-exit 260ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@utility icon-pop {
+  animation: icon-pop 360ms var(--ease-out-quint) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility step-reveal {
+  animation: step-reveal 280ms var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--step-index, 0), 8) * 35ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility tl-rail {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--spacing) * 5.5);
+    bottom: calc(var(--spacing) * -0.5);
+    left: calc(var(--spacing) * 4.5 - 0.5px);
+    width: 1px;
+    background: var(--color-border);
+  }
+  &:last-child::before {
+    display: none;
+  }
+}
+
+@keyframes action-enter {
+  from {
+    opacity: 0;
+    transform: translateY(70%) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes action-exit {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-70%) scale(0.98);
+  }
+}
+
+@keyframes icon-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes step-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The broadcast email editor (maily) in dark mode: its palette mapped to the app's. Selectors
+   outrank maily's own `:root` and `[data-mly-editor-root]`, which load later. */
+:root.dark {
+  --mly-color-white: var(--background);
+  --mly-color-soft-gray: var(--muted);
+  --mly-color-gray-50: var(--muted);
+  --mly-color-gray-100: var(--accent);
+  --mly-color-gray-200: var(--border);
+  --mly-color-gray-300: var(--border);
+  --mly-color-gray-400: var(--muted-foreground);
+  --mly-color-gray-500: var(--muted-foreground);
+  --mly-color-gray-900: var(--foreground);
+  --mly-color-gray-950: var(--foreground);
+  --mly-color-midnight-gray: var(--foreground);
+  --mly-bubble-border-color: var(--border);
+  --mly-placeholder-color: var(--muted-foreground);
+}
+
+.dark [data-mly-editor-root] {
+  --mly-editor-border: var(--border);
+  --mly-editor-focus: var(--muted-foreground);
+}
+
+/* The few colours maily writes out instead of taking from its palette. */
+.dark :is([data-mly-image-handle], [data-mly-spacer-handle]) {
+  background: var(--background);
+}
+
+.dark [data-mly-image-state] {
+  background: var(--muted);
+}
+
+.dark [data-mly-slash-command-description] {
+  color: var(--muted-foreground);
+}

@@ -46,6 +46,7 @@ export const portals = pgTable(
     emailSignIn: boolean().default(true).notNull(),
     /** Customers sign in with their phone: a texted code, or by texting one (`phoneConnectionId`). */
     phoneSignIn: boolean().default(true).notNull(),
+    passwordSignIn: boolean().default(false).notNull(),
     /**
      * A verify.mn connection: customers may text the code to prove their phone. With
      * `phoneTexts` too, the customer picks.

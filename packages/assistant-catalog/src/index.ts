@@ -11,14 +11,17 @@ import {
   RowApi,
   TabsApi,
   TextApi,
-  TextFieldApi,
+  TextFieldApi as BasicTextFieldApi,
 } from '@a2ui/web_core/catalogs/basic/v1';
+import { spec } from '@a2ui/web_core/catalog';
 import { Catalog, type ComponentApi, createFunctionImplementation } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
 import {
   BadgeApi,
   CalloutApi,
   ChartApi,
+  CONNECT_KINDS,
+  ConnectApi,
   FlowApi,
   MemberPickerApi,
   RECORD_KINDS,
@@ -28,11 +31,26 @@ import {
   TableApi,
 } from './components';
 
+const TextFieldApi = {
+  name: BasicTextFieldApi.name,
+  schema: spec(
+    BasicTextFieldApi.schema.extend({
+      variant: z
+        .enum(['longText', 'number', 'shortText'])
+        .optional()
+        .describe('The type of input field to display. Never ask for a password, key or token.'),
+    }),
+    { mixins: ['Checkable'] },
+  ),
+};
+
 export {
   RECORD_KINDS,
+  CONNECT_KINDS,
   BadgeApi,
   CalloutApi,
   ChartApi,
+  ConnectApi,
   FlowApi,
   MemberPickerApi,
   RecordPickerApi,
@@ -79,6 +97,7 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   CalloutApi,
   FlowApi,
   SuggestionsApi,
+  ConnectApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
@@ -91,7 +110,9 @@ An input keeps what the member enters at the data path it is bound to. Initialis
 
 To join text with a bound value, use formatString("Hello \${/user/name}"); there are no operators such as +.
 
-Give a validation check its own message; do not add a Text for the error.`;
+Give a validation check its own message; do not add a Text for the error.
+
+Never collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.`;
 
 const UNWANTED = new Set(['openUrl']);
 

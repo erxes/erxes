@@ -66,18 +66,34 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   (`/__id__/settings/<page>`) that `CONFIG.settings` lists (`{ path, label, icon }`),
   drawn in the plugin's own layout and opened from an `AppLayoutFooterLink` in the
   plugin sidebar's `footer`; a plugin with several pages lists them in its own
-  settings. Core's settings show one link per plugin, to its first page. Custom fields
-  on a record type are its `properties` (`type: '__id__.item'`, `values(id)`,
-  `save(id, patch)`): core keeps the fields and draws the Properties tab and their
-  settings page, `/settings/properties/__id__.item`, which the plugin's own settings
-  link when it has any; the API keeps the values in a jsonb column and checks a patch
-  with core's `fields.check` before saving. Tiles for core's
+  settings. Core's settings show one link per plugin, to its first page. Fields members
+  add to a record type (Data Extensions) are its `dataFields` (`type: '__id__.item'`,
+  `values(id)` of the record's `custom_fields` by field id, `save(id, patch)`, and
+  `limits` for groups shown on some records only, with what each record is in): core keeps the
+  fields (`dataFields.list`, `dataFieldGroups.list`) and draws them under their groups in
+  the Fields tab; they are set up in Settings › Data model,
+  `/settings/data-model/fields/__id__.item`, which the plugin's own settings link when it
+  has any. The API keeps the values and checks a patch with core's `dataValues.check`
+  before saving. Tiles for core's
   home dashboard are `CONFIG.dashboardWidgets`: `name`, `title`, `icon`, `preview`,
   `size` and a `lazy` `component`, which core draws as the tile's body under the
   title. A tile or list that leads to one part of a record opens it on that tab:
   `useOpenRecord().open({ contentType, contentId, tab: 'leave' })`. Forms are core's
   `PanelFormRow` rows with Cancel and Save at the bottom; nothing saves until
   Save. Dialogs are for confirmations, not forms.
+- An agent the API runs (the manifest's `agents`, `api/src/modules/helper`) talks in core's
+  one assistant chat, never a chat of the plugin's. `CONFIG.assistantAgents` gives each its
+  `icon` and a `Card` about what the conversation is about (`instance`), which core pins above
+  it; core adds the agent's name, summary and the plugin's badge. Open it with erxes-ui's
+  `assistantAgentPath({ plugin: PLUGIN, agentKey, instance })`, as the item panel's "Ask helper"
+  does (`src/modules/helper/Helper.tsx`).
+- A made agent's page in core's Settings › Agents hosts a plugin's part for it, the record type
+  `core:agent`: a `recordExtensions` entry with that host draws its `Detail` under Setup, and a
+  `relationTabs` entry its tab, both given the agent's id as `contentId`.
+- A plugin that only draws inside other screens (record extensions, relation tabs, the agent
+  page) sets `CONFIG.page: false`: core then gives it no app tab, apps-menu entry or route, and
+  the remote needs no `./__id__`. Its `recordTypes` and `settings` need a page, so core leaves
+  them out.
 - Something that must outlive a page, such as a softphone during a call, is
   `CONFIG.floatingWidget`: one component core mounts once on every page and keeps
   across navigation, in the bottom-right corner above the page. Load it lazily,

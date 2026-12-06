@@ -3,7 +3,7 @@ import { modelProvider } from '../modelProvider';
 export const anthropic = modelProvider({
   key: 'anthropic',
   name: 'Anthropic',
-  summary: 'Claude models for the assistant and agents.',
+  summary: 'Claude models for the assistant and AI employees.',
   dashboard: 'https://platform.claude.com/settings/keys',
   baseUrl: 'https://api.anthropic.com',
   modelsPath: '/v1/models',

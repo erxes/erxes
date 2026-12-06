@@ -1,32 +1,33 @@
 import { AssistantArtifact, type AssistantMessagePart } from '@erxes/core-contract';
 import { z } from 'zod';
+import { memberSide } from './memberSide';
+import { failureOf, RunFailure } from './runFailure';
+import { stepFields } from './stepFields';
 import { withoutUi } from './ui/blocks';
-
-/** The entry kind the server writes for a member's message; its `data` is the parts as sent. */
-const MEMBER_ENTRY = 'assistant.user';
-
-/**
- * A member message's parts. The contract's `AssistantMessagePart` has this shape, but its module
- * builds schemas from tables, which stay out of the browser bundle.
- */
-const MemberParts = z.array(z.looseObject({ type: z.string() }));
-
-const Stamped = z.array(z.looseObject({ timestamp: z.number() }));
 
 const Timestamp = z.number().optional();
 
-const CallApiInput = z.object({
-  procedure: z.string(),
-  input: z.record(z.string(), z.unknown()).optional(),
+const Titled = z.object({
   title: z
     .string()
     .transform((title) => title.slice(0, 120))
     .optional(),
 });
 
-const SearchApiInput = z.object({ query: z.string() });
+const CallApiInput = Titled.extend({
+  procedure: z.string(),
+  input: z.record(z.string(), z.unknown()).optional(),
+});
 
-const LoadSkillInput = z.object({ name: z.string() });
+const TITLED_TOOLS = new Set(['callApi', 'runCode']);
+
+const NamedInput = z.object({ name: z.string() });
+
+const KeyedInput = z.object({ key: z.string() });
+
+const NAMED_TOOLS = new Set(['loadSkill', 'saveSkill', 'removeSkill']);
+
+const KEYED_TOOLS = new Set(['remember', 'forget']);
 
 const Refusal = z.object({ ok: z.literal(false), message: z.string() });
 
@@ -81,16 +82,8 @@ const Entry = z.object({
 const Live = z.object({
   run: z.looseObject({}).optional(),
   generation: z.object({ message: z.unknown().optional() }).optional(),
-  runFailure: z.object({ reason: z.string(), detail: z.string().optional() }).optional(),
+  runFailure: RunFailure.optional(),
 });
-
-type RunFailure = NonNullable<z.infer<typeof Live>['runFailure']>;
-
-/** What the panel says about a run that ended without an answer; `turn_limit`'s detail is `N turns`. */
-const failureText = ({ reason, detail }: RunFailure) =>
-  reason === 'turn_limit'
-    ? `Stopped after ${detail ?? 'too many turns'}, the most one reply may take. Send a message to go on.`
-    : (detail ?? reason);
 
 type StepStatus = 'running' | 'done' | 'failed';
 
@@ -100,6 +93,8 @@ export interface Step {
   name: string;
   title: string | null;
   query: string | null;
+  url: string | null;
+  mcp: { slug: string; tool: string } | null;
   status: StepStatus;
   input: unknown;
   output: unknown;
@@ -113,8 +108,9 @@ export type TranscriptRow =
   | { kind: 'steps'; key: string; steps: Step[] }
   | { kind: 'artifact'; key: string; artifact: AssistantArtifact };
 
+/** A message on the member's side: theirs, or one a plugin posted there (`postedBy`). */
 export type TranscriptMessage =
-  | { role: 'user'; key: string; parts: AssistantMessagePart[] }
+  | { role: 'user'; key: string; parts: AssistantMessagePart[]; postedBy: string | null }
   | {
       role: 'assistant';
       key: string;
@@ -159,16 +155,17 @@ const errorOf = (result: ToolResult | undefined, output: unknown) => {
 const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number | null): Step => {
   const tool = call.name;
   const api = tool === 'callApi' ? CallApiInput.safeParse(call.arguments).data : undefined;
-  const skill = tool === 'loadSkill' ? LoadSkillInput.safeParse(call.arguments).data : undefined;
+  const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
+  const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
+  const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
   const output = result ? parseJson(resultText(result)) : null;
 
   return {
     key: call.id,
     tool,
-    name: api?.procedure ?? skill?.name ?? tool,
-    title: api?.title || null,
-    query:
-      tool === 'searchApi' ? (SearchApiInput.safeParse(call.arguments).data?.query ?? null) : null,
+    name: api?.procedure ?? named?.name ?? keyed?.key ?? tool,
+    title: titled?.title || null,
+    ...stepFields(tool, call.arguments, output, api?.procedure),
     status: statusOf(result, output),
     input: api?.input ?? call.arguments,
     output: result?.isError ? null : output,
@@ -254,7 +251,13 @@ interface ReplyMessage {
 }
 
 type Item =
-  | { role: 'user'; key: string; parts: AssistantMessagePart[]; at: number | null }
+  | {
+      role: 'user';
+      key: string;
+      parts: AssistantMessagePart[];
+      at: number | null;
+      postedBy: string | null;
+    }
   | { role: 'assistant'; key: string; messages: ReplyMessage[]; endedAt: number | null };
 
 const replyParts = (key: string, messages: ReplyMessage[]) =>
@@ -294,12 +297,10 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
   for (const raw of view.entries) {
     const entry = Entry.safeParse(raw).data;
+    const side = entry ? memberSide(entry) : null;
 
-    if (entry?.kind === MEMBER_ENTRY) {
-      const parts = MemberParts.safeParse(entry.data).data ?? [];
-      const at = Stamped.safeParse(entry.model).data?.[0]?.timestamp ?? null;
-
-      items.push({ role: 'user', key: entry.id, parts, at });
+    if (entry && side) {
+      items.push({ role: 'user', key: entry.id, ...side });
     } else {
       for (const message of entry?.model ?? []) {
         const parsed = ModelMessage.safeParse(message).data;
@@ -359,7 +360,7 @@ export const transcriptOf = (view: ViewLike) => {
     if (item.role === 'user') {
       askedAt = item.at;
 
-      return [{ role: 'user', key: item.key, parts: item.parts }];
+      return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
     const rows = rowsOf(replyParts(item.key, item.messages), results);
@@ -375,7 +376,7 @@ export const transcriptOf = (view: ViewLike) => {
     messages,
     running,
     changed: changedRecords(last),
-    failure: failure && failure.reason !== 'aborted' ? failureText(failure) : null,
+    failure: failure && failure.reason !== 'aborted' ? failureOf(failure) : null,
   };
 };
 

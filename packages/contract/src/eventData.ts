@@ -1,6 +1,7 @@
 import { LEAD_EVENTS } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { InvoiceLine } from './invoiceLines';
+import { MethodShare } from './paymentMethods';
 
 const text = (title: string) => z.string().meta({ title });
 
@@ -28,6 +29,8 @@ const InvoicePayload = z.object({
   amount: number('Amount'),
   currency: text('Currency'),
   method: text('Method'),
+  // A recorded payment taken with several methods: each one's share (`method` is the largest).
+  methodSplit: z.array(MethodShare).nullable().meta({ title: 'Method split' }),
   source: text('Created by'),
   referenceType: text('For (record type)'),
   referenceId: text('For (record id)'),
@@ -71,6 +74,7 @@ export const RECEIPT_DATA = {
     totalVat: number('VAT'),
     totalCityTax: number('City tax'),
     previousId: maybeText('Replaces receipt'),
+    source: text('Invoice created by'),
     referenceType: text('For (record type)'),
     referenceId: text('For (record id)'),
   }),
@@ -135,7 +139,9 @@ export const PRODUCT_DATA = {
     productId: text('Product'),
     name: text('Name'),
     code: maybeText('Code'),
+    /** The first of `barcodes`. */
     barcode: maybeText('Barcode'),
+    barcodes: z.array(z.string()).meta({ title: 'Barcodes' }),
     kind: text('Kind'),
     status: text('Status'),
     categoryId: maybeText('Category'),

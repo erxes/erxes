@@ -3,10 +3,11 @@ import { usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { useCan, useSession } from '~/modules/auth/session';
+import { useSession } from '~/modules/auth/session';
 import { Appear } from './components/Appear';
 import { FinalSection } from './components/FinalSection';
 import { InviteTeamMemberSection } from './components/InviteTeamMemberSection';
+import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingLeftSideBar } from './components/OnboardingLeftSideBar';
 import { OnboardingStepper } from './components/OnboardingStepper';
 import { getOnboardingSteps, type OnboardingStepDef } from './components/onboardingSteps';
@@ -65,39 +66,65 @@ const StepContent = ({
   }
 };
 
+/**
+ * A member joining an organisation someone else set up: the password when
+ * they have none, then one welcome screen.
+ */
+const MemberOnboarding = ({ onDone }: { onDone: () => void }) => {
+  const { hasPassword } = useSession();
+
+  return (
+    <div className="flex h-screen w-full items-center justify-center px-6">
+      {hasPassword ? (
+        <MemberWelcome onDone={onDone} />
+      ) : (
+        <div className="w-full max-w-md">
+          <PasswordSection onContinue={() => undefined} />
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const MainOnboarding = () => {
   const navigate = useNavigate();
   const needsOnboarding = useNeedsOnboarding();
-  const { user, hasPassword } = useSession();
-  // The owner (who opens a fresh organisation) is offered example data.
-  const isOwner = user.role === 'owner';
-  const [exampleData, setExampleData] = useState(isOwner);
-  // After the last step: "Setting up …" while it is saved (on the member, so
-  // other browsers skip the steps too) and the example data is seeded.
-  const [settingUp, setSettingUp] = useState(false);
-  const [storedStep, setCurrentStep] = useAtom(onboardingStepState);
-  // Owners and admins may invite.
-  const canInvite = useCan()('team.invite');
-
-  const steps = useMemo(
-    () => getOnboardingSteps({ canInvite, needsPassword: !hasPassword }),
-    [canInvite, hasPassword],
-  );
-
-  // A step kept from another layout (e.g. before invites were allowed) starts over.
-  const currentStep = storedStep >= 1 && storedStep <= steps.length ? storedStep : 1;
+  const { user } = useSession();
 
   useWelcomeHotkeyScope();
 
   if (!needsOnboarding) return <Navigate to={paths.home} replace />;
 
+  const goHome = () => void navigate(paths.home, { replace: true });
+
+  // The owner opens a fresh organisation and walks through its setup.
+  return user.role === 'owner' ? (
+    <OwnerOnboarding onDone={goHome} />
+  ) : (
+    <MemberOnboarding onDone={goHome} />
+  );
+};
+
+const OwnerOnboarding = ({ onDone }: { onDone: () => void }) => {
+  const { hasPassword } = useSession();
+  const [exampleData, setExampleData] = useState(true);
+  // After the last step: "Setting up …" while it is saved (on the member, so
+  // other browsers skip the steps too) and the example data is seeded.
+  const [settingUp, setSettingUp] = useState(false);
+  const [storedStep, setCurrentStep] = useAtom(onboardingStepState);
+
+  const steps = useMemo(() => getOnboardingSteps({ needsPassword: !hasPassword }), [hasPassword]);
+
+  // A step kept from another layout (e.g. before the password was set) starts over.
+  const currentStep = storedStep >= 1 && storedStep <= steps.length ? storedStep : 1;
+
   if (settingUp) {
     return (
       <SetupScreen
-        exampleData={isOwner && exampleData}
+        exampleData={exampleData}
         onDone={() => {
           setCurrentStep(1);
-          void navigate(paths.home, { replace: true });
+          onDone();
         }}
       />
     );
@@ -127,7 +154,7 @@ export const MainOnboarding = () => {
           <StepContent
             step={currentStep}
             steps={steps}
-            exampleData={isOwner ? { value: exampleData, onChange: setExampleData } : undefined}
+            exampleData={{ value: exampleData, onChange: setExampleData }}
             onStep={setCurrentStep}
             onFinish={() => setSettingUp(true)}
           />

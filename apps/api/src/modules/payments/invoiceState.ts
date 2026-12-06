@@ -28,15 +28,18 @@ export type InvoiceRow = typeof paymentInvoices.$inferSelect;
 
 const payment = paymentInvoices.payment;
 
-/** How each gateway kind refunds, as SQL over the joined gateway. */
-const refundKind = sql<
-  Invoice['refundable']['gateway']
->`case ${integrationConnections.key} ${sql.join(
-  INTEGRATIONS.flatMap(({ key, payments }) =>
-    payments ? [sql`when ${key} then ${payments.refunds}`] : [],
-  ),
-  sql` `,
-)} else 'none' end`;
+/**
+ * How each gateway kind refunds, as SQL over the joined gateway. A paid invoice the gateway gave
+ * no payment id for (one imported from old erxes) can't be refunded through it.
+ */
+const refundKind = sql<Invoice['refundable']['gateway']>`case
+  when ${paymentInvoices.status} = 'paid' and ${paymentInvoices.gatewayPaymentId} is null then 'none'
+  else case ${integrationConnections.key} ${sql.join(
+    INTEGRATIONS.flatMap(({ key, payments }) =>
+      payments ? [sql`when ${key} then ${payments.refunds}`] : [],
+    ),
+    sql` `,
+  )} else 'none' end end`;
 
 /**
  * Invoices as the API answers them: the payer's part of `payment` (the rest is
@@ -83,6 +86,7 @@ export const eventPayload = (
   amount: invoice.amount,
   currency: invoice.currency,
   method: invoice.method,
+  methodSplit: invoice.methodSplit,
   metadata: invoice.metadata,
   lines: invoice.lines,
 });

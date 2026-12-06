@@ -1,4 +1,4 @@
-import { CODE_LIMITS, type ProgramGate, runProgram } from './codeMode';
+import { type CodeLimits, type ProgramGate, runProgram, type RunOptions } from './codeMode';
 import {
   CallApiInput,
   type CallKind,
@@ -9,13 +9,33 @@ import {
   type ToolScope,
 } from './calls';
 import { refusal } from './results';
+import { enterScope } from '@erxes/core-db';
+import { decideKeyCall } from '~/http/access';
+import { fileText } from '~/modules/assistant/attachments';
 
-export const PROGRAM_LIMITS = `The program has no network, files or timers, stops after ${CODE_LIMITS.timeMs / 1000} seconds or ${CODE_LIMITS.hostCalls} API calls, and returns at most ${CODE_LIMITS.outputChars} characters.`;
+export const programLimits = (limits: CodeLimits) =>
+  `readFile(id) returns { name, text, truncated } of a file you uploaded or attached: its first 2 million characters, with truncated true when there is more. The program has no network or timers, stops after ${limits.timeMs / 1000} seconds or ${limits.hostCalls} calls, and returns at most ${limits.outputChars} characters.`;
 
 const PRELUDE = `
 globalThis.searchApi = async (query, limit) => JSON.parse(await __host_searchApi(String(query), String(limit ?? '')));
 globalThis.callApi = async (procedure, input) => JSON.parse(await __host_callApi(String(procedure), JSON.stringify(input ?? {})));
+globalThis.readFile = async (id) => JSON.parse(await __host_readFile(String(id)));
 `;
+
+type Member = NonNullable<Awaited<ReturnType<ToolScope['caller']>>>;
+
+export const opensFiles = (member: Member) =>
+  !member.key || decideKeyCall({ ...member, key: member.key }, 'files.get').allowed;
+
+export const readOwnFile = async (scope: ToolScope, id: string) => {
+  const member = await scope.caller();
+
+  if (!member) return refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
+
+  if (!opensFiles(member)) return refusal('DENIED', "This key's access doesn't open files");
+
+  return enterScope(member, scope.orgId, () => fileText(scope.orgId, id));
+};
 
 const callFromProgram = async (
   scope: ToolScope,
@@ -38,7 +58,7 @@ const callFromProgram = async (
 export const runApiProgram = (
   scope: ToolScope,
   code: string,
-  { kind, gate }: { kind: CallKind; gate: ProgramGate },
+  { kind, gate, ...options }: { kind: CallKind; gate: ProgramGate } & RunOptions,
 ) =>
   runProgram(
     {
@@ -48,7 +68,9 @@ export const runApiProgram = (
         searchApi: ([query = '', limit = '']) =>
           searchApi(scope, query, Math.min(Number(limit) || SEARCH_LIMIT, SEARCH_MAX)),
         callApi: (args) => callFromProgram(scope, kind, args),
+        readFile: ([id = '']) => readOwnFile(scope, id),
       },
     },
     gate,
+    options,
   );

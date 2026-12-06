@@ -26,8 +26,61 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and anything but `{ "allowed": true }` within 5 s is a 403;
    - `@erxes/plugin-sdk` and the plugin manifest (`PluginManifest`), with what core POSTs to a
      plugin's API: events to `/events`, actions to `/automations/actions/<type>`, jobs to
-     `/jobs/<name>` (`PluginJobDelivery` in `src/pluginJobs.ts`, checked by `verifyCoreJob`), and
-     transfer requests to `/transfer/export` and `/transfer/import` (below).
+     `/jobs/<name>` (`PluginJobDelivery` in `src/pluginJobs.ts`, checked by `verifyCoreJob`),
+     transfer requests to `/transfer/export` and `/transfer/import` (below), and, for a plugin
+     with `signIn` and the `users:sign_in` scope, a member's login and password to `/auth/sign-in`
+     (`PluginSignInRequest` in `src/pluginSignIn.ts`, checked by `verifyCoreSignIn`), answered
+     200 with a `PluginSignInIdentity` or 401. Core links the identity's `subject` to a member,
+     so a `subject` that changes signs the same person in as someone new.
+     The manifest's `agents` (`PluginAgent` in `src/pluginAgents.ts`: `key`, `name`, `summary`)
+     are agents the plugin runs on core's engine with scope `agents:run`: `agents.pluginSubmit`,
+     `pluginAsk`, `pluginRuns` and `pluginRestart` name the agent `key`, the plugin's `instance`
+     and `conversation`. Core POSTs `PluginAgentSetupRequest` to `/agents/<key>/setup` (checked by
+     `verifyCoreAgentSetup`) whenever a server opens a conversation and expects `PluginAgentSetup`
+     within 10 s; its `keyId` must be a key made with `apiKeys.create`'s `plugin` for that plugin
+     (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
+     `team` for an agent members talk with, which names permissions and records and serves no
+     portal. A message's `forUserId` names an active member the run acts for: each call does only
+     what both the key and that member may, a refusal's `lacking` says which of them lacks it (also
+     on the run's listed call, `AgentCall`'s `permission` and `lacking`), and
+     anyone else (off, a bot, another organisation's) is 404. The plugin routes it calls see that
+     member as the session's `sub` (`PluginMember.userId`), with the key in the `agentKey` claim
+     (`agentKeyId`), which an event the plugin publishes for them names next to the actor
+     (`core_publish_event`'s `p_agent_key_id`, `EventInput.agentKeyId`; another organisation's
+     key is refused) so its timeline entry and a notified bot carry it. Every event core hands
+     out (`CoreEvent`: a plugin's `/events`, a webhook, `events.list`, an automation's `event`)
+     names it as `agentKeyId`, core's own changes too, and null for a person's own. Without `forUserId` the run has the key's own rights: that is for the plugin's
+     own background work, and a run a person starts always names them. A key, an agent's too, uses only the
+     organisation's connections it opens (`core_api_keys.integrations`) or manages, never its
+     maker's personal ones. `agents.pluginThread` opens a conversation in the assistant chat of an
+     active member who holds `assistant.chat` (`core_assistant_threads` with `plugin`, `agentKey`,
+     `instance`; a member starts one with `assistant.send`'s same fields, typing any `instance`):
+     its id is the `conversation`, the setup request names the member as `userId` with their
+     actions in the plugin as `permissions`, and the setup must refuse an `instance` that member
+     may not use by answering 403: the member gets 403 `AGENT_REFUSED` (`data.plugin`), while
+     any other failure is 502 `AGENT_RUN_FAILED`, whose message says why only to a plugin calling.
+     A first message that fails leaves no thread. Every run there acts for them, with or without `forUserId`, and a portal setup
+     fails it. Every message the plugin sends there is an `assistant.plugin` entry,
+     `{ postedBy: { plugin }, parts, sent }`: `parts` what the chat shows (`shown`, else the text),
+     `sent` the text the agent got, so the chat shows it as the plugin's, never as the member's
+     words. Runs end as `core.plugin_agent.finished`, `failed` and `handed_off`
+     (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone;
+     `finished` and `failed` carry the run's `usage`. `pluginSubmit`'s `whenBusy: 'steer'` joins
+     a working run, which answers once.
+     The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
+     A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)
+     gives `kind: 'bot'` and `plugin` its name. Only that plugin edits it or names it as an
+     `actorUserId`; people who manage the team switch it off and on, and uninstalling the plugin
+     switches it off until a reinstall. People mention it and assign it records, and what it is
+     notified of reaches that plugin alone at `/events` as `core.notification.created`
+     (`BotNotification` in `src/notifications.ts`: kind, title, record, actor, `agentKeyId` when an
+     agent acting for the actor caused it, and a mention's `noteId` and `noteBody`) when the manifest subscribes, never an inbox, email or webhook. `users.list`
+     gives a plugin bots only with `kind: 'bot'`. With `timelines:write` a plugin adds entries on
+     other installed plugins' record types with `activities.create`, as itself or its own bot and
+     without `occurredAt`, shown under that record's own permission and record access. The event
+     name, its payload, the `kind` and `plugin` fields and the scope are the contract.
+     A made agent In Team is an AI employee core runs itself: its team account stays
+     `kind: 'agent'`, and no plugin runs it or hears what it is assigned or mentioned in.
      An action field `{ type: 'plugin_record', recordType, dependsOn?, multiple? }` (`ActionField` in
      `src/automationRuns.ts`) lets the member pick one of the plugin's records: web calls
      `GET <api.url>/automations/records/<recordType>?parent=<the dependsOn input's value>` with the
@@ -84,13 +137,13 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `setTransferButtons`); `Export` sends the selected rows as `query.ids`, else the list's own
      filter as `query.params`, which the export request hands the plugin as they are. The
      shapes, the token `typ` and the two paths are the contract;
-   - segments (`packages/contract/src/pluginFields.ts`, `apps/api/src/modules/views/pluginViews.ts`):
+   - segments (`packages/contract/src/dataPluginFields.ts`, `apps/api/src/modules/views/pluginViews.ts`):
      the manifest's `fields` (`PluginFields`: `code`, `contentType`, `label`, `type`, `options`)
-     become read-only custom fields of each organisation that has the plugin, with `plugin` set
-     (`syncPluginFields`). The plugin writes their values quietly with `fields.setPluginValues`
-     (scope `fields:write`), and members filter (unless `filterable: false`), sort and save
-     views by them while the
-     plugin is installed there with `fields:write` (`fieldShown`); a job with `onInstall`
+     become read-only Data Extensions fields of each organisation that has the plugin, with
+     `plugin` set and the code as key (`syncPluginDataFields`). The plugin writes their values
+     quietly with `dataValues.setPluginValues` (scope `fields:write`), and members filter
+     (`subject.data.<code>`, unless `filterable: false`), sort and save views by them while the
+     plugin is installed there with `fields:write`; a job with `onInstall`
      runs once when an organisation installs the plugin or approves its scopes; a plugin's
      filter fields come with `group: 'plugin'` and its title in `groupLabel`. With `views:read`
      a plugin lists the shared views (`views.list`) and asks which records one matches now
@@ -105,13 +158,26 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      core product ids and picks products. No related rows count 0 and total 0, so "fewer than 3" includes
      them. Core reads only a view the plugin's role owns and has granted; otherwise the rule is
      `INVALID_FILTER`. The path shape, the view's columns and the measures are the contract;
+   - Data Extensions objects (`apps/api/src/modules/dataExtensions/nativeSources.ts`,
+     `apps/api/src/modules/dataExtensions/pluginValues.service.ts`): the manifest's `objects` are
+     record types members add fields to wherever the plugin is installed (an owner may disconnect
+     it in Settings › Data model › Connected plugins). Each names a view its role
+     owns and grants to `erxes_core_reader`, with `id`, a column per own field and
+     `custom_fields jsonb`, where the plugin keeps the added fields' values by field id
+     (a relation's target id, or ids for a many-to-many). The plugin checks a patch with
+     `dataValues.check` before it saves, and core reads the values from the view for
+     `dataValues.get`, formulas and rollups. The view's columns, the map's shape and the check
+     are the contract;
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
-     `CONFIG` (`name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `settings`, `integrations`, `dashboardWidgets`, `floatingWidget`), and its first module
-     renders under `/<path>/*`. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
+     `CONFIG` (`name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
+     renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
+     apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
+     its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
+     its apps. `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
-     once, to its first page, else to its Properties, in "Plugin settings"
+     once, to its first page, else to its record type's Data model fields, in "Plugin settings"
      (`apps/web/src/modules/settings/components/SettingsSidebar.tsx`). `integrations`
      (`TPluginIntegration`: `key`, `icon`, `tabs` of `{ value, label, component }`) give the
      icon and tabs of the integrations the manifest's `integrations` declare (`PluginIntegration`
@@ -138,16 +204,49 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      `Title`, `Actions`, `Detail`, `tabs`, `New`, with `detailPath(id)` under `/<path>/` as the
      expanded page (where the plugin renders erxes-ui's `RecordPage`), `contacts(id)` for
      relation tabs and `activity` for core's timeline
-     (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A type's `properties`
-     (`TRecordProperties`: `type` as `<name>.<thing>`, `values(id)` query options, `save(id, patch)`)
-     give it custom fields: core keeps their definitions (`fields.*` and `fieldGroups.*` take
-     `<plugin>.<type>` while that plugin is installed, else 400 `PLUGIN_NOT_INSTALLED`), draws a
-     Properties tab and their settings page at `/settings/properties/<plugin>.<type>`, which a
-     plugin with settings pages links from its own settings, and the plugin keeps
-     the values, checking a patch with `fields.check` (its own types only) before it saves. `relationTabs` show on the
+     (`apps/web/src/modules/plugins/PluginRecordView.tsx`). A type's `dataFields`
+     (`TRecordDataFields`: `type` as `<name>.<thing>`, `values(id)` query options of the record's
+     `custom_fields` by field id, `save(id, patch)`, and `limits` with `appliesTo(id)`) let
+     members edit its Data Extensions fields: core keeps their definitions (`dataFields.list`,
+     `dataFieldGroups.list`; Settings › Data model at `/settings/data-model/fields/<plugin>.<type>`),
+     draws them under their groups in a Fields tab, and the plugin keeps the values, checking a
+     patch with `dataValues.check` (its own types only, with the record's `appliesTo`) before it
+     saves. Without `dataFields` the tab shows them read only, from the plugin's view. `relationTabs` show on the
      record types their `hosts` name (`core:customer`, `core:company`, a plugin type with
      `contacts`), and on customers and companies when they name none
-     (`apps/web/src/modules/plugins/PluginRelationTabs.tsx`). web validates these and `dashboardWidgets` when it
+     (`apps/web/src/modules/plugins/PluginRelationTabs.tsx`). `recordExtensions`
+     (`TRecordExtension`: `name`, `hosts` of plugin record types, `title`, `icon`, `Detail`, `New`,
+     `Card`) are a plugin's sections on another plugin's records: the host type's plugin draws them
+     where it wants, on its Detail slot with erxes-ui's `RecordExtensions`, in its `New` slot with
+     `useDraftExtensions(type, defaults, contacts)` and on its cards with `RecordCardExtensions`.
+     `hosts: 'all'` puts one on every record: core draws its `Detail` under each plugin record's
+     Detail and on customers and companies (`EveryRecordSections` in
+     `apps/web/src/modules/plugins/PluginRecordSections.tsx`), and a host's `RecordExtensions`
+     leaves it out, so it shows once; its `New` and `Card` go where hosts place them. The host
+     `core:agent` is a made agent's page in Settings › Agents
+     (`apps/web/src/modules/settings/agents/AgentPluginParts.tsx`): an extension's `Detail` shows
+     under Setup and a `relationTabs` entry with that host is a tab, each given the agent's id as
+     `contentId` (no contacts). A
+     host may share the record's or the draft's customer and company as `contacts`
+     (`TRecordExtensionContacts`), with an `onChange` that lets a section set them. A draft section
+     gets the opener's `defaults` and sets its save on its `ref` (`TDraftExtensionProps`,
+     `useImperativeHandle`); the host awaits the hook's `save(id)` once it saved the record, which
+     runs every section's save and toasts each that fails. A `Card` is a line of text on the card
+     (a click on the card opens the record), left off the card when it crashes, and reads its data
+     in batches (`apps/web/src/modules/plugins/PluginRecordExtensions.tsx`). A section's `name` and
+     the props are the contract. `assistantAgents` (`TAssistantAgent`: `key` of a manifest
+     `agents` entry, `icon`, `Card` with `TAssistantAgentCardProps` `agentKey`, `instance`,
+     `threadId`) are how core's one assistant chat draws that agent's conversations: its icon
+     tile, the manifest's `name` and `summary` and the plugin's title as a badge on its tab,
+     history row and header, the `Card` pinned above the transcript (hidden when it fails), and no
+     model picker. erxes-ui's `assistantAgentPath({ plugin, agentKey, instance })` is
+     `/assistant?agent=<plugin>.<key>&instance=<id>`, a blank chat bound to the agent; its first
+     message starts the thread. While the plugin is off, uninstalled, or lacks `agents:run`, the
+     transcript stays and one line replaces the composer
+     (`apps/web/src/modules/assistant/chatAgent.ts`). The starter's helper is the example: an
+     item's "Ask helper" opens it and its card shows the item
+     (`packages/create-erxes/templates/base/ui/src/modules/helper/Helper.tsx`). The `key`, the
+     props and the path are the contract. web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the
@@ -181,7 +280,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      browser: a list's name and its displays' keys are the contract.
      The API compiles the filter with `compileFilter` from `@erxes/plugin-sdk/filter`, the
      compiler core's own lists use (`apps/api/src/modules/views/recordFilter.ts` adds core's
-     custom fields, tags and lookups on top). A field type or operator it accepts is the contract,
+     Data Extensions fields, tags and lookups on top). A field type or operator it accepts is the contract,
      and so is its 400 `INVALID_FILTER`.
      Core has no GraphQL and doesn't provide `@apollo/client`, so a plugin UI that declares it
      shared with `import: false` fails to load. A library goes in `SHARED` when erxes-ui hands

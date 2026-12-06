@@ -12,9 +12,6 @@ allowBuilds:
   tesseract.js: false
   vue-demi: false
 
-minimumReleaseAgeExclude:
-  - '@gscode1/pi-durable-postgres@0.3.0'
-
 # Vite+ runs its own Vite build and Vitest version; dependencies must resolve to the same ones.
 overrides:
   'vite@*': 'npm:@voidzero-dev/vite-plus-core@1.6.0'
@@ -23,8 +20,9 @@ overrides:
   # them (BlockNote, cva, recharts) get cn, so the bundle carries one class merger.
   'clsx': 'npm:cn@0.5.2'
   'tailwind-merge': 'npm:cn@0.5.2'
+  # @a2ui/markdown-it pins dompurify 3.4.11 (CVE-2026-144292, fixed in 3.5.0).
+  'dompurify': '^3.5.0'
 
 patchedDependencies:
   '@dnd-kit/core@6.3.1': patches/@dnd-kit__core@6.3.1.patch
-  '@gscode1/pi-durable-postgres@0.3.0': patches/@gscode1__pi-durable-postgres@0.3.0.patch
   drizzle-zod@0.8.3: patches/drizzle-zod@0.8.3.patch

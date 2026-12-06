@@ -102,9 +102,9 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
     case 'auth.password_set':
       return `${entry.action === 'auth.password_set' ? 'set' : 'changed'} their password`;
     case 'organization.created':
-      return `created the organisation ${label}`;
+      return `created the organization ${label}`;
     case 'organization.updated':
-      return `changed the organisation's ${fields(changes) || 'details'}`;
+      return `changed the organization's ${fields(changes) || 'details'}`;
     case 'user.invited':
       return `invited ${label} as ${value(metadata.role)}`;
     case 'user.role_changed':

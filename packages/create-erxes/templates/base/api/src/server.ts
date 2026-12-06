@@ -1,4 +1,4 @@
-import { bearerOf, verifyCoreJob, verifyPluginCall, verifyPluginSession } from '@erxes/plugin-sdk';
+import { bearerOf, verifyPluginCall, verifyPluginSession } from '@erxes/plugin-sdk';
 import { pluginOpenApi, pluginRestHandler } from '@erxes/plugin-sdk/openapi';
 
 import { onError, ORPCError } from '@orpc/server';
@@ -7,8 +7,8 @@ import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
-import { manifest } from '#/core.ts';
-import { runJob } from '#/jobs.ts';
+import { manifest } from '#/manifest.ts';
+import { coreCalls } from '#/coreCalls.ts';
 import { logger } from '#/logger.ts';
 import { router } from '#/router.ts';
 
@@ -96,25 +96,8 @@ export const createApp = (log = logger) => {
     });
   }
 
-  // Core's jobs (`api/src/jobs.ts`). The token signs the raw body, so it stays text.
-  app.post('/api/jobs/:name', express.text({ type: '*/*' }), async (req, res) => {
-    const body = typeof req.body === 'string' ? req.body : '';
-
-    const job = await verifyCoreJob(req.headers.authorization, body, {
-      coreUrl: config.coreUrl,
-      plugin: PLUGIN,
-    }).catch(() => null);
-
-    if (!job) {
-      res.sendStatus(401);
-
-      return;
-    }
-
-    // A throw answers 500 and core retries it.
-    await runJob(job);
-    res.sendStatus(204);
-  });
+  // Core's calls: jobs, agent setups and events (`src/coreCalls.ts`).
+  app.use('/api', coreCalls);
 
   if (config.uiDir) app.use('/ui', express.static(config.uiDir));
 

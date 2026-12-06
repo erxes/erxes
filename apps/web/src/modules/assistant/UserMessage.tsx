@@ -6,6 +6,10 @@ import {
 } from '@erxes/core-contract';
 import { IconTag } from '@tabler/icons-react';
 import { badgeVariants, cn } from 'erxes-ui';
+import { use } from 'react';
+import { usePluginTitle } from '~/modules/plugins/pluginText';
+import { AgentTile, PluginBadge } from './AgentParts';
+import { ChatAgentContext } from './chatAgent';
 import { CopyButton } from './CopyButton';
 import { MessageAttachments } from './MessageAttachments';
 import { MessageText } from './MessageText';
@@ -68,7 +72,7 @@ const ActionValues = ({ parts }: { parts: AssistantMessagePart[] }) => {
   if (!values.length) return null;
 
   return (
-    <dl className="flex max-w-5/6 flex-col gap-1 rounded-xl border px-3 py-2 text-xs text-muted-foreground">
+    <dl className="flex max-w-5/6 flex-col gap-1 rounded-xl border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
       {values.map(({ name, items }) => (
         <div key={name} className="flex items-center justify-between gap-3">
           <dt className="shrink-0">{name}</dt>
@@ -88,19 +92,44 @@ const automationOf = (parts: AssistantMessagePart[]) =>
     part.type === 'data-automation' ? (AssistantAutomation.safeParse(part['data']).data ?? []) : [],
   )[0];
 
-export const UserMessage = ({ parts }: { parts: AssistantMessagePart[] }) => {
+/** Who posted a message on the member's side when it was not the member: the plugin, by its tile. */
+const PostedBy = ({ plugin }: { plugin: string }) => {
+  const agent = use(ChatAgentContext);
+  const title = usePluginTitle()(plugin);
+
+  return (
+    <span className="flex max-w-5/6 items-center gap-1.5">
+      <AgentTile agent={agent?.plugin === plugin ? agent : { icon: null }} size="sm" />
+      <PluginBadge agent={{ pluginTitle: title }} />
+    </span>
+  );
+};
+
+export const UserMessage = ({
+  parts,
+  postedBy,
+}: {
+  parts: AssistantMessagePart[];
+  postedBy: string | null;
+}) => {
   const text = userText(parts);
   const automation = automationOf(parts);
 
   return (
     <div className="flex flex-col items-end gap-1.5">
+      {postedBy && <PostedBy plugin={postedBy} />}
       <MessageAttachments parts={parts} />
       {text && (
-        <div className="group flex w-full items-start justify-end gap-1">
+        <div className="group flex w-full items-center justify-end gap-1.5">
           <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             <CopyButton text={text} />
           </div>
-          <p className="flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-md bg-muted px-3.5 py-2 text-sm leading-relaxed whitespace-pre-wrap break-words">
+          <p
+            className={cn(
+              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-sm border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
+              postedBy ? 'border-dashed bg-background' : 'border-border/40 bg-muted/75',
+            )}
+          >
             {automation && (
               <span className="flex max-w-40 shrink-0">
                 <RecordChip type="automation" id={automation.id} label={automation.name} />

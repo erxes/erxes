@@ -1,13 +1,28 @@
-import { AGENT_API_TOOLS, AGENT_RUN_STATUSES, AGENT_TEMPLATES } from '@erxes/core-db/enums';
+import {
+  AGENT_API_TOOLS,
+  AGENT_RUN_STATUSES,
+  AGENT_TEMPLATES,
+} from '@erxes/core-db/assistantEnums';
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { agentMemoryContract } from './agentMemory';
 import { AssistantModelId } from './assistant';
 import { ApiKey } from './apiKeys';
 import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { ApiKeyActions, ApiKeyAreas, ApiKeyPlugins, AssistantProvider, PluginName } from './values';
+import { ApiKeyMcpServers } from './mcpServers';
+import {
+  AgentConversationKey,
+  ApiKeyActions,
+  ApiKeyAreas,
+  ApiKeyIntegrations,
+  ApiKeyPlugins,
+  PluginName,
+} from './values';
+import { AssistantProvider } from './assistantProvider';
 
 /** The template an agent started from; each fills in instructions and access. */
 export const AgentTemplate = z.enum(AGENT_TEMPLATES);
@@ -20,14 +35,15 @@ export const Agent = createSelectSchema(agents, {
   provider: AssistantProvider.nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
-}).omit({ orgId: true });
+})
+  .omit({ orgId: true })
+  .extend({
+    inTeam: z.boolean(),
+    /** Tokens it used this UTC month as an AI employee. */
+    usedThisMonth: z.number(),
+  });
 
 export type Agent = z.infer<typeof Agent>;
-
-/** The plugin's key for one conversation, such as its own conversation id. */
-export const AgentConversationKey = z
-  .string()
-  .regex(/^[A-Za-z0-9._-]{1,128}$/, 'letters, digits, dots, hyphens and underscores');
 
 const WebUrl = z.url({ protocol: /^https?$/ }).max(2000);
 
@@ -68,14 +84,25 @@ export const AgentAnswer = z.object({
   blocks: z.array(AgentBlock).max(AGENT_BLOCKS_MAX),
 });
 
+/**
+ * The tokens a run's model replies used, cached prompt tokens counted as input; null when the
+ * provider reported none.
+ */
+export const AgentRunUsage = z.object({
+  usage: z
+    .object({ inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative() })
+    .nullable()
+    .default(null),
+});
+
 /** The conversation a run event is about, and the plugin that talks in it (only it gets the event). */
 const AgentRunEvent = z.object({ agentId: Id, plugin: PluginName, key: AgentConversationKey });
 
-/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer. */
-export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape);
+/** What `core.agent.finished` carries to the plugin that sent the message: the run's answer and tokens. */
+export const AgentFinished = AgentAnswer.extend(AgentRunEvent.shape).extend(AgentRunUsage.shape);
 
-/** What `core.agent.failed` carries to the plugin: why the run gave no answer. */
-export const AgentFailed = AgentRunEvent.extend({ reason: z.string() });
+/** What `core.agent.failed` carries to the plugin: why the run gave no answer, and its tokens. */
+export const AgentFailed = AgentRunEvent.extend({ reason: z.string() }).extend(AgentRunUsage.shape);
 
 /**
  * What `core.agent.handed_off` carries to the plugin: the agent gave the conversation to a person,
@@ -100,6 +127,10 @@ export const AgentCall = z.object({
   status: z.int().nullable(),
   code: z.string().nullable(),
   message: z.string().nullable(),
+  /** The action a call was refused for lacking, so the plugin can tell its user who to ask. */
+  permission: z.string().nullable(),
+  /** Who lacks it when the agent acted for a member: that `member`, or the `agent`'s key. */
+  lacking: z.enum(PERMISSION_LACKING).nullable(),
 });
 
 /** One run of a conversation: the message it answered, the model, its calls and how it ended. */
@@ -145,6 +176,10 @@ export const AgentSettings = z.object({
    */
   portalId: Id.nullable(),
   web: z.boolean(),
+  memory: z.boolean(),
+  inTeam: z.boolean(),
+  /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
+  monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
@@ -154,6 +189,8 @@ const AgentAccess = z.object({
   areas: ApiKeyAreas,
   pluginAccess: ApiKeyPlugins.default({}),
   actions: ApiKeyActions.default({}),
+  integrations: ApiKeyIntegrations.default([]),
+  mcpServers: ApiKeyMcpServers.default([]),
 });
 
 /** A new agent: its settings, the template it came from and what it may do. */
@@ -162,6 +199,9 @@ export const NewAgent = AgentSettings.extend({
   model: AgentSettings.shape.model.default(null),
   portalId: AgentSettings.shape.portalId.default(null),
   web: AgentSettings.shape.web.default(false),
+  memory: AgentSettings.shape.memory.default(true),
+  inTeam: AgentSettings.shape.inTeam.default(false),
+  monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
   template: AgentTemplate.nullable().default(null),
   access: AgentAccess,
 });
@@ -179,6 +219,7 @@ const {
   ASSISTANT_KEY_UNREADABLE,
   ASSISTANT_NO_CONNECTION,
   BEYOND_OWN_PERMISSIONS,
+  LIMIT_EXCEEDED,
 } = ERRORS;
 
 const base = oc.errors(COMMON_ERRORS);
@@ -188,6 +229,7 @@ const running = base.errors({
   ASSISTANT_BUSY,
   ASSISTANT_KEY_UNREADABLE,
   ASSISTANT_NO_CONNECTION,
+  LIMIT_EXCEEDED,
 });
 
 /**
@@ -237,7 +279,8 @@ export const agentsContract = {
       method: 'PATCH',
       path: '/agents/{id}',
       summary: 'Change an agent',
-      description: 'Change its name, instructions, model or the portal whose customers it serves',
+      description:
+        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),
@@ -301,4 +344,5 @@ export const agentsContract = {
       }),
     )
     .output(z.object({ ok: z.literal(true) })),
+  ...agentMemoryContract,
 };

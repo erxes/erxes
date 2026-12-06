@@ -1,10 +1,29 @@
 import type { CursorQuery } from '@erxes/core-contract';
-import { assistantThreads, caller, type Db } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { assistantThreads, caller, type Db, newId } from '@erxes/core-db';
+import { and, eq, ilike, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
+import { matchEveryWord } from '~/lib/search';
 
-export const ownThread = () => eq(assistantThreads.userId, caller('user').userId);
+/** The member's own chats; an AI employee's work and @mention replies run in none of them. */
+export const ownThread = () =>
+  and(eq(assistantThreads.userId, caller('user').userId), eq(assistantThreads.background, false));
+
+type NewThread = Pick<
+  typeof assistantThreads.$inferInsert,
+  'userId' | 'plugin' | 'agentKey' | 'instance' | 'title'
+>;
+
+export const openThread = async (client: Db, values: NewThread) => {
+  const [row] = await client
+    .insert(assistantThreads)
+    .values({ id: newId(), ...values })
+    .returning();
+
+  if (!row) throw new Error('The new thread was not returned');
+
+  return row;
+};
 
 export const findThread = async (client: Db, id: string) => {
   const [row] = await client
@@ -18,7 +37,10 @@ export const findThread = async (client: Db, id: string) => {
   return row;
 };
 
-export const listThreads = (client: Db, query: CursorQuery & { pinned?: boolean }) =>
+export const listThreads = (
+  client: Db,
+  query: CursorQuery & { pinned?: boolean; search?: string },
+) =>
   keysetPage(
     client,
     {
@@ -27,7 +49,12 @@ export const listThreads = (client: Db, query: CursorQuery & { pinned?: boolean 
       createdAt: assistantThreads.updatedAt,
       scope: ownThread(),
     },
-    query.pinned === undefined ? undefined : eq(assistantThreads.pinned, query.pinned),
+    and(
+      query.pinned === undefined ? undefined : eq(assistantThreads.pinned, query.pinned),
+      query.search
+        ? matchEveryWord(query.search, (pattern) => ilike(assistantThreads.title, pattern))
+        : undefined,
+    ),
     query,
     (where, orderBy, limit) =>
       client

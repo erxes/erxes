@@ -1,7 +1,10 @@
+import { newId } from '@erxes/core-db';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { pluginApi } from './pluginApi';
 import { useTwoOrgs } from './support';
+
+const paragraph = (content: unknown[]) => ({ id: newId(), type: 'paragraph', content });
 
 describe(
   'timelines: plugin records, search, logged calls, reactions, plugin edits',
@@ -197,6 +200,40 @@ describe(
         t.hr().activities.importNote({ ...note, targetType: 'ecom.order', dedupeKey: 'x' }),
       ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
       await expect(t.owner().activities.importNote(note)).rejects.toMatchObject({ status: 403 });
+    });
+
+    it('imports a note from the old block editor as its text, with its mentions', async () => {
+      const target = { targetType: 'hr.employee', targetId: 'emp-4' };
+
+      await t.hr().activities.importNote({
+        ...target,
+        body: JSON.stringify([
+          paragraph([
+            { type: 'mention', props: { fullName: 'Bold Bat', _id: t.ids.member } },
+            { type: 'text', text: ' Status: fixed', styles: { bold: true } },
+          ]),
+          paragraph([
+            { type: 'text', text: 'PR: ' },
+            {
+              type: 'link',
+              href: 'https://example.com/pr/1',
+              content: [{ type: 'text', text: 'the PR' }],
+            },
+          ]),
+          { id: newId(), type: 'numberedListItem', content: [{ type: 'text', text: 'Deploy' }] },
+          { id: newId(), type: 'numberedListItem', content: [{ type: 'text', text: 'Check' }] },
+        ]),
+        authorId: t.ids.member,
+        createdAt: '2020-01-02T03:04:05.000Z',
+        dedupeKey: 'note-blocks-1',
+      });
+
+      const [entry] = (await t.owner().activities.list({ ...target, kind: 'notes' })).data;
+
+      expect(entry?.note).toMatchObject({
+        body: '@Bold Bat Status: fixed\nPR: the PR (https://example.com/pr/1)\n1. Deploy\n2. Check',
+        mentions: [t.ids.member],
+      });
     });
 
     it('asks the plugin whether a member may read a record with recordAccess', async () => {

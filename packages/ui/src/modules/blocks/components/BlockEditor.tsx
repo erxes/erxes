@@ -9,13 +9,16 @@ import {
 } from 'erxes-ui/modules/blocks/hooks/useBlockEditorKeys';
 import type { BlockEditorProps } from 'erxes-ui/modules/blocks/types/TextEditor';
 import { BlockNoteView } from '@blocknote/shadcn';
-import { SlashMenu } from 'erxes-ui/modules/blocks/components/SlashMenu';
+import { MentionMenu, SlashMenu } from 'erxes-ui/modules/blocks/components/SlashMenu';
 import { TableHandleWithRemove } from 'erxes-ui/modules/blocks/components/TableHandleWithRemove';
 import { Toolbar } from 'erxes-ui/modules/blocks/components/BlockToolbar';
 import { cn } from 'erxes-ui/lib/utils';
 import { cva } from 'class-variance-authority';
 import { editorUIComponents } from 'erxes-ui/modules/blocks/constant/toolbar/editorUIComponents';
-import { useSlashMenuItems } from 'erxes-ui/modules/blocks/hooks/useSlashMenuItems';
+import {
+  useMentionMenuItems,
+  useSlashMenuItems,
+} from 'erxes-ui/modules/blocks/hooks/useSlashMenuItems';
 import { themeState } from 'erxes-ui/state/themeState';
 import { useAtomValue } from 'jotai';
 
@@ -34,6 +37,42 @@ const blockEditorVariants = cva('erxes-blocknote transition', {
   defaultVariants: { variant: 'default' },
 });
 
+/** The `/` menu, and the `@` menu when the caller lists people to mention; above the cursor when `onTop`. */
+const SuggestionMenus = ({
+  editor,
+  additionalSlashMenuItems,
+  mentionItems,
+  onTop,
+}: Pick<BlockEditorProps, 'editor' | 'additionalSlashMenuItems' | 'mentionItems'> & {
+  onTop: boolean;
+}) => {
+  const getSlashMenuItems = useSlashMenuItems(editor, additionalSlashMenuItems);
+  const getMentionMenuItems = useMentionMenuItems(editor, mentionItems);
+
+  const floatingUIOptions = onTop
+    ? { useFloatingOptions: { placement: 'top-start' as const } }
+    : undefined;
+
+  return (
+    <>
+      <SuggestionMenuController
+        triggerCharacter="/"
+        getItems={getSlashMenuItems}
+        suggestionMenuComponent={SlashMenu}
+        floatingUIOptions={floatingUIOptions}
+      />
+      {mentionItems && (
+        <SuggestionMenuController
+          triggerCharacter="@"
+          getItems={getMentionMenuItems}
+          suggestionMenuComponent={MentionMenu}
+          floatingUIOptions={floatingUIOptions}
+        />
+      )}
+    </>
+  );
+};
+
 export const BlockEditor = ({
   editor,
   onFocus,
@@ -50,10 +89,10 @@ export const BlockEditor = ({
   linkToolbar = true,
   slashMenuOnTop = false,
   additionalSlashMenuItems,
+  mentionItems,
 }: BlockEditorProps) => {
   const theme = useAtomValue(themeState);
   const [focus, setFocus] = useState(false);
-  const getSlashMenuItems = useSlashMenuItems(editor, additionalSlashMenuItems);
   const editable = !readonly && !disabled;
 
   const { onKeyDownCapture, onKeyUpCapture, clearMarksAfterDelete } = useBlockEditorKeys(
@@ -95,13 +134,11 @@ export const BlockEditor = ({
           shadCNComponents={editorUIComponents}
           style={style}
         >
-          <SuggestionMenuController
-            triggerCharacter="/"
-            getItems={getSlashMenuItems}
-            suggestionMenuComponent={SlashMenu}
-            floatingUIOptions={
-              slashMenuOnTop ? { useFloatingOptions: { placement: 'top-start' } } : undefined
-            }
+          <SuggestionMenus
+            editor={editor}
+            additionalSlashMenuItems={additionalSlashMenuItems}
+            mentionItems={mentionItems}
+            onTop={slashMenuOnTop}
           />
           {formattingToolbar && <Toolbar />}
           <TableHandlesController tableHandle={TableHandleWithRemove} />

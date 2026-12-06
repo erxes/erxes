@@ -72,11 +72,7 @@ export const TextField = createComponentImplementation(TextFieldApi, ({ props })
       ) : (
         <Input
           {...shared}
-          type={
-            { number: 'number', obscured: 'password', shortText: 'text' }[
-              props.variant ?? 'shortText'
-            ]
-          }
+          type={props.variant === 'number' ? 'number' : 'text'}
           onChange={(event) => props.setValue(event.target.value)}
         />
       )}

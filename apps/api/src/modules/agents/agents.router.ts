@@ -1,41 +1,34 @@
-import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import type { coreContract } from '@erxes/core-contract';
+import { AgentFailed, type coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { fail } from '~/http/errors';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
-import { scoped, unscoped } from '~/orpc';
+import { audited, recordOf, scoped, unscoped } from '~/orpc';
 import {
   agentDetails,
   agentOrThrow,
-  conversationsOf,
   createAgent,
   listAgents,
   notifyRun,
-  openChat,
-  removeAgent,
-  restartConversation,
-  tryKey,
   updateAgent,
 } from './agents.service';
 import { madeAgentName } from './agent';
+import { conversationsOf, openChat, restartConversation, tryKey } from './agentChats.service';
 import {
-  agentNamed,
-  askAgent,
-  removeAgent as removeConversation,
-  startRun,
-  storageKeyOf,
-} from './host';
-import { conversationRuns, runFailureText } from './runs';
-import { StorageBusy } from './storage';
-
-const busy = (error: unknown) => {
-  if (error instanceof StorageBusy) {
-    throw fail('ASSISTANT_BUSY', 'Another server runs this conversation; try again shortly');
-  }
-
-  throw error;
-};
+  agentMemories,
+  agentSkillsOf,
+  clearAgentMemories,
+  removeAgentMemory,
+  removeAgentSkill,
+  removeAgentWithMind,
+  saveAgentMemory,
+  saveAgentSkill,
+} from './agentMind.service';
+import { askAgent, startRun } from './agentRun';
+import { removeAgent as removeConversation, storageKeyOf } from './host';
+import { agentNamed } from './names';
+import { conversationRuns, type RunUsage, whenUnanswered } from './runs';
+import { busy } from './storage';
+import { chargeTo, refuseOverLimit } from './usage';
 
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
@@ -43,31 +36,37 @@ type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit']
 const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
-  const chat = await withOrg(orgId, async (tx) => {
-    await agentOrThrow(tx, id);
+  const { chat, row } = await withOrg(orgId, async (tx) => {
+    const found = await agentOrThrow(tx, id);
 
-    return openChat(tx, { agentId: id, key, customerId: customerId ?? null });
+    await refuseOverLimit(tx, found);
+
+    return {
+      row: found,
+      chat: await openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
+    };
   });
 
   const scope = { orgId, key };
+  const agent = agentNamed(madeAgentName(id));
 
-  const submission = await startRun(agentNamed(madeAgentName(id)), scope, {
+  const submission = await startRun(agent, scope, {
     type: 'input',
     content: text,
     ...(requestId ? { requestId } : {}),
   }).catch(busy);
 
   // An answer reaches the plugin from the run (madeAgent); a run that ends without one, from here.
-  const failed = (reason: string) =>
-    notifyRun(orgId, 'core.agent.failed', { agentId: id, plugin: chat.plugin, key, reason });
+  const failed = async (reason: string, usage: RunUsage) => {
+    await chargeTo(orgId, row)(usage);
+    await notifyRun(
+      orgId,
+      'core.agent.failed',
+      AgentFailed.parse({ agentId: id, plugin: chat.plugin, key, reason, usage }),
+    );
+  };
 
-  void submission.wait(BACKGROUND_CONTEXT).then(
-    (settled) =>
-      settled.status === 'done'
-        ? undefined
-        : failed(runFailureText(settled.reason, settled.detail)),
-    (error: unknown) => failed(error instanceof Error ? error.message : 'failed'),
-  );
+  whenUnanswered(submission, { orgId, storageKey: storageKeyOf(agent, key) }, failed);
 
   return { ok: true as const };
 };
@@ -82,13 +81,23 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
   const agent = agentNamed(madeAgentName(id));
   const scope = { orgId, key: tryKey(userId) };
 
-  await withOrg(orgId, async (tx) => {
-    await agentOrThrow(tx, id);
+  const row = await withOrg(orgId, async (tx) => {
+    const found = await agentOrThrow(tx, id);
+
+    await refuseOverLimit(tx, found);
 
     if (restart) await removeConversation(tx, agent, scope);
+
+    return found;
   });
 
-  return askAgent(agent, scope, { type: 'input', content: text }).catch(busy);
+  return askAgent(
+    agent,
+    scope,
+    { type: 'input', content: text },
+    undefined,
+    chargeTo(orgId, row),
+  ).catch(busy);
 };
 
 /** The runs of the conversations the caller may read, read outside a transaction. */
@@ -109,16 +118,48 @@ const runsOf = async (id: string, key: string | undefined) => {
 
 export const agentsRouter = {
   list: scoped.agents.list.handler(() => listAgents(db())),
-  get: scoped.agents.get.handler(({ input }) => agentDetails(db(), input.id)),
+  get: unscoped.agents.get.handler(({ input }) => agentDetails(input.id)),
   create: scoped.agents.create.handler(({ input }) => createAgent(db(), input)),
   update: scoped.agents.update.handler(({ input: { id, ...input } }) =>
     updateAgent(db(), id, input),
   ),
-  remove: scoped.agents.remove.handler(({ input }) => removeAgent(db(), input.id)),
+  remove: scoped.agents.remove.handler(({ input }) => removeAgentWithMind(db(), input.id)),
   try: unscoped.agents.try.handler(({ input }) => tryAgent(input.id, input.text, input.restart)),
   runs: unscoped.agents.runs.handler(({ input }) => runsOf(input.id, input.key)),
   restart: scoped.agents.restart.handler(({ input }) =>
     restartConversation(db(), input.id, input.key),
   ),
   submit: unscoped.agents.submit.handler(({ input }) => submitToAgent(input)),
+  memories: scoped.agents.memories.handler(({ input }) => agentMemories(db(), input.id)),
+  saveMemory: scoped.agents.saveMemory.handler(({ input: { id, ...change } }) =>
+    audited(
+      (tx) => saveAgentMemory(tx, id, change),
+      (row) => recordOf('agent', 'memory_saved', id, { label: row.key }),
+    ),
+  ),
+  removeMemory: scoped.agents.removeMemory.handler(({ input }) =>
+    audited(
+      (tx) => removeAgentMemory(tx, input.id, input.memoryId),
+      () => recordOf('agent', 'memory_removed', input.id),
+    ),
+  ),
+  clearMemories: scoped.agents.clearMemories.handler(({ input }) =>
+    audited(
+      (tx) => clearAgentMemories(tx, input.id),
+      () => recordOf('agent', 'memories_cleared', input.id),
+    ),
+  ),
+  skills: scoped.agents.skills.handler(({ input }) => agentSkillsOf(db(), input.id)),
+  saveSkill: scoped.agents.saveSkill.handler(({ input: { id, ...change } }) =>
+    audited(
+      (tx) => saveAgentSkill(tx, id, change),
+      (row) => recordOf('agent', 'skill_saved', id, { label: row.name }),
+    ),
+  ),
+  removeSkill: scoped.agents.removeSkill.handler(({ input }) =>
+    audited(
+      (tx) => removeAgentSkill(tx, input.id, input.skillId),
+      () => recordOf('agent', 'skill_removed', input.id),
+    ),
+  ),
 };

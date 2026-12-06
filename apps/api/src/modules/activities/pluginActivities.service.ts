@@ -1,15 +1,25 @@
 import type { ActivityInput, coreContract } from '@erxes/core-contract';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { activities, caller, companies, customers, type Db, newId, notes } from '@erxes/core-db';
+import {
+  activities,
+  caller,
+  companies,
+  customers,
+  type Db,
+  newId,
+  notes,
+  users,
+} from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PgInsertValue } from 'drizzle-orm/pg-core';
-import { notFound } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { guardDeletions } from '~/lib/deletionGuard';
-import { assertMembers, assertPluginNamespace } from '~/lib/guards';
+import { noteText } from '~/lib/editorText';
+import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { oneRow } from '~/lib/rows';
 import { notify } from '~/modules/notifications/notifications.service';
 import { entryById } from './activities.service';
-import { assertTimelineAccess, isCoreTarget } from './timelineAccess';
+import { assertTimelineAccess, isCoreTarget, isOtherPlugins } from './timelineAccess';
 
 /**
  * A plugin event on a record someone owns reaches the owner's inbox for that
@@ -71,6 +81,29 @@ const insertOnce = async (
   return { id: existing.id, created: false };
 };
 
+const assertAsItselfNow = async (
+  client: Db,
+  plugin: string,
+  input: { actorUserId?: string; occurredAt?: string },
+) => {
+  if (input.occurredAt)
+    throw fail('NOT_ALLOWED', 'An entry on another plugin’s record is dated when it is written');
+
+  if (!input.actorUserId) return;
+
+  const [actor] = await client
+    .select({ plugin: users.plugin })
+    .from(users)
+    .where(eq(users.id, input.actorUserId))
+    .limit(1);
+
+  if (actor?.plugin !== plugin)
+    throw fail(
+      'NOT_ALLOWED',
+      'On another plugin’s record a plugin writes as itself or its own bot',
+    );
+};
+
 /**
  * A plugin adds an entry to a customer's or company's timeline. With a
  * `dedupeKey`, a retry returns the entry made the first time (`created: false`).
@@ -80,7 +113,9 @@ export const createPluginActivity = async (client: Db, input: ActivityInput) => 
 
   assertPluginNamespace(plugin, input.type);
   await assertTimelineAccess(client, input.targetType, input.targetId);
-  await assertMembers(client, [input.actorUserId]);
+  await assertActors(client, [input.actorUserId]);
+
+  if (isOtherPlugins(plugin, input.targetType)) await assertAsItselfNow(client, plugin, input);
 
   const entry = await insertOnce(client, {
     id: newId(),
@@ -116,7 +151,11 @@ export const importPluginNote = async (
   const { plugin } = caller('plugin');
 
   await assertTimelineAccess(client, input.targetType, input.targetId);
-  await assertMembers(client, [input.authorId]);
+
+  if (isOtherPlugins(plugin, input.targetType))
+    throw fail('NOT_ALLOWED', 'Notes come in on customers, companies and the plugin’s own records');
+
+  await assertActors(client, [input.authorId]);
 
   const entry = await insertOnce(client, {
     id: newId(),
@@ -130,7 +169,7 @@ export const importPluginNote = async (
     occurredAt: new Date(input.createdAt),
   });
 
-  if (entry.created) await client.insert(notes).values({ id: entry.id, body: input.body });
+  if (entry.created) await client.insert(notes).values({ id: entry.id, ...noteText(input.body) });
 
   return { activity: await entryById(client, entry.id), created: entry.created };
 };

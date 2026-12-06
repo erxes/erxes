@@ -1,0 +1,1 @@
+ALTER TABLE "core_automations" ADD COLUMN "kind" text GENERATED ALWAYS AS ((CASE WHEN definition->'steps'->0->>'type' = 'ai' THEN 'ai' ELSE 'flow' END)) STORED NOT NULL;

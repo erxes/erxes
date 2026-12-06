@@ -1,15 +1,20 @@
 import type { DefaultReactSuggestionItem } from '@blocknote/react';
 import type { BLOCK_SCHEMA } from 'erxes-ui/modules/blocks/constant/blockEditorSchema';
 
+/** Suggestion items, or a function of the editor that returns them. */
+type SuggestionItems =
+  | DefaultReactSuggestionItem[]
+  | ((editor: IBlockEditor) => DefaultReactSuggestionItem[]);
+
 export interface BlockEditorProps {
   editor: IBlockEditor;
   onFocus?: () => void;
   onBlur?: () => void;
   onPaste?: (event: ClipboardEvent) => void;
   onChange?: () => void;
-  additionalSlashMenuItems?:
-    | DefaultReactSuggestionItem[]
-    | ((editor: IBlockEditor) => DefaultReactSuggestionItem[]);
+  additionalSlashMenuItems?: SuggestionItems;
+  /** The people `@` lists; typing narrows them and picking one runs its `onItemClick`. No `@` menu without them. */
+  mentionItems?: SuggestionItems;
   readonly?: boolean;
   children?: React.ReactNode;
   className?: string;

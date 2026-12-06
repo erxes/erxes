@@ -13,13 +13,17 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { AccessSection } from '../developer/keys/KeyAccess';
 import { fitLimits, type KeyDraft, keyRules, newDraft } from '../developer/keys/keyDraft';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { AgentFields } from './AgentFields';
+import { AGENT_MODES, AgentFields, type AgentMode, ModeSwitch } from './AgentFields';
 import { type Template, TEMPLATES, templateAccess } from './agentTemplates';
+import { withContacts } from './teamAccess';
+
+const BLANK = TEMPLATES.find((template) => template.id === null) ?? null;
 
 const TemplateCard = ({
   template,
@@ -48,7 +52,9 @@ const TemplateCard = ({
       </span>
       {missing && (
         <span className="text-xs text-muted-foreground">
-          {t('needs-plugin', 'Needs the {{plugin}} plugin', { plugin: template.plugin })}
+          {t('needs-plugin', 'Needs {{plugin}}', {
+            plugin: plugin?.title ?? template.pluginTitle,
+          })}
         </span>
       )}
     </button>
@@ -56,10 +62,12 @@ const TemplateCard = ({
 };
 
 const AgentForm = ({
+  mode,
   template,
   plugin,
   portalId,
 }: {
+  mode: AgentMode;
   template: Template;
   plugin: KeyPlugin | undefined;
   portalId: string | null;
@@ -69,44 +77,53 @@ const AgentForm = ({
   const navigate = useNavigate();
   const client = useQueryClient();
   const giver = useGiver();
+  const team = mode === 'team';
 
   const [draft, setDraft] = useState<AgentSettings>({
     name: template.name,
     instructions: template.instructions,
     provider: null,
     model: null,
-    portalId,
+    portalId: team ? null : portalId,
     web: false,
+    memory: true,
+    inTeam: team,
+    monthlyTokenLimit: null,
   });
 
-  const [access, setAccess] = useState<KeyDraft>(() => ({
-    ...newDraft(giver),
-    preset: 'custom',
-    ...templateAccess(template, plugin),
-  }));
+  const [access, setAccess] = useState<KeyDraft>(() => {
+    const start: KeyDraft = {
+      ...newDraft(giver),
+      preset: 'custom',
+      ...templateAccess(template, plugin),
+    };
+
+    return team ? withContacts(start, giver) : start;
+  });
 
   const create = useMutation(
     orpc.agents.create.mutationOptions({
       onSuccess: (agent) => {
         void client.invalidateQueries({ queryKey: orpc.agents.list.key() });
+        void client.invalidateQueries({ queryKey: orpc.users.key() });
         void navigate(paths.settings.agentOf(agent.id));
       },
       onError: (failure) =>
         toast({
           variant: 'destructive',
-          title: t('create-failed', 'Could not make the agent'),
+          title: t('create-failed', 'Could not make it'),
           description: messageOf(failure),
         }),
     }),
   );
 
-  const { areas, pluginAccess, actions } = keyRules(access);
+  const { areas, pluginAccess, actions, integrations, mcpServers } = keyRules(access);
   const ready = draft.name.trim() && draft.instructions.trim();
 
   return (
     <div className="space-y-4">
       <AgentFields draft={draft} onChange={setDraft} />
-      <AccessSection draft={access} onChange={(next) => setAccess(fitLimits(next))} />
+      <AccessSection agent draft={access} onChange={(next) => setAccess(fitLimits(next))} />
       <div className="flex justify-end">
         <Button
           disabled={create.isPending || !ready}
@@ -114,22 +131,30 @@ const AgentForm = ({
             create.mutate({
               ...draft,
               template: template.id,
-              access: { areas, pluginAccess, actions },
+              access: { areas, pluginAccess, actions, integrations, mcpServers },
             })
           }
         >
           {create.isPending && <Spinner size="sm" />}
-          {t('create', 'Make agent')}
+          {team
+            ? t('create-team', 'Make AI employee')
+            : t('create-customers', 'Make customer agent')}
         </Button>
       </div>
     </div>
   );
 };
 
-/** Settings › Agents › New: pick a template, then change its words and model. */
+/** Settings › AI employees › New: an AI employee, or a customer agent from a template. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { plugins, loading } = useKeyPlugins();
+
+  const [mode, setMode] = useQueryState(
+    'mode',
+    parseAsStringLiteral(AGENT_MODES).withDefault('team'),
+  );
+
   const [picked, setPicked] = useState<Template | null>(null);
   const portals = useQuery(orpc.portals.list.queryOptions());
   const pluginOf = (template: Template) => plugins.find(({ name }) => name === template.plugin);
@@ -141,49 +166,63 @@ export const NewAgentPage = () => {
         )?.id ?? null)
       : null;
 
+  const switchMode = (next: AgentMode) => {
+    setPicked(null);
+    void setMode(next);
+  };
+
+  const template = mode === 'team' ? BLANK : picked;
+
   return (
     <PageContainer>
       <PageHeader>
         <PageHeader.Start>
           <AppBreadcrumb
             items={[
-              { label: t('title', 'Agents'), to: paths.settings.agents, icon: IconRobot },
-              { label: t('add', 'New agent'), to: paths.settings.agentNew },
+              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
+              {
+                label:
+                  mode === 'team'
+                    ? t('add', 'New AI employee')
+                    : t('add-customers', 'New customer agent'),
+                to: paths.settings.agentNew,
+              },
             ]}
           />
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-3xl space-y-4 p-6">
+          <ModeSwitch mode={mode} onChange={switchMode} />
           {loading || portals.isPending ? (
             <Spinner className="mx-auto my-12" />
-          ) : picked ? (
+          ) : template ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
-                <IconArrowLeft />
-                {t('templates', 'Templates')}
-              </Button>
-              <AgentForm template={picked} plugin={pluginOf(picked)} portalId={portalOf(picked)} />
+              {mode === 'customers' && (
+                <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
+                  <IconArrowLeft />
+                  {t('templates', 'Templates')}
+                </Button>
+              )}
+              <AgentForm
+                key={`${mode}-${template.id ?? 'blank'}`}
+                mode={mode}
+                template={template}
+                plugin={pluginOf(template)}
+                portalId={portalOf(template)}
+              />
             </>
           ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  'templates-intro',
-                  'Start from what it sells. Each template opens only what it needs to read, and you can change everything after.',
-                )}
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {TEMPLATES.map((template) => (
-                  <TemplateCard
-                    key={template.id ?? 'blank'}
-                    template={template}
-                    plugin={pluginOf(template)}
-                    onPick={() => setPicked(template)}
-                  />
-                ))}
-              </div>
-            </>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {TEMPLATES.map((candidate) => (
+                <TemplateCard
+                  key={candidate.id ?? 'blank'}
+                  template={candidate}
+                  plugin={pluginOf(candidate)}
+                  onPick={() => setPicked(candidate)}
+                />
+              ))}
+            </div>
           )}
         </div>
       </ScrollArea>

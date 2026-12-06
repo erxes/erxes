@@ -1,7 +1,9 @@
 import { ASSISTANT_ACCESS } from './assistantPolicies';
+import { AUTH_ACCESS } from './authPolicies';
 import { MESSAGING_ACCESS } from './messagingPolicies';
 import { MEMBER, needs, type Policy, type ProcedurePath, PUBLIC } from './policyRules';
 import { CUSTOMER_ACCESS } from './customerPolicies';
+import { DATA_EXTENSION_ACCESS } from './dataExtensionPolicies';
 import { PAYMENT_ACCESS } from './paymentPolicies';
 import { SUPPORT_ACCESS } from './supportPolicies';
 import { INTEGRATION_ACCESS } from './integrationPolicies';
@@ -40,6 +42,19 @@ export const ACCESS = {
   // A plugin reads and restarts only the conversations it talks in.
   'agents.runs': { member: 'assistant.manage', plugin: 'installed' },
   'agents.restart': { member: 'assistant.manage', plugin: 'installed' },
+  'agents.memories': needs('assistant.manage'),
+  'agents.saveMemory': needs('assistant.manage'),
+  'agents.removeMemory': needs('assistant.manage'),
+  'agents.clearMemories': needs('assistant.manage'),
+  'agents.skills': needs('assistant.manage'),
+  'agents.saveSkill': needs('assistant.manage'),
+  'agents.removeSkill': needs('assistant.manage'),
+  // A plugin runs its own agents, with the owner's approval to spend the AI provider's credit.
+  'agents.pluginThread': { plugin: 'agents:run' },
+  'agents.pluginSubmit': { plugin: 'agents:run' },
+  'agents.pluginAsk': { plugin: 'agents:run' },
+  'agents.pluginRuns': { plugin: 'agents:run' },
+  'agents.pluginRestart': { plugin: 'agents:run' },
   ...ASSISTANT_ACCESS,
   ...MESSAGING_ACCESS,
   // Each member's own keys; api_keys.manage reaches everyone's (apiKeys.service).
@@ -62,21 +77,7 @@ export const ACCESS = {
   'audit.removeStream': needs('audit.stream'),
   'audit.testStream': needs('audit.stream'),
 
-  'auth.setupStatus': PUBLIC,
-  'auth.setup': PUBLIC,
-  'auth.signIn': PUBLIC,
-  'auth.signOut': PUBLIC,
-  'auth.signOutEverywhere': MEMBER,
-  'auth.signInTwoFactor': PUBLIC,
-  'auth.twoFactorSetup': MEMBER,
-  'auth.twoFactorEnable': MEMBER,
-  'auth.twoFactorDisable': MEMBER,
-  'auth.twoFactorRecoveryCodes': MEMBER,
-  'auth.requestPasswordReset': PUBLIC,
-  'auth.resetPassword': PUBLIC,
-  'auth.invitation': PUBLIC,
-  'auth.acceptInvitation': PUBLIC,
-  'auth.me': MEMBER,
+  ...AUTH_ACCESS,
   // Transfer checks per record type: contacts.import and contacts.export for core's,
   // the manifest's exportPermission and importPermission for a plugin's.
   'transfer.types': MEMBER,
@@ -107,10 +108,10 @@ export const ACCESS = {
   'views.fields': MEMBER,
   'views.matches': { plugin: 'views:read' },
   'saas.plan': MEMBER,
+  // Every member sees whether the license holds; who manages plugins asks erxes.io again.
+  'license.status': MEMBER,
+  'license.refresh': needs('plugins.manage'),
   'saas.pluginPlan': { plugin: 'installed' },
-  'auth.onboarded': MEMBER,
-  'auth.changePassword': MEMBER,
-  'auth.signIns': MEMBER,
 
   ...CUSTOMER_ACCESS,
 
@@ -153,29 +154,7 @@ export const ACCESS = {
   'events.retryFailures': needs('events.view'),
   'events.dismissFailures': needs('events.view'),
 
-  // Plugins read product groups (with products:read) and their own record types' (the service checks).
-  'fieldGroups.list': { member: 'any', plugin: 'installed' },
-  'fieldGroups.create': needs('properties.manage'),
-  'fieldGroups.update': needs('properties.manage'),
-  'fieldGroups.reorder': needs('properties.manage'),
-  'fieldGroups.archive': needs('properties.manage'),
-  'fieldGroups.restore': needs('properties.manage'),
-  'fieldGroups.remove': needs('properties.manage'),
-
-  // Plugins read product fields (with products:read) and their own record types' (the service checks).
-  'fields.list': { member: 'any', plugin: 'installed' },
-  'fields.usage': MEMBER,
-  'fields.create': needs('properties.manage'),
-  'fields.update': needs('properties.manage'),
-  'fields.reorder': needs('properties.manage'),
-  'fields.archive': needs('properties.manage'),
-  'fields.restore': needs('properties.manage'),
-  'fields.removeUnused': needs('properties.manage'),
-  'fields.remove': needs('properties.manage'),
-  // A plugin writes its own fields' values (the manifest's `fields`).
-  'fields.setPluginValues': { plugin: 'fields:write' },
-  // A plugin checks values of its own record types' fields, which it keeps (the service checks the type).
-  'fields.check': { plugin: 'installed' },
+  ...DATA_EXTENSION_ACCESS,
 
   'files.createUpload': { member: 'any', plugin: 'files:write' },
   'files.complete': { member: 'any', plugin: 'files:write' },
@@ -226,6 +205,8 @@ export const ACCESS = {
   'portals.removeKey': needs('portals.manage'),
   'portalAuth.token': PUBLIC,
   'customerAccounts.list': needs('contacts.view'),
+  'customerAccounts.remove': needs('contacts.delete'),
+  'customerAccounts.import': needs('portals.manage'),
 
   'tags.list': { member: 'any', plugin: 'products:read' },
   'tags.create': needs('tags.manage'),
@@ -300,6 +281,7 @@ export const ACCESS = {
   'products.list': { member: 'any', plugin: 'products:read' },
   'products.get': { member: 'any', plugin: 'products:read' },
   'products.lookup': { member: 'any', plugin: 'products:read' },
+  'products.nextCode': { member: 'any', plugin: 'products:read' },
   'products.create': { member: 'products.manage', plugin: 'products:write' },
   'products.update': { member: 'products.manage', plugin: 'products:write' },
   'products.use': { plugin: 'products:write' },

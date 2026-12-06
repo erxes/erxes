@@ -5,11 +5,13 @@ import {
   IconBuildingCommunity,
   IconChecklist,
   IconCode,
+  IconCashRegister,
   IconCreditCard,
   IconLayoutGrid,
   IconLogin2,
   IconMail,
   IconMessageCircle,
+  IconReportMoney,
   IconShare3,
   IconSparkles,
 } from '@tabler/icons-react';
@@ -41,12 +43,14 @@ const useCategoryLabel = () => {
   return (category: Category) =>
     ({
       payments: t('payments', 'Payment gateways'),
+      card_terminals: t('card_terminals', 'Card terminals'),
       banks: t('banks', 'Banks'),
       sign_in: t('sign_in', 'Customer sign-in'),
       social: t('social', 'Social media'),
       messaging: t('messaging', 'Messaging'),
       email: t('email', 'Mail service'),
       government: t('government', 'Government'),
+      accounting: t('accounting', 'Accounting and ERP'),
       developer: t('developer', 'Developer tools'),
       productivity: t('productivity', 'Productivity'),
       ai: t('ai', 'AI Provider'),
@@ -114,12 +118,14 @@ const Section = ({ title, items }: { title: string; items: Placed[] }) => {
 
 const CATEGORY_ICONS: Record<Category, Icon> = {
   payments: IconCreditCard,
+  card_terminals: IconCashRegister,
   banks: IconBuildingBank,
   sign_in: IconLogin2,
   social: IconShare3,
   messaging: IconMessageCircle,
   email: IconMail,
   government: IconBuildingCommunity,
+  accounting: IconReportMoney,
   developer: IconCode,
   productivity: IconChecklist,
   ai: IconSparkles,

@@ -236,11 +236,15 @@ export {
 
 export { MemberInline, SelectMember } from './modules/pickers/SelectMember';
 
+export { AiMark, isAiMember } from './modules/pickers/AiMark';
+
+export { BotBadge } from './modules/pickers/BotBadge';
+
 export {
   LookupPicker,
-  useContactOptions,
   type Tag,
   type TagsQuery,
+  useContactOptions,
   useMemberOptions,
   useProductOptions,
   useTagOptions,
@@ -427,18 +431,29 @@ export { SexCode } from './types/SexCode';
 export {
   DASHBOARD_WIDGET_PREVIEWS,
   type IUIConfig,
+  type TAssistantAgent,
+  type TAssistantAgentCardProps,
   type TDashboardWidget,
   type TDashboardWidgetPreview,
+  type TDraftExtensionHandle,
+  type TDraftExtensionProps,
+  type TDraftExtensionSave,
   type TIntegrationTab,
   type TIntegrationUI,
   type TPanelRecordType,
   type TPluginIntegration,
+  type TPluginReport,
+  type TPluginReportProps,
   type TPluginSettingsPage,
-  type TPropertyLimit,
-  type TPropertyValue,
+  type TDataValue,
+  type TFieldGroupLimit,
   type TRecordContacts,
-  type TRecordProperties,
+  type TRecordContactsChange,
+  type TRecordDataFields,
   type TRecordDraftProps,
+  type TRecordExtension,
+  type TRecordExtensionContacts,
+  type TRecordExtensionProps,
   type TRecordSection,
   type TRecordSectionProps,
   type TRecordSlotProps,
@@ -448,6 +463,8 @@ export {
 } from './types/UIConfig';
 
 export { isUndefinedOrNull } from './utils/IsUndefinedOrNull';
+
+export { assistantAgentPath } from './utils/assistant-agent';
 
 export { readImage } from './utils/core';
 
@@ -477,6 +494,17 @@ export {
 export { addPluginStyles } from './utils/plugin-styles';
 
 export { printElement, printHtml } from './utils/print';
+
+export {
+  type DraftExtensionsProps,
+  RecordCardExtensions,
+  RecordExtensions,
+  type RecordExtensionsProps,
+  setDraftExtensions,
+  setRecordCardExtensions,
+  setRecordExtensions,
+  useDraftExtensions,
+} from './utils/record-extensions';
 
 export {
   RecordTimeline,

@@ -19,6 +19,7 @@ import {
   EBARIMT_RECEIPT_KINDS,
   EBARIMT_RECEIPT_STATUSES,
   EBARIMT_STATUSES,
+  EBARIMT_TAXPAYER_URL,
 } from '../enums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
@@ -58,6 +59,8 @@ export const ebarimtSettings = pgTable(
     status: text({ enum: EBARIMT_STATUSES }).default('active').notNull(),
     /** The merchant's PosAPI 3.0, for example `https://posapi.example.mn`. */
     posApiUrl: text().notNull(),
+    /** The tax office's taxpayer lookup a company receipt checks the buyer's number with. */
+    taxpayerUrl: text().default(EBARIMT_TAXPAYER_URL).notNull(),
     companyName: text().notNull(),
     merchantTin: text().notNull(),
     posNo: text().default('').notNull(),
@@ -145,9 +148,13 @@ export const ebarimtReceipts = pgTable(
     uniqueIndex('core_ebarimt_receipts_org_id_id_key').on(table.orgId, table.id),
     index('core_ebarimt_receipts_invoice_idx').on(table.orgId, table.invoiceId, table.createdAt),
     index('core_ebarimt_receipts_created_idx').on(table.orgId, table.createdAt),
+    // One send in flight per invoice; a put PosAPI may have issued (unconfirmed, still in force)
+    // holds the invoice the same way until staff set it aside.
     uniqueIndex('core_ebarimt_receipts_pending_key')
       .on(table.orgId, table.invoiceId)
-      .where(sql`${table.status} = 'pending'`),
+      .where(
+        sql`${table.status} = 'pending' or (${table.kind} = 'put' and ${table.status} = 'unconfirmed' and ${table.inactiveAt} is null)`,
+      ),
     uniqueIndex('core_ebarimt_receipts_dedupe_key')
       .on(table.orgId, table.source, table.dedupeKey)
       .where(sql`${table.source} is not null`),

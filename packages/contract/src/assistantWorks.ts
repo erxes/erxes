@@ -1,0 +1,125 @@
+import { AGENT_ESCALATION_STATUSES, ASSISTANT_WORK_STATUSES } from '@erxes/core-db/assistantEnums';
+import { PERMISSION_LACKING } from '@erxes/core-db/enums';
+import { oc } from '@orpc/contract';
+import { z } from 'zod';
+import { Id, isoDate } from './common';
+import { COMMON_ERRORS } from './errors';
+import { PermissionAction } from './roles';
+import { TimelineTarget } from './timelines';
+
+export const AssistantWorkQuestion = z.object({
+  text: z.string().trim().min(1).max(500),
+  options: z.array(z.string().trim().min(1).max(80)).min(2).max(4),
+  permission: PermissionAction.optional(),
+});
+
+/**
+ * Who holds a permission the work was refused for the member who gave it: they share an answer
+ * the work goes on with, or decline. `sharedText` and `note` reach only the asker and holders.
+ */
+export const AgentEscalation = z.object({
+  id: Id,
+  permission: z.string(),
+  question: z.string(),
+  status: z.enum(AGENT_ESCALATION_STATUSES),
+  askerId: Id,
+  decidedBy: Id.nullable(),
+  decidedAt: isoDate().nullable(),
+  sharedText: z.string().nullable(),
+  note: z.string().nullable(),
+  expiresAt: isoDate(),
+  canDecide: z.boolean(),
+});
+
+export type AgentEscalation = z.infer<typeof AgentEscalation>;
+
+export const AssistantWork = z.object({
+  id: Id,
+  recordType: z.string(),
+  recordId: z.string(),
+  status: z.enum(ASSISTANT_WORK_STATUSES),
+  steps: z.array(
+    z.object({ title: z.string(), done: z.boolean(), skipped: z.boolean().optional() }),
+  ),
+  question: AssistantWorkQuestion.nullable(),
+  canAnswer: z.boolean(),
+  result: z.string().nullable(),
+  hidden: z.boolean(),
+  denied: z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) }).nullable(),
+  agentId: Id,
+  askedBy: Id,
+  answeredBy: Id.nullable(),
+  /** The member who gave it may ask who holds the permission it was refused for them. */
+  canEscalate: z.boolean(),
+  escalation: AgentEscalation.nullable(),
+  updatedAt: isoDate(),
+});
+
+export type AssistantWork = z.infer<typeof AssistantWork>;
+
+const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
+
+const base = oc.errors(COMMON_ERRORS);
+
+export const assistantWorksContract = {
+  get: base
+    .route({
+      method: 'GET',
+      path: '/assistant/works',
+      summary: 'What an AI employee does on a record',
+      description:
+        'The latest work of an AI employee on a record it was assigned, with its latest request to who holds a permission, or null. The caller must see the record',
+    })
+    .input(RecordRef)
+    .output(AssistantWork.nullable()),
+  answer: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/answer',
+      summary: 'Answer an AI employee',
+      description:
+        "Pick one of the options of its question. Members whose role allows the question's permission answer; the work goes on with their rights",
+    })
+    .input(z.object({ id: Id, option: z.string().trim().min(1).max(80) }))
+    .output(AssistantWork),
+  stop: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/stop',
+      summary: 'Stop an AI employee on a record',
+      description:
+        'Stops its open work on the record. Members who see the record. Assigning the record to someone else stops it too',
+    })
+    .input(RecordRef)
+    .output(z.object({ stopped: z.boolean() })),
+  escalate: base
+    .route({
+      method: 'POST',
+      path: '/assistant/works/{id}/escalate',
+      summary: 'Ask who holds what the AI employee was refused',
+      description:
+        "Only the member who gave the work, once it couldn't finish because their role lacks a permission: every active member who holds it hears, once per work and permission. 403 NOT_ALLOWED: not theirs, not refused for them, or nobody holds it",
+    })
+    .input(z.object({ id: Id }))
+    .output(AssistantWork),
+  share: base
+    .route({
+      method: 'POST',
+      path: '/assistant/escalations/{id}/share',
+      summary: 'Share an answer with who asked',
+      description:
+        'A member who holds the permission answers an open request: the work goes on with this text, and only the asker and holders read it. 403 NOT_ALLOWED: lacking the permission, or it was already decided or expired',
+    })
+    .input(z.object({ id: Id, text: z.string().trim().min(1).max(4000) }))
+    .output(AssistantWork),
+  decline: base
+    .route({
+      method: 'POST',
+      path: '/assistant/escalations/{id}/decline',
+      summary: 'Decline a request',
+      description:
+        'A member who holds the permission declines an open request with a note for the asker; the work stays as it ended. 403 NOT_ALLOWED: lacking the permission, or it was already decided or expired',
+    })
+    .input(z.object({ id: Id, note: z.string().trim().min(1).max(1000) }))
+    .output(AssistantWork),
+};

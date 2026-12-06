@@ -5,42 +5,74 @@ import {
   hook,
   section,
 } from '@earendil-works/pi-durable';
-import { assistantThreads, enterScope, withOrg } from '@erxes/core-db';
+import { assistantThreads, assistantWorks, type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
-import { apiTools, runCode } from '~/modules/apiTools/agentTools';
-import type { ToolScope } from '~/modules/apiTools/calls';
+import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
+import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins } from '~/modules/apiTools/plugins';
+import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
+import { agentCaller, teamAgentOf } from './teamAgent';
+import { canManageOrgSkills } from './assistantMemory.service';
+import { assistantMind } from './assistantMind';
+
+type Member = Extract<Caller, { type: 'user' }>;
+
 import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
-import { loadSkill, skillsFor } from './skills/skills';
 import { createArtifact } from './tools/createArtifact';
+import { listConnectable } from './tools/listConnectable';
+import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
 
-/** The member whose thread this is; the assistant acts as them. */
-const threadOwner = async ({ orgId, key }: AgentScope) => {
+const threadOf = async ({ orgId, key }: AgentScope) => {
   const [thread] = await withOrg(orgId, (tx) =>
     tx
-      .select({ userId: assistantThreads.userId })
+      .select({
+        userId: assistantThreads.userId,
+        actsAs: assistantThreads.actsAs,
+        workId: assistantWorks.id,
+        worker: assistantWorks.answeredBy,
+      })
       .from(assistantThreads)
+      .leftJoin(assistantWorks, eq(assistantWorks.threadId, assistantThreads.id))
       .where(eq(assistantThreads.id, key))
       .limit(1),
   );
 
   if (!thread) throw notFound('Thread');
 
+  return thread;
+};
+
+const callerOf = async (
+  orgId: string,
+  thread: { userId: string; actsAs: string | null; worker: string | null },
+): Promise<Member | null> => {
+  if (thread.actsAs) return agentCaller(orgId, thread.actsAs, thread.worker ?? thread.userId);
+
   const member = await memberOf(orgId, thread.userId);
+
+  return member && { ...member, assistant: 'personal' };
+};
+
+const agentInstructions = ({ name, instructions }: { name: string; instructions: string }) =>
+  `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`;
+
+const threadCaller = async (scope: AgentScope) => {
+  const thread = await threadOf(scope);
+  const member = await callerOf(scope.orgId, thread);
 
   if (!member) throw fail('UNAUTHORIZED', 'The member who started this chat is no longer active');
 
-  return member;
+  return { thread, member };
 };
 
 const UI_CHECK = '[UI check]';
@@ -77,22 +109,40 @@ const fixInterface: OnYield = async (answer, api, context) => {
 export const assistantAgent: Agent = {
   name: ASSISTANT_AGENT,
   setup: async (scope) => {
-    const member = await threadOwner(scope);
+    const { thread, member } = await threadCaller(scope);
 
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
         const { codeMode } = await getSettings(tx);
         const plugins = await installedPlugins(tx);
         const connected = await connectedProviders(tx);
-        const skills = skillsFor(plugins);
+        const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
+        const mcpLine = await connectedMcpLine(tx);
+
+        const mind = await assistantMind(tx, {
+          orgId: scope.orgId,
+          userId: thread.userId,
+          agent: own?.agent,
+          plugins,
+          canManageOrg: async () => {
+            const live = await callerOf(scope.orgId, await threadOf(scope));
+
+            return live !== null && canManageOrgSkills(live);
+          },
+        });
+
+        let lastDenial: Denial | undefined;
 
         const tools: ToolScope = {
-          caller: () => memberOf(scope.orgId, member.userId),
+          caller: async () => callerOf(scope.orgId, await threadOf(scope)),
           orgId: scope.orgId,
           unattended: true,
           plugins,
           apps: true,
           references: referencesIn(scope.orgId, scope.key),
+          refused: (denial) => {
+            lastDenial = denial;
+          },
         };
 
         const keys = connected.flatMap(({ key }) => (key ? [key] : []));
@@ -100,14 +150,26 @@ export const assistantAgent: Agent = {
         const extension = defineExtension({
           name: 'assistant',
           tools: [
-            ...apiTools(tools),
+            ...apiTools({ ...tools, keepsLongResults: true }),
+            readFileTool(tools),
+            ...(thread.workId
+              ? workTools(scope.orgId, thread.workId, {
+                  lastDenial: () => lastDenial,
+                  permissions: async () => (await tools.caller())?.permissions ?? [],
+                })
+              : []),
             createArtifact,
+            ...(thread.actsAs ? [] : [listConnectable(scope.orgId, tools.caller)]),
             ...webTools,
-            loadSkill(skills),
+            ...mind.tools,
             ...(codeMode ? [runCode(tools)] : []),
           ],
           sections: [
-            section('erxes', () => instructionsFor(new Date(), skills, codeMode), { tag: false }),
+            section('erxes', () => instructionsFor(new Date(), codeMode, mcpLine), {
+              tag: false,
+            }),
+            ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
+            ...mind.sections,
           ],
           hooks: [hook(GenerationTask, { onYield: fixInterface })],
         });
@@ -116,6 +178,7 @@ export const assistantAgent: Agent = {
           models: modelsFor(keys),
           extensions: [extension],
           agent: { extensions: [extension] },
+          shouldReopen: mind.shouldReopen,
         };
       }),
     );

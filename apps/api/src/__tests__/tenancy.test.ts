@@ -43,6 +43,17 @@ describe('tenant isolation (database)', () => {
     expect((await runtimeRole()).bypassesRls).toBe(false);
   });
 
+  // The app logs in as its runtime role, so that role itself (not a superuser session) must be
+  // able to switch to the roles a request takes: system work and API-key requests.
+  it('lets the runtime role become the system and API-key roles', async () => {
+    const may = await adminDb().execute<{ system: boolean; keyed: boolean }>(
+      sql`select pg_has_role(${TEST_RUNTIME_ROLE}, 'erxes_core_system', 'SET') as system,
+        pg_has_role(${TEST_RUNTIME_ROLE}, 'erxes_core_keyed', 'SET') as keyed`,
+    );
+
+    expect(may.rows[0]).toEqual({ system: true, keyed: true });
+  });
+
   it('serves email lookups from their index under row level security', async () => {
     // lower, LIKE and ILIKE are LEAKPROOF, so their conditions may run before the policies.
     expect(await blockedIndexFunctions()).toEqual([]);

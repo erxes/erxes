@@ -2,52 +2,105 @@ import type { EbarimtReceipt, Invoice } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconReceiptTax } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, RelativeDateDisplay, Spinner, useMoney, useToast } from 'erxes-ui';
+import {
+  Badge,
+  Button,
+  RelativeDateDisplay,
+  Spinner,
+  useConfirm,
+  useMoney,
+  useToast,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { MarkIssued } from './MarkIssuedDialog';
 
 const STATUS_BADGE = {
   pending: 'secondary',
   success: 'success',
   failed: 'destructive',
+  unconfirmed: 'warning',
 } as const satisfies Record<EbarimtReceipt['status'], string>;
 
-const SendAgain = ({ invoiceId }: { invoiceId: string }) => {
+/** What a send does once asked: say so and refresh the receipts, or show why it could not. */
+const useSent = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
   const { toast } = useToast();
   const client = useQueryClient();
 
-  const sync = useMutation(
-    orpc.ebarimt.sync.mutationOptions({
-      onSuccess: () => {
-        toast({ title: t('queued', 'Sending the receipt again') });
-        void client.invalidateQueries({ queryKey: orpc.ebarimt.receipts.key() });
-        void client.invalidateQueries({ queryKey: orpc.integrations.list.key() });
-      },
-      onError: (error) =>
-        toast({
-          variant: 'destructive',
-          title: t('send-failed', 'Could not send'),
-          description: messageOf(error),
-        }),
-    }),
-  );
+  return {
+    onSuccess: () => {
+      toast({ title: t('queued', 'Sending the receipt again') });
+      void client.invalidateQueries({ queryKey: orpc.ebarimt.receipts.key() });
+      void client.invalidateQueries({ queryKey: orpc.integrations.list.key() });
+    },
+    onError: (error: unknown) =>
+      toast({
+        variant: 'destructive',
+        title: t('send-failed', 'Could not send'),
+        description: messageOf(error),
+      }),
+  };
+};
+
+const SendButton = ({ pending, onClick }: { pending: boolean; onClick: () => void }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
 
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      disabled={sync.isPending}
-      onClick={() => sync.mutate({ invoiceId })}
-    >
-      {sync.isPending ? <Spinner size="sm" /> : t('send-again', 'Send again')}
+    <Button size="sm" variant="secondary" disabled={pending} onClick={onClick}>
+      {pending ? <Spinner size="sm" /> : t('send-again', 'Send again')}
     </Button>
+  );
+};
+
+const SendAgain = ({ invoiceId }: { invoiceId: string }) => {
+  const sync = useMutation(orpc.ebarimt.sync.mutationOptions(useSent()));
+
+  return <SendButton pending={sync.isPending} onClick={() => sync.mutate({ invoiceId })} />;
+};
+
+/** Sends an unconfirmed receipt again, once staff confirm the eBarimt portal has no bill for it. */
+const SendUnconfirmed = ({ id }: { id: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
+  const { confirm } = useConfirm();
+  const send = useMutation(orpc.ebarimt.sendAgain.mutationOptions(useSent()));
+
+  const ask = () =>
+    void confirm({
+      message: t(
+        'unconfirmed-confirm',
+        'Send it again only if the eBarimt portal shows no bill for this sale. Otherwise the sale is billed twice.',
+      ),
+      options: { okLabel: t('send-again', 'Send again') },
+    }).then(() => send.mutate({ id }));
+
+  return <SendButton pending={send.isPending} onClick={ask} />;
+};
+
+/** Why an unconfirmed receipt waits, and what to do about it. */
+const Unconfirmed = ({ id }: { id: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
+
+  return (
+    <div className="flex items-start gap-2">
+      <p className="text-xs text-warning-text">
+        {t(
+          'unconfirmed-help',
+          'PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows the bill, record it as already issued; if not, send it again.',
+        )}
+      </p>
+      <span className="ml-auto flex shrink-0 gap-2">
+        <MarkIssued id={id} />
+        <SendUnconfirmed id={id} />
+      </span>
+    </div>
   );
 };
 
 /**
  * One receipt: its state, amount, buyer and bill. `withInvoice` (a list
  * across invoices) adds whose invoice it is, and Send again when it failed.
+ * An unconfirmed one in force says what to check and can be sent again.
  */
 export const ReceiptRow = ({
   receipt,
@@ -91,6 +144,7 @@ export const ReceiptRow = ({
           })}
         </p>
       )}
+      {receipt.status === 'unconfirmed' && !receipt.inactiveAt && <Unconfirmed id={receipt.id} />}
       {receipt.error && <p className="text-xs text-destructive-text">{receipt.error}</p>}
       {withInvoice &&
         receipt.status === 'failed' &&

@@ -1,6 +1,8 @@
 import type { CursorQuery } from '@erxes/core-contract';
 import {
   actorOf,
+  agentKeyOf,
+  apiKeys,
   auditLogs,
   caller,
   type Db,
@@ -8,10 +10,10 @@ import {
   organizations,
   sourceOf,
 } from '@erxes/core-db';
-import { and, eq, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, gte, ilike, like, lte, or, sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { assertMembers, assertPluginNamespace } from '~/lib/guards';
+import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { requestInfo } from '~/http/requestContext';
 import { currentRunCause } from '~/lib/causation';
 import { keysetPage } from '~/lib/keyset';
@@ -22,7 +24,7 @@ import type { AuditInput } from './alertRules';
 import { raiseAlerts } from './alerts';
 
 /** The actor columns of the entries and where they came from (`core` or the plugin). */
-type RecordedBy = ReturnType<typeof actorOf> & { source: string };
+type RecordedBy = ReturnType<typeof actorOf> & { source: string; agent?: { keyId: string } };
 
 const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => {
   if (!entries.length) {
@@ -42,13 +44,21 @@ const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => 
       targetId: entry.targetId ?? null,
       targetLabel: entry.targetLabel ?? null,
       changes: entry.changes ?? null,
-      // Done by an automation's action: say which, on every entry.
-      metadata: cause
-        ? {
-            ...entry.metadata,
-            automation: { id: cause.automationId, name: cause.automationName, run: cause.runId },
-          }
-        : (entry.metadata ?? null),
+      // Done by an automation's action, or by an agent for the actor: say which, on every entry.
+      metadata:
+        cause || by.agent
+          ? {
+              ...entry.metadata,
+              ...(cause && {
+                automation: {
+                  id: cause.automationId,
+                  name: cause.automationName,
+                  run: cause.runId,
+                },
+              }),
+              ...(by.agent && { agent: by.agent }),
+            }
+          : (entry.metadata ?? null),
       ip: entry.ip ?? ip,
       userAgent: entry.userAgent ?? userAgent,
       source: by.source,
@@ -76,9 +86,12 @@ const writeAudit = async (client: Db, by: RecordedBy, entries: AuditInput[]) => 
 export const recordAudit = (client: Db, input: AuditInput | AuditInput[]) => {
   const who = caller();
 
+  const keyId = agentKeyOf(who);
+  const agent = keyId ? { keyId } : undefined;
+
   return writeAudit(
     client,
-    { ...actorOf(who), source: sourceOf(who) },
+    { ...actorOf(who), source: sourceOf(who), ...(agent && { agent }) },
     Array.isArray(input) ? input : [input],
   );
 };
@@ -125,6 +138,8 @@ export const auditFilters = (query: AuditFilters) => {
   );
 };
 
+const agentKeyColumn = sql<string | null>`${auditLogs.metadata} -> 'agent' ->> 'keyId'`;
+
 export const listAudit = async (client: Db, query: CursorQuery & AuditFilters) => {
   const filters = auditFilters(query);
 
@@ -142,8 +157,13 @@ export const listAudit = async (client: Db, query: CursorQuery & AuditFilters) =
     async (where, orderBy, limit) =>
       (
         await client
-          .select()
+          .select({
+            ...getTableColumns(auditLogs),
+            agentKeyId: agentKeyColumn,
+            agentKeyName: apiKeys.name,
+          })
           .from(auditLogs)
+          .leftJoin(apiKeys, sql`${apiKeys.id} = ${agentKeyColumn}`)
           .where(where)
           .orderBy(...orderBy)
           .limit(limit)
@@ -220,7 +240,7 @@ export const recordPluginAudit = async (
 
   for (const entry of entries) assertPluginNamespace(plugin, entry.action);
 
-  await assertMembers(
+  await assertActors(
     client,
     entries.map((entry) => entry.actorUserId),
   );

@@ -8,7 +8,8 @@ import { pluginLabel } from '~/lib/members';
 import { matchSentence, type SentencePattern, sentencePatterns } from './pluginSentence';
 
 /** The registry `usePlugins` reads too: one request and cache entry. */
-const pluginsQuery = () => orpc.plugins.list.queryOptions({ staleTime: Infinity, retry: false });
+export const pluginsQuery = () =>
+  orpc.plugins.list.queryOptions({ staleTime: Infinity, retry: false });
 
 /**
  * A plugin's words (its name, a tab's label, a section's title, a record type's title, an

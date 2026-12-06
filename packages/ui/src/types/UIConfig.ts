@@ -2,6 +2,7 @@ import type { Icon } from '@tabler/icons-react';
 import type { TContactContentType } from '../modules/records/contacts';
 import type { RecordRef } from '../modules/records/openRecord';
 import type { UseQueryOptions } from '@tanstack/react-query';
+import type { Crumb } from '../modules/layout/components/AppBreadcrumb';
 
 /** Every schematic the widget catalog can draw for a dashboard widget. */
 export const DASHBOARD_WIDGET_PREVIEWS = [
@@ -39,6 +40,28 @@ export type TDashboardWidget = {
    * A `lazy` one loads when the tile first shows.
    */
   component: React.ComponentType;
+};
+
+/** What a plugin report is given: the trail to it, for its breadcrumb. */
+export type TPluginReportProps = {
+  /** Reports, then the plugin's name; the report adds its own title last. */
+  crumbs: Crumb[];
+};
+
+/**
+ * A plugin's report in core's Reports app, at `/reports/<plugin>/<name>`. The app's sidebar lists
+ * it under the plugin's name, for members who may use the plugin and hold `permission`.
+ * The component draws the whole page: its header (the crumbs, its title, its filters) and body.
+ */
+export type TPluginReport = {
+  /** Unique within the plugin, e.g. `daily-sales`: the last part of its address. */
+  name: string;
+  title: string;
+  icon: React.ElementType;
+  /** The permission its data needs, e.g. `ecommerce.overview.view`; any member's when left out. */
+  permission?: string;
+  /** A `lazy` one loads when the report first opens. */
+  component: React.ComponentType<TPluginReportProps>;
 };
 
 /** What a record section is given: the customer or company it shows on. */
@@ -94,36 +117,43 @@ export type TRecordDraftProps = {
 };
 
 /**
- * A custom field's value: text, number, date, yes/no or options.
- * A date is `YYYY-MM-DD`; several options are a list.
+ * A Data Extensions field's value, as JSON. Text, a number, yes/no, a `YYYY-MM-DD` date, an
+ * option's value or a list of them, or a composite value (an address, a currency amount).
  */
-export type TPropertyValue = string | number | boolean | string[];
+export type TDataValue =
+  | string
+  | number
+  | boolean
+  | null
+  | TDataValue[]
+  | { [key: string]: TDataValue };
 
 /**
- * Custom fields on a plugin record type, whose values the plugin keeps.
- * Core keeps the fields of `type` (Settings › Properties, under the plugin) and draws the
- * record's Properties tab; the plugin keeps each record's values by field id, checks a patch
- * with core's `fields.check` and saves the values it answers.
+ * A plugin record type's Data Extensions fields, edited in core. The plugin
+ * keeps the values in its records' `custom_fields` by field id. Core keeps the fields of `type` (Settings › Data model) and
+ * draws them, grouped by field group, as the record's Fields tab, editable; the plugin checks a
+ * patch with core's `dataValues.check` (passing the record's `appliesTo`) and saves what it
+ * answers.
  */
-export type TRecordProperties = {
+export type TRecordDataFields = {
   /** The record type the fields are defined on, `<plugin>.<type>`, e.g. `operation.task`. */
   type: string;
   /** The record's values by field id, as query options; core refetches them after a save. */
-  values: (contentId: string) => UseQueryOptions<Record<string, TPropertyValue>>;
+  values: (contentId: string) => UseQueryOptions<Record<string, TDataValue>>;
   /** Saves a patch of values by field id; `null` clears one. */
-  save: (contentId: string, patch: Record<string, TPropertyValue | null>) => Promise<unknown>;
+  save: (contentId: string, patch: Record<string, TDataValue>) => Promise<unknown>;
   /**
    * What a field group can be limited to, as old sales' groups were to boards and pipelines
    * (`team`, `project`): the group shows only on records in one of the picked ids of each.
-   * The plugin passes a record's `appliesTo` to `fields.check`, which refuses the rest.
+   * The plugin passes a record's `appliesTo` to `dataValues.check`, which skips the rest.
    */
-  limits?: TPropertyLimit[];
+  limits?: TFieldGroupLimit[];
   /** What a record is in, by the limits' keys (`{ team: [id] }`); needed with `limits`. */
   appliesTo?: (contentId: string) => UseQueryOptions<Record<string, string[]>>;
 };
 
 /** One thing a plugin's field groups can be limited to. */
-export type TPropertyLimit = {
+export type TFieldGroupLimit = {
   /** The key in the group's `appliesTo`: lower case letters, digits and `_`. */
   key: string;
   /** What it lists, in the plugin's words ("Teams"). */
@@ -135,7 +165,7 @@ export type TPropertyLimit = {
 /**
  * A record type a plugin shows in core's side panel. Core draws the panel as it draws a
  * customer's: header with Back, expand and close, the tabs (Detail, the type's own `tabs`,
- * Properties, every allowed plugin's relation tabs for it, Activity), resizing, the address
+ * Fields, every allowed plugin's relation tabs for it, Activity), resizing, the address
  * `?panel=/detail/<contentType>/<id>`, drafts. The plugin fills the slots. Open one with
  * `useOpenRecord().open({ contentType, contentId })`, a draft with `openNew(contentType)`.
  */
@@ -172,10 +202,10 @@ export type TPanelRecordType = {
   /** A timeline type of the plugin's manifest (`timelines`): core's Activity tab shows it. */
   activity?: string;
   /**
-   * Custom fields: core adds a Properties tab and their settings page,
-   * `/settings/properties/<plugin>.<type>`, which the plugin's own settings link.
+   * Data Extensions fields the plugin keeps the values of: core adds a Fields tab, and the
+   * record type's fields are set up in Settings › Data model, which the plugin's settings link.
    */
-  properties?: TRecordProperties;
+  dataFields?: TRecordDataFields;
 };
 
 /** Props of a relation tab: the record it shows on, and its contacts. */
@@ -186,7 +216,9 @@ export type TRelationTabProps = TRecordSlotProps & TRecordContacts;
  * It lists the plugin's own records of the same customers and companies: a customer's deals.
  * Shown on the record types `hosts` names: core's customers or companies (their contacts are
  * themselves), and plugin record types that give `contacts` (a task's deals). A record clicked in it opens
- * on top in the same panel (`useOpenRecord().open`), and Back returns.
+ * on top in the same panel (`useOpenRecord().open`), and Back returns. `core:agent` adds it as a
+ * tab of a made agent's page in Settings › Agents, between Access and Try it, with no contacts:
+ * what the plugin did as that agent.
  */
 export type TRelationTab = {
   /** Unique within the plugin, e.g. `deals`. */
@@ -194,11 +226,90 @@ export type TRelationTab = {
   title: string;
   icon: Icon;
   /**
-   * The record types it shows on (`core:customer` alone, `tasks:task`); none: customers and
-   * companies.
+   * The record types it shows on (`core:customer` alone, `tasks:task`, `core:agent`); none:
+   * customers and companies.
    */
   hosts?: string[];
   component: React.ComponentType<TRelationTabProps>;
+};
+
+/** What a draft section saves once its record exists. It gets the new record's id. */
+export type TDraftExtensionSave = (contentId: string) => Promise<unknown>;
+
+/** What a draft section gives its host through its `ref`: its save. */
+export type TDraftExtensionHandle = { save: TDraftExtensionSave };
+
+/** A change to a record's customer and company; what it leaves out stays. */
+export type TRecordContactsChange = { customerId?: string | null; companyId?: string | null };
+
+/**
+ * A record's or draft's customer and company, shared with extensions.
+ * Its host shares them with other plugins' sections: a deal's decide the cars a repair shop
+ * offers for it. They change as the member changes them.
+ */
+export type TRecordExtensionContacts = {
+  customerId: string | null;
+  companyId: string | null;
+  /**
+   * Sets them, when the host lets sections do it: a car picked for a deal with no customer gives
+   * the deal the car's driver.
+   */
+  onChange?: (change: TRecordContactsChange) => void;
+};
+
+/** Props of a record extension's section on the record's Detail tab. */
+export type TRecordExtensionProps = TRecordSlotProps & {
+  /** The record's customer and company, when its host shares them. */
+  contacts?: TRecordExtensionContacts;
+};
+
+/**
+ * Props of a record extension's section in another plugin's draft.
+ * The draft's type, what its opener passed, and the `ref` the section sets its save on with
+ * `useImperativeHandle(ref, () => ({ save }), [its input])`.
+ */
+export type TDraftExtensionProps = {
+  /** The draft's record type, e.g. `sales:deal`. */
+  contentType: string;
+  /** What the draft's opener passed (`useOpenRecord().openNew(type, defaults)`), e.g. a car. */
+  defaults: Record<string, unknown>;
+  /** The draft's customer and company as the member fills them in, when its host shares them. */
+  contacts?: TRecordExtensionContacts;
+  /** The host runs its `save` once it saved the draft as a record. */
+  ref?: React.Ref<TDraftExtensionHandle>;
+};
+
+/**
+ * A plugin's sections and card line on another plugin's record type.
+ * A repair shop's vehicle on a deal. The type's plugin chooses where they go: on the record's
+ * Detail tab with `RecordExtensions`, in its draft with `useDraftExtensions`, which saves each
+ * section after the record, and on its cards with `RecordCardExtensions`. Each section is drawn
+ * under its title; each part is kept apart if it crashes. With `hosts: 'all'` core draws its
+ * `Detail` on every record itself, under each plugin record's Detail and on customers and
+ * companies; its `New` and `Card` go wherever a type's plugin places them. With `core:agent`
+ * among its hosts, core draws its `Detail` as a card of a made agent's Setup in Settings › Agents,
+ * under its title, after the Team card and before Save: the plugin's own settings for that agent,
+ * which it saves itself.
+ */
+export type TRecordExtension = {
+  /** Unique within the plugin, e.g. `vehicle`. */
+  name: string;
+  /**
+   * The record types it extends, e.g. `sales:deal` or `core:agent` (a made agent's Setup), or
+   * `'all'` for every record.
+   */
+  hosts: string[] | 'all';
+  title: string;
+  icon: React.ElementType;
+  /** Its section on the record's Detail tab. */
+  Detail?: React.ComponentType<TRecordExtensionProps>;
+  /** Its section in a draft of the record. */
+  New?: React.ComponentType<TDraftExtensionProps>;
+  /**
+   * Its line on the record's cards, such as a deal's on a board: text only, no buttons, since a
+   * click on the card opens the record. A board draws many at once, so it reads them in batches.
+   */
+  Card?: React.ComponentType<TRecordSlotProps>;
 };
 
 /**
@@ -248,11 +359,35 @@ export type TPluginIntegration = {
   tabs: TIntegrationTab[];
 };
 
+/** Props of a plugin agent's card in core's assistant chat. */
+export type TAssistantAgentCardProps = {
+  /** The manifest agent's key, e.g. `helper`. */
+  agentKey: string;
+  /** The plugin's id for what the conversation is about, e.g. an item's id. */
+  instance: string;
+  /** The conversation, or null before its first message. */
+  threadId: string | null;
+};
+
+/**
+ * How core's assistant chat shows one of the plugin's agents.
+ * One of its manifest's `agents`: the chat draws the agent's conversations with this icon, the manifest's name and summary and
+ * the plugin's title, and pins the `Card` above them. Open one with `assistantAgentPath`.
+ */
+export type TAssistantAgent = {
+  /** A manifest `agents[].key`, e.g. `helper`. */
+  key: string;
+  icon: React.ElementType;
+  /** What the conversation is about, such as the item: shown above it, hidden when it fails. */
+  Card?: React.ComponentType<TAssistantAgentCardProps>;
+};
+
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
- * web reads `name`, `path`, `icon`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
- * `relationTabs`, `settings`, `integrations`, `dashboardWidgets` and `floatingWidget`; its first
- * module renders under `/<path>/*`. The other fields come from erxes 3.x and web ignores them.
+ * web reads `name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
+ * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`,
+ * `assistantAgents` and `floatingWidget`; its first module renders under `/<path>/*`. The other
+ * fields come from erxes 3.x and web ignores them.
  */
 export type IUIConfig = {
   name: string;
@@ -268,14 +403,20 @@ export type IUIConfig = {
   recordTypes?: TPanelRecordType[];
   /** Tabs on other records' panels listing the plugin's records of their contacts. */
   relationTabs?: TRelationTab[];
+  /** Sections on other plugins' records and drafts, for members who may use the plugin. */
+  recordExtensions?: TRecordExtension[];
   /** Tiles in core's home dashboard catalog, for members who may use the plugin. */
   dashboardWidgets?: TDashboardWidget[];
+  /** Pages in core's Reports app, for members who may use the plugin. */
+  reports?: TPluginReport[];
   /**
    * One component web mounts once beside the app shell, on every page, for members who may use
    * the plugin, and keeps mounted across navigation (a softphone). It sits in the bottom-right
    * corner above the page.
    */
   floatingWidget?: React.ComponentType;
+  /** Its agents' look in core's assistant chat, for members who may use the plugin. */
+  assistantAgents?: TAssistantAgent[];
   i18n?: boolean;
   i18nNamespace?: string;
   /**
@@ -299,6 +440,19 @@ export type IUIConfig = {
      */
     subGroup?: () => React.ReactNode;
   };
+  /**
+   * `false`: the plugin has no page of its own, only parts it draws in other screens (record
+   * extensions, relation tabs, a made agent's page). Web gives it no app tab, apps-menu entry or
+   * route, and ignores `modules`; its record types and settings pages, which need a page, are left
+   * out. Left out: it has its apps.
+   */
+  page?: boolean;
+  /**
+   * Its apps: each gets its own tab and mounts at `/<path>/*`, rendering the remote's
+   * `./<name>`. Record and settings pages go under one of them. None: one app at `path`.
+   * A plugin whose manifest `extends` core sits with core's modules; one that extends a plugin,
+   * right after that plugin's.
+   */
   modules?: {
     name: string;
     icon?: React.ElementType;

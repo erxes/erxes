@@ -35,7 +35,7 @@ const refuse = (res: Response, status: number, text: string) => {
   res.status(status).type('text/plain').send(text);
 };
 
-export const startedHere = async (req: Request, state: State) => {
+export const startedHere = async (req: Request, state: Pick<State, 'userId' | 'orgId'>) => {
   const session = await sessionClaims(req);
 
   if (session?.userId !== state.userId || session.orgId !== state.orgId) return null;
@@ -43,10 +43,19 @@ export const startedHere = async (req: Request, state: State) => {
   return memberOf(session.orgId, session.userId, session.sessionVersion);
 };
 
+export const pageAfterSignIn = (orgId: string, path: string, query: Record<string, string>) =>
+  withOrg(orgId, async (tx) => {
+    const url = new URL(await appLink(tx, path));
+
+    url.searchParams.delete('connected');
+    url.searchParams.delete('error');
+    Object.entries(query).forEach(([name, value]) => url.searchParams.set(name, value));
+
+    return url.toString();
+  });
+
 const settingsPage = (state: State, query: Record<string, string>) =>
-  withOrg(state.orgId, (tx) =>
-    appLink(tx, `/settings/integrations/${state.key}?${new URLSearchParams(query).toString()}`),
-  );
+  pageAfterSignIn(state.orgId, state.returnTo ?? `/settings/integrations/${state.key}`, query);
 
 const connect = (member: Caller, state: State, code: string) =>
   runAs(member, async () => {

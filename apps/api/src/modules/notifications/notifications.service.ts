@@ -1,6 +1,11 @@
-import type { NotificationInput } from '@erxes/core-contract';
+import {
+  BOT_NOTIFICATION_EVENT,
+  BotNotification,
+  type NotificationInput,
+} from '@erxes/core-contract';
 import {
   actorOf,
+  agentKeyOf,
   caller,
   type Db,
   newId,
@@ -14,10 +19,11 @@ import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
-import { assertMembers, assertPluginNamespace } from '~/lib/guards';
+import { assertActors, assertPluginNamespace } from '~/lib/guards';
 import { lockKeys } from '~/lib/locks';
 import { inOrder } from '~/lib/sequence';
 import { appLink, sendEmail } from '~/modules/email/email';
+import { publishCoreEvents } from '~/modules/events/events.service';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 import { deliveryFor } from './delivery';
 
@@ -31,6 +37,9 @@ export type NotifyInput = Omit<NotificationInput, 'priority'> & {
    * adding another (`data.changes` are combined, first "before" kept).
    */
   collapseMinutes?: number;
+  note?: { id: string; body: string };
+  /** Core only: the agent key behind an event's change; else the request's own (`agentKeyOf`). */
+  agentKeyId?: string | null;
 };
 
 /** `{ field: [before, after] }`, as core's `*.updated` notifications carry. */
@@ -63,12 +72,14 @@ const combineChanges = (first: Changes, then: Changes) => {
  */
 const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) => {
   const actor = actorOf(caller());
+  const agentKeyId = agentKeyOf(caller());
 
   const rows = await client
     .select({
       id: users.id,
       email: users.email,
       status: users.status,
+      plugin: users.plugin,
       settings: users.notificationSettings,
       // erxes support hears nothing once the visit ends.
       actsNow: sql<boolean>`coalesce(${actsNow(client)}, true)`,
@@ -93,20 +104,27 @@ const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) =
       delivered.map((member) => [member.id, deliveryFor(member.settings, source, input.kind)]),
     );
 
-    const recipients = delivered
-      .filter(
-        (member) =>
-          member.status === 'active' &&
-          member.actsNow &&
-          member.id !== actorUserId &&
-          delivery.get(member.id) !== 'off',
-      )
+    const reached = delivered.filter(
+      (member) => member.status === 'active' && member.actsNow && member.id !== actorUserId,
+    );
+
+    const recipients = reached
+      .filter((member) => !member.plugin && delivery.get(member.id) !== 'off')
       .map((member) => member.id);
+
+    const bots = reached.flatMap((member) =>
+      member.plugin ? [{ userId: member.id, plugin: member.plugin }] : [],
+    );
 
     // Also by email: members who chose it for this group and haven't turned email off.
     const emails = new Map(
       delivered
-        .filter((member) => member.settings.email !== false && delivery.get(member.id) === 'email')
+        .filter(
+          (member) =>
+            !member.plugin &&
+            member.settings.email !== false &&
+            delivery.get(member.id) === 'email',
+        )
         .map((member) => [member.id, member.email]),
     );
 
@@ -114,9 +132,11 @@ const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) =
       input,
       wanted: wanted.length,
       recipients,
+      bots,
       emails,
       actorType: actorUserId ? ('user' as const) : actor.actorType,
       actorId: actorUserId ?? actor.actorId,
+      agentKeyId: input.agentKeyId ?? agentKeyId,
     };
   });
 };
@@ -218,6 +238,33 @@ const emailNotified = async (
   );
 };
 
+const tellBots = async (client: Db, planned: Awaited<ReturnType<typeof recipientsOf>>) => {
+  const sent = planned.flatMap(({ input, bots, actorType, actorId, agentKeyId }) =>
+    bots.map((bot) => ({
+      type: BOT_NOTIFICATION_EVENT,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      dedupeKey: input.dedupeKey && `${input.dedupeKey}:${bot.userId}`,
+      payload: BotNotification.parse({
+        ...bot,
+        kind: input.kind,
+        title: input.title,
+        entityType: input.entityType ?? null,
+        entityId: input.entityId ?? null,
+        actorType,
+        actorId,
+        noteId: input.note?.id ?? null,
+        noteBody: input.note?.body ?? null,
+        agentKeyId,
+      }),
+    })),
+  );
+
+  await publishCoreEvents(client, sent);
+
+  return sent.length;
+};
+
 /**
  * Sends notifications to team members' inboxes, from core or the calling
  * plugin, one input or many at once. Runs inside `withOrg`. Unknown ids are
@@ -233,7 +280,7 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
   const source = sourceOf(caller());
 
   inputs.forEach((one) => assertPluginNamespace(source, one.kind));
-  await assertMembers(
+  await assertActors(
     client,
     inputs.map((one) => one.actorUserId),
   );
@@ -310,11 +357,15 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
     created.flatMap(({ input: one, email }) => (email ? [{ to: email, input: one }] : [])),
   );
 
+  const toBots = await tellBots(client, planned);
+
   // Skipped: wanted, but neither notified anew nor folded into an unread one.
   const uncollapsed = planned.reduce(
     (sum, plan) => sum + plan.wanted - (collapsed.get(plan)?.size ?? 0),
     0,
   );
 
-  return { created: created.length, skipped: uncollapsed - created.length };
+  const delivered = created.length + toBots;
+
+  return { created: delivered, skipped: uncollapsed - delivered };
 };

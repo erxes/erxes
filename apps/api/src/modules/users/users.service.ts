@@ -20,9 +20,11 @@ import {
   type UserRow,
 } from './userRows';
 import { compileUserFilter } from './userFilter';
-import { asPlugin } from './withoutSignIn.service';
+import { asPlugin, assertNotBot } from './withoutSignIn.service';
 
 type Status = UserRow['status'];
+
+type Kind = UserRow['kind'];
 
 /** Every word in the email, a name, the username, the employee id or the code. */
 export const userSearch = (search: string) =>
@@ -46,6 +48,7 @@ export const listUsers = async (
     role?: string;
     permission?: string;
     canSignIn?: boolean;
+    kind?: Kind;
     ids?: string[];
     filter?: string;
   },
@@ -55,6 +58,10 @@ export const listUsers = async (
   if (query.canSignIn !== undefined) {
     filters.push(eq(users.canSignIn, query.canSignIn));
   }
+
+  const kind = query.kind ?? (caller().type === 'plugin' ? 'member' : undefined);
+
+  if (kind) filters.push(eq(users.kind, kind));
 
   if (query.status) {
     filters.push(eq(users.status, query.status));
@@ -132,6 +139,13 @@ const checkUserChange = async (
 
   if (self) {
     throw fail('OWN_ROLE', 'You cannot change your own role');
+  }
+
+  if (change.role === 'owner' && target.kind === 'agent') {
+    throw fail(
+      'NOT_ALLOWED',
+      `${target.fullName ?? 'The agent'} is an agent: it can’t be an owner`,
+    );
   }
 
   // Only owners grant or remove owner rights.
@@ -219,6 +233,7 @@ export const updateUser = async (id: string, input: UserFields) => {
   return lockTeam(tx, async () => {
     const target = await findUser(tx, id, true);
 
+    assertNotBot(target);
     await checkUserChange(tx, target, {
       email: input.email?.trim().toLowerCase(),
       role: input.role,
@@ -307,56 +322,5 @@ export const setUserPassword = async (id: string, password: string) => {
 
       return row;
     },
-  );
-};
-
-/** Disables or enables `target`: either way their sessions end. */
-const applyDisabled = async (tx: Db, target: UserRow, disabled: boolean) => {
-  if (disabled && target.role === 'owner' && (await otherActiveOwners(tx, target.id)) === 0) {
-    throw fail('LAST_OWNER', 'The organisation must keep an active owner');
-  }
-
-  // Enabling returns a member to where they were: someone invited who never
-  // set a password is still invited; everyone else is active again.
-  const status: Status = disabled
-    ? 'disabled'
-    : target.canSignIn && target.invitedBy && !target.passwordHash
-      ? 'invited'
-      : 'active';
-
-  const row = oneRow(
-    await tx
-      .update(users)
-      // Either way old sessions end: enabling doesn't bring back tokens issued before.
-      .set({ status, sessionVersion: sql`${users.sessionVersion} + 1`, updatedAt: sql`now()` })
-      .where(eq(users.id, target.id))
-      .returning(),
-  );
-
-  await recordAudit(tx, {
-    action: disabled ? 'user.disabled' : 'user.enabled',
-    targetType: 'user',
-    targetId: target.id,
-    targetLabel: row.email ?? row.fullName ?? row.id,
-    changes: { status: [target.status, status] },
-  });
-
-  return row;
-};
-
-export const setUserDisabled = async (id: string, disabled: boolean) => {
-  const tx = db();
-
-  if (caller().type === 'plugin')
-    return asPlugin(id, (target) => applyDisabled(tx, target, disabled));
-
-  return manageMember(
-    tx,
-    id,
-    {
-      self: 'You cannot disable or enable your own account',
-      owner: 'Only an owner can disable or enable an owner',
-    },
-    (target) => applyDisabled(tx, target, disabled),
   );
 };

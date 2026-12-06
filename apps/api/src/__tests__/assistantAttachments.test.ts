@@ -167,7 +167,7 @@ describe('assistant attachments and page selections', () => {
 
     expect(text.length).toBeLessThan(60_000);
     expect(text).toContain('Sales call notes.');
-    expect(text).toMatch(/cut off/i);
+    expect(text).toMatch(/only the first/i);
   });
 
   it('refuses message text too long to send, saying why, before the model sees it', async () => {

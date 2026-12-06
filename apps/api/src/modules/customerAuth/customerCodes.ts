@@ -195,6 +195,7 @@ export const sendCode = async (
     accountId?: string;
     /** `sign_up`: the checked form, saved once the code is confirmed. */
     signUp?: CustomerSignUpData;
+    passwordHash?: string;
     ip?: string | null;
     deliver?: boolean;
     reply?: CodeReplySession;
@@ -223,6 +224,7 @@ export const sendCode = async (
     purpose,
     accountId: options.accountId ?? null,
     signUp: options.signUp ?? null,
+    passwordHash: options.passwordHash ?? null,
     codeHash: hashOf(id, code),
     replySessionId: reply?.sessionId ?? null,
     ip: options.ip ?? null,

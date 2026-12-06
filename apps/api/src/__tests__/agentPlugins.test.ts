@@ -73,6 +73,7 @@ describe('agents that plugins send their conversations to', () => {
         key: 'chat-1',
         answer: 'Bat-Erdene has 12 days.',
         blocks: [{ kind: 'link', title: 'Request leave', url: LEAVE_URL }],
+        usage: null,
       },
     ]);
     expect(hr.calls.slice(before)).toEqual([
@@ -114,7 +115,7 @@ describe('agents that plugins send their conversations to', () => {
 
     const [alone, withApi] = seen;
 
-    expect(alone?.tools).toEqual(['show', 'handOff']);
+    expect(alone?.tools).toEqual(['loadSkill', 'show', 'handOff']);
     expect(alone?.system).not.toContain('searchApi');
     expect(withApi?.tools).toEqual(expect.arrayContaining(['searchApi', 'callApi', 'handOff']));
   });
@@ -240,5 +241,34 @@ describe('agents that plugins send their conversations to', () => {
     expect(systemOf(chatAt(-1))).toContain(
       'The customer is Bat-Erdene Dorj. Phone: not known. Email: not known.',
     );
+  });
+
+  it("reads a portal's guest routes though its key opens no plugin, so they carry no member access", async () => {
+    const portal = await t.owner().portals.create({ name: 'Wool', origins: ['https://wool.mn'] });
+
+    await t.hr().portals.attach({ id: portal.id, recordId: 'wool-1' });
+
+    const { id } = await t.owner().agents.create({
+      name: 'Wool',
+      instructions: '.',
+      portalId: portal.id,
+      access: { areas: {} },
+    });
+
+    const before = hr.portalCalls.length;
+
+    model.script(
+      inSteps(
+        { tool: 'searchApi', input: { query: 'products' } },
+        { tool: 'callApi', input: { procedure: 'hr:portal:products.list' } },
+        { text: 'Felt boots.' },
+      ),
+    );
+    await t.owner().agents.try({ id, text: 'What do you sell?', restart: true });
+
+    expect(resultAt(-1)).toContain('Felt boots');
+    expect(hr.portalCalls.slice(before)).toEqual([
+      { procedure: 'products.list', portalToken: true, customerToken: false },
+    ]);
   });
 });

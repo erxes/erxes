@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { pickGateway } from '~/modules/payments/gateways.service';
 import { openGateway } from '~/modules/integrations/registry';
 import { fakeGateway, refusal, tugrugInvoice } from './fakeGateway';
 
@@ -137,5 +138,15 @@ describe('StorePay driver', () => {
     );
 
     expect(message).toContain('Already repaid');
+  });
+
+  it('is never the fallback gateway while one that pays on the spot is connected', () => {
+    const storepay = { id: 'g1', key: 'storepay' };
+    const qpay = { id: 'g2', key: 'qpay' };
+
+    expect(pickGateway([storepay, qpay], null)).toBe(qpay);
+    expect(pickGateway([storepay, qpay], 'gone')).toBe(qpay);
+    expect(pickGateway([storepay, qpay], storepay.id)).toBe(storepay);
+    expect(pickGateway([storepay], null)).toBe(storepay);
   });
 });

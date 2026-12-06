@@ -31,6 +31,7 @@ export const findLogin = (tx: Db, portalId: string, address: Login) =>
       id: customerLogins.id,
       accountId: customerAccounts.id,
       customerId: customerAccounts.customerId,
+      passwordHash: customerAccounts.passwordHash,
     })
     .from(customerLogins)
     .innerJoin(customerAccounts, eq(customerAccounts.id, customerLogins.accountId))

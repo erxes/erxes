@@ -1,10 +1,14 @@
 import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconWorld } from '@tabler/icons-react';
+import { IconCoins, IconInfoCircle, IconMessageChatbot, IconUsersGroup } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Form, Input, Select, Switch, Textarea } from 'erxes-ui';
+import { cn, Form, IconTip, Input, Select, Textarea, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { PROVIDER_LABELS } from '~/modules/assistant/providers';
+import { Segmented } from '~/components/Segmented';
+import { QueryState } from '~/components/QueryState';
+import { useOffered } from '~/modules/assistant/providers';
+import { usePlan } from '~/modules/saas/usePlan';
+import { AgentSwitches } from './AgentSwitches';
 
 const DEFAULT = 'default';
 
@@ -20,17 +24,21 @@ const ModelSelect = ({
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const catalog = useQuery(orpc.assistant.models.queryOptions());
+  const offered = useOffered();
 
-  const options = (catalog.data?.data ?? []).flatMap(({ provider, models }) =>
+  const options = (catalog.data?.data ?? []).flatMap(({ provider, label, models }) =>
     models.map((model) => ({
       value: `${provider}/${model.id}`,
       provider,
       model: model.id,
-      label: `${PROVIDER_LABELS[provider]} · ${model.name ?? model.id}`,
+      label: `${label} · ${model.name ?? model.id}`,
     })),
   );
 
-  const value = draft.provider && draft.model ? `${draft.provider}/${draft.model}` : DEFAULT;
+  const value =
+    draft.provider && draft.model && offered(draft.provider)
+      ? `${draft.provider}/${draft.model}`
+      : DEFAULT;
 
   return (
     <Select
@@ -46,7 +54,7 @@ const ModelSelect = ({
       </Select.Trigger>
       <Select.Content>
         <Select.Item value={DEFAULT}>
-          {t('model-default', "The organisation's default")}
+          {t('model-default', "The organization's default")}
         </Select.Item>
         {options.map((option) => (
           <Select.Item key={option.value} value={option.value}>
@@ -96,65 +104,190 @@ const PortalSelect = ({
   );
 };
 
-export const AgentFields = ({
-  draft,
-  onChange,
-}: {
-  draft: AgentSettings;
-  onChange: (draft: AgentSettings) => void;
-}) => {
+export const AGENT_MODES = ['team', 'customers'] as const;
+
+export type AgentMode = (typeof AGENT_MODES)[number];
+
+export const modeOf = (draft: Pick<AgentSettings, 'inTeam'>): AgentMode =>
+  draft.inTeam ? 'team' : 'customers';
+
+export const withMode = (draft: AgentSettings, mode: AgentMode): AgentSettings =>
+  mode === 'team' ? { ...draft, inTeam: true, portalId: null } : { ...draft, inTeam: false };
+
+export const MODE_ICONS = { team: IconUsersGroup, customers: IconMessageChatbot };
+
+export const useModeLabel = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
+  return (mode: AgentMode) =>
+    mode === 'team' ? t('mode-team', 'AI employee') : t('mode-customers', 'Customer agent');
+};
+
+export const ModeSwitch = ({
+  mode,
+  onChange,
+}: {
+  mode: AgentMode;
+  onChange: (mode: AgentMode) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const label = useModeLabel();
+
   return (
-    <div className="space-y-4">
+    <Segmented
+      label={t('mode', 'Kind')}
+      value={mode}
+      onChange={onChange}
+      options={AGENT_MODES.map((value) => ({
+        value,
+        label: label(value),
+        icon: MODE_ICONS[value],
+      }))}
+    />
+  );
+};
+
+export const InfoTip = ({ label }: { label: string }) => (
+  <IconTip label={label}>
+    <button type="button" aria-label={label} className="text-muted-foreground">
+      <IconInfoCircle aria-hidden className="size-4" />
+    </button>
+  </IconTip>
+);
+
+type FieldsProps = { draft: AgentSettings; onChange: (draft: AgentSettings) => void };
+
+const WordsFields = ({ draft, onChange }: FieldsProps) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const team = draft.inTeam;
+
+  return (
+    <>
       <Form.Section title={t('name', 'Name')}>
         <Input
           aria-label={t('name', 'Name')}
           value={draft.name}
           maxLength={100}
-          placeholder={t('name-placeholder', 'Who customers talk to, like "Shop assistant"')}
+          placeholder={
+            team
+              ? t('name-placeholder-team', 'Accountant')
+              : t('name-placeholder', 'Shop assistant')
+          }
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
         />
       </Form.Section>
-      <Form.Section
-        title={t('instructions', 'Instructions')}
-        description={t(
-          'instructions-description',
-          'What it does and how it talks. It reads these before every conversation.',
-        )}
-      >
+      <Form.Section title={t('instructions', 'Instructions')}>
         <Textarea
           aria-label={t('instructions', 'Instructions')}
           value={draft.instructions}
           maxLength={12_000}
           rows={14}
+          placeholder={
+            team
+              ? t(
+                  'instructions-placeholder-team',
+                  'Each morning, check unpaid invoices and remind the owner of each one.',
+                )
+              : t(
+                  'instructions-placeholder',
+                  'Answer questions about our products in short messages. Never invent prices.',
+                )
+          }
           onChange={(event) => onChange({ ...draft, instructions: event.target.value })}
         />
       </Form.Section>
-      <Form.Section
-        title={t('model', 'Model')}
-        description={t('model-description', 'It runs on the provider keys under Assistant.')}
-      >
-        <ModelSelect draft={draft} onChange={onChange} />
-      </Form.Section>
-      <Form.Section
-        title={t('customers', 'Customers')}
-        description={t(
-          'customers-help',
-          "With a portal, it acts for the customer a plugin says it talks to: it sees and makes that customer's own orders and bookings on that portal. Never anyone else's.",
-        )}
-      >
-        <PortalSelect draft={draft} onChange={onChange} />
-      </Form.Section>
-      <Form.Section title={t('web', 'Web')}>
-        <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
-          <span className="flex items-center gap-2">
-            <IconWorld className="size-4 text-muted-foreground" />
-            {t('web-label', 'Search the web and read pages')}
-          </span>
-          <Switch checked={draft.web} onCheckedChange={(web) => onChange({ ...draft, web })} />
-        </label>
-      </Form.Section>
+    </>
+  );
+};
+
+const limitOf = (text: string) => {
+  const value = Number.parseInt(text.replace(/\D/g, ''), 10);
+
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const format = useFormat();
+  const limit = draft.monthlyTokenLimit;
+  const over = limit !== null && used >= limit;
+
+  return (
+    <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+      <span className="flex items-center gap-2">
+        <IconCoins className="size-4 text-muted-foreground" />
+        {t('monthly-tokens', 'Monthly tokens')}
+      </span>
+      <span className="flex items-center gap-3">
+        <span
+          className={cn(
+            'text-xs tabular-nums',
+            over ? 'text-destructive-text' : 'text-muted-foreground',
+          )}
+        >
+          {t('used-this-month', '{{used}} used', { used: format.number(used) })}
+        </span>
+        <Input
+          aria-label={t('monthly-tokens', 'Monthly tokens')}
+          inputMode="numeric"
+          className="w-36 text-right"
+          placeholder={t('no-limit', 'No limit')}
+          value={limit === null ? '' : String(limit)}
+          onChange={(event) =>
+            onChange({ ...draft, monthlyTokenLimit: limitOf(event.target.value) })
+          }
+        />
+      </span>
+    </label>
+  );
+};
+
+export const AgentFields = ({ draft, used, onChange }: FieldsProps & { used?: number }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const plan = usePlan();
+
+  return (
+    <div className="space-y-4">
+      <WordsFields draft={draft} onChange={onChange} />
+      <QueryState query={plan} loading={false} className="items-start p-0">
+        {({ aiLocked, saas }) =>
+          aiLocked ? null : (
+            <Form.Section
+              title={t('model', 'Model')}
+              action={
+                saas ? undefined : (
+                  <InfoTip
+                    label={t('model-tip', 'Runs on the AI keys in Settings › Integrations')}
+                  />
+                )
+              }
+            >
+              <ModelSelect draft={draft} onChange={onChange} />
+            </Form.Section>
+          )
+        }
+      </QueryState>
+      {!draft.inTeam && (
+        <Form.Section
+          title={t('portal', 'Portal')}
+          action={
+            <InfoTip
+              label={t(
+                'portal-tip',
+                "It sees and makes only the signed-in customer's own orders and bookings",
+              )}
+            />
+          }
+        >
+          <PortalSelect draft={draft} onChange={onChange} />
+        </Form.Section>
+      )}
+      <AgentSwitches draft={draft} onChange={onChange} />
+      {draft.inTeam && used !== undefined && (
+        <Form.Section title={t('usage', 'Usage')}>
+          <TokenLimit draft={draft} used={used} onChange={onChange} />
+        </Form.Section>
+      )}
     </div>
   );
 };

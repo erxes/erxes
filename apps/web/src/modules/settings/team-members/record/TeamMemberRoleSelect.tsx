@@ -1,10 +1,50 @@
 import type { User, RoleKey } from '@erxes/core-contract';
-import { EntityPicker, PanelFieldTrigger, PopoverScoped, RecordTableInlineCell } from 'erxes-ui';
+import { IconRobot } from '@tabler/icons-react';
+import {
+  BotBadge,
+  EntityPicker,
+  PanelFieldTrigger,
+  PopoverScoped,
+  RecordTableInlineCell,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { paths } from '~/lib/paths';
+import { useTeamAgent } from '../../agents/useTeamAgent';
 import { TEAM_MEMBERS_HOTKEY_SCOPE } from '../constants';
 import { useRoles } from '../../roles/useRoles';
 import { useMemberPermissions, useTeamMemberEdit } from '../useTeamMembers';
+
+const AiEmployeeValue = ({ userId, panel }: { userId: string; panel: boolean }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const agent = useTeamAgent(userId);
+
+  const label = (
+    <span className="flex items-center gap-1 font-medium">
+      <IconRobot aria-hidden className="size-3.5 text-info" />
+      {t('ai-employee', 'AI employee')}
+    </span>
+  );
+
+  const value = agent ? (
+    <Link
+      to={paths.settings.agentOf(agent.id)}
+      className="hover:underline"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {label}
+    </Link>
+  ) : (
+    label
+  );
+
+  return panel ? (
+    <span className="flex h-8 items-center px-2 text-sm">{value}</span>
+  ) : (
+    <RecordTableInlineCell>{value}</RecordTableInlineCell>
+  );
+};
 
 /**
  * The member's role, picked in place: owners pick any role, admins admin or member. `panel`
@@ -17,6 +57,18 @@ export const TeamMemberRoleSelect = ({ user, panel = false }: { user: User; pane
   const permissions = useMemberPermissions(user);
   const { roles, roleName } = useRoles();
   const value = <span className="font-medium">{roleName(user.role)}</span>;
+
+  if (user.kind === 'agent') return <AiEmployeeValue userId={user.id} panel={panel} />;
+
+  if (user.plugin) {
+    const badge = <BotBadge plugin={user.plugin} />;
+
+    return panel ? (
+      <span className="flex h-8 items-center px-2">{badge}</span>
+    ) : (
+      <RecordTableInlineCell>{badge}</RecordTableInlineCell>
+    );
+  }
 
   if (!permissions?.canChangeRole) {
     return panel ? (

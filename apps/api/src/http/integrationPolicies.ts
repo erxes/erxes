@@ -25,4 +25,9 @@ export const INTEGRATION_ACCESS = {
   'githubApp.removeApp': needs('integrations.manage'),
   'githubApp.signIn': needs('integrations.manage'),
   'githubApp.connect': needs('integrations.manage'),
+  'msdynamics.check': needs('integrations.manage'),
+  'msdynamics.sync': needs('integrations.manage'),
+  'msdynamics.orders': needs('integrations.manage'),
+  'msdynamics.resendOrder': needs('integrations.manage'),
+  'msdynamics.history': needs('integrations.manage'),
 } as const;

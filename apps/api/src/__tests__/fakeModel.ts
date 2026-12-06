@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { AssistantProvider } from '@erxes/core-contract';
 import { z } from 'zod';
@@ -24,17 +24,29 @@ const ChatRequest = z.looseObject({
 
 export type ChatRequest = z.infer<typeof ChatRequest>;
 
+/** The tokens a streamed reply reports, as a provider's last chunk does. */
+interface Tokens {
+  prompt: number;
+  completion: number;
+}
+
 export type Reply =
-  | { text: string; delayMs?: number; reasoning?: string }
-  | { tool: string; input: Record<string, unknown>; reasoning?: string }
+  | { text: string; delayMs?: number; reasoning?: string; tokens?: Tokens }
+  | {
+      tool: string;
+      input: Record<string, unknown>;
+      delayMs?: number;
+      reasoning?: string;
+      tokens?: Tokens;
+    }
   /** The provider refuses the request, as with no credit left (402). */
-  | { status: number; error: string };
+  | { status: number; error: string; details?: Record<string, string> };
 
 export type Script = (request: ChatRequest) => Reply;
 
 export type Titles = (prompt: string) => string;
 
-const textOf = (content: ChatRequest['messages'][number]['content']) =>
+export const textOf = (content: ChatRequest['messages'][number]['content']) =>
   typeof content === 'string' ? content : (content ?? []).map((part) => part.text ?? '').join('');
 
 const isTitleRequest = (request: ChatRequest) =>
@@ -49,6 +61,14 @@ export const firstWords: Titles = (prompt) =>
 
 const titleOf = (request: ChatRequest, titles: Titles) =>
   titles(textOf(request.messages.findLast((message) => message.role === 'user')?.content ?? null));
+
+export const userTextOf = (request: ChatRequest | undefined) => {
+  const content = request?.messages.findLast((row) => row.role === 'user')?.content;
+
+  return typeof content === 'string'
+    ? content
+    : (content ?? []).map((part) => part.text ?? '').join('\n');
+};
 
 export const lastToolResult = (request: ChatRequest) => {
   const last = request.messages.at(-1);
@@ -89,6 +109,8 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
   if (reply.reasoning) res.write(chunk({ role: 'assistant', reasoning_content: reply.reasoning }));
 
   if ('tool' in reply) {
+    if (reply.delayMs) await sleep(reply.delayMs);
+
     res.write(
       chunk({
         role: 'assistant',
@@ -111,6 +133,13 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
     }
 
     res.write(chunk({}, 'stop'));
+  }
+
+  if (reply.tokens) {
+    const { prompt, completion } = reply.tokens;
+    const usage = { prompt_tokens: prompt, completion_tokens: completion };
+
+    res.write(`data: ${JSON.stringify({ id: 'chatcmpl-test', choices: [], usage })}\n\n`);
   }
 
   res.end('data: [DONE]\n\n');
@@ -138,8 +167,9 @@ export const connectProvider = (
   name = `${provider} (tests)`,
 ) => client.integrations.connect({ key: provider, name, keys: { apiKey } });
 
-export const fakeModel = async (apiKey: string, port = 0) => {
+export const fakeModel = async (apiKey: string | null, port = 0) => {
   const requests: ChatRequest[] = [];
+  const headers: IncomingHttpHeaders[] = [];
 
   const state: { script: Script; titles: Titles; models: string[]; listStatus: number } = {
     script: () => ({ text: 'Hello there' }),
@@ -155,7 +185,13 @@ export const fakeModel = async (apiKey: string, port = 0) => {
       raw += data.toString();
     });
     req.on('end', () => {
-      if (req.headers.authorization !== `Bearer ${apiKey}`) {
+      headers.push(req.headers);
+
+      const sentAuth = req.headers.authorization ?? req.headers['x-api-key'];
+
+      if (
+        apiKey === null ? sentAuth !== undefined : req.headers.authorization !== `Bearer ${apiKey}`
+      ) {
         res.writeHead(401, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             error: { message: `Invalid key ${String(req.headers.authorization)}` },
@@ -184,7 +220,7 @@ export const fakeModel = async (apiKey: string, port = 0) => {
       if ('status' in reply) {
         res
           .writeHead(reply.status, { 'content-type': 'application/json' })
-          .end(JSON.stringify({ error: { message: reply.error } }));
+          .end(JSON.stringify({ error: { message: reply.error, ...reply.details } }));
       } else if (request.stream) void streamReply(res, reply, requests.length);
       else jsonReply(res, reply);
     });
@@ -199,6 +235,7 @@ export const fakeModel = async (apiKey: string, port = 0) => {
   return {
     url: `http://127.0.0.1:${address.port}/v1`,
     requests,
+    headers,
     chats: () => requests.filter((request) => !isTitleRequest(request)),
     lastToolResult: () => {
       const last = requests.filter((request) => !isTitleRequest(request)).at(-1);

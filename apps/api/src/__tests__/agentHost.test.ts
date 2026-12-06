@@ -12,21 +12,18 @@ import {
   createRegistry,
   defineExtension,
   Harness,
+  ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
 import { newId, schema, withSystem } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { config } from '~/config';
 import type { Agent, AgentScope } from '~/modules/agents/agent';
-import {
-  closeAgents,
-  registerAgent,
-  startRun,
-  watchConversation,
-  withHarness,
-} from '~/modules/agents/host';
+import { startRun } from '~/modules/agents/agentRun';
+import { closeAgents, withHarness } from '~/modules/agents/host';
+import { registerAgent } from '~/modules/agents/names';
 import { recoverAgents } from '~/modules/agents/recovery';
+import { watchConversation } from '~/modules/agents/watch';
 import { openAgentStorage } from '~/modules/agents/storage';
 import { agentTool } from '~/modules/agents/tool';
 import { useTestDatabase } from './db';
@@ -57,7 +54,19 @@ const agent: Agent = {
   }),
 };
 
-registerAgent(agent);
+const capped: Agent = {
+  name: 'capped',
+  setup: async (scope) => ({ ...(await agent.setup(scope)), agent: { model, maxTurns: 3 } }),
+};
+
+for (const registered of [agent, capped]) registerAgent(registered);
+
+const pings = (rounds: number) => [
+  ...Array.from({ length: rounds }, () =>
+    fauxAssistantMessage(fauxToolCall('ping', {}), { stopReason: 'toolUse' }),
+  ),
+  fauxAssistantMessage('Done.'),
+];
 
 const answered = (view: ConversationView | undefined) =>
   JSON.stringify(view?.entries ?? []).includes('Ulaanbaatar');
@@ -73,11 +82,12 @@ const watchUntil = async (
   scope: AgentScope,
   conversationId: Parameters<typeof watchConversation>[2],
   done: (view: ConversationView | undefined) => boolean,
+  watched: Agent = agent,
 ) => {
   let view: ConversationView | undefined;
 
   for await (const event of watchConversation(
-    agent,
+    watched,
     scope,
     conversationId,
     new AbortController().signal,
@@ -89,6 +99,38 @@ const watchUntil = async (
 
   return view;
 };
+
+const ask = async (scope: AgentScope, content: string, answer: string) => {
+  faux.setResponses([fauxAssistantMessage(answer)]);
+
+  const submission = await startRun(agent, scope, { type: 'input', content });
+
+  return (await submission.wait(BACKGROUND_CONTEXT)).status;
+};
+
+const { agentDurableMetadata: metadata } = schema;
+
+const leaseOf = async (scope: AgentScope) => {
+  const [row] = await withSystem('test: read the lease', (tx) =>
+    tx
+      .select({ owner: metadata.leaseOwner, until: metadata.leaseUntil })
+      .from(metadata)
+      .where(eq(metadata.storageKey, `probe:${scope.key}`)),
+  );
+
+  return { owner: row?.owner, until: row?.until?.getTime() ?? 0 };
+};
+
+const leaseUntil = (scope: AgentScope, until: Date) =>
+  withSystem('test: move the lease', (tx) =>
+    tx
+      .update(metadata)
+      .set({ leaseUntil: until })
+      .where(eq(metadata.storageKey, `probe:${scope.key}`)),
+  );
+
+const sawParis = (view: ConversationView | undefined) =>
+  JSON.stringify(view?.entries ?? []).includes('Paris');
 
 describe('agent host', () => {
   useTestDatabase();
@@ -144,12 +186,7 @@ describe('agent host', () => {
     await asked;
 
     // The server dies while the model answers: its lease runs out with the run unfinished.
-    await withSystem('test: a server crashed', (tx) =>
-      tx
-        .update(schema.agentDurableMetadata)
-        .set({ leaseUntil: new Date(Date.now() - 1000) })
-        .where(eq(schema.agentDurableMetadata.storageKey, storageKey)),
-    );
+    await leaseUntil(scope, new Date(Date.now() - 1000));
 
     expect(await recoverAgents()).toContain(storageKey);
     expect(answered(await watchUntil(scope, root.id, answered))).toBe(true);
@@ -158,24 +195,48 @@ describe('agent host', () => {
     await crashed.close(BACKGROUND_CONTEXT);
   });
 
-  it('ends a run that reaches the turn limit with a failure', async () => {
+  it('runs past 30 tool rounds to an answer when no turn limit is set', async () => {
     const scope = { orgId: t.ids.org, key: newId() };
 
-    faux.setResponses(
-      Array.from({ length: config.agents.maxTurns + 1 }, () =>
-        fauxAssistantMessage(fauxToolCall('ping', {}), { stopReason: 'toolUse' }),
-      ),
+    faux.setResponses(pings(35));
+
+    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
+
+    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+  });
+
+  it('clears the turn limit a conversation stored before, so its next long run finishes', async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    const before = await Harness.open(
+      await openAgentStorage(scope.orgId, `probe:${scope.key}`),
+      { models, registry: createRegistry() },
+      BACKGROUND_CONTEXT,
     );
 
-    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping forever.' });
+    const stored = await before.root(BACKGROUND_CONTEXT, { agent: { model, maxTurns: 30 } });
+
+    expect((await stored.agent(BACKGROUND_CONTEXT)).maxTurns).toBe(30);
+    await before.close(BACKGROUND_CONTEXT);
+
+    faux.setResponses(pings(35));
+
+    const submission = await startRun(agent, scope, { type: 'input', content: 'Ping 35 times.' });
+
+    expect((await submission.wait(BACKGROUND_CONTEXT)).status).toBe('done');
+  });
+
+  it("ends a run that reaches an agent's own turn limit with a failure", async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    faux.setResponses(pings(4));
+
+    const submission = await startRun(capped, scope, { type: 'input', content: 'Ping forever.' });
     const settled = await submission.wait(BACKGROUND_CONTEXT);
-    const view = await watchUntil(scope, settled.conversationId, (seen) => !!failure(seen));
+    const view = await watchUntil(scope, settled.conversationId, (seen) => !!failure(seen), capped);
 
     expect(settled.status).toBe('unanswered');
-    expect(failure(view)).toEqual({
-      reason: 'turn_limit',
-      detail: `${config.agents.maxTurns} turns`,
-    });
+    expect(failure(view)).toEqual({ reason: 'turn_limit', detail: '3 turns' });
   });
 
   it('shows what another server committed, and ends', async () => {
@@ -213,5 +274,46 @@ describe('agent host', () => {
 
     expect(events).toHaveLength(1);
     expect(answered(events[0] && 'value' in events[0] ? events[0].value : undefined)).toBe(true);
+  });
+
+  it('keeps the lease of a watched conversation that sits idle, so the next message runs', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    try {
+      expect(await ask(scope, 'Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
+
+      const watched = watchUntil(scope, ROOT_CONVERSATION_ID, sawParis);
+      const nearlyIdle = Date.now() + 2000;
+
+      await leaseUntil(scope, new Date(nearlyIdle));
+      await vi.advanceTimersByTimeAsync(100_000);
+      await expect
+        .poll(async () => (await leaseOf(scope)).until)
+        .toBeGreaterThan(nearlyIdle + 60_000);
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+
+      expect(await ask(scope, 'Capital of France?', 'Paris.')).toBe('done');
+      expect(sawParis(await watched)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs the next message of a watched conversation whose lease ran out while no other server took it', async () => {
+    const scope = { orgId: t.ids.org, key: newId() };
+
+    expect(await ask(scope, 'Capital of Mongolia?', 'Ulaanbaatar.')).toBe('done');
+
+    const watched = watchUntil(scope, ROOT_CONVERSATION_ID, sawParis);
+    const { owner } = await leaseOf(scope);
+
+    await leaseUntil(scope, new Date(Date.now() - 1000));
+
+    expect(await ask(scope, 'Capital of France?', 'Paris.')).toBe('done');
+    expect(sawParis(await watched)).toBe(true);
+    expect((await leaseOf(scope)).owner).toBe(owner);
+    expect((await leaseOf(scope)).until).toBeGreaterThan(Date.now());
   });
 });

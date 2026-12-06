@@ -10,10 +10,10 @@ import {
   assistantUnreadState,
   takeAskAction,
 } from './assistantState';
+import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
 import { transcriptOf } from './transcriptRows';
-import type { AssistantTabs } from './useAssistantTabs';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, useThread } from './useThread';
 
@@ -44,15 +44,32 @@ const partsOf = ({
   ...(selections.length ? [{ type: 'data-selections', data: { selections } }] : []),
 ];
 
+/** When a reply ends: marks it unread in a closed panel and refreshes what it may have changed. */
+const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolean) => {
+  const client = useQueryClient();
+  const setUnread = useSetAtom(assistantUnreadState);
+
+  useRunEnded(transcript.running, () => {
+    if (!open) setUnread(true);
+
+    void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
+    void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
+
+    if (transcript.changed) {
+      void client.invalidateQueries({
+        predicate: (query) => !matchQuery({ queryKey: orpc.assistant.key() }, query),
+      });
+    }
+  });
+};
+
 export const useConversation = (
   tab: AssistantTab,
-  tabs: AssistantTabs,
+  onThreadId: (threadId: string) => void,
   open: boolean,
   page: AssistantPage | null,
 ) => {
-  const client = useQueryClient();
   const { toast } = useToast();
-  const setUnread = useSetAtom(assistantUnreadState);
   const model = useModelRun();
   const thread = useThread(tab.threadId);
   const watch = useQuery(conversationOptions(tab.threadId));
@@ -70,41 +87,39 @@ export const useConversation = (
 
     stopWanted.current = false;
 
-    if (threadId !== tab.threadId) tabs.setThreadId(tab.key, threadId);
+    if (threadId !== tab.threadId) onThreadId(threadId);
     else void watch.refetch({ cancelRefetch: false });
   };
 
   const busy = transcript.running || send.isPending;
 
-  useRunEnded(transcript.running, () => {
-    if (!open) setUnread(true);
+  useRunRefresh(transcript, open);
 
-    void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
-    void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
-
-    if (transcript.changed) {
-      void client.invalidateQueries({
-        predicate: (query) => !matchQuery({ queryKey: orpc.assistant.key() }, query),
-      });
-    }
-  });
+  const agent = agentRefOf(thread.data, tab);
 
   const sendParts = (parts: AssistantMessagePart[]) =>
-    send.mutate(sendRequest({ threadId: tab.threadId, parts, run: model.run }), {
-      onSuccess: sent,
-    });
+    send.mutate(
+      sendRequest({
+        threadId: tab.threadId,
+        agent,
+        parts,
+        run: agent ? null : model.run,
+        locked: model.locked,
+      }),
+      { onSuccess: sent },
+    );
 
   const sendMessage = (message: ComposerMessage) => sendParts(partsOf(message));
 
   const asked = useAtomValue(assistantAskState);
   const takeAsk = useSetAtom(takeAskAction);
-  const blank = tab.threadId === null && transcript.messages.length === 0 && send.isIdle;
+  const blank = tab.threadId === null && !agent && transcript.messages.length === 0 && send.isIdle;
 
   const sendAsked = useEffectEvent((text: string) =>
     sendMessage({ text, mentions: [], page, files: [], selections: [] }),
   );
 
-  /** A question asked from the top bar search is sent once, in a blank chat. */
+  /** A question asked from the top bar search is sent once, in a blank chat with the assistant. */
   useEffect(() => {
     if (!asked || !blank) return;
 
@@ -117,6 +132,7 @@ export const useConversation = (
 
   return {
     model,
+    agent,
     thread,
     watch,
     transcript,

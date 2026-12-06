@@ -7,7 +7,7 @@ import {
 import { caller, type Caller, type KeyRules, scopedOrgId, withOrgDetached } from '@erxes/core-db';
 import { getContractRouter, isContractProcedure } from '@orpc/contract';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { fail } from './errors';
+import { fail, notAllowed } from './errors';
 import { decideKey } from './keyRules';
 import { ACCESS } from './policies';
 import type { Policy, ProcedurePath } from './policyRules';
@@ -76,9 +76,7 @@ const checkMember = (path: string, member: Member) => {
 
   if (!rule) throw fail('PLUGIN_ONLY', 'Only plugins can do this');
 
-  if (rule !== 'any' && !can(member, rule)) {
-    throw fail('NOT_ALLOWED', "Your role doesn't allow this", { permission: rule });
-  }
+  if (rule !== 'any' && !can(member, rule)) throw notAllowed(rule);
 };
 
 const checkPlugin = (policy: Policy, scopes: readonly string[]) => {
@@ -165,7 +163,16 @@ export const refuseKeyCall = async (keyId: string, path: string, decision: KeyDe
 const checkKey = async (member: Member, key: KeyRules, path: string) => {
   const decision = decideKeyCall({ ...member, key }, path);
 
-  if (!decision.allowed) throw await refuseKeyCall(key.id, path, decision);
+  if (decision.allowed) return;
+
+  const rule = memberRuleOf(path);
+
+  if (!member.onBehalfOf || !rule || rule === 'any')
+    throw await refuseKeyCall(key.id, path, decision);
+
+  await recordKeyDenial(key.id, path, decision);
+
+  throw notAllowed(rule, undefined, decision.rule.startsWith('permission:') ? undefined : 'agent');
 };
 
 /** An HTTP route outside oRPC that serves what `path` serves: a key meets the same rules. */

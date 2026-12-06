@@ -2,7 +2,7 @@ import { ASSISTANT_PROGRAM_FAILURES } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { logger } from '~/logger';
 import type { HostAnswer, ProgramJob } from './codeMode.worker';
-import { runWorker, type WorkerEnd, workerFile, workerGate } from '~/lib/workers';
+import { runWorker, workerFile, workerGate } from '~/lib/workers';
 import { refusal } from './results';
 
 export const CODE_LIMITS = {
@@ -11,13 +11,23 @@ export const CODE_LIMITS = {
   stackBytes: 512 * 1024,
   outputChars: 20_000,
   hostCalls: 50,
+  heapMb: 64,
+};
+
+export type CodeLimits = typeof CODE_LIMITS;
+
+export const ASSISTANT_CODE_LIMITS: CodeLimits = {
+  timeMs: 180_000,
+  memoryBytes: 64 * 1024 * 1024,
+  stackBytes: 512 * 1024,
+  outputChars: 20_000,
+  hostCalls: 2_000,
+  heapMb: 128,
 };
 
 const PROGRAMS_AT_ONCE = 4;
 
 const PROGRAMS_WAITING = 8;
-
-const WORKER_HEAP_MB = 64;
 
 const ProgramResult = z.discriminatedUnion('ok', [
   z.object({
@@ -65,11 +75,13 @@ const BUSY = refusal(
   'Programs are running for other members; try again in a moment',
 );
 
-const TIMED_OUT: ProgramResult = {
+const STOPPED = refusal('ABORTED', 'The run was stopped');
+
+const timedOut = (limits: CodeLimits): ProgramResult => ({
   ok: false,
   code: 'TIMEOUT',
-  message: `The program ran past ${CODE_LIMITS.timeMs / 1000} s`,
-};
+  message: `The program ran past ${limits.timeMs / 1000} s`,
+});
 
 const OUT_OF_MEMORY: ProgramResult = {
   ok: false,
@@ -81,13 +93,13 @@ const FAILED: ProgramResult = { ok: false, code: 'PROGRAM_ERROR', message: 'The 
 
 const answerCall = async (
   host: Host,
-  budget: { calls: number },
+  budget: { calls: number; max: number },
   name: string,
   args: string[],
 ): Promise<HostAnswer['answer']> => {
   budget.calls += 1;
 
-  if (budget.calls > CODE_LIMITS.hostCalls) {
+  if (budget.calls > budget.max) {
     return { ok: true, json: JSON.stringify(refusal('TOO_MANY_CALLS', 'Too many API calls')) };
   }
 
@@ -104,8 +116,8 @@ const answerCall = async (
   }
 };
 
-const conversation = (host: Host) => {
-  const budget = { calls: 0 };
+const conversation = (host: Host, limits: CodeLimits) => {
+  const budget = { calls: 0, max: limits.hostCalls };
 
   return (message: unknown, reply: (message: HostAnswer) => void): ProgramResult | undefined => {
     const parsed = FromProgram.safeParse(message);
@@ -124,16 +136,26 @@ const conversation = (host: Host) => {
   };
 };
 
-const resultOf = (end: WorkerEnd<ProgramResult>) => {
-  if (end.ended === 'answer') return end.answer;
+export interface RunOptions {
+  limits: CodeLimits;
+  signal?: AbortSignal | undefined;
+}
 
-  if (end.ended === 'aborted') return TIMED_OUT;
+export const runProgram = async (
+  { code, prelude, host }: Program,
+  gate: ProgramGate,
+  { limits, signal }: RunOptions,
+) => {
+  const deadline = () =>
+    AbortSignal.any([AbortSignal.timeout(limits.timeMs), ...(signal ? [signal] : [])]);
 
-  return end.ended === 'out-of-memory' ? OUT_OF_MEMORY : FAILED;
-};
+  const granted = await gate.acquire(deadline());
 
-export const runProgram = async ({ code, prelude, host }: Program, gate: ProgramGate) => {
-  const granted = await gate.acquire(AbortSignal.timeout(CODE_LIMITS.timeMs));
+  if (signal?.aborted) {
+    if (granted === 'granted') gate.release();
+
+    return STOPPED;
+  }
 
   if (granted !== 'granted') return BUSY;
 
@@ -141,16 +163,20 @@ export const runProgram = async ({ code, prelude, host }: Program, gate: Program
     code,
     prelude,
     hosts: Object.keys(host),
-    memoryBytes: CODE_LIMITS.memoryBytes,
-    stackBytes: CODE_LIMITS.stackBytes,
-    outputChars: CODE_LIMITS.outputChars,
+    memoryBytes: limits.memoryBytes,
+    stackBytes: limits.stackBytes,
+    outputChars: limits.outputChars,
   };
 
   const end = await runWorker(
     workerFile('codeMode.worker', import.meta.url),
-    { data: job, heapMb: WORKER_HEAP_MB, signal: AbortSignal.timeout(CODE_LIMITS.timeMs) },
-    conversation(host),
+    { data: job, heapMb: limits.heapMb, signal: deadline() },
+    conversation(host, limits),
   ).finally(gate.release);
 
-  return resultOf(end);
+  if (end.ended === 'answer') return end.answer;
+
+  if (end.ended === 'aborted') return signal?.aborted ? STOPPED : timedOut(limits);
+
+  return end.ended === 'out-of-memory' ? OUT_OF_MEMORY : FAILED;
 };

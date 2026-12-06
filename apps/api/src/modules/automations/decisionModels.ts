@@ -9,6 +9,7 @@ import { modelDisplayName } from '~/modules/assistant/modelThinking';
 import { fetchProviderModels } from '~/modules/assistant/providerModels';
 import { providerErrorMessage, sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { manages } from '~/modules/integrations/connectable';
+import { ensureOffered } from '~/modules/integrations/registry';
 import { clientOf, connectionsWithSecret } from '~/modules/integrations/connections';
 import { ownFirst, pickable } from '~/modules/integrations/scopes';
 
@@ -228,6 +229,8 @@ export const listDecisionModels = async ({
   connection?: string;
 }) => {
   const integration = DECISION_INTEGRATIONS[provider];
+
+  ensureOffered(integration);
 
   if (!manages(integration))
     throw fail('NOT_ALLOWED', "Your role doesn't allow this", {

@@ -10,9 +10,11 @@ import {
 import type { RecordTableColumnDef } from 'erxes-ui';
 import type { TFunction } from 'i18next';
 import {
+  AiMark,
   Avatar,
   Badge,
   FullNameField,
+  isAiMember,
   FullNameValue,
   MEMBER_CONTENT_TYPE,
   readImage,
@@ -44,7 +46,9 @@ export const MemberAvatar = ({ user, className }: { user: User; className?: stri
   return (
     <Avatar size="lg" className={className}>
       <Avatar.Image src={readImage(user.avatarUrl)} />
-      <Avatar.Fallback>{firstName.charAt(0) || lastName.charAt(0) || '-'}</Avatar.Fallback>
+      <Avatar.Fallback>
+        {isAiMember(user) ? <AiMark /> : firstName.charAt(0) || lastName.charAt(0) || '-'}
+      </Avatar.Fallback>
     </Avatar>
   );
 };
@@ -96,6 +100,8 @@ const InvitationStatusCell = ({ user, t }: { user: User; t: TFunction }) => (
   <RecordTableInlineCell>
     {user.status === 'disabled' ? (
       <Badge variant="secondary">{t('deactivated', 'Deactivated')}</Badge>
+    ) : isAiMember(user) ? (
+      <Badge variant="success">{t('active', 'Active')}</Badge>
     ) : !user.canSignIn ? (
       <Badge variant="muted">{t('no-sign-in', 'No sign-in')}</Badge>
     ) : (

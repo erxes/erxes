@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { callsTo, chat, resultsOf, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { inSteps, lastToolResult, systemOf } from './fakeModel';
 import { type HrAssistant, hrAssistant, SKILL_TEXT } from './pluginRest';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0010';
 
@@ -123,7 +125,7 @@ describe('assistant plugin contributions', () => {
     expect(searched(1).slice(0, 2)).toEqual(['hr:leave.balances', 'hr:leave.balances.export']);
   });
 
-  it("hides a route from a member whose role lacks the permission the plugin's document names", async () => {
+  it("marks a route a member's role lacks the permission for as not allowed, and refuses it", async () => {
     model.script(
       inSteps(
         { tool: 'searchApi', input: { query: 'leave balances' } },
@@ -136,10 +138,10 @@ describe('assistant plugin contributions', () => {
 
     await ask('Leave balances please', t.member());
 
-    const found = searched();
+    const found = lastToolResult(model.chats().at(-2) ?? { model: '', messages: [] }) ?? '';
 
-    expect(found).toContain('hr:leave.balances.export');
-    expect(found).not.toContain('hr:leave.balances');
+    expect(found).toContain('"procedure":"hr:leave.balances.export","method"');
+    expect(found).toContain('"procedure":"hr:leave.balances","allowed":false');
     expect(model.lastToolResult()).toContain('FORBIDDEN');
     expect(hr.calls.length).toBe(before);
   });
@@ -199,7 +201,7 @@ describe('assistant plugin contributions', () => {
     expect(hr.calls.length).toBe(before);
   });
 
-  it("hides a route from an agent whose key's actions leave out the permission it names", async () => {
+  it("marks a route an agent's key leaves the permission out of as not allowed, and refuses it", async () => {
     const agent = await t.owner().agents.create({
       name: 'Approver',
       instructions: AGENT_INSTRUCTIONS,
@@ -218,7 +220,9 @@ describe('assistant plugin contributions', () => {
 
     await t.owner().agents.try({ id: agent.id, text: 'Leave balances?' });
 
-    expect(searched()).not.toContain('hr:leave.balances');
+    expect(lastToolResult(model.chats().at(-2) ?? { model: '', messages: [] })).toContain(
+      '"procedure":"hr:leave.balances","allowed":false',
+    );
     expect(model.lastToolResult()).toContain('FORBIDDEN');
     expect(hr.calls.length).toBe(before);
   });
@@ -263,4 +267,40 @@ describe('assistant plugin contributions', () => {
     expect(model.lastToolResult()).not.toContain('portal-ticket-0001');
     expect(hr.calls.length).toBe(before);
   });
+
+  it('tells an agent whether its key or the member’s role lacks a plugin route', async () => {
+    const balances = inSteps(
+      { tool: 'callApi', input: { procedure: 'hr:leave.balances', input: {} } },
+      { text: 'Done.' },
+    );
+
+    const before = hr.calls.length;
+    const blind = await teamAgent(t.owner(), 'Contacts only');
+
+    model.script(balances);
+    await askThroughAutomation(t.owner(), blind.userId, 'Balances by owner', 'Leave balances');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"The agent's access doesn't allow hr.leave.view","permission":"hr.leave.view","lacking":"agent"`,
+    );
+
+    const reader = await teamAgent(t.owner(), 'Leave reader', {
+      areas: {},
+      pluginAccess: { hr: 'read' },
+    });
+
+    const automator = await t.owner().roles.create({
+      name: 'Automator',
+      permissions: ['automations.view', 'automations.manage'],
+    });
+
+    await t.owner().users.update({ id: t.ids.member, role: automator.key });
+    model.script(balances);
+    await askThroughAutomation(t.member(), reader.userId, 'Balances by member', 'Leave balances');
+
+    expect(model.lastToolResult()).toContain(
+      `"message":"You don't have hr.leave.view, so the agent can't do it for you","permission":"hr.leave.view","lacking":"member"`,
+    );
+    expect(hr.calls.length).toBe(before);
+  }, 120_000);
 });

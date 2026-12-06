@@ -12,15 +12,15 @@ const LatestButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="absolute bottom-3 left-1/2 -translate-x-1/2"
-      onClick={onClick}
+    <div
+      className="absolute bottom-3 left-1/2 -translate-x-1/2 animate-appear rounded-full bg-background/80 shadow-md backdrop-blur-md"
+      style={{ '--appear-y': '8px', '--appear-easing': 'var(--ease-out-quint)' }}
     >
-      <IconArrowDown className="size-3.5" />
-      {t('latest', 'Latest')}
-    </Button>
+      <Button variant="outline" size="sm" onClick={onClick}>
+        <IconArrowDown className="size-3.5" />
+        {t('latest', 'Latest')}
+      </Button>
+    </div>
   );
 };
 
@@ -90,11 +90,11 @@ export const Transcript = ({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
-        <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4 pt-6 pb-8">
+        <ol ref={list} className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 pt-5 pb-8">
           {messages.map((message, index) => (
             <li key={message.key} className="animate-in fade-in slide-in-from-bottom-1">
               {message.role === 'user' ? (
-                <UserMessage parts={message.parts} />
+                <UserMessage parts={message.parts} postedBy={message.postedBy} />
               ) : (
                 <AssistantTurn
                   message={message}

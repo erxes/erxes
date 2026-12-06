@@ -1,0 +1,2 @@
+ALTER TABLE "core_assistant_works" DROP CONSTRAINT "core_assistant_works_status_check";--> statement-breakpoint
+ALTER TABLE "core_assistant_works" ADD CONSTRAINT "core_assistant_works_status_check" CHECK ("core_assistant_works"."status" IN ('working', 'needs_you', 'blocked', 'done', 'partial', 'stopped'));

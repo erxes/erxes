@@ -1,20 +1,26 @@
 import type { Activity, Note } from '@erxes/core-contract';
 import {
   IconDots,
+  IconLoader2,
+  IconLock,
   IconPaperclip,
   IconPencil,
   IconPin,
   IconPinnedOff,
+  IconShieldCog,
   IconX,
 } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button, cn, DropdownMenu, memberName, Skeleton, useConfirm } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { paths } from '~/lib/paths';
 import type { Lookups } from '~/components/ChangeList';
 import { UserAvatar } from '~/components/UserAvatar';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
+import { useTeamAgent } from '~/modules/settings/agents/useTeamAgent';
 import { NoteComposer } from './NoteComposer';
 import { When } from './timelineTime';
 import { NoteHistory, Reactions } from './TimelineExtras';
@@ -201,6 +207,40 @@ const NoteContent = ({
   );
 };
 
+const AssistantStatus = ({
+  activity,
+  note,
+}: {
+  activity: Activity;
+  note: NonNullable<Activity['note']>;
+}) => {
+  const { t } = useTranslation('common', { keyPrefix: 'activity' });
+  const agent = useTeamAgent(activity.actorId ?? '');
+
+  if (note.denied?.lacking === 'agent' && agent)
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="mt-1.5"
+        nativeButton={false}
+        render={<Link to={paths.settings.agentOf(agent.id)} />}
+      >
+        <IconShieldCog />
+        {t('open-access', 'Open its access')}
+      </Button>
+    );
+
+  if (!note.waiting) return null;
+
+  return (
+    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <IconLoader2 aria-hidden className="size-3.5 animate-spin" />
+      {t('assistant-working', 'The AI employee is working…')}
+    </p>
+  );
+};
+
 /** A note on the timeline: who wrote it and when, the text, its files and reactions; actions on hover. */
 export const NoteItem = ({
   activity,
@@ -212,7 +252,7 @@ export const NoteItem = ({
   withDate,
 }: {
   activity: Activity;
-  note: Note;
+  note: NonNullable<Activity['note']>;
   lookups: Lookups;
   actor: string;
   /** The author's name, and where the note is when it is on another record. */
@@ -254,14 +294,22 @@ export const NoteItem = ({
           </span>
         </div>
         <div className="mt-1 text-foreground">
-          <NoteContent
-            activity={activity}
-            note={note}
-            lookups={lookups}
-            editing={editing}
-            onEditDone={() => setEditing(false)}
-          />
+          {note.hidden ? (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <IconLock aria-hidden className="size-3.5" />
+              {t('answer-hidden', 'Hidden: it used access your role doesn’t have')}
+            </p>
+          ) : (
+            <NoteContent
+              activity={activity}
+              note={note}
+              lookups={lookups}
+              editing={editing}
+              onEditDone={() => setEditing(false)}
+            />
+          )}
         </div>
+        {!editing && <AssistantStatus activity={activity} note={note} />}
         {!editing && (
           <div
             className={cn(

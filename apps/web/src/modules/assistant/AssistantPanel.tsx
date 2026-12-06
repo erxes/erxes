@@ -9,11 +9,23 @@ import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { SidePanelNavigatorContext } from '~/modules/side-panel/recordView';
 import { SidePanelRecord } from '~/modules/side-panel/SidePanelLayout';
 import { useSidePanel } from '~/modules/side-panel/useSidePanel';
-import { ASSISTANT_WIDTH, assistantOpenState, assistantWidthState } from './assistantState';
+import {
+  ASSISTANT_WIDTH,
+  type AssistantTab,
+  assistantOpenState,
+  assistantWidthState,
+} from './assistantState';
 import { Conversation } from './Conversation';
 import { PanelHeader } from './PanelHeader';
 import { useAssistantTabs } from './useAssistantTabs';
 import { useShownRecords } from './useShownRecords';
+
+/** The assistant page with the panel's open chat: its thread, or a blank chat with its agent. */
+const pageOf = (tab: AssistantTab | null) => {
+  if (tab?.threadId) return paths.assistantThread(tab.threadId);
+
+  return tab?.agent ? paths.assistantAgent(tab.agent) : paths.assistant;
+};
 
 const focusToggle = () => {
   const toggle = document.querySelector('[aria-controls="assistant-panel"]');
@@ -34,6 +46,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
   const { type } = usePanelRecordType(shown.top?.record.contentType ?? '');
   const recordPage = shown.top ? recordPagePath(type, shown.top.record, pathname) : null;
   const chatShown = shown.top === null;
+  const active = tabs.active;
 
   const close = () => {
     setOpen(false);
@@ -74,11 +87,18 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
             onClose={close}
             onExpand={() => {
               setOpen(false);
-              void navigate(paths.assistant, { state: { from: `${pathname}${search}` } });
+              void navigate(pageOf(active), { state: { from: `${pathname}${search}` } });
             }}
           />
-          {tabs.active && (
-            <Conversation key={tabs.active.key} tab={tabs.active} tabs={tabs} open={open} />
+          {active && (
+            <Conversation
+              key={active.key}
+              tab={active}
+              open={open}
+              onPage={false}
+              onThreadId={(threadId) => tabs.setThreadId(active.key, threadId)}
+              onGone={() => tabs.closeTab(active.key)}
+            />
           )}
         </div>
       </RecordOpenerProvider>

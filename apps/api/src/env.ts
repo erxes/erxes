@@ -1,7 +1,16 @@
 import { EMAIL_DRIVERS, FILE_STORAGES, LOG_FORMATS, LOG_LEVELS } from '@erxes/core-db/enums';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { baseUrl, flag, list, optional, overrideUrl, positive, text } from './envFields';
+import {
+  baseUrl,
+  customProviders,
+  flag,
+  list,
+  optional,
+  overrideUrl,
+  positive,
+  text,
+} from './envFields';
 
 /** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
 const SECRETS = [
@@ -26,10 +35,14 @@ const SECRETS = [
   'CLOUDFLARE_API_TOKEN',
   'QUICK_QR_PASSWORD',
   'INTEGRATION_OAUTH_APPS',
+  'MCP_OAUTH_APPS',
   'META_APP_SECRET',
   'META_RELAY_KEY',
   'GITHUB_APP_PRIVATE_KEY',
+  'ERXES_LICENSE',
+  'ERXES_ACTIVATION_KEY',
   'GITHUB_APP_CLIENT_SECRET',
+  'ASSISTANT_CUSTOM_PROVIDERS',
 ] as const;
 
 const readSecret = (name: string) => {
@@ -57,7 +70,7 @@ const oauthApps = optional(z.string())
     } catch {
       ctx.addIssue({
         code: 'custom',
-        message: 'INTEGRATION_OAUTH_APPS is JSON: {"google":{"clientId":"…","clientSecret":"…"}}',
+        message: 'JSON: {"<key>":{"clientId":"…","clientSecret":"…"}}',
       });
 
       return z.NEVER;
@@ -171,14 +184,16 @@ const Env = z
     ASSISTANT_KIMI_URL: overrideUrl,
     ASSISTANT_KIMI_CODE_URL: overrideUrl,
     ASSISTANT_GROK_URL: overrideUrl,
+    ASSISTANT_ERXES_URL: overrideUrl,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
-    EBARIMT_TAXPAYER_URL: baseUrl('https://api.ebarimt.mn/api/info/check'),
+    ASSISTANT_CUSTOM_PROVIDERS: customProviders,
     // QPay QuickQR's vendor account: the names erxes 3.x used, so its settings carry over.
     QUICK_QR_URL: baseUrl('https://quickqr.qpay.mn'),
     QUICK_QR_USERNAME: text,
     QUICK_QR_PASSWORD: text,
 
     INTEGRATION_OAUTH_APPS: oauthApps,
+    MCP_OAUTH_APPS: oauthApps,
     INTEGRATION_OAUTH_CALLBACK_URL: optional(z.url()),
     META_APP_ID: optional(z.string().regex(/^\d+$/, 'META_APP_ID is the Meta app id, digits only')),
     META_APP_SECRET: text,
@@ -199,6 +214,12 @@ const Env = z
     SAAS_STRIPE_SECRET_KEY: text,
     // erxes.io's public keys for "Open as support" links: a JSON array of P-256 JWKs with `kid`.
     SUPPORT_LOGIN_JWKS: supportJwks,
+    // Self-hosted: the erxes license (a JWT) given by hand, or the server's activation key, with
+    // which core fetches it from erxes.io every day. Core verifies it with keys built into it.
+    ERXES_LICENSE: text,
+    ERXES_ACTIVATION_KEY: text,
+    // The build this is (the image's commit), as a self-hosted server reports it to erxes.io.
+    VERSION: text,
 
     FILES_STORAGE: optional(z.string().toLowerCase().pipe(z.enum(FILE_STORAGES))),
     FILES_LOCAL_DIR: text,
@@ -228,7 +249,7 @@ const Env = z
     MASS_DELETE_ALERT: positive(100),
     MASS_DELETE_LIMIT: positive(500),
 
-    AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()).transform((value) => value ?? 30),
+    AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()),
     AGENT_RUNS_PER_MINUTE: positive(60),
   })
   .superRefine((env, ctx) => {

@@ -187,7 +187,7 @@ CAbort(c) ==
 (* Cleanup and deletion                                                    *)
 (***************************************************************************)
 
-\* pruneUploads (321-333): one update over `select ... for update skip locked`,
+\* pruneUploads (cleanup.ts:60-72): one update over `select ... for update skip locked`,
 \* so a row a completion has locked is skipped.
 Prune ==
   /\ row = "pending"
@@ -213,6 +213,7 @@ RemoveStops ==
 
 \* removeFile's claim (254-258): one update `status <> 'deleting'`. An update
 \* waits for a row lock, so it runs after a completion commits or rolls back.
+\* pruneServerFiles (cleanup.ts:74-86) claims an old ready file the same way.
 RemoveClaim ==
   /\ rpc = "bytesGone" \/ "remove_bytes_first" \notin Broken
   /\ lock = "none"
@@ -221,9 +222,9 @@ RemoveClaim ==
   /\ rpc' = "idle"
   /\ UNCHANGED <<driver, rowKey, store, puts, lock, pc, seen, checked, ppc, pkey, served, cdn, mpc>>
 
-\* purgeDeletedFiles (279-314): read deleting rows' keys in one scope (280-291),
-\* remove the bytes outside any scope (295-302), a storage failure keeps the
-\* tombstone for the next run (299-301), then delete rows still deleting (306-311).
+\* purgeDeletedFiles (cleanup.ts:15-53): read deleting rows' keys in one scope (16-29),
+\* remove the bytes outside any scope (34-41), a storage failure keeps the
+\* tombstone for the next run (38-40), then delete rows still deleting (45-50).
 PurgeRead ==
   /\ ppc = "idle"
   /\ row = "deleting"

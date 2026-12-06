@@ -158,3 +158,101 @@ describe('the steps a reply took', () => {
     expect(view.container.textContent).not.toContain('2 steps');
   });
 });
+
+const RESULTS = [
+  'visit.mn/naadam',
+  'wiki.example/Naadam',
+  'news.mn/a',
+  'tour.mn/b',
+  'blog.mn/c',
+].map((path, index) => ({
+  title: `Naadam ${index + 1}`,
+  url: `https://${path}`,
+  snippet: `About Naadam ${index + 1}`,
+}));
+
+const webSearch: Call = {
+  id: 'w1',
+  name: 'webSearch',
+  args: { query: 'naadam 2026' },
+  output: { ok: true, results: RESULTS },
+};
+
+const readPage: Call = {
+  id: 'r1',
+  name: 'readWebPage',
+  args: { url: 'https://visit.mn/naadam' },
+  output: {
+    ok: true,
+    url: 'https://visit.mn/naadam',
+    title: 'Naadam 2026',
+    description: 'Dates, tickets and events.',
+    siteName: 'Visit Mongolia',
+    image: 'https://visit.mn/naadam.jpg',
+    favicon: 'https://visit.mn/favicon.png',
+    published: null,
+    ttr: 240,
+    truncated: false,
+    content: 'The festival runs 11 to 13 July.',
+  },
+};
+
+describe('web steps', () => {
+  it('shows search results as link cards and a read page as a preview card', () => {
+    const view = render([webSearch, readPage]);
+
+    view.open('Worked for');
+
+    const text = view.container.textContent;
+    const links = () => [...view.container.querySelectorAll<HTMLAnchorElement>('a[href]')];
+
+    expect(text).toContain('Searched “naadam 2026”');
+    expect(text).toContain('5 results');
+    expect(text).toContain('Read visit.mn');
+    expect(text).toContain('Visit Mongolia');
+    expect(text).toContain('Dates, tickets and events.');
+    expect(text).toContain('4 min read');
+    expect(links().map((link) => link.href)).toEqual([
+      'https://visit.mn/naadam',
+      'https://wiki.example/Naadam',
+      'https://news.mn/a',
+      'https://tour.mn/b',
+      'https://visit.mn/naadam',
+    ]);
+    expect(links().every((link) => link.target === '_blank' && link.rel.includes('noopener'))).toBe(
+      true,
+    );
+    expect(view.container.querySelector('img[src="https://visit.mn/naadam.jpg"]')).not.toBeNull();
+
+    view.open('Show all 5');
+
+    expect(links()).toHaveLength(6);
+  });
+
+  it('marks each kind of step with its own icon in the summary', () => {
+    const view = render([webSearch, readPage, call('c1', 'Tag Anna VIP')]);
+
+    const icons = [...view.container.querySelectorAll('svg.tabler-icon')].map((icon) =>
+      [...icon.classList].find((name) => name !== 'tabler-icon' && name.startsWith('tabler-icon-')),
+    );
+
+    expect(icons).toEqual(
+      expect.arrayContaining(['tabler-icon-search', 'tabler-icon-world', 'tabler-icon-bolt']),
+    );
+  });
+
+  it('says when a web search failed and why', () => {
+    const view = render([
+      {
+        ...webSearch,
+        output: { ok: false, code: 'SEARCH_FAILED', message: 'The search engine is busy' },
+      },
+    ]);
+
+    view.open('Worked for');
+    view.open('Web search failed');
+
+    expect(view.container.textContent).toContain('The search engine is busy');
+    expect(view.container.querySelectorAll('a[href]')).toHaveLength(0);
+  });
+});

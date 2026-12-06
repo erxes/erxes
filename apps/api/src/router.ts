@@ -1,9 +1,13 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
 import { agentsRouter } from '~/modules/agents/agents.router';
+import { pluginAgentsRouter } from '~/modules/agents/pluginAgents.router';
 import { assistantRouter } from '~/modules/assistant/assistant.router';
+import { assistantWorksRouter } from '~/modules/assistant/works/works.router';
 import { apiKeysRouter } from '~/modules/apiKeys/apiKeys.router';
 import { auditRouter } from '~/modules/audit/audit.router';
 import { emailsRouter } from '~/modules/email/emails.router';
+import { msdynamicsRouter } from '~/modules/msdynamics/msdynamics.router';
+import { mcpServersRouter } from '~/modules/mcpClient/mcpServers.router';
 import { emailTemplatesRouter } from '~/modules/emailTemplates/emailTemplates.router';
 import { smsRouter } from '~/modules/sms/sms.router';
 import { eventsRouter } from '~/modules/events/events.router';
@@ -37,6 +41,7 @@ import { saasRouter } from '~/modules/saas/saas.router';
 import { usersRouter } from '~/modules/users/users.router';
 import { transferRouter } from '~/modules/transfer/transfer.router';
 import { leadsRouter } from '~/modules/leads/leads.router';
+import { licenseRouter } from '~/modules/license/license.router';
 import { viewsRouter } from '~/modules/views/views.router';
 import { favoritesRouter } from '~/modules/favorites/favorites.router';
 import { oauthConsentRouter } from '~/modules/oauth/oauthConsent.router';
@@ -57,16 +62,26 @@ import { searchRouter } from '~/modules/search/search.router';
 import { supportAccessRouter } from '~/modules/supportAccess/supportAccess.router';
 import { tagsRouter } from '~/modules/tags/tags.router';
 import { unitTypesRouter, unitsRouter } from '~/modules/units/units.router';
-import { fieldsRouter, fieldGroupsRouter } from '~/modules/fields/fields.router';
+import {
+  dataChangesRouter,
+  dataFieldsRouter,
+  dataObjectsRouter,
+  dataPluginsRouter,
+} from '~/modules/dataExtensions/dataModel.router';
+import { dataRecordsRouter, dataValuesRouter } from '~/modules/dataExtensions/dataRecords.router';
+import { dataFieldGroupsRouter } from '~/modules/dataExtensions/fieldGroups.router';
+import { recordTypesRouter } from '~/modules/recordTypes/recordTypes.router';
 import { unscoped } from '~/orpc';
 
 /** Implements `@erxes/core-contract`; inputs are already validated by its schemas. */
 export const coreRouter = unscoped.router({
   activities: activitiesRouter,
-  agents: agentsRouter,
-  assistant: assistantRouter,
+  agents: { ...agentsRouter, ...pluginAgentsRouter },
+  assistant: { ...assistantRouter, ...mcpServersRouter },
+  assistantWorks: assistantWorksRouter,
   audit: auditRouter,
   emails: emailsRouter,
+  msdynamics: msdynamicsRouter,
   emailTemplates: emailTemplatesRouter,
   sms: smsRouter,
   events: eventsRouter,
@@ -97,6 +112,7 @@ export const coreRouter = unscoped.router({
   users: usersRouter,
   transfer: transferRouter,
   leads: leadsRouter,
+  license: licenseRouter,
   views: viewsRouter,
   favorites: favoritesRouter,
   oauthConsent: oauthConsentRouter,
@@ -114,6 +130,12 @@ export const coreRouter = unscoped.router({
   tags: tagsRouter,
   units: unitsRouter,
   unitTypes: unitTypesRouter,
-  fields: fieldsRouter,
-  fieldGroups: fieldGroupsRouter,
+  recordTypes: recordTypesRouter,
+  dataObjects: dataObjectsRouter,
+  dataPlugins: dataPluginsRouter,
+  dataFields: dataFieldsRouter,
+  dataFieldGroups: dataFieldGroupsRouter,
+  dataRecords: dataRecordsRouter,
+  dataValues: dataValuesRouter,
+  dataChanges: dataChangesRouter,
 });

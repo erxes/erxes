@@ -12,7 +12,8 @@ import { requestContext } from '~/http/requestContext';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
-import { registerAgent, registerMadeAgents } from '~/modules/agents/host';
+import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
+import { pluginAgent } from '~/modules/agents/pluginAgent';
 import { assistantAgent } from '~/modules/assistant/agent';
 import { madeAgent } from '~/modules/agents/madeAgent';
 import { answerError, fail } from '~/http/errors';
@@ -29,6 +30,7 @@ import { automationHooksRouter } from '~/modules/automations/hooks.http';
 import { appHooksRouter } from '~/modules/integrations/appHooks.http';
 import { appWideHooksRouter } from '~/modules/integrations/appWideHooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
+import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
@@ -52,6 +54,8 @@ const CUSTOMER_CODE_PATHS = [
   '/core/v1/portal/auth/sign-up/confirm',
   '/core/v1/portal/auth/code',
   '/core/v1/portal/auth/sign-in',
+  '/core/v1/portal/auth/sign-in/password',
+  '/core/v1/portal/auth/password/reset',
   '/core/v1/portal/me/logins',
   '/core/v1/portal/me/logins/confirm',
 ];
@@ -115,12 +119,18 @@ const requestLogger = (log: Logger) =>
     }),
   });
 
+/** The agents this server runs: the assistant, those admins make and plugins' own. */
+const registerAgents = () => {
+  registerAgent(assistantAgent);
+  registerMadeAgents(madeAgent);
+  registerPluginAgents(pluginAgent);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
 
-  registerAgent(assistantAgent);
-  registerMadeAgents(madeAgent);
+  registerAgents();
 
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
@@ -170,7 +180,7 @@ export const createApp = (log: Logger = logger): Express => {
 
   app.use('/core/v1', appWideHooksRouter(limit.appWideHooks));
 
-  app.use('/core/v1', oauthCallbackRouter, githubAppRouter);
+  app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 
   app.use(express.json({ limit: '1mb' }));
 

@@ -91,6 +91,7 @@ const INVOICE = {
   gatewayKind: 'test',
   refundable: { amount: 0, gateway: 'full' },
   ebarimtId: null,
+  methodSplit: null,
 } satisfies Invoice;
 
 const RECEIPT = {

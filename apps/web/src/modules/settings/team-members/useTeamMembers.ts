@@ -181,28 +181,32 @@ export const useTeamMemberSetPassword = () => {
 /** What the signed-in member may do to `user` (the API enforces the same rules). */
 export const permissionsFor = (
   me: Pick<User, 'id' | 'role'>,
-  user: Pick<User, 'id' | 'role' | 'canSignIn'>,
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind'>,
   can: (action: string) => boolean,
 ) => {
   const self = user.id === me.id;
-  const manager = can('team.manage');
+  const manages = can('team.manage');
+  const manager = manages && user.kind !== 'bot';
   const ownerRights = user.role !== 'owner' || me.role === 'owner';
+  const notPerson = user.kind !== 'member';
 
   return {
     canEdit: self || manager,
-    canEditEmail: self || (manager && ownerRights),
-    canChangeRole: manager && !self && ownerRights,
-    canToggle: manager && !self && ownerRights,
+    canEditEmail: !notPerson && (self || (manager && ownerRights)),
+    canChangeRole: manager && !self && ownerRights && !notPerson,
+    canToggle: manages && !self && ownerRights,
     canSetPassword: manager && !self && ownerRights && user.canSignIn,
     /** Owners always sign in. */
-    canChangeSignIn: manager && !self && user.role !== 'owner',
+    canChangeSignIn: manager && !self && !notPerson && user.role !== 'owner',
     /** Only owners grant owner rights (the API also refuses roles wider than yours). */
-    canGrantOwner: me.role === 'owner',
+    canGrantOwner: me.role === 'owner' && !notPerson,
   };
 };
 
 /** `permissionsFor` the signed-in member. */
-export const useMemberPermissions = (user: Pick<User, 'id' | 'role' | 'canSignIn'> | undefined) => {
+export const useMemberPermissions = (
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind'> | undefined,
+) => {
   const { user: me } = useSession();
   const can = useCan();
 

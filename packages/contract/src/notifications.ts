@@ -37,6 +37,27 @@ export const Notification = createSelectSchema(notifications, {
 
 export type Notification = z.infer<typeof Notification>;
 
+export const BOT_NOTIFICATION_EVENT = 'core.notification.created';
+
+export const BotNotification = Notification.pick({
+  kind: true,
+  /** As a member reads it in their inbox. */
+  title: true,
+  entityType: true,
+  entityId: true,
+  actorType: true,
+  actorId: true,
+}).extend({
+  userId: Id,
+  plugin: z.string(),
+  noteId: Id.nullable(),
+  noteBody: z.string().nullable(),
+  /** The API key an agent acting for the actor called with; null when the actor did it. */
+  agentKeyId: z.string().nullable(),
+});
+
+export type BotNotification = z.infer<typeof BotNotification>;
+
 export const NotificationInput = createUpdateSchema(notifications, {
   kind: () => EventType,
   title: (title) => title.trim().min(1).max(200),
@@ -98,6 +119,9 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.user.role_changed',
   'core.user.password_set',
   'core.note.mentioned',
+  'core.assistant.work',
+  'core.assistant.escalation',
+  'core.assistant.limit',
   'core.automation.message',
   'core.automation.failed',
   'core.security.mass_deletion',
@@ -229,7 +253,7 @@ export const notificationsContract = {
       successStatus: 201,
       summary: 'Notify team members',
       description:
-        'Notify team members (plugins only). `kind` starts with the plugin name. 400 INVALID_RECIPIENT for unknown or inactive members',
+        'Notify team members (plugins only). `kind` starts with the plugin name. A bot’s plugin gets only its kind and record at its /events as core.notification.created, never in an inbox or by email. 400 INVALID_RECIPIENT for unknown or inactive members',
     })
     .input(NotificationInput)
     .output(z.object({ created: z.int(), skipped: z.int() })),

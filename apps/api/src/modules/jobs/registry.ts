@@ -1,9 +1,13 @@
 import { MAINTENANCE } from '~/lib/maintenance';
+import { mentionReplyJob } from '~/modules/assistant/mentionReply';
+import { escalationExpiryJob } from '~/modules/assistant/works/escalationJob';
+import { workTurnJob } from '~/modules/assistant/works/workJob';
 import { auditStreamJob, auditStreamsSchedule } from '~/modules/audit/streamDelivery';
 import { pollSchedule } from '~/modules/integrations/polls';
 import { APP_WIDE_JOBS } from '~/modules/integrations/appWideEvents';
 import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
 import { resealSchedule } from '~/modules/secrets/vault';
+import { licenseSchedule } from '~/modules/license/activation';
 import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
@@ -15,6 +19,7 @@ import { rampSchedule } from '~/modules/email/rampEvaluation';
 import { rampNoticeJob } from '~/modules/email/rampNotices';
 import { cloudflareMoveJob } from '~/modules/files/cloudflareMove';
 import { CONSUMER_JOBS } from '~/modules/events/consumers';
+import { msdOrderJob } from '~/modules/msdynamics/sync';
 import { exampleDataJob } from '~/modules/organizations/exampleData';
 import { paymentCheckJob } from '~/modules/payments/invoiceState';
 import { pluginEventJob } from '~/modules/plugins/pluginEvents';
@@ -32,6 +37,9 @@ export const JOBS = [
   advanceJob,
   callJob,
   slowCallJob,
+  mentionReplyJob,
+  workTurnJob,
+  escalationExpiryJob,
   fireJob,
   emailJob,
   rampSchedule,
@@ -40,6 +48,7 @@ export const JOBS = [
   smsJob,
   paymentCheckJob,
   ebarimtSyncJob,
+  msdOrderJob,
   pluginEventJob,
   pluginJob,
   pluginJobSchedules,
@@ -59,6 +68,7 @@ export const JOBS = [
   ...MAINTENANCE,
   auditStreamsSchedule,
   resealSchedule,
+  licenseSchedule,
   subscriptionSync,
   ...APP_WIDE_JOBS,
   pollSchedule,

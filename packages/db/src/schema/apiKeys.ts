@@ -4,6 +4,7 @@ import { boolean, check, foreignKey, index, jsonb, text, timestamp } from 'drizz
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt } from './common';
 import { organizations } from './organizations';
+import { plugins } from './plugins';
 import { users } from './users';
 
 const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
@@ -44,6 +45,14 @@ export const apiKeys = pgTable(
     pluginAccess: jsonb().$type<ApiKeyPlugins>().default({}).notNull(),
     /** Where the key uses only some actions, by area or plugin name. */
     actions: jsonb().$type<ApiKeyActions>().default({}).notNull(),
+    integrations: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
+    mcpServers: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     /** Only contacts the maker owns. */
     ownRecords: boolean().default(false).notNull(),
     /** Only contacts owned by members of these branches or departments, or units under them. */
@@ -63,6 +72,8 @@ export const apiKeys = pgTable(
       .notNull(),
     /** The maker's permissions when it was made. */
     permissions: text().array(),
+    /** The plugin whose agents act by it; null for a person's key. */
+    plugin: text(),
     /** Null: it works until it is revoked. */
     expiresAt: timestamptz(),
     /** Updated at most once a minute. */
@@ -85,6 +96,14 @@ export const apiKeys = pgTable(
       'core_api_keys_plugin_access_check',
       sql`${table.kind} = 'regular' OR ${table.pluginAccess} = '{}'::jsonb`,
     ),
+    check(
+      'core_api_keys_integrations_check',
+      sql`${table.kind} = 'regular' OR ${table.integrations} = '{}'::text[]`,
+    ),
+    check(
+      'core_api_keys_mcp_servers_check',
+      sql`${table.kind} = 'regular' OR ${table.mcpServers} = '{}'::text[]`,
+    ),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],
@@ -94,6 +113,11 @@ export const apiKeys = pgTable(
       columns: [table.userId],
       foreignColumns: [users.id],
       name: 'core_api_keys_user_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.plugin],
+      foreignColumns: [plugins.name],
+      name: 'core_api_keys_plugin_fkey',
     }).onDelete('cascade'),
   ],
 );

@@ -64,3 +64,32 @@ test("a customer's birth date opens straight to the calendar and saves the day p
   await expect(page.getByRole('grid')).toBeHidden();
   await expect.poll(async () => (await api.customers.get({ id: customer.id })).birthDate).toBe(day);
 });
+
+test('a member who opens records full screen gets the page of the record they click', async ({
+  page,
+  api,
+}) => {
+  const suffix = unique();
+  const first = await api.companies.create({ primaryName: `Full Page One ${suffix}` });
+  const second = await api.companies.create({ primaryName: `Full Page Two ${suffix}` });
+
+  await page.addInitScript(() =>
+    localStorage.setItem('erxes:side-panel:open-mode', JSON.stringify('page')),
+  );
+
+  const openFromList = (name: string) =>
+    page
+      .getByRole('row', { name: new RegExp(name, 'u') })
+      .getByText(name, { exact: true })
+      .click();
+
+  // From the list alone, the click opens the record's page, not its panel.
+  await page.goto('/contacts/companies');
+  await openFromList(`Full Page One ${suffix}`);
+  await expect(page).toHaveURL(new RegExp(`/contacts/companies/${first.id}$`, 'u'));
+
+  // With another record's panel already open, the click opens the clicked record's page.
+  await page.goto(`/contacts/companies?panel=/detail/core:company/${first.id}`);
+  await openFromList(`Full Page Two ${suffix}`);
+  await expect(page).toHaveURL(new RegExp(`/contacts/companies/${second.id}$`, 'u'));
+});

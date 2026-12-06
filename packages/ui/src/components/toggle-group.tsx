@@ -27,6 +27,7 @@ const ToggleGroupRoot = <Value extends string>({
         'flex items-center justify-center gap-1 isolate',
         variant === 'outline' && 'gap-0 bg-muted rounded',
         variant === 'chip' && 'gap-2',
+        variant === 'pill' && 'gap-0.5 rounded-full border border-border/50 bg-muted/60 p-1',
         className,
       )}
       {...props}

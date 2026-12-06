@@ -1,4 +1,5 @@
 import { env } from './env';
+import { ERXES_LICENSE_KEYS } from './modules/license/keys';
 
 const isProduction = env.NODE_ENV === 'production';
 const dataUrl = env.DATA_URL ?? 'postgres://erxes:erxes_local_dev@127.0.0.1:5434/erxes';
@@ -34,6 +35,7 @@ const assistantEndpoints: Partial<Record<string, string>> = {
   kimi: env.ASSISTANT_KIMI_URL,
   'kimi-code': env.ASSISTANT_KIMI_CODE_URL,
   grok: env.ASSISTANT_GROK_URL,
+  erxes: env.ASSISTANT_ERXES_URL,
   typesafe: env.ASSISTANT_TYPESAFE_URL,
 };
 
@@ -183,6 +185,7 @@ export const config = {
   },
   integrations: {
     oauthApps,
+    mcpOAuthApps: env.MCP_OAUTH_APPS,
     /** The GitHub App organisations connect GitHub through; null: personal tokens only. */
     githubApp,
     oauthCallbackUrl: env.INTEGRATION_OAUTH_CALLBACK_URL,
@@ -190,10 +193,6 @@ export const config = {
       env.META_RELAY_URL && env.META_RELAY_KEY
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
-  },
-  ebarimt: {
-    /** The tax office's taxpayer lookup (`getTinInfo`, `getInfo`): company receipts check the number there. */
-    taxpayerUrl: env.EBARIMT_TAXPAYER_URL,
   },
   /**
    * SaaS (erxes.io): core reads each organisation's plugins, tiers and
@@ -217,7 +216,21 @@ export const config = {
     /** Where owners manage the subscription; `{subdomain}` is replaced. */
     billingUrl: env.SAAS_BILLING_URL ?? 'https://erxes.io/organizations',
   },
-  assistant: { endpoints: assistantEndpoints },
+  /**
+   * Self-hosted: the erxes license (`ERXES_LICENSE`, a JWT erxes signs) and erxes' public keys
+   * that verify it, built into core (`ERXES_LICENSE_KEYS`). A plugin whose manifest says
+   * `requiresLicense` runs only where the license names it; every other plugin runs regardless.
+   * With `activationKey` instead, core fetches the license from erxes.io (`issuer`) every day.
+   */
+  license: {
+    token: env.ERXES_LICENSE,
+    keys: ERXES_LICENSE_KEYS,
+    activationKey: env.ERXES_ACTIVATION_KEY,
+    issuer: env.SAAS_PLATFORM_URL,
+  },
+  /** The build this is, as a self-hosted server reports it to erxes.io. */
+  version: env.VERSION ?? 'dev',
+  assistant: { endpoints: assistantEndpoints, customProviders: env.ASSISTANT_CUSTOM_PROVIDERS },
   web: { searchUrl: 'https://html.duckduckgo.com/html/' },
   /** Secret → plugin name. */
   pluginKeys: env.CORE_PLUGIN_KEYS,

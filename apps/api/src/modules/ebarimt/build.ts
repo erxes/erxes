@@ -1,15 +1,27 @@
-import type { EBARIMT_TAX_TYPES, PAYMENT_METHODS } from '@erxes/core-db/enums';
-import type { EbarimtTaxRule, InvoiceLine, ebarimtSettings } from '@erxes/core-db';
+import {
+  type EBARIMT_TAX_TYPES,
+  type PAYMENT_METHODS,
+  RECORDED_PAYMENT_METHODS,
+} from '@erxes/core-db/enums';
+import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
-// smallest unit; PosAPI takes tögrög with two decimals, so amounts are
-// divided by 100 only here.
+// smallest unit; PosAPI takes tögrög, so amounts are divided by 100 only here.
 
 type Settings = typeof ebarimtSettings.$inferSelect;
 
 type TaxType = (typeof EBARIMT_TAX_TYPES)[number];
 
 const toTugrik = (minor: number) => Math.round(minor) / 100;
+
+/**
+ * A tax in tögrög to four decimals. PosAPI checks each line's and each
+ * sub-receipt's tax against its amount's share, so taxes go unrounded to the
+ * möngö: rounded per line, a sub-receipt's lines would not add up to its own
+ * share (25,000 and 5,000 give 2,727.28 for 30,000's 2,727.27). erxes 3 sent
+ * them so.
+ */
+const toTugrikTax = (minor: number) => Math.round(minor * 100) / 10_000;
 
 /** A GS1 barcode (EAN-8, UPC, EAN-13, GTIN-14, SSCC) whose check digit adds up. */
 const isGs1Barcode = (barcode: string) => {
@@ -32,6 +44,8 @@ export interface Buyer {
 /** What the builder reads about a core product. */
 export interface ProductInfo {
   code: string | null;
+  /** Printed in place of the line's name when set. */
+  shortName: string | null;
   barcode: string | null;
   unit: string;
   /** The product's category and every category above it. */
@@ -48,10 +62,24 @@ export interface BuildInput {
   paidAt: Date;
   /** The bill this receipt replaces. */
   inactiveId: string | null;
-  /** How the invoice was paid: cash goes to PosAPI as `CASH`. */
-  method: (typeof PAYMENT_METHODS)[number];
+  /** How it was paid, each method's share cut down to what is still paid: cash goes to PosAPI as `CASH`. */
+  payments: { method: (typeof PAYMENT_METHODS)[number]; amount: number }[];
   today?: Date;
 }
+
+/** Each of `amounts` (adding up to `whole`) cut to its share of `part`, rounded, the last taking the rounding. */
+const scaledShares = (amounts: number[], whole: number, part: number) => {
+  const ratio = part / whole;
+  let left = part;
+
+  return amounts.map((value, index) => {
+    const share = index === amounts.length - 1 ? left : Math.round(value * ratio);
+
+    left -= share;
+
+    return share;
+  });
+};
 
 /**
  * The invoice's lines for `amount` of its total (what is left after a
@@ -77,16 +105,48 @@ export const linesFor = (
 
   if (amount === invoice.amount) return lines;
 
-  const ratio = amount / invoice.amount;
-  let left = amount;
+  const shares = scaledShares(
+    lines.map((line) => line.amount),
+    invoice.amount,
+    amount,
+  );
 
   return lines.map((line, index) => {
-    const share = index === lines.length - 1 ? left : Math.round(line.amount * ratio);
-
-    left -= share;
+    const share = shares[index] ?? 0;
 
     return { ...line, amount: share, unitPrice: Math.round(share / line.quantity) };
   });
+};
+
+/**
+ * The methods that paid the invoice, for `amount` of its total: a split is cut in
+ * proportion like the lines, in a fixed order (cash, card, transfer) so the last one's rounding
+ * doesn't depend on the order it was sent in; an invoice paid one way is that method for it all.
+ */
+export const paymentsFor = (
+  invoice: {
+    amount: number;
+    method: BuildInput['payments'][number]['method'];
+    methodSplit: MethodShare[] | null;
+  },
+  amount: number,
+): BuildInput['payments'] => {
+  if (!invoice.methodSplit) return [{ method: invoice.method, amount }];
+
+  const split = invoice.methodSplit.toSorted(
+    (a, b) =>
+      RECORDED_PAYMENT_METHODS.indexOf(a.method) - RECORDED_PAYMENT_METHODS.indexOf(b.method),
+  );
+
+  const shares = scaledShares(
+    split.map((share) => share.amount),
+    invoice.amount,
+    amount,
+  );
+
+  return split
+    .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
+    .filter((share) => share.amount > 0);
 };
 
 const ruleFor = (rules: EbarimtTaxRule[], productId: string | null, path: string[]) =>
@@ -102,6 +162,7 @@ interface Item {
   product: ProductInfo | null;
   taxType: TaxType;
   taxCode: string | null;
+  /** The line's taxes in the smallest unit, unrounded. */
   vat: number;
   cityTax: number;
 }
@@ -135,7 +196,7 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
   const taxed = taxType === 'VAT_ABLE';
   const vatPercent = taxed ? input.settings.vatPercent : 0;
   const cityTaxPercent = taxed ? input.settings.cityTaxPercent : 0;
-  // Prices include the taxes: VAT is its share of the price.
+  // Prices include the taxes: each tax is its share of the price, left unrounded.
   const whole = 100 + vatPercent + cityTaxPercent;
 
   return {
@@ -143,16 +204,17 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
     product,
     taxType,
     taxCode,
-    vat: Math.round((line.amount * vatPercent) / whole),
-    cityTax: Math.round((line.amount * cityTaxPercent) / whole),
+    vat: (line.amount * vatPercent) / whole,
+    cityTax: (line.amount * cityTaxPercent) / whole,
   };
 };
 
 const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Settings) => {
   const barcode = product?.barcode || line.barcode || '';
+  const name = product?.shortName || line.name;
 
   return {
-    name: product?.code ? `${product.code} - ${line.name}` : line.name,
+    name: product?.code ? `${product.code} - ${name}` : name,
     barCode: barcode,
     barCodeType: isGs1Barcode(barcode) ? 'GS1' : 'UNDEFINED',
     classificationCode: settings.classificationCode,
@@ -161,11 +223,28 @@ const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Setti
     qty: line.quantity,
     unitPrice: toTugrik(line.unitPrice),
     totalBonus: 0,
-    totalVAT: toTugrik(vat),
-    totalCityTax: toTugrik(cityTax),
+    totalVAT: toTugrikTax(vat),
+    totalCityTax: toTugrikTax(cityTax),
     totalAmount: toTugrik(line.amount),
     data: {},
   };
+};
+
+/** The payments cut to the receipt's total, which is less than what was paid when lines are left off (NOT_SEND). */
+const paidParts = (payments: BuildInput['payments'], total: number) => {
+  const paid = payments.reduce((all, payment) => all + payment.amount, 0);
+
+  if (paid === total) return payments;
+
+  const shares = scaledShares(
+    payments.map((payment) => payment.amount),
+    paid,
+    total,
+  );
+
+  return payments
+    .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
+    .filter((payment) => payment.amount > 0);
 };
 
 const sum = (items: Item[], pick: (item: Item) => number) =>
@@ -185,11 +264,14 @@ export const buildReceipt = (input: BuildInput) => {
   if (!items.length) return null;
 
   const { settings, buyer } = input;
+  const vat = sum(items, (item) => item.vat);
+  const cityTax = sum(items, (item) => item.cityTax);
 
+  // What core keeps, in whole smallest units.
   const totals = {
     totalAmount: sum(items, (item) => item.line.amount),
-    totalVat: sum(items, (item) => item.vat),
-    totalCityTax: sum(items, (item) => item.cityTax),
+    totalVat: Math.round(vat),
+    totalCityTax: Math.round(cityTax),
   };
 
   const today = input.today ?? new Date();
@@ -206,8 +288,8 @@ export const buildReceipt = (input: BuildInput) => {
     totals,
     request: {
       totalAmount: toTugrik(totals.totalAmount),
-      totalVAT: toTugrik(totals.totalVat),
-      totalCityTax: toTugrik(totals.totalCityTax),
+      totalVAT: toTugrikTax(vat),
+      totalCityTax: toTugrikTax(cityTax),
       districtCode: settings.districtCode,
       branchNo: settings.branchNo,
       merchantTin: settings.merchantTin,
@@ -221,20 +303,18 @@ export const buildReceipt = (input: BuildInput) => {
       receipts: [...byType].map(([taxType, group]) => ({
         merchantTin: settings.merchantTin,
         totalAmount: toTugrik(sum(group, (item) => item.line.amount)),
-        totalVAT: toTugrik(sum(group, (item) => item.vat)),
-        totalCityTax: toTugrik(sum(group, (item) => item.cityTax)),
+        totalVAT: toTugrikTax(sum(group, (item) => item.vat)),
+        totalCityTax: toTugrikTax(sum(group, (item) => item.cityTax)),
         taxType,
         data: {},
         items: group.map((item) => posItem(item, settings)),
       })),
-      payments: [
-        {
-          code: input.method === 'cash' ? 'CASH' : 'PAYMENT_CARD',
-          exchangeCode: '',
-          status: 'PAID',
-          paidAmount: toTugrik(totals.totalAmount),
-        },
-      ],
+      payments: paidParts(input.payments, totals.totalAmount).map((payment) => ({
+        code: payment.method === 'cash' ? 'CASH' : 'PAYMENT_CARD',
+        exchangeCode: '',
+        status: 'PAID',
+        paidAmount: toTugrik(payment.amount),
+      })),
     },
   };
 };

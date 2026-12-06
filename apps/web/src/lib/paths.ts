@@ -1,9 +1,5 @@
-import {
-  type FieldContentType,
-  isCoreFieldType,
-  type PropertyContentType,
-  type ViewRecordType,
-} from '@erxes/core-contract';
+import type { ViewRecordType } from '@erxes/core-contract';
+import type { ChatAgentRef } from '~/modules/assistant/assistantState';
 
 /*
  * Every address in core. Links, redirects and navigate() take them from here; the route files
@@ -26,6 +22,10 @@ export const paths = {
   app: (path: string) => `/${path}`,
   notifications: '/notifications',
   assistant: '/assistant',
+  assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
+  /** A blank chat with a plugin's agent about one of the plugin's instances. */
+  assistantAgent: (agent: ChatAgentRef) =>
+    `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
   contacts: {
     customers: '/contacts/customers',
@@ -38,7 +38,6 @@ export const paths = {
     companies: '/contacts/companies',
     company: (companyId: string) => `/contacts/companies/${id(companyId)}`,
     settings: contactSettings,
-    properties: `${contactSettings}/properties`,
     tags: `${contactSettings}/tags`,
     leadStages: `${contactSettings}/lead-stages`,
     importExport: `${contactSettings}/import-export`,
@@ -49,10 +48,11 @@ export const paths = {
     product: (productId: string) => `/products/${id(productId)}`,
     settings: productSettings,
     categories: `${productSettings}/categories`,
-    properties: `${productSettings}/properties`,
+    tags: `${productSettings}/tags`,
   },
   automations: {
     list: '/automations',
+    aiList: '/automations?kind=ai',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {
@@ -66,6 +66,12 @@ export const paths = {
     list: '/reports',
     leads: '/reports/leads',
   },
+  /** Custom objects' records: `/objects/<key>`, a record at `/objects/<key>/<id>`. */
+  objects: {
+    root: '/objects',
+    list: (objectKey: string) => `/objects/${id(objectKey)}`,
+    record: (objectKey: string, recordId: string) => `/objects/${id(objectKey)}/${id(recordId)}`,
+  },
   settings: {
     root: '/settings',
     general: '/settings/general',
@@ -77,6 +83,7 @@ export const paths = {
     fileUpload: '/settings/file-upload',
     plugins: '/settings/plugins',
     plan: '/settings/plan',
+    license: '/settings/license',
     supportAccess: '/settings/support-access',
     recycleBin: '/settings/recycle-bin',
     payments: '/settings/payments',
@@ -95,7 +102,6 @@ export const paths = {
     portalOf: (portalId: string) => `/settings/portals/${id(portalId)}`,
     auditLog: '/settings/audit-log',
     eventDelivery: '/settings/event-delivery',
-    assistantCodeMode: '/settings/assistant-code-mode',
     apiReference: '/settings/api-reference',
     /** One API's reference: core's `member` or `customer`, or a plugin's name and audience. */
     apiReferenceOf: (api: string, audience?: string) =>
@@ -103,7 +109,10 @@ export const paths = {
     apiKeys: '/settings/api-keys',
     mcp: '/settings/mcp',
     portalKeys: '/settings/api-keys?tab=portal',
+    pluginKeys: '/settings/api-keys?tab=plugins',
     apiKeyNew: '/settings/api-keys/new',
+    /** A new key for the plugin's agents to act by. */
+    apiKeyNewFor: (plugin: string) => `/settings/api-keys/new?plugin=${id(plugin)}`,
     apiKeyOf: (keyId: string) => `/settings/api-keys/${id(keyId)}`,
     profile: '/settings/profile',
     security: '/settings/security',
@@ -112,35 +121,18 @@ export const paths = {
     agents: '/settings/agents',
     agentNew: '/settings/agents/new',
     agentOf: (agentId: string) => `/settings/agents/${id(agentId)}`,
-    assistantAppearance: '/settings/assistant-appearance',
-    /** Plugins' record types' properties: `/settings/properties/<plugin>.<type>`. */
-    properties: '/settings/properties',
+    agentTab: (agentId: string, tab: string) => `/settings/agents/${id(agentId)}?tab=${id(tab)}`,
+    assistantLook: '/settings/assistant-look',
+    assistantConnectors: '/settings/assistant-connectors',
+    assistantMemory: '/settings/assistant-memory',
+    /** Data model: custom objects, the fields of each record type, connected plugins. */
+    dataModel: '/settings/data-model',
+    dataObjects: '/settings/data-model/objects',
+    dataFields: '/settings/data-model/fields',
+    dataFieldsOf: (recordType: string) => `/settings/data-model/fields/${id(recordType)}`,
+    dataPlugins: '/settings/data-model/plugins',
   },
 } as const;
-
-/** Where each kind of record's properties are set up. */
-const PROPERTIES_AREA = {
-  customer: paths.contacts.properties,
-  company: paths.contacts.properties,
-  product: paths.products.properties,
-} satisfies Record<FieldContentType, string>;
-
-/** A record type's properties: its groups and fields, adding and editing one. */
-export const propertyPaths = (contentType: PropertyContentType) => {
-  const area = isCoreFieldType(contentType)
-    ? PROPERTIES_AREA[contentType]
-    : paths.settings.properties;
-
-  const list = `${area}/${contentType}`;
-
-  return {
-    /** The settings area that lists them: Contacts › Settings › Properties. */
-    area,
-    list,
-    add: (groupId?: string) => (groupId ? `${list}/${id(groupId)}/add` : `${list}/add`),
-    field: (groupId: string, fieldId: string) => `${list}/${id(groupId)}/${id(fieldId)}`,
-  };
-};
 
 /** The list each saved view opens on. */
 export const LIST_PATHS = {

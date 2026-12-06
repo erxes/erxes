@@ -7,8 +7,11 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { liveOptions } from '~/lib/live';
+import type { AssistantTab } from './assistantState';
+import { agentRefOf, useChatAgent } from './chatAgent';
 
 /** How soon to watch again after the server ends a watch: it went idle, or another server runs it. */
 const REWATCH_MS = 1500;
@@ -33,6 +36,20 @@ export const useThread = (threadId: string | null) =>
       ...liveOptions(['assistant'], false),
     }),
   );
+
+/** A tab's title, and the agent it talks to; a blank agent tab is named after the agent. */
+export const useTabTitle = (tab: AssistantTab) => {
+  const { t } = useTranslation('assistant');
+  const thread = useThread(tab.threadId).data;
+  const agent = useChatAgent(agentRefOf(thread, tab));
+  const blank = agent?.name ?? t('new-chat', 'New chat');
+
+  return {
+    title: tab.threadId === null ? blank : threadTitle(thread, t),
+    pinned: thread?.pinned === true,
+    agent,
+  };
+};
 
 /**
  * The conversation as the server commits it: the view, changed by each event, watched again

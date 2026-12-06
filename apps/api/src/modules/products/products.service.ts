@@ -1,20 +1,20 @@
-import { type CustomValue, type ProductKind, type ProductStatus } from '@erxes/core-contract';
+import { type ProductKind, type ProductStatus } from '@erxes/core-contract';
 import { actorOf, caller, type Db, newId, organizations, products } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { diffCustomFields, diffRows, mergeChanges } from '~/lib/changes';
+import { diffRows } from '~/lib/changes';
 import { unique } from '~/lib/contacts';
 import { lockRows } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
-import { applyCustomFields } from '~/modules/fields/customValues';
-import { saveCustomFields } from '~/modules/fields/fieldValues';
+import { writeCoreValues } from '~/modules/dataExtensions/hostValues.service';
 import { setRecordTags } from '~/modules/tags/tagLinks';
 import { checkTagIds } from '~/modules/tags/tags.service';
 import {
   checkCategory,
   checkImages,
+  checkSubUnits,
   checkUnique,
   checkVariant,
   findProduct,
@@ -22,24 +22,61 @@ import {
   productColumns,
   type ProductRow,
 } from './productChecks';
+import { setProductBarcodes } from './productBarcodes';
 import { lookupProducts } from './productList';
 
 type ProductFields = Omit<
   Partial<typeof products.$inferInsert>,
   'id' | 'orgId' | 'status' | 'createdBy' | 'createdAt' | 'updatedAt' | 'archivedAt'
-> & { customFields?: Record<string, CustomValue | null>; tagIds?: string[] };
+> & {
+  /** Every barcode, in order; left out, the stored ones stay. */
+  barcodes?: string[];
+  /** Deprecated: the first barcode; `null` removes it. */
+  barcode?: string | null;
+  tagIds?: string[];
+  /** Data Extensions values by field key. */
+  values?: Record<string, unknown>;
+};
 
 /**
- * Checks what the caller sends: the columns to write, and the product's
- * custom field values after the patch. `before`: the product being changed.
+ * The barcodes to save and the input field a taken one is reported under: `barcodes` as sent,
+ * or the deprecated `barcode` in place of the first.
+ */
+const barcodesOf = (
+  barcodes: string[] | undefined,
+  barcode: string | null | undefined,
+  before?: ProductRow,
+) => {
+  if (barcodes !== undefined || barcode === undefined) {
+    return { barcodes: barcodes && unique(barcodes), field: 'barcodes' as const };
+  }
+
+  const rest = (before?.barcodes ?? []).slice(1);
+
+  return {
+    barcodes: unique(barcode === null ? rest : [barcode, ...rest]),
+    field: 'barcode' as const,
+  };
+};
+
+/**
+ * Checks what the caller sends: the columns to write and the tags. `before`: the product
+ * being changed.
  */
 const writable = async (
   client: Db,
-  { customFields: patch, tagIds: tags, ...input }: ProductFields,
+  { tagIds: tags, values: _values, barcode, barcodes: sent, ...input }: ProductFields,
   before?: ProductRow,
 ) => {
+  // Undefined `barcodes`: the stored ones stay.
+  const { barcodes, field } = barcodesOf(sent, barcode, before);
+
   await checkCategory(client, input.categoryId);
-  await checkUnique(client, input, before?.id);
+  await checkUnique(client, { code: input.code, barcodes }, before?.id, field);
+
+  if (input.subUnits !== undefined || input.unit !== undefined) {
+    checkSubUnits(input.unit ?? before?.unit ?? 'pcs', input.subUnits ?? before?.subUnits ?? []);
+  }
 
   if (input.parentId !== undefined || input.kind !== undefined) {
     const kind = input.kind ?? before?.kind;
@@ -61,14 +98,17 @@ const writable = async (
   const imageIds = input.imageIds ? await checkImages(client, input.imageIds) : undefined;
 
   const plugins = await pluginsFor(client, input.plugins);
-  const current = before?.customFields ?? {};
-  const customFields = await applyCustomFields(client, 'product', current, patch);
 
   return {
-    columns: { ...input, ...(imageIds ? { imageIds } : {}), plugins },
-    customFields,
+    columns: {
+      ...input,
+      ...(imageIds ? { imageIds } : {}),
+      // The old column follows the first barcode while API images from before still read it.
+      ...(barcodes ? { barcode: barcodes[0] ?? null } : {}),
+      plugins,
+    },
     tagIds,
-    changedFields: Object.keys(patch ?? {}),
+    barcodes,
   };
 };
 
@@ -80,12 +120,7 @@ const announce = async (
 ) => {
   const changed = versions.map(({ row, before }) => ({
     row,
-    changes: before
-      ? mergeChanges(
-          diffRows(before, row, ['archivedAt', 'customFields']),
-          diffCustomFields(before.customFields, row.customFields),
-        )
-      : null,
+    changes: before ? diffRows(before, row, ['archivedAt']) : null,
   }));
 
   await recordAudit(
@@ -109,6 +144,7 @@ const announce = async (
         name: row.name,
         code: row.code,
         barcode: row.barcode,
+        barcodes: row.barcodes,
         kind: row.kind,
         status: row.status,
         categoryId: row.categoryId,
@@ -130,7 +166,7 @@ export const createProduct = async (
 
   if (input.parentId) await lockRows(client, 'core_products', [input.parentId]);
 
-  const { columns, customFields, tagIds } = await writable(client, input);
+  const { columns, tagIds, barcodes } = await writable(client, input);
   const plugins = who.type === 'plugin' ? [who.plugin] : (columns.plugins ?? []);
 
   // Row level security shows only the caller's organisation.
@@ -150,7 +186,9 @@ export const createProduct = async (
     createdBy: actorOf(who).actorId,
   });
 
-  await saveCustomFields(client, 'product', id, customFields, Object.keys(customFields));
+  await writeCoreValues(client, 'core.product', id, input.values ?? {}, true);
+
+  if (barcodes?.length) await setProductBarcodes(client, id, barcodes);
 
   if (tagIds?.length) await setRecordTags(client, 'product', id, tagIds);
 
@@ -189,20 +227,22 @@ const announceUpdated = async (client: Db, before: ProductRow[]) => {
   );
 };
 
-/** Changes a product; custom fields are merged with what is stored (others' edits wait, then build on it). */
+/** Changes a product; values are merged with what is stored (others' edits wait, then build on it). */
 export const updateProduct = async (client: Db, id: string, changes: ProductFields) => {
   // Its item too: two changes to a product and its item take turns.
   await lockRows(client, 'core_products', changes.parentId ? [id, changes.parentId] : [id]);
 
   const before = await findProduct(client, id);
-  const { columns, customFields, tagIds, changedFields } = await writable(client, changes, before);
+  const { columns, tagIds, barcodes } = await writable(client, changes, before);
 
   await client
     .update(products)
     .set({ ...columns, updatedAt: sql`now()` })
     .where(eq(products.id, id));
 
-  await saveCustomFields(client, 'product', id, customFields, changedFields);
+  if (barcodes) await setProductBarcodes(client, id, barcodes);
+
+  if (changes.values) await writeCoreValues(client, 'core.product', id, changes.values);
 
   if (tagIds) await setRecordTags(client, 'product', id, tagIds);
 

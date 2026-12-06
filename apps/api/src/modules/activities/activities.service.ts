@@ -3,6 +3,8 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import {
   activities,
   actorOf,
+  agentKeyOf,
+  apiKeys,
   caller,
   type Db,
   files,
@@ -12,7 +14,9 @@ import {
   reactions,
   users,
 } from '@erxes/core-db';
-import { and, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { OWNER_ONLY_PERMISSIONS } from '@erxes/core-contract';
+import { textArray } from '@erxes/plugin-sdk/filter';
+import { and, desc, eq, getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
 import { callerCan } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
@@ -20,7 +24,7 @@ import { assertMembers } from '~/lib/guards';
 import { lockRows } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { publishCoreEvents } from '~/modules/events/events.service';
-import { notify } from '~/modules/notifications/notifications.service';
+import { notifyMentions } from './noteMentions';
 import { assertTimelineAccess, isCoreTarget } from './timelineAccess';
 
 /** Emoji → the members who reacted, first reaction first. */
@@ -36,6 +40,31 @@ const reactionsColumn = sql<Record<string, string[]>>`coalesce((
   ) r
 ), '{}'::json)`;
 
+const waitingColumn = sql<boolean>`case when ${notes.id} is null then null else (
+  ${activities.occurredAt} > now() - interval '15 minutes'
+  and exists (
+    select 1 from ${users} agent
+    where agent.id = any(${notes.mentions}) and agent.kind = 'agent' and agent.status = 'active'
+  )
+  and not exists (select 1 from ${notes} reply where reply.reply_to = ${notes.id})
+) end`;
+
+export const viewerSees = (): SQL => {
+  const who = caller();
+  const open = sql`${notes.visibleWith} is null`;
+
+  if (who.type === 'system') return sql`true`;
+
+  if (who.type !== 'user') return open;
+
+  if (!who.key && who.role === 'owner') return sql`true`;
+
+  if (!who.key && who.permissions.includes('*'))
+    return sql`(${open} or not (${notes.visibleWith} && ${textArray([...OWNER_ONLY_PERMISSIONS])}))`;
+
+  return sql`(${open} or ${notes.visibleWith} <@ ${textArray([...who.permissions])})`;
+};
+
 /**
  * Timeline entries as the API answers them: the row, its author's name and
  * picture, its note (null for other entries) and its reactions.
@@ -46,18 +75,25 @@ export const selectEntries = (client: Db) =>
       ...getTableColumns(activities),
       actorName: sql<string | null>`coalesce(nullif(${users.fullName}, ''), ${users.email})`,
       actorAvatarUrl: users.avatarUrl,
+      actorKind: users.kind,
+      agentKeyName: apiKeys.name,
       note: {
-        body: notes.body,
         mentions: notes.mentions,
+        body: sql<string>`case when ${viewerSees()} then ${notes.body} else '' end`,
+        hidden: sql<boolean>`case when ${notes.id} is null then null else not ${viewerSees()} end`,
+        denied: notes.denied,
         fileIds: notes.fileIds,
         pinnedAt: notes.pinnedAt,
         editedAt: notes.editedAt,
+        replyTo: notes.replyTo,
+        waiting: waitingColumn,
       },
       reactions: reactionsColumn,
     })
     .from(activities)
     .leftJoin(notes, eq(notes.id, activities.id))
-    .leftJoin(users, and(eq(activities.actorType, 'user'), eq(users.id, activities.actorId)));
+    .leftJoin(users, and(eq(activities.actorType, 'user'), eq(users.id, activities.actorId)))
+    .leftJoin(apiKeys, eq(apiKeys.id, activities.agentKeyId));
 
 export const entryById = async (client: Db, id: string) =>
   oneRow(await selectEntries(client).where(eq(activities.id, id)).limit(1));
@@ -84,14 +120,6 @@ export const removeActivities = async (client: Db, targetType: ActivityTarget, i
   await client.delete(activities).where(targetsOf(targetType, ids));
 };
 
-/** Where a record lives in erxes (plugin records: their plugin opens them). */
-const recordLink = (targetType: string, targetId: string) =>
-  isCoreTarget(targetType)
-    ? `/contacts/${targetType === 'customer' ? 'customers' : 'companies'}/${encodeURIComponent(targetId)}`
-    : undefined;
-
-const snippet = (body: string) => (body.length > 140 ? `${body.slice(0, 140)}…` : body);
-
 /** 400 INVALID_FILE unless every file is a ready upload of the organisation. */
 const checkFiles = async (client: Db, fileIds: string[]) => {
   const wanted = unique(fileIds);
@@ -108,28 +136,6 @@ const checkFiles = async (client: Db, fileIds: string[]) => {
   }
 
   return wanted;
-};
-
-/** Mentioned members hear about it (people already mentioned before an edit don't, again). */
-const notifyMentions = async (
-  tx: Db,
-  note: { id: string; targetType: string; targetId: string; body: string },
-  userIds: string[],
-) => {
-  const recipients = userIds.filter((id) => id !== caller('user').userId);
-
-  if (!recipients.length) return;
-
-  await notify(tx, {
-    userIds: recipients,
-    kind: 'core.note.mentioned',
-    title: 'You were mentioned in a note',
-    body: snippet(note.body),
-    link: recordLink(note.targetType, note.targetId),
-    entityType: note.targetType,
-    entityId: note.targetId,
-    dedupeKey: `note:${note.id}:${recipients.join(',')}`,
-  });
 };
 
 /** A note on a timeline the member sees, with where it is and who wrote it. */
@@ -186,7 +192,26 @@ export const addNote = async (
 
   await assertMembers(client, mentions);
 
-  const fileIds = await checkFiles(client, input.fileIds);
+  return insertNote(client, {
+    ...input,
+    mentions,
+    fileIds: await checkFiles(client, input.fileIds),
+  });
+};
+
+export const insertNote = async (
+  client: Db,
+  input: {
+    targetType: string;
+    targetId: string;
+    body: string;
+    mentions: string[];
+    fileIds: string[];
+    replyTo?: string;
+    visibleWith?: string[];
+    denied?: { permission: string; lacking: 'member' | 'agent' };
+  },
+) => {
   const id = newId();
 
   await client.insert(activities).values({
@@ -196,11 +221,20 @@ export const addNote = async (
     source: 'core',
     type: `${input.targetType}.note`,
     ...actorOf(caller('user')),
+    agentKeyId: agentKeyOf(caller()),
   });
-  await client.insert(notes).values({ id, body: input.body, mentions, fileIds });
-  await notifyMentions(client, { ...input, id }, mentions);
+  await client.insert(notes).values({
+    id,
+    body: input.body,
+    mentions: input.mentions,
+    fileIds: input.fileIds,
+    replyTo: input.replyTo,
+    visibleWith: input.visibleWith,
+    denied: input.denied,
+  });
+  await notifyMentions(client, { ...input, id }, input.mentions);
 
-  if (isCoreTarget(input.targetType))
+  if (isCoreTarget(input.targetType) && !input.visibleWith)
     await publishCoreEvents(client, {
       type: `core.${input.targetType}.note_added`,
       subjectType: input.targetType,

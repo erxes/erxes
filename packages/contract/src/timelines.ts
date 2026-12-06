@@ -32,6 +32,11 @@ export const PluginTimeline = z.object({
    * within 5 seconds.
    */
   recordAccess: z.boolean().optional(),
+  link: z
+    .string()
+    .regex(/^\/[^\s]*\{id\}[^\s]*$/)
+    .max(200)
+    .optional(),
 });
 
 /**

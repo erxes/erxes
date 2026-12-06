@@ -1,9 +1,29 @@
-import { AssistantProvider, AssistantThinkingLevel } from '@erxes/core-contract';
+import {
+  AgentConversationKey,
+  AssistantProvider,
+  AssistantThinkingLevel,
+  IntegrationKey,
+  PluginName,
+} from '@erxes/core-contract';
 import { stored } from 'erxes-ui';
 import { atom } from 'jotai';
 import { z } from 'zod';
 
-const AssistantTab = z.object({ key: z.string(), threadId: z.string().nullable() });
+/** A plugin's agent and what its conversation is about, as `assistant.send` names them. */
+export const ChatAgentRef = z.object({
+  plugin: PluginName,
+  agentKey: IntegrationKey,
+  instance: AgentConversationKey,
+});
+
+export type ChatAgentRef = z.infer<typeof ChatAgentRef>;
+
+/** A tab: its thread once it has one, and the agent a blank one talks to (none: the assistant). */
+const AssistantTab = z.object({
+  key: z.string(),
+  threadId: z.string().nullable(),
+  agent: ChatAgentRef.optional(),
+});
 
 export type AssistantTab = z.infer<typeof AssistantTab>;
 
@@ -50,10 +70,10 @@ export const assistantPickedModelState = stored({
 
 export const blankTab = (): AssistantTab => ({ key: crypto.randomUUID(), threadId: null });
 
-/** Makes a blank chat the active tab: the open one, or a new one. */
+/** Makes a blank chat with the assistant the active tab: the open one, or a new one. */
 export const newChatAction = atom(null, (get, set) => {
   const tabs = get(assistantTabsState);
-  const blank = tabs.find((tab) => tab.threadId === null);
+  const blank = tabs.find((tab) => tab.threadId === null && !tab.agent);
 
   if (blank) {
     set(assistantActiveTabState, blank.key);
@@ -78,6 +98,29 @@ export const openThreadAction = atom(null, (get, set, threadId: string) => {
   }
 
   const tab = { key: crypto.randomUUID(), threadId };
+
+  set(assistantTabsState, [...tabs, tab]);
+  set(assistantActiveTabState, tab.key);
+});
+
+const sameAgent = (a: ChatAgentRef, b: ChatAgentRef) =>
+  a.plugin === b.plugin && a.agentKey === b.agentKey && a.instance === b.instance;
+
+/** Makes a blank chat with a plugin's agent about one thing the active tab: the open one, or a new one. */
+export const openAgentAction = atom(null, (get, set, agent: ChatAgentRef) => {
+  const tabs = get(assistantTabsState);
+
+  const open = tabs.find(
+    (tab) => tab.threadId === null && tab.agent && sameAgent(tab.agent, agent),
+  );
+
+  if (open) {
+    set(assistantActiveTabState, open.key);
+
+    return;
+  }
+
+  const tab = { ...blankTab(), agent };
 
   set(assistantTabsState, [...tabs, tab]);
   set(assistantActiveTabState, tab.key);

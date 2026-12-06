@@ -25,6 +25,7 @@ export type ScaffoldOptions = {
   pnpmVersion: string;
   /** The old plugin this repo ports. Adds the migration kit. */
   migrateFrom?: OldPlugin;
+  bot?: boolean;
 };
 
 /** A value goes into a single-quoted string in code and a string in JSON; Markdown takes it as is. */
@@ -110,6 +111,62 @@ const migrationSkill = (plugin: OldPlugin) => `
 - This repo ports the old erxes \`${plugin}\` plugin. Work through
   the \`plugin-migrate\` skill. It starts with the inventory and checklist tasks.`;
 
+const BOT_DOC = `
+- A bot is the plugin's own team member, as \`src/modules/bot\` shows: the \`bot.join\` job
+  (\`onInstall\`) adds it with \`users.add({ fullName, bot: true })\` (scope \`users:write\`).
+  People @mention it and assign it records; what it is notified of comes to \`/api/events\` as
+  \`core.notification.created\` (\`BotNotification\`: the kind, the title and the record, a mention's
+  \`noteId\` and \`noteBody\`, and \`agentKeyId\` when an agent acting for someone caused it, which
+  the bot leaves alone), never to an inbox. It writes on the record's timeline with
+  \`activities.create\` and \`actorUserId\` the bot, dated now; another plugin's record needs
+  \`timelines:write\`. Only this plugin edits the bot; people switch it off and on, and
+  uninstalling switches it off until the plugin is installed again.`;
+
+const BOT_WIRING: [file: string, from: string, to: string][] = [
+  [
+    'api/src/manifest.ts',
+    "scopes: ['agents:run'],",
+    "scopes: ['agents:run', 'users:read', 'users:write', 'activities:write', 'timelines:write'],",
+  ],
+  [
+    'api/src/manifest.ts',
+    "subscriptions: ['core.plugin_agent.*'],",
+    "subscriptions: ['core.plugin_agent.*', 'core.notification.created'],",
+  ],
+  [
+    'api/src/jobs.ts',
+    "import { logger } from '#/logger.ts';",
+    "import { logger } from '#/logger.ts';\nimport { joinTeam } from '#/modules/bot/bot.ts';",
+  ],
+  [
+    'api/src/jobs.ts',
+    'const JOBS: Record<string, Job> = {',
+    "const JOBS: Record<string, Job> = {\n  'bot.join': { onInstall: true, run: (job) => joinTeam(job.orgId) },",
+  ],
+  [
+    'api/src/coreCalls.ts',
+    "import { helperSetup, onAgentEvent } from '#/modules/helper/helper.ts';",
+    "import { onBotEvent } from '#/modules/bot/bot.ts';\nimport { helperSetup, onAgentEvent } from '#/modules/helper/helper.ts';",
+  ],
+  [
+    'api/src/coreCalls.ts',
+    '  onAgentEvent(event);',
+    '  onAgentEvent(event);\n  await onBotEvent(event);',
+  ],
+];
+
+const addBot = async (targetDir: string, tokens: Map<string, string>) => {
+  await copyLayer('bot', targetDir, tokens);
+
+  for (const [file, from, to] of BOT_WIRING) {
+    const path = join(targetDir, file);
+    const text = await readFile(path, 'utf8');
+
+    if (text.split(from).length !== 2) throw new Error(`${file} has no single ${from}`);
+    await writeFile(path, text.replace(from, to));
+  }
+};
+
 /** Writes a plugin for the new core: the base template, plus the migration kit for a port. */
 export const scaffold = async (targetDir: string, options: ScaffoldOptions) => {
   const { names, migrateFrom } = options;
@@ -123,9 +180,12 @@ export const scaffold = async (targetDir: string, options: ScaffoldOptions) => {
     ['__uiPort__', String(options.uiPort)],
     ['__pnpmVersion__', options.pnpmVersion],
     ['__migrationSkill__', migrateFrom ? migrationSkill(migrateFrom) : ''],
+    ['__botDoc__', options.bot ? BOT_DOC : ''],
   ]);
 
   await copyLayer('base', targetDir, tokens);
+
+  if (options.bot) await addBot(targetDir, tokens);
   // `@<id>/api` takes its place in the sorted list only once it has the plugin's name.
   const uiPackageJson = join(targetDir, 'ui/package.json');
   const ui = await readPackageJson(uiPackageJson);

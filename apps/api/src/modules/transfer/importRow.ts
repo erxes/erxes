@@ -12,7 +12,9 @@ import {
   linkCustomerCompany,
   updateCustomer,
 } from '~/modules/customers/customers.service';
-import { CellError, customValue, parseDate, parseNumber, splitList } from './columns';
+import { CellError, parseBoolean, parseDate, parseNumber, parseTime, splitList } from './columns';
+import { keepCreatedAt } from './importCreatedAt';
+import type { DataColumnField } from './dataColumns';
 import {
   companyIds,
   type Context,
@@ -29,11 +31,14 @@ interface Refs {
   tags?: string[];
   companies?: string[];
   id?: string;
+  /** When the record was first made, in the system it comes from. */
+  createdAt?: Date;
 }
 
 /** Sets what one mapped cell says on the record's input or its references. */
 const readCell = (input: Record<string, unknown>, refs: Refs, key: string, raw: string) => {
   if (key === 'id') refs.id = raw;
+  else if (key === 'createdAt') refs.createdAt = parseTime(raw);
   else if (key === 'owner') refs.owner = normalizeEmail(raw);
   else if (key === 'tags') refs.tags = splitList(raw);
   else if (key === 'companies') refs.companies = splitList(raw);
@@ -56,10 +61,38 @@ const readCell = (input: Record<string, unknown>, refs: Refs, key: string, raw: 
   } else input[key] = raw;
 };
 
+/** A select's option for a cell: its value, or its label in any case; the text when none fits. */
+const choice = (field: DataColumnField, text: string) =>
+  field.options.find(
+    (option) => option.value === text || option.label.toLowerCase() === text.toLowerCase(),
+  )?.value ?? text;
+
+/** A cell as a Data Extensions field's value; the field's own checks run on save. */
+const dataValue = (field: DataColumnField, text: string): unknown => {
+  switch (field.type) {
+    case 'number':
+    case 'percent':
+    case 'rating':
+      return parseNumber(text);
+    case 'boolean':
+      return parseBoolean(text);
+    case 'date':
+      return parseDate(text);
+    case 'select':
+      return choice(field, text);
+    case 'multiSelect':
+      return splitList(text).map((item) => choice(field, item));
+    case 'textList':
+      return splitList(text);
+    default:
+      return text;
+  }
+};
+
 /** One row's cells → the record's input (checked by the contract's schema later) and the things it names. */
 const readRow = (ctx: Context, cells: string[]) => {
   const input: Record<string, unknown> = {};
-  const customFields: Record<string, unknown> = {};
+  const values: Record<string, unknown> = {};
   const refs: Refs = {};
 
   for (const [index, key] of Object.entries(ctx.imp.mapping)) {
@@ -70,8 +103,7 @@ const readRow = (ctx: Context, cells: string[]) => {
     const column = ctx.columns.get(key);
 
     try {
-      if (key.startsWith('customFields.'))
-        customFields[key.slice('customFields.'.length)] = customValue(column?.fieldType, raw);
+      if (column?.dataField) values[column.dataField.key] = dataValue(column.dataField, raw);
       else readCell(input, refs, key, raw);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -80,7 +112,7 @@ const readRow = (ctx: Context, cells: string[]) => {
     }
   }
 
-  if (Object.keys(customFields).length) input.customFields = customFields;
+  if (Object.keys(values).length) input.values = values;
 
   return { input, refs };
 };
@@ -199,6 +231,15 @@ export const processRow = async (
     await savepoint(async (sp) => {
       await completeInput(sp, ctx, read, existing, created);
       recordId = await saveRecord(sp, ctx, read.input, existing);
+
+      if (read.refs.createdAt)
+        await keepCreatedAt(
+          sp,
+          ctx.isCompany ? 'company' : 'customer',
+          recordId,
+          read.refs.createdAt,
+          !existing,
+        );
 
       if (read.refs.companies?.length && !ctx.isCompany) {
         const customerId = recordId;

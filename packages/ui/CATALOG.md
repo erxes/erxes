@@ -137,6 +137,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 ## Fields and pickers
 
+- `<AiMark>` An AI employee's robot, in place of initials; "AI employee" on hover.
+- `<BotBadge plugin>` A bot's mark beside its name: a robot and its plugin's name.
 - `<BranchBadge>` A branch as a badge: its code and name.
 - `<BranchesInline>` Branches by id as their names, joined.
 - `<CompaniesInline>` Companies by id: their avatars, and the name.
@@ -160,6 +162,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<IconComponent name>` A Tabler icon by its name, such as one stored on a record.
 - `<IconPicker value onValueChange>` A button that picks a Tabler icon from a searchable list in a popover.
 - `<IconsProvider>` Loads the Tabler icon set in the background for `IconComponent`.
+- `isAiMember(member)` An agent or a plugin's bot on the team: an AI employee, not a person.
 - `isRule(rule)` Whether a condition entry is a rule rather than a nested group.
 - `<LookupPicker lookup value onValueChange multiple placeholder>` A button that picks members or tags, one or several with `multiple`.
 - `meFirst(items, meId)` The members with `meId` moved to the top: most picks are your own.
@@ -287,18 +290,29 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type PluginSession { token, expiresAt, apiUrl }` A member's short-lived token for one plugin's API, and its address.
 - `setFileStorage(next)` Sets where uploads go; web calls it at startup and plugins don't.
 - `setPluginRuntime(next)` Sets the plugin runtime; web calls it at startup and plugins don't.
+- `type TAssistantAgent { key, icon, Card }` How core's assistant chat shows one of the plugin's agents.
+- `type TAssistantAgentCardProps { agentKey, instance, threadId }` Props of a plugin agent's card in core's assistant chat.
 - `type TDashboardWidget { name, title, description, icon, preview, … }` A plugin's tile for core's home dashboard.
 - `type TDashboardWidgetPreview` The schematic a dashboard widget shows in the widget catalog.
+- `type TDataValue` A Data Extensions field's value, as JSON.
+- `type TDraftExtensionHandle { save }` What a draft section gives its host through its `ref`: its save.
+- `type TDraftExtensionProps { contentType, defaults, contacts, ref }` Props of a record extension's section in another plugin's draft.
+- `type TDraftExtensionSave` What a draft section saves once its record exists.
+- `type TFieldGroupLimit { key, label, options }` One thing a plugin's field groups can be limited to.
 - `type TIntegrationTab { value, label, component }` A tab on an integration's page.
 - `type TIntegrationUI { key, logo, tabs }` An integration package's logo and tabs in Settings › Integrations.
 - `type TPanelRecordType { contentType, title, newTitle, icon, detailPath, … }` A record type a plugin shows in core's side panel.
 - `type TPluginIntegration { key, icon, tabs }` The icon and tabs of a plugin integration in Settings › Integrations.
+- `type TPluginReport { name, title, icon, permission, component }` A plugin's report in core's Reports app, at `/reports/<plugin>/<name>`.
+- `type TPluginReportProps { crumbs }` What a plugin report is given: the trail to it, for its breadcrumb.
 - `type TPluginSettingsPage { path, label, icon }` A plugin's settings page; core's settings link the first one.
-- `type TPropertyLimit { key, label, options }` One thing a plugin's field groups can be limited to.
-- `type TPropertyValue` A custom field's value: text, number, date, yes/no or options.
 - `type TRecordContacts { customerIds, companyIds }` The customers and companies a record is about.
+- `type TRecordContactsChange { customerId, companyId }` A change to a record's customer and company; what it leaves out stays.
+- `type TRecordDataFields { type, values, save, limits, appliesTo }` A plugin record type's Data Extensions fields, edited in core.
 - `type TRecordDraftProps { defaults, onCreated, onCancel }` Props of a plugin record type's `New` slot, the draft form.
-- `type TRecordProperties { type, values, save, limits, appliesTo }` Custom fields on a plugin record type, whose values the plugin keeps.
+- `type TRecordExtension { name, hosts, title, icon, Detail, … }` A plugin's sections and card line on another plugin's record type.
+- `type TRecordExtensionContacts { customerId, companyId, onChange }` A record's or draft's customer and company, shared with extensions.
+- `type TRecordExtensionProps` Props of a record extension's section on the record's Detail tab.
 - `type TRecordSection { contentType, title, icon, component }` A plugin's section on a customer's or company's detail in core's panel.
 - `type TRecordSectionProps { contentType, contentId }` What a record section is given: the customer or company it shows on.
 - `type TRecordSlotProps` What each slot of a plugin record is given: the record.
@@ -310,9 +324,11 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 ## Hooks and helpers
 
 - `amountStep(currency)` A number input's `step` for a currency: 0.01 for USD, 1 for JPY.
+- `assistantAgentPath({ plugin, agentKey, instance })` The address of core's chat with a plugin's agent about one thing.
 - `cn` Joins classes and drops the ones a later class overrides.
 - `type CurrencyCode` An ISO 4217 code `CURRENCY_CODES` lists (`'MNT'`, `'USD'`).
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
+- `type DraftExtensionsProps { contentType, defaults, contacts, onSave }` What the host component of a draft's extensions is given.
 - `fixNum(value, p)` A number, or "1,234.5" text, rounded to `p` decimals (4 by default).
 - `formatAmount(amount, kind)` An amount to read: 2 decimals, or with `short` "1.2k", "3m", "4b".
 - `formatMoney(amount, currency, language)` An amount as people read it in `language`: 150000 MNT → "MNT 1,500.00".
@@ -332,6 +348,12 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `printElement(element, { page })` Prints one element of the page, with the page's own styles.
 - `printHtml(html)` Prints a whole HTML page through the browser's print dialog.
 - `readImage(value)` The address to show a stored file at.
+- `RecordCardExtensions` Other plugins' lines on a card of this plugin's record.
+- `RecordExtensions` Other plugins' sections on a record of this plugin's.
+- `type RecordExtensionsProps` What the host component of a record's extensions is given.
+- `setDraftExtensions` Registers how other plugins' draft sections draw.
+- `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
+- `setRecordExtensions` Registers how other plugins' record sections draw.
 - `SexCode` A person's sex as an ISO/IEC 5218 code.
 - `stored({ key, schema, initial, session })` An atom kept in browser storage under `key`.
 - `storedFamily({ key })` One stored atom per id (a table, a user, a list), under `<key>:<id>`.
@@ -342,6 +364,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `toast({ title, description, variant, action })` Shows a toast: `toast({ title, description, variant: 'success' })`.
 - `toIsoDay(date)` A local day as stored and typed, `yyyy-MM-dd`, in every language.
 - `useConfirm()` `confirm` shows a confirmation dialog in its own root.
+- `useDraftExtensions(contentType, defaults, contacts)` Other plugins' sections in a draft of this plugin's, and their saves.
 - `useFocusFirstField(ref)` Puts the cursor in the first field under `ref` when the form opens.
 - `useFormat()` Date, number and money formatters in the UI's language, for components.
 - `useItemKeys(length)` Stable React keys for an editable list whose items have no id.

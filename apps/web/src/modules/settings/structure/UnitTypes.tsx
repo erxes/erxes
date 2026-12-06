@@ -69,12 +69,12 @@ const NameFields = ({ draft, set }: { draft: Draft; set: (changes: Partial<Draft
         <label
           className="relative size-9 shrink-0 cursor-pointer overflow-hidden rounded-md border bg-(--type-color)"
           style={{ '--type-color': draft.color }}
-          title={t('colour', 'Colour')}
+          title={t('colour', 'Color')}
         >
           <input
             type="color"
             value={draft.color}
-            aria-label={t('colour', 'Colour')}
+            aria-label={t('colour', 'Color')}
             onChange={(event) => set({ color: event.target.value })}
             className="absolute inset-0 cursor-pointer opacity-0"
           />

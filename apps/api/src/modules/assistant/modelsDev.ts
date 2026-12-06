@@ -32,8 +32,12 @@ const Snapshot = z.object({
 
 const SNAPSHOT = Snapshot.parse(snapshot);
 
+const SAME_CATALOG: Partial<Record<string, string>> = { erxes: 'openrouter' };
+
+const catalogOf = (provider: string) => SNAPSHOT.providers[SAME_CATALOG[provider] ?? provider];
+
 export const findModelsDevModel = (provider: string, model: string) =>
-  SNAPSHOT.providers[provider]?.models[model.trim()];
+  catalogOf(provider)?.models[model.trim()];
 
 export const listModelsDevModels = (provider: string) =>
-  Object.values(SNAPSHOT.providers[provider]?.models ?? {});
+  Object.values(catalogOf(provider)?.models ?? {});

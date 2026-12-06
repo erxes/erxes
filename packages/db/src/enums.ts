@@ -226,6 +226,10 @@ export const CONDITION_OPERATORS = [
 
 export const USER_STATUSES = ['invited', 'active', 'disabled'] as const;
 
+export const USER_KINDS = ['member', 'agent', 'bot'] as const;
+
+export const PERMISSION_LACKING = ['member', 'agent'] as const;
+
 /** The built-in roles every organisation has. */
 export const USER_ROLES = ['owner', 'admin', 'member'] as const;
 
@@ -242,15 +246,6 @@ export const AUTH_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
  * its rules.
  */
 export const API_KEY_KINDS = ['member', 'regular', 'management'] as const;
-
-/** The templates an agent can start from (Settings › AI agents). */
-export const AGENT_TEMPLATES = ['shop', 'hotel', 'tours', 'support'] as const;
-
-/** The tools of an agent's calls its run log lists. */
-export const AGENT_API_TOOLS = ['searchApi', 'callApi'] as const;
-
-/** How an agent's run stands: still running, answered, or ended without an answer. */
-export const AGENT_RUN_STATUSES = ['running', 'done', 'failed'] as const;
 
 /** The areas a regular key works with: data. */
 export const API_KEY_DATA_AREAS = [
@@ -341,6 +336,8 @@ export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
  */
 export const PLUGIN_SCOPES = [
   'activities:write',
+  /** Run its agents (`manifest.agents`) on the organisation's AI provider and API keys. */
+  'agents:run',
   'customers:read',
   'customers:write',
   'audit:write',
@@ -361,10 +358,13 @@ export const PLUGIN_SCOPES = [
   'products:write',
   'secrets:write',
   'sms:write',
+  'timelines:write',
   'units:read',
   'units:write',
   'users:read',
   'users:write',
+  /** Sign members in: the plugin vouches for who someone is (`manifest.signIn`). */
+  'users:sign_in',
   'views:read',
   'portals:write',
 ] as const;
@@ -506,7 +506,11 @@ export const EBARIMT_TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'
 /** `put` issues (or replaces) a receipt; `return` cancels one. */
 export const EBARIMT_RECEIPT_KINDS = ['put', 'return'] as const;
 
-export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed'] as const;
+/**
+ * `unconfirmed`: a put PosAPI may have issued without answering. It is never sent again on its
+ * own, since a second try could bill the sale twice; staff check the eBarimt portal first.
+ */
+export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unconfirmed'] as const;
 
 /** A receipt for a person (B2C) or a company (B2B, with its tax number). */
 export const EBARIMT_BUYER_TYPES = ['B2C_RECEIPT', 'B2B_RECEIPT'] as const;
@@ -530,6 +534,12 @@ export const EBARIMT_PRINT_BLOCKS = [
 
 /** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
 export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
+
+/**
+ * Where a config looks companies up (`getTinInfo`, `getInfo`) unless set otherwise: Erkhet's
+ * bridge to the tax office, which also answers servers outside Mongolia.
+ */
+export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
 
 // ─── Settings ───────────────────────────────────────────────────────────────
 

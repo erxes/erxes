@@ -39,6 +39,8 @@ export interface KeyDraft {
   plugins: ApiKeyPlugins;
   /** Where it uses only some actions, by area or plugin name. */
   actions: ApiKeyActions;
+  integrations: string[];
+  mcpServers: string[];
   scope: ContactScope;
   unitIds: string[];
   tagIds: string[];
@@ -134,6 +136,8 @@ export const newDraft = (giver: Giver): KeyDraft => ({
   kind: 'regular',
   preset: 'read',
   ...presetAccess('regular', 'read', giver),
+  integrations: [],
+  mcpServers: [],
   scope: 'all',
   unitIds: [],
   tagIds: [],
@@ -175,6 +179,8 @@ export const draftOf = (key: ApiKey, giver: Giver): KeyDraft => {
     areas: key.areas,
     plugins: key.pluginAccess,
     actions: key.actions,
+    integrations: key.integrations,
+    mcpServers: key.mcpServers,
     scope: key.ownRecords ? 'own' : key.unitIds.length ? 'units' : 'all',
     unitIds: key.unitIds,
     tagIds: key.tagIds,
@@ -215,7 +221,14 @@ export const fitLimits = (draft: KeyDraft): KeyDraft => {
     isArea(name) ? areasOf(draft.kind).includes(name) && fitsLimits(draft, name) : pluginsOpen,
   );
 
-  return { ...draft, areas, plugins, actions };
+  return {
+    ...draft,
+    areas,
+    plugins,
+    actions,
+    integrations: pluginsOpen ? draft.integrations : [],
+    mcpServers: pluginsOpen ? draft.mcpServers : [],
+  };
 };
 
 /** The rules the API takes. */
@@ -244,6 +257,8 @@ export const keyRules = (draft: KeyDraft) => {
     areas,
     pluginAccess: plugins,
     actions,
+    integrations: regular ? draft.integrations : [],
+    mcpServers: regular ? draft.mcpServers : [],
     ownRecords: regular && draft.scope === 'own',
     unitIds: regular && draft.scope === 'units' ? draft.unitIds : [],
     tagIds: regular ? draft.tagIds : [],
@@ -252,4 +267,6 @@ export const keyRules = (draft: KeyDraft) => {
 };
 
 export const opensAny = (draft: KeyDraft) =>
-  areasOf(draft.kind).some((area) => draft.areas[area]) || Object.keys(draft.plugins).length > 0;
+  areasOf(draft.kind).some((area) => draft.areas[area]) ||
+  Object.keys(draft.plugins).length > 0 ||
+  (draft.kind === 'regular' && (draft.integrations.length > 0 || draft.mcpServers.length > 0));

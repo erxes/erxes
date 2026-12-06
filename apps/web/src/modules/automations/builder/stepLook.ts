@@ -8,6 +8,7 @@ import {
   IconHandStop,
   IconHourglass,
   IconRoute,
+  IconSparkles,
 } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +33,7 @@ export const LOOK: Record<StepType | 'trigger', { icon: NodeIcon; tone: string }
   split: { icon: IconArrowsSplit, tone: VIOLET },
   decide: { icon: IconBrain, tone: VIOLET },
   stop: { icon: IconHandStop, tone: 'bg-muted text-muted-foreground' },
+  ai: { icon: IconSparkles, tone: VIOLET },
 };
 
 /** A step as its card shows it: its kind, icon (the action's own), colours, title and detail. */

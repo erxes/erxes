@@ -67,6 +67,7 @@ export const Portal = createSelectSchema(portals, {
   androidPackages: true,
   emailSignIn: true,
   phoneSignIn: true,
+  passwordSignIn: true,
   /** A verify.mn connection: customers may text the code. Null: off. */
   phoneConnectionId: true,
   /** Core texts phone codes, through `smsConnectionId`. */
@@ -154,6 +155,7 @@ const PortalFields = createUpdateSchema(portals, {
   androidPackages: true,
   emailSignIn: true,
   phoneSignIn: true,
+  passwordSignIn: true,
   phoneConnectionId: true,
   phoneTexts: true,
   smsConnectionId: true,
@@ -326,8 +328,8 @@ export const portalsContract = {
 };
 
 /**
- * Staff see a customer's accounts on the organisation's portals. Only the customer signs
- * their account out (`/portal/me/*`); staff don't act on it.
+ * Staff see a customer's accounts on the organisation's portals, and delete one the customer
+ * asks to be rid of. Customers can't delete their own (`/portal/me/*` signs out only).
  */
 export const customerAccountsContract = {
   list: base
@@ -339,4 +341,14 @@ export const customerAccountsContract = {
     })
     .input(z.object({ customerId: Id }))
     .output(listOf(CustomerAccount)),
+  remove: base
+    .route({
+      method: 'DELETE',
+      path: '/customers/{customerId}/accounts/{id}',
+      summary: 'Delete a customer’s account',
+      description:
+        "Delete a customer's account on one portal, as when they ask to be rid of it: its logins, password and sessions go, and they are signed out at once. The customer stays, with their orders and history; they may sign up again. Members with contacts.delete. 404 NOT_FOUND",
+    })
+    .input(z.object({ customerId: Id, id: Id }))
+    .output(z.object({ ok: z.literal(true) })),
 };

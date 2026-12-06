@@ -1,6 +1,15 @@
 import { connectionUseScope, PLUGIN_SCOPES, pluginReadScope } from '@erxes/core-contract';
-import { caller, type Db, db, pluginInstallations, plugins, requestOrgId } from '@erxes/core-db';
-import { and, eq, type SQL, sql } from 'drizzle-orm';
+import {
+  type Caller,
+  caller,
+  type Db,
+  db,
+  pluginInstallations,
+  plugins,
+  requestOrgId,
+  users,
+} from '@erxes/core-db';
+import { and, eq, ne, type SQL, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { can, refuseKeyCall } from '~/http/access';
@@ -8,8 +17,9 @@ import { fail } from '~/http/errors';
 import { decidePluginKey } from '~/http/keyRules';
 import { signJwt } from '~/lib/signing';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { syncPluginFields } from '~/modules/fields/pluginFields';
+import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
+import { licenseAccess, stricter } from '~/modules/license/license';
 import { accessOf, planOfPlugin } from '~/modules/saas/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/saas/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
@@ -108,10 +118,15 @@ export const installPlugin = async (name: string) => {
       .returning({ orgId: pluginInstallations.orgId, updatedAt: pluginInstallations.updatedAt }),
   );
 
-  await syncPluginFields(tx, name, row.manifest?.fields);
+  await syncPluginDataFields(tx, name, row.manifest?.fields);
 
-  if (before?.status !== 'active')
+  if (before?.status !== 'active') {
     await grantDefaultPermissions(tx, name, row.manifest?.permissionSets);
+    await tx
+      .update(users)
+      .set({ status: 'active', offWithPlugin: false, updatedAt: sql`now()` })
+      .where(and(eq(users.plugin, name), eq(users.offWithPlugin, true)));
+  }
 
   await queueInstallJobs(tx, installed.orgId, name, row.manifest?.jobs, installed.updatedAt);
 
@@ -140,22 +155,44 @@ export const uninstallPlugin = async (name: string) => {
 
   if (!installation) throw fail('NOT_INSTALLED', `${name} is not installed`);
 
+  const bots = await tx
+    .update(users)
+    .set({
+      status: 'disabled',
+      offWithPlugin: true,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(users.plugin, name), ne(users.status, 'disabled')))
+    .returning({ id: users.id });
+
   await recordAudit(tx, {
     action: 'plugin.uninstalled',
     targetType: 'plugin',
     targetId: name,
     targetLabel: row.manifest?.title ?? name,
+    ...(bots.length ? { metadata: { botsDisabled: bots.map((bot) => bot.id) } } : {}),
   });
 
   return shownPlugin(tx, name);
 };
 
+/** The member's permissions within this plugin (`hr.leave.approve`, …), for its API to check. */
+export const pluginPermissionsOf = (
+  manifest: { permissions?: { action: string }[] | undefined } | null | undefined,
+  who: Extract<Caller, { type: 'user' }>,
+) =>
+  (manifest?.permissions ?? [])
+    .map((permission) => permission.action)
+    .filter((action) => can(who, action));
+
 /**
- * A member's 5-minute token for one plugin's API: the plugin verifies it with
+ * A member's 5-minute token for one plugin's API:the plugin verifies it with
  * core's public keys (JWKS), never sees core's session cookie, and can't use
  * it anywhere else (`aud` is the plugin). An API key gets one for a plugin it opens, with
  * its maker's actions there at most; a read-only key's token says `read_only`, so the
- * plugin refuses changes (`canChange()`).
+ * plugin refuses changes (`canChange()`). An agent acting for a member signs that member as
+ * `sub`, with what both allow, and names its key in `agentKey`.
  */
 export const pluginSession = async (name: string) => {
   const me = caller('user');
@@ -177,12 +214,15 @@ export const pluginSession = async (name: string) => {
 
   if (planAccess === 'off') throw fail('NOT_IN_PLAN', `${name} is not in your plan`);
 
-  const access = me.key?.plugins[name] === 'read' ? 'read_only' : planAccess;
+  // Self-hosted: a plugin that needs an erxes license runs only where it names the plugin.
+  const licensed = await licenseAccess(name, plugin.manifest);
 
-  // The member's permissions within this plugin (`hr.leave.approve`, …), for its API to check.
-  const permissions = (plugin.manifest?.permissions ?? [])
-    .map((permission) => permission.action)
-    .filter((action) => can(me, action));
+  if (licensed === 'off')
+    throw fail('NOT_IN_PLAN', `${name} needs an erxes license for this server`);
+
+  const access = me.key?.plugins[name] === 'read' ? 'read_only' : stricter(planAccess, licensed);
+
+  const permissions = pluginPermissionsOf(plugin.manifest, me);
 
   const token = await signJwt(
     {
@@ -192,6 +232,7 @@ export const pluginSession = async (name: string) => {
       ...planOfPlugin(plan, name),
       access,
       support: me.support === true,
+      ...(me.onBehalfOf && me.apiKeyId ? { agentKey: me.apiKeyId } : {}),
     },
     {
       typ: PLUGIN_SESSION_TYP,

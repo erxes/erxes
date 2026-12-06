@@ -12,8 +12,8 @@ import {
 } from '~/modules/automations/actions/context';
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { INVOICE_ACTIONS } from '~/modules/payments/invoiceActions';
-import { manages } from './connectable';
-import { allowsPersonal, ownFirst, usable, withinReach } from './scopes';
+import { uses } from './connectable';
+import { allowsPersonal, callerMayUse, ownFirst, usable, withinReach } from './scopes';
 import { clientOf, connectionsWithSecret } from './connections';
 import {
   CONNECTION_FIELD,
@@ -99,7 +99,7 @@ const permitted = (
 ): KeyedAction<unknown> => ({
   ...action,
   call: (ctx) => {
-    if (!manages(integration) && !allowsPersonal(integration))
+    if (!uses(integration) && !allowsPersonal(integration))
       throw fail(
         'NOT_ALLOWED',
         `The member who turned this automation on may no longer use ${integration.name}`,
@@ -167,7 +167,10 @@ export const connectedIntegrations = async (client: Db): Promise<Connections> =>
   const choicesOf = async (integration: Integration): Promise<Choices | null> => {
     if (integration.keys) {
       const own = rows.filter(
-        (row) => row.key === integration.key && (row.ownerId !== null || manages(integration)),
+        (row) =>
+          row.key === integration.key &&
+          (row.ownerId !== null || uses(integration)) &&
+          callerMayUse(row.ownerId),
       );
 
       return own.length ? own.map((row) => ({ value: row.id, label: row.name })) : null;

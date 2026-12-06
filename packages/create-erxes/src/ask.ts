@@ -14,6 +14,7 @@ export const CliOptions = z.object({
   name: z.string().optional(),
   title: z.string().optional(),
   description: z.string().optional(),
+  bot: z.boolean().optional(),
   install: z.boolean(),
   git: z.boolean(),
   yes: z.boolean().optional(),
@@ -162,3 +163,16 @@ export const askText = async (
 
 export const askYes = async (message: string, yes = false) =>
   yes || answer(await p.confirm({ message, initialValue: true }));
+
+export const askBot = async (cli: CliOptions) => {
+  if (cli.bot !== undefined) return cli.bot;
+
+  if (cli.yes) return false;
+
+  return answer(
+    await p.confirm({
+      message: 'Add an example bot? It joins the team and asks for users:write and timelines:write',
+      initialValue: false,
+    }),
+  );
+};
