@@ -7,7 +7,7 @@ import { PROGRAM_LIMITS, runApiProgram } from './program';
 /** The assistant's programs: they never wait behind MCP clients'. */
 const gate = programGate();
 
-export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with two async functions, searchApi(query, limit) and callApi(procedure, input), which work like the tools of the same names and return their results. Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. When an attachment was cut off or outlined, read it whole with readFile and its id from the [Attachment] line, and work through it in batches of runCode calls. ${PROGRAM_LIMITS}`;
+export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with two async functions, searchApi(query, limit) and callApi(procedure, input), which work like the tools of the same names and return their results. Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. When an attachment was cut off or outlined, read it with readFile and its id from the [Attachment] line, and work through it in batches of runCode calls. ${PROGRAM_LIMITS}`;
 
 type Caller = Awaited<ReturnType<ToolScope['caller']>>;
 

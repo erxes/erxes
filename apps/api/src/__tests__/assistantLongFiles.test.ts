@@ -129,4 +129,41 @@ describe('assistant with a file too long to show', () => {
     expect(result).toContain('"truncated":false');
     expect(result).toContain('"other":"FILE_UNAVAILABLE"');
   });
+
+  it("refuses readFile to an API key whose access doesn't open files, and reads for one that does", async () => {
+    const own = await upload(t.owner, 'chart.json');
+
+    await t.owner().assistant.updateSettings({ codeMode: true });
+
+    const execute = async (areas: Record<string, 'read'>) => {
+      const { key } = await t
+        .owner()
+        .apiKeys.create({ name: 'Program key', kind: 'regular', areas, lifetimeDays: null });
+
+      const answer = await fetch(t.url('/core/v1/mcp'), {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${key}`,
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: {
+            name: 'execute',
+            arguments: {
+              code: `const file = await readFile('${own.id}'); return file.code ?? file.text.length;`,
+            },
+          },
+        }),
+      });
+
+      return answer.text();
+    };
+
+    expect(await execute({ contacts: 'read' })).toContain('DENIED');
+    expect(await execute({ files: 'read' })).toContain(String(CHART.toString().length));
+  });
 });

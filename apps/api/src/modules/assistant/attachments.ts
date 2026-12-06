@@ -14,6 +14,7 @@ import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
 import { type Db, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { fail } from '~/http/errors';
+import { workerGate } from '~/lib/workers';
 import { refusal } from '~/modules/apiTools/results';
 import { readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
 import { DocumentTextError, documentText } from './documentText';
@@ -36,6 +37,8 @@ type FileContent =
   | { kind: 'text'; text: string; cut: Cut };
 
 const PROGRAM_TEXT_MAX = 2_000_000;
+
+const fileReads = workerGate(2, 8);
 
 const OUTLINE_STRING_MAX = 200;
 
@@ -222,14 +225,29 @@ const readOne = async (
   return contentOf(file, body, maxChars);
 };
 
-/** The whole text of a file the caller uploaded, for a runCode program. */
 export const fileText = async (orgId: string, id: string) => {
   const [row] = await withOrg(orgId, (tx) => readyFilesOfCaller(tx, [id]));
 
   if (!row) return refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
 
-  if (AssistantImageType.safeParse(row.contentType).success) {
-    return refusal('FILE_NOT_TEXT', 'readFile reads text files, not images');
+  if (
+    !AssistantFileType.safeParse(row.contentType).success ||
+    AssistantImageType.safeParse(row.contentType).success
+  ) {
+    return refusal(
+      'FILE_NOT_TEXT',
+      'readFile reads PDF, Word, Excel, CSV, JSON, Markdown and text files',
+    );
+  }
+
+  const maxSizeMb = assistantFileLimitMb(row.contentType);
+
+  if (row.size > maxSizeMb * MB) {
+    return refusal('FILE_TOO_LARGE', `readFile reads files up to ${maxSizeMb} MB`);
+  }
+
+  if ((await fileReads.acquire(AbortSignal.timeout(READ_TIMEOUT_MS))) !== 'granted') {
+    return refusal('FILE_BUSY', 'Other files are being read; try again in a moment');
   }
 
   try {
@@ -240,6 +258,8 @@ export const fileText = async (orgId: string, id: string) => {
       : refusal('FILE_NOT_TEXT', 'readFile reads text files, not images');
   } catch (error) {
     return refusal('FILE_UNREADABLE', reasonOf(error));
+  } finally {
+    fileReads.release();
   }
 };
 
