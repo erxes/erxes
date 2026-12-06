@@ -3,12 +3,11 @@ import { stopTracing } from '~/instrumentation';
 import { blockedIndexFunctions, closeDb, configureDb, runtimeRole } from '@erxes/core-db';
 import { createApp } from '~/app';
 import { config } from '~/config';
-import { startDraining } from '~/lib/lifecycle';
 import { migrateAsOwner } from '~/lib/migrateDb';
+import { stopServing } from '~/lib/shutdown';
 import { loadSigningKeys } from '~/lib/signing';
-import { closeAgents } from '~/modules/agents/host';
 import { recoverAgents } from '~/modules/agents/recovery';
-import { startJobs, stopJobs } from '~/modules/jobs/jobs';
+import { startJobs } from '~/modules/jobs/jobs';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
@@ -80,34 +79,16 @@ const start = async () => {
   server.keepAliveTimeout = 120_000;
   server.headersTimeout = 121_000;
 
-  /**
-   * Graceful shutdown: fail readiness, stop taking connections, end live
-   * streams (browsers reconnect to another server), let requests in flight
-   * finish (up to 15 s), let jobs in progress finish (up to 30 s), then close
-   * the pools.
-   */
   const shutdown = (signal: string) => {
     log.info({ signal }, 'shutting down');
-    startDraining();
-    liveHub.emit('closing');
-
-    const forced = setTimeout(() => {
-      log.warn('requests still running after 15 s: closing anyway');
-      server.closeAllConnections();
-    }, 15_000);
-
-    forced.unref();
-    server.close(() => {
-      Promise.all([stopJobs(), closeAgents(), liveHub.stop()])
-        .then(() => Promise.all([closeDb(), stopTracing()]))
-        .then(() => log.info('stopped'))
-        .catch((error: unknown) => {
-          log.error({ err: error }, 'shutdown failed');
-          process.exitCode = 1;
-        })
-        .finally(() => process.exit());
-    });
-    server.closeIdleConnections();
+    stopServing(server)
+      .then(() => Promise.all([closeDb(), stopTracing()]))
+      .then(() => log.info('stopped'))
+      .catch((error: unknown) => {
+        log.error({ err: error }, 'shutdown failed');
+        process.exitCode = 1;
+      })
+      .finally(() => process.exit());
   };
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -1,6 +1,7 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import type { AssistantSendRequest } from '@erxes/core-contract';
+import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
 import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -12,13 +13,13 @@ import { agentNamed } from '~/modules/agents/names';
 import { pluginAgentName } from '~/modules/agents/agent';
 import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
 import { StorageBusy } from '~/modules/agents/storage';
-import { watchConversation } from '~/modules/agents/watch';
+import { readConversationEntries, watchConversation } from '~/modules/agents/watch';
 import { readContents } from './attachments';
 import type { ProviderKey } from './connectedProviders';
 import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
-import { lockedEvents } from './lockedView';
+import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
@@ -192,6 +193,14 @@ export async function* watchThread(id: string, signal: AbortSignal) {
 
   yield* lockedEvents(watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal));
 }
+
+export const threadEntries = async ({ id, limit, ...query }: AssistantEntriesQuery) => {
+  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
+  const { agent, scope } = threadAgent(thread);
+  const page = await readConversationEntries(agent, scope, ROOT_CONVERSATION_ID, query, limit);
+
+  return { entries: lockedEntries(page.entries), more: page.more };
+};
 
 /** Stops the thread's reply on whichever server writes it; what it wrote stays. */
 export const stopThread = async (client: Db, id: string) => {

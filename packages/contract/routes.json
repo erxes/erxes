@@ -404,6 +404,16 @@
         }
       }
     },
+    "entries": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/threads/{id}/entries"
+        }
+      }
+    },
     "updateThread": {
       "~orpc": {
         "errorMap": {},

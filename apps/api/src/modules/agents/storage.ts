@@ -8,7 +8,7 @@ import { AgentStorage } from './durable/agentStorage';
 import type { StorageDatabase, Tx } from './durable/database';
 
 /** How long a storage stays this server's after its last renewal; past it another server may take it. */
-const LEASE_SECONDS = 300;
+const LEASE_SECONDS = 60;
 
 const RENEW_MS = (LEASE_SECONDS * 1000) / 3;
 
