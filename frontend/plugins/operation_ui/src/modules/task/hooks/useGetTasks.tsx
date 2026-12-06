@@ -1,7 +1,4 @@
-import {
-  getTaskDateFilterVariables,
-  TASK_DATE_RANGE_KEYS,
-} from '@/task/utils/dateFilters';
+import { getTaskDateFilterVariables } from '@/task/utils/dateFilters';
 import { GET_TASKS } from '@/task/graphql/queries/getTasks';
 import { TASK_LIST_CHANGED } from '@/task/graphql/subscriptions/taskListChanged';
 import {
@@ -9,7 +6,12 @@ import {
   mergeCursorList,
   toCursorPageInfo,
 } from '@/operation/utils/cursorList';
-import { QueryHookOptions, useQuery, useSubscription } from '@apollo/client';
+import {
+  NetworkStatus,
+  QueryHookOptions,
+  useQuery,
+  useSubscription,
+} from '@apollo/client';
 import {
   EnumCursorDirection,
   isUndefinedOrNull,
@@ -19,7 +21,7 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDebouncedCallback } from 'use-debounce';
 import { currentUserState } from 'ui-modules';
@@ -29,6 +31,7 @@ import type {
   GetTasksQueryVariables,
   ITaskFilter,
 } from '~/gql/graphql';
+import { reconcileTaskListChanges } from './reconcileTaskListChanges';
 
 const TASKS_PER_PAGE = 30;
 
@@ -149,10 +152,12 @@ export const useTasksVariables = (variables?: ITaskFilter): ITaskFilter => {
 export const useTasks = (
   options?: QueryHookOptions<GetTasksQuery, GetTasksQueryVariables> & {
     variables?: ITaskFilter;
+    completeIdOrderedList?: boolean;
   },
 ) => {
   const { t } = useTranslation('operation');
-  const rawVariables = useTasksVariables(options?.variables);
+  const { completeIdOrderedList, ...queryOptions } = options ?? {};
+  const rawVariables = useTasksVariables(queryOptions.variables);
 
   const variables = useMemo(
     () => rawVariables,
@@ -160,19 +165,32 @@ export const useTasks = (
     [JSON.stringify(rawVariables)],
   );
   const { toast } = useToast();
-  const { data, loading, fetchMore, refetch } = useQuery(GET_TASKS, {
-    ...options,
-    variables: { filter: variables },
-    skip: options?.skip || isUndefinedOrNull(variables.cursor),
-    fetchPolicy: 'cache-and-network',
-    onError: (e) => {
-      toast({
-        title: t('error'),
-        description: e.message,
-        variant: 'destructive',
-      });
-    },
-  });
+  const skip = queryOptions.skip || isUndefinedOrNull(variables.cursor);
+  const live = useMemo(
+    () => ({
+      query: { query: GET_TASKS, variables: { filter: variables } },
+      active: !skip,
+      refreshing: false,
+      changedIds: new Set<string | null>(),
+      pageGeneration: 0,
+    }),
+    [variables, skip],
+  );
+  const { client, data, loading, error, fetchMore, refetch, observable } =
+    useQuery(GET_TASKS, {
+      ...queryOptions,
+      variables: live.query.variables,
+      skip,
+      notifyOnNetworkStatusChange: true,
+      fetchPolicy: 'cache-and-network',
+      onError: (e) => {
+        toast({
+          title: t('error'),
+          description: e.message,
+          variant: 'destructive',
+        });
+      },
+    });
 
   const tasks = data?.getTasks?.list
     ? compactList(data.getTasks.list)
@@ -180,71 +198,72 @@ export const useTasks = (
   const pageInfo = toCursorPageInfo(data?.getTasks?.pageInfo);
   const totalCount = data?.getTasks?.totalCount;
 
-  // A burst of task events (imports, bulk edits) refetches the list once.
-  const refetchDebounced = useDebouncedCallback(() => {
-    void refetch();
-  }, 1000);
+  const refreshChanges = useDebouncedCallback(
+    async () => {
+      if (live.refreshing) return;
+      live.refreshing = true;
+      try {
+        while (
+          live.active &&
+          live.changedIds.size &&
+          !observable.getCurrentResult().loading
+        ) {
+          const ids = [...live.changedIds];
+          live.changedIds.clear();
+          const reconciled =
+            completeIdOrderedList &&
+            (await reconcileTaskListChanges(
+              client,
+              live.query,
+              ids,
+              () => live.active,
+            ).catch(() => false));
+          if (!reconciled && live.active)
+            await refetch().catch(() => undefined);
+        }
+      } finally {
+        live.refreshing = false;
+      }
+    },
+    1000,
+    { maxWait: 2000 },
+  );
+
+  useEffect(() => {
+    live.active = !skip;
+    // Refetches may also come from a mutation elsewhere in the plugin. A page
+    // requested before the refresh must never merge into its replacement.
+    const watch = observable.subscribe({
+      next: (result) => {
+        if (result.networkStatus === NetworkStatus.refetch) {
+          live.pageGeneration++;
+        }
+        // A notification arriving during an older request needs its own fresh response; Apollo would deduplicate two simultaneous identical queries.
+        if (!result.loading && live.changedIds.size) void refreshChanges();
+      },
+      error: () => undefined,
+    });
+    return () => {
+      live.active = false;
+      refreshChanges.cancel();
+      watch.unsubscribe();
+    };
+  }, [live, observable, refreshChanges, skip]);
 
   useSubscription(TASK_LIST_CHANGED, {
-    variables: { filter: variables },
+    variables: live.query.variables,
+    skip,
+    fetchPolicy: 'no-cache',
     ignoreResults: true,
-    onData: ({ client, data: subData }) => {
+    onData: ({ data: subData }) => {
       const event = subData.data?.operationTaskListChanged;
-      const task = event?.task;
-      if (!task) return;
-
-      // Recheck date membership when a task enters or leaves the selected range.
-      if (
-        variables.cycleFilter ||
-        TASK_DATE_RANGE_KEYS.some((key) => variables[key] != null)
-      ) {
-        refetchDebounced();
-        return;
+      if (!event) return;
+      if (event.type === 'delete' && event.task?._id) {
+        const id = client.cache.identify(event.task);
+        if (id && client.cache.evict({ id })) client.cache.gc();
       }
-
-      if (event?.type === 'delete') {
-        const cacheId = client.cache.identify(task);
-        if (cacheId) {
-          client.cache.evict({ id: cacheId });
-          client.cache.gc();
-        }
-        client.cache.updateQuery(
-          { query: GET_TASKS, variables: { filter: variables } },
-          (prev) => {
-            const getTasks = prev?.getTasks;
-            if (!getTasks) return;
-            return {
-              ...prev,
-              getTasks: {
-                ...getTasks,
-                totalCount: (getTasks.totalCount ?? 0) - 1,
-              },
-            };
-          },
-        );
-        return;
-      }
-
-      if (event?.type === 'create') {
-        client.cache.updateQuery(
-          { query: GET_TASKS, variables: { filter: variables } },
-          (prev) => {
-            const getTasks = prev?.getTasks;
-            if (!getTasks?.list) return;
-            if (getTasks.list.some((item) => item?._id === task._id)) {
-              return prev;
-            }
-            return {
-              ...prev,
-              getTasks: {
-                ...getTasks,
-                list: [task, ...getTasks.list],
-                totalCount: (getTasks.totalCount ?? 0) + 1,
-              },
-            };
-          },
-        );
-      }
+      live.changedIds.add(event.task?._id ?? null);
+      void refreshChanges();
     },
   });
 
@@ -253,25 +272,36 @@ export const useTasks = (
   }: {
     direction: EnumCursorDirection;
   }) => {
-    if (!validateFetchMore({ direction, pageInfo })) {
+    if (
+      observable.getCurrentResult().loading ||
+      !validateFetchMore({ direction, pageInfo })
+    ) {
       return;
     }
 
-    fetchMore({
+    const generation = live.pageGeneration;
+    const edge =
+      direction === EnumCursorDirection.FORWARD ? 'endCursor' : 'startCursor';
+    const cursor = pageInfo?.[edge];
+    return fetchMore({
       variables: {
         filter: {
           ...variables,
-          cursor:
-            direction === EnumCursorDirection.FORWARD
-              ? pageInfo?.endCursor
-              : pageInfo?.startCursor,
-          limit: TASKS_PER_PAGE,
+          cursor,
+          limit: variables.limit ?? TASKS_PER_PAGE,
           direction:
             direction === EnumCursorDirection.FORWARD ? 'forward' : 'backward',
         },
       },
       updateQuery: (prev, { fetchMoreResult }) => {
-        if (!fetchMoreResult.getTasks || !prev.getTasks) return prev;
+        if (
+          !live.active ||
+          generation !== live.pageGeneration ||
+          !fetchMoreResult.getTasks ||
+          !prev.getTasks ||
+          prev.getTasks.pageInfo?.[edge] !== cursor
+        )
+          return prev;
 
         return {
           ...prev,
@@ -282,11 +312,16 @@ export const useTasks = (
           ),
         };
       },
+    }).catch((error: unknown) => {
+      if (live.active && generation === live.pageGeneration) throw error;
     });
   };
 
   return {
     loading,
+    pageGeneration: live.pageGeneration,
+    error,
+    refetch,
     tasks,
     handleFetchMore,
     pageInfo,

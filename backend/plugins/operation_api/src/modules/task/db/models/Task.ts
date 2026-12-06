@@ -7,9 +7,11 @@ import {
   ITaskUpdate,
 } from '@/task/@types/task';
 import { taskSchema } from '@/task/db/definitions/task';
+import { taskScheduleUpdateFilter } from '@/task/utils/scheduleUpdate';
+import { publishTaskListChange } from '@/task/utils/publishTaskListChange';
 import { EventDispatcherReturn } from 'erxes-api-shared/core-modules';
 import { escapeRegExp } from 'erxes-api-shared/utils';
-import { DeleteResult, Document } from 'mongodb';
+import { Document } from 'mongodb';
 import mongoose, { FilterQuery, FlattenMaps, Model } from 'mongoose';
 import { IModels } from '~/connectionResolvers';
 import { createNotifications } from '~/utils/notifications';
@@ -37,7 +39,7 @@ export interface ITaskModel extends Model<ITaskDocument> {
     userId: string;
     subdomain: string;
   }): Promise<ITaskDocument>;
-  removeTask(taskIds: string[]): Promise<DeleteResult>;
+  removeTask(_id: string, subdomain: string): Promise<ITaskDocument>;
   moveCycle(
     cycleId: string,
     newCycleId: string,
@@ -186,6 +188,7 @@ export const loadTaskClass = (
         docId: task._id,
         currentDocument: task.toObject(),
       });
+      publishTaskListChange(subdomain, 'create', task);
       return task;
     }
 
@@ -206,17 +209,22 @@ export const loadTaskClass = (
         throw new Error('Task not found');
       }
 
+      const scheduleFilter = taskScheduleUpdateFilter(task, doc);
+
       if (doc.status && doc.status !== task.status) {
         rest.statusChangedDate = new Date();
         const status = await models.Status.getStatus(doc.status || '');
         rest.statusType = status.type;
       }
 
-      if (doc.teamId && doc.teamId.toString() !== task.teamId.toString()) {
+      const newTeamId = doc.teamId;
+      const teamChanged =
+        newTeamId && newTeamId.toString() !== task.teamId.toString();
+      if (teamChanged) {
         if (task.projectId) {
           const project = await models.Project.findOne({ _id: task.projectId });
 
-          if (project && !project.teamIds.includes(doc.teamId)) {
+          if (project && !project.teamIds.includes(newTeamId)) {
             throw new Error('Task project is not in this team');
           }
         }
@@ -233,11 +241,6 @@ export const loadTaskClass = (
           type: status.type,
         });
 
-        await models.Activity.deleteMany({
-          contentId: task._id,
-          module: 'STATUS',
-        });
-
         const nextNumber = (result?.maxNumber || 0) + 1;
 
         rest.number = nextNumber;
@@ -245,9 +248,59 @@ export const loadTaskClass = (
         rest.cycleId = null;
       }
 
+      let targetCycleId: string | undefined;
+      if (doc.targetDate) {
+        const teamId = doc.teamId || task.teamId;
+        const targetDate = new Date(doc.targetDate);
+
+        const matchingCycle = await models.Cycle.findOne({
+          teamId,
+          isCompleted: false,
+          startDate: { $lte: targetDate },
+          endDate: { $gte: targetDate },
+        });
+
+        if (
+          matchingCycle &&
+          matchingCycle._id.toString() !== task.cycleId?.toString()
+        ) {
+          rest.cycleId = matchingCycle._id;
+          targetCycleId = matchingCycle._id.toString();
+        }
+      }
+
+      const previousTask = await models.Task.findOneAndUpdate(
+        { _id, ...scheduleFilter },
+        { $set: { ...rest } },
+        { new: false },
+      );
+      if (!previousTask) {
+        throw new Error(
+          Object.keys(scheduleFilter).length
+            ? 'Task dates have changed or the task was removed. Reload the task and try again.'
+            : 'Task not found',
+        );
+      }
+      // Another edit can commit between the initial read and this write.
+      // Route the actual pre-image to its former list, even after a deletion.
+      const updatedTask = await models.Task.findOne({ _id });
+      publishTaskListChange(subdomain, 'update', updatedTask, previousTask);
+      if (!updatedTask) throw new Error('Task not found');
+      sendDbEventLog({
+        action: 'update',
+        docId: updatedTask._id,
+        currentDocument: updatedTask.toObject(),
+        prevDocument: previousTask.toObject(),
+      });
+      if (teamChanged) {
+        await models.Activity.deleteMany({
+          contentId: task._id,
+          module: 'STATUS',
+        });
+      }
       await createActivity({
         contentType: 'task',
-        oldDoc: task,
+        oldDoc: previousTask,
         newDoc: doc,
         subdomain,
         userId,
@@ -267,64 +320,27 @@ export const loadTaskClass = (
           models,
         });
       }
-
-      if (doc.targetDate) {
-        const teamId = doc.teamId || task.teamId;
-        const targetDate = new Date(doc.targetDate);
-
-        const matchingCycle = await models.Cycle.findOne({
-          teamId,
-          isCompleted: false,
-          startDate: { $lte: targetDate },
-          endDate: { $gte: targetDate },
-        });
-
-        if (
-          matchingCycle &&
-          matchingCycle._id.toString() !== task.cycleId?.toString()
-        ) {
-          rest.cycleId = matchingCycle._id;
-
-          await models.Activity.createActivity({
-            action: 'CHANGED',
-            contentId: task._id,
-            module: 'CYCLE',
-            metadata: {
-              newValue: matchingCycle._id.toString(),
-              previousValue: task.cycleId?.toString(),
-            },
-            createdBy: userId,
-          });
-        }
-      }
-
-      const updatedTask = await models.Task.findOneAndUpdate(
-        { _id },
-        { $set: { ...rest } },
-        { new: true },
-      );
-      if (updatedTask) {
-        sendDbEventLog({
-          action: 'update',
-          docId: updatedTask._id,
-          currentDocument: updatedTask.toObject(),
-          prevDocument: task.toObject(),
+      if (targetCycleId) {
+        await models.Activity.createActivity({
+          action: 'CHANGED',
+          contentId: task._id,
+          module: 'CYCLE',
+          metadata: {
+            newValue: targetCycleId,
+            previousValue: previousTask.cycleId?.toString(),
+          },
+          createdBy: userId,
         });
       }
       return updatedTask;
     }
 
-    public static async removeTask(taskIds: string[]) {
-      const tasks = await models.Task.find({ _id: { $in: taskIds } });
-
-      for (const task of tasks) {
-        sendDbEventLog({
-          action: 'delete',
-          docId: task._id,
-        });
-      }
-
-      return models.Task.deleteMany({ _id: { $in: taskIds } });
+    public static async removeTask(_id: string, subdomain: string) {
+      const deletedTask = await models.Task.findOneAndDelete({ _id });
+      if (!deletedTask) throw new Error('Task not found');
+      sendDbEventLog({ action: 'delete', docId: deletedTask._id });
+      publishTaskListChange(subdomain, 'delete', deletedTask);
+      return deletedTask;
     }
 
     public static async moveCycle(cycleId: string, newCycleId: string) {

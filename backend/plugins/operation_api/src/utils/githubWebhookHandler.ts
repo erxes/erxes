@@ -229,13 +229,13 @@ const handleIssues = async (
           githubMilestoneId: milestone.id,
         }).lean()
       : action === 'demilestoned' && taskCheckByIssue.milestoneId
-      ? await models.GithubMilestoneMapping.findOne({
-          subdomain,
-          installationId: config.installationId,
-          repoName: repository.full_name,
-          erxesMilestoneId: taskCheckByIssue.milestoneId,
-        }).lean()
-      : null;
+        ? await models.GithubMilestoneMapping.findOne({
+            subdomain,
+            installationId: config.installationId,
+            repoName: repository.full_name,
+            erxesMilestoneId: taskCheckByIssue.milestoneId,
+          }).lean()
+        : null;
 
     if (!mapping) {
       return;
@@ -270,13 +270,6 @@ const handleIssues = async (
         },
       },
     );
-
-    await graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'update',
-        task: updatedTask,
-      },
-    });
 
     return;
   }
@@ -324,13 +317,6 @@ const handleIssues = async (
         },
       },
     );
-
-    await graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'update',
-        task: updatedTask,
-      },
-    });
   }
 };
 
@@ -356,15 +342,15 @@ export const handleGithubWebhook = async (
     const rawBody = Buffer.isBuffer(req.rawBody)
       ? req.rawBody
       : Buffer.isBuffer(req.body)
-      ? req.body
-      : Buffer.from(
-          typeof req.rawBody === 'string'
-            ? req.rawBody
-            : typeof req.body === 'string'
-            ? req.body
-            : JSON.stringify(req.body ?? {}),
-          'utf8',
-        );
+        ? req.body
+        : Buffer.from(
+            typeof req.rawBody === 'string'
+              ? req.rawBody
+              : typeof req.body === 'string'
+                ? req.body
+                : JSON.stringify(req.body ?? {}),
+            'utf8',
+          );
 
     let isValid: boolean;
     try {

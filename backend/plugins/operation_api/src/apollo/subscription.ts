@@ -6,6 +6,52 @@ const escapeRegExp = (str) =>
   str.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 import { withFilter } from 'graphql-subscriptions';
 
+export const taskListTopic = (subdomain) =>
+  `operationTaskListChanged:${subdomain}`;
+
+const matchesTaskList = (task, filter) => {
+  if (!task) return false;
+  if (!filter) return true;
+  for (const field of [
+    '_id',
+    'status',
+    'priority',
+    'createdBy',
+    'estimatePoint',
+  ]) {
+    if (filter[field] && task[field] !== filter[field]) return false;
+  }
+  if (
+    filter.name &&
+    !new RegExp(escapeRegExp(filter.name), 'i').test(task.name)
+  )
+    return false;
+
+  if (filter.projectId && filter.projectId !== 'no-project') {
+    if (task.projectId !== filter.projectId) return false;
+  } else {
+    if (filter.projectId === 'no-project' && task.projectId !== undefined)
+      return false;
+    if (filter.teamId && task.teamId !== filter.teamId) return false;
+  }
+
+  if (filter.assigneeId === 'no-assignee') {
+    if (task.assigneeId != null) return false;
+  } else {
+    const assignee =
+      filter.assigneeId ||
+      (!filter.teamId && !filter.projectId && filter.userId);
+    if (assignee && task.assigneeId !== assignee) return false;
+  }
+
+  if (filter.cycleFilter === 'noCycle') return task.cycleId == null;
+  return (
+    Boolean(filter.cycleFilter) ||
+    !filter.cycleId ||
+    task.cycleId === filter.cycleId
+  );
+};
+
 export default {
   name: 'operation',
   typeDefs: `
@@ -36,58 +82,22 @@ export default {
       },
 
       operationTaskListChanged: {
-        resolve: (payload) => payload.operationTaskListChanged,
+        resolve: ({ operationTaskListChanged }, { filter }) =>
+          matchesTaskList(operationTaskListChanged.task, filter)
+            ? operationTaskListChanged
+            : { type: 'leave', task: null },
         subscribe: withFilter(
-          () => graphqlPubsub.asyncIterator('operationTaskListChanged'),
-          async (payload, variables) => {
-            const task = payload.operationTaskListChanged.task;
-            const filter = variables.filter || {};
-
-            if (filter._id && task._id === filter._id) {
-              return true;
+          (_, _args, context) => {
+            if (!context?.user?._id || !context.subdomain) {
+              throw new Error('Authentication required');
             }
-
-            if (filter.name) {
-              const regex = new RegExp(escapeRegExp(filter.name), 'i');
-              if (!regex.test(task.name)) return false;
-            }
-
-            if (filter.status && task.status !== filter.status) return false;
-            if (filter.priority && task.priority !== filter.priority)
-              return false;
-
-            if (filter.teamId && task.teamId !== filter.teamId) return false;
-            if (filter.createdBy && task.createdBy !== filter.createdBy)
-              return false;
-            if (filter.assigneeId === 'no-assignee') {
-              if (task.assigneeId != null) return false;
-            } else if (
-              filter.assigneeId &&
-              task.assigneeId !== filter.assigneeId
-            ) {
-              return false;
-            }
-            if (filter.cycleId && task.cycleId !== filter.cycleId) return false;
-            if (filter.projectId && task.projectId !== filter.projectId)
-              return false;
-            if (
-              filter.estimatePoint &&
-              task.estimatePoint !== filter.estimatePoint
-            )
-              return false;
-
-            if (
-              filter.userId &&
-              !filter.teamId &&
-              !filter.assigneeId &&
-              !filter.projectId &&
-              task.assigneeId !== filter.userId
-            ) {
-              return false;
-            }
-
-            return true;
+            return graphqlPubsub.asyncIterator(
+              taskListTopic(context.subdomain),
+            );
           },
+          ({ operationTaskListChanged, previousTask }, { filter }) =>
+            matchesTaskList(operationTaskListChanged.task, filter) ||
+            matchesTaskList(previousTask, filter),
         ),
       },
 
