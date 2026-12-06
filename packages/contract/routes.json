@@ -222,6 +222,76 @@
         }
       }
     },
+    "memories": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/agents/{id}/memories"
+        }
+      }
+    },
+    "saveMemory": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/agents/{id}/memories"
+        }
+      }
+    },
+    "removeMemory": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/agents/{id}/memories/{memoryId}"
+        }
+      }
+    },
+    "clearMemories": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/agents/{id}/memories"
+        }
+      }
+    },
+    "skills": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/agents/{id}/skills"
+        }
+      }
+    },
+    "saveSkill": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/agents/{id}/skills"
+        }
+      }
+    },
+    "removeSkill": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/agents/{id}/skills/{skillId}"
+        }
+      }
+    },
     "pluginThread": {
       "~orpc": {
         "errorMap": {},
@@ -421,6 +491,86 @@
         "route": {
           "method": "PUT",
           "path": "/assistant/appearance"
+        }
+      }
+    },
+    "memories": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/memories"
+        }
+      }
+    },
+    "setMemory": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/assistant/memories/settings"
+        }
+      }
+    },
+    "saveMemory": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/assistant/memories"
+        }
+      }
+    },
+    "removeMemory": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/memories/{id}"
+        }
+      }
+    },
+    "clearMemories": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/memories"
+        }
+      }
+    },
+    "skills": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/skills"
+        }
+      }
+    },
+    "saveSkill": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/assistant/skills"
+        }
+      }
+    },
+    "removeSkill": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/skills/{id}"
         }
       }
     },
