@@ -56,20 +56,29 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
 
   let silentId = '';
 
-  // `gateway`: a proxy in front of PosAPI answers 502 with a body that reads like a refusal.
-  it.each(['cut', 'garbled', 'gateway'] as const)(
-    'keeps a receipt whose answer was %s as unconfirmed',
-    async (lose) => {
+  // `gateway`: a proxy in front of PosAPI answers 502 with a body that reads like a refusal;
+  // `nameless`: a SUCCESS that names no bill.
+  it.each([
+    ['cut', 200],
+    ['garbled', 200],
+    ['gateway', 200],
+    ['nameless', 200],
+    ['nameless', 502],
+  ] as const)(
+    'keeps a receipt whose answer was %s (HTTP %i) as unconfirmed',
+    async (lose, status) => {
       const before = fake.bills;
 
       fake.lose = lose;
+      fake.status = status;
 
-      const invoice = await t.hr().payments.recordPayment(cash(`lost-${lose}`));
+      const invoice = await t.hr().payments.recordPayment(cash(`lost-${lose}-${status}`));
 
       try {
         await runAll();
       } finally {
         fake.lose = null;
+        fake.status = 200;
       }
 
       await t.owner().ebarimt.sync({ invoiceId: invoice.id });
@@ -184,7 +193,9 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     try {
       const running = settle();
 
-      await expect.poll(async () => (await receiptsOf(invoice.id))[0]?.status).toBe('unconfirmed');
+      await expect
+        .poll(async () => (await receiptsOf(invoice.id))[0]?.status, { timeout: 30_000 })
+        .toBe('unconfirmed');
       fake.lose = null;
       lookups.open();
       await running;

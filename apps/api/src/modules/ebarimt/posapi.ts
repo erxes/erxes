@@ -68,8 +68,8 @@ const call = async (
 export type PutResult =
   | {
       ok: true;
-      billId: string | null;
-      billDate: string | null;
+      billId: string;
+      billDate: string;
       lottery: string | null;
       qrData: string | null;
       response: unknown;
@@ -89,7 +89,8 @@ export const notConfirmed = (why: string) =>
 /**
  * Sends a receipt; a refusal or an unreachable PosAPI comes back as `ok: false`, and so does a
  * receipt PosAPI got but never clearly answered for, as `unconfirmed`. The body decides first: a
- * SUCCESS carries the bill's id, so the bill is issued whatever HTTP status came with it. A refusal
+ * SUCCESS with the bill's id and date is issued whatever HTTP status came with it, and one that
+ * names no bill is unconfirmed (nothing to return it by, and it may be issued). A refusal
  * is a 2xx answer whose status isn't SUCCESS: any other error (a 5xx, a proxy in front of PosAPI
  * giving up) can come after the bill was issued.
  */
@@ -130,10 +131,21 @@ export const putReceipt = async (posApiUrl: string, receipt: unknown): Promise<P
       };
     }
 
+    const { id, date } = answer.data;
+
+    if (!id || !date) {
+      return {
+        ok: false,
+        error: notConfirmed('it answered SUCCESS but named no bill'),
+        response: json,
+        unconfirmed: true,
+      };
+    }
+
     return {
       ok: true,
-      billId: answer.data.id ?? null,
-      billDate: answer.data.date ?? null,
+      billId: id,
+      billDate: date,
       lottery: answer.data.lottery ?? null,
       qrData: answer.data.qrData ?? null,
       response: json,

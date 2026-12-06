@@ -115,7 +115,7 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     const running = settle();
 
     try {
-      await expect.poll(() => fake.puts.length).toBe(puts + 1);
+      await expect.poll(() => fake.puts.length, { timeout: 30_000 }).toBe(puts + 1);
 
       const [sending] = await receiptsOf(invoice.id);
       const id = sending?.id ?? '';
@@ -223,6 +223,32 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     }
   });
 
+  it('returns no receipt recorded without its bill unless PosAPI is told', async () => {
+    const sale = await t.hr().payments.recordPayment(cash('billless'));
+
+    await runAll();
+
+    const [put] = await receiptsOf(sale.id);
+    const deletes = fake.deletes.length;
+
+    // As one recorded before PosAPI's answers had to name a bill.
+    await adminDb()
+      .update(ebarimtReceipts)
+      .set({ billId: null, billDate: null })
+      .where(eq(ebarimtReceipts.id, put?.id ?? ''));
+    await t.hr().payments.refund({ id: sale.id, reason: 'All back', manual: true });
+    await runAll();
+
+    const receipts = await receiptsOf(sale.id);
+
+    expect(receipts.find((row) => row.kind === 'return')).toMatchObject({
+      status: 'failed',
+      error: 'The receipt names no eBarimt bill to return: return it on the eBarimt portal',
+    });
+    expect(receipts.find((row) => row.kind === 'put')).toMatchObject({ inactiveAt: null });
+    expect(fake.deletes).toHaveLength(deletes);
+  });
+
   it('records a return PosAPI answered for after a sync gave it up', async () => {
     const sale = await t.hr().payments.recordPayment(cash('late-return'));
 
@@ -239,7 +265,7 @@ describe('resolving unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     const running = settle();
 
     try {
-      await expect.poll(() => fake.deletes.length).toBe(deletes + 1);
+      await expect.poll(() => fake.deletes.length, { timeout: 30_000 }).toBe(deletes + 1);
 
       const back = (await receiptsOf(sale.id)).find((row) => row.kind === 'return');
 

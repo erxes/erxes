@@ -210,7 +210,15 @@ const claim = async (
 const refusalOf = (read: Pick<Read, 'off' | 'settings'>, plan: Plan) => {
   if (plan.kind === 'failed') return plan.error;
 
-  return read.off ? configOff(read.settings) : null;
+  if (read.off) return configOff(read.settings);
+
+  // A receipt recorded without its bill (before PosAPI's answers had to name one) can't be
+  // returned through PosAPI: the return fails rather than pass for done.
+  if (plan.kind === 'return' && !(plan.previous.billId && plan.previous.billDate)) {
+    return 'The receipt names no eBarimt bill to return: return it on the eBarimt portal';
+  }
+
+  return null;
 };
 
 /** Sends the claimed receipt to PosAPI. */

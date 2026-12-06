@@ -23,8 +23,8 @@ const answer = (res: ServerResponse, status: number, body: unknown) => {
  * A merchant's PosAPI and the tax office's lookup on one local server, for
  * the file's tests: `fake` is what PosAPI received (`refuse` makes it
  * refuse receipts; `lose` makes it issue the bill and then never answer,
- * cut the connection, answer something unreadable, or answer as a gateway in front of it that
- * gave up; `status` answers an issued bill with another HTTP status; `holdPuts` and `holdDeletes`
+ * cut the connection, answer something unreadable, answer as a gateway in front of it that
+ * gave up, or answer SUCCESS naming no bill; `status` answers an issued bill with another HTTP status; `holdPuts` and `holdDeletes`
  * keep the answer to a receipt or a return waiting; `lookupsBeforeHold` and `hold`
  * keep company lookups waiting),
  * `settings()` eBarimt settings that point at it.
@@ -35,7 +35,7 @@ export const usePosApi = () => {
     puts: [] as Record<string, unknown>[],
     deletes: [] as Record<string, unknown>[],
     refuse: null as string | null,
-    lose: null as 'silent' | 'cut' | 'garbled' | 'gateway' | null,
+    lose: null as 'silent' | 'cut' | 'garbled' | 'gateway' | 'nameless' | null,
     bills: 0,
     // The connections receipts came on.
     putSockets: new Set<unknown>(),
@@ -76,6 +76,8 @@ export const usePosApi = () => {
       if (fake.lose === 'gateway') {
         return answer(res, 502, { status: 'ERROR', message: 'Upstream timed out' });
       }
+
+      if (fake.lose === 'nameless') return answer(res, fake.status, { status: 'SUCCESS' });
 
       return answer(res, fake.status, {
         status: 'SUCCESS',
