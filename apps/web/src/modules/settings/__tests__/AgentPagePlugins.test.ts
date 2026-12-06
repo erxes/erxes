@@ -138,7 +138,14 @@ describe("a made agent's page", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(container.textContent).not.toContain('A booking section');
-    expect(tabs(container)).toEqual(['Setup', 'Access', 'Payroll activity', 'Try it']);
+    expect(tabs(container)).toEqual([
+      'Setup',
+      'Access',
+      'Memory',
+      'Skills',
+      'Payroll activity',
+      'Try it',
+    ]);
 
     const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (trigger) => trigger.textContent === 'Payroll activity',

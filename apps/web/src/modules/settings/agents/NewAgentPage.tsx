@@ -86,6 +86,7 @@ const AgentForm = ({
     model: null,
     portalId: team ? null : portalId,
     web: false,
+    memory: true,
     inTeam: team,
     monthlyTokenLimit: null,
   });

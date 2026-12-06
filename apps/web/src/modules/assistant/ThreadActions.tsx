@@ -1,5 +1,6 @@
 import type { AssistantThread } from '@erxes/core-contract';
 import {
+  IconBrain,
   IconDots,
   IconDownload,
   IconPencil,
@@ -25,7 +26,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { saveFile } from '~/lib/files';
-import { useAssistantSettingsPath } from './settingsPath';
+import { useAssistantSettingsPath, useMemoryPath } from './settingsPath';
 import { threadMarkdown } from './exportMarkdown';
 import { transcriptOf } from './transcriptRows';
 import { conversationOptions, threadTitle, useThread } from './useThread';
@@ -189,6 +190,19 @@ const SettingsItem = () => {
   );
 };
 
+const MemoryItem = ({ actsAs }: { actsAs: string | null }) => {
+  const { t } = useTranslation('assistant');
+  const navigate = useNavigate();
+  const to = useMemoryPath(actsAs);
+
+  return (
+    <DropdownMenu.Item onClick={() => void navigate(to)}>
+      <IconBrain />
+      {t('memory-and-skills', 'Memory & skills')}
+    </DropdownMenu.Item>
+  );
+};
+
 /**
  * The open conversation's menu. `onRename` renames in place where the title is shown; without
  * it a dialog asks. `onCloseTab` adds Close tab, for the side panel's tabs.
@@ -234,10 +248,14 @@ export const ThreadActions = ({
                   {t('close-tab-short', 'Close tab')}
                 </DropdownMenu.Item>
               )}
+              <MemoryItem actsAs={thread.actsAs} />
               <SettingsItem />
             </ThreadMenuItems>
           ) : (
-            <SettingsItem />
+            <>
+              <MemoryItem actsAs={null} />
+              <SettingsItem />
+            </>
           )}
         </DropdownMenu.Content>
       </DropdownMenu>

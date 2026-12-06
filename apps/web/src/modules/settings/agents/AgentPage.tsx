@@ -1,5 +1,5 @@
 import type { AgentSettings, coreContract } from '@erxes/core-contract';
-import { messageOf, orpc } from '@erxes/core-contract/client';
+import { orpc } from '@erxes/core-contract/client';
 import type { InferContractRouterOutputs } from '@orpc/contract';
 import { IconRobot, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +17,7 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryState } from 'nuqs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
@@ -26,9 +27,11 @@ import { AgentAccess } from './AgentAccess';
 import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
 import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
+import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
 import { TEMPLATES } from './agentTemplates';
 import { NoProvider } from './NoProvider';
 import { TryAgent } from './TryAgent';
+import { useFailed } from './useFailed';
 
 type SavedAgent = InferContractRouterOutputs<typeof coreContract>['agents']['get'];
 
@@ -98,18 +101,6 @@ const NoPortal = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
-const useFailed = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { toast } = useToast();
-
-  return (failure: Error) =>
-    toast({
-      variant: 'destructive',
-      title: t('failed', 'Not saved'),
-      description: messageOf(failure),
-    });
-};
-
 const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const navigate = useNavigate();
@@ -163,7 +154,8 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
     }),
   );
 
-  const { name, instructions, provider, model, portalId, web, inTeam, monthlyTokenLimit } = draft;
+  const { name, instructions, provider, model, portalId, web, memory, inTeam, monthlyTokenLimit } =
+    draft;
 
   return (
     <div className="space-y-4">
@@ -184,6 +176,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
               model,
               portalId,
               web,
+              memory,
               inTeam,
               monthlyTokenLimit,
             })
@@ -200,6 +193,44 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
+const AgentTabs = ({ saved, onSaved }: { saved: SavedAgent; onSaved: () => void }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const pluginTabs = useAgentPluginTabs(saved.id);
+  const mindTabs = useAgentMindTabs(saved);
+  const [openTab] = useQueryState('tab');
+
+  return (
+    <Tabs defaultValue={openTab ?? 'setup'}>
+      <Tabs.List variant="underline" className="mb-4">
+        <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
+        <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
+        {mindTabs.map((tab) => tab.trigger)}
+        {pluginTabs.map((tab) => tab.trigger)}
+        <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="setup">
+        <Setup key={saved.updatedAt} agent={saved} />
+      </Tabs.Content>
+      <Tabs.Content value="access">
+        <AgentAccess
+          key={String(saved.key.updatedAt)}
+          agent={saved}
+          apiKey={saved.key}
+          onSaved={onSaved}
+        />
+      </Tabs.Content>
+      {mindTabs.map((tab) => tab.content)}
+      {pluginTabs.map((tab) => tab.content)}
+      <Tabs.Content value="try">
+        <div className="flex flex-col gap-8">
+          <TryAgent agentId={saved.id} mode={modeOf(saved)} connected={Boolean(saved.runsOn)} />
+          <AgentRuns agentId={saved.id} />
+        </div>
+      </Tabs.Content>
+    </Tabs>
+  );
+};
+
 /** Settings › Agents › one agent: its words and model, what it may read, and a test chat. */
 export const AgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -207,7 +238,6 @@ export const AgentPage = () => {
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id } }));
   const refresh = useRefresh(id);
   const { loading } = useKeyPlugins();
-  const pluginTabs = useAgentPluginTabs(id);
 
   return (
     <PageContainer>
@@ -227,38 +257,7 @@ export const AgentPage = () => {
             <Spinner className="mx-auto my-12" />
           ) : (
             <QueryState query={agent} className="py-12">
-              {(saved) => (
-                <Tabs defaultValue="setup">
-                  <Tabs.List variant="underline" className="mb-4">
-                    <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
-                    <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
-                    {pluginTabs.map((tab) => tab.trigger)}
-                    <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
-                  </Tabs.List>
-                  <Tabs.Content value="setup">
-                    <Setup key={saved.updatedAt} agent={saved} />
-                  </Tabs.Content>
-                  <Tabs.Content value="access">
-                    <AgentAccess
-                      key={String(saved.key.updatedAt)}
-                      agent={saved}
-                      apiKey={saved.key}
-                      onSaved={() => void refresh()}
-                    />
-                  </Tabs.Content>
-                  {pluginTabs.map((tab) => tab.content)}
-                  <Tabs.Content value="try">
-                    <div className="flex flex-col gap-8">
-                      <TryAgent
-                        agentId={saved.id}
-                        mode={modeOf(saved)}
-                        connected={Boolean(saved.runsOn)}
-                      />
-                      <AgentRuns agentId={saved.id} />
-                    </div>
-                  </Tabs.Content>
-                </Tabs>
-              )}
+              {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
             </QueryState>
           )}
         </div>

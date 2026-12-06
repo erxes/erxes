@@ -154,7 +154,8 @@
     "assistant-connectors": "Холбогч",
     "email-sending": "Байгууллагын имэйл",
     "integrations": "Холболтууд",
-    "exchange-rates": "Ханш"
+    "exchange-rates": "Ханш",
+    "assistant-memory": "Санах ой ба ур чадвар"
   },
   "connect": {
     "title": "{{app}}-д таны нэрээр erxes ашиглахыг зөвшөөрөх үү?",

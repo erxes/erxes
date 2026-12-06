@@ -1,7 +1,7 @@
 import { createInstance } from 'i18next';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import assistant from '~/i18n/locales/en/assistant.json';
-import { liveStep, stepLabel } from '../stepLabels';
+import { liveStep, stepLabel, stepNote } from '../stepLabels';
 import type { Step } from '../transcriptRows';
 
 const STATUSES = ['running', 'done', 'failed'] as const;
@@ -102,6 +102,38 @@ describe('step labels', () => {
     expect(
       labels({ tool: 'createArtifact', name: 'createArtifact', input: { title: 'Q3' } }),
     ).toEqual(['Creating “Q3”', 'Created “Q3”', 'Could not create “Q3”']);
+  });
+
+  it('says what it remembered, forgot, saved or removed, and shows the fact or skill', () => {
+    expect(labels({ tool: 'remember', name: 'currency' })).toEqual([
+      'Remembering…',
+      'Remembered currency',
+      'Could not remember currency',
+    ]);
+    expect(labels({ tool: 'forget', name: 'currency' })).toEqual([
+      'Forgetting…',
+      'Forgot currency',
+      'Could not forget currency',
+    ]);
+    expect(labels({ tool: 'saveSkill', name: 'weekly' })).toEqual([
+      'Saving skill…',
+      'Saved skill weekly',
+      'Could not save skill weekly',
+    ]);
+    expect(labels({ tool: 'removeSkill', name: 'weekly' })).toEqual([
+      'Removing skill…',
+      'Removed skill weekly',
+      'Could not remove skill weekly',
+    ]);
+    expect(
+      stepNote(step('done', { tool: 'remember', input: { key: 'c', content: 'Quote in MNT' } })),
+    ).toBe('Quote in MNT');
+    expect(
+      stepNote(
+        step('done', { tool: 'saveSkill', input: { name: 'w', description: 'Sum the week' } }),
+      ),
+    ).toBe('Sum the week');
+    expect(stepNote(step('done', { tool: 'webSearch', input: { content: 'x' } }))).toBeNull();
   });
 
   it('shows only a running step in the live bar', () => {

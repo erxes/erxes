@@ -158,6 +158,29 @@ describe('transcriptOf', () => {
     ]);
   });
 
+  it('names a remembered fact by its key and a saved skill by its name', () => {
+    const rows = replyRows([
+      member(1, 'Prices in MNT from now on'),
+      said(
+        2,
+        call('m1', 'remember', { key: 'currency', content: 'Quote prices in MNT' }),
+        call('k1', 'saveSkill', { name: 'weekly-summary', description: 'Sum the week' }),
+      ),
+      result('m1', { ok: true, key: 'currency', content: 'Quote prices in MNT' }),
+      result('k1', { ok: false, code: 'TAKEN', message: 'A built-in skill has the name' }),
+    ]);
+
+    expect(rows).toMatchObject([
+      {
+        kind: 'steps',
+        steps: [
+          { tool: 'remember', name: 'currency', status: 'done' },
+          { tool: 'saveSkill', name: 'weekly-summary', status: 'failed' },
+        ],
+      },
+    ]);
+  });
+
   it('marks a step failed when the tool errored or the API refused it', () => {
     const rows = replyRows([
       member(1, 'Clean up tags'),

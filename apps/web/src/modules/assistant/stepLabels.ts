@@ -84,6 +84,39 @@ const skillLabel = (step: Step, t: TFunction<'assistant'>) =>
     failed: t('step.skill-failed', 'Could not read the {{name}} skill', { name: step.name }),
   });
 
+const MIND: Record<string, (t: TFunction<'assistant'>, name: string) => Record<Status, string>> = {
+  remember: (t, name) => ({
+    running: t('step.remembering', 'Remembering…'),
+    done: t('step.remembered', 'Remembered {{name}}', { name }),
+    failed: t('step.remember-failed', 'Could not remember {{name}}', { name }),
+  }),
+  forget: (t, name) => ({
+    running: t('step.forgetting', 'Forgetting…'),
+    done: t('step.forgot', 'Forgot {{name}}', { name }),
+    failed: t('step.forget-failed', 'Could not forget {{name}}', { name }),
+  }),
+  saveSkill: (t, name) => ({
+    running: t('step.skill-saving', 'Saving skill…'),
+    done: t('step.skill-saved', 'Saved skill {{name}}', { name }),
+    failed: t('step.skill-save-failed', 'Could not save skill {{name}}', { name }),
+  }),
+  removeSkill: (t, name) => ({
+    running: t('step.skill-removing', 'Removing skill…'),
+    done: t('step.skill-removed', 'Removed skill {{name}}', { name }),
+    failed: t('step.skill-remove-failed', 'Could not remove skill {{name}}', { name }),
+  }),
+};
+
+const Noted = z.object({ content: z.string() }).or(z.object({ description: z.string() }));
+
+export const stepNote = (step: Step) => {
+  const noted = MIND[step.tool] ? Noted.safeParse(step.input).data : undefined;
+
+  if (!noted) return null;
+
+  return 'content' in noted ? noted.content : noted.description;
+};
+
 const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string>> = {
   listConnectable: (t) => ({
     running: t('step.connectable-running', 'Checking what can connect'),
@@ -122,6 +155,10 @@ export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
   const fixed = FIXED[step.tool];
 
   if (fixed) return byStatus(step.status, fixed(t));
+
+  const mind = MIND[step.tool];
+
+  if (mind) return byStatus(step.status, mind(t, step.name));
 
   switch (step.tool) {
     case 'searchApi':
