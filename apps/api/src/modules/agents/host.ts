@@ -1,23 +1,17 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import {
-  type AgentChange,
   configure,
   createRegistry,
   Harness,
-  type InputSubmissionDraft,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable';
 import { eq, sql } from 'drizzle-orm';
 import { type Db, schema } from '@erxes/core-db';
 import { config } from '~/config';
-import { fail } from '~/http/errors';
-import { fixedWindow } from '~/http/rateLimit';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
-import { runEntries, shownBlocks } from './blocks';
-import { handOffOf, modelOf, replyOf, runFailureText, type RunUsage, usageOf } from './runs';
 import { openAgentStorage } from './storage';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
@@ -93,12 +87,27 @@ const close = (storageKey: string, entry: Running) => {
   return entry.closing;
 };
 
+const wakeOf = (storageKey: string, entry: Running) => {
+  if (entry.closing) return null;
+
+  try {
+    return entry.harness.wake();
+  } catch (error) {
+    log.debug({ err: error, storageKey }, 'agents: harness already closed during wake check');
+    entry.closing ??= Promise.resolve();
+
+    return null;
+  }
+};
+
 const closeWhenIdle = (storageKey: string, entry: Running) => {
   clearTimeout(entry.idle);
   entry.idle = setTimeout(() => {
-    const wake = entry.harness.wake();
+    if (entry.closing || entry.holds > 0 || entry.watchers > 0) return;
 
-    if (entry.holds > 0 || entry.watchers > 0) return;
+    const wake = wakeOf(storageKey, entry);
+
+    if (!wake) return;
 
     // A sleep due later than the next check closes too: the recovery sweep opens it when it is due.
     if (wake.active || (wake.at !== undefined && wake.at < Date.now() + IDLE_MS))
@@ -119,6 +128,7 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
 
     // A storage error or a lost lease ends the Harness; the next use opens it again.
     void harness.closed.finally(() => {
+      entry.closing ??= Promise.resolve();
       clearTimeout(entry.idle);
 
       if (running.get(storageKey) === started) running.delete(storageKey);
@@ -135,7 +145,8 @@ const start = (agent: Agent, scope: AgentScope, storageKey: string) => {
   return started;
 };
 
-const inUse = (entry: Running) => entry.holds > 0 || entry.harness.wake().active;
+const inUse = (storageKey: string, entry: Running) =>
+  entry.holds > 0 || Boolean(wakeOf(storageKey, entry)?.active);
 
 const current = async (agent: Agent, scope: AgentScope, storageKey: string): Promise<Running> => {
   const entry = await (running.get(storageKey) ?? start(agent, scope, storageKey));
@@ -146,7 +157,7 @@ const current = async (agent: Agent, scope: AgentScope, storageKey: string): Pro
     return current(agent, scope, storageKey);
   }
 
-  if (inUse(entry)) return entry;
+  if (inUse(storageKey, entry)) return entry;
 
   const reopen = !entry.stale && !entry.closing && Boolean(await entry.shouldReopen?.());
 
@@ -160,7 +171,7 @@ const current = async (agent: Agent, scope: AgentScope, storageKey: string): Pro
 
   entry.stale = true;
 
-  if (inUse(entry)) return entry;
+  if (inUse(storageKey, entry)) return entry;
 
   await close(storageKey, entry);
 
@@ -168,9 +179,13 @@ const current = async (agent: Agent, scope: AgentScope, storageKey: string): Pro
 };
 
 const settle = (storageKey: string, entry: Running) => {
-  if (entry.holds > 0) return;
+  if (entry.closing || entry.holds > 0) return;
 
-  if (entry.stale && !entry.harness.wake().active) void close(storageKey, entry);
+  const wake = wakeOf(storageKey, entry);
+
+  if (!wake) return;
+
+  if (entry.stale && !wake.active) void close(storageKey, entry);
   else if (entry.watchers === 0) closeWhenIdle(storageKey, entry);
 };
 
@@ -222,92 +237,6 @@ export const withHarness = async <T>(
   }
 };
 
-let runCount: ReturnType<typeof fixedWindow> | undefined;
-
-/** Counts a run against the organisation's runs a minute across every server; 429 past the limit. */
-const countRun = async (orgId: string) => {
-  runCount ??= fixedWindow({ windowSeconds: 60, max: config.agents.runsPerMinute });
-
-  const retryAfter = await runCount(`agent-runs:${orgId}`);
-
-  if (retryAfter !== null) {
-    throw fail(
-      'TOO_MANY_REQUESTS',
-      `The organisation started too many agent runs: try again in ${retryAfter} seconds`,
-    );
-  }
-};
-
-type Root = Awaited<ReturnType<Harness['root']>>;
-
-/**
- * Opens the root conversation for a run, counted (`countRun`), applies `change` to its agent
- * and hands it to `use` while the Harness is open. Rejects with `StorageBusy` while another
- * server runs the conversation.
- */
-const inRoot = async <T>(
-  agent: Agent,
-  scope: AgentScope,
-  change: AgentChange | undefined,
-  use: (root: Root) => Promise<T>,
-) => {
-  await countRun(scope.orgId);
-
-  return withHarness(agent, scope, async (harness) => {
-    const root = await harness.root(BACKGROUND_CONTEXT);
-
-    if (change) await root.configure(change, BACKGROUND_CONTEXT);
-
-    return use(root);
-  });
-};
-
-/** Starts a run in the root conversation by submitting `input`; see `inRoot`. */
-export const startRun = (
-  agent: Agent,
-  scope: AgentScope,
-  input: InputSubmissionDraft,
-  change?: AgentChange,
-) => inRoot(agent, scope, change, (root) => root.submit(input, BACKGROUND_CONTEXT));
-
-/**
- * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model
- * that gave it and why it handed off; 502 `AGENT_RUN_FAILED` says why it gave none. `spent`
- * hears the tokens the run used, answered or not.
- */
-export const askAgent = (
-  agent: Agent,
-  scope: AgentScope,
-  input: InputSubmissionDraft,
-  change?: AgentChange,
-  spent?: (usage: RunUsage) => Promise<unknown>,
-) =>
-  inRoot(agent, scope, change, async (root) => {
-    const submission = await root.submit(input, BACKGROUND_CONTEXT);
-    const settled = await submission.wait(BACKGROUND_CONTEXT);
-    const last = settled.status === 'done' ? settled.answer : undefined;
-    const first = settled.type === 'input' ? settled.entry : undefined;
-    const run = first === undefined ? [] : await runEntries(root, first, last);
-
-    await spent?.(usageOf(run));
-
-    if (settled.status !== 'done')
-      throw fail('AGENT_RUN_FAILED', runFailureText(settled.reason, settled.detail));
-
-    const answer = settled.type === 'input' ? replyOf(run, settled.answer) : '';
-
-    if (!answer) {
-      throw fail('AGENT_RUN_FAILED', 'It ended its turn without a word to the customer.');
-    }
-
-    return {
-      answer,
-      blocks: shownBlocks(run),
-      model: modelOf(run) ?? '',
-      handedOff: handOffOf(run)?.reason ?? null,
-    };
-  });
-
 const stopHere = async (storageKey: string) => {
   const started = running.get(storageKey);
 
@@ -344,11 +273,11 @@ const evictHere = (prefixes: readonly string[]) =>
       .map(async ([storageKey, started]) => {
         const entry = await started.catch(() => null);
 
-        if (!entry) return;
+        if (!entry || entry.closing) return;
 
         entry.stale = true;
 
-        if (!inUse(entry)) await close(storageKey, entry);
+        if (!inUse(storageKey, entry)) await close(storageKey, entry);
       }),
   );
 

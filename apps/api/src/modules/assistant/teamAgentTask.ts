@@ -1,7 +1,7 @@
 import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
-import { askAgent } from '~/modules/agents/host';
+import { askAgent } from '~/modules/agents/agentRun';
 import { agentNamed } from '~/modules/agents/names';
 import { countUsage, overLimit } from '~/modules/agents/usage';
 import { modelKey } from './connections.service';
