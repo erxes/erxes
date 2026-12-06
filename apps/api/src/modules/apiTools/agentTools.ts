@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { type AgentToolCall, agentTool } from '~/modules/agents/tool';
 import { storeServerFile } from '~/modules/files/files.service';
 import { CallApiInput, callProcedure, SEARCH_MAX, searchApi, type ToolScope } from './calls';
-import { programGate } from './codeMode';
-import { opensFiles, PROGRAM_LIMITS, readOwnFile, runApiProgram } from './program';
+import { ASSISTANT_CODE_LIMITS, programGate } from './codeMode';
+import { opensFiles, programLimits, readOwnFile, runApiProgram } from './program';
 import { bounded, longResult, outlineOf, RESULT_FILES } from './results';
 
 /** The assistant's programs: they never wait behind MCP clients'. */
@@ -14,7 +14,7 @@ const OUTLINE_MAX = 10_000;
 
 const READ_MAX = 30_000;
 
-export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with two async functions, searchApi(query, limit) and callApi(procedure, input), which work like the tools of the same names and return their results. Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. To compute over a whole attachment or a long result kept as a file, call readFile(id) inside the program rather than reading it in parts. ${PROGRAM_LIMITS}`;
+export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with two async functions, searchApi(query, limit) and callApi(procedure, input), which work like the tools of the same names and return their results. Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. To compute over a whole attachment or a long result kept as a file, call readFile(id) inside the program rather than reading it in parts. To import or update many records, do the whole job in one runCode program, not small batches: first look up which rows already exist, then create only the missing ones and update the rest, so running it again never makes duplicates. Return counts of created, updated, skipped and failed rows with the first few errors. ${programLimits(ASSISTANT_CODE_LIMITS)}`;
 
 type Caller = Awaited<ReturnType<ToolScope['caller']>>;
 
@@ -119,5 +119,11 @@ export const runCode = (scope: AgentToolScope) =>
     description:
       'Run a JavaScript program in a sandbox that can call searchApi, callApi and readFile, to compute over many records or a whole attached file and return one JSON value. Write the body of an async function and return the result.',
     input: z.object({ code: z.string().min(1).max(20_000) }),
-    execute: ({ code }, call) => runApiProgram(forCall(scope, call), code, { kind: 'any', gate }),
+    execute: ({ code }, call) =>
+      runApiProgram(forCall(scope, call), code, {
+        kind: 'any',
+        gate,
+        limits: ASSISTANT_CODE_LIMITS,
+        signal: call.signal,
+      }),
   });

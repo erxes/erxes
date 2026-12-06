@@ -1,4 +1,4 @@
-import { CODE_LIMITS, type ProgramGate, runProgram } from './codeMode';
+import { type CodeLimits, type ProgramGate, runProgram, type RunOptions } from './codeMode';
 import {
   CallApiInput,
   type CallKind,
@@ -13,7 +13,8 @@ import { enterScope } from '@erxes/core-db';
 import { decideKeyCall } from '~/http/access';
 import { fileText } from '~/modules/assistant/attachments';
 
-export const PROGRAM_LIMITS = `readFile(id) returns { name, text, truncated } of a file you uploaded or attached: its first 2 million characters, with truncated true when there is more. The program has no network or timers, stops after ${CODE_LIMITS.timeMs / 1000} seconds or ${CODE_LIMITS.hostCalls} calls, and returns at most ${CODE_LIMITS.outputChars} characters.`;
+export const programLimits = (limits: CodeLimits) =>
+  `readFile(id) returns { name, text, truncated } of a file you uploaded or attached: its first 2 million characters, with truncated true when there is more. The program has no network or timers, stops after ${limits.timeMs / 1000} seconds or ${limits.hostCalls} calls, and returns at most ${limits.outputChars} characters.`;
 
 const PRELUDE = `
 globalThis.searchApi = async (query, limit) => JSON.parse(await __host_searchApi(String(query), String(limit ?? '')));
@@ -57,7 +58,7 @@ const callFromProgram = async (
 export const runApiProgram = (
   scope: ToolScope,
   code: string,
-  { kind, gate }: { kind: CallKind; gate: ProgramGate },
+  { kind, gate, ...options }: { kind: CallKind; gate: ProgramGate } & RunOptions,
 ) =>
   runProgram(
     {
@@ -71,4 +72,5 @@ export const runApiProgram = (
       },
     },
     gate,
+    options,
   );
