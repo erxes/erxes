@@ -6,6 +6,7 @@ import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, inSteps, systemOf } from './fakeModel';
 import { type HrAssistant, hrAssistant } from './pluginRest';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0042';
 
@@ -78,9 +79,13 @@ describe('self-authored skills', () => {
     model.script(inSteps({ tool: 'saveSkill', input: WEEKLY }, { text: 'Saved.' }));
     await t.owner().agents.try({ id: agent.id, text: 'Save the weekly summary' });
 
-    expect((await t.owner().agents.skills({ id: agent.id })).own).toEqual([
-      expect.objectContaining({ name: WEEKLY.name, author: 'agent' }),
-    ]);
+    expect(await t.owner().agents.skills({ id: agent.id })).toMatchObject({
+      own: [expect.objectContaining({ name: WEEKLY.name, author: 'agent' })],
+      builtIn: [],
+    });
+    expect(
+      (await t.owner().agents.skills({ id: (await teamAgent(t.owner(), 'Clerk')).id })).builtIn,
+    ).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'create-report' })]));
 
     model.script(() => ({ text: 'Hello' }));
     await t

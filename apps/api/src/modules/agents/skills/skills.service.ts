@@ -7,7 +7,7 @@ import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { installedPlugins } from '~/modules/apiTools/plugins';
-import { BUILT_IN_SKILLS, pluginSkills } from './builtIn';
+import { BUILT_IN_SKILLS, pluginSkills, type Skill } from './builtIn';
 
 export interface SkillOwner {
   ownerKind: (typeof SKILL_OWNER_KINDS)[number];
@@ -39,13 +39,17 @@ export const skillNamed = async (client: Db, owner: SkillOwner, name: string) =>
 const summaries = (skills: { name: string; description: string }[]) =>
   skills.map(({ name, description }) => ({ name, description }));
 
-export const skillCatalogOf = async (client: Db, owner: SkillOwner) => {
+export const skillCatalogOf = async (
+  client: Db,
+  owner: SkillOwner,
+  builtIn: Skill[] = BUILT_IN_SKILLS,
+) => {
   const plugin = pluginSkills(await installedPlugins(client));
 
   return {
     own: await listSkills(client, owner),
     org: await listSkills(client, ORG_SKILLS),
-    builtIn: summaries(BUILT_IN_SKILLS),
+    builtIn: summaries(builtIn),
     plugin: summaries(plugin),
   };
 };

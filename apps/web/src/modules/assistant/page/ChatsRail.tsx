@@ -1,5 +1,6 @@
 import {
   IconArrowLeft,
+  IconBrain,
   IconEdit,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { AssistantAvatar } from '../AssistantAvatar';
 import { useAssistantSettingsPath } from '../settingsPath';
+import { paths } from '~/lib/paths';
 import { RailSkeleton } from './RailSkeleton';
 
 const ChatList = lazyNamed(() => import('./ChatList'), 'ChatList');
@@ -100,33 +102,56 @@ const RailIcon = ({
   </IconTip>
 );
 
-const SettingsLink = ({ compact }: { compact: boolean }) => {
-  const { t } = useTranslation('assistant');
-  const label = t('open-settings', 'Assistant settings');
-  const settingsPath = useAssistantSettingsPath();
-
-  if (compact) {
-    return (
-      <IconTip label={label}>
-        <Link
-          to={settingsPath}
-          aria-label={label}
-          className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
-        >
-          <IconSettings />
-        </Link>
-      </IconTip>
-    );
-  }
-
-  return (
+const RailLink = ({
+  compact,
+  to,
+  label,
+  icon: Icon,
+}: {
+  compact: boolean;
+  to: string;
+  label: string;
+  icon: typeof IconSettings;
+}) =>
+  compact ? (
+    <IconTip label={label}>
+      <Link
+        to={to}
+        aria-label={label}
+        className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
+      >
+        <Icon />
+      </Link>
+    </IconTip>
+  ) : (
     <Link
-      to={settingsPath}
+      to={to}
       className={cn(buttonVariants({ variant: 'ghost', tone: 'muted' }), 'w-full justify-start')}
     >
-      <IconSettings />
+      <Icon />
       {label}
     </Link>
+  );
+
+const SettingsLinks = ({ compact }: { compact: boolean }) => {
+  const { t } = useTranslation('assistant');
+  const settingsPath = useAssistantSettingsPath();
+
+  return (
+    <>
+      <RailLink
+        compact={compact}
+        to={paths.settings.assistantMemory}
+        label={t('memory-and-skills', 'Memory & skills')}
+        icon={IconBrain}
+      />
+      <RailLink
+        compact={compact}
+        to={settingsPath}
+        label={t('open-settings', 'Assistant settings')}
+        icon={IconSettings}
+      />
+    </>
   );
 };
 
@@ -155,7 +180,7 @@ const CollapsedRail = ({
         <IconSearch />
       </RailIcon>
       <span className="flex-1" />
-      <SettingsLink compact />
+      <SettingsLinks compact />
     </nav>
   );
 };
@@ -217,7 +242,7 @@ export const RailContent = ({
         </Suspense>
       </div>
       <div className="border-t pt-2">
-        <SettingsLink compact={false} />
+        <SettingsLinks compact={false} />
       </div>
     </div>
   );

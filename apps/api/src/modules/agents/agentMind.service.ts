@@ -2,6 +2,7 @@ import { customers, type Db } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { agentOrThrow, removeAgent } from './agents.service';
+import { BUILT_IN_SKILLS } from './skills/builtIn';
 import {
   clearMemories,
   listMemories,
@@ -64,9 +65,9 @@ export const clearAgentMemories = async (client: Db, id: string) => {
 };
 
 export const agentSkillsOf = async (client: Db, id: string) => {
-  await agentOrThrow(client, id);
+  const agent = await agentOrThrow(client, id);
 
-  return skillCatalogOf(client, ownerOf(id));
+  return skillCatalogOf(client, ownerOf(id), agent.inTeam ? BUILT_IN_SKILLS : []);
 };
 
 export const saveAgentSkill = async (client: Db, id: string, change: SkillChange) => {

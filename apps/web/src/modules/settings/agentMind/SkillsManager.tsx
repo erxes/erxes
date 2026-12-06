@@ -195,9 +195,11 @@ export const SkillsManager = ({ store, ownTitle }: { store: SkillsStore; ownTitl
           )}
         </Section>
       )}
-      <Section title={t('fixed-skills', 'Built-in & plugin skills')} count={store.fixed.length}>
-        <FixedSkills skills={store.fixed} />
-      </Section>
+      {store.fixed.length > 0 && (
+        <Section title={t('fixed-skills', 'Built-in & plugin skills')} count={store.fixed.length}>
+          <FixedSkills skills={store.fixed} />
+        </Section>
+      )}
       <SkillDialog
         open={editing !== null}
         skill={editing?.skill ?? null}
