@@ -9,13 +9,24 @@ import {
   type ToolScope,
 } from './calls';
 import { refusal } from './results';
+import { enterScope } from '@erxes/core-db';
+import { fileText } from '~/modules/assistant/attachments';
 
-export const PROGRAM_LIMITS = `The program has no network, files or timers, stops after ${CODE_LIMITS.timeMs / 1000} seconds or ${CODE_LIMITS.hostCalls} API calls, and returns at most ${CODE_LIMITS.outputChars} characters.`;
+export const PROGRAM_LIMITS = `readFile(id) returns { name, text, truncated } of a file you uploaded or attached, whole up to 2 million characters. The program has no network or timers, stops after ${CODE_LIMITS.timeMs / 1000} seconds or ${CODE_LIMITS.hostCalls} calls, and returns at most ${CODE_LIMITS.outputChars} characters.`;
 
 const PRELUDE = `
 globalThis.searchApi = async (query, limit) => JSON.parse(await __host_searchApi(String(query), String(limit ?? '')));
 globalThis.callApi = async (procedure, input) => JSON.parse(await __host_callApi(String(procedure), JSON.stringify(input ?? {})));
+globalThis.readFile = async (id) => JSON.parse(await __host_readFile(String(id)));
 `;
+
+const readFromProgram = async (scope: ToolScope, [id = '']: string[]) => {
+  const member = await scope.caller();
+
+  return member
+    ? enterScope(member, scope.orgId, () => fileText(scope.orgId, id))
+    : refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
+};
 
 const callFromProgram = async (
   scope: ToolScope,
@@ -48,6 +59,7 @@ export const runApiProgram = (
         searchApi: ([query = '', limit = '']) =>
           searchApi(scope, query, Math.min(Number(limit) || SEARCH_LIMIT, SEARCH_MAX)),
         callApi: (args) => callFromProgram(scope, kind, args),
+        readFile: (args) => readFromProgram(scope, args),
       },
     },
     gate,
