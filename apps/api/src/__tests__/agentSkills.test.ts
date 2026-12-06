@@ -1,7 +1,7 @@
 import { agentSkills, events, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { chat, userMessage } from './assistantChat';
+import { chat, resultsOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, inSteps, systemOf } from './fakeModel';
 import { type HrAssistant, hrAssistant } from './pluginRest';
@@ -202,6 +202,57 @@ describe('self-authored skills', () => {
     expect((await t.member().assistant.skills()).org.map((skill) => skill.name)).toEqual([
       'team-handbook',
     ]);
+  });
+
+  it('stops workspace skill writes in an open chat once assistant.manage is revoked', async () => {
+    const manager = await t
+      .owner()
+      .roles.create({ name: 'Skill keeper', permissions: ['assistant.chat', 'assistant.manage'] });
+
+    const chatter = await t
+      .owner()
+      .roles.create({ name: 'Chatter', permissions: ['assistant.chat'] });
+
+    await adminDb().update(users).set({ role: manager.key }).where(eq(users.id, t.ids.member));
+
+    model.script(
+      inSteps(
+        { tool: 'saveSkill', input: { ...WEEKLY, name: 'shared-steps', scope: 'org' } },
+        { text: 'Shared.' },
+      ),
+    );
+
+    const { threadId } = await chat(t.member(), {
+      model: 'kimi-k3',
+      message: userMessage('Share the steps'),
+    });
+
+    await adminDb().update(users).set({ role: chatter.key }).where(eq(users.id, t.ids.member));
+
+    model.script(
+      inSteps(
+        { tool: 'saveSkill', input: { ...WEEKLY, name: 'shared-steps', scope: 'org' } },
+        { tool: 'removeSkill', input: { name: 'shared-steps', scope: 'org' } },
+        { text: 'Could not.' },
+      ),
+    );
+
+    const { view } = await chat(t.member(), {
+      threadId,
+      model: 'kimi-k3',
+      message: userMessage('Change and then drop the shared steps'),
+    });
+
+    expect(resultsOf(view, 'saveSkill')).toEqual([
+      expect.objectContaining({ ok: true, name: 'shared-steps' }),
+      expect.objectContaining({ code: 'NOT_ALLOWED' }),
+    ]);
+    expect(resultsOf(view, 'removeSkill')).toEqual([
+      expect.objectContaining({ code: 'NOT_ALLOWED' }),
+    ]);
+    expect((await t.owner().assistant.skills()).org.map((skill) => skill.name)).toContain(
+      'shared-steps',
+    );
   });
 
   it('lets the assistant teach an AI employee a skill through agents.saveSkill', async () => {

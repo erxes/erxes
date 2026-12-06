@@ -52,7 +52,9 @@ const trimDashes = (value: string) => {
   return value.slice(start, end);
 };
 
-export const skillSlug = (value: string) =>
+export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+const slugOf = (value: string) =>
   trimDashes(
     trimDashes(
       latin(value.toLowerCase())
@@ -61,3 +63,9 @@ export const skillSlug = (value: string) =>
         .replace(/[^a-z0-9]+/g, '-'),
     ).slice(0, SKILL_NAME_LENGTH),
   );
+
+export const skillSlug = (value: string) => {
+  const trimmed = value.trim();
+
+  return SKILL_NAME.test(trimmed) ? trimmed : slugOf(trimmed);
+};

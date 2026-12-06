@@ -1879,6 +1879,7 @@
     "agent-skills": "Түүний ур чадвар",
     "workspace-skills": "Байгууллагын ур чадвар",
     "skill-name-placeholder": "7 хоногийн борлуулалтын тойм",
+    "skill-name-invalid": "Үсэг эсвэл тоо оруулна уу",
     "workspace": "Байгууллага",
     "read-only": "Зөвхөн унших"
   }

@@ -41,6 +41,8 @@ const NameField = ({
   const { t } = useTranslation('settings', { keyPrefix: 'mind' });
   const id = useId();
   const name = skillSlug(title);
+  const unnamed = !name && title.trim() !== '';
+  const hintId = useId();
 
   return (
     <Field
@@ -60,9 +62,16 @@ const NameField = ({
         readOnly={readOnly}
         maxLength={90}
         value={title}
+        aria-invalid={unnamed}
+        aria-describedby={unnamed ? hintId : undefined}
         placeholder={t('skill-name-placeholder', 'Weekly sales summary')}
         onChange={(event) => onChange(event.target.value)}
       />
+      {unnamed && (
+        <p id={hintId} className="text-xs text-destructive">
+          {t('skill-name-invalid', 'Use letters or numbers')}
+        </p>
+      )}
     </Field>
   );
 };

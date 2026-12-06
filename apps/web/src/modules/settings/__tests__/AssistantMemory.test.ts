@@ -91,7 +91,19 @@ const answer = async (request: Request) => {
 
   if (pathname === '/core/v1/assistant/skills') {
     return Response.json({
-      personal: [],
+      personal: [
+        {
+          id: 's0',
+          name: 'weekly--sales',
+          description: 'Sum the week',
+          instructions: '1. Pull invoices',
+          author: 'member',
+          ownerKind: 'member',
+          ownerId: 'u1',
+          createdAt: AT,
+          updatedAt: AT,
+        },
+      ],
       org: [],
       builtIn: [{ name: 'create-report', description: 'Build an HTML report' }],
       plugin: [],
@@ -201,5 +213,58 @@ describe('my assistant skills', () => {
     await fill(name ?? null, 'Долоо хоногийн тайлан');
 
     expect(dialog?.textContent).toContain('doloo-khonogiin-tailan');
+  });
+
+  it('asks for letters or numbers when a title has none, and keeps Save off', async () => {
+    const dialog = await newSkillDialog();
+    const [name, when] = dialog?.querySelectorAll('input') ?? [];
+
+    await fill(name ?? null, '!!! ???');
+    await fill(when ?? null, 'Sum the week');
+    await fill(dialog?.querySelector('textarea') ?? null, '1. Pull invoices');
+
+    expect(dialog?.textContent).toContain('Use letters or numbers');
+    expect(dialog ? button(dialog, 'Save')?.hasAttribute('disabled') : false).toBe(true);
+
+    await fill(name ?? null, 'Weekly');
+
+    expect(dialog?.textContent).not.toContain('Use letters or numbers');
+  });
+
+  it('keeps an existing skill name that is already valid when saving an edit', async () => {
+    state.skillsSent = [];
+
+    const container = await renderSettingsRoutes('/settings/assistant-memory', 'Skills');
+
+    const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
+      (candidate) => candidate.textContent === 'Skills',
+    );
+
+    await act(async () => tab?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+
+    const edit = await vi.waitFor(() => {
+      const found = container.querySelector<HTMLButtonElement>('button[aria-label="Edit"]');
+
+      expect(found).not.toBeNull();
+
+      return found;
+    });
+
+    await act(async () => edit?.click());
+
+    const dialog = await vi.waitFor(() => {
+      const found = document.body.querySelector<HTMLElement>('[role="dialog"]');
+
+      expect(found).not.toBeNull();
+
+      return found;
+    });
+
+    await act(async () => (dialog ? button(dialog, 'Save') : undefined)?.click());
+    await vi.waitFor(() =>
+      expect(state.skillsSent).toEqual([
+        expect.objectContaining({ skillId: 's0', name: 'weekly--sales' }),
+      ]),
+    );
   });
 });

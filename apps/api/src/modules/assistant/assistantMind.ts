@@ -11,7 +11,7 @@ interface Self {
   userId: string;
   agent: { id: string; memory: boolean } | undefined;
   plugins: InstalledPlugin[];
-  canManageOrg: boolean;
+  canManageOrg: () => Promise<boolean>;
 }
 
 export const assistantMind = async (tx: Db, self: Self) => {

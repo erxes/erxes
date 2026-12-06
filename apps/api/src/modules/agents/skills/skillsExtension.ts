@@ -21,7 +21,7 @@ export interface SkillsSetup {
   owner: SkillOwner;
   fixed: Skill[];
   canWrite: boolean;
-  canManageOrg: boolean;
+  canManageOrg?: () => Promise<boolean>;
 }
 
 type SkillScope = (typeof SKILL_SCOPES)[number];
@@ -41,15 +41,19 @@ const savedSkills = (setup: SkillsSetup) =>
     org: await listSkills(tx, ORG_SKILLS),
   }));
 
+const managesOrg = (setup: SkillsSetup) =>
+  setup.canManageOrg ? setup.canManageOrg() : Promise.resolve(false);
+
 const catalogText = async (setup: SkillsSetup) => {
   const { own, org } = await savedSkills(setup);
+  const sharesOrg = setup.canWrite && (await managesOrg(setup));
   const names = new Set(own.map((skill) => skill.name));
   const listed = [...setup.fixed, ...org.filter((skill) => !names.has(skill.name)), ...own];
 
   return [
     CATALOG,
     ...(setup.canWrite ? [WRITE_RULES] : []),
-    ...(setup.canWrite && setup.canManageOrg ? [ORG_RULES] : []),
+    ...(sharesOrg ? [ORG_RULES] : []),
     listed.map((skill) => `- ${skill.name}: ${skill.description}`).join('\n'),
   ].join('\n\n');
 };
@@ -93,15 +97,18 @@ const Scope = z
   .optional()
   .describe('member for your own skill (the default), org for a workspace skill');
 
-const targetOf = (setup: SkillsSetup, title: string, scope: SkillScope | undefined) => {
+const targetOf = async (setup: SkillsSetup, title: string, scope: SkillScope | undefined) => {
   const parsed = SkillName.safeParse(skillSlug(title));
 
   if (!parsed.success) {
     return refusal('BAD_NAME', `${title} has no letters or digits to name a skill with`);
   }
 
-  if (scope === 'org' && !setup.canManageOrg) {
-    return refusal('NOT_ALLOWED', 'Workspace skills need the assistant.manage permission');
+  if (scope === 'org' && !(await managesOrg(setup))) {
+    return refusal(
+      'NOT_ALLOWED',
+      'Only members with assistant.manage can manage workspace skills.',
+    );
   }
 
   return { name: parsed.data, owner: scope === 'org' ? ORG_SKILLS : setup.owner };
@@ -117,8 +124,8 @@ const writeTools = (setup: SkillsSetup) => [
       instructions: SkillInstructions.describe('The steps to follow, numbered'),
       scope: Scope,
     }),
-    execute: ({ name: title, description, instructions, scope }) => {
-      const target = targetOf(setup, title, scope);
+    execute: async ({ name: title, description, instructions, scope }) => {
+      const target = await targetOf(setup, title, scope);
 
       if ('ok' in target) return target;
 
@@ -138,8 +145,8 @@ const writeTools = (setup: SkillsSetup) => [
     name: 'removeSkill',
     description: 'Delete a saved skill by name.',
     input: z.object({ name: SkillTitle, scope: Scope }),
-    execute: ({ name: title, scope }) => {
-      const target = targetOf(setup, title, scope);
+    execute: async ({ name: title, scope }) => {
+      const target = await targetOf(setup, title, scope);
 
       if ('ok' in target) return target;
 

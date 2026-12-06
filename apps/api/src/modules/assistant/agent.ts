@@ -124,7 +124,11 @@ export const assistantAgent: Agent = {
           userId: thread.userId,
           agent: own?.agent,
           plugins,
-          canManageOrg: canManageOrgSkills(member),
+          canManageOrg: async () => {
+            const live = await callerOf(scope.orgId, await threadOf(scope));
+
+            return live !== null && canManageOrgSkills(live);
+          },
         });
 
         let lastDenial: Denial | undefined;
