@@ -204,7 +204,7 @@ describe('the tokens core counts for every AI run', { timeout: 120_000 }, () => 
     ).rejects.toMatchObject({ status: 400, code: 'LIMIT_EXCEEDED' });
     await expect(
       t.other().assistant.send({ threadId, message: userMessage('Mine?') }),
-    ).rejects.toMatchObject({ status: 404 });
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
     const limits = await t.owner().notifications.list({ kind: 'core.assistant.limit' });
 
