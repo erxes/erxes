@@ -172,7 +172,7 @@ describe('Essentials', () => {
 });
 
 describe('the AI setup chat', () => {
-  it('still sends the setup prompt when the first message failed', async () => {
+  it('still sends the typed message from /welcome when the first message failed', async () => {
     state.providers = [AI];
     state.sendFailures = 1;
     await render();
@@ -188,9 +188,13 @@ describe('the AI setup chat', () => {
 
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(2));
 
-    const prompt = JSON.stringify(callsTo('/assistant/send')[1]);
-
-    expect(prompt).toContain('Set up Acme for me now');
-    expect(prompt).toContain('We sell running shoes');
+    expect(callsTo('/assistant/send')[1]).toMatchObject({
+      message: {
+        parts: [
+          { type: 'text', text: 'We sell running shoes' },
+          { type: 'data-page', data: { path: '/welcome' } },
+        ],
+      },
+    });
   });
 });

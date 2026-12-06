@@ -67,7 +67,9 @@ const NameField = ({
         className="size-12 shrink-0"
       />
       <div className="flex flex-1 flex-col gap-1.5">
-        <Label htmlFor={id}>{t('your-name')}</Label>
+        <Label variant="plain" htmlFor={id}>
+          {t('your-name')}
+        </Label>
         <Input
           id={id}
           value={name}

@@ -39,9 +39,8 @@ const en = {
   'focus-commerce-hint': 'Orders, buyers & repeat sales',
   'focus-agency': 'Agency & Services',
   'focus-agency-hint': 'Clients, projects & check-ins',
-  'focus-about': 'We focus on {{focus}}: {{hint}}.',
-  'setup-prompt':
-    'Set up {{organization}} for me now. About us: {{about}}\n\nUse your tools:\n1. Remember our business profile (key business_profile).\n2. Create 3–5 customer tags that fit our work.\n3. Save one reusable organisation skill for our main daily workflow.\n4. Then give me a short summary of what you set up.',
+  'focus-about': 'Set up {{organization}} for {{focus}}: {{hint}}.',
+  'studio-placeholder': 'Describe your business or ask to adjust setup…',
   'ready-title': 'Workspace setup',
   'ready-profile': 'Profile & theme',
   'ready-memory': 'Business context in memory',
@@ -99,9 +98,8 @@ const mn: typeof en = {
   'focus-commerce-hint': 'Захиалга, худалдан авагч, давтан борлуулалт',
   'focus-agency': 'Агентлаг & үйлчилгээ',
   'focus-agency-hint': 'Үйлчлүүлэгч, төсөл, уулзалт',
-  'focus-about': 'Бид {{focus}} чиглэлээр ажилладаг: {{hint}}.',
-  'setup-prompt':
-    '{{organization}}-г одоо надад тохируулж өгнө үү. Бидний тухай: {{about}}\n\nХэрэгслүүдээ ашиглана уу:\n1. Бизнесийн мэдээллийг санах (түлхүүр business_profile).\n2. Бидэнд тохирох 3–5 харилцагчийн шошго үүсгэх.\n3. Өдөр тутмын гол ажлын урсгалд зориулж байгууллагын нэг ур чадвар хадгалах.\n4. Дараа нь юу тохируулснаа товч хэлэх.',
+  'focus-about': '{{organization}}-г {{focus}} чиглэлээр тохируулна уу: {{hint}}.',
+  'studio-placeholder': 'Бизнесээ тайлбарлах эсвэл тохиргоог өөрчлөх…',
   'ready-title': 'Ажлын орчны тохиргоо',
   'ready-profile': 'Профайл ба загвар',
   'ready-memory': 'Бизнесийн мэдээлэл санах ойд',

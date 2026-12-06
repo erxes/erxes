@@ -36,6 +36,7 @@ describe('a SaaS owner arriving without a password', () => {
     expect(text()).not.toContain('Last name');
     expect(nameInput()?.value).toBe('owner');
     expect(document.querySelectorAll('[aria-pressed]')).toHaveLength(3);
+    expect(button('Skip to workspace')).toBeDefined();
   });
 
   it('finishes onboarding at once from Skip to workspace, without example data', async () => {
@@ -104,7 +105,7 @@ describe('saved onboarding progress', () => {
 });
 
 describe('with an AI provider', () => {
-  it('continues to the AI studio, where a focus card sends the setup prompt and the checklist follows live counts', async () => {
+  it('continues to a plain AI studio, where a focus card sends one clean sentence from /welcome and the checklist follows live counts', async () => {
     state.providers = [AI];
     state.memories = [{ id: 'm1' }, { id: 'm2' }];
     state.tags = [{ id: 't1' }, { id: 't2' }, { id: 't3' }];
@@ -117,6 +118,12 @@ describe('with an AI provider', () => {
     expect(text()).toContain('Customer Support');
     expect(text()).toContain('E-commerce');
     expect(text()).toContain('Agency & Services');
+    expect(button('Skip to workspace')).toBeUndefined();
+    expect(document.querySelector('[aria-label="Attach files"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Select part of the page"]')).toBeNull();
+    expect(document.querySelector('textarea')?.placeholder).toBe(
+      'Describe your business or ask to adjust setup…',
+    );
 
     await vi.waitFor(() =>
       expect(readinessRows()).toEqual([
@@ -130,10 +137,14 @@ describe('with an AI provider', () => {
 
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
 
-    const prompt = JSON.stringify(callsTo('/assistant/send')[0]);
-
-    expect(prompt).toContain('Set up Acme for me now');
-    expect(prompt).toContain('Sales & CRM: Leads, deals & follow-ups');
-    expect(prompt).toContain('business_profile');
+    expect(callsTo('/assistant/send')[0]).toMatchObject({
+      message: {
+        parts: [
+          { type: 'text', text: 'Set up Acme for Sales & CRM: Leads, deals & follow-ups.' },
+          { type: 'data-page', data: { path: '/welcome' } },
+        ],
+      },
+    });
+    expect(JSON.stringify(callsTo('/assistant/send')[0])).not.toContain('Use your tools:');
   });
 });

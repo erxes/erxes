@@ -15,9 +15,11 @@ import { Transcript } from '~/modules/assistant/Transcript';
 import type { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { FOCUS_AREAS, type FocusArea, focusAbout, setupPrompt } from '../setupPrompt';
+import { FOCUS_AREAS, type FocusArea, focusAbout } from '../setupPrompt';
 
 type View = ReturnType<typeof useConversation>;
+
+const WELCOME_PAGE = { path: '/welcome' };
 
 const FOCUS_ICONS: Record<FocusArea, Icon> = {
   sales: IconChartFunnel,
@@ -106,12 +108,13 @@ export const SetupChat = ({ view, threadId }: { view: View; threadId: string | n
   const inFlight = view.busy || (starting && !view.sendError);
 
   const send = (message: ComposerMessage) => {
-    if (accepted) return view.send(message);
+    if (!accepted) {
+      if (inFlight) return;
 
-    if (inFlight) return;
+      setStarting(true);
+    }
 
-    setStarting(true);
-    view.send({ ...message, text: setupPrompt(t, organization.name, message.text) });
+    view.send({ ...message, page: WELCOME_PAGE });
   };
 
   return (
@@ -119,7 +122,7 @@ export const SetupChat = ({ view, threadId }: { view: View; threadId: string | n
       {empty ? (
         <Hero
           disabled={view.block !== null || inFlight}
-          onPick={(focus) => send(toMessage(focusAbout(t, focus)))}
+          onPick={(focus) => send(toMessage(focusAbout(t, organization.name, focus)))}
         />
       ) : (
         <Transcript
@@ -141,6 +144,8 @@ export const SetupChat = ({ view, threadId }: { view: View; threadId: string | n
           onHidePage={() => undefined}
           onSend={send}
           onStop={view.stop}
+          minimal
+          placeholder={t('studio-placeholder')}
         />
       </div>
     </div>
