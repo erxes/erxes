@@ -103,6 +103,7 @@ export const conversationOptions = (threadId: string | null) =>
           initialValue: null,
         })
       : skipToken,
+    meta: { live: [] },
     refetchInterval: (query) => (query.state.status === 'error' ? false : REWATCH_MS),
     refetchIntervalInBackground: true,
   });
