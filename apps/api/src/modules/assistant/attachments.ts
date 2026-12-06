@@ -212,15 +212,11 @@ const contentOf = async (
 };
 
 const readOne = async (
-  orgId: string,
   file: AssistantAttachment,
+  bytes: Promise<{ body: Buffer }>,
   maxChars?: number,
 ): Promise<FileContent> => {
-  const { body } = await withTimeout(
-    readFileBytes(orgId, file.id),
-    READ_TIMEOUT_MS,
-    'Reading the file took too long',
-  );
+  const { body } = await withTimeout(bytes, READ_TIMEOUT_MS, 'Reading the file took too long');
 
   return contentOf(file, body, maxChars);
 };
@@ -250,8 +246,15 @@ export const fileText = async (orgId: string, id: string) => {
     return refusal('FILE_BUSY', 'Other files are being read; try again in a moment');
   }
 
+  const bytes = readFileBytes(orgId, row.id);
+
+  const settled = bytes.then(
+    () => undefined,
+    () => undefined,
+  );
+
   try {
-    const content = await readOne(orgId, row, PROGRAM_TEXT_MAX);
+    const content = await readOne(row, bytes, PROGRAM_TEXT_MAX);
 
     return content.kind === 'text'
       ? { name: row.name, text: content.text, truncated: content.cut !== null }
@@ -259,7 +262,7 @@ export const fileText = async (orgId: string, id: string) => {
   } catch (error) {
     return refusal('FILE_UNREADABLE', reasonOf(error));
   } finally {
-    fileReads.release();
+    void settled.then(fileReads.release);
   }
 };
 
@@ -278,7 +281,7 @@ export const readContents = async (
   const read = await Promise.all(
     files.map(async (file): Promise<[string, FileContent]> => {
       try {
-        return [file.id, await readOne(orgId, file)];
+        return [file.id, await readOne(file, readFileBytes(orgId, file.id))];
       } catch (error) {
         if (error instanceof DocumentTextError && error.busy) {
           throw fail('ASSISTANT_FILE_BUSY', error.message, { id: file.id });
