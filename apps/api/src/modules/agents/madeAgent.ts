@@ -2,7 +2,7 @@ import { AgentFinished, AgentHandedOff } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import { type Agent, madeAgentName } from './agent';
 import { agentSetup } from './agentSetup';
-import { agentOrThrow, chatOf, notifyRun } from './agents.service';
+import { agentOrThrow, chatOf, notifyRun, tryKey } from './agents.service';
 import { chargeTo } from './usage';
 
 /**
@@ -21,6 +21,8 @@ export const madeAgent = (id: string): Agent => ({
       return agentSetup(tx, scope, {
         ...row,
         actorId: id,
+        owner: { ownerKind: 'agent', ownerId: id },
+        trusted: chat === null && scope.key.startsWith(tryKey('')),
         audience: 'customer',
         customerId: chat?.customerId ?? null,
         ...(chat && {

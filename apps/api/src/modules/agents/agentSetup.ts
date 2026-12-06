@@ -18,11 +18,12 @@ import { apiTools } from '~/modules/apiTools/agentTools';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { modelKey } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
-import { WEB_RESEARCH_GUIDE } from '~/modules/assistant/skills/webResearch';
+import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
 import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
 import { agentPortalToken } from '~/modules/portals/portalKeys';
 import type { AgentScope } from './agent';
+import { type AgentOwner, agentMind } from './agentMind';
 import { runEntries, showTool, shownBlocks } from './blocks';
 import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
 import type { AgentToolCall } from './tool';
@@ -162,8 +163,10 @@ interface AgentRunEnd {
  */
 export type AgentDefinition = Pick<
   typeof agents.$inferSelect,
-  'instructions' | 'provider' | 'model' | 'web' | 'portalId'
+  'instructions' | 'provider' | 'model' | 'web' | 'portalId' | 'memory'
 > & {
+  owner: AgentOwner;
+  trusted: boolean;
   /** Names the agent in the portal and customer tokens it acts with. */
   actorId: string;
   keyId: string | null;
@@ -232,12 +235,21 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     ...(definition.web ? [WEB_RESEARCH_GUIDE] : []),
   ];
 
+  const mind = await agentMind(tx, {
+    orgId: scope.orgId,
+    owner: definition.owner,
+    memory: definition.memory,
+    trusted: definition.trusted,
+    customerId: definition.customerId,
+    audience: definition.audience,
+  });
+
   const { finished } = definition;
 
   const extension = defineExtension({
     name: 'made-agent',
-    tools: [...tools, ...(definition.web ? webTools : []), showTool, handOffTool],
-    sections: [section('agent', () => instructions.join('\n\n'), { tag: false })],
+    tools: [...tools, ...(definition.web ? webTools : []), ...mind.tools, showTool, handOffTool],
+    sections: [section('agent', () => instructions.join('\n\n'), { tag: false }), ...mind.sections],
     hooks: [
       failureGuard,
       hook(GenerationTask, {

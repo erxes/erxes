@@ -1,6 +1,15 @@
 import { db } from '@erxes/core-db';
-import { audited, scoped, unscoped } from '~/orpc';
-import { getAppearance, updateAppearance } from './appearance.service';
+import { audited, recordOf, scoped, unscoped } from '~/orpc';
+import { getAppearance, setMemoryOn, updateAppearance } from './appearance.service';
+import {
+  clearMyMemories,
+  myMemories,
+  mySkills,
+  removeMyMemory,
+  removeMySkill,
+  saveMyMemory,
+  saveMySkill,
+} from './assistantMemory.service';
 import { deleteThread, sendMessage, stopThread, watchThread } from './chat.service';
 import { listModels, listProviders } from './models.service';
 import { readRecord, UNAVAILABLE } from './records';
@@ -34,6 +43,27 @@ export const assistantRouter = {
   appearance: scoped.assistant.appearance.handler(() => getAppearance(db())),
   updateAppearance: scoped.assistant.updateAppearance.handler(({ input }) =>
     updateAppearance(db(), input),
+  ),
+  memories: scoped.assistant.memories.handler(() => myMemories(db())),
+  setMemory: scoped.assistant.setMemory.handler(({ input }) => setMemoryOn(db(), input.enabled)),
+  saveMemory: scoped.assistant.saveMemory.handler(({ input }) => saveMyMemory(db(), input)),
+  removeMemory: scoped.assistant.removeMemory.handler(({ input }) =>
+    removeMyMemory(db(), input.id),
+  ),
+  clearMemories: scoped.assistant.clearMemories.handler(() => clearMyMemories(db())),
+  skills: scoped.assistant.skills.handler(() => mySkills(db())),
+  saveSkill: scoped.assistant.saveSkill.handler(({ input }) =>
+    audited(
+      (tx) => saveMySkill(tx, input),
+      (row) =>
+        recordOf('assistant_skill', input.scope === 'org' ? 'org_saved' : 'saved', row.id, row),
+    ),
+  ),
+  removeSkill: scoped.assistant.removeSkill.handler(({ input }) =>
+    audited(
+      (tx) => removeMySkill(tx, input.id),
+      () => recordOf('assistant_skill', 'removed', input.id),
+    ),
   ),
   settings: scoped.assistant.settings.handler(() => getSettings(db())),
   updateSettings: scoped.assistant.updateSettings.handler(({ input }) =>

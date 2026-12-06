@@ -1,4 +1,4 @@
-import type { Skill } from './skills';
+import type { Skill } from './builtIn';
 
 export const REPORT_SKILL: Skill = {
   name: 'create-report',

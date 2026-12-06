@@ -1,4 +1,4 @@
-import type { Skill } from './skills';
+import type { Skill } from './builtIn';
 
 export const AUTOMATION_SKILL: Skill = {
   name: 'author-automation',

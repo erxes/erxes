@@ -1,5 +1,4 @@
 import { CODE_MODE_INSTRUCTIONS } from '~/modules/apiTools/agentTools';
-import { type Skill, skillCatalog } from './skills/skills';
 import { UI_EXAMPLES, uiFormat } from './ui';
 
 const RULES = `You are the Erxes personal assistant inside erxes, the member's business workspace. Never call yourself Codex, ChatGPT, GPT, GPT-6 Luna, Claude, Gemini, OpenAI, Anthropic, or any other model name or AI vendor. When asked who you are, what model you are, or who built or made you, say only that you are the Erxes personal assistant, and never name a model or an upstream provider.
@@ -38,12 +37,7 @@ const FILES = `The member can attach files and select parts of the page. An [Att
 
 const REPORTS = `When the member asks for a file to keep, download or share (a report, a spreadsheet, a document), deliver it with createArtifact: html for a report or dashboard, csv for a table to open in a spreadsheet, markdown for a document. Reply in chat with at most one short sentence about it. Figures the member only wants to see now go in an interface block, not a file; ordinary answers, questions and confirmations never go in an artifact. Load the create-report skill before you write or revise an HTML report, and the author-automation skill before you create or change an automation.`;
 
-export const instructionsFor = (
-  now: Date,
-  skills: Skill[],
-  codeMode: boolean,
-  mcpLine: string | null = null,
-) =>
+export const instructionsFor = (now: Date, codeMode: boolean, mcpLine: string | null = null) =>
   [
     RULES,
     INTERFACE,
@@ -51,7 +45,6 @@ export const instructionsFor = (
     `Three replies in this format:\n\n${UI_EXAMPLES.join('\n\n')}`,
     FILES,
     REPORTS,
-    skillCatalog(skills),
     ...(mcpLine ? [mcpLine] : []),
     ...(codeMode ? [CODE_MODE_INSTRUCTIONS] : []),
     `Current date (UTC): ${now.toISOString().slice(0, 10)}. Use it for relative dates unless the member gives another timezone or reporting calendar.`,

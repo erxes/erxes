@@ -42,6 +42,13 @@ export const ACCESS = {
   // A plugin reads and restarts only the conversations it talks in.
   'agents.runs': { member: 'assistant.manage', plugin: 'installed' },
   'agents.restart': { member: 'assistant.manage', plugin: 'installed' },
+  'agents.memories': needs('assistant.manage'),
+  'agents.saveMemory': needs('assistant.manage'),
+  'agents.removeMemory': needs('assistant.manage'),
+  'agents.clearMemories': needs('assistant.manage'),
+  'agents.skills': needs('assistant.manage'),
+  'agents.saveSkill': needs('assistant.manage'),
+  'agents.removeSkill': needs('assistant.manage'),
   // A plugin runs its own agents, with the owner's approval to spend the AI provider's credit.
   'agents.pluginThread': { plugin: 'agents:run' },
   'agents.pluginSubmit': { plugin: 'agents:run' },

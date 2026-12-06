@@ -8,6 +8,7 @@ import { agents } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { agentMemoryContract } from './agentMemory';
 import { AssistantModelId } from './assistant';
 import { ApiKey } from './apiKeys';
 import { Id, isoDate, listOf } from './common';
@@ -175,6 +176,7 @@ export const AgentSettings = z.object({
    */
   portalId: Id.nullable(),
   web: z.boolean(),
+  memory: z.boolean(),
   inTeam: z.boolean(),
   /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
   monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
@@ -197,6 +199,7 @@ export const NewAgent = AgentSettings.extend({
   model: AgentSettings.shape.model.default(null),
   portalId: AgentSettings.shape.portalId.default(null),
   web: AgentSettings.shape.web.default(false),
+  memory: AgentSettings.shape.memory.default(true),
   inTeam: AgentSettings.shape.inTeam.default(false),
   monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
   template: AgentTemplate.nullable().default(null),
@@ -341,4 +344,5 @@ export const agentsContract = {
       }),
     )
     .output(z.object({ ok: z.literal(true) })),
+  ...agentMemoryContract,
 };

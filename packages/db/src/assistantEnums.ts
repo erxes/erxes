@@ -129,3 +129,13 @@ export const AGENT_AUDIENCES = ['team', 'customer'] as const;
 
 /** A message sent while a run works: joins that run after its tool round, or waits for the next. */
 export const AGENT_WHEN_BUSY = ['steer', 'followUp'] as const;
+
+export const MEMORY_OWNER_KINDS = ['member', 'agent', 'plugin_agent'] as const;
+
+export const MEMORY_SOURCES = ['agent', 'member'] as const;
+
+export const SKILL_OWNER_KINDS = ['org', 'member', 'agent', 'plugin_agent'] as const;
+
+export const SKILL_AUTHORS = ['agent', 'member'] as const;
+
+export const SKILL_SCOPES = ['member', 'org'] as const;

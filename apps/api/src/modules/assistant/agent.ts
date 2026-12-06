@@ -19,13 +19,13 @@ import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { assistantMind } from './assistantMind';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
 import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
-import { loadSkill, skillsFor } from './skills/skills';
 import { createArtifact } from './tools/createArtifact';
 import { listConnectable } from './tools/listConnectable';
 import { workTools } from './works/workTools';
@@ -115,9 +115,15 @@ export const assistantAgent: Agent = {
         const { codeMode } = await getSettings(tx);
         const plugins = await installedPlugins(tx);
         const connected = await connectedProviders(tx);
-        const skills = skillsFor(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
         const mcpLine = await connectedMcpLine(tx);
+
+        const mind = await assistantMind(tx, {
+          orgId: scope.orgId,
+          userId: thread.userId,
+          agent: own?.agent,
+          plugins,
+        });
 
         let lastDenial: Denial | undefined;
 
@@ -148,14 +154,15 @@ export const assistantAgent: Agent = {
             createArtifact,
             ...(thread.actsAs ? [] : [listConnectable(scope.orgId, tools.caller)]),
             ...webTools,
-            loadSkill(skills),
+            ...mind.tools,
             ...(codeMode ? [runCode(tools)] : []),
           ],
           sections: [
-            section('erxes', () => instructionsFor(new Date(), skills, codeMode, mcpLine), {
+            section('erxes', () => instructionsFor(new Date(), codeMode, mcpLine), {
               tag: false,
             }),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
+            ...mind.sections,
           ],
           hooks: [hook(GenerationTask, { onYield: fixInterface })],
         });

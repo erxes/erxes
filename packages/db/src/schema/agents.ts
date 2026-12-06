@@ -40,6 +40,7 @@ export const agents = pgTable(
     keyId: text().notNull(),
     portalId: text(),
     web: boolean().notNull().default(false),
+    memory: boolean().notNull().default(true),
     userId: text(),
     /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
     monthlyTokenLimit: integer(),

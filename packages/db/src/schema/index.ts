@@ -66,6 +66,8 @@ export * from './dataFieldGroups';
 
 export * from './agents';
 
+export * from './agentMemory';
+
 export * from './orgUnits';
 
 export * from './apiKeys';

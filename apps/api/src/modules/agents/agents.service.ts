@@ -172,6 +172,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
       keyId: apiKey.id,
       portalId: input.portalId,
       web: input.web,
+      memory: input.memory,
       monthlyTokenLimit: input.monthlyTokenLimit,
       createdBy: me.userId,
     })
