@@ -97,3 +97,56 @@ test('a key given one call makes only that one', async ({ page }) => {
   await expect(checked).toContainText('refused: Not one of its chosen calls');
   await expectAccessible(page);
 });
+
+test('the MCP server page makes a key with no name that reaches MCP within its access', async ({
+  page,
+}) => {
+  await page.goto('/settings/mcp');
+  await page.getByText('Codex', { exact: true }).click();
+  await page.getByRole('button', { name: 'API key' }).click();
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: 'Create key' }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'New key for MCP' });
+
+  await expect(sheet.getByRole('radio', { name: /^Read only/ })).toBeChecked();
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Create key' }).click();
+
+  const key = await page.getByRole('textbox', { name: 'API key' }).inputValue();
+
+  expect(key).toMatch(/^erxes_/);
+  await expect(page.getByRole('textbox', { name: 'Set the key' })).toHaveValue(
+    `export ERXES_API_KEY=${key}`,
+  );
+
+  const call = async (
+    tool: 'read' | 'write',
+    procedure: string,
+    input: { query: { limit: number } } | { body: { firstName: string } },
+  ) => {
+    const answer = await page.request.post('/core/v1/mcp', {
+      headers: {
+        authorization: `Bearer ${key}`,
+        accept: 'application/json, text/event-stream',
+      },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: tool, arguments: { procedure, input } },
+      },
+    });
+
+    return answer.text();
+  };
+
+  expect(await call('read', 'customers.list', { query: { limit: 1 } })).toContain('totalCount');
+  expect(await call('write', 'customers.create', { body: { firstName: 'Probe' } })).toContain(
+    'This key only reads Contacts',
+  );
+
+  await page.goto('/settings/api-keys');
+  await expect(page.getByRole('row', { name: /MCP server/ }).first()).toBeVisible();
+});
