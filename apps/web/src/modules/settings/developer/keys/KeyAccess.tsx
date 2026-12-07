@@ -189,7 +189,7 @@ export const AccessSection = ({
     <Form.Section
       title={t('access-title', 'What can it do?')}
       description={
-        agent
+        agent || collapsible
           ? undefined
           : t(
               'access-text',

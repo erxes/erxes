@@ -1,28 +1,65 @@
 import { IconCode, IconPencil, IconPlug, IconSearch, type TablerIcon } from '@tabler/icons-react';
 import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CopyField } from '~/components/CopyField';
 import { paths } from '~/lib/paths';
+import { McpKey } from './keys/McpKey';
 
 const Client = ({
   name,
   value,
   label,
   hint,
+  action,
+  children,
 }: {
   name: string;
   value: string;
   label: string;
   hint: ReactNode;
+  action?: ReactNode;
+  children?: ReactNode;
 }) => (
   <li className="flex flex-col gap-2 py-4">
-    <h3 className="text-sm font-medium">{name}</h3>
+    <div className="flex min-h-7 items-center justify-between gap-3">
+      <h3 className="text-sm font-medium">{name}</h3>
+      {action}
+    </div>
     <CopyField value={value} label={label} />
+    {children}
     <p className="text-sm text-muted-foreground">{hint}</p>
   </li>
 );
+
+const KeyClient = ({ url }: { url: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
+  const [key, setKey] = useState<string | null>(null);
+
+  return (
+    <Client
+      name={t('key', 'With an API key')}
+      value={`claude mcp add --transport http erxes ${url} --header "Authorization: Bearer ${key ?? '<key>'}"`}
+      label={t('command', 'Command')}
+      action={<McpKey onCreated={setKey} />}
+      hint={
+        key ? (
+          t('key-once', "Copy it now: it won't be shown again.")
+        ) : (
+          <Trans
+            t={t}
+            i18nKey="key-hint"
+            defaults="For scripts and agents that run unattended. The key is listed under <keys>API keys</keys>."
+            components={{ keys: <Link to={paths.settings.apiKeys} className="underline" /> }}
+          />
+        )
+      }
+    >
+      {key && <CopyField value={key} label={t('key-value', 'API key')} />}
+    </Client>
+  );
+};
 
 /** How each kind of client connects: a command, or the address to paste. */
 const Clients = ({ url }: { url: string }) => {
@@ -54,19 +91,7 @@ const Clients = ({ url }: { url: string }) => {
             'Add a custom connector with this address, then sign in when the app asks.',
           )}
         />
-        <Client
-          name={t('key', 'With an API key')}
-          value={`claude mcp add --transport http erxes ${url} --header "Authorization: Bearer <key>"`}
-          label={command}
-          hint={
-            <Trans
-              t={t}
-              i18nKey="key-hint"
-              defaults="For scripts and agents that run unattended: no sign-in, and the key's rules limit what they do. Make one under <keys>API keys</keys>."
-              components={{ keys: <Link to={paths.settings.apiKeys} className="underline" /> }}
-            />
-          }
-        />
+        <KeyClient url={url} />
       </ul>
     </section>
   );
