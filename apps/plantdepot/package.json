@@ -1,0 +1,40 @@
+{
+  "name": "plantdepot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.12.3",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "lint": "eslint src scripts eslint.config.mjs",
+    "typecheck": "node scripts/prepare-ui.mjs && tsc --noEmit",
+    "import:catalog": "node scripts/import-catalog.mjs"
+  },
+  "dependencies": {
+    "@tabler/icons-react": "^3.34.0",
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "radix-ui": "^1.4.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-i18next": "^15.1.1",
+    "react-imask": "^7.6.1",
+    "tailwind-merge": "^2.5.4",
+    "type-fest": "^4.30.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.8.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "18.3.1",
+    "@types/react-dom": "18.3.0",
+    "esbuild": "^0.19.2",
+    "eslint": "^9.8.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "typescript": "5.7.3",
+    "typescript-eslint": "^8.0.0"
+  }
+}
