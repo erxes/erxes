@@ -23,7 +23,7 @@ const PluginFloatingWidgets = lazyNamed(
 );
 
 /** What pages, core's and plugins',and plugins' floating widgets draw inside. */
-const PageProviders = ({ children }: PropsWithChildren) => (
+export const PageProviders = ({ children }: PropsWithChildren) => (
   <ListViewsProvider views={LIST_VIEWS}>
     <PanelRecordOpener>{children}</PanelRecordOpener>
   </ListViewsProvider>

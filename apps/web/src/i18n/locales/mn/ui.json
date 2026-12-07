@@ -235,15 +235,14 @@
     "selected": "{{count}} бүтээгдэхүүн"
   },
   "report": {
+    "close": "Хаах",
     "every-page": "Хүснэгтийн толгойг хуудас бүрт харуулах",
     "export-excel": "Excel рүү гаргах",
-    "hide-sidebar": "хажуу самбар нуух",
     "larger": "Томруулах",
     "print": "Хэвлэх",
     "print-settings": "Хэвлэх тохиргоо",
     "print-size": "Хэвлэх хэмжээ",
     "report": "Тайлан",
-    "show-sidebar": "хажуу самбар харуулах",
     "smaller": "Жижигрүүлэх",
     "table": "Хүснэгт"
   },

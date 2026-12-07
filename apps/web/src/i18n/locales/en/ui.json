@@ -235,15 +235,14 @@
     "selected": "{{count}} products"
   },
   "report": {
+    "close": "Close",
     "every-page": "Show table layout on every page",
     "export-excel": "Export to excel",
-    "hide-sidebar": "hide sidebar",
     "larger": "Larger",
     "print": "Print",
     "print-settings": "Print settings",
     "print-size": "Print size",
     "report": "Report",
-    "show-sidebar": "show sidebar",
     "smaller": "Smaller",
     "table": "Table"
   },

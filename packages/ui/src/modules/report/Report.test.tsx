@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { loaded, settle, setupPageRender } from '../../lib/render-page';
 import { ReportPageContainer, ReportTable } from './Report';
@@ -8,13 +7,9 @@ import { ReportPageContainer, ReportTable } from './Report';
 const render = setupPageRender();
 
 /** The report page at an address, once its code (which loads on first use) is in. */
-const page = async (
-  searchParams: string,
-  onUrlUpdate?: OnUrlUpdateFunction,
-  onExport?: () => void,
-) => {
+const page = async (props: Omit<ComponentProps<typeof ReportPageContainer>, 'children'> = {}) => {
   render(
-    <ReportPageContainer onExport={onExport}>
+    <ReportPageContainer {...props}>
       <ReportTable>
         <ReportTable.Body>
           <ReportTable.Row>
@@ -23,8 +18,6 @@ const page = async (
         </ReportTable.Body>
       </ReportTable>
     </ReportPageContainer>,
-    searchParams,
-    onUrlUpdate,
   );
   await loaded(() => size() !== undefined);
   await settle();
@@ -40,7 +33,7 @@ const size = () =>
 
 describe('ReportPageContainer', () => {
   it('zooms the sheet in steps of 10%, between 60% and 160%', async () => {
-    await page('?inPreview=true');
+    await page();
 
     expect(size()).toBe('100');
 
@@ -51,21 +44,23 @@ describe('ReportPageContainer', () => {
     expect(size()).toBe('60');
   });
 
-  it('shows the sidebar from the start, and hides it on the toggle', async () => {
-    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+  it('closes its tab on Close', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
 
-    await page('', onUrlUpdate);
+    await page();
+    act(() => button('Close')?.click());
 
-    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?inPreview=true');
+    expect(close).toHaveBeenCalled();
+  });
 
-    act(() => button('hide sidebar')?.click());
-    await settle();
+  it('prints a landscape report on landscape paper', async () => {
+    await page({ orientation: 'landscape' });
 
-    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?inPreview=false');
+    expect(document.querySelector('.print-landscape')).not.toBeNull();
   });
 
   it('names its table and cells by data-slot, so a report reads back its figures', async () => {
-    await page('?inPreview=true');
+    await page();
 
     const table = document.querySelector('table[data-slot="table"]');
 
@@ -80,14 +75,17 @@ describe('ReportPageContainer', () => {
   });
 
   it('offers Excel only with an export', async () => {
-    const onExport = vi.fn<() => void>();
+    const onExport = vi.fn<() => Promise<void>>(async () => undefined);
 
-    await page('?inPreview=true');
+    await page();
     expect(button('Export to excel')).toBeUndefined();
 
     document.body.innerHTML = '';
-    await page('?inPreview=true', undefined, onExport);
+    await page({ onExport });
     act(() => button('Export to excel')?.click());
     expect(onExport).toHaveBeenCalled();
+    expect(button('Export to excel')?.disabled).toBe(true);
+    await settle();
+    expect(button('Export to excel')?.disabled).toBe(false);
   });
 });

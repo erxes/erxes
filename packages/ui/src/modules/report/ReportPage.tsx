@@ -5,10 +5,10 @@ import {
   IconPercentage,
   IconPlus,
   IconPrinter,
+  IconX,
 } from '@tabler/icons-react';
 import { useAtom } from 'jotai';
-import { parseAsBoolean, useQueryState } from 'nuqs';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Button } from 'erxes-ui/components/button';
@@ -18,8 +18,8 @@ import { Label } from 'erxes-ui/components/label';
 import { Popover } from 'erxes-ui/components/popover';
 import { ScrollArea } from 'erxes-ui/components/scroll-area';
 import { Separator } from 'erxes-ui/components/separator';
-import { Toggle } from 'erxes-ui/components/toggle';
 import { stored } from 'erxes-ui/lib/stored';
+import { cn } from 'erxes-ui/lib/utils';
 import { PageContainer } from 'erxes-ui/modules/layout/components/Page';
 
 /** How a member prints reports, kept in this browser. */
@@ -126,55 +126,77 @@ const PrintButton = () => {
   );
 };
 
+/** Export to Excel, busy until the export settles. */
+const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) => {
+  const { t } = useTranslation('ui', { keyPrefix: 'report' });
+  const [exporting, setExporting] = useState(false);
+
+  const run = async () => {
+    setExporting(true);
+
+    try {
+      await onExport();
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <Button variant="outline" disabled={exporting} onClick={() => void run()}>
+      <IconFileSpreadsheet />
+      {t('export-excel', 'Export to excel')}
+    </Button>
+  );
+};
+
 /**
- * A printable report page: a toolbar to zoom and print, then the sheet.
- * The toolbar also shows or hides the plugin's sidebar. The sheet's text follows the print size, which `ReportTable` scales with. `?inPreview` in
- * the address says whether the plugin shows its sidebar; it starts on. Export to Excel shows
- * with `onExport`.
+ * A printable report page, opened in its own tab at the app's print address
+ * (`/<app>/print/...`, which core draws without its frame): a toolbar to zoom, export, print and
+ * close the tab, then the sheet. The sheet's text follows the print size, which `ReportTable`
+ * scales with. `title` names the toolbar, Export to Excel shows with `onExport`, and a
+ * `landscape` report prints on A4 landscape.
  */
 export const ReportPageContainer = ({
   children,
+  title,
   onExport,
+  orientation = 'portrait',
 }: {
   children: ReactNode;
-  onExport?: () => void;
+  title?: ReactNode;
+  onExport?: () => Promise<void> | void;
+  orientation?: 'portrait' | 'landscape';
 }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'report' });
-  const [inPreview, setInPreview] = useQueryState('inPreview', parseAsBoolean);
-  const [{ printsize }] = useAtom(printSettingsState);
-
-  useEffect(() => {
-    if (inPreview === null) void setInPreview(true);
-  }, [inPreview, setInPreview]);
+  const [{ printsize, showTableLayoutOnEveryPage }] = useAtom(printSettingsState);
 
   return (
-    <PageContainer className="h-dvh print:block print:h-auto">
-      <header className="styled-scroll box-border flex h-10 shrink-0 items-center justify-between overflow-auto bg-sidebar px-3 print:hidden">
-        <div className="flex flex-none items-center gap-2 pr-8">
-          <span className="px-3 text-sm font-medium">{t('report', 'Report')}</span>
-          <Separator.Inline />
-          <Toggle pressed={Boolean(inPreview)} onPressedChange={(on) => void setInPreview(on)}>
-            {inPreview ? t('hide-sidebar', 'hide sidebar') : t('show-sidebar', 'show sidebar')}
-          </Toggle>
-        </div>
+    <PageContainer className="h-full print:block print:h-auto">
+      <header className="styled-scroll box-border flex h-10 shrink-0 items-center justify-between gap-8 overflow-auto bg-sidebar px-3 print:hidden">
+        <span className="truncate px-3 text-sm font-medium">{title ?? t('report', 'Report')}</span>
         <PrintSize />
         <div className="flex items-center gap-3">
-          {onExport && (
-            <Button variant="outline" onClick={onExport}>
-              <IconFileSpreadsheet />
-              {t('export-excel', 'Export to excel')}
-            </Button>
-          )}
+          {onExport && <ExportButton onExport={onExport} />}
           <PrintButton />
+          <Button variant="ghost" onClick={() => window.close()}>
+            <IconX />
+            {t('close', 'Close')}
+          </Button>
         </div>
       </header>
       <Separator />
       <ScrollArea className="flex-auto bg-sidebar">
-        <div
-          className="m-4 [&_td]:break-inside-avoid [&_tr]:break-inside-avoid mx-auto max-w-5xl bg-background p-8 pl-15 text-(length:--report-font-size) shadow-sm print:shadow-none"
-          style={{ '--report-font-size': fontSizeOf(printsize) }}
-        >
-          {children}
+        <div className="p-4 print:p-0">
+          <div
+            className={cn(
+              '[&_td]:break-inside-avoid [&_tr]:break-inside-avoid mx-auto bg-background p-8 pl-15 text-(length:--report-font-size) shadow-sm print:shadow-none',
+              orientation === 'landscape' ? 'max-w-7xl print-landscape' : 'max-w-5xl',
+              !showTableLayoutOnEveryPage && 'print:[&_thead]:table-row-group',
+            )}
+            style={{ '--report-font-size': fontSizeOf(printsize) }}
+          >
+            {children}
+          </div>
         </div>
       </ScrollArea>
     </PageContainer>

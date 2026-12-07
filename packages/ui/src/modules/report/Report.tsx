@@ -3,11 +3,10 @@ import { onDemand } from 'erxes-ui/components/on-demand';
 import type * as PartsModule from './ReportTableParts';
 
 /**
- * A printable report page: a toolbar to zoom and print, then the sheet.
- * The toolbar also shows or hides the plugin's sidebar. The sheet's text follows the print
- * size, which `ReportTable` scales with. `?inPreview` in the address says whether the plugin
- * shows its sidebar; it starts on. Export to Excel shows with `onExport`. Its code loads on
- * first use.
+ * A printable report page: a toolbar, then the sheet.
+ * The toolbar zooms, exports, prints and closes the tab, which is the app's print address
+ * (`/<app>/print/...`). The sheet's text follows the print size, which `ReportTable` scales with. Export to Excel shows with `onExport`; `orientation`
+ * picks the paper. Its code loads on first use.
  */
 export const ReportPageContainer = onDemand(
   async () => (await import('./ReportPage')).ReportPageContainer,
