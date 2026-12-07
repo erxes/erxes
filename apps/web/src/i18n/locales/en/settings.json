@@ -1479,7 +1479,10 @@
       "sign-in": "Sign in with {{name}}",
       "sign-in-again": "Sign in again",
       "one-per-account": "Each account connects once, named after the account. Signing in again with an account renews its connection.",
-      "your-app": "Your {{name}} app"
+      "your-app": "Your {{name}} app",
+      "connected": "{{name}} is connected",
+      "cancelled": "Sign-in was cancelled",
+      "failed": "Sign-in didn’t finish. Try again."
     },
     "msdynamics": {
       "tab": {

@@ -1,4 +1,6 @@
 import { type Caller, runAs, withOrg } from '@erxes/core-db';
+import { GatewayError } from '@erxes/plugin-sdk/integrations';
+import { ORPCError } from '@orpc/server';
 import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -74,6 +76,10 @@ const connect = (member: Caller, state: State, code: string) =>
     return connection.id;
   });
 
+/** What the member reads when the sign-in fails: the service's or core's own sentence. */
+const reasonOf = (error: unknown) =>
+  error instanceof GatewayError || error instanceof ORPCError ? error.message : 'failed';
+
 const finish: RequestHandler = async (req, res) => {
   const signIn = signInOf(req);
 
@@ -91,7 +97,7 @@ const finish: RequestHandler = async (req, res) => {
   } catch (error) {
     req.log.warn({ err: error, integration: state.key }, 'integration sign-in failed');
 
-    res.redirect(await settingsPage(state, { error: 'failed' }));
+    res.redirect(await settingsPage(state, { error: reasonOf(error) }));
   }
 };
 

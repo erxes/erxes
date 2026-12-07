@@ -72,6 +72,9 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
 
     liveRefreshTokens.add(refreshToken);
 
+    if (form.get('code') === 'code-Refused')
+      return json({ error: 'invalid_grant', error_description: 'Code was already redeemed.' }, 400);
+
     if (form.get('grant_type') !== 'refresh_token')
       return json({ access_token: 'ya29.first', refresh_token: refreshToken, expires_in: 30 });
 
@@ -202,6 +205,16 @@ describe('Signing in to an app from Settings', { timeout: 300_000 }, () => {
     );
 
     expect(Object.fromEntries(denied.searchParams)).toEqual({ thread: 't1', error: 'denied' });
+  });
+
+  it('comes back with the app’s own reason when it refuses the sign-in', async () => {
+    const refused = new URL(
+      (
+        await back(await startSignIn('Refused', '/assistant?thread=t1'), member.cookie())
+      ).headers.get('location') ?? '',
+    );
+
+    expect(refused.searchParams.get('error')).toContain('Code was already redeemed.');
   });
 
   it.each(['https://evil.com', '//evil.com', '/\\evil.com', 'javascript:alert(1)', '/a b'])(

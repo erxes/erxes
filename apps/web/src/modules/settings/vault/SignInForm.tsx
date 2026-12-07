@@ -106,7 +106,7 @@ export const signedInAccount = (connection: VaultConnection) =>
   typeof connection.settings.account === 'string' ? connection.settings.account : null;
 
 /** Sends the member to the app's sign-in; the callback saves one connection per account. */
-const useAuthorize = () => {
+export const useAuthorize = () => {
   const { toast } = useToast();
 
   return useMutation(
