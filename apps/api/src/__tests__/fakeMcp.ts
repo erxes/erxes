@@ -70,6 +70,7 @@ export const fakeMcp = async () => {
   const seen: Seen = { calls: [], registered: 0, refreshed: 0, exchanged: 0, clients: [] };
 
   const grants = new Map<string, Grant>();
+  let onTools: (() => Promise<unknown>) | undefined;
   const access = new Map<string, number>();
   const refresh = new Set<string>();
   let issued = 0;
@@ -157,7 +158,14 @@ export const fakeMcp = async () => {
       });
     }
 
-    if (message.method === 'tools/list') return reply({ tools: TOOLS });
+    if (message.method === 'tools/list') {
+      const listing = onTools;
+
+      onTools = undefined;
+      await listing?.();
+
+      return reply({ tools: TOOLS });
+    }
 
     const call = Call.parse(message.params);
 
@@ -254,6 +262,9 @@ export const fakeMcp = async () => {
     },
     approvedAppsOnly: (on: boolean) => {
       approvedOnly = on;
+    },
+    whileListingTools: (run: () => Promise<unknown>) => {
+      onTools = run;
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

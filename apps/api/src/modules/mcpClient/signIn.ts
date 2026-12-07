@@ -1,7 +1,7 @@
-import { caller, type Db, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
+import { caller, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { fail, notFound } from '~/http/errors';
-import { loadServer } from './connection';
+import { fail } from '~/http/errors';
+import { loadServer, lockedServer } from './connection';
 import { authHeaders, saveSealed } from './credentials';
 import {
   authorizationUrl,
@@ -15,19 +15,6 @@ import { signInRefused, testSignIn } from './registeredApp';
 import { editableServer } from './queries';
 import { discoverMcpIcon } from './icon';
 import { listTools, serverInfoOf, withClient } from './remote';
-
-const lockedServer = async (tx: Db, id: string) => {
-  const [locked] = await tx
-    .select()
-    .from(mcpServers)
-    .where(eq(mcpServers.id, id))
-    .limit(1)
-    .for('update');
-
-  if (!locked) throw notFound('MCP connector');
-
-  return locked;
-};
 
 const registered = async (id: string, redirectUri: string) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
@@ -129,7 +116,7 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
       current.auth !== 'oauth' ||
       current.oauthMeta?.clientId !== row.oauthMeta?.clientId;
 
-    if (moved) return;
+    if (moved) throw fail('NOT_SET_UP', 'This connector changed: sign in again');
 
     const icon = iconUrl && !current.iconUrl ? { iconUrl } : {};
     const secretId = await saveSealed(tx, sealed, current.secretId);

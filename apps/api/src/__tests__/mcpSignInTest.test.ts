@@ -78,6 +78,28 @@ describe('MCP connectors: sign-in is tested before it is offered', { timeout: 12
     expect(audit.data[0]).toMatchObject({ metadata: { clientId: 'dcr-client' } });
   });
 
+  it('says the sign-in failed when the connector moved to another app before it finished', async () => {
+    const url = mcp.url('/oauth/mcp');
+    const added = await t.owner().assistant.addMcpServer({ url, auth: 'oauth' });
+
+    mcp.whileListingTools(() =>
+      t.owner().assistant.updateMcpServer({
+        id: added.id,
+        clientId: 'own-client',
+        clientSecret: 'own-secret',
+      }),
+    );
+
+    const back = await signInMcp(t, t.owner(), added.id);
+
+    expect(back.headers.get('location')).toContain('error=failed');
+    expect(back.headers.get('location')).not.toContain('connected=');
+    expect(await t.owner().assistant.mcpServer({ id: added.id })).toMatchObject({
+      status: 'needs_auth',
+      clientId: 'own-client',
+    });
+  });
+
   it('keeps one organisation’s app out of another’s', async () => {
     const url = mcp.url('/oauth/mcp');
     const before = mcp.seen.registered;
