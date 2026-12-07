@@ -1,8 +1,8 @@
 import { caller, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
-import { fail } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { loadServer } from './connection';
-import { authHeaders, saveSealed } from './credentials';
+import { authHeaders, readSealed, saveSealed } from './credentials';
 import {
   authorizationUrl,
   callbackUrl,
@@ -46,20 +46,35 @@ const registered = async (id: string, redirectUri: string) => {
 
   const next = { ...meta, clientId: app.clientId, dynamicClient: true };
 
-  await withOrg(requestOrgId(), async (tx) => {
+  return withOrg(requestOrgId(), async (tx) => {
+    const [locked] = await tx
+      .select()
+      .from(mcpServers)
+      .where(eq(mcpServers.id, id))
+      .limit(1)
+      .for('update');
+
+    if (!locked) throw notFound('MCP connector');
+
+    const kept = locked.oauthMeta?.clientId;
+
+    if (locked.oauthMeta && kept && locked.status !== 'needs_auth') {
+      return { ...locked.oauthMeta, clientId: kept };
+    }
+
     const secretId = await saveSealed(
       tx,
-      { ...loaded.sealed, clientSecret: app.clientSecret },
-      loaded.row.secretId,
+      { ...(await readSealed(tx, locked.secretId)), clientSecret: app.clientSecret },
+      locked.secretId,
     );
 
     await tx
       .update(mcpServers)
       .set({ oauthMeta: next, secretId, updatedAt: sql`now()` })
       .where(eq(mcpServers.id, id));
-  });
 
-  return next;
+    return next;
+  });
 };
 
 export const authorizeServer = async (id: string, returnTo?: string) => {

@@ -46,6 +46,27 @@ type FormProps = ConnectProps & {
 
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
+const useProblem = () => {
+  const [problem, setProblem] = useState<string | null>(null);
+  const edits = useRef(0);
+  const sent = useRef(0);
+
+  return {
+    problem,
+    edited: () => {
+      edits.current += 1;
+      setProblem(null);
+    },
+    sending: () => {
+      sent.current = edits.current;
+      setProblem(null);
+    },
+    failed: (reason: string) => {
+      if (sent.current === edits.current) setProblem(reason);
+    },
+  };
+};
+
 const useMcpForm = (props: FormProps) => {
   const { card, target, label, title, scope: wanted, onDone, onAsk, list, onFound } = props;
   const returnTo = useReturnTo();
@@ -60,17 +81,17 @@ const useMcpForm = (props: FormProps) => {
 
   const [auth, setAuthState] = useState<AuthDraft>(() => emptyAuth('none'));
   const [done, setDone] = useState<Connected | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { problem, edited, sending, failed } = useProblem();
 
   const setUrl = (next: string) => {
     setUrlState(next);
-    setProblem(null);
+    edited();
     onFound(null);
   };
 
   const setAuth = (next: AuthDraft) => {
     setAuthState(next);
-    setProblem(null);
+    edited();
   };
 
   const probe = useProbe((result) => {
@@ -78,7 +99,7 @@ const useMcpForm = (props: FormProps) => {
     onFound({ url: result.url, iconUrl: result.iconUrl });
   });
 
-  const signIn = useSignIn(setProblem);
+  const signIn = useSignIn(failed);
   const rememberSignIn = useRememberSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
@@ -93,16 +114,16 @@ const useMcpForm = (props: FormProps) => {
     setAuth(emptyAuth(server.auth));
     setDone(mcpConnected(server));
     onDone(mcpConnected(server));
-  }, setProblem);
+  }, failed);
 
-  const saveApp = useUpdateConnector((server) => authorize(server.id), setProblem);
+  const saveApp = useUpdateConnector((server) => authorize(server.id), failed);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!found) return url.trim() && probe.run(url.trim());
 
-    setProblem(null);
+    sending();
 
     const waiting = list.find(
       (server) =>
