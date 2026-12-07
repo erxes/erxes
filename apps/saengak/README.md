@@ -8,3 +8,7 @@ Saengak's standalone React storefront uses the shared storefront pattern and pub
 - `corepack pnpm dev` serves the storefront locally.
 
 The covers and campaign gallery use photography from Saengak's published homepage. The PDRN and Luena features use the merchant's product images. The original storefront publishes no article entries or playable video URLs. The education section gives catalog guidance and the gallery links to the merchant's Facebook page.
+
+## Manual steps
+
+1. **QPay.** Saengak's Zochil checkout and QPay 2 method both publish a disabled status. Confirm the authorized merchant sandbox and storefront payment contract. In erxes 3.x, open **Payment → Settings → Payment methods** (`/payment/settings/methods`) and configure the QPay method for the intended channel. Use **Payment → Invoices** (`/payment/invoices`) to verify amount, invoice reference, paid status and expiration. Keep credentials server-side. Connect the verified server-side invoice and callback flow before enabling transaction checkout.
