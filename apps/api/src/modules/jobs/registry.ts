@@ -6,6 +6,7 @@ import { auditStreamJob, auditStreamsSchedule } from '~/modules/audit/streamDeli
 import { pollSchedule } from '~/modules/integrations/polls';
 import { APP_WIDE_JOBS } from '~/modules/integrations/appWideEvents';
 import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
+import { workspaceDeletionJob } from '~/modules/saas/deletion';
 import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
 import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
@@ -70,6 +71,7 @@ export const JOBS = [
   resealSchedule,
   licenseSchedule,
   subscriptionSync,
+  workspaceDeletionJob,
   ...APP_WIDE_JOBS,
   pollSchedule,
 ].flatMap((definition) => definition.queues);

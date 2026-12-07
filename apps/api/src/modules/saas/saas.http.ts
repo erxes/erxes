@@ -6,6 +6,7 @@ import { fail, invalidInput } from '~/http/errors';
 import { startSession } from '~/http/session';
 import { sessionVersionOf } from '~/modules/auth/account.service';
 import { supportLogin } from '~/modules/supportAccess/supportLogin';
+import { startWorkspaceDeletion } from './deletion';
 import { refreshEntitlements } from './entitlements';
 import { redeemHandoff } from './handoff';
 import { applyWorkspace, platformAuthorized, workspaceUsage } from './workspace';
@@ -15,7 +16,9 @@ import { applyWorkspace, platformAuthorized, workspaceUsage } from './workspace'
  * from erxes.io carry `Authorization: Bearer <SAAS_PLATFORM_TOKEN>`:
  * - `PUT /organizations/:id`: create, rename, enable or disable a workspace, or name its Stripe customer;
  * - `POST /organizations/:id/refresh`: read its plugins from Stripe now (after a purchase);
- * - `GET /organizations/:id`: the workspace and its usage.
+ * - `GET /organizations/:id`: the workspace and its usage;
+ * - `DELETE /organizations/:id`: lock the workspace now and delete it with all its data, plugin
+ *   data and files in the background (202; 404 once it is gone).
  * And the members' sign-in hand-off: `GET /login?token=` (also at erxes.io's
  * `/gateway/pl:core/core-login`), and erxes support's: `GET /support-login?token=`.
  */
@@ -66,6 +69,14 @@ saasRouter.get('/organizations/:id', async (req, res) => {
   requirePlatform(req);
 
   res.json(await workspaceUsage(req.params.id));
+});
+
+saasRouter.delete('/organizations/:id', async (req, res) => {
+  requirePlatform(req);
+
+  if (!(await startWorkspaceDeletion(req.params.id))) throw fail('NOT_FOUND', 'No such workspace');
+
+  res.status(202).json({ organizationStatus: 'deleting' });
 });
 
 /** Signs the member in from erxes.io's link, then opens the workspace. A refused link goes back to erxes.io. */

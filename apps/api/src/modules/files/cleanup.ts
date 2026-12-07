@@ -1,4 +1,12 @@
-import { type Db, fileBuckets, files, secrets, withSystem } from '@erxes/core-db';
+import {
+  type Db,
+  fileBuckets,
+  files,
+  secrets,
+  type Transaction,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
@@ -7,13 +15,21 @@ import { bucketAndSecret, storeWith } from './bucket';
 
 const log = logger.child({ component: 'files' });
 
+/** A system scope across organisations, or only `orgId`'s. */
+const scopeOf = <T>(
+  reason: string,
+  orgId: string | undefined,
+  fn: (tx: Transaction) => Promise<T>,
+) => (orgId === undefined ? withSystem(reason, fn) : withOrg(orgId, fn));
+
 /**
  * Finishes deletions: removes the bytes of `deleting` files, then their rows.
- * Storage is called between two short system scopes, never inside one. A
- * storage failure leaves the tombstone for the next run (all organisations).
+ * Storage is called between two short scopes, never inside one. A storage
+ * failure leaves the tombstone for the next run. All organisations, or only
+ * `orgId` (a workspace being deleted).
  */
-export const purgeDeletedFiles = async (olderThanSeconds = 0) => {
-  const rows = await withSystem('files: deletions to purge', (tx) =>
+export const purgeDeletedFiles = async (olderThanSeconds = 0, orgId?: string) => {
+  const rows = await scopeOf('files: deletions to purge', orgId, (tx) =>
     tx
       .select({ id: files.id, key: files.key, storage: files.storage, ...bucketAndSecret })
       .from(files)
@@ -42,7 +58,7 @@ export const purgeDeletedFiles = async (olderThanSeconds = 0) => {
 
   if (!removed.length) return 0;
 
-  const deleted = await withSystem('files: purge rows', (tx) =>
+  const deleted = await scopeOf('files: purge rows', orgId, (tx) =>
     tx
       .delete(files)
       .where(and(inArray(files.id, removed), eq(files.status, 'deleting')))
