@@ -2,7 +2,7 @@ import { caller, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { loadServer } from './connection';
-import { authHeaders, readSealed, saveSealed } from './credentials';
+import { authHeaders, saveSealed } from './credentials';
 import {
   authorizationUrl,
   callbackUrl,
@@ -62,11 +62,7 @@ const registered = async (id: string, redirectUri: string) => {
       return { ...locked.oauthMeta, clientId: kept };
     }
 
-    const secretId = await saveSealed(
-      tx,
-      { ...(await readSealed(tx, locked.secretId)), clientSecret: app.clientSecret },
-      locked.secretId,
-    );
+    const secretId = await saveSealed(tx, { clientSecret: app.clientSecret }, locked.secretId);
 
     await tx
       .update(mcpServers)
