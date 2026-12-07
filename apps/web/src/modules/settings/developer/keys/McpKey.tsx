@@ -71,6 +71,11 @@ const KeySheet = ({
       <div className="rounded-lg border bg-background p-5">
         <Expiry draft={draft} onChange={setDraft} />
       </div>
+      {keys.isError && (
+        <p role="alert" className="text-sm text-destructive-text">
+          {messageOf(keys.error)}
+        </p>
+      )}
     </FormSheet>
   );
 };

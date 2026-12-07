@@ -234,9 +234,11 @@ export const McpPage = () => {
   );
 
   const [apiKey, setApiKey] = useState<string | null>(null);
-  const keys = CLIENTS[client].keys && can('api_keys.create');
+  const { keys } = CLIENTS[client];
   const mode = keys ? chosen : 'sign-in';
-  const steps = useSteps(client, mode, url, apiKey);
+  const makesKeys = can('api_keys.create');
+
+  const steps = useSteps(client, mode, url, apiKey).filter((step) => makesKeys || !step.makesKey);
 
   return (
     <PageContainer>
