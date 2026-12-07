@@ -1,132 +1,244 @@
-import { IconCode, IconPencil, IconPlug, IconSearch, type TablerIcon } from '@tabler/icons-react';
-import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
-import type { ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { IconCode, IconPencil, IconPlug, IconSearch } from '@tabler/icons-react';
+import {
+  AppBreadcrumb,
+  Badge,
+  badgeVariants,
+  ChoiceboxGroup,
+  IconTip,
+  PageContainer,
+  PageHeader,
+  ScrollArea,
+  ToggleGroup,
+} from 'erxes-ui';
+import { parseAsStringLiteral, useQueryState } from 'nuqs';
+import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CopyField } from '~/components/CopyField';
 import { paths } from '~/lib/paths';
+import { useCan } from '~/modules/auth/session';
+import { InfoTip } from '../agents/AgentFields';
+import { McpKey } from './keys/McpKey';
+import {
+  CLIENT_KEYS,
+  CLIENTS,
+  type ClientKey,
+  MODES,
+  type Mode,
+  type Step,
+  useSteps,
+} from './mcpClients';
 
-const Client = ({
-  name,
-  value,
-  label,
-  hint,
-}: {
-  name: string;
-  value: string;
-  label: string;
-  hint: ReactNode;
-}) => (
-  <li className="flex flex-col gap-2 py-4">
-    <h3 className="text-sm font-medium">{name}</h3>
-    <CopyField value={value} label={label} />
-    <p className="text-sm text-muted-foreground">{hint}</p>
-  </li>
-);
+const ClientLogo = ({ client }: { client: ClientKey }) => {
+  const { logo: Logo } = CLIENTS[client];
 
-/** How each kind of client connects: a command, or the address to paste. */
-const Clients = ({ url }: { url: string }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
-  const command = t('command', 'Command');
-
-  return (
-    <section className="flex flex-col">
-      <h2 className="text-sm font-medium">{t('connect', 'Connect a client')}</h2>
-      <ul className="divide-y">
-        <Client
-          name="Claude Code"
-          value={`claude mcp add --transport http erxes ${url}`}
-          label={command}
-          hint={t('claude-code-hint', 'Then run /mcp in Claude Code and sign in.')}
-        />
-        <Client
-          name="Codex"
-          value={`codex mcp add erxes --url ${url}`}
-          label={command}
-          hint={t('codex-hint', 'Then run codex mcp login erxes and sign in.')}
-        />
-        <Client
-          name={t('apps', 'Claude, ChatGPT and other apps')}
-          value={url}
-          label={t('address', 'Server address')}
-          hint={t(
-            'apps-hint',
-            'Add a custom connector with this address, then sign in when the app asks.',
-          )}
-        />
-        <Client
-          name={t('key', 'With an API key')}
-          value={`claude mcp add --transport http erxes ${url} --header "Authorization: Bearer <key>"`}
-          label={command}
-          hint={
-            <Trans
-              t={t}
-              i18nKey="key-hint"
-              defaults="For scripts and agents that run unattended: no sign-in, and the key's rules limit what they do. Make one under <keys>API keys</keys>."
-              components={{ keys: <Link to={paths.settings.apiKeys} className="underline" /> }}
-            />
-          }
-        />
-      </ul>
-    </section>
+  return Logo ? (
+    <span className="flex size-9 items-center justify-center rounded-lg border bg-white">
+      <Logo className="size-6" />
+    </span>
+  ) : (
+    <span className="flex size-9 items-center justify-center rounded-lg border bg-muted">
+      <IconPlug className="size-5 text-muted-foreground" aria-hidden />
+    </span>
   );
 };
 
-const Tool = ({ icon: Icon, text }: { icon: TablerIcon; text: ReactNode }) => (
-  <li className="flex items-start gap-3 py-2">
-    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-    <span className="text-sm">{text}</span>
+const ClientTiles = ({
+  client,
+  onChange,
+}: {
+  client: ClientKey;
+  onChange: (client: ClientKey) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
+
+  return (
+    <ChoiceboxGroup
+      direction="row"
+      aria-label={t('client', 'Client')}
+      value={client}
+      onValueChange={(next) => {
+        const picked = CLIENT_KEYS.find((key) => key === next);
+
+        if (picked) onChange(picked);
+      }}
+      className="grid grid-cols-3 sm:grid-cols-5"
+    >
+      {CLIENT_KEYS.map((key) => (
+        <ChoiceboxGroup.Item key={key} value={key} className="items-center">
+          <span className="flex flex-col items-center gap-2">
+            <ClientLogo client={key} />
+            {CLIENTS[key].name ?? t('other', 'Other')}
+          </span>
+        </ChoiceboxGroup.Item>
+      ))}
+    </ChoiceboxGroup>
+  );
+};
+
+const StepRow = ({
+  index,
+  label,
+  action,
+  children,
+}: {
+  index: number;
+  label: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) => (
+  <li className="flex gap-3">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs text-muted-foreground tabular-nums">
+      {index}
+    </span>
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <span className="text-sm font-medium">{label}</span>
+        {action}
+      </div>
+      {children}
+    </div>
   </li>
 );
 
-/** The server's tools: read freely, write with approval, run programs in code mode. */
+const Steps = ({
+  steps,
+  apiKey,
+  onKey,
+}: {
+  steps: Step[];
+  apiKey: string | null;
+  onKey: (key: string) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
+
+  return (
+    <ol className="flex flex-col gap-4">
+      {steps.map((step, index) =>
+        step.makesKey ? (
+          <StepRow
+            key={step.label}
+            index={index + 1}
+            label={step.label}
+            action={<McpKey onCreated={onKey} />}
+          >
+            {apiKey && (
+              <>
+                <CopyField value={apiKey} label={t('key-value', 'API key')} />
+                <p className="text-xs text-muted-foreground">
+                  {t('key-once', "Copy it now: it won't be shown again.")}
+                </p>
+              </>
+            )}
+          </StepRow>
+        ) : (
+          <StepRow key={step.label} index={index + 1} label={step.label}>
+            {step.value && <CopyField value={step.value} label={step.label} />}
+          </StepRow>
+        ),
+      )}
+    </ol>
+  );
+};
+
+const ModeSwitch = ({
+  mode,
+  keys,
+  onChange,
+}: {
+  mode: Mode;
+  keys: boolean;
+  onChange: (mode: Mode) => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
+  const signIn = t('mode-sign-in', 'Sign in as you');
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      {keys ? (
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          value={[mode]}
+          onValueChange={([next]) => {
+            const picked = MODES.find((one) => one === next);
+
+            if (picked) onChange(picked);
+          }}
+        >
+          <ToggleGroup.Item value="sign-in">{signIn}</ToggleGroup.Item>
+          <ToggleGroup.Item value="key">{t('mode-key', 'API key')}</ToggleGroup.Item>
+        </ToggleGroup>
+      ) : (
+        <Badge variant="secondary">{signIn}</Badge>
+      )}
+      <InfoTip
+        label={
+          mode === 'key'
+            ? t('mode-key-tip', "Runs unattended, within the key's access.")
+            : t(
+                'mode-sign-in-tip',
+                'Acts as you: only what your role allows. Changes are logged as made through MCP.',
+              )
+        }
+      />
+    </div>
+  );
+};
+
 const Tools = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
 
   return (
-    <section className="flex flex-col gap-1">
-      <h2 className="text-sm font-medium">{t('tools', 'What a client can do')}</h2>
-      <ul className="divide-y">
-        <Tool
-          icon={IconSearch}
-          text={t(
-            'tool-read',
-            "Search every endpoint of erxes and its installed plugins, and read through any of them. Reading changes nothing, so apps don't ask first.",
-          )}
-        />
-        <Tool
-          icon={IconPencil}
-          text={t(
-            'tool-write',
-            'Create, change and delete through a separate tool, which apps ask you to approve.',
-          )}
-        />
-        <Tool
-          icon={IconCode}
-          text={
-            <Trans
-              t={t}
-              i18nKey="tool-execute"
-              defaults="Run a short program that reads through the API and computes totals, when <codeMode>Calculate over many records</codeMode> is on. A program can't change anything."
-              components={{
-                codeMode: <Link to={paths.settings.assistantModel} className="underline" />,
-              }}
-            />
-          }
-        />
-      </ul>
-    </section>
+    <ul className="flex flex-wrap items-center gap-2">
+      <li>
+        <Badge variant="secondary">
+          <IconSearch aria-hidden />
+          {t('tool-read', 'Search & read')}
+        </Badge>
+      </li>
+      <li>
+        <Badge variant="secondary">
+          <IconPencil aria-hidden />
+          {t('tool-write', 'Write · asks first')}
+        </Badge>
+      </li>
+      <li>
+        <IconTip label={t('tool-execute-tip', 'On with "Calculate over many records"')}>
+          <Link
+            to={paths.settings.assistantModel}
+            className={badgeVariants({ variant: 'secondary' })}
+          >
+            <IconCode aria-hidden />
+            {t('tool-execute', 'Run code · reads only')}
+          </Link>
+        </IconTip>
+      </li>
+    </ul>
   );
 };
 
-/**
- * Settings › MCP server: the address and the command or steps that connect Claude, ChatGPT,
- * Codex or another MCP client to it, and what the client can do there as the member.
- */
 export const McpPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'mcp' });
-  // core's MCP server, on the address the member reaches this page at.
+  const can = useCan();
   const url = `${window.location.origin}/core/v1/mcp`;
+
+  const [client, setClient] = useQueryState(
+    'client',
+    parseAsStringLiteral(CLIENT_KEYS).withDefault('claude-code'),
+  );
+
+  const [chosen, setMode] = useQueryState(
+    'mode',
+    parseAsStringLiteral(MODES).withDefault('sign-in'),
+  );
+
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const { keys } = CLIENTS[client];
+  const mode = keys ? chosen : 'sign-in';
+  const makesKeys = can('api_keys.create');
+
+  const steps = useSteps(client, mode, url, apiKey).filter((step) => makesKeys || !step.makesKey);
 
   return (
     <PageContainer>
@@ -138,17 +250,12 @@ export const McpPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
-          <section className="flex flex-col gap-2">
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'intro',
-                'Connect an AI app or coding agent to erxes. It signs in as you, so it sees and changes only what your role allows, and the audit log records its changes as made through MCP.',
-              )}
-            </p>
-            <CopyField value={url} label={t('address', 'Server address')} />
+        <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+          <ClientTiles client={client} onChange={(next) => void setClient(next)} />
+          <section className="flex flex-col gap-5 rounded-lg border bg-background p-5">
+            <ModeSwitch mode={mode} keys={keys} onChange={(next) => void setMode(next)} />
+            <Steps steps={steps} apiKey={apiKey} onKey={setApiKey} />
           </section>
-          <Clients url={url} />
           <Tools />
         </div>
       </ScrollArea>

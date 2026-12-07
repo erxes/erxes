@@ -87,7 +87,7 @@ const ContactLimits = ({ draft, onChange }: DraftProps) => {
 /** A saved key's expiry: undefined for a new key, null for one that never stops. */
 export type SavedExpiry = Date | string | null | undefined;
 
-const Expiry = ({ draft, onChange, saved }: DraftProps & { saved: SavedExpiry }) => {
+export const Expiry = ({ draft, onChange, saved }: DraftProps & { saved?: SavedExpiry }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const fmt = useFormat();
   const lifetimeId = useId();
