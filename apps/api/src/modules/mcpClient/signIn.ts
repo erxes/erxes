@@ -55,7 +55,7 @@ const registered = async (id: string, redirectUri: string) => {
 
     const kept = locked.oauthMeta?.clientId;
 
-    if (locked.oauthMeta && kept && locked.status !== 'needs_auth') {
+    if (locked.oauthMeta && kept && (kept !== meta.clientId || locked.status !== 'needs_auth')) {
       return { ...locked.oauthMeta, clientId: kept };
     }
 
