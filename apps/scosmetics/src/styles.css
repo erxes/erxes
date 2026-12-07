@@ -330,3 +330,6 @@ body>div:has(>.store-dialog.cart-drawer) { place-items:stretch end;padding:0; }
 .inquiry-form { display:grid;gap:8px; }
 .inquiry-form label { display:grid;gap:4px;color:#47382b;font-size:.78rem;font-weight:690; }
 .inquiry-actions { display:grid;gap:7px;padding:10px;border:1px solid var(--line);background:#fcf7ef; }
+
+.delivery-note { display:grid;gap:4px;padding:8px;border:1px solid var(--line);background:#fcf7ef; }
+.store-textarea { min-height:71px;resize:vertical; }

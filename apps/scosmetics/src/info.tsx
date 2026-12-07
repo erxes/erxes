@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react';
 import { IconBrandInstagram, IconMail, IconPhone } from '@tabler/icons-react';
-import { phoneHref, shop } from './catalog';
+import { deliveryWindow, phoneHref, shop } from './catalog';
 import { PageIntro } from './ui';
 
 export function InfoPage(): ReactElement {
@@ -15,7 +15,7 @@ export function InfoPage(): ReactElement {
       <article className="info-card"><h2>Салбар дэлгүүрүүд</h2>
         <ol>{locations.map((item) => <li key={item}>{item.replace(/^\d+\.\s*/, '')}</li>)}</ol>
       </article>
-      <article className="info-card" id="delivery"><h2>Хүргэлт ба төлбөр</h2><p>{shop.deliveryTerms}</p><p>{shop.paymentTerms}</p></article>
+      <article className="info-card" id="delivery"><h2>Хүргэлт ба төлбөр</h2>{deliveryWindow && <p>Нийтлэгдсэн хүргэлтийн хугацаа · {deliveryWindow}</p>}<p>Хүргэлтийн бүс · {shop.delivery.map(({ title }) => title).join(' · ')}. Төлбөрийг дэлгүүрээс лавлана уу.</p><p>{shop.paymentTerms}</p></article>
       <article className="info-card" id="terms"><h2>Үйлчилгээний нөхцөл</h2><p>{shop.terms}</p></article>
     </section>
   </>;

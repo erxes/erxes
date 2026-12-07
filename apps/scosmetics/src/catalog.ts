@@ -71,3 +71,4 @@ export function related(product: Product): Product[] {
 export function productLine(product: Product, option: Offer): string {
   return 'options' in option ? `${product.name.trim()} · ${option.name}` : product.name.trim();
 }
+export const deliveryWindow = shop.deliveryTerms.match(/\d+\s*[-–]\s*\d+\s*цаг/u)?.[0] ?? null;
