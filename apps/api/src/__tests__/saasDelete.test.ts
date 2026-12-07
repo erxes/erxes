@@ -1,0 +1,116 @@
+import { auditLogs, files, organizations, users, withOrg } from '@erxes/core-db';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { existsSync } from 'node:fs';
+import { describe, expect, it } from 'vite-plus/test';
+import { localPath } from '~/modules/files/storage';
+import { adminDb, useTestDatabase } from './db';
+import { setUpHr } from './hrPlugin';
+import { useSaas } from './saasSupport';
+import { settle } from './settle';
+import { useTwoOrgs } from './support';
+
+const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
+
+/** What is left of an organisation, read as the owner (no row level security). */
+const leftOf = async (orgId: string) => ({
+  organization: await rows(
+    sql`select 1 from ${organizations} where ${organizations.id} = ${orgId}`,
+  ),
+  users: await rows(sql`select 1 from ${users} where ${users.orgId} = ${orgId}`),
+  audit: await rows(sql`select 1 from ${auditLogs} where ${auditLogs.orgId} = ${orgId}`),
+  employees: await rows(sql`select 1 from hr_employees where org_id = ${orgId}`),
+  dataSchema: await rows(sql`select 1 from pg_namespace where nspname = ${`data_${orgId}`}`),
+});
+
+describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  const saas = useSaas(t);
+  const { fromErxesIo } = saas;
+
+  let fileKey = '';
+
+  it('has a workspace with plugin data, a data extension schema and a stored file', async () => {
+    saas.enable();
+    await setUpHr(t);
+    await withOrg(t.ids.org, (tx) => tx.execute(sql`select core_data_scope_schema()`));
+
+    const bytes = Buffer.from('payroll for march');
+
+    const started = await t.owner().files.createUpload({
+      name: 'payroll.txt',
+      contentType: 'text/plain',
+      size: bytes.length,
+    });
+
+    const put = await fetch(t.url(started.upload.url), {
+      method: 'PUT',
+      headers: started.upload.headers,
+      body: bytes,
+    });
+
+    expect(put.ok).toBe(true);
+    await t.owner().files.complete({ id: started.file.id });
+
+    const [file] = await adminDb()
+      .select({ key: files.key })
+      .from(files)
+      .where(eq(files.id, started.file.id));
+
+    fileKey = file?.key ?? '';
+    expect(existsSync(localPath(fileKey))).toBe(true);
+
+    const before = await leftOf(t.ids.org);
+
+    expect(before).toMatchObject({ organization: 1, employees: 1, dataSchema: 1 });
+    expect(before.audit).toBeGreaterThan(0);
+  });
+
+  it('only erxes.io may delete it', async () => {
+    const answer = await fromErxesIo('DELETE', `/organizations/${t.ids.org}`, undefined, 'nope');
+
+    expect(answer.status).toBe(401);
+    expect((await leftOf(t.ids.org)).organization).toBe(1);
+  });
+
+  it('locks everyone out at once, then deletes the workspace, its plugin data and its files', async () => {
+    const answer = await fromErxesIo('DELETE', `/organizations/${t.ids.org}`);
+
+    expect(answer).toEqual({ status: 202, body: { organizationStatus: 'deleting' } });
+    await expect(t.owner().customers.list({})).rejects.toMatchObject({
+      code: 'ORGANIZATION_DISABLED',
+    });
+
+    await settle();
+
+    expect(await leftOf(t.ids.org)).toEqual({
+      organization: 0,
+      users: 0,
+      audit: 0,
+      employees: 0,
+      dataSchema: 0,
+    });
+    expect(existsSync(localPath(fileKey))).toBe(false);
+  });
+
+  it('leaves the other workspace as it was', async () => {
+    expect(await leftOf(t.ids.otherOrg)).toMatchObject({
+      organization: 1,
+      users: 1,
+      employees: 1,
+    });
+    expect((await t.other().customers.list({})).totalCount).toBe(0);
+  });
+
+  it('answers 404 once it is gone, and its address is free again', async () => {
+    expect((await fromErxesIo('DELETE', `/organizations/${t.ids.org}`)).status).toBe(404);
+
+    const again = await fromErxesIo('PUT', '/organizations/newAcme000000001', {
+      organization: { subdomain: 'acme', name: 'Acme again' },
+      owner: { email: 'owner@acme.mn' },
+    });
+
+    expect(again.status).toBe(201);
+  });
+});
