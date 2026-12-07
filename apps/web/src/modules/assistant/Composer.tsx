@@ -182,7 +182,7 @@ export const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
   const dragging = useDraggingFiles();
 
   return {
-    over,
+    over: enabled && over,
     dragging: enabled && dragging,
     onDragOver: (event: DragEvent) => {
       if (!enabled || !event.dataTransfer.types.includes('Files')) return;
