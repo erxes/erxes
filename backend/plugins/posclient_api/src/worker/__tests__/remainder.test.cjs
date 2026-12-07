@@ -202,22 +202,39 @@ test('product remainder details include every allowed branch and department', as
     '../modules/posclient/utils/products.ts',
     {
       'erxes-api-shared/utils': {
-        sendTRPCMessage: async () => [
-          {
-            _id: 'product',
-            inventories: {
-              branch1: {
-                department1: { remainder: 2 },
-                department2: { remainder: 5 },
+        sendTRPCMessage: async ({ module }) => {
+          if (module === 'products') {
+            return [
+              {
+                _id: 'product',
+                inventories: {
+                  branch1: {
+                    department1: { remainder: 2 },
+                    department2: { remainder: 5 },
+                  },
+                  branch2: {
+                    department1: { remainder: 7 },
+                    department3: { remainder: 11 },
+                  },
+                  branch3: { department1: { remainder: 13 } },
+                },
               },
-              branch2: {
-                department1: { remainder: 7 },
-                department3: { remainder: 11 },
-              },
-              branch3: { department1: { remainder: 13 } },
-            },
-          },
-        ],
+            ];
+          }
+
+          if (module === 'branches') {
+            return [
+              { _id: 'branch1', code: 'BR1', title: 'Branch One' },
+              { _id: 'branch2', code: 'BR2', title: 'Branch Two' },
+            ];
+          }
+
+          return [
+            { _id: 'department1', code: 'D1', title: 'Department One' },
+            { _id: 'department2', code: 'D2', title: 'Department Two' },
+            { _id: 'department3', code: 'D3', title: 'Department Three' },
+          ];
+        },
       },
     },
   );
@@ -244,6 +261,10 @@ test('product remainder details include every allowed branch and department', as
       (remainder) =>
         remainder.branchId === 'branch1' &&
         remainder.departmentId === 'department2' &&
+        remainder.branchCode === 'BR1' &&
+        remainder.branchName === 'Branch One' &&
+        remainder.departmentCode === 'D2' &&
+        remainder.departmentName === 'Department Two' &&
         remainder.remainder === 5,
     ),
   );

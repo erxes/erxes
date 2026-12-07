@@ -17,7 +17,7 @@ export interface IProduct extends IProductBase {
   barcodeDescription?: string | null
   attachment?: { url?: string } | null
   remainder?: number
-  remainders?: IProductRemainder[]
+  remainders?: (IProductRemainder | IProductErkhetRemainder)[]
   discount?: {
     planId: string
     discount: number
@@ -36,9 +36,19 @@ export interface IProduct extends IProductBase {
 export interface IProductRemainder {
   branchId: string
   departmentId: string
+  branchCode?: string
+  branchName?: string
+  departmentCode?: string
+  departmentName?: string
   remainder: number
   soonIn: number
   soonOut: number
+}
+
+export interface IProductErkhetRemainder {
+  account: string
+  location: string
+  remainder: number
 }
 
 export interface IUseProducts {

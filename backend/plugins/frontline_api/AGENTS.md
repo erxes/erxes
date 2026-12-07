@@ -6,7 +6,7 @@
 - **Project:** `frontline_api`
 - **Layer:** `Backend API`
 - **Path:** `backend/plugins/frontline_api`
-- **Last synchronized:** `2026-11-25`
+- **Last synchronized:** `2026-12-03`
 
 ## Scope
 
@@ -27,6 +27,9 @@
 - Ticketing: boards, pipelines, statuses, tickets, activities, notes, ticket
   configs, plus ticket import/export handlers.
 - Forms: form definitions, fields, and form submissions (with submission export).
+  The export lists submissions newest first, like the submissions page, and
+  pages by submission time then ID; every row carries `_id` for the worker's
+  cursor even when that column is not selected.
 - Form fields can convert between supported basic/customer types in place.
   `modules/form/fieldConversion.ts` validates every saved answer against the
   target type and selected validator before any bulk field write, rejects linked

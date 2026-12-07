@@ -4,7 +4,7 @@
  <img src="https://github.com/erxes/erxes/assets/1748857/53a70732-7385-475d-9cb5-efd0ec801db5" alt="erxes logo" width="20%" />
 </p>
 
-<p align="center">Experience Operating System (XOS) that unifies marketing, sales, operations, and support — run your core business seamlessly while replacing HubSpot, Zendesk, Linear, Wix and more.</p>
+<p align="center">erxes is an AI-native, source-available enterprise experience OS (XOS) where people work alongside AI assistants, AI agents, and AI employees.</p>
 
 <p align="center">
   <a href="https://erxes.io/">Website</a>
@@ -78,7 +78,7 @@ erxes is composed of 2 main components: **Core** & **Plugins**
 - **erxes | Frontline** - Frontline powers your customer-facing teams in one place. Omnichannel conversations, tickets, tasks - all seamless.
 - **erxes | Operation**  – Keep projects on track with tasks, team resources, and cycle management in one workspace.
 - **erxes | Sales**  – Turn regular visitors into qualified leads by capturing them with a customizable landing page, forms, pop-up, or embed placements.
-- **erxes | Content** - Publish anywhere with headless website, corporate sites, e-commerce, scheduling, knowledge base, and help center tools. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+- **erxes | Content** - Publish anywhere with headless website, corporate sites, e-commerce, scheduling, knowledge base, and help center tools.
 - **erxes | Accounting** – Simplify finances with accounting and salary management built into your workflow. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | Tourism**  – Run tours and properties seamlessly with booking and management systems in one place. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | Property**  – Oversee real estate with stacking plans, financing & leasing, asset management, community, and investment platforms. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)

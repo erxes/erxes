@@ -2,6 +2,7 @@ import {
   GetExportData,
   IImportExportContext,
 } from 'erxes-api-shared/core-modules';
+import type { PipelineStage } from 'mongoose';
 import { IModels } from '~/connectionResolvers';
 import { buildFormSubmissionExportRow } from './buildFormSubmissionExportRow';
 
@@ -20,8 +21,32 @@ export async function getFormSubmissionExportData(
   if (filters?.formId) match.formId = filters.formId;
   if (filters?.customerId) match.customerId = filters.customerId;
   if (ids?.length) match.groupId = { $in: ids };
-  if (cursor) {
-    match.groupId = { ...(match.groupId || {}), $gt: cursor };
+
+  const page: PipelineStage[] = [];
+  if (cursor && ids?.length) {
+    page.push({ $skip: Number.parseInt(cursor, 10) || 0 });
+  } else if (cursor) {
+    const last = await models.FormSubmissions.findOne({
+      ...match,
+      groupId: cursor,
+    })
+      .sort({ submittedAt: 1 })
+      .select('submittedAt')
+      .lean();
+    if (!last) {
+      throw new Error(
+        'A response was removed while the export was running. Start the export again.',
+      );
+    }
+    const lastSortAt = last.submittedAt ?? new Date(0);
+    page.push({
+      $match: {
+        $or: [
+          { sortAt: { $lt: lastSortAt } },
+          { sortAt: lastSortAt, _id: { $lt: cursor } },
+        ],
+      },
+    });
   }
 
   // Fetch form fields to build per-field columns (same fields used in headers)
@@ -31,14 +56,14 @@ export async function getFormSubmissionExportData(
         .lean()
     : [];
 
-  const pipeline: any[] = [
+  const pipeline: PipelineStage[] = [
     { $match: match },
     {
       $group: {
         _id: '$groupId',
         customerId: { $first: '$customerId' },
         contentTypeId: { $first: '$contentTypeId' },
-        submittedAt: { $first: '$submittedAt' },
+        submittedAt: { $min: '$submittedAt' },
         formId: { $first: '$formId' },
         submissions: {
           $push: {
@@ -48,7 +73,9 @@ export async function getFormSubmissionExportData(
         },
       },
     },
-    { $sort: { _id: 1 } },
+    { $set: { sortAt: { $ifNull: ['$submittedAt', new Date(0)] } } },
+    { $sort: { sortAt: -1, _id: -1 } },
+    ...page,
     { $limit: limit },
   ];
 

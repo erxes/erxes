@@ -40,15 +40,17 @@ export const segmentProductIds = async (
   let cursor: string | undefined;
 
   do {
-    const page: { ids?: string[]; nextCursor?: string } = await sendTRPCMessage({
-      subdomain,
-      pluginName: 'core',
-      method: 'query',
-      module: 'segment',
-      action: 'fetchSegment',
-      input: { segmentId, cursor, limit: 1000 },
-      defaultValue: { ids: [] },
-    });
+    const page: { ids?: string[]; nextCursor?: string } = await sendTRPCMessage(
+      {
+        subdomain,
+        pluginName: 'core',
+        method: 'query',
+        module: 'segment',
+        action: 'fetchSegment',
+        input: { segmentId, cursor, limit: 1000 },
+        defaultValue: { ids: [] },
+      },
+    );
 
     ids.push(...(page.ids || []));
     cursor = page.nextCursor;
@@ -70,6 +72,32 @@ export const updateMobileAmount = async (
   const conf = await models.Configs.findOne({ token: posToken });
   if (!conf) {
     debugError(`Error occurred while sending data to erxes: config not found`);
+    return;
+  }
+
+  const existing = await models.Orders.findOne(orderSelector).lean();
+
+  if (!existing) {
+    throw new Error(`Order not found`);
+  }
+
+  // The webshop may already have recorded this payment itself (paidAmounts
+  // carrying the invoice id) or settled the order. Don't record it twice.
+  const recordedInvoiceIds = new Set<string>();
+
+  for (const paid of existing.paidAmounts || []) {
+    if (paid._id) {
+      recordedInvoiceIds.add(paid._id);
+    }
+    if (paid.info?.invoiceId) {
+      recordedInvoiceIds.add(paid.info.invoiceId);
+    }
+  }
+
+  if (
+    existing.paidDate ||
+    paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))
+  ) {
     return;
   }
 
