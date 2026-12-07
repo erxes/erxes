@@ -24,7 +24,7 @@
 .campaign-copy { padding:34px 0; max-width:790px; }
 .campaign-copy .eyebrow { color:#ebf1ff; margin-bottom:18px; }
 .campaign-copy .eyebrow span { background:var(--orange); width:31px; }
-.campaign-copy h1 { font-size:clamp(2.9rem,5.55vw,5.72rem); font-weight:900; letter-spacing:-.089em; line-height:.97; color:#fff; }
+.campaign-copy h1 { font-size:clamp(2.9rem,5.55vw,5.72rem); font-weight:900; letter-spacing:-.046em; line-height:1.04; color:#fff; }
 .campaign-copy h1 span { color:#82aaff; }
 .campaign-copy > p:not(.eyebrow) { color:#eef2f8; padding-top:16px; max-width:410px; font-size:clamp(.9rem,1.35vw,1.13rem); }
 .campaign-actions { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin-top:19px; }
@@ -116,7 +116,7 @@
   .campaign-inner { order:-1; min-height:0; }
   .campaign-copy { padding:21px 0 16px; }
   .campaign-copy .eyebrow { margin-bottom:9px; }
-  .campaign-copy h1 { font-size:clamp(2.28rem,9.3vw,4.15rem); letter-spacing:-.08em; }
+  .campaign-copy h1 { font-size:clamp(2.28rem,9.3vw,4.15rem); letter-spacing:-.042em; }
   .campaign-copy > p:not(.eyebrow) { font-size:.82rem; padding-top:9px; }
   .campaign-actions { margin-top:9px; }
   .campaign-photo { position:relative; inset:auto; z-index:0; width:100%; aspect-ratio:1.64; }
