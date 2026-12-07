@@ -73,7 +73,7 @@ const useMcpForm = (props: FormProps) => {
   const manages = useCan()('assistant.manage');
   const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
 
-  const [scope, setScope] = useState<IntegrationScope>(
+  const [scope, setScopeState] = useState<IntegrationScope>(
     wanted && open.includes(wanted) ? wanted : 'personal',
   );
 
@@ -87,6 +87,11 @@ const useMcpForm = (props: FormProps) => {
     setUrlState(next);
     edited();
     onFound(null);
+  };
+
+  const setScope = (next: IntegrationScope) => {
+    setScopeState(next);
+    edited();
   };
 
   const setAuth = (next: AuthDraft) => {
