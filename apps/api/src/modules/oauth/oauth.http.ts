@@ -17,9 +17,12 @@ import {
   APP_SCOPES,
   apiBaseOf,
   clientOf,
+  newRedirectRefusal,
   oauthError,
   param,
+  ORG_APP_SCOPE,
   redirectAllowed,
+  sameHash,
   usable,
 } from './oauthClients';
 import { exchangeCode, refreshGrant, revokeFamily } from './oauthGrants';
@@ -73,7 +76,7 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   const client = await clientOf(query.client_id);
 
   // Until the redirect address is known to be the client's, errors are shown here, never sent there.
-  if (!client || !client.redirectUris.length) {
+  if (!client || (client.kind !== 'org' && !client.redirectUris.length)) {
     return oauthError(res, 400, 'invalid_client', 'Unknown app');
   }
 
@@ -88,14 +91,14 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
     return res.redirect(302, `/?next=${encodeURIComponent(req.originalUrl)}`);
   }
 
-  if (!redirectAllowed(client, redirectUri, member.subdomain)) {
-    return oauthError(
-      res,
-      400,
-      'invalid_request',
-      'This redirect address is not registered for the app',
-    );
+  if (client.kind === 'org' && client.orgId !== member.user.orgId) {
+    return oauthError(res, 400, 'invalid_client', 'Unknown app');
   }
+
+  const known = redirectAllowed(client, redirectUri, member.subdomain);
+  const refusal = known ? null : newRedirectRefusal(client, redirectUri, member.user.id);
+
+  if (refusal) return oauthError(res, 400, 'invalid_request', refusal);
 
   const checked = checkAuthorization(
     client,
@@ -103,13 +106,24 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
     apiBaseOf(req),
   );
 
-  if ('refused' in checked) return res.redirect(302, checked.refused);
+  if ('refused' in checked) {
+    if (known) return res.redirect(302, checked.refused);
+
+    const answer = new URL(checked.refused).searchParams;
+
+    return oauthError(
+      res,
+      400,
+      answer.get('error') ?? 'invalid_request',
+      answer.get('error_description') ?? 'The app sent a request erxes cannot answer',
+    );
+  }
 
   const { authorization } = checked;
   const { user } = member;
 
   // An app acts as the member: they allow it themselves.
-  if (client.kind === 'app') {
+  if (client.kind !== 'plugin') {
     const request = await consentRequest(authorization, client, {
       orgId: user.orgId,
       userId: user.id,
@@ -130,8 +144,18 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   res.redirect(302, answer);
 });
 
+const basicCredentials = (header: string | undefined) => {
+  if (!header?.startsWith('Basic ')) return null;
+
+  const text = Buffer.from(header.slice(6), 'base64').toString();
+  const colon = text.indexOf(':');
+
+  return colon < 0 ? null : { id: text.slice(0, colon), secret: text.slice(colon + 1) };
+};
+
 const TokenForm = z.object({
   client_id: param,
+  client_secret: param,
   grant_type: param,
   code: param,
   redirect_uri: param,
@@ -153,9 +177,18 @@ tokenRouter.post('/token', async (req: Request, res: Response) => {
 
   if (!form) return oauthError(res, 400, 'invalid_request', REPEATED);
 
-  const client = await clientOf(form.client_id);
+  const credentials = basicCredentials(req.headers.authorization) ?? {
+    id: form.client_id,
+    secret: form.client_secret,
+  };
+
+  const client = await clientOf(credentials.id);
 
   if (!client) return oauthError(res, 401, 'invalid_client', 'Unknown app');
+
+  if (client.kind === 'org' && !sameHash(client.secretHash, credentials.secret ?? '')) {
+    return oauthError(res, 401, 'invalid_client', 'The client secret is not valid');
+  }
 
   const grant =
     form.grant_type === 'authorization_code'
@@ -249,7 +282,7 @@ const endpointsOf = (base: string) => ({
   response_types_supported: ['code'],
   grant_types_supported: ['authorization_code', 'refresh_token'],
   code_challenge_methods_supported: ['S256'],
-  token_endpoint_auth_methods_supported: ['none'],
+  token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
 });
 
 /** OpenID Connect discovery for plugins' own apps (addresses relative to where core is reached). */
@@ -291,7 +324,7 @@ const authorizationServerMetadata = (req: Request, res: Response) => {
     issuer: base,
     ...endpointsOf(base),
     registration_endpoint: `${base}/oauth/register`,
-    scopes_supported: APP_SCOPES,
+    scopes_supported: [...APP_SCOPES, ORG_APP_SCOPE],
     client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true,
   });

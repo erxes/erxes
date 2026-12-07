@@ -27,14 +27,16 @@ export const KeyPluginCell = ({ apiKey }: { apiKey: ApiKey }) => {
   );
 };
 
-export const KeyKindCell = ({ kind }: { kind: ApiKey['kind'] }) => {
+export const KeyKindCell = ({ kind, type }: Pick<ApiKey, 'kind' | 'type'>) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
 
   const badge =
     kind === 'management' ? (
       <Badge variant="info">{t('kind.management', 'Management')}</Badge>
     ) : kind === 'regular' ? (
-      <Badge variant="secondary">{t('kind.regular', 'Regular')}</Badge>
+      <Badge variant="secondary">
+        {type === 'oauth' ? t('kind.data', 'Data') : t('kind.regular', 'Regular')}
+      </Badge>
     ) : (
       <Badge variant="warning">{t('kind.member', 'Old key')}</Badge>
     );

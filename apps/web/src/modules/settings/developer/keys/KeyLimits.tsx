@@ -21,13 +21,13 @@ const lifetimeOf = (value: string): Lifetime =>
   API_KEY_LIFETIMES.find((days) => String(days) === value) ?? null;
 
 /** Which contacts a regular key sees: all, the maker's, a branch's or department's; with tags. */
-const ContactLimits = ({ draft, onChange }: DraftProps) => {
+const ContactLimits = ({ draft, onChange, app }: DraftProps & { app?: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const { units, tags } = useKeyLookups();
 
   const labels: Record<ContactScope, string> = {
     all: t('scope-all', 'All'),
-    own: t('scope-own', 'Only mine'),
+    own: app ? t('scope-own-app', 'Only their own') : t('scope-own', 'Only mine'),
     units: t('scope-units', 'In branches or departments'),
   };
 
@@ -132,7 +132,12 @@ export const Expiry = ({ draft, onChange, saved }: DraftProps & { saved?: SavedE
 };
 
 /** Optional limits: contacts, addresses, expiry. */
-export const LimitsSection = ({ draft, onChange, saved }: DraftProps & { saved: SavedExpiry }) => {
+export const LimitsSection = ({
+  draft,
+  onChange,
+  saved,
+  app,
+}: DraftProps & { saved: SavedExpiry; app?: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const ipsId = useId();
 
@@ -142,7 +147,7 @@ export const LimitsSection = ({ draft, onChange, saved }: DraftProps & { saved: 
       description={t('limits-hint', 'Optional. Leave them as they are for no extra limits.')}
     >
       {draft.kind === 'regular' && draft.areas.contacts && (
-        <ContactLimits draft={draft} onChange={onChange} />
+        <ContactLimits draft={draft} onChange={onChange} app={app} />
       )}
       <div className="space-y-1.5">
         <Label htmlFor={ipsId}>{t('ips', 'Only from these addresses')}</Label>

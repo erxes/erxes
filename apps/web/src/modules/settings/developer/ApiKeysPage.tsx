@@ -1,6 +1,13 @@
 import type { ApiKey } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconKey, IconPlus, IconRobot, IconUser, IconWorldWww } from '@tabler/icons-react';
+import {
+  IconApps,
+  IconKey,
+  IconPlus,
+  IconRobot,
+  IconUser,
+  IconWorldWww,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,
@@ -75,11 +82,18 @@ const KeyTable = ({
  * Keys that act within their maker's rules: team members' own, or with `plugins` the ones a
  * plugin's agents act by.
  */
-const MemberKeys = ({ plugins }: { plugins: boolean }) => {
+const MemberKeys = ({ show }: { show: 'members' | 'plugins' | 'apps' }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
   const can = useCan();
   const keys = useQuery(orpc.apiKeys.list.queryOptions());
-  const shown = (data: ApiKey[]) => data.filter((key) => Boolean(key.plugin) === plugins);
+  const plugins = show === 'plugins';
+
+  const shown = (data: ApiKey[]) =>
+    data.filter((key) =>
+      show === 'apps'
+        ? key.type === 'oauth'
+        : key.type === 'api' && Boolean(key.plugin) === plugins,
+    );
 
   return (
     <QueryState
@@ -87,7 +101,12 @@ const MemberKeys = ({ plugins }: { plugins: boolean }) => {
       className="py-12"
       isEmpty={({ data }) => !shown(data).length}
       empty={
-        plugins ? (
+        show === 'apps' ? (
+          <NoKeys
+            title={t('apps-empty', 'No OAuth apps yet')}
+            description={t('apps-empty-description', 'Members connect an app themselves.')}
+          />
+        ) : plugins ? (
           <NoKeys
             title={t('plugins-empty', 'No plugin AI employee keys yet')}
             description={t('plugins-empty-description', 'A plugin’s AI employees act by one.')}
@@ -110,7 +129,7 @@ const MemberKeys = ({ plugins }: { plugins: boolean }) => {
   );
 };
 
-const KEY_TABS = ['members', 'plugins', 'portal'] as const;
+const KEY_TABS = ['members', 'plugins', 'apps', 'portal'] as const;
 
 /** Create key: a team member key or a plugin agents' key (their own page), or a portal's key (a dialog). */
 const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
@@ -156,6 +175,17 @@ const CreateKey = ({ onPortalKey }: { onPortalKey: () => void }) => {
               </span>
             </DropdownMenu.Item>
           ))}
+        {can('api_keys.create') && (
+          <DropdownMenu.Item onClick={() => void navigate(paths.settings.oauthAppNew)}>
+            <IconApps />
+            <span>
+              <span className="block">{t('oauth-app', 'OAuth app')}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t('oauth-app-help', 'Members connect it and it works as each of them')}
+              </span>
+            </span>
+          </DropdownMenu.Item>
+        )}
         {can('portals.manage') && (
           <DropdownMenu.Item onClick={onPortalKey}>
             <IconWorldWww />
@@ -191,9 +221,10 @@ const useKeyTab = () => {
     withAgents.length > 0 || Boolean(keys.data?.data.some((key) => key.plugin !== null));
 
   const portalKeys = can('portals.manage');
-  const shown = { members: true, plugins: pluginKeys, portal: portalKeys };
+  const appKeys = Boolean(keys.data?.data.some((key) => key.type === 'oauth'));
+  const shown = { members: true, plugins: pluginKeys, apps: appKeys, portal: portalKeys };
 
-  return { tab: shown[chosen] ? chosen : 'members', setTab, pluginKeys, portalKeys };
+  return { tab: shown[chosen] ? chosen : 'members', setTab, pluginKeys, appKeys, portalKeys };
 };
 
 /**
@@ -203,7 +234,7 @@ const useKeyTab = () => {
  */
 export const ApiKeysPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
-  const { tab, setTab, pluginKeys, portalKeys } = useKeyTab();
+  const { tab, setTab, pluginKeys, appKeys, portalKeys } = useKeyTab();
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
 
@@ -220,7 +251,7 @@ export const ApiKeysPage = () => {
         </PageHeader.End>
       </PageHeader>
       <PageSubHeader className="items-center">
-        {(pluginKeys || portalKeys) && (
+        {(pluginKeys || appKeys || portalKeys) && (
           <Tabs value={tab} onValueChange={(next) => void setTab(next)}>
             <Tabs.List variant="flush" className="h-9">
               <Tabs.Trigger value="members">{t('tab-members', 'Team member keys')}</Tabs.Trigger>
@@ -229,6 +260,7 @@ export const ApiKeysPage = () => {
                   {t('tab-plugins', 'Plugin AI employee keys')}
                 </Tabs.Trigger>
               )}
+              {appKeys && <Tabs.Trigger value="apps">{t('tab-apps', 'OAuth apps')}</Tabs.Trigger>}
               {portalKeys && (
                 <Tabs.Trigger value="portal">{t('tab-portal', 'Portal keys')}</Tabs.Trigger>
               )}
@@ -241,10 +273,15 @@ export const ApiKeysPage = () => {
                 'intro-portal',
                 'A portal key lets a portal’s apps (publishable) or its server (secret) call core and its plugins for what its customers and visitors may see. It never acts as a team member.',
               )
-            : t(
-                'intro',
-                'Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.',
-              )}
+            : tab === 'apps'
+              ? t(
+                  'intro-apps',
+                  'An OAuth app lets another system work in erxes as each member who connects it, within the app’s rules and that member’s role.',
+                )
+              : t(
+                  'intro',
+                  'Keys let other systems use erxes. A regular key works with data, a management key sets up the organization. A key never does more than the person who made it.',
+                )}
         </span>
       </PageSubHeader>
       {tab === 'portal' ? (
@@ -261,7 +298,7 @@ export const ApiKeysPage = () => {
           }
         />
       ) : (
-        <MemberKeys key={tab} plugins={tab === 'plugins'} />
+        <MemberKeys key={tab} show={tab} />
       )}
       {portalKeys && (
         <NewPortalKey

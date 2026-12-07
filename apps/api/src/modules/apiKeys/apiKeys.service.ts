@@ -1,10 +1,12 @@
-import type { NewApiKey } from '@erxes/core-contract';
+import type { ApiKeyType, NewApiKey } from '@erxes/core-contract';
 import {
   agents,
   apiKeys,
   caller,
   type Db,
   newId,
+  oauthCodes,
+  oauthRefreshTokens,
   users,
   withOrg,
   withSystem,
@@ -130,12 +132,64 @@ const mustRunAgents = async (client: Db, plugin: string) => {
     throw fail('PLUGIN_NOT_FOUND', `No plugin ${plugin} with agents is installed here`);
 };
 
+export const orgAppOf = async (client: Db, id: string) => {
+  const [row] = await client
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), eq(apiKeys.type, 'oauth')))
+    .limit(1);
+
+  return row ?? null;
+};
+
+export const addAppRedirect = async (
+  client: Db,
+  app: Pick<typeof apiKeys.$inferSelect, 'id' | 'name' | 'redirectUris'>,
+  redirectUri: string,
+) => {
+  const redirectUris = [...app.redirectUris, redirectUri];
+
+  await client
+    .update(apiKeys)
+    .set({ redirectUris, updatedAt: sql`now()` })
+    .where(eq(apiKeys.id, app.id));
+
+  await recordAudit(client, {
+    action: 'api_key.updated',
+    targetType: 'api_key',
+    targetId: app.id,
+    targetLabel: app.name,
+    metadata: { redirectUris },
+  });
+};
+
+const invalidRedirects = (message: string) =>
+  fail('INVALID_INPUT', message, { issues: [{ path: ['redirectUris'], message }] });
+
+const redirectsOf = (type: ApiKeyType, redirectUris: string[], plugin?: string | null) => {
+  if (type === 'api') {
+    if (redirectUris.length) throw invalidRedirects('Only an OAuth app takes redirect addresses');
+
+    return [];
+  }
+
+  if (plugin) throw invalidRedirects("A plugin's AI employees key can't be an OAuth app");
+
+  return [...new Set(redirectUris)];
+};
+
 export const createApiKey = async (
   client: Db,
-  { plugin, ...input }: NewApiKey,
+  {
+    plugin,
+    type = 'api',
+    redirectUris: redirects = [],
+    ...input
+  }: Omit<NewApiKey, 'type' | 'redirectUris'> & Partial<Pick<NewApiKey, 'type' | 'redirectUris'>>,
   { forAgent = false } = {},
 ) => {
   const me = sessionMember();
+  const redirectUris = redirectsOf(type, redirects, plugin);
 
   mustExpire(input.kind, input.lifetimeDays);
 
@@ -164,6 +218,8 @@ export const createApiKey = async (
     secretHash: sha256(secret),
     ...rules,
     plugin,
+    type,
+    redirectUris,
     expiresAt: expiry(input.lifetimeDays),
   });
 
@@ -177,11 +233,13 @@ export const createApiKey = async (
     metadata: {
       ...auditRules(rules),
       plugin: apiKey.plugin,
+      type,
+      redirectUris,
       expiresAt: apiKey.expiresAt?.toISOString() ?? null,
     },
   });
 
-  return { apiKey, key: `${KEY_PREFIX}${id}.${secret}` };
+  return { apiKey, key: type === 'oauth' ? secret : `${KEY_PREFIX}${id}.${secret}` };
 };
 
 /**
@@ -191,7 +249,7 @@ export const createApiKey = async (
 export const updateApiKey = async (
   client: Db,
   id: string,
-  input: KeyRulesInput & { name: string; lifetimeDays?: number | null },
+  input: KeyRulesInput & { name: string; lifetimeDays?: number | null; redirectUris?: string[] },
 ) => {
   const me = sessionMember();
   const [row] = await client.select().from(apiKeys).where(eq(apiKeys.id, id)).limit(1);
@@ -199,6 +257,10 @@ export const updateApiKey = async (
   if (!row || row.userId !== me.userId) throw notFound('API key');
 
   const keepsExpiry = input.lifetimeDays === undefined;
+
+  const redirectUris = input.redirectUris
+    ? redirectsOf(row.type, input.redirectUris)
+    : row.redirectUris;
 
   mustExpire(input.kind, keepsExpiry && !row.expiresAt ? null : input.lifetimeDays);
 
@@ -217,6 +279,7 @@ export const updateApiKey = async (
     .set({
       name: input.name,
       ...rules,
+      redirectUris,
       expiresAt: keepsExpiry ? row.expiresAt : expiry(input.lifetimeDays ?? null),
       updatedAt: sql`now()`,
     })
@@ -227,7 +290,7 @@ export const updateApiKey = async (
     targetType: 'api_key',
     targetId: id,
     targetLabel: input.name,
-    metadata: { ...auditRules(rules), was: row.kind },
+    metadata: { ...auditRules(rules), redirectUris, was: row.kind },
   });
 
   return oneRow(await withMember(client).where(eq(apiKeys.id, id)).limit(1));
@@ -239,6 +302,11 @@ export const removeApiKey = async (client: Db, id: string) => {
   const row = await visibleKey(client, id, userId);
 
   await client.delete(apiKeys).where(eq(apiKeys.id, id));
+
+  if (row.type === 'oauth') {
+    await client.delete(oauthRefreshTokens).where(eq(oauthRefreshTokens.clientId, id));
+    await client.delete(oauthCodes).where(eq(oauthCodes.clientId, id));
+  }
 
   await recordAudit(client, {
     action: 'api_key.revoked',
@@ -265,7 +333,7 @@ export const apiKeyOfToken = async (token: string) => {
     tx.select().from(apiKeys).where(eq(apiKeys.id, id)).limit(1),
   );
 
-  return row && safeEqual(row.secretHash, sha256(secret)) ? row : null;
+  return row?.type === 'api' && safeEqual(row.secretHash, sha256(secret)) ? row : null;
 };
 
 /** Marks the key used, at most once a minute. */

@@ -1,9 +1,11 @@
-import { API_KEY_AREA_INFO, type ApiKey } from '@erxes/core-contract';
-import { IconKey } from '@tabler/icons-react';
-import { Badge, Button, Separator } from 'erxes-ui';
+import { API_KEY_AREA_INFO, type ApiKey, type ApiKeyType } from '@erxes/core-contract';
+import { IconApps, IconKey } from '@tabler/icons-react';
+import { Button, Separator } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { redirectsReady } from './AppConnection';
 import { areasOf, type KeyDraft, opensAny } from './keyDraft';
+import { OpenedList } from './OpenedList';
 import { useKeyCalls } from './useKeyCalls';
 import { useKeyLookups } from './useKeyLookups';
 import { useKeyPlugins } from './useKeyPlugins';
@@ -88,31 +90,36 @@ export const KeySummary = ({
   saved,
   busy,
   onSave,
+  type = 'api',
 }: {
   draft: KeyDraft;
   saved?: ApiKey;
   busy: boolean;
   onSave: () => void;
+  type?: ApiKeyType;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const sentence = useDraftSentence(draft, saved);
   const opened = useOpened(draft);
-  const ready = Boolean(draft.name.trim()) && opensAny(draft);
+  const app = type === 'oauth';
+  const ready = Boolean(draft.name.trim()) && opensAny(draft) && (!app || redirectsReady(draft));
 
   return (
     <aside className="space-y-4 rounded-lg border bg-background p-5 lg:sticky lg:top-6">
       <div className="flex items-center gap-3">
         <span className="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <IconKey size={18} />
+          {app ? <IconApps size={18} /> : <IconKey size={18} />}
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">
-            {draft.name.trim() || t('summary', 'This key')}
+            {draft.name.trim() || (app ? t('summary-app', 'This app') : t('summary', 'This key'))}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {draft.kind === 'regular'
-              ? t('regular', 'Regular key')
-              : t('management', 'Management key')}
+            {app
+              ? t('oauth-app', 'OAuth app')
+              : draft.kind === 'regular'
+                ? t('regular', 'Regular key')
+                : t('management', 'Management key')}
           </p>
         </div>
       </div>
@@ -122,18 +129,15 @@ export const KeySummary = ({
       {opened.length > 0 && (
         <>
           <Separator />
-          <ul className="space-y-2">
-            {opened.map((item) => (
-              <li key={item.name} className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate">{item.label}</span>
-                <Badge variant="secondary">{item.level}</Badge>
-              </li>
-            ))}
-          </ul>
+          <OpenedList items={opened} />
         </>
       )}
       <Button className="w-full" disabled={!ready || busy} onClick={onSave}>
-        {saved ? t('save', 'Save changes') : t('create', 'Create key')}
+        {saved
+          ? t('save', 'Save changes')
+          : app
+            ? t('create-app', 'Create app')
+            : t('create', 'Create key')}
       </Button>
       {!draft.name.trim() && (
         <p className="text-xs text-muted-foreground">{t('needs-name', 'Give it a name first.')}</p>

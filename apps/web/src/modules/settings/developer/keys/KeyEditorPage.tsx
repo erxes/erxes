@@ -1,6 +1,6 @@
-import type { ApiKey } from '@erxes/core-contract';
+import type { ApiKey, ApiKeyType } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconKey, IconRobot } from '@tabler/icons-react';
+import { IconApps, IconKey, IconRobot } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { ShownOnce } from '~/components/ShownOnce';
 import { paths } from '~/lib/paths';
+import { AppConnection, AppSecret, RedirectSection } from './AppConnection';
 import { KeyForm } from './KeyForm';
 import { type KeyDraft, draftOf, keyRules, newDraft } from './keyDraft';
 import { KeySummary } from './KeySummary';
@@ -27,7 +28,7 @@ import { useGiver, useKeyPlugins } from './useKeyPlugins';
 
 const useSaveKey = (
   saved: ApiKey | undefined,
-  plugin: string | undefined,
+  { plugin, type }: { plugin: string | undefined; type: ApiKeyType },
   onCreated: (key: string, id: string) => void,
 ) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
@@ -66,9 +67,12 @@ const useSaveKey = (
     const rules = keyRules(draft);
 
     if (saved) {
+      const sameRedirects = saved.redirectUris.join('\n') === draft.redirectUris.join('\n');
+
       update.mutate({
         id: saved.id,
         ...rules,
+        redirectUris: sameRedirects ? undefined : draft.redirectUris,
         ...(draft.lifetime === 'keep' ? {} : { lifetimeDays: draft.lifetime }),
       });
     } else {
@@ -76,6 +80,7 @@ const useSaveKey = (
         ...rules,
         lifetimeDays: draft.lifetime === 'keep' ? null : draft.lifetime,
         plugin,
+        type,
       });
     }
   };
@@ -83,20 +88,68 @@ const useSaveKey = (
   return { save, busy: create.isPending || update.isPending };
 };
 
-const KeyEditor = ({ saved, plugin }: { saved?: ApiKey; plugin?: string }) => {
+const NewSecret = ({
+  shown,
+  type,
+  onClose,
+}: {
+  shown: { key: string; id: string };
+  type: ApiKeyType;
+  onClose: () => void;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
+
+  return type === 'oauth' ? (
+    <AppSecret id={shown.id} secret={shown.key} onClose={onClose} />
+  ) : (
+    <ShownOnce
+      value={shown.key}
+      title={t('key-title', 'Your API key')}
+      description={t(
+        'key-description',
+        'Copy it now: it won\'t be shown again. Send it with each call as "Authorization: Bearer <key>".',
+      )}
+      onClose={onClose}
+    />
+  );
+};
+
+const KeyEditor = ({
+  saved,
+  plugin,
+  type,
+}: {
+  saved?: ApiKey;
+  plugin?: string;
+  type: ApiKeyType;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const giver = useGiver();
   const navigate = useNavigate();
-  const [draft, setDraft] = useState(() => (saved ? draftOf(saved, giver) : newDraft(giver)));
+
+  const [draft, setDraft] = useState<KeyDraft>(() =>
+    saved
+      ? draftOf(saved, giver)
+      : type === 'oauth'
+        ? { ...newDraft(giver), lifetime: null }
+        : newDraft(giver),
+  );
+
   const [shown, setShown] = useState<{ key: string; id: string } | null>(null);
-  const { save, busy } = useSaveKey(saved, plugin, (key, id) => setShown({ key, id }));
+  const { save, busy } = useSaveKey(saved, { plugin, type }, (key, id) => setShown({ key, id }));
 
   const form = (
     <div className="grid items-start gap-6 lg:grid-cols-3">
-      <div className="min-w-0 lg:col-span-2">
-        <KeyForm draft={draft} onChange={setDraft} saved={saved?.expiresAt} />
+      <div className="min-w-0 space-y-4 lg:col-span-2">
+        {saved?.type === 'oauth' && (
+          <>
+            <AppConnection app={saved} />
+            <RedirectSection draft={draft} onChange={setDraft} />
+          </>
+        )}
+        <KeyForm draft={draft} onChange={setDraft} saved={saved?.expiresAt} type={type} />
       </div>
-      <KeySummary draft={draft} saved={saved} busy={busy} onSave={() => save(draft)} />
+      <KeySummary draft={draft} saved={saved} busy={busy} onSave={() => save(draft)} type={type} />
     </div>
   );
 
@@ -116,7 +169,7 @@ const KeyEditor = ({ saved, plugin }: { saved?: ApiKey; plugin?: string }) => {
           </Alert.Description>
         </Alert>
       )}
-      {saved ? (
+      {saved && type === 'api' ? (
         <Tabs defaultValue="access">
           <Tabs.List variant="underline" className="mb-4">
             <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
@@ -131,13 +184,9 @@ const KeyEditor = ({ saved, plugin }: { saved?: ApiKey; plugin?: string }) => {
         form
       )}
       {shown && (
-        <ShownOnce
-          value={shown.key}
-          title={t('key-title', 'Your API key')}
-          description={t(
-            'key-description',
-            'Copy it now: it won\'t be shown again. Send it with each call as "Authorization: Bearer <key>".',
-          )}
+        <NewSecret
+          shown={shown}
+          type={type}
           onClose={() => {
             void navigate(paths.settings.apiKeyOf(shown.id));
             setShown(null);
@@ -156,7 +205,10 @@ export const KeyEditorPage = () => {
   const saved = keys.data?.data.find((key) => key.id === id);
   const { loading: pluginsLoading, titleOf } = useKeyPlugins();
   const [newFor] = useQueryState('plugin');
+  const [newType] = useQueryState('type');
   const plugin = id ? saved?.plugin : newFor;
+  const type: ApiKeyType = id ? (saved?.type ?? 'api') : newType === 'oauth' ? 'oauth' : 'api';
+  const newPath = plugin ? paths.settings.apiKeyNewFor(plugin) : paths.settings.apiKeyNew;
 
   return (
     <PageContainer>
@@ -165,6 +217,15 @@ export const KeyEditorPage = () => {
           <AppBreadcrumb
             items={[
               { label: t('title', 'API keys'), to: paths.settings.apiKeys, icon: IconKey },
+              ...(type === 'oauth'
+                ? [
+                    {
+                      label: t('tab-apps', 'OAuth apps'),
+                      to: paths.settings.oauthApps,
+                      icon: IconApps,
+                    },
+                  ]
+                : []),
               ...(plugin
                 ? [
                     {
@@ -178,10 +239,9 @@ export const KeyEditorPage = () => {
                 : []),
               id
                 ? { label: saved?.name ?? '…', to: paths.settings.apiKeyOf(id) }
-                : {
-                    label: t('form.new', 'New key'),
-                    to: plugin ? paths.settings.apiKeyNewFor(plugin) : paths.settings.apiKeyNew,
-                  },
+                : type === 'oauth'
+                  ? { label: t('app.new', 'New app'), to: paths.settings.oauthAppNew }
+                  : { label: t('form.new', 'New key'), to: newPath },
             ]}
           />
         </PageHeader.Start>
@@ -193,14 +253,14 @@ export const KeyEditorPage = () => {
           <QueryState query={keys} className="py-12">
             {() =>
               saved ? (
-                <KeyEditor key={saved.id} saved={saved} />
+                <KeyEditor key={saved.id} saved={saved} type={type} />
               ) : (
                 <p className="p-6">{t('form.missing', 'This key is gone.')}</p>
               )
             }
           </QueryState>
         ) : (
-          <KeyEditor key={plugin ?? ''} plugin={plugin ?? undefined} />
+          <KeyEditor key={plugin ?? type} plugin={plugin ?? undefined} type={type} />
         )}
       </ScrollArea>
     </PageContainer>

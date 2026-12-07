@@ -24,7 +24,7 @@ import { Choice, type DraftProps } from './keyParts';
 import { useGiver } from './useKeyPlugins';
 
 /** Regular or management. A management key needs an owner or admin, and an expiry. */
-export const KindSection = ({ draft, onChange }: DraftProps) => {
+export const KindSection = ({ draft, onChange, app }: DraftProps & { app?: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const giver = useGiver();
   const { user } = useSession();
@@ -50,7 +50,7 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
         <ChoiceboxGroup.Item value="regular">
           <Choice
             icon={IconDatabase}
-            title={t('regular', 'Regular key')}
+            title={app ? t('regular-app', 'Data') : t('regular', 'Regular key')}
             text={t(
               'regular-text',
               'Works with data: contacts, products, payments, files, automations, plugins.',
@@ -60,7 +60,7 @@ export const KindSection = ({ draft, onChange }: DraftProps) => {
         <ChoiceboxGroup.Item value="management" disabled={!setupAllowed}>
           <Choice
             icon={IconSettings}
-            title={t('management', 'Management key')}
+            title={app ? t('management-app', 'Management') : t('management', 'Management key')}
             text={
               setupAllowed
                 ? t('management-text', 'Sets up the organization. Never sees customers.')

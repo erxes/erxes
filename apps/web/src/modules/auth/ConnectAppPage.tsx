@@ -3,6 +3,7 @@ import { Button, Spinner } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
+import { AppAccess } from './AppAccess';
 import { AuthShell, ErrorLine } from './components/AuthParts';
 
 /**
@@ -47,17 +48,30 @@ export const ConnectAppPage = () => {
     );
   }
 
-  const { app, address, redirectHost, organisation } = consent.data;
+  const { app, address, redirectHost, newRedirect, organisation, access } = consent.data;
   const answering = decide.isPending || decide.isSuccess;
 
   return (
     <AuthShell title={t('title', { app })} subtitle={t('subtitle', { organisation })}>
       <div className="flex flex-col gap-3 text-sm">
-        <p>{t('can')}</p>
+        {access ? (
+          <>
+            <p>{t('can-within')}</p>
+            <AppAccess access={access} />
+          </>
+        ) : (
+          <>
+            <p>{t('can')}</p>
+            <p className="text-muted-foreground">
+              {address ? t('verified', { address }) : t('unverified')}
+            </p>
+          </>
+        )}
         <p className="text-muted-foreground">
-          {address ? t('verified', { address }) : t('unverified')}
+          {newRedirect
+            ? t('returns-to-new', { host: redirectHost })
+            : t('returns-to', { host: redirectHost })}
         </p>
-        <p className="text-muted-foreground">{t('returns-to', { host: redirectHost })}</p>
       </div>
       <ErrorLine error={decide.error} />
       <div className="flex gap-2">

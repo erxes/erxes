@@ -111,6 +111,8 @@ export const paths = {
     portalKeys: '/settings/api-keys?tab=portal',
     pluginKeys: '/settings/api-keys?tab=plugins',
     apiKeyNew: '/settings/api-keys/new',
+    oauthApps: '/settings/api-keys?tab=apps',
+    oauthAppNew: '/settings/api-keys/new?type=oauth',
     /** A new key for the plugin's agents to act by. */
     apiKeyNewFor: (plugin: string) => `/settings/api-keys/new?plugin=${id(plugin)}`,
     apiKeyOf: (keyId: string) => `/settings/api-keys/${id(keyId)}`,

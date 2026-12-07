@@ -45,6 +45,7 @@ export interface KeyDraft {
   unitIds: string[];
   tagIds: string[];
   ips: string[];
+  redirectUris: string[];
   /** `keep`: an existing key keeps its expiry. */
   lifetime: Lifetime | 'keep';
 }
@@ -142,6 +143,7 @@ export const newDraft = (giver: Giver): KeyDraft => ({
   unitIds: [],
   tagIds: [],
   ips: [],
+  redirectUris: [],
   lifetime: 90,
 });
 
@@ -170,7 +172,14 @@ const presetOf = (draft: KeyDraft, giver: Giver): Preset => {
 
 /** The form for a key that exists; a key made before rules starts from "read only". */
 export const draftOf = (key: ApiKey, giver: Giver): KeyDraft => {
-  if (key.kind === 'member') return { ...newDraft(giver), name: key.name, lifetime: 'keep' };
+  if (key.kind === 'member') {
+    return {
+      ...newDraft(giver),
+      name: key.name,
+      redirectUris: key.redirectUris,
+      lifetime: 'keep',
+    };
+  }
 
   const draft: KeyDraft = {
     name: key.name,
@@ -185,6 +194,7 @@ export const draftOf = (key: ApiKey, giver: Giver): KeyDraft => {
     unitIds: key.unitIds,
     tagIds: key.tagIds,
     ips: key.allowedIps,
+    redirectUris: key.redirectUris,
     lifetime: 'keep',
   };
 
@@ -263,6 +273,7 @@ export const keyRules = (draft: KeyDraft) => {
     unitIds: regular && draft.scope === 'units' ? draft.unitIds : [],
     tagIds: regular ? draft.tagIds : [],
     allowedIps: draft.ips,
+    redirectUris: draft.redirectUris,
   };
 };
 

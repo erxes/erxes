@@ -19,7 +19,7 @@ import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
 import { accessClaimsOf, renewSession } from '~/http/session';
 import { verifyJwt } from '~/lib/signing';
-import { apiKeyOfToken, isApiKey, markKeyUsed } from '~/modules/apiKeys/apiKeys.service';
+import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
@@ -46,13 +46,15 @@ const PUBLIC_PATHS = new Set([...publicPaths(), '/openapi.json', '/.well-known/j
 /** JOSE `typ` of plugin access tokens (`POST /plugins/token`). */
 export const PLUGIN_ACCESS_TYP = 'erxes-plugin-access+jwt';
 
-/** Plugin tokens are ES256 JWTs with their own `typ`; member tokens are not. */
-const isPluginToken = (token: string) => {
+export const ORG_APP_ACCESS_TYP = 'erxes-app-access+jwt';
+
+/** Plugin and app tokens are ES256 JWTs with their own `typ`; member tokens are not. */
+const typOf = (token: string) => {
   try {
-    return decodeProtectedHeader(token).typ === PLUGIN_ACCESS_TYP;
+    return decodeProtectedHeader(token).typ;
   } catch {
     // Not a JWT at all: the member token check rejects it.
-    return false;
+    return undefined;
   }
 };
 
@@ -210,6 +212,40 @@ const resolveApiKey = async (req: Request, token: string): Promise<Resolved> => 
   return { caller: who, orgId: key.orgId };
 };
 
+const AppTokenClaims = z.object({
+  sub: z.string(),
+  org: z.string(),
+  sv: z.int(),
+  client_id: z.string(),
+});
+
+const resolveOrgApp = async (req: Request, token: string): Promise<Resolved> => {
+  const claims = await verifyJwt(token, AppTokenClaims, {
+    typ: ORG_APP_ACCESS_TYP,
+    audience: AUDIENCE,
+  }).catch(() => null);
+
+  const member = claims && (await memberOf(claims.org, claims.sub, claims.sv));
+
+  if (!claims || !member) throw unauthorized();
+
+  const who = await withOrg(claims.org, async (tx) => {
+    const app = await orgAppOf(tx, claims.client_id);
+
+    if (!app) throw unauthorized();
+
+    const caller = await keyCallerOf(req, tx, { ...app, userId: member.userId });
+
+    await markKeyUsed(claims.org, app.id);
+
+    return caller;
+  });
+
+  req.log.setBindings({ orgId: claims.org, actorId: member.userId, apiKeyId: claims.client_id });
+
+  return { caller: who, orgId: claims.org };
+};
+
 const resolveMember = async (req: Request, res: Response, bearer: string): Promise<Resolved> => {
   const cookie = bearer ? '' : (readCookies(req.headers.cookie)[SESSION_COOKIE] ?? '');
   const token = bearer || cookie;
@@ -331,25 +367,21 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
   const header = req.headers.authorization ?? '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const typ = bearer ? typOf(bearer) : undefined;
 
   // Nobody else's token works on the customer's own routes.
   const resolved = /^\/portal\/me(\/|$)/.test(req.path)
     ? await resolveCustomer(req, bearer)
-    : bearer && isPluginToken(bearer)
+    : typ === PLUGIN_ACCESS_TYP
       ? await resolvePlugin(req, bearer)
-      : bearer && isApiKey(bearer)
-        ? await resolveApiKey(req, bearer)
-        : await resolveMember(req, res, bearer);
+      : typ === ORG_APP_ACCESS_TYP
+        ? await resolveOrgApp(req, bearer)
+        : bearer && isApiKey(bearer)
+          ? await resolveApiKey(req, bearer)
+          : await resolveMember(req, res, bearer);
 
   enterScope(resolved.caller, resolved.orgId, next);
 };
-
-const AppTokenClaims = z.object({
-  sub: z.string(),
-  org: z.string(),
-  sv: z.int(),
-  client_id: z.string(),
-});
 
 /**
  * A caller of the MCP server at `resource`: an app's token for it (OAuth), acting as the member

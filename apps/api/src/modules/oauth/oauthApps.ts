@@ -1,3 +1,4 @@
+import { isLoopbackUrl, OAuthRedirectUris } from '@erxes/core-contract';
 import { newId, oauthClients, withSystem } from '@erxes/core-db';
 import { OAUTH_GRANT_TYPES } from '@erxes/core-db/enums';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
@@ -26,28 +27,17 @@ const METADATA_MAX_BYTES = 64_000;
 
 const METADATA_FRESH_MS = 5 * 60_000;
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-
 const log = logger.child({ component: 'oauth' });
-
-const isLoopback = (url: URL) => url.protocol === 'http:' && LOOPBACK.has(url.hostname);
-
-/** https, or http on this computer for an app's local callback (RFC 8252). */
-const RedirectUri = z.url().refine((value) => {
-  const url = new URL(value);
-
-  return !url.hash && (url.protocol === 'https:' || isLoopback(url));
-}, 'Use an https address, or http on localhost');
 
 const ClientName = z.string().trim().min(1).max(100);
 
-const RedirectUris = z.array(RedirectUri).min(1).max(20);
+const RedirectUris = OAuthRedirectUris.min(1);
 
 /**
  * The redirect address is the app's: exactly one it lists, or for a local callback the same
  * address on any port, which a native app picks when it starts listening (RFC 8252 7.3).
  */
-export const appRedirectAllowed = (client: AppClient, given: string) => {
+export const appRedirectAllowed = (client: { redirectUris: string[] }, given: string) => {
   const target = URL.parse(given);
 
   return client.redirectUris.some((listed) => {
@@ -58,14 +48,17 @@ export const appRedirectAllowed = (client: AppClient, given: string) => {
     return (
       url !== null &&
       target !== null &&
-      isLoopback(url) &&
-      isLoopback(target) &&
+      isLoopbackUrl(url) &&
+      isLoopbackUrl(target) &&
       url.hostname === target.hostname &&
       url.pathname === target.pathname &&
       url.search === target.search
     );
   });
 };
+
+export const redirectFits = (client: { redirectUris: string[] }, given: string) =>
+  OAuthRedirectUris.safeParse([...client.redirectUris, given]).success;
 
 /** A client id that is a metadata document's address: https, with a path, nothing else. */
 export const isMetadataAddress = (clientId: string) => {

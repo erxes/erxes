@@ -1,4 +1,4 @@
-import { API_KEY_KINDS, type API_KEY_ACCESS, type API_KEY_AREAS } from '../enums';
+import { API_KEY_KINDS, API_KEY_TYPES, type API_KEY_ACCESS, type API_KEY_AREAS } from '../enums';
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, jsonb, text, timestamp } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
@@ -40,6 +40,11 @@ export const apiKeys = pgTable(
     name: text().notNull(),
     secretHash: text().notNull(),
     kind: text({ enum: API_KEY_KINDS }).default('member').notNull(),
+    type: text({ enum: API_KEY_TYPES }).default('api').notNull(),
+    redirectUris: text()
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     areas: jsonb().$type<ApiKeyAreas>().default({}).notNull(),
     /** Regular keys: the plugins whose APIs it may call, read only or read and write. */
     pluginAccess: jsonb().$type<ApiKeyPlugins>().default({}).notNull(),
@@ -84,6 +89,15 @@ export const apiKeys = pgTable(
   (table) => [
     index('core_api_keys_org_user_idx').on(table.orgId, table.userId),
     check('core_api_keys_kind_check', inList(table.kind, API_KEY_KINDS)),
+    check('core_api_keys_type_check', inList(table.type, API_KEY_TYPES)),
+    check(
+      'core_api_keys_redirect_uris_check',
+      sql`${table.type} = 'oauth' OR cardinality(${table.redirectUris}) = 0`,
+    ),
+    check(
+      'core_api_keys_oauth_check',
+      sql`${table.type} = 'api' OR (${table.kind} <> 'member' AND ${table.plugin} IS NULL)`,
+    ),
     check(
       'core_api_keys_rules_check',
       sql`${table.kind} = 'member' OR ${table.permissions} IS NOT NULL`,

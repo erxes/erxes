@@ -1,5 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
+import { ApiKey } from './apiKeys';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 const { APP_REQUEST_INVALID } = ERRORS;
@@ -17,7 +18,10 @@ export const AppConsent = z.object({
   address: z.string().nullable(),
   /** Where the browser goes back to after the member answers. */
   redirectHost: z.string(),
+  /** An organisation's app is connected from this address for the first time: allowing saves it. */
+  newRedirect: z.boolean(),
   organisation: z.string(),
+  access: ApiKey.pick({ kind: true, areas: true, pluginAccess: true }).nullable(),
 });
 
 export type AppConsent = z.infer<typeof AppConsent>;
@@ -43,7 +47,7 @@ export const oauthConsentContract = {
       path: '/oauth-consent',
       summary: 'Allow or refuse an app',
       description:
-        'Allowing gives the app a one-time code at its redirect address, for tokens that act as the member through the MCP server; refusing sends it access_denied. Either way the answer is where the browser goes next',
+        'Allowing gives the app a one-time code at its redirect address, for tokens that act as the member through the MCP server; refusing sends it access_denied. Either way the answer is where the browser goes next. With newRedirect, allowing saves the address on the app and refusing goes to erxes; 400 APP_REQUEST_INVALID when another member than its maker answers',
     })
     .input(ConsentRequest.extend({ allow: z.boolean() }))
     .output(z.object({ redirectTo: z.string() })),
