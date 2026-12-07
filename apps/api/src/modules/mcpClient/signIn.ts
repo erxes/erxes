@@ -8,15 +8,15 @@ import {
   callbackUrl,
   exchangeCode,
   newState,
-  registerErxes,
   serverMcpClient,
   type State,
 } from './oauth';
+import { signInRefused, testSignIn } from './registeredApp';
 import { editableServer } from './queries';
 import { discoverMcpIcon } from './icon';
 import { listTools, serverInfoOf, withClient } from './remote';
 
-const registered = async (id: string, redirectUri: string) => {
+const registered = async (id: string) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
   const meta = loaded.row.oauthMeta;
 
@@ -28,26 +28,22 @@ const registered = async (id: string, redirectUri: string) => {
 
   if (server) return { ...meta, clientId: server.clientId };
 
-  if (meta.clientId) return { ...meta, clientId: meta.clientId };
+  if (meta.clientId && !meta.dynamicClient) return { ...meta, clientId: meta.clientId };
 
-  const { registrationEndpoint } = meta;
+  const test = await testSignIn(meta);
 
-  if (!registrationEndpoint) {
-    throw fail('NOT_SET_UP', "Add the client id from the server's developer settings");
-  }
+  if (!test.ready) throw signInRefused(test.refused);
 
-  const client = await registerErxes({ ...meta, registrationEndpoint }, redirectUri).catch(
-    (error: unknown) => {
-      throw fail('MCP_REFUSED', `The server refused to register erxes: ${String(error)}`);
-    },
-  );
+  const { app } = test;
 
-  const next = { ...meta, clientId: client.clientId, dynamicClient: true };
+  if (meta.clientId === app.clientId) return { ...meta, clientId: app.clientId };
+
+  const next = { ...meta, clientId: app.clientId, dynamicClient: true };
 
   await withOrg(requestOrgId(), async (tx) => {
     const secretId = await saveSealed(
       tx,
-      { ...loaded.sealed, clientSecret: client.clientSecret },
+      { ...loaded.sealed, clientSecret: app.clientSecret },
       loaded.row.secretId,
     );
 
@@ -62,7 +58,7 @@ const registered = async (id: string, redirectUri: string) => {
 
 export const authorizeServer = async (id: string, returnTo?: string) => {
   const redirectUri = await withOrg(requestOrgId(), callbackUrl);
-  const meta = await registered(id, redirectUri);
+  const meta = await registered(id);
 
   const state = newState({
     orgId: requestOrgId(),

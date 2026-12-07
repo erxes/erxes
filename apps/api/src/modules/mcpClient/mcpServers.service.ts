@@ -19,6 +19,7 @@ import { ownerFor } from './access';
 import { authHeaders, type Sealed, saveSealed } from './credentials';
 import { callbackUrl, discoverOAuth, serverMcpClient } from './oauth';
 import { editableServer, freeSlug, listed, nameFrom, reached, visibleServer } from './queries';
+import { type SignInTest, signInRefused, testSignIn } from './registeredApp';
 import { discoverMcpIcon } from './icon';
 import { type Endpoint, knock, listTools, serverInfoOf, serverNameOf, withClient } from './remote';
 
@@ -66,6 +67,7 @@ const countProbe = async () => {
 const signInOf = (
   meta: Awaited<ReturnType<typeof discoverOAuth>>,
   wwwAuthenticate: string | null,
+  test: SignInTest | null,
 ): Pick<McpProbe, 'auth' | 'authMethods' | 'oauth'> => {
   if (!meta) {
     const challenge = wwwAuthenticate?.trim() ?? '';
@@ -81,12 +83,16 @@ const signInOf = (
     };
   }
 
+  const ready = test === null || test.ready;
+
   return {
-    auth: 'oauth',
-    authMethods: ['oauth'],
+    auth: ready ? 'oauth' : 'bearer',
+    authMethods: ['oauth', 'bearer'],
     oauth: {
       issuer: meta.issuer,
       dynamicRegistration: Boolean(meta.registrationEndpoint),
+      ready,
+      refused: test && !test.ready ? test.refused : null,
       serverApp: serverMcpClient(meta) !== null,
       scopes: meta.scopes,
     },
@@ -124,7 +130,9 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
     discoverMcpIcon(url),
   ]);
 
-  return { ...base, ...signInOf(meta, answer.wwwAuthenticate), iconUrl };
+  const test = meta && !serverMcpClient(meta) ? await testSignIn(meta) : null;
+
+  return { ...base, ...signInOf(meta, answer.wwwAuthenticate, test), iconUrl };
 };
 
 const missing = (field: string, message: string) =>
@@ -152,7 +160,15 @@ export const oauthMetaFor = async (url: string, clientId: string | undefined) =>
 
   if (!meta) throw fail('MCP_REFUSED', 'This server has no OAuth sign-in');
 
-  return { ...meta, clientId: serverMcpClient(meta) ? null : (clientId ?? null) };
+  if (serverMcpClient(meta)) return { ...meta, clientId: null };
+
+  if (clientId) return { ...meta, clientId };
+
+  const test = await testSignIn(meta);
+
+  if (!test.ready) throw signInRefused(test.refused);
+
+  return { ...meta, clientId: null };
 };
 
 const ORG_CONNECTORS = 20;

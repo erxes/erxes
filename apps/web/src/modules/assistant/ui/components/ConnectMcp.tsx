@@ -9,7 +9,7 @@ import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 import { useCan } from '~/modules/auth/session';
 import {
   type AuthDraft,
-  AuthFields,
+  ProbedAuthFields,
   credentialsOf,
   emptyAuth,
 } from '~/modules/settings/assistant/connectors/AuthFields';
@@ -37,11 +37,16 @@ interface FoundIcon {
   iconUrl: string | null;
 }
 
-type FormProps = ConnectProps & { list: McpServer[]; onFound: (found: FoundIcon | null) => void };
+type FormProps = ConnectProps & {
+  title: string;
+  list: McpServer[];
+  onFound: (found: FoundIcon | null) => void;
+};
 
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
-const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound }: FormProps) => {
+const useMcpForm = (props: FormProps) => {
+  const { card, target, label, title, scope: wanted, onDone, onFailed, list, onFound } = props;
   const returnTo = useReturnTo();
   const manages = useCan()('assistant.manage');
   const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
@@ -59,13 +64,19 @@ const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound 
 
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const [done, setDone] = useState<Connected | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const failed = (reason: string) => {
+    setProblem(reason);
+    onFailed(title, reason);
+  };
 
   const probe = useProbe((result) => {
     setAuth(emptyAuth(result.auth));
     onFound({ url: result.url, iconUrl: result.iconUrl });
   });
 
-  const signIn = useSignIn();
+  const signIn = useSignIn(failed);
   const rememberSignIn = useRememberSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
@@ -80,12 +91,14 @@ const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound 
     setAuth(emptyAuth(server.auth));
     setDone(mcpConnected(server));
     onDone(mcpConnected(server));
-  });
+  }, failed);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!found) return url.trim() && probe.run(url.trim());
+
+    setProblem(null);
 
     const waiting = list.find(
       (server) =>
@@ -111,6 +124,7 @@ const useMcpForm = ({ card, target, label, scope: wanted, onDone, list, onFound 
     probe,
     found,
     done,
+    problem,
     submit,
     pending: probe.checking(url) || add.isPending || signIn.isPending,
   };
@@ -152,15 +166,8 @@ const McpForm = (props: FormProps) => {
         <>
           <Found probe={found} />
           <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
-          <AuthFields
-            methods={found.authMethods}
-            draft={auth}
-            onChange={setAuth}
-            keep={false}
-            registers={Boolean(found.oauth?.dynamicRegistration)}
-            serverApp={Boolean(found.oauth?.serverApp)}
-            callbackUrl={found.callbackUrl}
-          />
+          <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
+          <Problem text={form.problem} />
           <Button type="submit" size="sm" className="self-end" disabled={form.pending}>
             {auth.auth === 'oauth' ? <IconLogin2 /> : <IconPlugConnected />}
             {auth.auth === 'oauth' ? t('sign-in', 'Sign in') : t('connect', 'Connect')}
@@ -201,7 +208,13 @@ export const ConnectMcp = (props: ConnectProps) => {
             <>
               <Problem text={returned.error} onRetry={returned.retry} />
               {live ? (
-                <McpForm key={target ?? ''} {...props} list={list} onFound={setFoundIcon} />
+                <McpForm
+                  key={target ?? ''}
+                  {...props}
+                  title={title}
+                  list={list}
+                  onFound={setFoundIcon}
+                />
               ) : (
                 <p className="text-xs text-muted-foreground">
                   {t('not-connected', 'Not connected')}

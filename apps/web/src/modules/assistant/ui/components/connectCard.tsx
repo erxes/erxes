@@ -32,6 +32,7 @@ export interface ConnectProps {
   live: boolean;
   returned: Returned;
   onDone: (connected: Connected) => void;
+  onFailed: (name: string, reason: string) => void;
 }
 
 export const ConnectCard = ({

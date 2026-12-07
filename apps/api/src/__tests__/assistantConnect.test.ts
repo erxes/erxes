@@ -98,6 +98,40 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
     expect(sent).not.toMatch(/callbackUrl|clientId|clientSecret|secretId|oauthMeta/);
   });
 
+  it('tests an MCP server for the agent: the ways that work, and why sign-in was refused', async () => {
+    const url = mcp.url('/oauth/mcp');
+
+    mcp.approvedAppsOnly(true);
+
+    try {
+      model.script(callThen('checkMcpServer', { url }));
+      await ask('Connect the notes server');
+
+      expect(JSON.parse(model.lastToolResult() ?? '')).toEqual({
+        name: null,
+        ways: ['oauth', 'bearer'],
+        recommended: 'bearer',
+        signIn: { ready: false, refused: `${new URL(url).host} only lets approved apps sign in` },
+        toolsCount: 0,
+      });
+    } finally {
+      mcp.approvedAppsOnly(false);
+    }
+
+    model.script(callThen('checkMcpServer', { url }));
+    await ask('Try it again');
+
+    expect(JSON.parse(model.lastToolResult() ?? '')).toMatchObject({
+      recommended: 'oauth',
+      signIn: { ready: true, refused: null },
+    });
+
+    model.script(callThen('checkMcpServer', { url: mcp.url('/nothing/here') }));
+    await ask('And this one');
+
+    expect(model.lastToolResult()).toContain('No MCP server answers at this address');
+  });
+
   it('hides sign-in parts of an MCP address and lists at most 50 servers', async () => {
     await adminDb()
       .insert(mcpServers)

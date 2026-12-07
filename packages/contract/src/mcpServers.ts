@@ -67,7 +67,7 @@ export const McpServer = createSelectSchema(mcpServers, {
 
 export type McpServer = z.infer<typeof McpServer>;
 
-const ServerUrl = z
+export const ServerUrl = z
   .url({ protocol: /^https?$/ })
   .trim()
   .max(2000);
@@ -98,6 +98,8 @@ export const McpProbe = z.object({
     .object({
       issuer: z.string().nullable(),
       dynamicRegistration: z.boolean(),
+      ready: z.boolean(),
+      refused: z.string().nullable(),
       serverApp: z.boolean(),
       scopes: z.array(z.string()),
     })
@@ -144,7 +146,7 @@ export const mcpServersContract = {
       path: '/mcp-servers/probe',
       summary: 'Check an MCP server',
       description:
-        'How the remote MCP server at `url` signs in (none, OAuth, or a token) and, when it is open, its tools. 400 INVALID_URL for a private, non-https or erxes address, 502 MCP_UNREACHABLE when it does not answer as an MCP server, 429 TOO_MANY_REQUESTS past 30 checks a minute',
+        "How the remote MCP server at `url` signs in (none, OAuth, or a token) and, when it is open, its tools. For OAuth it registers erxes with the server once and keeps that app: `oauth.ready` says whether sign-in works without the organisation's own app, `oauth.refused` why the server turned erxes away. 400 INVALID_URL for a private, non-https or erxes address, 502 MCP_UNREACHABLE when it does not answer as an MCP server, 429 TOO_MANY_REQUESTS past 30 checks a minute",
       spec: readsByPost,
     })
     .input(z.object({ url: ServerUrl }))

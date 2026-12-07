@@ -123,6 +123,11 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
     done: t('step.connectable', 'Checked what can connect'),
     failed: t('step.connectable-failed', 'Could not check what can connect'),
   }),
+  checkMcpServer: (t) => ({
+    running: t('step.server-check-running', 'Testing the connection'),
+    done: t('step.server-check', 'Tested the connection'),
+    failed: t('step.server-check-failed', 'Could not reach the server'),
+  }),
   runCode: (t) => ({
     running: t('step.code-running', 'Running a program'),
     done: t('step.code-done', 'Ran a program'),

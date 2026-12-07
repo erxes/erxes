@@ -18,13 +18,15 @@ const useHandlers = () => {
   };
 };
 
-export const useSignIn = () => {
+const told = (onFailed: (reason: string) => void) => (error: unknown) => onFailed(messageOf(error));
+
+export const useSignIn = (onFailed?: (reason: string) => void) => {
   const { onError } = useHandlers();
 
   return useMutation(
     orpc.assistant.authorizeMcpServer.mutationOptions({
       onSuccess: ({ url }) => window.location.assign(url),
-      onError,
+      onError: onFailed ? told(onFailed) : onError,
     }),
   );
 };
@@ -76,7 +78,10 @@ export const useRemoveConnector = () => {
   );
 };
 
-export const useAddConnector = (onAdded: (server: McpServer) => void) => {
+export const useAddConnector = (
+  onAdded: (server: McpServer) => void,
+  onFailed?: (reason: string) => void,
+) => {
   const { onError, refresh } = useHandlers();
 
   return useMutation(
@@ -85,7 +90,7 @@ export const useAddConnector = (onAdded: (server: McpServer) => void) => {
         onAdded(server);
         await refresh();
       },
-      onError,
+      onError: onFailed ? told(onFailed) : onError,
     }),
   );
 };

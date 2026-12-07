@@ -1,13 +1,19 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import type { McpProbe, McpServer } from '@erxes/core-contract/mcpServers';
-import { IconCircleCheck, IconLoader2, IconLogin2 } from '@tabler/icons-react';
+import { IconCircleCheck, IconInfoCircle, IconLoader2, IconLogin2 } from '@tabler/icons-react';
 import { Input, Label, useToast } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormSheet } from '~/components/FormSheet';
 import { useCan } from '~/modules/auth/session';
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
-import { type AuthDraft, AuthFields, credentialsOf, emptyAuth } from './AuthFields';
+import {
+  type AuthDraft,
+  AuthFields,
+  credentialsOf,
+  emptyAuth,
+  ProbedAuthFields,
+} from './AuthFields';
 import { useAddConnector, useProbe, useSignIn, useUpdateConnector } from './useConnectors';
 
 const hostOf = (url: string | null) => {
@@ -20,18 +26,26 @@ const hostOf = (url: string | null) => {
 
 export const Found = ({ probe }: { probe: McpProbe }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
-  const Icon = probe.auth === 'oauth' ? IconLogin2 : IconCircleCheck;
+  const ownApp = probe.oauth !== null && !probe.oauth.ready;
+  const Icon = ownApp ? IconInfoCircle : probe.auth === 'oauth' ? IconLogin2 : IconCircleCheck;
+
+  const keyed =
+    probe.authMethods.length === 1
+      ? t('found-bearer', 'Needs a bearer token')
+      : t('found-key', 'Needs a token or headers');
+
+  const signIn = ownApp
+    ? (probe.oauth?.refused ?? t('found-own-app', 'Sign-in needs your own app'))
+    : t('found-oauth', 'Signs in with {{host}}', {
+        host: hostOf(probe.oauth?.issuer ?? null) ?? hostOf(probe.url),
+      });
 
   const text =
     probe.auth === 'none'
       ? t('found-open', '{{count}} tools, no sign-in', { count: probe.tools.length })
-      : probe.auth === 'oauth'
-        ? t('found-oauth', 'Signs in with {{host}}', {
-            host: hostOf(probe.oauth?.issuer ?? null) ?? hostOf(probe.url),
-          })
-        : probe.authMethods.length === 1
-          ? t('found-bearer', 'Needs a bearer token')
-          : t('found-key', 'Needs a token or headers');
+      : probe.oauth
+        ? signIn
+        : keyed;
 
   return (
     <p className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
@@ -188,15 +202,7 @@ export const AddConnectorSheet = ({
             scope={scope}
             onChange={setScope}
           />
-          <AuthFields
-            methods={found.authMethods}
-            draft={auth}
-            onChange={setAuth}
-            keep={false}
-            registers={Boolean(found.oauth?.dynamicRegistration)}
-            serverApp={Boolean(found.oauth?.serverApp)}
-            callbackUrl={found.callbackUrl}
-          />
+          <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
         </>
       )}
     </FormSheet>
@@ -269,10 +275,8 @@ export const EditConnectorSheet = ({
           draft={auth}
           onChange={setAuth}
           keep={auth.auth === server.auth}
-          registers={
-            reprobed
-              ? Boolean(reprobed.oauth?.dynamicRegistration)
-              : server.dynamicClient || !server.clientId
+          ready={
+            reprobed ? Boolean(reprobed.oauth?.ready) : server.dynamicClient || !server.clientId
           }
           serverApp={reprobed ? Boolean(reprobed.oauth?.serverApp) : server.serverApp}
           callbackUrl={reprobed?.callbackUrl ?? null}

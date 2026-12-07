@@ -56,8 +56,8 @@ describe('MCP connectors', { timeout: 120_000 }, () => {
     expect(header).toMatchObject({ authMethods: ['bearer', 'headers'], oauth: null });
     expect(oauth).toMatchObject({
       auth: 'oauth',
-      authMethods: ['oauth'],
-      oauth: { issuer: mcp.url('/as'), dynamicRegistration: true, scopes: ['notes'] },
+      authMethods: ['oauth', 'bearer'],
+      oauth: { issuer: mcp.url('/as'), ready: true, refused: null, scopes: ['notes'] },
     });
     expect(oauth.callbackUrl).toContain('/core/v1/mcp-servers/oauth/callback');
   });
