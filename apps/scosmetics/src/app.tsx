@@ -75,7 +75,7 @@ function Toast(): ReactElement {
 function Route({ path, clock, detail }: { path: string; clock: number; detail?: ProductDetail }): ReactElement {
   if (path === '/') return <Home clock={clock} />;
   if (path === '/products' || path === '/category' || path === '/saled-products') return <Catalog clock={clock} sale={path === '/saled-products'} />;
-  if (path === '/brands') return <BrandGallery standalone />;
+  if (path === '/brands') return <BrandGallery />;
   if (path === '/about') return <><PageIntro label="S cosmetics" title="Бидний тухай" /><section className="wrap section about">
     <Photo url={photography.about} alt="S cosmetics" /><div><h2>S cosmetics</h2><p>{shop.description}</p><ActionLink href="/brands">Брэндүүдтэй танилцах</ActionLink></div>
   </section></>;
