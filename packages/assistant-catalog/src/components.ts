@@ -227,6 +227,6 @@ export const ConnectApi = {
         .describe('personal for the member alone, org for the whole team.'),
     })
     .describe(
-      'A secure card where the member signs in or enters a key straight into the erxes vault. You never see what they enter; their next message says it is connected or why it could not connect.',
+      'A secure card where the member signs in or enters a key straight into the erxes vault. You never see what they enter; their next message says it is connected, and a member whose card failed can send you why.',
     ),
 };

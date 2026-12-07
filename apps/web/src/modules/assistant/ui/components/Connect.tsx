@@ -26,7 +26,7 @@ export const Connect = createComponentImplementation(ConnectApi, ({ props, conte
     [press, context],
   );
 
-  const fail = useCallback(
+  const ask = useCallback(
     (name: string, reason: string) => {
       press(`Could not connect ${name}: ${reason}`);
       void context.dispatchAction({ event: { name: 'connectFailed', context: {} } });
@@ -58,7 +58,7 @@ export const Connect = createComponentImplementation(ConnectApi, ({ props, conte
     live: host.live,
     returned: back.lookup ? { done: null, ...back.lookup } : returned,
     onDone: send,
-    onFailed: fail,
+    onAsk: ask,
   };
 
   return props.kind === 'mcp' ? <ConnectMcp {...shared} /> : <ConnectIntegration {...shared} />;

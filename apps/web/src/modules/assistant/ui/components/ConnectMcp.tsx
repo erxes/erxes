@@ -1,6 +1,6 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
-import { IconLoader2, IconLogin2, IconPlugConnected } from '@tabler/icons-react';
+import { IconLoader2, IconLogin2, IconPlugConnected, IconSparkles } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import {
   useConnectors,
   useProbe,
   useSignIn,
+  useUpdateConnector,
 } from '~/modules/settings/assistant/connectors/useConnectors';
 import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
 import {
@@ -46,7 +47,7 @@ type FormProps = ConnectProps & {
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
 const useMcpForm = (props: FormProps) => {
-  const { card, target, label, title, scope: wanted, onDone, onFailed, list, onFound } = props;
+  const { card, target, label, title, scope: wanted, onDone, onAsk, list, onFound } = props;
   const returnTo = useReturnTo();
   const manages = useCan()('assistant.manage');
   const open: IntegrationScope[] = manages ? ['personal', 'org'] : ['personal'];
@@ -57,18 +58,19 @@ const useMcpForm = (props: FormProps) => {
 
   const [url, setUrlState] = useState(target ?? '');
 
-  const setUrl = (next: string) => {
-    setUrlState(next);
-    onFound(null);
-  };
-
-  const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
+  const [auth, setAuthState] = useState<AuthDraft>(() => emptyAuth('none'));
   const [done, setDone] = useState<Connected | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const failed = (reason: string) => {
-    setProblem(reason);
-    onFailed(title, reason);
+  const setUrl = (next: string) => {
+    setUrlState(next);
+    setProblem(null);
+    onFound(null);
+  };
+
+  const setAuth = (next: AuthDraft) => {
+    setAuthState(next);
+    setProblem(null);
   };
 
   const probe = useProbe((result) => {
@@ -76,7 +78,7 @@ const useMcpForm = (props: FormProps) => {
     onFound({ url: result.url, iconUrl: result.iconUrl });
   });
 
-  const signIn = useSignIn(failed);
+  const signIn = useSignIn(setProblem);
   const rememberSignIn = useRememberSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
@@ -91,7 +93,9 @@ const useMcpForm = (props: FormProps) => {
     setAuth(emptyAuth(server.auth));
     setDone(mcpConnected(server));
     onDone(mcpConnected(server));
-  }, failed);
+  }, setProblem);
+
+  const saveApp = useUpdateConnector((server) => authorize(server.id), setProblem);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -108,7 +112,11 @@ const useMcpForm = (props: FormProps) => {
         server.status === 'needs_auth',
     );
 
-    if (auth.auth === 'oauth' && waiting) return authorize(waiting.id);
+    if (auth.auth === 'oauth' && waiting) {
+      const app = credentialsOf(auth);
+
+      return app.clientId ? saveApp.mutate({ id: waiting.id, ...app }) : authorize(waiting.id);
+    }
 
     add.mutate({
       url: found.url,
@@ -125,8 +133,9 @@ const useMcpForm = (props: FormProps) => {
     found,
     done,
     problem,
+    ask: () => problem && onAsk(title, problem),
     submit,
-    pending: probe.checking(url) || add.isPending || signIn.isPending,
+    pending: probe.checking(url) || add.isPending || saveApp.isPending || signIn.isPending,
   };
 };
 
@@ -167,7 +176,12 @@ const McpForm = (props: FormProps) => {
           <Found probe={found} />
           <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
           <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
-          <Problem text={form.problem} />
+          <Problem text={form.problem}>
+            <Button type="button" size="sm" variant="ghost" onClick={form.ask}>
+              <IconSparkles />
+              {t('ask', 'Ask assistant')}
+            </Button>
+          </Problem>
           <Button type="submit" size="sm" className="self-end" disabled={form.pending}>
             {auth.auth === 'oauth' ? <IconLogin2 /> : <IconPlugConnected />}
             {auth.auth === 'oauth' ? t('sign-in', 'Sign in') : t('connect', 'Connect')}

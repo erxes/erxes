@@ -49,16 +49,19 @@ export const useSyncConnector = () => {
   );
 };
 
-export const useUpdateConnector = (onDone?: () => void) => {
+export const useUpdateConnector = (
+  onDone?: (server: McpServer) => void,
+  onFailed?: (reason: string) => void,
+) => {
   const { onError, refresh } = useHandlers();
 
   return useMutation(
     orpc.assistant.updateMcpServer.mutationOptions({
-      onSuccess: async () => {
-        onDone?.();
+      onSuccess: async (server) => {
+        onDone?.(server);
         await refresh();
       },
-      onError,
+      onError: onFailed ? told(onFailed) : onError,
     }),
   );
 };

@@ -16,7 +16,7 @@ import { editableServer } from './queries';
 import { discoverMcpIcon } from './icon';
 import { listTools, serverInfoOf, withClient } from './remote';
 
-const registered = async (id: string) => {
+const registered = async (id: string, redirectUri: string) => {
   const loaded = await withOrg(requestOrgId(), (tx) => editableServer(tx, id));
   const meta = loaded.row.oauthMeta;
 
@@ -28,15 +28,21 @@ const registered = async (id: string) => {
 
   if (server) return { ...meta, clientId: server.clientId };
 
-  if (meta.clientId && !meta.dynamicClient) return { ...meta, clientId: meta.clientId };
+  const own = meta.clientId ? { ...meta, clientId: meta.clientId } : null;
 
-  const test = await testSignIn(meta);
+  if (own && !meta.dynamicClient) return own;
 
-  if (!test.ready) throw signInRefused(test.refused);
+  const test = await testSignIn(meta, redirectUri);
+
+  if (!test.ready) {
+    if (own) return own;
+
+    throw signInRefused(test.refused);
+  }
 
   const { app } = test;
 
-  if (meta.clientId === app.clientId) return { ...meta, clientId: app.clientId };
+  if (own && (own.clientId === app.clientId || loaded.row.status !== 'needs_auth')) return own;
 
   const next = { ...meta, clientId: app.clientId, dynamicClient: true };
 
@@ -58,7 +64,7 @@ const registered = async (id: string) => {
 
 export const authorizeServer = async (id: string, returnTo?: string) => {
   const redirectUri = await withOrg(requestOrgId(), callbackUrl);
-  const meta = await registered(id);
+  const meta = await registered(id, redirectUri);
 
   const state = newState({
     orgId: requestOrgId(),

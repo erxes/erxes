@@ -29,6 +29,7 @@ describe('MCP connectors: sign-in is tested before it is offered', { timeout: 12
       });
 
       await expect(t.owner().assistant.addMcpServer({ url, auth: 'oauth' })).rejects.toMatchObject({
+        status: 400,
         code: 'MCP_REFUSED',
         message: `${refused}: use a token or your own app`,
       });
@@ -70,6 +71,11 @@ describe('MCP connectors: sign-in is tested before it is offered', { timeout: 12
       clientId: 'dcr-client',
     });
     expect(mcp.seen.registered).toBe(before + 1);
+
+    const audit = await t.owner().audit.list({ action: 'mcp_server.app_registered' });
+
+    expect(audit.data).toHaveLength(1);
+    expect(audit.data[0]).toMatchObject({ metadata: { clientId: 'dcr-client' } });
   });
 
   it('keeps one organisation’s app out of another’s', async () => {

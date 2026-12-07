@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { lockKeys } from '~/lib/locks';
 import { logger } from '~/logger';
+import { recordAudit } from '~/modules/audit/audit.service';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
 import { callbackUrl, registerErxes } from './oauth';
 
@@ -49,7 +50,7 @@ const storedApp = async (tx: Db, key: string, redirectUri: string) => {
   return app?.redirectUri === redirectUri ? app : null;
 };
 
-const keepApp = (key: string, app: App) =>
+const keepApp = (key: string, host: string, app: App) =>
   withOrg(requestOrgId(), async (tx) => {
     await lockKeys(tx, [`mcp-app:${requestOrgId()}:${key}`]);
 
@@ -75,14 +76,22 @@ const keepApp = (key: string, app: App) =>
       });
     }
 
+    await recordAudit(tx, {
+      action: 'mcp_server.app_registered',
+      targetType: 'mcp_server',
+      targetId: key,
+      targetLabel: host,
+      metadata: { clientId: app.clientId },
+    });
+
     return app;
   });
 
-export const testSignIn = async (meta: McpOAuthMeta): Promise<SignInTest> => {
+export const testSignIn = async (meta: McpOAuthMeta, at?: string): Promise<SignInTest> => {
   const key = keyOf(meta);
 
   const { redirectUri, stored } = await withOrg(requestOrgId(), async (tx) => {
-    const uri = await callbackUrl(tx);
+    const uri = at ?? (await callbackUrl(tx));
 
     return { redirectUri: uri, stored: await storedApp(tx, key, uri) };
   });
@@ -108,5 +117,5 @@ export const testSignIn = async (meta: McpOAuthMeta): Promise<SignInTest> => {
 
   if ('refused' in answer) return { ready: false, refused: answer.refused };
 
-  return { ready: true, app: await keepApp(key, { ...answer, redirectUri }) };
+  return { ready: true, app: await keepApp(key, host, { ...answer, redirectUri }) };
 };

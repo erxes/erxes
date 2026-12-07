@@ -58,7 +58,7 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
   const client = input.clientId !== undefined || input.clientSecret !== undefined;
 
   if (signIn || client) {
-    const own = row.oauthMeta?.dynamicClient ? null : row.oauthMeta?.clientId;
+    const own = row.oauthMeta?.dynamicClient && url !== row.url ? null : row.oauthMeta?.clientId;
     const meta = await oauthMetaFor(url, input.clientId ?? own ?? undefined);
 
     const clientSecret = input.clientSecret ?? (signIn ? undefined : loaded.sealed.clientSecret);
