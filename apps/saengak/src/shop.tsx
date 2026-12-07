@@ -27,7 +27,7 @@ export function ProductCard({ product, clock }: { product: Product; clock: numbe
   const collection = productCollection(product);
   const status = stockState(product);
   const badge = price.original !== null ? 'SALE' : isNew(product, clock) ? 'NEW ARRIVAL' :
-    bestsellerIds.includes(product.id) ? 'BESTSELLER' : null;
+    bestsellerIds.slice(0, 4).includes(product.id) ? 'BESTSELLER' : null;
   const direct = status !== 'out' && !product.variants.length && price.current !== null;
   return <article className={`product-card product-${collection?.tone ?? 'ivory'}`}>
     <div className="product-media">

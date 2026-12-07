@@ -58,7 +58,7 @@ export function Home({ clock }: { clock: number }): ReactElement {
       </div>
       <div className="hero-picture">
         <picture><source media="(max-width: 700px)" srcSet="/media/hero-mobile.webp" />
-          <img src="/media/hero.webp" alt="Saengak-ийн ногоон савлагаатай хөөсөн угаагч" width={876} height={984} {...{ fetchpriority: 'high' }} />
+          <img src="/media/hero.webp" alt="Saengak-ийн ногоон савлагаатай хөөсөн угаагч" width={721} height={984} {...{ fetchpriority: 'high' }} />
         </picture>
         {heroProduct && <a className="hero-caption" href={productPath(heroProduct)}>{heroProduct.name}<IconArrowRight size={16} /></a>}
       </div>
@@ -75,18 +75,18 @@ export function Home({ clock }: { clock: number }): ReactElement {
           <ActionLink href="/collections/luena">Luena үзэх <IconArrowRight size={17} /></ActionLink></div>
       </article>
     </section>
-    <WhySaengak />
+    <WhySaengak home />
     <section className="wrap section"><Heading label="THE CARE JOURNAL" title="Care, Considered" action={<TextLink href="/posts">Бүх зөвлөгөө</TextLink>} /><JournalGrid /></section>
     <RecentProducts clock={clock} />
     <SocialGallery />
   </>;
 }
 
-export function WhySaengak(): ReactElement {
+export function WhySaengak({ home = false }: { home?: boolean }): ReactElement {
   return <section className="wrap section why">
     <div className="why-brand"><img src="/media/logo.webp" alt="Saengak" width={240} height={240} loading="lazy" /></div>
     <div><p className="eyebrow"><IconLeaf size={17} /> WHY SAENGAK</p><h2>Care for Every Day</h2><blockquote>{shop.description}</blockquote>
-      <TextLink href="/about">Бидний тухай</TextLink></div>
+      <TextLink href={home ? "/about" : "/products"}>{home ? "Бидний тухай" : "Бүтээгдэхүүн үзэх"}</TextLink></div>
   </section>;
 }
 

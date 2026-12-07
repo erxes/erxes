@@ -46,7 +46,7 @@ const privatePaths = new Set(['/checkout', '/shopping-cart', '/account', '/accou
 const pages = [
   ...Object.entries({
     '/': name, '/products': 'Бүх бүтээгдэхүүн', '/category': 'Ангилал',
-    '/posts': 'Зөвлөгөө, мэдээ', '/videos': 'Saengak Films', '/about': 'Бидний тухай',
+    '/posts': 'Зөвлөгөө, мэдээ', '/videos': 'Saengak Journal', '/about': 'Бидний тухай',
     '/info': 'Хүргэлт, төлбөр, холбоо барих', '/contact': 'Холбоо барих', '/faq': 'Түгээмэл асуулт',
     '/checkout': 'Захиалгын лавлагаа', '/shopping-cart': 'Таны сагс', '/account': 'Миний бүртгэл',
     '/accounts/orders': 'Захиалгын түүх', '/collections': 'The Collections', '/wishlist': 'Wishlist', '/saled-products': 'Урамшуулал', '/404': 'Хуудас олдсонгүй',
@@ -61,7 +61,7 @@ function document(page) {
 <html lang="mn"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f8f5ea">
+<meta name="theme-color" content="#142d27">
 ${noIndex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <title>${escape(title)}</title>
 <meta name="description" content="${escape((page.description || description).slice(0, 170))}">
@@ -70,7 +70,7 @@ ${noIndex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta property="og:image" content="${escape(page.image || 'https://cdn.zochil.shop/9fcd65d4-08f4-49fb-94cd-894f2c87d72c.jpg')}">
 <link rel="icon" type="image/webp" href="/media/logo.webp">
 <link rel="preload" href="/fonts/playfair-latin.woff2" as="font" type="font/woff2" crossorigin>
-${page.path === '/' ? '<link rel="preload" href="/media/hero.webp" media="(min-width: 721px)" as="image" fetchpriority="high">' : ''}
+${page.path === '/' ? '<link rel="preload" href="/media/hero.webp" media="(min-width: 701px)" as="image" fetchpriority="high">' : ''}
 <link rel="stylesheet" href="${asset(entry[1].cssBundle)}">
 </head><body>
 <div id="root" data-path="${page.path}" data-clock="${clock}">${renderPage(page.path, clock)}</div>
