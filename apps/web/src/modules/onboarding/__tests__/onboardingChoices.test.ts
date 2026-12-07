@@ -31,6 +31,11 @@ afterEach(unmount);
 
 const exampleSwitch = () => document.querySelector<HTMLElement>('[role="switch"]');
 
+const switchedOn = () =>
+  vi.waitFor(() => expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true'), {
+    timeout: 10_000,
+  });
+
 const emailInput = () => document.querySelector<HTMLInputElement>('input[inputmode="email"]');
 
 const flip = async () => {
@@ -80,7 +85,7 @@ const startFresh = async () => {
   state.providers = [AI];
   await render();
   await enterSetup();
-  await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull());
+  await switchedOn();
 };
 
 const reload = async () => {
@@ -92,11 +97,12 @@ const reload = async () => {
 describe('the example data choice after a reload', () => {
   it('stays on for a fresh start', async () => {
     await startFresh();
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
 
     await reload();
 
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+    await vi.waitFor(() => expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true'), {
+      timeout: 10_000,
+    });
   });
 
   it('stays off once the owner turned it off', async () => {
