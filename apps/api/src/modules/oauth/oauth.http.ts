@@ -76,7 +76,9 @@ oauthRouter.get('/authorize', async (req: Request, res: Response) => {
   const client = await clientOf(query.client_id);
 
   // Until the redirect address is known to be the client's, errors are shown here, never sent there.
-  if (!client || (client.kind !== 'org' && !client.redirectUris.length)) {
+  if ('refused' in client) return oauthError(res, 400, 'invalid_client', client.refused);
+
+  if (client.kind !== 'org' && !client.redirectUris.length) {
     return oauthError(res, 400, 'invalid_client', 'Unknown app');
   }
 
@@ -184,7 +186,7 @@ tokenRouter.post('/token', async (req: Request, res: Response) => {
 
   const client = await clientOf(credentials.id);
 
-  if (!client) return oauthError(res, 401, 'invalid_client', 'Unknown app');
+  if ('refused' in client) return oauthError(res, 401, 'invalid_client', client.refused);
 
   if (client.kind === 'org' && !sameHash(client.secretHash, credentials.secret ?? '')) {
     return oauthError(res, 401, 'invalid_client', 'The client secret is not valid');
