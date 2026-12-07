@@ -71,22 +71,21 @@ CREATE INDEX "core_ebarimt_receipts_number_idx" ON "core_ebarimt_receipts" USING
 -- eBarimt receipts are a list views belong to.
 ALTER TABLE "core_views" DROP CONSTRAINT "core_views_record_type_check";--> statement-breakpoint
 ALTER TABLE "core_views" ADD CONSTRAINT "core_views_record_type_check" CHECK ("core_views"."record_type" IN ('customer', 'lead', 'company', 'company_lead', 'product', 'ebarimt_receipt') OR "core_views"."record_type" ~ '^[a-z][a-z0-9_]*:[a-z][a-z0-9_]*$');--> statement-breakpoint
--- Seeing eBarimt receipts gets its own permission. Roles that saw them with payments.manage
--- until now keep doing so.
+-- Whether a config charges VAT and city tax, apart from their percents: 0 % is a rate, not none.
+ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_vat" boolean DEFAULT true NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_city_tax" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+-- The rows below are every organisation's: read and changed as the system, then back.
 SELECT set_config('app.system', 'on', true);
 --> statement-breakpoint
+-- Seeing eBarimt receipts gets its own permission. Roles that saw them with payments.manage
+-- until now keep doing so.
 UPDATE core_roles
 SET permissions = array_append(permissions, 'ebarimt.view'), updated_at = now()
 WHERE 'payments.manage' = ANY(permissions) AND NOT 'ebarimt.view' = ANY(permissions);
 --> statement-breakpoint
-SELECT set_config('app.system', '', true);
---> statement-breakpoint
--- Whether a config charges VAT and city tax, apart from their percents: 0 % is a rate, not none.
-ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_vat" boolean DEFAULT true NOT NULL;--> statement-breakpoint
-ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_city_tax" boolean DEFAULT false NOT NULL;--> statement-breakpoint
--- A config charged a tax when its percent was above 0; the flags say so from now on.
-SELECT set_config('app.system', 'on', true);
---> statement-breakpoint
-UPDATE "core_ebarimt_settings" SET "has_vat" = "vat_percent" > 0, "has_city_tax" = "city_tax_percent" > 0;
+-- A config charged a tax when its percent was above 0; the flags say so from now on. Only the
+-- configs the defaults got wrong change.
+UPDATE "core_ebarimt_settings" SET "has_vat" = "vat_percent" > 0, "has_city_tax" = "city_tax_percent" > 0
+WHERE "has_vat" <> ("vat_percent" > 0) OR "has_city_tax" <> ("city_tax_percent" > 0);
 --> statement-breakpoint
 SELECT set_config('app.system', '', true);
