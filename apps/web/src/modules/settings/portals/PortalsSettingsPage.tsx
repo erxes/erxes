@@ -21,6 +21,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { useReturnTrip } from '~/modules/navigation/returnTrip';
 import { pluginTitle, useInstalledPlugins } from '~/modules/products/useCatalogContext';
 
 const NoPortals = () => {
@@ -86,6 +87,7 @@ const NewPortal = () => {
   const { toast } = useToast();
   const client = useQueryClient();
   const navigate = useNavigate();
+  const returnTrip = useReturnTrip();
   const nameId = useId();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -94,7 +96,8 @@ const NewPortal = () => {
     orpc.portals.create.mutationOptions({
       onSuccess: (portal) => {
         void client.invalidateQueries({ queryKey: orpc.portals.list.key() });
-        void navigate(paths.settings.portalOf(portal.id));
+
+        if (!returnTrip()) void navigate(paths.settings.portalOf(portal.id));
       },
       onError: (failure) =>
         toast({

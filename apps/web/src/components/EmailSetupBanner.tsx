@@ -3,7 +3,7 @@ import { orpc } from '@erxes/core-contract/client';
 import { IconMailOff } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 
 const PROVIDERS: Record<EmailSender['provider'], string> = {
@@ -46,9 +46,9 @@ export const EmailAlert = ({
         <p className="font-medium">{title}</p>
         <p>{description}</p>
         {settingsLink && (
-          <Link className="font-medium underline" to={paths.settings.email}>
+          <DetourLink className="font-medium underline" to={paths.settings.email}>
             {t('link', 'Settings › Organization email')}
-          </Link>
+          </DetourLink>
         )}
       </div>
     </div>

@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { buttonVariants, Combobox, Command, EntityPicker, IconTip, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { useDebounce } from 'use-debounce';
 import { paths } from '~/lib/paths';
 
@@ -203,13 +203,13 @@ const NotConnected = ({ integration, message }: { integration: string; message: 
 
   return (
     <IconTip label={message}>
-      <Link
+      <DetourLink
         to={paths.settings.integration(integration)}
         aria-label={t('open-integration', 'Open the integration')}
         className={buttonVariants({ variant: 'outline', size: 'icon' })}
       >
         <IconPlugConnected />
-      </Link>
+      </DetourLink>
     </IconTip>
   );
 };

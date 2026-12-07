@@ -20,7 +20,7 @@ import {
   AppBreadcrumb,
   Tabs,
 } from 'erxes-ui';
-import { parseAsStringLiteral, useQueryState } from 'nuqs';
+import { parseAsBoolean, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -235,7 +235,7 @@ const useKeyTab = () => {
 export const ApiKeysPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys' });
   const { tab, setTab, pluginKeys, appKeys, portalKeys } = useKeyTab();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useQueryState('new', parseAsBoolean.withDefault(false));
   const [secret, setSecret] = useState<string | null>(null);
 
   return (
@@ -247,7 +247,7 @@ export const ApiKeysPage = () => {
           />
         </PageHeader.Start>
         <PageHeader.End>
-          <CreateKey onPortalKey={() => setCreating(true)} />
+          <CreateKey onPortalKey={() => void setCreating(true)} />
         </PageHeader.End>
       </PageHeader>
       <PageSubHeader className="items-center">
@@ -303,7 +303,7 @@ export const ApiKeysPage = () => {
       {portalKeys && (
         <NewPortalKey
           open={creating}
-          onOpenChange={setCreating}
+          onOpenChange={(open) => void setCreating(open)}
           onCreated={(made) => {
             setSecret(made.kind === 'secret' ? made.secret : null);
             void setTab('portal');

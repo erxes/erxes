@@ -11,7 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { AssistantAvatar } from './AssistantAvatar';
 import { useManagedAi } from './providers';
 import { paths } from '~/lib/paths';
@@ -59,12 +59,12 @@ export const KeyNotice = () => {
                 'Connect an AI provider in Integrations to start. Everyone in the organization uses it.',
               )}
             </p>
-            <Link
+            <DetourLink
               to={paths.settings.aiIntegrations}
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
             >
               {t('connect-provider', 'Connect an AI provider')}
-            </Link>
+            </DetourLink>
           </>
         ) : (
           <p>{t('no-provider-ask', 'Ask an admin to connect an AI provider in Integrations.')}</p>

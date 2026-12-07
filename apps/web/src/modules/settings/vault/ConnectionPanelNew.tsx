@@ -3,6 +3,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { CONNECTION_CONTENT_TYPE, PanelFormLayout, Spinner, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReturnTrip } from '~/modules/navigation/returnTrip';
 import { useCreatedPanelRecord } from '~/modules/side-panel/useCreatedPanelRecord';
 import { useSidePanel } from '~/modules/side-panel/useSidePanel';
 import type { Integration } from '../integrations/catalog';
@@ -25,12 +26,17 @@ const useConnected = (onConnected: ((connectionId: string) => void) | undefined)
   const { toast } = useToast();
   const showCreated = useCreatedPanelRecord(CONNECTION_CONTENT_TYPE);
   const leave = useLeavePanel();
+  const returnTrip = useReturnTrip();
 
   return {
     onConnected: (connection: { id: string; name: string }) => {
       toast({ title: t('added', '{{name}} is connected', { name: connection.name }) });
 
-      if (!onConnected) return showCreated(connection.id);
+      if (!onConnected) {
+        if (!returnTrip()) showCreated(connection.id);
+
+        return;
+      }
 
       onConnected(connection.id);
       leave();

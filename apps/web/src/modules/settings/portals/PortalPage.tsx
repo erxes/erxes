@@ -17,10 +17,12 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { DetourLink } from '~/modules/navigation/returnTrip';
+import { useIntegrationTab } from '../integrations/IntegrationLayout';
 import { pluginTitle, useInstalledPlugins } from '~/modules/products/useCatalogContext';
 import { AddressList } from './AddressList';
 import { PortalMessagesForm } from './PortalMessagesForm';
@@ -158,9 +160,9 @@ const Plugins = ({ portal }: { portal: PortalListItem }) => {
       </p>
       <p className="text-muted-foreground">
         {t('keys-at', 'Its apps and server call core and the plugins with a portal key, made in')}{' '}
-        <Link className="underline" to={paths.settings.portalKeys}>
+        <DetourLink className="underline" to={paths.settings.portalKeys} back={portal.name}>
           {t('keys-link', 'Settings › API keys')}
-        </Link>
+        </DetourLink>
       </p>
     </div>
   );
@@ -219,6 +221,7 @@ export const PortalPage = () => {
   const can = useCan();
   const canEdit = can('portals.manage');
   const portal = useQuery(orpc.portals.get.queryOptions({ input: { id } }));
+  const [tab, setTab] = useIntegrationTab('setup');
 
   return (
     <PageContainer>
@@ -239,7 +242,7 @@ export const PortalPage = () => {
         <div className="mx-auto max-w-4xl p-6">
           <QueryState query={portal} className="py-12">
             {(saved) => (
-              <Tabs defaultValue="setup">
+              <Tabs value={tab} onValueChange={setTab}>
                 <Tabs.List variant="underline" className="mb-4">
                   <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
                   <Tabs.Trigger value="sign-in">{t('tab-sign-in', 'Sign-in')}</Tabs.Trigger>

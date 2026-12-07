@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 
 const useKeyChange = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'portal-keys' });
@@ -163,9 +164,13 @@ const NewPortalKeyForm = ({ onCreated }: { onCreated: (made: MadePortalKey) => v
     return (
       <p className="text-sm text-muted-foreground">
         {t('no-portals', 'A portal key is for a portal: add one first in')}{' '}
-        <Link className="underline" to={paths.settings.portals}>
+        <DetourLink
+          className="underline"
+          to={paths.settings.portals}
+          back={t('add', 'Create portal key')}
+        >
           {t('portals', 'Settings › Portals')}
-        </Link>
+        </DetourLink>
       </p>
     );
   }

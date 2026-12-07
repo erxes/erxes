@@ -1,7 +1,8 @@
 import { useToast } from 'erxes-ui';
 import { parseAsString, useQueryStates } from 'nuqs';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useReturnTrip } from '~/modules/navigation/returnTrip';
 import { useConnections } from './useVault';
 
 const CANCELLED = new Set(['denied', 'access_denied']);
@@ -21,6 +22,8 @@ export const useSignInResult = () => {
     error: parseAsString,
   });
 
+  const returnTrip = useReturnTrip();
+  const goBack = useEffectEvent(() => returnTrip());
   const connections = useConnections();
   const name = connections.data?.data.find((connection) => connection.id === connected)?.name;
 
@@ -42,6 +45,7 @@ export const useSignInResult = () => {
     if (!connected || !name) return;
 
     toast({ title: t('connected', '{{name}} is connected', { name }) });
-    void setParams({ connected: null, error: null });
+
+    if (!goBack()) void setParams({ connected: null, error: null });
   }, [connected, error, name, setParams, t, toast]);
 };

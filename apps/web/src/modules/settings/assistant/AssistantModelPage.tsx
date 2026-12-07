@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, buttonVariants, Command, Empty, Popover, Switch, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
@@ -63,9 +63,13 @@ const NoProvider = () => {
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
-        <Link to={paths.settings.aiIntegrations} className={buttonVariants()}>
+        <DetourLink
+          to={paths.settings.aiIntegrations}
+          back={t('model-title', 'Model')}
+          className={buttonVariants()}
+        >
           {t('connect-provider', 'Connect an AI provider')}
-        </Link>
+        </DetourLink>
       </Empty.Content>
     </Empty>
   );

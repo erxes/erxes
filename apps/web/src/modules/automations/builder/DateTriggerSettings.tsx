@@ -10,7 +10,7 @@ import {
 } from '@tabler/icons-react';
 import { Input, Select, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { useMinuteClock } from '~/lib/useMinuteClock';
 import { paths } from '~/lib/paths';
 import { ConditionsEditor } from './ConditionsEditor';
@@ -77,12 +77,12 @@ const DateFieldSelect = ({
         {trigger.subject === 'company'
           ? t('no-company-dates', 'Companies have no date fields yet.')
           : t('no-customer-dates', 'Customers have no date fields yet.')}{' '}
-        <Link
+        <DetourLink
           to={paths.settings.dataFieldsOf(`core.${trigger.subject}`)}
           className="text-primary-text hover:underline"
         >
           {t('add-date-field', 'Add a date field')}
-        </Link>
+        </DetourLink>
       </p>
     );
   }

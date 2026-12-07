@@ -9,6 +9,7 @@ import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
+import { ReturnTrip } from '~/modules/navigation/returnTrip';
 import { PlanBanner } from '~/modules/saas/PlanBanner';
 import { SupportBanner } from '~/modules/saas/SupportBanner';
 import { useSettingsReturn } from '~/modules/settings/components/SettingsSidebar';
@@ -70,6 +71,7 @@ export const MainLayout = () => {
           </div>
           <SidePanelLayout />
         </div>
+        <ReturnTrip />
       </div>
       <PageProviders>
         <Suspense fallback={null}>
