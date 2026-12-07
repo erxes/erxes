@@ -1,17 +1,17 @@
 import { caller, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { loadServer } from './connection';
+import { loadServer, lockedServer } from './connection';
 import { authHeaders, saveSealed } from './credentials';
 import {
   authorizationUrl,
   callbackUrl,
   exchangeCode,
   newState,
-  registerErxes,
   serverMcpClient,
   type State,
 } from './oauth';
+import { signInRefused, testSignIn } from './registeredApp';
 import { editableServer } from './queries';
 import { discoverMcpIcon } from './icon';
 import { listTools, serverInfoOf, withClient } from './remote';
@@ -28,36 +28,46 @@ const registered = async (id: string, redirectUri: string) => {
 
   if (server) return { ...meta, clientId: server.clientId };
 
-  if (meta.clientId) return { ...meta, clientId: meta.clientId };
+  const own = meta.clientId ? { ...meta, clientId: meta.clientId } : null;
 
-  const { registrationEndpoint } = meta;
+  if (own && !meta.dynamicClient) return own;
 
-  if (!registrationEndpoint) {
-    throw fail('NOT_SET_UP', "Add the client id from the server's developer settings");
+  const test = await testSignIn(meta, redirectUri);
+
+  if (!test.ready) {
+    if (own) return own;
+
+    throw signInRefused(test.refused);
   }
 
-  const client = await registerErxes({ ...meta, registrationEndpoint }, redirectUri).catch(
-    (error: unknown) => {
-      throw fail('MCP_REFUSED', `The server refused to register erxes: ${String(error)}`);
-    },
-  );
+  const { app } = test;
 
-  const next = { ...meta, clientId: client.clientId, dynamicClient: true };
+  if (own && (own.clientId === app.clientId || loaded.row.status !== 'needs_auth')) return own;
 
-  await withOrg(requestOrgId(), async (tx) => {
-    const secretId = await saveSealed(
-      tx,
-      { ...loaded.sealed, clientSecret: client.clientSecret },
-      loaded.row.secretId,
-    );
+  const next = { ...meta, clientId: app.clientId, dynamicClient: true };
+
+  return withOrg(requestOrgId(), async (tx) => {
+    const locked = await lockedServer(tx, id);
+
+    if (locked.url !== loaded.row.url) {
+      throw fail('NOT_SET_UP', 'This connector changed: sign in again');
+    }
+
+    const kept = locked.oauthMeta?.clientId;
+
+    if (locked.oauthMeta && kept && (kept !== meta.clientId || locked.status !== 'needs_auth')) {
+      return { ...locked.oauthMeta, clientId: kept };
+    }
+
+    const secretId = await saveSealed(tx, { clientSecret: app.clientSecret }, locked.secretId);
 
     await tx
       .update(mcpServers)
       .set({ oauthMeta: next, secretId, updatedAt: sql`now()` })
       .where(eq(mcpServers.id, id));
-  });
 
-  return next;
+    return next;
+  });
 };
 
 export const authorizeServer = async (id: string, returnTo?: string) => {
@@ -99,9 +109,14 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
   const iconUrl = row.iconUrl ? null : await discoverMcpIcon(row.url, info);
 
   await withOrg(state.orgId, async (tx) => {
-    const { row: current } = await loadServer(tx, row.id);
+    const current = await lockedServer(tx, row.id);
 
-    if (current.url !== row.url || current.auth !== 'oauth') return;
+    const moved =
+      current.url !== row.url ||
+      current.auth !== 'oauth' ||
+      current.oauthMeta?.clientId !== row.oauthMeta?.clientId;
+
+    if (moved) throw fail('NOT_SET_UP', 'This connector changed: sign in again');
 
     const icon = iconUrl && !current.iconUrl ? { iconUrl } : {};
     const secretId = await saveSealed(tx, sealed, current.secretId);

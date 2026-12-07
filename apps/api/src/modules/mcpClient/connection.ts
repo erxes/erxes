@@ -21,6 +21,19 @@ export const loadServer = async (tx: Db, id: string): Promise<Loaded> => {
   return { row, sealed: await readSealed(tx, row.secretId) };
 };
 
+export const lockedServer = async (tx: Db, id: string) => {
+  const [locked] = await tx
+    .select()
+    .from(mcpServers)
+    .where(eq(mcpServers.id, id))
+    .limit(1)
+    .for('update');
+
+  if (!locked) throw notFound('MCP connector');
+
+  return locked;
+};
+
 const due = ({ row, sealed }: Loaded) =>
   row.auth === 'oauth' &&
   Boolean(sealed.refreshToken) &&
@@ -37,15 +50,7 @@ const renew = async (orgId: string, { row, sealed }: Loaded): Promise<Loaded> =>
   });
 
   return withOrg(orgId, async (tx) => {
-    const [locked] = await tx
-      .select()
-      .from(mcpServers)
-      .where(eq(mcpServers.id, row.id))
-      .limit(1)
-      .for('update');
-
-    if (!locked) throw notFound('MCP connector');
-
+    const locked = await lockedServer(tx, row.id);
     const current = await readSealed(tx, locked.secretId);
 
     if (current.refreshToken !== refreshToken) return { row: locked, sealed: current };

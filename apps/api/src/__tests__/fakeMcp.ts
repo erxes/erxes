@@ -70,11 +70,13 @@ export const fakeMcp = async () => {
   const seen: Seen = { calls: [], registered: 0, refreshed: 0, exchanged: 0, clients: [] };
 
   const grants = new Map<string, Grant>();
+  let onTools: (() => Promise<unknown>) | undefined;
   const access = new Map<string, number>();
   const refresh = new Set<string>();
   let issued = 0;
   let lifetime = 3600;
   let base = '';
+  let approvedOnly = false;
 
   const issue = (res: ServerResponse) => {
     issued += 1;
@@ -156,7 +158,14 @@ export const fakeMcp = async () => {
       });
     }
 
-    if (message.method === 'tools/list') return reply({ tools: TOOLS });
+    if (message.method === 'tools/list') {
+      const listing = onTools;
+
+      onTools = undefined;
+      await listing?.();
+
+      return reply({ tools: TOOLS });
+    }
 
     const call = Call.parse(message.params);
 
@@ -206,6 +215,14 @@ export const fakeMcp = async () => {
     if (path === '/as/token') return void token(req, res);
 
     if (path === '/as/register') {
+      if (approvedOnly) {
+        return json(res, 400, {
+          error: 'invalid_redirect_uri',
+          error_description:
+            'The provided redirect URIs are not approved for use by this authorization server.',
+        });
+      }
+
       seen.registered += 1;
 
       return json(res, 201, { client_id: 'dcr-client', client_secret: 'dcr-secret' });
@@ -242,6 +259,12 @@ export const fakeMcp = async () => {
     revokeRefresh: () => refresh.clear(),
     setLifetime: (seconds: number) => {
       lifetime = seconds;
+    },
+    approvedAppsOnly: (on: boolean) => {
+      approvedOnly = on;
+    },
+    whileListingTools: (run: () => Promise<unknown>) => {
+      onTools = run;
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

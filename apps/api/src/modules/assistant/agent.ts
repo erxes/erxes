@@ -28,6 +28,7 @@ import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { createArtifact } from './tools/createArtifact';
+import { checkMcpServer } from './tools/checkMcpServer';
 import { listConnectable } from './tools/listConnectable';
 import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
@@ -165,7 +166,12 @@ export const assistantAgent: Agent = {
                 })
               : []),
             createArtifact,
-            ...(thread.actsAs ? [] : [listConnectable(scope.orgId, tools.caller)]),
+            ...(thread.actsAs
+              ? []
+              : [
+                  listConnectable(scope.orgId, tools.caller),
+                  checkMcpServer(scope.orgId, tools.caller),
+                ]),
             ...webTools,
             ...mind.tools,
             ...(codeMode ? [runCode(tools)] : []),

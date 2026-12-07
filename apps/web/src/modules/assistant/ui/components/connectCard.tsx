@@ -32,6 +32,7 @@ export interface ConnectProps {
   live: boolean;
   returned: Returned;
   onDone: (connected: Connected) => void;
+  onAsk: (name: string, reason: string) => void;
 }
 
 export const ConnectCard = ({
@@ -72,7 +73,15 @@ export const ConnectedRow = ({ onAgain }: { onAgain?: () => void }) => {
   );
 };
 
-export const Problem = ({ text, onRetry }: { text: string | null; onRetry?: () => void }) => {
+export const Problem = ({
+  text,
+  onRetry,
+  children,
+}: {
+  text: string | null;
+  onRetry?: () => void;
+  children?: ReactNode;
+}) => {
   const { t } = useTranslation('common', { keyPrefix: 'query-state' });
 
   if (!text) return null;
@@ -85,6 +94,7 @@ export const Problem = ({ text, onRetry }: { text: string | null; onRetry?: () =
           {t('retry')}
         </Button>
       )}
+      {children}
     </div>
   );
 };

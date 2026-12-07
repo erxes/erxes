@@ -4,7 +4,7 @@ import { type McpTool, mcpServers, requestOrgId, withOrg } from '@erxes/core-db'
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { type Loaded, markNeedsAuth, withServer } from './connection';
+import { type Loaded, lockedServer, markNeedsAuth, withServer } from './connection';
 import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
 import { discoverMcpIcon } from './icon';
 import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
@@ -21,6 +21,8 @@ interface Write {
 
 const saveChanges = (id: string, plan: (before: ServerRow) => Write | null) =>
   withOrg(requestOrgId(), async (tx) => {
+    await lockedServer(tx, id);
+
     const { row: before } = await editableServer(tx, id);
     const write = plan(before);
 
@@ -58,9 +60,13 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
   const client = input.clientId !== undefined || input.clientSecret !== undefined;
 
   if (signIn || client) {
-    const meta = await oauthMetaFor(url, input.clientId ?? row.oauthMeta?.clientId ?? undefined);
+    const own = row.oauthMeta?.dynamicClient && url !== row.url ? null : row.oauthMeta?.clientId;
+    const meta = await oauthMetaFor(url, input.clientId ?? own ?? undefined);
 
-    const clientSecret = input.clientSecret ?? (signIn ? undefined : loaded.sealed.clientSecret);
+    const sameClient = input.clientId === undefined || input.clientId === row.oauthMeta?.clientId;
+
+    const clientSecret =
+      input.clientSecret ?? (signIn || !sameClient ? undefined : loaded.sealed.clientSecret);
 
     return {
       row: {

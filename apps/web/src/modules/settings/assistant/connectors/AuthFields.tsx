@@ -1,4 +1,5 @@
-import { IconKey, IconList, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
+import type { McpProbe } from '@erxes/core-contract/mcpServers';
+import { IconApps, IconKey, IconList, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
 import { Button, Input, Label } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -143,23 +144,25 @@ export const AuthFields = ({
   draft,
   onChange,
   keep,
-  registers,
+  ready,
   serverApp,
   callbackUrl,
 }: FieldsProps & {
   methods: readonly AuthKind[];
-  registers: boolean;
+  ready: boolean;
   serverApp: boolean;
   callbackUrl: string | null;
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const id = useId();
-  const ownApp = draft.auth === 'oauth' && !serverApp;
+  const ownApp = !serverApp && !ready;
 
   if (!methods.some((method) => method !== 'none')) return null;
 
   const options = [
-    { value: 'oauth' as const, label: t('auth-oauth', 'OAuth'), icon: IconLogin2 },
+    ownApp
+      ? { value: 'oauth' as const, label: t('auth-own-app', 'Own app'), icon: IconApps }
+      : { value: 'oauth' as const, label: t('auth-oauth', 'OAuth'), icon: IconLogin2 },
     { value: 'bearer' as const, label: t('auth-bearer', 'Token'), icon: IconKey },
     { value: 'headers' as const, label: t('auth-headers', 'Headers'), icon: IconList },
   ].filter((option) => methods.includes(option.value));
@@ -188,9 +191,25 @@ export const AuthFields = ({
         </div>
       )}
       {draft.auth === 'headers' && <HeaderRows draft={draft} onChange={onChange} keep={keep} />}
-      {ownApp && !registers && (
+      {ownApp && draft.auth === 'oauth' && (
         <ClientFields draft={draft} onChange={onChange} callbackUrl={callbackUrl} />
       )}
     </div>
   );
 };
+
+export const ProbedAuthFields = ({
+  probe,
+  draft,
+  onChange,
+}: Omit<FieldsProps, 'keep'> & { probe: McpProbe }) => (
+  <AuthFields
+    methods={probe.authMethods}
+    draft={draft}
+    onChange={onChange}
+    keep={false}
+    ready={Boolean(probe.oauth?.ready)}
+    serverApp={Boolean(probe.oauth?.serverApp)}
+    callbackUrl={probe.callbackUrl}
+  />
+);

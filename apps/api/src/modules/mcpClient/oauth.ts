@@ -120,10 +120,27 @@ const Registered = z.object({
   client_secret: z.string().min(1).optional(),
 });
 
+const Answer = z.looseObject({
+  error: z.string().optional(),
+  error_description: z.string().optional(),
+});
+
+const refusalOf = (meta: McpOAuthMeta, answer: z.infer<typeof Answer> | undefined) => {
+  const host = URL.parse(meta.authorizationServer)?.host ?? meta.authorizationServer;
+
+  if (answer?.error === 'invalid_redirect_uri') return `${host} only lets approved apps sign in`;
+
+  const said = answer?.error_description?.trim().slice(0, 200);
+
+  return said ? `${host} refused the sign-in: ${said}` : `${host} refused the sign-in`;
+};
+
+export type Registration = { clientId: string; clientSecret?: string } | { refused: string };
+
 export const registerErxes = async (
   meta: McpOAuthMeta & { registrationEndpoint: string },
   redirectUri: string,
-) => {
+): Promise<Registration> => {
   const response = await fetchFn(meta.registrationEndpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -137,14 +154,12 @@ export const registerErxes = async (
     }),
   });
 
-  const text = await response.text();
+  const answer = Answer.safeParse(z.json().safeParse(await response.json().catch(() => null)).data);
+  const client = Registered.safeParse(answer.data);
 
-  if (!response.ok)
-    throw new Error(`registration answered ${response.status}: ${text.slice(0, 200)}`);
+  if (!response.ok || !client.success) return { refused: refusalOf(meta, answer.data) };
 
-  const client = Registered.parse(JSON.parse(text));
-
-  return { clientId: client.client_id, clientSecret: client.client_secret };
+  return { clientId: client.data.client_id, clientSecret: client.data.client_secret };
 };
 
 export const authorizationUrl = (
