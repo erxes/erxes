@@ -1,0 +1,14 @@
+# MIGUN storefront
+
+This standalone application uses the existing React prerendered storefront pattern and public MIGUN product data.
+
+- Install dependencies with `corepack pnpm install --frozen-lockfile --ignore-workspace` from this directory.
+- Refresh the catalog with `corepack pnpm import:catalog`. It validates the merchant, total, unique IDs and each original detail page.
+- Regenerate cached merchant images with `python scripts/optimize-media.py` and Pillow.
+- Validate with `corepack pnpm lint`, `corepack pnpm typecheck`, and `corepack pnpm build`.
+
+The catalog preserves original product names, SKUs, category IDs, published color variants and photos. The 70 listings with source prices of ₮0–₮23 require manual price confirmation. Those numbers remain in the snapshot for review. Several match design numbers in the source SKUs. The VLF listing with ID 656766 publishes ₮60,000. Its source title and SKU differ, so both remain visible as published. An empty inventory value displays as requiring confirmation. Zero-tracked variants stay visible for custom inquiries. A stated S–XXL description range can be selected as an order preference. The merchant publishes no size-specific stock.
+
+Category filters use named merchant categories and map earlier IDs to those categories where the source listing names and relationships establish the link. The published workwear category has no catalog products, so it remains accessible as a custom inquiry.
+
+Homepage photography comes from MIGUN's published campaign banners. Garment colors, designs and logos remain as photographed. The custom teamwear inquiry prepares a user-controlled email draft with the product and preferences where provided.
