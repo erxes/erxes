@@ -124,7 +124,12 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
   await withOrg(state.orgId, async (tx) => {
     const current = await lockedServer(tx, row.id);
 
-    if (current.url !== row.url || current.auth !== 'oauth') return;
+    const moved =
+      current.url !== row.url ||
+      current.auth !== 'oauth' ||
+      current.oauthMeta?.clientId !== row.oauthMeta?.clientId;
+
+    if (moved) return;
 
     const icon = iconUrl && !current.iconUrl ? { iconUrl } : {};
     const secretId = await saveSealed(tx, sealed, current.secretId);
