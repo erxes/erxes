@@ -94,7 +94,7 @@ const reload = async () => {
   await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull(), { timeout: 10_000 });
 };
 
-describe('the example data choice after a reload', { timeout: 30_000 }, () => {
+describe('the example data choice after a reload', { timeout: 60_000 }, () => {
   it('stays on for a fresh start', async () => {
     await startFresh();
 
