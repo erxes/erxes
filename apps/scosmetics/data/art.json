@@ -1,0 +1,111 @@
+{
+  "hero": {
+    "id": 885781,
+    "image": 0,
+    "url": "https://cdn.zochil.shop/93c4e9c4-8cfa-4f8e-b7ed-07040304842f.jpg"
+  },
+  "heroInset": {
+    "id": 907590,
+    "image": 1,
+    "url": "https://cdn.zochil.shop/ea71674c-edb4-41cd-a3c5-e7ed149a7713.webp"
+  },
+  "skincare": {
+    "id": 722156,
+    "image": 1,
+    "url": "https://cdn.zochil.shop/772d4384-86a2-487f-86d8-6acece6d7269.jpg"
+  },
+  "makeup": {
+    "id": 994843,
+    "image": 1,
+    "url": "https://cdn.zochil.shop/9fee9d23-af17-4b04-ad74-47af073aa314.webp"
+  },
+  "feature": {
+    "id": 951845,
+    "image": 1,
+    "url": "https://cdn.zochil.shop/2e877639-a2c6-40de-8429-7bdad9a5053e.jpg"
+  },
+  "tools": {
+    "id": 884819,
+    "image": 1,
+    "url": "https://cdn.zochil.shop/6432e356-0187-4035-9979-9822d7e5bd03.jpg"
+  },
+  "hair": {
+    "id": 907612,
+    "image": 0,
+    "url": "https://cdn.zochil.shop/86a72080-f872-4b94-9387-7aa2ebd896ee.webp"
+  },
+  "brands": [
+    {
+      "brand": 9211,
+      "id": 994818,
+      "image": 1,
+      "tone": "rose",
+      "intro": "Уруулын будаг, хацар өнгөлөгч, суурь будалтын цуглуулга.",
+      "url": "https://cdn.zochil.shop/6d230a28-ac17-4f8a-b72f-b52af35349ed.webp"
+    },
+    {
+      "brand": 9217,
+      "id": 885781,
+      "image": 1,
+      "tone": "sage",
+      "intro": "Серум, тос болон өдөр тутмын арьс арчилгаа.",
+      "url": "https://cdn.zochil.shop/6db39459-aae9-4af9-b5cb-b75be63ca257.jpg"
+    },
+    {
+      "brand": 10683,
+      "id": 923567,
+      "image": 1,
+      "tone": "porcelain",
+      "intro": "Нүүрний тос, серум болон арьс арчилгааны сонголт.",
+      "url": "https://cdn.zochil.shop/ba94be6e-445a-4f8e-b140-fcb1f54844f2.jpg"
+    },
+    {
+      "brand": 9220,
+      "id": 951845,
+      "image": 1,
+      "tone": "olive",
+      "intro": "Үсний тос, шампунь, маск болон арчилгааны багц.",
+      "url": "https://cdn.zochil.shop/2e877639-a2c6-40de-8429-7bdad9a5053e.jpg"
+    },
+    {
+      "brand": 9214,
+      "id": 784611,
+      "image": 0,
+      "tone": "nude",
+      "intro": "Суурь будалт, палет болон уруулын өнгө.",
+      "url": "https://cdn.zochil.shop/e25c0dca-3e29-40f6-9fd2-4dbbfd989cff.jpg"
+    },
+    {
+      "brand": 9218,
+      "id": 884819,
+      "image": 1,
+      "tone": "porcelain",
+      "intro": "Будалтын багс болон гоо сайхны хэрэгсэл.",
+      "url": "https://cdn.zochil.shop/6432e356-0187-4035-9979-9822d7e5bd03.jpg"
+    },
+    {
+      "brand": 9222,
+      "id": 777014,
+      "image": 1,
+      "tone": "sage",
+      "intro": "Маск, тос болон өдөр тутмын арьс арчилгаа.",
+      "url": "https://cdn.zochil.shop/c15b9fc0-3555-41ad-aac4-b75f23c97658.jpg"
+    },
+    {
+      "brand": 9219,
+      "id": 593182,
+      "image": 1,
+      "tone": "cocoa",
+      "intro": "Суурь болон уруулын будалтын бүтээгдэхүүн.",
+      "url": "https://cdn.zochil.shop/7cd30a31-8e9e-4a8a-9a49-ee3ec1c13db0.jpg"
+    },
+    {
+      "brand": 307629,
+      "id": 1000753,
+      "image": 0,
+      "tone": "blush",
+      "intro": "Уруулын tint, cushion, палет болон өнгөний сонголтууд.",
+      "url": "https://cdn.zochil.shop/d1413173-aceb-40c2-9f5f-05712442f42d.webp"
+    }
+  ]
+}
