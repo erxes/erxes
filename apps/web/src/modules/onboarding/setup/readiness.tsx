@@ -4,7 +4,6 @@ import { Button, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '@erxes/core-contract/client';
 import { ONBOARDING_NS } from '../i18n';
-import type { Channel, SetupAnswers } from './answers';
 
 const LIVE_POLL_MS = 4000;
 
@@ -13,14 +12,6 @@ const TAGS_INPUT = { type: 'customer' } as const;
 const NEWEST_CUSTOMERS = { limit: 100 } as const;
 
 const BUSINESS_PROFILE = 'business_profile';
-
-const CHANNEL_APPS: Record<Channel, readonly string[]> = {
-  messenger: ['facebook'],
-  email: ['smtp', 'amazon-ses', 'sendgrid'],
-  telegram: ['telegram'],
-  phone: ['callpro', 'twilio'],
-  website: [],
-};
 
 type Count = number | 'failed';
 
@@ -49,39 +40,26 @@ const madeSince = (since: string | null) => {
 
 type Connection = { key: string; status: string; createdAt: string };
 
-const connectedSince = (
-  rows: readonly Connection[],
-  apps: readonly string[],
-  fresh: ReturnType<typeof madeSince>,
-) =>
-  rows.filter(
-    (row) =>
-      row.status === 'active' && apps.includes(row.key) && fresh({ createdAt: row.createdAt }),
-  ).length;
+const connectedSince = (rows: readonly Connection[], fresh: ReturnType<typeof madeSince>) =>
+  rows.filter((row) => row.status === 'active' && fresh({ createdAt: row.createdAt })).length;
 
-export const useReadiness = (live: boolean, answers: SetupAnswers, since: string | null) => {
+const found = (count: Count) => count === 'failed' || count > 0;
+
+const saved = (count: Count) => count !== 'failed' && count > 0;
+
+export const useReadiness = (live: boolean, since: string | null) => {
   const refetchInterval = live ? LIVE_POLL_MS : false;
-  const importing = answers.source === 'tool' || answers.source === 'files';
-  const apps = answers.channels.flatMap((channel) => CHANNEL_APPS[channel]);
   const fresh = madeSince(since);
   const memories = useQuery(orpc.assistant.memories.queryOptions({ refetchInterval }));
   const skills = useQuery(orpc.assistant.skills.queryOptions({ refetchInterval }));
   const tags = useQuery(orpc.tags.list.queryOptions({ input: TAGS_INPUT, refetchInterval }));
 
   const customers = useQuery(
-    orpc.customers.list.queryOptions({
-      input: NEWEST_CUSTOMERS,
-      refetchInterval,
-      enabled: importing,
-    }),
+    orpc.customers.list.queryOptions({ input: NEWEST_CUSTOMERS, refetchInterval }),
   );
 
   const connections = useQuery(
-    orpc.integrations.connections.queryOptions({
-      input: {},
-      refetchInterval,
-      enabled: apps.length > 0,
-    }),
+    orpc.integrations.connections.queryOptions({ input: {}, refetchInterval }),
   );
 
   const imported = countOf(
@@ -89,16 +67,18 @@ export const useReadiness = (live: boolean, answers: SetupAnswers, since: string
     (data) => data.data.filter(({ createdAt }) => fresh({ createdAt })).length,
   );
 
+  const connected = countOf(connections, (data) => connectedSince(data.data, fresh));
+
+  const memory = countOf(
+    memories,
+    (data) => data.data.filter((row) => row.key === BUSINESS_PROFILE && fresh(row)).length,
+  );
+
+  const skill = countOf(skills, (data) => data.org.filter(fresh).length);
+
   const rows: Row[] = [
-    {
-      key: 'memory',
-      shown: false,
-      count: countOf(
-        memories,
-        (data) => data.data.filter((row) => row.key === BUSINESS_PROFILE && fresh(row)).length,
-      ),
-    },
-    { key: 'skill', shown: false, count: countOf(skills, (data) => data.org.filter(fresh).length) },
+    { key: 'memory', shown: false, count: memory },
+    { key: 'skill', shown: false, count: skill },
     {
       key: 'tags',
       shown: true,
@@ -107,7 +87,7 @@ export const useReadiness = (live: boolean, answers: SetupAnswers, since: string
         (data) => data.data.filter(({ createdAt }) => fresh({ createdAt })).length,
       ),
     },
-    ...(importing
+    ...(found(imported)
       ? [
           {
             key: 'customers',
@@ -117,22 +97,15 @@ export const useReadiness = (live: boolean, answers: SetupAnswers, since: string
           },
         ]
       : []),
-    ...(apps.length > 0
-      ? [
-          {
-            key: 'channels',
-            shown: true,
-            count: countOf(connections, (data) => connectedSince(data.data, apps, fresh)),
-          },
-        ]
-      : []),
+    ...(found(connected) ? [{ key: 'channels', shown: true, count: connected }] : []),
   ];
 
   const failed = [memories, skills, tags, customers, connections].filter((query) => query.isError);
 
   return {
     rows,
-    ready: rows.every(({ count }) => count !== 'failed' && count > 0),
+    ready: saved(memory) && saved(skill) && failed.length === 0,
+    imported: customers.data !== undefined && typeof imported === 'number' ? imported : null,
     failed: failed.length > 0,
     retry: () => Promise.all(failed.map((query) => query.refetch())),
   };

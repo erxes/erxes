@@ -8,6 +8,7 @@ import {
   queryClient,
   callsTo,
   click,
+  enterSetup,
   holdProfile,
   nameInput,
   remember,
@@ -18,9 +19,6 @@ import {
   text,
   type,
   unmount,
-  FIRST_QUESTION,
-  choose,
-  setUpWorkspace,
 } from './onboardingHarness';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
@@ -69,29 +67,19 @@ describe('the example data choice', () => {
       timeout: 10_000,
     });
     await flip();
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
 
     await click('Start setup again');
 
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION));
-    await choose('Sales & CRM');
-    await click('Continue');
-    await choose('Another CRM');
-    await choose('HubSpot');
-    await click('Continue');
-    await click('Set up my workspace');
-
-    await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull());
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
   });
 });
 
 const startFresh = async () => {
   state.providers = [AI];
   await render();
-  await click('Continue');
-  await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
-  await setUpWorkspace();
+  await enterSetup();
   await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull());
 };
 

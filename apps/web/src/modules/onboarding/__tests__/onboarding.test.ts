@@ -6,15 +6,16 @@ import {
   callsTo,
   click,
   nameInput,
-  FIRST_QUESTION,
-  choose,
   earlier,
+  enterSetup,
   made,
   readinessRows,
   remember,
   render,
+  replyInput,
   reset,
   setUp,
+  STARTED,
   state,
   text,
   unmount,
@@ -88,11 +89,11 @@ describe('saved onboarding progress', () => {
     await render();
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
-    expect(text()).not.toContain(FIRST_QUESTION);
+    expect(replyInput()).toBeNull();
 
-    await click('Continue');
+    await enterSetup();
 
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    expect(callsTo('/assistant/send')[0]).not.toHaveProperty('threadId');
     expect(state.calls.some((call) => JSON.stringify(call).includes('thread-x'))).toBe(false);
   });
 
@@ -101,12 +102,12 @@ describe('saved onboarding progress', () => {
     remember('o1:u1', 2);
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
   });
 });
 
 describe('with an AI provider', () => {
-  it('asks three questions with no chat box, sends the answers once from /welcome, and the checklist follows live counts', async () => {
+  it('starts the agent once from /welcome, and the checklist follows live counts', async () => {
     state.providers = [AI];
     state.memories = [made('m1', 'business_profile'), earlier('m2', 'preferred_language')];
     state.tags = [made('t1'), made('t2'), earlier('t3')];
@@ -114,38 +115,9 @@ describe('with an AI provider', () => {
     await render();
 
     await vi.waitFor(() => expect(text()).toContain('Setup'));
-    await click('Continue');
+    await enterSetup();
 
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
-    expect(document.querySelector('textarea')).toBeNull();
-    expect(button('Continue')?.disabled).toBe(true);
-
-    await choose('Sales & CRM');
-    await choose('2–10');
-    await click('Continue');
-    await choose('Nowhere yet');
-    await click('Continue');
-    await choose('Email');
-    await click('Set up my workspace');
-
-    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
-    expect(callsTo('/assistant/send')[0]).toMatchObject({
-      message: {
-        parts: [
-          {
-            type: 'text',
-            text: [
-              'Set up Acme from my onboarding answers:',
-              '- We do Sales & CRM: Leads, deals & follow-ups.',
-              '- Team size: 2–10.',
-              '- We have no customers yet.',
-              '- Customers reach us by Email. Show a Connect card for each one that can connect here.',
-            ].join('\n'),
-          },
-          { type: 'data-page', data: { path: '/welcome' } },
-        ],
-      },
-    });
+    expect(callsTo('/assistant/send')[0]).toMatchObject(STARTED);
 
     await vi.waitFor(() =>
       expect(readinessRows()).toEqual([
@@ -154,7 +126,8 @@ describe('with an AI provider', () => {
         'Customer tags created2',
       ]),
     );
-    expect(document.querySelector('textarea')).toBeNull();
+    expect(text()).toContain('Set up Acme');
+    expect(callsTo('/assistant/send')).toHaveLength(1);
     expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
   });
 });

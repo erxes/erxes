@@ -46,22 +46,16 @@ export const submit = async (element: Element | null) => {
   });
 };
 
-export const FIRST_QUESTION = 'What does Acme do?';
+export const replyInput = () =>
+  document.querySelector<HTMLInputElement>('input[placeholder="Add a note or drop files…"]');
 
-export const choose = async (label: string) => {
-  const option = [...document.querySelectorAll('button')].find((element) =>
-    element.textContent?.startsWith(label),
-  );
+export const attach = async (...files: File[]) => {
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
 
+  if (!input) throw new Error('no file input');
+
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
   await act(async () => {
-    option?.click();
+    input.dispatchEvent(new Event('change', { bubbles: true }));
   });
-};
-
-export const setUpWorkspace = async () => {
-  await choose('Sales & CRM');
-  await click('Continue');
-  await choose('Nowhere yet');
-  await click('Continue');
-  await click('Set up my workspace');
 };

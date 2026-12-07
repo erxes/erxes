@@ -14,6 +14,12 @@ export const onboardingThreadState = storedFamily({
   initial: null,
 });
 
+export const exampleDataChoiceState = storedFamily({
+  key: 'erxes:onboarding:example-data',
+  schema: z.boolean().nullable(),
+  initial: null,
+});
+
 export const useOnboardingScope = () => {
   const { user, organization } = useSession();
 
