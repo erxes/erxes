@@ -12,3 +12,7 @@ The catalog preserves original product names, SKUs, category IDs, published colo
 Category filters use named merchant categories and map earlier IDs to those categories where the source listing names and relationships establish the link. The published workwear category has no catalog products, so it remains accessible as a custom inquiry.
 
 Homepage photography comes from MIGUN's published campaign banners. Garment colors, designs and logos remain as photographed. The custom teamwear inquiry prepares a user-controlled email draft with the product and preferences where provided.
+
+## Manual steps
+
+1. **QPay.** MIGUN's published Zochil checkout is disabled and publishes no payment methods. Confirm an authorized sandbox and the merchant's storefront contract. In erxes 3.x, open **Payment → Settings → Payment methods** (`/payment/settings/methods`) and configure QPay for the intended order channel. Review invoice reference, amount, expiration and verified provider status under **Payment → Invoices** (`/payment/invoices`). Keep credentials server-side. Connect the verified invoice and callback flow before enabling transaction checkout.

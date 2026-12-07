@@ -1,7 +1,8 @@
 import { type ReactElement } from 'react';
 import { IconArrowLeft, IconArrowRight, IconShoppingBag, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
-import { available, email, money, origin, phone, phoneHref, productPath, publicPrice } from './catalog';
+import { available, money, origin, phone, phoneHref, productPath, publicPrice } from './catalog';
+import { CheckoutInquiry } from './checkout';
 import { findLine, Quantity, useStore } from './store';
 import { ActionLink, PageIntro, Photo, TextLink } from './ui';
 
@@ -32,7 +33,11 @@ export function CartPage({ checkout, clock }: { checkout: boolean; clock: number
           <h2>Сагсны дүн</h2>
           <div className="total"><span>Барааны дүн</span><strong>{money(total)}</strong></div>
           <p>Барааны нөөц болон хүргэлтийн нөхцөлийг дэлгүүр баталгаажуулна.</p>
-          {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ? <ActionLink href={`mailto:${email}`}>Дэлгүүртэй холбогдох</ActionLink> : <ActionLink href="/checkout">Захиалга лавлах <IconArrowRight size={17} /></ActionLink>}
+          {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ? <CheckoutInquiry items={entries.map(({ product, option, line, price }) => ({
+            name: [product.name.trim(), product.sku, option === product ? null : option.name, line.size].filter(Boolean).join(' · '),
+            quantity: line.quantity,
+            price,
+          }))} total={total} /> : <ActionLink href="/checkout">Захиалга лавлах <IconArrowRight size={17} /></ActionLink>}
         </aside></div>}
       {entries.length > 0 && <a className="text-link back-link" href={checkout ? '/shopping-cart' : '/products'}><IconArrowLeft size={17} />{checkout ? 'Сагс руу буцах' : 'Үргэлжлүүлэн үзэх'}</a>}
     </section>
