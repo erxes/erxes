@@ -12,7 +12,6 @@ export const useIntegrationAdd = () => {
       'Integrations',
       'IntegrationDetail',
       'IntegrationsGetUsedTypes',
-      'IntegrationsGetUsedTypesByChannel',
       'ChannelIntegrationsPeek',
       'DiscordConnectedServers',
       'DiscordTakenChannels',

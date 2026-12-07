@@ -549,11 +549,11 @@
   posts a saved survey through `surveySendToConversation`.
   `MessageSurvey` then renders the tallies read-only, refreshed by the message
   subscription.
-- An expanded team channel lists a `Surveys` row **above** its integration types
+- An expanded team channel lists a `Surveys` row **above** its integrations
   when the channel has open survey conversations; selecting it filters the inbox
-  with `withSurvey=true` scoped to that channel. The row and the integration-type
+  with `withSurvey=true` scoped to that channel. The row and the integration
   rows are disjoint — the API keeps survey conversations out of an
-  `integrationType`-scoped list.
+  `integrationId`-scoped list.
 
 - Ticket detail actions — Archive/Unarchive, Subscribe/Unsubscribe and Delete —
   live in one `Actions` menu (`ticket-detail/TicketDetailActions.tsx`) in the
@@ -639,15 +639,17 @@
 - Conversations have no Convert menu. Tickets and deals are created from
   their own apps or from the conversation rail's Tickets / Deals tabs, and
   keep only the customer (`customerId`), never the conversation.
-- Inbox navigation splits into **Me** — the integration types in use by the
-  caller's personal channel, listed flat — and **Team inbox**, where every team
-  channel is a collapsible row over the integration types in use inside it.
-  Discord servers and Brands groups follow.
+- Inbox navigation splits into **Me** — the caller's personal channel — and
+  **Team inbox**, where every team channel is a collapsible row. An expanded
+  channel lists each of its active integrations as its own row
+  (`ChannelIntegrationItems` → `InboxIntegrationItem`), never merged by kind:
+  two Facebook pages are two rows. Discord servers and Brands groups follow.
 - `Team inbox` channel rows carry the caller's unread count from
-  `Channel.unreadConversationCount` and dim when it is zero; integration-type
-  rows in both groups carry their open-conversation count from
-  `conversationCounts` and show a warning dot when some are still awaiting a
-  reply. The `Me` header carries the group total as "N unread".
+  `Channel.unreadConversationCount` and dim when it is zero; integration rows
+  carry the caller's unread open conversations from
+  `conversationCounts(only: "byIntegrations", unread: "true")` and show a
+  warning dot when some are still awaiting a reply. Folded channels fetch
+  neither. The `Me` header carries the group total as "N unread".
 - Those unread badges stay live: `useChannelUnreadUpdates` subscribes to
   `conversationClientMessageInserted` for the current user and refetches
   `GetMyChannels`, debounced by a second. Marking a conversation read refetches
@@ -664,9 +666,10 @@
   took over). It is single-select, each row shows its count from
   `conversationCounts`, and `responded` is a superset of the other two, so the
   three counts overlap by design.
-- Selecting a nested integration type filters the conversation list by both
-  `channelId` and `integrationType`; selecting a channel row filters by
-  `channelId` and clears `integrationType`.
+- Selecting an integration row filters the conversation list by both
+  `channelId` and `integrationId`, keeping `brandId` and clearing the other
+  navigation filters; selecting it again clears both. Selecting a channel row
+  filters by `channelId` and clears `integrationId` and `integrationType`.
 - Channel creation from either the settings page or the Team inbox group; the
   form sends no `scope`, so the API creates a `team` channel.
 - A `Personal channel` settings route (`/frontline/settings/personal-channel`)

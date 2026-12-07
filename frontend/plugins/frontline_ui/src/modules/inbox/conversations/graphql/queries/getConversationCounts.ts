@@ -7,6 +7,7 @@ export const CONVERSATION_COUNTS = gql(`
     $brandId: String
     $awaitingResponse: String
     $withSurvey: String
+    $unread: String
   ) {
     conversationCounts(
       only: $only
@@ -14,6 +15,7 @@ export const CONVERSATION_COUNTS = gql(`
       brandId: $brandId
       awaitingResponse: $awaitingResponse
       withSurvey: $withSurvey
+      unread: $unread
     )
   }
 `);

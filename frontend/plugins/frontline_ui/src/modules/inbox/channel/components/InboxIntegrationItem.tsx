@@ -54,7 +54,7 @@ export const InboxIntegrationItem = ({
     <Button
       aria-pressed={isActive}
       className={cn(
-        'w-full justify-start gap-2 overflow-hidden pl-7 text-left rounded-lg',
+        'w-full justify-start gap-2 overflow-hidden pl-10 text-left rounded-lg',
         isActive && 'bg-primary/10 text-primary hover:bg-primary/15',
       )}
       onClick={selectIntegration}

@@ -29,7 +29,6 @@ export const useIntegrationRemove = ({
     refetchQueries: [
       'Integrations',
       'IntegrationsGetUsedTypes',
-      'IntegrationsGetUsedTypesByChannel',
       'ChannelIntegrationsPeek',
       'frontlineChannelList',
     ],

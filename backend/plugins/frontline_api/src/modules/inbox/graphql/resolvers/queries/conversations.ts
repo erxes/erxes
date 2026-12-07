@@ -7,7 +7,10 @@ import {
   IConversationListParams,
   IConversationRes,
 } from '@/inbox/@types/conversations';
-import { countByConversations } from '@/inbox/utils/conversationCounts';
+import {
+  countByConversations,
+  countByIntegrations,
+} from '@/inbox/utils/conversationCounts';
 import {
   CONVERSATION_AUTOMATION_STATUS,
   CONVERSATION_STATUSES,
@@ -137,7 +140,19 @@ export const conversationQueries = {
     const queries = qb.queries;
     const integrationIds = queries.integrations.integrationId.$in;
 
-    if (only) {
+    const mainQuery = {
+      ...qb.mainQuery(),
+      ...queries.integrations,
+      ...queries.extended,
+    };
+
+    if (only === 'byIntegrations') {
+      // Counted the way an integration-scoped list reads: without surveys.
+      response[only] = await countByIntegrations(models, {
+        ...mainQuery,
+        ...QueryBuilder.withoutSurveyFilter(),
+      });
+    } else if (only) {
       response[only] = await countByConversations(
         models,
         subdomain,
@@ -147,12 +162,6 @@ export const conversationQueries = {
         only,
       );
     }
-
-    const mainQuery = {
-      ...qb.mainQuery(),
-      ...queries.integrations,
-      ...queries.extended,
-    };
 
     // unassigned count
     response.unassigned = await count(models, {

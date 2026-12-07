@@ -18,6 +18,9 @@ import type {
 
 export const INTEGRATIONS_PER_PAGE = 30;
 
+// The largest page the API's cursor pagination serves.
+export const INTEGRATIONS_PER_PAGE_MAX = 100;
+
 export const useIntegrations = (
   options?: QueryHookOptions<IntegrationsQuery, IntegrationsQueryVariables>,
 ) => {

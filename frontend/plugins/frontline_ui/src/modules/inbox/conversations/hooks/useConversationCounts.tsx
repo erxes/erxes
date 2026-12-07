@@ -54,53 +54,26 @@ export const useConversationFilterCounts = (
   };
 };
 
-export type TUseAwaitingCountsByIntegrationTypeResult = {
-  awaitingCounts: TConversationCounts;
-  loading: boolean;
-};
-
-export const useAwaitingCountsByIntegrationType = ({
-  channelId,
-  skip,
-}: {
-  channelId?: string;
-  skip?: boolean;
-}): TUseAwaitingCountsByIntegrationTypeResult => {
-  const { data, loading } = useQuery(CONVERSATION_COUNTS, {
-    variables: {
-      only: 'byIntegrationTypes',
-      channelId,
-      awaitingResponse: 'true',
-    },
-    skip: skip || !channelId,
-    fetchPolicy: 'cache-and-network',
-  });
-
-  return {
-    awaitingCounts: readCountMap(
-      data?.conversationCounts,
-      'byIntegrationTypes',
-    ),
-    loading,
-  };
-};
-
 export type TUseConversationCountsByIntegrationResult = {
   counts: TConversationCounts;
   awaitingCounts: TConversationCounts;
   loading: boolean;
 };
 
+/**
+ * Per integration in one channel: `counts` holds the open conversations this
+ * user hasn't read, `awaitingCounts` those waiting on a reply from us.
+ */
 export const useConversationCountsByIntegration = ({
   channelId,
   skip,
 }: {
-  channelId: string;
+  channelId?: string;
   skip?: boolean;
 }): TUseConversationCountsByIntegrationResult => {
   const { data, loading } = useQuery(CONVERSATION_COUNTS, {
-    variables: { only: 'byIntegrations', channelId },
-    skip,
+    variables: { only: 'byIntegrations', channelId, unread: 'true' },
+    skip: skip || !channelId,
     fetchPolicy: 'cache-and-network',
   });
 
@@ -112,7 +85,7 @@ export const useConversationCountsByIntegration = ({
         channelId,
         awaitingResponse: 'true',
       },
-      skip,
+      skip: skip || !channelId,
       fetchPolicy: 'cache-and-network',
     },
   );

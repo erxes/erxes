@@ -19,7 +19,6 @@ export const CHANNEL_RESOURCE_LIST_QUERIES: Record<
   [ChannelResourceType.INTEGRATION]: [
     'Integrations',
     'IntegrationsGetUsedTypes',
-    'IntegrationsGetUsedTypesByChannel',
     'ChannelIntegrationsPeek',
   ],
   [ChannelResourceType.PIPELINE]: ['GetTicketPipelines'],

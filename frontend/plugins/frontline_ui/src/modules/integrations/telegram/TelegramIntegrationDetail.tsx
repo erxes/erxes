@@ -462,7 +462,6 @@ export const TelegramSetup = ({
       'Integrations',
       'IntegrationsTotalCount',
       'IntegrationsGetUsedTypes',
-      'IntegrationsGetUsedTypesByChannel',
       'ChannelIntegrationsPeek',
       'GetMyChannels',
     ]);

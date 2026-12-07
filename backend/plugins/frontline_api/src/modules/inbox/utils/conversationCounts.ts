@@ -1,4 +1,6 @@
+import type { FilterQuery } from 'mongoose';
 import { IListArgs } from '~/conversationQueryBuilder';
+import type { IConversationDocument } from '@/inbox/@types/conversations';
 import { sendTRPCMessage } from 'erxes-api-shared/utils';
 import { IModels } from '~/connectionResolvers';
 import { getIntegrationsKinds } from '@/inbox/utils';
@@ -74,25 +76,24 @@ const countByIntegrationTypes = async (
   return counts;
 };
 
-// Count conversations per individual Discord channel (each Discord channel is
-// its own integration), keyed by integration id. Used by the inbox sidebar's
-// "Discord Channels" section to badge each channel with its open count.
-const countByIntegrations = async (
-  qb: CommonBuilder<IListArgs>,
-  counts: ICountBy,
+/**
+ * Conversations matching `query`, counted per integration and keyed by
+ * integration id. One aggregation covers every integration, so the inbox
+ * sidebar can badge each integration (and each Discord channel) with its own count.
+ */
+export const countByIntegrations = async (
+  models: IModels,
+  query: FilterQuery<IConversationDocument>,
 ): Promise<ICountBy> => {
-  const integrations = await qb.models.Integrations.findIntegrations({
-    kind: 'discord-messenger',
-  });
+  const rows = await models.Conversations.aggregate<{
+    _id: string;
+    count: number;
+  }>([
+    { $match: query },
+    { $group: { _id: '$integrationId', count: { $sum: 1 } } },
+  ]);
 
-  await integrations.reduce(async (previous, integration) => {
-    await previous;
-    await qb.buildAllQueries();
-    qb.integrationFilter(integration._id);
-    counts[integration._id] = CommonBuilder.runQueries();
-  }, Promise.resolve());
-
-  return counts;
+  return Object.fromEntries(rows.map(({ _id, count }) => [_id, count]));
 };
 
 export const countByConversations = async (
@@ -118,10 +119,6 @@ export const countByConversations = async (
 
     case 'byTags':
       await countByTags(subdomain, qb, counts);
-      break;
-
-    case 'byIntegrations':
-      await countByIntegrations(qb, counts);
       break;
 
     default:

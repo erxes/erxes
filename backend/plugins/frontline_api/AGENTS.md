@@ -377,8 +377,13 @@
   option, question, option text, vote count and threshold.
 - Every conversation filter query accepts `withSurvey: String` — `"true"` keeps
   only conversations carrying a survey (the denormalized `hasSurvey` flag). An
-  `integrationType`-scoped list without `withSurvey` excludes them instead, so the
-  inbox's `Messenger` row and its `Surveys` row are disjoint and add up.
+  `integrationType`- or `integrationId`-scoped list without `withSurvey`
+  excludes them instead, so the inbox's integration rows and its `Surveys` row
+  are disjoint and add up.
+- `conversationCounts(only: "byIntegrations")` returns one count per
+  integration id, from a single aggregation over the same filters as the list
+  (channel, `unread`, `awaitingResponse`, …), surveys excluded. The inbox
+  sidebar badges each integration row with it.
 - Answering a survey is a client portal surface, not a messenger widget one.
   Every `cp*` survey operation requires a signed-in client portal user; there is
   no guest path. `cpSurveys` lists every active survey — `channelId` and `brandId`

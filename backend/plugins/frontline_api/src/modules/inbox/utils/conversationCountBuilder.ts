@@ -212,15 +212,6 @@ export class CommonBuilder<IArgs extends IListArgs> {
     });
   }
 
-  // Restrict to a single integration (e.g. one Discord channel) by id.
-  public integrationFilter(integrationId: string) {
-    this.filterList.push({
-      terms: {
-        'integrationId.keyword': [integrationId],
-      },
-    });
-  }
-
   /*
    * prepare all queries. do not do any action
    */

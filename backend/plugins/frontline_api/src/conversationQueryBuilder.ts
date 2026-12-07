@@ -531,7 +531,9 @@ export default class Builder {
 
     if (this.params.withSurvey || this.params.withPoll) {
       this.queries.withSurvey = Builder.withSurveyFilter();
-    } else if (this.params.integrationType) {
+    } else if (this.params.integrationType || this.params.integrationId) {
+      // Survey conversations live under their channel's Surveys row, never
+      // under an integration type or a single integration.
       this.queries.withSurvey = Builder.withoutSurveyFilter();
     }
 

@@ -21,7 +21,6 @@ export const ArchiveIntegration = ({
     refetchQueries: [
       'Integrations',
       'IntegrationsGetUsedTypes',
-      'IntegrationsGetUsedTypesByChannel',
       'ChannelIntegrationsPeek',
       'frontlineChannelList',
     ],

@@ -30,7 +30,6 @@ export const useChannelUnreadUpdates = (refetch: unknown) => {
         'FrontlineInboxSidebarWorkCounts',
         'FrontlineInboxUnreadConversationCount',
         'GetMyChannels',
-        'IntegrationsGetUsedTypesByChannel',
       ],
     });
   };

@@ -63,7 +63,6 @@ export const useConversationMarkAsRead = () => {
               'FrontlineInboxSidebarWorkCounts',
               'FrontlineInboxUnreadConversationCount',
               'GetMyChannels',
-              'IntegrationsGetUsedTypesByChannel',
             ].includes(query.queryName ?? ''),
           )
           .map((query) => ({

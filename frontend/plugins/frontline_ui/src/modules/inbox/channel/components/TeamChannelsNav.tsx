@@ -17,13 +17,7 @@ import { channelScopeOf } from '@/channels/utils/channelScope';
 import { useGetChannelMembers } from '@/channels/hooks/useGetChannelMembers';
 import { useGetMyChannels } from '@/channels/hooks/useGetMyChannels';
 import { CreateChannel } from '@/channels/components/settings/channels-list/CreateChannel';
-import { IntegrationTypeItem } from '@/integrations/components/ChooseIntegrationType';
-import type { IIntegrationTypeByChannel } from '@/integrations/types/Integration';
-import { useUsedIntegrationTypesByChannel } from '@/integrations/hooks/useUsedIntegrationTypes';
-import {
-  TConversationCounts,
-  useAwaitingCountsByIntegrationType,
-} from '@/inbox/conversations/hooks/useConversationCounts';
+import { ChannelIntegrationItems } from '@/inbox/channel/components/ChannelIntegrationItems';
 import { useChannelUnreadUpdates } from '@/inbox/channel/hooks/useChannelUnreadUpdates';
 import { ChannelNavItem } from '@/inbox/channel/components/ChannelNavItem';
 import { ChannelSurveyNavItem } from '@/survey/components/ChannelSurveyNavItem';
@@ -35,7 +29,7 @@ import { NavigationGroupActions } from '@/NavigationGroupActions';
 
 /**
  * The "Team inbox" group: every team channel this user belongs to, each one
- * collapsible over the integration types in use inside it. Channels carry their
+ * collapsible over its integrations, one row each. Channels carry their
  * unread count, order follows the name order the API returns, and channels with
  * nothing waiting fold away behind a single "quiet teams" row.
  */
@@ -172,10 +166,6 @@ const TeamChannelItem = ({
   const [{ channelId }, setFilters] =
     useMultiQueryState<InboxTarget>(INBOX_TARGET_KEYS);
 
-  // Only the expanded channels cost a request; collapsed ones stay silent.
-  const { integrationTypes, loading, awaitingCounts } =
-    useChannelIntegrationTypes({ channelId: channel._id, skip: !open });
-
   const isActive = channelId === channel._id;
 
   const handleSelectChannel = () => {
@@ -204,47 +194,11 @@ const TeamChannelItem = ({
       members={members}
     >
       {open && <ChannelSurveyNavItem channelId={channel._id} />}
-      {loading && !integrationTypes.length && (
-        <Skeleton className="w-28 h-4 ml-8 my-1" />
-      )}
-      {!loading && !integrationTypes.length && (
-        <div className="text-sm text-accent-foreground ml-8 my-2">
-          {t('no-integration-found', 'No {{name}} found')}
-        </div>
-      )}
-      {integrationTypes.map((integrationType) => (
-        <IntegrationTypeItem
-          key={integrationType._id}
-          {...integrationType}
-          channelId={channel._id}
-          count={integrationType.unreadConversationCount || 0}
-          awaitingCount={awaitingCounts[integrationType._id] || 0}
-          nested
-        />
-      ))}
+      <ChannelIntegrationItems
+        channelId={channel._id}
+        skip={!open}
+        emptyMessage={t('no-integration-found', 'No {{name}} found')}
+      />
     </ChannelNavItem>
   );
-};
-
-const useChannelIntegrationTypes = ({
-  channelId,
-  skip,
-}: {
-  channelId: string;
-  skip: boolean;
-}): {
-  integrationTypes: IIntegrationTypeByChannel[];
-  loading: boolean;
-  awaitingCounts: TConversationCounts;
-} => {
-  const { integrationTypes, loading } = useUsedIntegrationTypesByChannel({
-    channelId,
-    skip,
-  });
-  const { awaitingCounts } = useAwaitingCountsByIntegrationType({
-    channelId,
-    skip,
-  });
-
-  return { integrationTypes, loading, awaitingCounts };
 };
