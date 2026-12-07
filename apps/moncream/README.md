@@ -11,3 +11,8 @@ The catalog preserves raw brand IDs. Earlier catalog IDs 4727, 4728 and 4729 are
 
 The source publishes no tracked quantities for the imported catalog. Inventory is explicitly labeled «Нөөц лавлах». Prices follow the published snapshot. The homepage retains every listing through its Load More control.
 The three hero campaigns use original MonCream photographs for products 400488, 926079, 742918 and 641380. The Doctor Una slide pairs two actual catalog photographs. The company image and article photography come from the corresponding merchant pages.
+
+
+## Manual steps
+
+1. **QPay.** MonCream's published Zochil checkout and QPay 2 method are disabled. Obtain the authorized merchant sandbox and storefront payment contract. In erxes 3.x, open **Payment → Settings → Payment methods** (`/payment/settings/methods`) and configure QPay for the approved channel. Use **Payment → Invoices** (`/payment/invoices`) to verify the invoice amount, reference, expiration and provider-paid status. Keep credentials server-side. Connect the verified invoice and callback flow before enabling transaction checkout.
