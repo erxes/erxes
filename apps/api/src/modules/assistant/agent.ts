@@ -12,7 +12,7 @@ import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
-import { installedPlugins } from '~/modules/apiTools/plugins';
+import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
@@ -116,6 +116,7 @@ export const assistantAgent: Agent = {
       withOrg(scope.orgId, async (tx) => {
         const { codeMode } = await getSettings(tx);
         const plugins = await installedPlugins(tx);
+        const pluginsLine = installedPluginsLine(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
 
         const usedBy: UsedBy = own
@@ -176,7 +177,7 @@ export const assistantAgent: Agent = {
             ...(codeMode ? [runCode(tools)] : []),
           ],
           sections: [
-            section('erxes', () => instructionsFor(new Date(), codeMode, mcpLine), {
+            section('erxes', () => instructionsFor(new Date(), codeMode, mcpLine, pluginsLine), {
               tag: false,
             }),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),

@@ -62,7 +62,7 @@ const UploadStatus = ({ item }: { item: Upload }) => {
   }
 };
 
-export const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) => {
+const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (
@@ -117,18 +117,18 @@ export const AttachmentTray = ({
   picker,
 }: {
   attachments: Attachments;
-  picker: PagePicker;
+  picker?: PagePicker;
 }) => {
   const { t } = useTranslation('assistant');
 
-  if (!attachments.items.length && !picker.items.length) return null;
+  if (!attachments.items.length && !picker?.items.length) return null;
 
   return (
     <ul aria-label={t('attach.tray', 'To send')} className="flex flex-wrap gap-1.5">
       {attachments.items.map((item) => (
         <UploadTile key={item.key} item={item} onRemove={() => attachments.remove(item.key)} />
       ))}
-      {picker.items.map((item) => (
+      {picker?.items.map((item) => (
         <PickedTile key={item.key} item={item} onRemove={() => picker.remove(item.key)} />
       ))}
     </ul>

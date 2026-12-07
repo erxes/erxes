@@ -25,6 +25,8 @@ const SIGN_IN_GROUPS = new Set(['auth', 'customerAuth', 'customerAccount', 'oaut
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */
 const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'plugins']);
 
+const AGENT_READ_PROCEDURES = new Set(['plugins.list']);
+
 const PEOPLE_PROCEDURES = new Set([
   'roles.create',
   'roles.update',
@@ -66,7 +68,8 @@ const PEOPLE_PROCEDURES = new Set([
 
 /** Sending, access and security settings: a person does them when nobody approves each write. */
 export const needsPerson = (name: string) =>
-  PEOPLE_GROUPS.has(name.split('.')[0] ?? '') || PEOPLE_PROCEDURES.has(name);
+  !AGENT_READ_PROCEDURES.has(name) &&
+  (PEOPLE_GROUPS.has(name.split('.')[0] ?? '') || PEOPLE_PROCEDURES.has(name));
 
 const MarkedRead = z.object({ [READS_EXTENSION]: z.literal(true) });
 

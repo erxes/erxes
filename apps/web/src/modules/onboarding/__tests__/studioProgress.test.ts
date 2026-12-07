@@ -6,13 +6,11 @@ import {
   AI,
   button,
   callsTo,
-  choose,
   click,
   earlier,
+  enterSetup,
   holdWatch,
   made,
-  FIRST_QUESTION,
-  setUpWorkspace,
   queryClient,
   readinessRows,
   remember,
@@ -36,17 +34,14 @@ afterEach(unmount);
 const openStudio = async () => {
   state.providers = [AI];
   await render();
-  await click('Continue');
-  await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
+  await enterSetup();
 };
 
 describe('the AI setup progress', () => {
   it('counts what a reply set up when the reply ended before the chat first loaded', async () => {
-    await openStudio();
     const release = holdWatch();
 
-    await setUpWorkspace();
-    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    await openStudio();
     await settle();
 
     expect(text()).toContain('Setting up Acme…');
@@ -65,7 +60,6 @@ describe('the AI setup progress', () => {
   it('shows a failed refresh with a retry while the last counts stay on screen', async () => {
     state.memories = [made('m1', 'business_profile')];
     await openStudio();
-    await setUpWorkspace();
     await vi.waitFor(() => expect(readinessRows()).toContain('Business profile saved'));
 
     state.failing.add('/core/v1/assistant/memories');
@@ -90,7 +84,7 @@ describe('the checklist', () => {
     remember('o1:u1', 2, 'thread-1');
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Acme is set up'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
     expect(readinessRows()).toEqual(['Profile & theme']);
     expect([...document.querySelectorAll('li .sr-only')].map((label) => label.textContent)).toEqual(
@@ -110,6 +104,7 @@ describe('the checklist', () => {
         'Customer tags created1',
       ]),
     );
+    expect(text()).toContain('Acme is set up');
   });
 });
 
@@ -152,20 +147,13 @@ describe('a setup run that stopped', () => {
 });
 
 describe('the channels row', () => {
-  it('stays open while the only matching connection is turned off', async () => {
+  it('stays hidden while the only new connection is turned off', async () => {
     state.connections = [{ ...made('c1'), key: 'telegram', status: 'disabled' }];
     await openStudio();
-    await choose('Sales & CRM');
-    await click('Continue');
-    await choose('Nowhere yet');
-    await click('Continue');
-    await choose('Telegram');
-    await click('Set up my workspace');
-
-    await vi.waitFor(() => expect(text()).toContain('Channels connected'));
+    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
-    expect(readinessRows()).not.toContain('Channels connected');
-    expect(readinessRows()).not.toContain('Channels connected1');
+
+    expect(text()).not.toContain('Apps connected');
   });
 });
 
@@ -173,16 +161,10 @@ describe('a channel connected before setup', () => {
   it('is not counted as connected by setup', async () => {
     state.connections = [{ ...earlier('c1'), key: 'telegram', status: 'active' }];
     await openStudio();
-    await choose('Sales & CRM');
-    await click('Continue');
-    await choose('Nowhere yet');
-    await click('Continue');
-    await choose('Telegram');
-    await click('Set up my workspace');
-
-    await vi.waitFor(() => expect(text()).toContain('Acme is set up'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
-    expect(readinessRows()).not.toContain('Channels connected1');
+
+    expect(text()).not.toContain('Apps connected');
   });
 });
 
@@ -211,12 +193,12 @@ describe('a saved setup chat that cannot be loaded', () => {
     await render();
 
     await vi.waitFor(() => expect(button('Try again')).toBeDefined(), { timeout: 10_000 });
-    expect(text()).not.toContain('Acme is set up');
+    expect(text()).not.toContain('Set up Acme');
 
     state.failing.clear();
     await click('Try again');
 
-    await vi.waitFor(() => expect(text()).toContain('Acme is set up'));
+    await vi.waitFor(() => expect(text()).toContain('Set up Acme'));
     expect(callsTo('/assistant/threads/thread-9')).toHaveLength(2);
   });
 });

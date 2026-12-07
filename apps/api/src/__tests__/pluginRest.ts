@@ -81,6 +81,7 @@ const hrManifest = (apiUrl: string) =>
   ({
     title: 'HR',
     version: '2.1.0',
+    description: 'Leave,\n  payroll   and employees for the team',
     scopes: ['portals:write'],
     api: {
       url: apiUrl,
