@@ -336,7 +336,7 @@ describe('integrations', { timeout: 120_000 }, () => {
     expect((await t.other().integrations.connections({})).data).toEqual([]);
   });
 
-  it('names every plugin that takes payments on each gateway that is on, and none on one turned off', async () => {
+  it('names every plugin that takes payments on each gateway that is on, and Payments on the one invoices go through', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '2',
@@ -350,17 +350,19 @@ describe('integrations', { timeout: 120_000 }, () => {
     const usedBy = async (id: string) =>
       (await owner.integrations.connections({})).data.find((row) => row.id === id)?.usedBy;
 
-    expect(await usedBy(open.id)).toEqual(['HR']);
+    await owner.payments.saveSettings({ defaultGatewayId: open.id });
+
+    expect(await usedBy(open.id)).toEqual(['Payments', 'HR']);
     expect(await usedBy(spare.id)).toEqual(['HR']);
 
     await owner.payments.saveSettings({ defaultGatewayId: spare.id });
 
     expect(await usedBy(open.id)).toEqual(['HR']);
-    expect(await usedBy(spare.id)).toEqual(['HR']);
+    expect(await usedBy(spare.id)).toEqual(['Payments', 'HR']);
 
     await owner.integrations.update({ key: 'test', id: open.id, status: 'disabled' });
 
     expect(await usedBy(open.id)).toEqual([]);
-    expect(await usedBy(spare.id)).toEqual(['HR']);
+    expect(await usedBy(spare.id)).toEqual(['Payments', 'HR']);
   });
 });

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import type { PaymentGateway } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { paths } from '~/lib/paths';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { logoUrlOf } from '../integrations/logos';
 
 type Gateway = PaymentGateway;
@@ -49,11 +50,11 @@ const GatewayRow = ({
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <GatewayLogo gateway={gateway} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-sm font-medium">
+        <div className="flex items-center gap-2 text-sm font-medium">
           {gateway.name}
           {isDefault && <Badge variant="secondary">{t('default', 'Default')}</Badge>}
           {!active && <Badge variant="muted">{t('off', 'Off')}</Badge>}
-        </p>
+        </div>
         <p className="truncate text-xs text-muted-foreground">
           {gateway.integrationName} · {tc(`pays.${gateway.pays}`, gateway.pays)}
         </p>
@@ -98,8 +99,15 @@ export const Gateways = ({ gateways }: { gateways: Gateway[] }) => {
   );
 
   const chosen = settings.data?.defaultGatewayId ?? null;
-  // No default picked: the oldest one that's on takes the invoices.
-  const defaultId = chosen ?? gateways.find((gateway) => gateway.status === 'active')?.id ?? null;
+  const on = gateways.filter((gateway) => gateway.status === 'active');
+
+  // No default picked: the oldest one that's on and paid on the spot takes the invoices.
+  const defaultId =
+    (
+      on.find((gateway) => gateway.id === chosen) ??
+      on.find((gateway) => gateway.pays !== 'installments') ??
+      on[0]
+    )?.id ?? null;
 
   return (
     <section className="space-y-2">
@@ -129,7 +137,10 @@ export const ConnectGateways = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
 
   return (
-    <Button nativeButton={false} render={<Link to={paths.settings.paymentIntegrations} />}>
+    <Button
+      nativeButton={false}
+      render={<DetourLink to={paths.settings.paymentIntegrations} back={t('title', 'Payments')} />}
+    >
       <IconPlugConnected />
       {t('add', 'Connect a gateway')}
     </Button>

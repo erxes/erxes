@@ -2,7 +2,7 @@ import type { IntegrationStatus } from '@erxes/core-contract';
 import { type Db, integrationConnections } from '@erxes/core-db';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { sql } from 'drizzle-orm';
-import { payingPlugins } from '~/modules/payments/gateways.service';
+import { invoiceGatewayId, payingPlugins } from '~/modules/payments/gateways.service';
 import { INTEGRATION_ACTIONS } from './actions';
 import { isBank } from './banks';
 import { manages } from './connectable';
@@ -98,6 +98,10 @@ export const integrationConnectionsOf = async (client: Db, key?: string) => {
   const data = await usableConnections(client, key ? [listable(key).key] : listedKeys());
   const plugins = await payingPlugins(client);
 
+  const invoiceGateway = data.some((connection) => keyedOf(connection.key).payments)
+    ? await invoiceGatewayId(client)
+    : null;
+
   // A bank connection is used by the payments that read their statement through it.
   const readers = data.some((connection) => isBank(connection.key))
     ? (await listConnections(client, readerKeys())).data.filter(
@@ -116,8 +120,10 @@ export const integrationConnectionsOf = async (client: Db, key?: string) => {
         reader.settings.connectionId === connection.id ? [reader.name] : [],
       );
 
-    // Gateways serve the whole organisation: every plugin taking payments, while it is on.
+    // Gateways serve the whole organisation: every plugin taking payments, while it is on,
+    // and Payments' own invoices through the one they go to.
     return [
+      ...(connection.id === invoiceGateway ? ['Payments'] : []),
       ...(connection.status === 'active' && keyedOf(connection.key).payments ? plugins : []),
       ...listeners(connection.id),
     ];

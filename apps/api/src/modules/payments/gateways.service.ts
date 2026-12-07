@@ -114,6 +114,14 @@ export const listGateways = async (client: Db) => {
   };
 };
 
+/** Where invoices that name no gateway go (`pickGateway` over the ones that are on). */
+export const invoiceGatewayId = async (client: Db) => {
+  const { data } = await listConnections(client, PAYMENT_KEYS);
+  const active = data.filter((row) => row.status === 'active');
+
+  return pickGateway(active, (await getOrganization(client)).defaultGatewayId)?.id ?? null;
+};
+
 /** The installed plugins that may create invoices (`payments:write`), by title. */
 export const payingPlugins = async (client: Db) =>
   (
