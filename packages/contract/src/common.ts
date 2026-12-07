@@ -223,9 +223,9 @@ export const isLoopbackUrl = (url: URL) =>
   url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
 
 export const OAuthRedirectUri = z.url().refine((value) => {
-  const url = new URL(value);
+  const url = URL.parse(value);
 
-  return !url.hash && (url.protocol === 'https:' || isLoopbackUrl(url));
+  return url !== null && !value.includes('#') && (url.protocol === 'https:' || isLoopbackUrl(url));
 }, 'Use an https address, or http on localhost');
 
 export const OAuthRedirectUris = z.array(OAuthRedirectUri).max(20);

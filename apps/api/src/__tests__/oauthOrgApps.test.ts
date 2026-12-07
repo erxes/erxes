@@ -262,5 +262,18 @@ describe('OAuth apps an organisation makes', { timeout: 300_000 }, () => {
         .owner()
         .apiKeys.create({ ...rules, type: 'oauth', redirectUris: ['http://evil.example'] }),
     ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      two.owner().apiKeys.create({ ...rules, type: 'oauth', redirectUris: ['not an address'] }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    const app = await makeApp('read');
+
+    for (const address of ['not an address', 'https://zapier.example.com/return#']) {
+      const asked = await authorize(app.id, two.ids.owner, two.ids.org, 'c'.repeat(43), address);
+
+      expect(asked.status).toBe(400);
+    }
+
+    expect(await redirectsOf(app.id)).toEqual([]);
   });
 });
