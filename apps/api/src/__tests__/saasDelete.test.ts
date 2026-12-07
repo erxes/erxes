@@ -1,4 +1,4 @@
-import { auditLogs, files, organizations, users, withOrg } from '@erxes/core-db';
+import { auditLogs, files, organizations, paymentInvoices, users, withOrg } from '@erxes/core-db';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
@@ -18,6 +18,9 @@ const leftOf = async (orgId: string) => ({
   ),
   users: await rows(sql`select 1 from ${users} where ${users.orgId} = ${orgId}`),
   audit: await rows(sql`select 1 from ${auditLogs} where ${auditLogs.orgId} = ${orgId}`),
+  invoices: await rows(
+    sql`select 1 from ${paymentInvoices} where ${paymentInvoices.orgId} = ${orgId}`,
+  ),
   employees: await rows(sql`select 1 from hr_employees where org_id = ${orgId}`),
   dataSchema: await rows(sql`select 1 from pg_namespace where nspname = ${`data_${orgId}`}`),
 });
@@ -31,9 +34,23 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
 
   let fileKey = '';
 
-  it('has a workspace with plugin data, a data extension schema and a stored file', async () => {
-    saas.enable();
+  it('has a workspace with plugin data, a paid invoice, a data extension schema and a stored file', async () => {
+    // An invoice holds on to its gateway without a cascade: it must go before the gateway does.
+    await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
+
+    const invoice = await t.hr().payments.createInvoice({
+      amount: 1000,
+      description: 'Order #1',
+      referenceType: 'order',
+      referenceId: 'o1',
+    });
+
+    expect(await t.owner().payments.payTestInvoice({ id: invoice.id })).toMatchObject({
+      status: 'paid',
+    });
+
     await setUpHr(t);
+    saas.enable();
     await withOrg(t.ids.org, (tx) => tx.execute(sql`select core_data_scope_schema()`));
 
     const bytes = Buffer.from('payroll for march');
@@ -63,7 +80,7 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
 
     const before = await leftOf(t.ids.org);
 
-    expect(before).toMatchObject({ organization: 1, employees: 1, dataSchema: 1 });
+    expect(before).toMatchObject({ organization: 1, employees: 1, invoices: 1, dataSchema: 1 });
     expect(before.audit).toBeGreaterThan(0);
   });
 
@@ -88,6 +105,7 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
       organization: 0,
       users: 0,
       audit: 0,
+      invoices: 0,
       employees: 0,
       dataSchema: 0,
     });
