@@ -14,6 +14,7 @@ interface InquiryItem {
 interface Customer {
   name: string;
   phone: string;
+  receipt: 'individual' | 'organization';
 }
 
 export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total: number }): ReactElement {
@@ -30,8 +31,9 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
       setCustomer(undefined);
       return;
     }
+    const receipt = fields.get('receipt') === 'organization' ? 'organization' : 'individual';
     setError('');
-    setCustomer({ name, phone });
+    setCustomer({ name, phone, receipt });
   }
 
   const body = customer ? [
@@ -39,6 +41,7 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
     `Нэр: ${customer.name}`, `Утас: ${customer.phone}`, '',
     ...items.map(({ name, quantity, price }) => `${name} × ${quantity} · ${price === null ? 'Үнэ лавлах' : money(price)}`),
     `Барааны дүн: ${money(total)}`,
+    customer.receipt === 'organization' ? 'eBarimt: Байгууллага' : 'eBarimt: Хувь хүн',
     'Үлдэгдэл, хүргэлтийн төлбөр болон төлбөрийн мэдээллийг баталгаажуулж өгнө үү.',
   ].join('\n') : '';
 
@@ -47,6 +50,7 @@ export function CheckoutInquiry({ items, total }: { items: InquiryItem[]; total:
     <form className="inquiry-form" onSubmit={prepare} onChange={() => { setCustomer(undefined); setError(''); }}>
       <label>Таны нэр<Input className="store-input" name="customer" autoComplete="name" required maxLength={70} /></label>
       <label>Утасны дугаар<Input className="store-input" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{8}" required maxLength={8} /></label>
+      <label>eBarimt баримт<select name="receipt"><option value="individual">Хувь хүн</option><option value="organization">Байгууллага</option></select></label>
       {error && <p role="alert">{error}</p>}
       <Button className="action solid" variant="ghost" type="submit">Захиалгын лавлагаа бэлтгэх</Button>
     </form>
