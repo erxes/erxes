@@ -107,7 +107,7 @@ const GROUP_RULES: Record<Group, GroupRule> = {
 const GROUPS = new Map<string, GroupRule>(Object.entries(GROUP_RULES));
 
 /** Procedures that sit elsewhere than their group, or that no key calls (null). */
-const PROCEDURE_RULES: Partial<Record<ProcedurePath, ApiKeyArea | null>> = {
+const PROCEDURE_RULES: Partial<Record<ProcedurePath, KeyNeed['area'] | null>> = {
   'activities.byMember': null,
   'apiKeys.create': null,
   'apiKeys.update': null,
@@ -124,6 +124,8 @@ const PROCEDURE_RULES: Partial<Record<ProcedurePath, ApiKeyArea | null>> = {
   'automations.remove': null,
   'automations.cancelRun': null,
   'automations.test': null,
+  // An app's pages, repositories or sheets: a key reads them for the apps it opens (`listable`).
+  'integrations.records': 'lookup',
   'files.settings': 'settings',
   'files.updateSettings': 'settings',
   // Storage keys are entered by a member, never sent by a key.
@@ -156,7 +158,7 @@ const PROCEDURE_RULES: Partial<Record<ProcedurePath, ApiKeyArea | null>> = {
   'webhooks.redeliver': null,
 };
 
-const PROCEDURES = new Map<string, ApiKeyArea | null>(Object.entries(PROCEDURE_RULES));
+const PROCEDURES = new Map<string, KeyNeed['area'] | null>(Object.entries(PROCEDURE_RULES));
 
 /** The permissions each area brings (`API_KEY_AREA_INFO`), checked to be core's. */
 export const AREA_PERMISSIONS: Record<

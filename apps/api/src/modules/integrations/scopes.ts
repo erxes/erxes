@@ -96,12 +96,13 @@ export const ownerFor = (integration: Listing, scope: IntegrationScope) => {
 /** The caller sees it in Settings: their role manages it, or a member may connect their own. */
 export const listed = (integration: Listing) => manages(integration) || allowsPersonal(integration);
 
+/** The integration, when the caller sees it in Settings or their key opens it. */
 export const listable = (key: string) => {
   const integration = keyedOf(key);
 
   ensureOffered(integration);
 
-  if (!listed(integration)) {
+  if (!listed(integration) && !uses(integration)) {
     throw fail('NOT_ALLOWED', "Your role doesn't allow this", {
       permission: integration.permission,
     });

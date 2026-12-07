@@ -2,11 +2,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { chat, userMessage } from './assistantChat';
+import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { APP_ID, APP_SECRET, GRAPH, PAGE } from './facebook.fixture';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0012';
 
@@ -106,5 +108,27 @@ describe('A member’s own assistant and an app only the organisation connects',
 
   it('refuses the pages to a member whose role doesn’t manage Facebook', async () => {
     expect(await answerTo(t.member(), PAGES)).toContain('NOT_ALLOWED');
+  });
+
+  const askAgent = async (access: Parameters<typeof teamAgent>[2]) => {
+    const agent = await teamAgent(t.owner(), 'Poster', access);
+
+    model.script((request) =>
+      lastToolResult(request) === null ? { tool: 'callApi', input: PAGES } : { text: 'Done.' },
+    );
+
+    await askThroughAutomation(t.owner(), agent.userId, 'Pages', 'List our Facebook pages');
+
+    return model.lastToolResult();
+  };
+
+  it('lists the pages to an AI employee whose access opens Facebook', async () => {
+    expect(await askAgent({ areas: { contacts: 'read' }, integrations: ['facebook'] })).toContain(
+      'Shop page',
+    );
+  });
+
+  it('refuses the pages to an AI employee whose access doesn’t open Facebook', async () => {
+    expect(await askAgent({ areas: { contacts: 'read' } })).toContain('"code":"NOT_ALLOWED"');
   });
 });
