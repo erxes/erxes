@@ -32,7 +32,7 @@ body { color:var(--ink); }
   white-space:pre-line; color:var(--hero-ink); font-size:clamp(3rem,5.6vw,5.82rem);
   margin:8px 0 14px; line-height:.97; letter-spacing:-.072em; font-weight:555;
 }
-.hero-pastel h1 { font-family:Inter,Arial,sans-serif; font-size:clamp(2.85rem,5.35vw,5.55rem); font-weight:740; letter-spacing:-.067em; }
+.hero-pastel h1 { font-family:Inter,Arial,sans-serif; font-size:clamp(2.75rem,4.72vw,4.85rem); font-weight:740; letter-spacing:-.067em; }
 .hero-fresh h1 { font-family:Inter,Arial,sans-serif; font-size:clamp(2.55rem,4.8vw,4.95rem); font-weight:645; letter-spacing:-.062em; }
 .hero-detail { color:var(--hero-ink); max-width:415px; opacity:.9; font-size:.94rem; line-height:1.63; margin-bottom:19px; }
 .hero-art {
@@ -51,9 +51,9 @@ body { color:var(--ink); }
 .hero-botanical .hero-art img { width:91%; height:86%; object-fit:contain; filter:drop-shadow(0 13px 15px #08201477); }
 .hero-pastel .hero-art { border-radius:4px 72px 4px 55px; border:1px solid #483d5638; background:#e9dfdb; box-shadow:0 17px 40px #34274317; }
 .hero-pastel .hero-art img { width:100%; height:100%; object-fit:cover; object-position:50% 52%; }
-.hero-fresh .hero-art { overflow:visible; }
+.hero-fresh .hero-art { overflow:hidden; }
 .hero-fresh .hero-art::before { width:79%; height:89%; left:12%; top:1%; background:#d3e6d8; border-radius:50%; }
-.hero-fresh .hero-art img { width:95%; height:98%; object-fit:contain; filter:drop-shadow(0 14px 18px #20433530); }
+.hero-fresh .hero-art img { position:absolute; inset:0 7.5%; width:85%; height:100%; object-fit:cover; object-position:50% 65%; border-radius:3px 3px 80px 3px; border:1px solid #fff9; box-shadow:0 12px 19px #20433524; }
 .hero-controls { display:flex; align-items:center; justify-content:space-between; gap:9px; padding-block:15px 20px; }
 .hero-indicators,.hero-arrows { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .hero-indicator,.hero-arrows .icon-btn { color:var(--hero-ink); border:1px solid var(--hero-line); background:transparent; min-height:34px; }
