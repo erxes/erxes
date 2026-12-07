@@ -115,6 +115,16 @@ const settledWith = (tx: Db, kind: string, paymentIds: string[], exceptId: strin
     );
 
 /**
+ * What a payment the gateway confirms settles: a pending invoice, and one that
+ * was cancelled or expired while the payer was still paying (a gateway's cancel
+ * is best effort). A payment the gateway took is recorded, never dropped.
+ */
+const SETTLEABLE: Invoice['status'][] = ['pending', 'cancelled', 'expired'];
+
+/** Not paid yet, so a payment the gateway confirms would settle it (`SETTLEABLE`). */
+export const settleable = (status: Invoice['status']) => SETTLEABLE.includes(status);
+
+/**
  * Settles the invoice with `paymentId` unless a gateway of the same kind
  * already settled another invoice with it. The lock, held to the end of the
  * transaction, makes checks of two invoices offered the same payment take
@@ -146,7 +156,7 @@ const settleWith = async (
     .where(
       and(
         eq(paymentInvoices.id, invoice.id),
-        eq(paymentInvoices.status, 'pending'),
+        inArray(paymentInvoices.status, SETTLEABLE),
         paymentId ? notExists(settledWith(tx, kind, [paymentId], invoice.id)) : undefined,
       ),
     )
@@ -190,6 +200,9 @@ const markPaid = async (
     return settled ?? settleFirst(index + 1);
   };
 
+  // Read under a lock held to the end of the transaction: a cancel or an expiry
+  // may have landed since `refresh` read the invoice, and settling covers it too.
+  const was = (await current(tx, invoice.id, true)).status;
   const paid = await settleFirst(0);
 
   if (!paid) {
@@ -203,6 +216,12 @@ const markPaid = async (
 
     return now;
   }
+
+  if (was !== 'pending')
+    log.warn(
+      { invoice: invoice.id, was },
+      'the payer paid an invoice that was no longer pending; recorded it as paid',
+    );
 
   await settledByGateway(() =>
     publishCoreEvents(tx, {
@@ -238,9 +257,15 @@ const markExpired = async (tx: Db, invoice: InvoiceRow) => {
   return expired;
 };
 
-/** The invoice as stored now (after a conditional update found it already settled). */
-const current = async (tx: Db, id: string) =>
-  oneRow(await tx.select().from(paymentInvoices).where(eq(paymentInvoices.id, id)).limit(1));
+/**
+ * The invoice as stored now (after a conditional update found it already
+ * settled); with `lock`, its row stays locked to the end of the transaction.
+ */
+const current = async (tx: Db, id: string, lock = false) => {
+  const found = tx.select().from(paymentInvoices).where(eq(paymentInvoices.id, id)).limit(1);
+
+  return oneRow(await (lock ? found.for('update') : found));
+};
 
 const invoicesWithGateway = (client: Db) =>
   client
@@ -262,27 +287,33 @@ export const invoiceWithGateway = async (tx: Db, id: string, lock = false) => {
 /**
  * Asks the gateway about a pending invoice and records the answer. The call
  * sits between two short scopes, so no transaction waits on the gateway, and
- * marking paid or expired is conditional on the invoice still being pending:
- * checks running at once settle it once. Call it outside any scope.
+ * marking paid or expired is conditional on the invoice's status: checks
+ * running at once settle it once. Call it outside any scope.
  *
- * `callbackBody` is what the gateway's callback posted: what the gateway needs
- * from it (`payments.callback`) is kept for later checks without
- * replacing what an earlier callback brought, and replaces it once the
+ * `callback` is set when the gateway calls, or sends the payer back: then a
+ * cancelled or expired invoice is asked about too, because the payer may have
+ * paid after all and a payment the gateway took must be recorded. Reads and
+ * background checks leave those alone. `callback.body` is what the gateway
+ * posted: what it needs from it (`payments.callback`) is kept for later checks
+ * without replacing what an earlier callback brought, and replaces it once the
  * gateway confirms the payment.
  */
-export const refresh = async (orgId: string, id: string, callbackBody?: unknown) => {
+export const refresh = async (orgId: string, id: string, callback?: { body?: unknown }) => {
   const { invoice, gateway } = await withOrg(orgId, (tx) => invoiceWithGateway(tx, id));
 
-  if (invoice.status !== 'pending' || !invoice.gatewayInvoiceId || !gateway) {
+  const asked =
+    invoice.status === 'pending' || (callback !== undefined && settleable(invoice.status));
+
+  if (!asked || !invoice.gatewayInvoiceId || !gateway) {
     return { invoice, gateway };
   }
 
   const { payments, client } = await gatewayAt(gateway);
 
   const brought =
-    callbackBody === undefined
+    callback?.body === undefined
       ? null
-      : (payments.callback?.(callbackBody, { invoiceId: invoice.id, amount: invoice.amount }) ??
+      : (payments.callback?.(callback.body, { invoiceId: invoice.id, amount: invoice.amount }) ??
         null);
 
   if (brought)
@@ -290,7 +321,9 @@ export const refresh = async (orgId: string, id: string, callbackBody?: unknown)
       tx
         .update(paymentInvoices)
         .set({ payment: sql`${JSON.stringify(brought)}::jsonb || ${payment}` })
-        .where(and(eq(paymentInvoices.id, invoice.id), eq(paymentInvoices.status, 'pending'))),
+        .where(
+          and(eq(paymentInvoices.id, invoice.id), inArray(paymentInvoices.status, SETTLEABLE)),
+        ),
     );
 
   const check = await payments.check(client, {
@@ -314,6 +347,30 @@ export const refresh = async (orgId: string, id: string, callbackBody?: unknown)
   });
 };
 
+/** Cancelled or expired, and the gateway hasn't confirmed a payment for it. */
+const unconfirmedLate = (invoice: InvoiceRow) =>
+  invoice.status === 'cancelled' || invoice.status === 'expired';
+
+/**
+ * `refresh` for a gateway's callback, or a payer back from its page. A
+ * cancelled or expired invoice the gateway doesn't confirm a payment for yet
+ * is asked about again a few times (`LATE_CHECKS`): the gateway may confirm it
+ * later without calling again, and the background checks stop at an invoice
+ * that isn't pending.
+ */
+export const refreshForCallback = async (
+  orgId: string,
+  id: string,
+  callback: { body?: unknown },
+) => {
+  const checked = await refresh(orgId, id, callback);
+
+  if (checked.gateway && checked.invoice.gatewayInvoiceId && unconfirmedLate(checked.invoice))
+    await withOrg(orgId, (tx) => queueLateCheck(tx, checked.invoice, 0));
+
+  return checked;
+};
+
 /**
  * How long after an invoice expires a gateway that can't be reached is still
  * asked: a payment made before it expired may only show once it answers again.
@@ -323,16 +380,18 @@ const UNREACHABLE_GRACE_MS = 60 * 60_000;
 /**
  * Background check of pending invoices (callbacks can be lost). Calls out: not
  * atomic. A gateway that can't be reached keeps the invoice pending and the
- * checks going, until an hour after it expires.
+ * checks going, until an hour after it expires. A `late` check asks about a
+ * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
+ * until the gateway confirms it or `LATE_CHECKS` run out.
  */
 export const paymentCheckJob = defineJob({
   queue: 'payment.check',
   retry: { attempts: 3 },
-  payload: z.object({ invoiceId: z.string(), round: z.number() }),
+  payload: z.object({ invoiceId: z.string(), round: z.number(), late: z.boolean().optional() }),
   async handle(job) {
-    const { invoiceId, round } = job.payload;
+    const { invoiceId, round, late } = job.payload;
 
-    const { invoice, reached } = await refresh(job.orgId, invoiceId).then(
+    const { invoice, reached } = await refresh(job.orgId, invoiceId, late ? {} : undefined).then(
       (checked) => ({ invoice: checked.invoice, reached: true }),
       async (error: unknown) => {
         log.warn({ invoice: invoiceId, round, err: error }, 'could not check a pending invoice');
@@ -342,6 +401,13 @@ export const paymentCheckJob = defineJob({
         return { invoice: stored.invoice, reached: false };
       },
     );
+
+    if (late) {
+      if (unconfirmedLate(invoice) && round + 1 < LATE_CHECKS.length)
+        await withOrg(job.orgId, (tx) => queueLateCheck(tx, invoice, round + 1));
+
+      return;
+    }
 
     if (invoice.status !== 'pending') return;
 
@@ -372,4 +438,19 @@ export const queueCheck = (client: Db, invoice: InvoiceRow, round: number) =>
     payload: { invoiceId: invoice.id, round },
     runAt: new Date(Date.now() + checkDelay(round)),
     dedupeKey: `${invoice.id}:${round}`,
+  });
+
+/**
+ * The waits before each late check (`refreshForCallback`): five more questions
+ * to the gateway over about two hours, then none.
+ */
+const LATE_CHECKS = [1, 5, 15, 30, 60].map((minutes) => minutes * 60_000);
+
+/** Asks the gateway about a cancelled or expired invoice again (`LATE_CHECKS`). */
+const queueLateCheck = (client: Db, invoice: InvoiceRow, round: number) =>
+  paymentCheckJob.enqueue(client, {
+    orgId: invoice.orgId,
+    payload: { invoiceId: invoice.id, round, late: true },
+    runAt: new Date(Date.now() + (LATE_CHECKS[round] ?? 0)),
+    dedupeKey: `${invoice.id}:late:${round}`,
   });

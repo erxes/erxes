@@ -1,6 +1,6 @@
 import { paymentInvoices } from '@erxes/core-db';
 import { verifyCoreEvent } from '@erxes/plugin-sdk';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { signJwt } from '~/lib/signing';
 import { sha256 } from '~/lib/crypto';
@@ -246,6 +246,57 @@ describe('payments', { timeout: 240_000 }, () => {
     expect(expired.map(({ entityType, entityId }) => [entityType, entityId])).toEqual([
       ['payment_invoice', invoice.id],
     ]);
+  });
+
+  it('records a payment the payer makes after the invoice was cancelled or expired', async () => {
+    // With a body the test gateway has no use for: it has no `payments.callback`.
+    const gatewayCalls = (id: string) =>
+      fetch(t.url(`/core/v1/payments/callback/${id}/${callbackSignature(id)}`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PAID' }),
+      });
+
+    // Cancelled: a gateway's cancel is best effort, so the payer can still pay.
+    const cancelled = await t.hr().payments.createInvoice(order('paid-after-cancel'));
+
+    expect((await t.hr().payments.cancelInvoice({ id: cancelled.id })).status).toBe('cancelled');
+
+    // The gateway calls but took no payment: it stays cancelled.
+    expect((await gatewayCalls(cancelled.id)).status).toBe(200);
+    expect((await t.hr().payments.getInvoice({ id: cancelled.id })).status).toBe('cancelled');
+
+    // The gateway took one: a read leaves the invoice alone, the gateway's call records it.
+    await adminDb()
+      .update(paymentInvoices)
+      .set({ payment: sql`${paymentInvoices.payment} || '{"testPaid": true}'::jsonb` })
+      .where(eq(paymentInvoices.id, cancelled.id));
+
+    expect((await t.hr().payments.getInvoice({ id: cancelled.id })).status).toBe('cancelled');
+    expect((await gatewayCalls(cancelled.id)).status).toBe(200);
+    expect(await t.hr().payments.getInvoice({ id: cancelled.id })).toMatchObject({
+      status: 'paid',
+      paidAmount: 1000,
+    });
+
+    // Expired: the payer finished on the gateway's page after the invoice's time was up.
+    const expired = await t.hr().payments.createInvoice(order('paid-after-expiry'));
+
+    await adminDb()
+      .update(paymentInvoices)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(paymentInvoices.id, expired.id));
+
+    expect((await t.hr().payments.getInvoice({ id: expired.id })).status).toBe('expired');
+    expect(await t.owner().payments.payTestInvoice({ id: expired.id })).toMatchObject({
+      status: 'paid',
+    });
+
+    const paid = (await t.owner().events.list({ type: 'core.payment.paid' })).data;
+
+    expect(paid.map(({ entityId }) => entityId)).toEqual(
+      expect.arrayContaining([cancelled.id, expired.id]),
+    );
   });
 
   it('refuses tampered or misdirected event deliveries', async () => {
