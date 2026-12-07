@@ -289,3 +289,7 @@ details p { margin-top:5px; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto!important;animation:none!important;transition:none!important; }
 }
+
+.inquiry-form { display:grid;gap:8px; }
+.inquiry-form label { display:grid;gap:4px;color:#47382b;font-size:.78rem;font-weight:690; }
+.inquiry-actions { display:grid;gap:7px;padding:10px;border:1px solid var(--line);background:var(--paper); }

@@ -1,7 +1,8 @@
 import { type ReactElement } from 'react';
 import { IconArrowRight, IconShoppingBag, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
-import { money, phoneHref, productById, productPath, purchasable, shop, source, titleOf, weight } from './catalog';
+import { money, phoneHref, productById, productPath, purchasable, source, titleOf, weight } from './catalog';
+import { CheckoutInquiry } from './checkout';
 import { Quantity, useStore } from './store';
 import { ActionLink, PageIntro, Photo, TextLink } from './ui';
 
@@ -28,7 +29,7 @@ export function CartContents({ checkout, compact = false }: { checkout: boolean;
     <aside className="cart-summary"><h2>Сагсны дүн</h2>
       <div className="cart-total"><span>Барааны дүн</span><strong>{money(subtotal)}</strong></div>
       {!eligible ? <p role="alert">Сагсан дахь бараа, тоо ширхэгээ шалгана уу.</p> : checkout ?
-        <ActionLink href={`mailto:${shop.email}`}>Захиалгын талаар лавлах <IconArrowRight size={17} /></ActionLink> :
+        <CheckoutInquiry subtotal={subtotal} items={entries.map(({ product, quantity }) => ({ name: product.name, price: product.price, quantity }))} /> :
         <ActionLink href="/checkout">Захиалга үргэлжлүүлэх <IconArrowRight size={17} /></ActionLink>}
       <TextLink href={compact ? '/shopping-cart' : '/contact#delivery'}>{compact ? 'Сагсыг бүтнээр үзэх' : 'Хүргэлтийн нөхцөл'}</TextLink>
     </aside>

@@ -8,3 +8,7 @@ This standalone React app prerenders the seven published BOZA products and uses 
 - Verify with `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, and `node scripts/verify-deployment.mjs`.
 
 The photos come from the live BOZA catalog and About page. The importer preserves all published products and only includes ingredient terms and storage fields that match the verified source. Product names and weights remain as listed. The catalog currently publishes no customer reviews.
+
+## Manual steps
+
+1. **QPay.** BOZA's public Zochil checkout and its listed qpay2 method are disabled. The storefront prepares a customer-controlled order email. Confirm the authorized merchant tenant and sandbox. In erxes 3.x, configure the approved provider in **Payment → Settings → Payment methods** (/payment/settings/methods). Review the merchant invoice, amount, expiration and verified provider status under **Payment → Invoices** (/payment/invoices). Connect the server-side invoice and callback flow and verify failed, cancelled, expired and duplicate events before enabling payments.
