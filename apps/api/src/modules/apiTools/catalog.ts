@@ -23,9 +23,16 @@ export interface ApiProcedure {
 const SIGN_IN_GROUPS = new Set(['auth', 'customerAuth', 'customerAccount', 'oauthConsent']);
 
 /** Where people act themselves when nobody approves an agent's writes (`needsPerson`). */
-const PEOPLE_GROUPS = new Set(['assistant', 'saas', 'plugins']);
+const PEOPLE_GROUPS = new Set(['assistant', 'saas']);
 
 const PEOPLE_PROCEDURES = new Set([
+  'plugins.token',
+  'plugins.registerManifest',
+  'plugins.install',
+  'plugins.uninstall',
+  'plugins.session',
+  'plugins.callToken',
+  'plugins.signal',
   'roles.create',
   'roles.update',
   'roles.remove',
