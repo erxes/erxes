@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react';
 import { IconArrowDownRight, IconArrowRight, IconMail, IconPhone } from '@tabler/icons-react';
-import { about, brandPath, brands, bundleProducts, categories, email, facebook, getProduct, origin, phone, phoneHref, productBrand, products, shop, stories } from './catalog';
+import { about, brandPath, brands, bundleProducts, categories, email, facebook, getProduct, money, origin, phone, phoneHref, productBrand, products, shop, stories } from './catalog';
 import { BrandHero } from './brand-hero';
 import { CatalogPage, ProductGrid, RecentProducts } from './shop';
 import { ActionLink, Heading, PageIntro, Photo, TextLink } from './ui';
@@ -89,7 +89,8 @@ export function AboutPage(): ReactElement {
 export function InfoPage(): ReactElement {
   return <><PageIntro label="MONCREAM" title="Үйлчилгээ ба холбоо" /><section className="wrap section info-grid">
     <article id="contact"><h2>Холбоо барих</h2><p>{shop.address}</p><p><a href={phoneHref(phone)}><IconPhone size={16} /> {phone}</a></p><p><a href={`mailto:${email}`}><IconMail size={16} /> {email}</a></p><TextLink href={facebook}>Facebook</TextLink></article>
-    <article id="delivery"><h2>Хүргэлт</h2><p>{shop.deliveryPolicy}</p><TextLink href={`${origin}/checkout`}>Эх дэлгүүр</TextLink></article>
+    <article id="delivery"><h2>Хүргэлт</h2><p>{shop.deliveryPolicy}</p>
+      <dl className="specs">{shop.delivery.map((option) => <div key={option.id}><dt>{option.title}</dt><dd>{option.fee === null ? 'Үнэ лавлах' : money(option.fee)}</dd></div>)}</dl><TextLink href={`${origin}/checkout`}>Эх дэлгүүр</TextLink></article>
     <article id="payment"><h2>Төлбөр, баримт</h2><p>{shop.paymentPolicy}</p><p>Онлайн төлбөр идэвхгүй байна.</p></article>
     <article id="returns"><h2>Буцаалтын нөхцөл</h2><p>{shop.returnPolicy}</p><TextLink href={phoneHref(phone)}>Үйлчилгээний талаар лавлах</TextLink></article>
     <article id="faq"><h2>Түгээмэл асуулт</h2><details><summary>Нөөцөө хаанаас шалгах вэ?</summary><p>Дэлгэрэнгүй мэдээллээс бараагаа шалгаж, үлдэгдлийг Монкремээс лавлана уу.</p></details>
