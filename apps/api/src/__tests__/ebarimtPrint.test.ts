@@ -140,7 +140,8 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     expect(printed.html).toContain('Come again');
     expect(printed.html).toContain('Tea &lt;hot&gt;');
     expect(printed.html).toContain(receipt.billId ?? 'no bill');
-    expect(printed.html).toContain(`Сугалаа: ${receipt.lottery ?? ''}`);
+    // The lottery number PosAPI gave prints, though no list shows it.
+    expect(printed.html).toMatch(/Сугалаа: LT\d+/);
     expect(printed.html).toContain('12345678');
     expect(printed.html).toContain('<svg');
 
@@ -159,7 +160,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
   });
 
   it('previews a made-up receipt with this merchant’s taxes, and prints amounts in tögrög', async () => {
-    await saveEbarimt(t.owner(), { ...settings(), cityTaxPercent: 2 });
+    await saveEbarimt(t.owner(), { ...settings(), hasCityTax: true, cityTaxPercent: 2 });
 
     const { data } = await t.owner().ebarimt.printTemplates({});
     const blocks = data[0]?.blocks ?? [];
@@ -181,7 +182,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
     expect(printed.html).toContain('<span>НӨАТ</span><span>19.64</span>');
     expect(printed.html).toContain('<span>НХАТ</span><span>3.93</span>');
 
-    await saveEbarimt(t.owner(), { ...settings(), cityTaxPercent: 0 });
+    await saveEbarimt(t.owner(), { ...settings(), hasCityTax: false, cityTaxPercent: 0 });
   });
 
   it('prints only a receipt in force, and a plugin only its own invoices’ receipts', async () => {
@@ -332,7 +333,7 @@ describe('ebarimt print templates', { timeout: 240_000 }, () => {
 
     expect(sent?.subject).toContain(receipt.billId ?? 'no bill');
     expect(sent?.text).toContain('Tea <hot>');
-    expect(sent?.text).toContain(`Сугалаа: ${receipt.lottery ?? ''}`);
+    expect(sent?.text).toMatch(/Сугалаа: LT\d+/);
     expect(sent?.attachments).toEqual([
       expect.objectContaining({ cid: 'ebarimt-qr', filename: 'ebarimt-qr.png' }),
     ]);

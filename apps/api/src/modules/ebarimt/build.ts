@@ -1,16 +1,18 @@
+import { type PAYMENT_METHODS, RECORDED_PAYMENT_METHODS } from '@erxes/core-db/enums';
+import type { InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 import {
-  type EBARIMT_TAX_TYPES,
-  type PAYMENT_METHODS,
-  RECORDED_PAYMENT_METHODS,
-} from '@erxes/core-db/enums';
-import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
+  baseTaxOf,
+  combineGroups,
+  lineTaxOf,
+  type ProductGroup,
+  type ProductRule,
+  type TaxType,
+} from './productRules';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
 // smallest unit; PosAPI takes tögrög, so amounts are divided by 100 only here.
 
 type Settings = typeof ebarimtSettings.$inferSelect;
-
-type TaxType = (typeof EBARIMT_TAX_TYPES)[number];
 
 const toTugrik = (minor: number) => Math.round(minor) / 100;
 
@@ -52,11 +54,21 @@ export interface ProductInfo {
   categoryPath: string[];
 }
 
+/** The lines' products, and the organisation's rules and groups for them. */
+interface Catalog {
+  products: Map<string, ProductInfo>;
+  /** The product rules of the receipt's config, oldest first. */
+  rules: ProductRule[];
+  /** The active product groups of the lines' products, in order. */
+  groups: ProductGroup[];
+}
+
 export interface BuildInput {
   /** The invoice's lines, cut down to what is still paid. */
   lines: InvoiceLine[];
   settings: Settings;
-  products: Map<string, ProductInfo>;
+  /** What the products' lines go on the receipt by. */
+  catalog: Catalog;
   buyer: Buyer;
   /** When the sale was paid: an earlier month is reported in that month. */
   paidAt: Date;
@@ -149,14 +161,6 @@ export const paymentsFor = (
     .filter((share) => share.amount > 0);
 };
 
-const ruleFor = (rules: EbarimtTaxRule[], productId: string | null, path: string[]) =>
-  productId
-    ? rules.find(
-        (rule) =>
-          rule.productIds.includes(productId) || rule.categoryIds.some((id) => path.includes(id)),
-      )
-    : undefined;
-
 interface Item {
   line: InvoiceLine;
   product: ProductInfo | null;
@@ -167,35 +171,16 @@ interface Item {
   cityTax: number;
 }
 
-/** PosAPI's tax type for each of an invoice line's tax categories. */
-const TAX_TYPE_OF = {
-  standard: 'VAT_ABLE',
-  zero: 'VAT_ZERO',
-  exempt: 'VAT_FREE',
-  outside: 'NOT_SEND',
-} as const satisfies Record<NonNullable<InvoiceLine['tax']>['category'], TaxType>;
-
-/**
- * How the line is taxed: the organisation's rule for its product or
- * category first (the merchant's own setting), then what the plugin said
- * on the line, else VAT.
- */
-const taxOf = (input: BuildInput, line: InvoiceLine, product: ProductInfo | null) => {
-  const rule = ruleFor(input.settings.rules, line.productId, product?.categoryPath ?? []);
-
-  if (rule) return { taxType: rule.taxType, taxCode: rule.taxCode };
-
-  if (line.tax) return { taxType: TAX_TYPE_OF[line.tax.category], taxCode: line.tax.code ?? null };
-
-  return { taxType: 'VAT_ABLE' as const, taxCode: null };
-};
-
 const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
-  const product = (line.productId && input.products.get(line.productId)) || null;
-  const { taxType, taxCode } = taxOf(input, line, product);
+  const product = (line.productId && input.catalog.products.get(line.productId)) || null;
+  const { settings } = input;
+  const tax = lineTaxOf(settings, input.catalog.rules, line, product?.categoryPath ?? []);
+  const taxType = tax?.taxType ?? 'VAT_ABLE';
+  const taxCode = tax?.taxCode ?? null;
   const taxed = taxType === 'VAT_ABLE';
-  const vatPercent = taxed ? input.settings.vatPercent : 0;
-  const cityTaxPercent = taxed ? input.settings.cityTaxPercent : 0;
+  const base = baseTaxOf(settings);
+  const vatPercent = taxed ? base.vatPercent : 0;
+  const cityTaxPercent = taxed ? (tax?.ctaxPercent ?? base.ctaxPercent) : 0;
   // Prices include the taxes: each tax is its share of the price, left unrounded.
   const whole = 100 + vatPercent + cityTaxPercent;
 
@@ -256,7 +241,7 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
  * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
  */
 export const buildReceipt = (input: BuildInput) => {
-  const items = input.lines
+  const items = combineGroups(input.lines, input.catalog.groups)
     .filter((line) => line.amount > 0)
     .map((line) => itemOf(input, line))
     .filter((item) => item.taxType !== 'NOT_SEND');

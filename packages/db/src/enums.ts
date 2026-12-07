@@ -76,13 +76,14 @@ export const PRODUCT_STATUSES = ['active', 'archived'] as const;
 /** What global search finds in core: people (customers and leads), companies, products, team members, branches and departments. */
 export const SEARCH_RECORD_TYPES = ['customer', 'company', 'product', 'member', 'unit'] as const;
 
-/** Lists views belong to: customers, leads (people), companies, company leads, products. */
+/** Lists views belong to: customers, leads (people), companies, company leads, products, eBarimt receipts. */
 export const VIEW_RECORD_TYPES = [
   'customer',
   'lead',
   'company',
   'company_lead',
   'product',
+  'ebarimt_receipt',
 ] as const;
 
 /**
@@ -497,52 +498,6 @@ export const TAX_CATEGORIES = ['standard', 'zero', 'exempt', 'outside'] as const
  */
 export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 
-// ─── eBarimt (Mongolia's tax receipts) ──────────────────────────────────────
-
-/** Whether paid invoices get receipts: `active`, or `disabled` with the settings kept. */
-export const EBARIMT_STATUSES = ['active', 'disabled'] as const;
-
-/** How PosAPI taxes a line: with VAT, VAT-free, 0% VAT, or left off the receipt. */
-export const EBARIMT_TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'] as const;
-
-/** `put` issues (or replaces) a receipt; `return` cancels one. */
-export const EBARIMT_RECEIPT_KINDS = ['put', 'return'] as const;
-
-/**
- * `unconfirmed`: a put PosAPI may have issued without answering. It is never sent again on its
- * own, since a second try could bill the sale twice; staff check the eBarimt portal first.
- */
-export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unconfirmed'] as const;
-
-/** A receipt for a person (B2C) or a company (B2B, with its tax number). */
-export const EBARIMT_BUYER_TYPES = ['B2C_RECEIPT', 'B2B_RECEIPT'] as const;
-
-/**
- * The parts of a printed receipt, in their default order: the merchant, the
- * header text, the bill (number and date), the buyer, the lines, the totals,
- * the QR code, the lottery number and the footer text.
- */
-export const EBARIMT_PRINT_BLOCKS = [
-  'merchant',
-  'header',
-  'bill',
-  'buyer',
-  'lines',
-  'totals',
-  'qr',
-  'lottery',
-  'footer',
-] as const;
-
-/** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
-export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
-
-/**
- * Where a config looks companies up (`getTinInfo`, `getInfo`) unless set otherwise: Erkhet's
- * bridge to the tax office, which also answers servers outside Mongolia.
- */
-export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
-
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -552,6 +507,8 @@ export const EMAIL_DRIVERS = ['smtp', 'log'] as const;
 export * from './automationEnums';
 
 export * from './bankEnums';
+
+export * from './ebarimtEnums';
 
 export * from './integrationEnums';
 

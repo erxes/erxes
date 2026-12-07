@@ -1,12 +1,14 @@
 import {
   type Db,
+  ebarimtProductGroups,
+  ebarimtProductRules,
   ebarimtReceipts,
   ebarimtSettings,
   paymentInvoices,
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { firstBarcode } from '~/modules/products/productBarcodes';
 import { type ProductInfo } from './build';
 import { ownReceiptPlugins } from './plugins';
@@ -77,7 +79,7 @@ export const keptAmount = (invoice: InvoiceRow) =>
   invoice.status === 'paid' ? (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount : 0;
 
 /** The products of the lines: code, short name, barcode, unit and the categories they sit in. */
-const productInfo = async (tx: Db, ids: string[]) => {
+export const productInfo = async (tx: Db, ids: string[]) => {
   if (!ids.length) return new Map<string, ProductInfo>();
 
   const rows = await tx
@@ -123,6 +125,40 @@ const productInfo = async (tx: Db, ids: string[]) => {
   );
 };
 
+/**
+ * The product rules config `settingsId` taxes by (its own and every config's), oldest first: the
+ * order they match in. Without a config, every rule.
+ */
+export const rulesOf = (tx: Db, settingsId?: string) =>
+  tx
+    .select()
+    .from(ebarimtProductRules)
+    .where(
+      settingsId
+        ? or(
+            sql`cardinality(${ebarimtProductRules.settingsIds}) = 0`,
+            arrayContains(ebarimtProductRules.settingsIds, [settingsId]),
+          )
+        : undefined,
+    )
+    .orderBy(asc(ebarimtProductRules.createdAt), asc(ebarimtProductRules.id));
+
+/** The active product groups of the invoice's products, in the order they apply. */
+const groupsOf = (tx: Db, productIds: string[]) =>
+  productIds.length
+    ? tx
+        .select()
+        .from(ebarimtProductGroups)
+        .where(
+          and(
+            eq(ebarimtProductGroups.isActive, true),
+            inArray(ebarimtProductGroups.mainProductId, productIds),
+            inArray(ebarimtProductGroups.subProductId, productIds),
+          ),
+        )
+        .orderBy(asc(ebarimtProductGroups.sortOrder), asc(ebarimtProductGroups.createdAt))
+    : [];
+
 /** Everything a sync reads before calling out, or null when the invoice needs nothing. */
 export const readForSync = async (tx: Db, invoiceId: string) => {
   const [invoice] = await tx
@@ -155,6 +191,10 @@ export const readForSync = async (tx: Db, invoiceId: string) => {
     settings,
     off,
     active,
-    products: await productInfo(tx, ids),
+    catalog: {
+      products: await productInfo(tx, ids),
+      rules: await rulesOf(tx, settings.id),
+      groups: await groupsOf(tx, ids),
+    },
   };
 };

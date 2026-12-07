@@ -12,6 +12,7 @@ import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { configOf } from './plan';
 import { receiptSources } from './plugins';
+import { baseTaxOf } from './productRules';
 import { allBlocks, defaultBlocks, linesOfRequest, type PrintData, renderReceipt } from './print';
 
 type TemplateRow = typeof ebarimtPrintTemplates.$inferSelect;
@@ -142,7 +143,8 @@ export const previewPrint = async (
 ) => {
   const settings = await setUp(client);
   const totalAmount = SAMPLE_LINES.reduce((sum, line) => sum + line.totalAmount, 0);
-  const whole = 100 + settings.vatPercent + settings.cityTaxPercent;
+  const { vatPercent, ctaxPercent } = baseTaxOf(settings);
+  const whole = 100 + vatPercent + ctaxPercent;
 
   const data: PrintData = {
     ...settings,
@@ -156,8 +158,8 @@ export const previewPrint = async (
     consumerNo: null,
     lines: SAMPLE_LINES,
     totalAmount,
-    totalVat: Math.round((totalAmount * settings.vatPercent) / whole),
-    totalCityTax: Math.round((totalAmount * settings.cityTaxPercent) / whole),
+    totalVat: Math.round((totalAmount * vatPercent) / whole),
+    totalCityTax: Math.round((totalAmount * ctaxPercent) / whole),
   };
 
   const filled = { headerText: '', footerText: '', ...template };

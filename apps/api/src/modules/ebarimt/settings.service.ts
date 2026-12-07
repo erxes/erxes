@@ -53,7 +53,6 @@ const audit = (client: Db, action: string, row: ConfigRow) =>
       isDefault: row.isDefault,
       merchantTin: row.merchantTin,
       posNo: row.posNo,
-      rules: row.rules.length,
     },
   });
 

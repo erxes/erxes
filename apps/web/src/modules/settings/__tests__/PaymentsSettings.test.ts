@@ -92,6 +92,7 @@ const INVOICE = {
   refundable: { amount: 0, gateway: 'full' },
   ebarimtId: null,
   methodSplit: null,
+  referenceNumber: null,
 } satisfies Invoice;
 
 const RECEIPT = {
@@ -110,7 +111,6 @@ const RECEIPT = {
   totalCityTax: 0,
   billId: null,
   billDate: null,
-  lottery: null,
   qrData: null,
   error: 'PosAPI is unreachable',
   inactiveAt: null,
@@ -119,6 +119,7 @@ const RECEIPT = {
   source: 'core',
   referenceType: 'order',
   referenceId: 'R1',
+  referenceNumber: null,
   currency: 'MNT',
   recorded: false,
 } satisfies EbarimtReceipt;

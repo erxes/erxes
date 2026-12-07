@@ -1,13 +1,14 @@
-import { EBARIMT_TAX_TYPES } from '@erxes/core-db/enums';
 import { ebarimtSettings } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, isoDate, listOf } from './common';
+import { Id, isoDate, listOf } from './common';
 import { ebarimtPrintContract } from './ebarimtPrint';
-import { EbarimtReceipt, ebarimtRecordContract } from './ebarimtReceipts';
+import { ebarimtProductsContract } from './ebarimtProducts';
+import { ebarimtReceiptListContract } from './ebarimtReceiptList';
+import { ebarimtTaxInfoContract } from './ebarimtTaxInfo';
+import { ebarimtRecordContract } from './ebarimtReceipts';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { EbarimtReceiptStatus } from './values';
 
 /**
  * Who the invoice's tax receipt is for, where the organisation issues them
@@ -31,24 +32,12 @@ export const TaxBuyer = z
 
 export type TaxBuyer = z.infer<typeof TaxBuyer>;
 
-/** Lines of these products, or of products in these categories, are taxed this way. */
-export const EbarimtTaxRule = z.object({
-  productIds: z.array(Id).max(500),
-  categoryIds: z.array(Id).max(100),
-  taxType: z.enum(EBARIMT_TAX_TYPES),
-  /** The tax office's code for a VAT-free or 0% product. */
-  taxCode: z.string().trim().max(20).nullable(),
-});
-
-export type EbarimtTaxRule = z.infer<typeof EbarimtTaxRule>;
-
 const percent = (column: z.ZodNumber) => column.min(0).max(100);
 const code = (max: number) => (column: z.ZodString) => column.trim().max(max);
 
 /** One eBarimt config: a merchant's PosAPI and how its receipts are taxed. */
 export const EbarimtSettings = createSelectSchema(ebarimtSettings, {
   id: Id,
-  rules: z.array(EbarimtTaxRule),
   createdAt: isoDate,
   updatedAt: isoDate,
 }).pick({
@@ -74,11 +63,12 @@ export const EbarimtSettings = createSelectSchema(ebarimtSettings, {
   posNo: true,
   districtCode: true,
   branchNo: true,
-  /** 0: the merchant doesn't pay VAT. */
+  /** Whether lines carry VAT and city tax, each at its percent: off is no such tax, 0 % a rate. */
+  hasVat: true,
   vatPercent: true,
+  hasCityTax: true,
   cityTaxPercent: true,
   classificationCode: true,
-  rules: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -97,7 +87,6 @@ const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
   vatPercent: percent,
   cityTaxPercent: percent,
   classificationCode: code(20),
-  rules: z.array(EbarimtTaxRule).max(100).optional(),
 })
   .pick({
     name: true,
@@ -110,10 +99,11 @@ const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
     posNo: true,
     districtCode: true,
     branchNo: true,
+    hasVat: true,
     vatPercent: true,
+    hasCityTax: true,
     cityTaxPercent: true,
     classificationCode: true,
-    rules: true,
   })
   .required({
     name: true,
@@ -185,8 +175,8 @@ export type PortalBill = z.infer<typeof PortalBill>;
  * merchant's PosAPI; an invoice's `ebarimtId` picks one, else the default issues. When that
  * config is active, every paid invoice in tögrög gets a receipt from its PosAPI, built from the
  * invoice's lines and its `taxBuyer`, except a plugin's whose manifest says
- * `taxReceipts: 'own'`. A line is taxed
- * by the organisation's rule for its product, else by the line's `tax`,
+ * `taxReceipts: 'own'`. Product groups put a main product and its sub product on one line; a
+ * line is taxed by the organisation's product rule for its product, else by the line's `tax`,
  * else with VAT. A refund returns the receipt, or replaces it with
  * one for what is left. Receipts are sent in the background; a failed one is
  * kept with its error and sent again by `sync`. One PosAPI may have issued without answering
@@ -204,7 +194,7 @@ export const ebarimtContract = {
       path: '/ebarimt/configs',
       summary: 'List eBarimt configs',
       description:
-        'The organisation’s eBarimt configs, the default first; empty when it is not set up',
+        'The organisation’s eBarimt configs, the default first; empty when it is not set up. Any member reads them (plugins: payments:read), so a plugin’s settings pick one by name and keep its id as `ebarimtId`',
     })
     .output(listOf(EbarimtSettings)),
   createConfig: base
@@ -255,23 +245,6 @@ export const ebarimtContract = {
         info: z.record(z.string(), z.unknown()).nullable(),
       }),
     ),
-  receipts: base
-    .route({
-      method: 'GET',
-      path: '/ebarimt/receipts',
-      summary: 'List eBarimt receipts',
-      description:
-        'Receipts, newest first, those core sent and those plugins recorded; a plugin sees its own invoices’ and its recorded ones only. `source` and `referenceId` match the invoice’s, or the recorded receipt’s own',
-    })
-    .input(
-      CursorQuery.extend({
-        invoiceId: Id.optional(),
-        source: z.string().max(40).optional(),
-        referenceId: z.string().max(100).optional(),
-        status: EbarimtReceiptStatus.optional(),
-      }),
-    )
-    .output(cursorPageOf(EbarimtReceipt)),
   sync: base
     .route({
       method: 'POST',
@@ -322,6 +295,26 @@ export const ebarimtContract = {
     })
     .input(z.object({ no: z.string().trim().min(7).max(14), ebarimtId: Id.optional() }))
     .output(z.object({ tin: z.string(), name: z.string().nullable() })),
+  ...ebarimtReceiptListContract,
   ...ebarimtRecordContract,
   ...ebarimtPrintContract,
+  ...ebarimtProductsContract,
+  ...ebarimtTaxInfoContract,
 };
+
+export {
+  EbarimtProductGroup,
+  EbarimtProductGroupQuery,
+  EbarimtProductGroupRow,
+  EbarimtProductRule,
+  type EbarimtProductRuleInput,
+  type EbarimtProductRuleValues,
+} from './ebarimtProducts';
+
+export { EbarimtLineTaxInfo, EbarimtTaxInfo } from './ebarimtTaxInfo';
+
+export {
+  EbarimtReceiptDay,
+  EbarimtReceiptFilters,
+  EbarimtReceiptQuery,
+} from './ebarimtReceiptList';
