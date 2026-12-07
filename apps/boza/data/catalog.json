@@ -1,0 +1,207 @@
+{
+  "source": "https://bozamongolia.zochil.shop",
+  "products": [
+    {
+      "id": 879114,
+      "name": "Сонгодог БОЗА. /180гр 1 ширхэг/",
+      "sku": "05",
+      "category": 20174,
+      "categories": [
+        20174
+      ],
+      "weightGrams": 180,
+      "units": 1,
+      "price": 3200,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/efa41e55-94f2-498d-b8b0-6367a870736c.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 879112,
+      "name": "Аньстай БОЗА. /180гр 1 ширхэг/",
+      "sku": "05",
+      "category": 20174,
+      "categories": [
+        20174
+      ],
+      "weightGrams": 180,
+      "units": 1,
+      "price": 3500,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/5b46cc1a-19ef-4ecd-8da6-99f5fd0fb796.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Аньс жимс, нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 879111,
+      "name": "Нэрстэй БОЗА. /180гр 1 ширхэг/",
+      "sku": "05",
+      "category": 20174,
+      "categories": [
+        20174
+      ],
+      "weightGrams": 180,
+      "units": 1,
+      "price": 3500,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/5b46cc1a-19ef-4ecd-8da6-99f5fd0fb796.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Нэрс жимс, нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 879100,
+      "name": "Аньстай БОЗА. /180гр 6 ширхэг/",
+      "sku": "05",
+      "category": 20181,
+      "categories": [
+        20181
+      ],
+      "weightGrams": 180,
+      "units": 6,
+      "price": 21000,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/1493dc5a-71e6-4d24-b8e3-6d3232c9038c.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Аньс жимс, нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 879090,
+      "name": "Нэрстэй БОЗА. /180гр 6 ширхэг/",
+      "sku": "05",
+      "category": 20181,
+      "categories": [
+        20181
+      ],
+      "weightGrams": 180,
+      "units": 6,
+      "price": 21000,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/1493dc5a-71e6-4d24-b8e3-6d3232c9038c.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Нэрс жимс, нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 879083,
+      "name": "Сонгодог БОЗА багц /180гр 6 ширхэг/",
+      "sku": "05",
+      "category": 20181,
+      "categories": [
+        20181
+      ],
+      "weightGrams": 180,
+      "units": 6,
+      "price": 19200,
+      "stock": 9875,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/1493dc5a-71e6-4d24-b8e3-6d3232c9038c.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус.",
+      "added": "Нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    },
+    {
+      "id": 285715,
+      "name": "Холимог багц /Нэрстэй, аньстай болон сонгодог. 180гр 6 ширхэг/",
+      "sku": "09",
+      "category": 20181,
+      "categories": [
+        20181
+      ],
+      "weightGrams": 180,
+      "units": 6,
+      "price": 20400,
+      "stock": 9981,
+      "enabled": true,
+      "images": [
+        "https://cdn.zochil.shop/bf3944b8-e5ce-4e2e-8fe9-4a506261deb7.jpg"
+      ],
+      "grains": "Улаан буудай, хөх тариа, цэвэршүүлсэн ус",
+      "added": "Нэрс жимс, аньс жимс, нимбэгний хүчил, калийн сорбат (E202)",
+      "storage": "Хөргүүрт 0-4 хэмд 30 хоног хадгална.",
+      "reviewCount": 0,
+      "reviews": []
+    }
+  ],
+  "categories": [
+    {
+      "id": 20174,
+      "name": "Бүтээгдэхүүн",
+      "parent": null
+    },
+    {
+      "id": 20180,
+      "name": "Багц бүтээгдэхүүн",
+      "parent": null
+    },
+    {
+      "id": 20181,
+      "name": "6 ширхэгтэй",
+      "parent": 20180
+    }
+  ],
+  "photography": {
+    "about": "https://cdn.zochil.shop/a94da3ac-afaa-4f3a-8e0d-7950c154fa98_t1500.jpg",
+    "logo": "https://cdn.zochil.shop/f8252a13-f124-43b3-95da-b3326f3574fa.jpg"
+  },
+  "shop": {
+    "name": "БОЗА - Үр тарианы тэжээллэг ундаа",
+    "address": "Монгол Улс, Улаанбаатар хот, Баянзүрх дүүрэг, 3-р хороо, Сансарын тунель. БОЗА нэрийн барааны дэлгүүр.",
+    "phone": "85003636",
+    "email": "bozamongolia@gmail.com",
+    "facebook": "https://www.facebook.com/BozaMongolia/",
+    "instagram": "https://www.instagram.com/boza.mongolia",
+    "checkoutStatus": "disabled",
+    "methods": [
+      {
+        "provider": "qpay2",
+        "status": "disabled"
+      }
+    ],
+    "paymentTerms": "Та худалдан авч буй бүтээгдэхүүнийхээ төлбөрийг 100% шилжүүлснээр таны захиалга баталгаажих болно.",
+    "deliveryTerms": "Захиалга хүлээн авах хаяг, утасны дугаараа бүрэн гүйцэд, дэлгэрэнгүй оруулна уу.",
+    "schedule": "Даваа-Пүрэв гаригт захиалсан таны захиалга баталгаажсан үеэс эхлэн 72 цагийн дотор хүргэгдэнэ. \nБаасан гаригийн 12:00 цагаас хойш баталгаажсан захиалга ирэх Даваа гаригт хүргэгдэнэ. \nСанамж: Амралтын өдрүүдэд захиалсан таны захиалга ажлын эхний өдөр хүргэгдэхийг анхаарна уу.",
+    "delivery": [
+      {
+        "id": 162,
+        "title": "Улаанбаатар",
+        "details": "Үндсэн хүргэлт",
+        "fee": 8000,
+        "publishedLimit": 57600
+      }
+    ]
+  }
+}
