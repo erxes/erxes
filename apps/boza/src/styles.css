@@ -293,3 +293,7 @@ details p { margin-top:5px; }
 .inquiry-form { display:grid;gap:8px; }
 .inquiry-form label { display:grid;gap:4px;color:#47382b;font-size:.78rem;font-weight:690; }
 .inquiry-actions { display:grid;gap:7px;padding:10px;border:1px solid var(--line);background:var(--paper); }
+
+.delivery-estimate { display:grid;gap:6px;border:1px solid var(--line);background:var(--paper);padding:9px; }
+.delivery-estimate details { font-size:.75rem; }
+.delivery-estimate p { white-space:pre-line; }

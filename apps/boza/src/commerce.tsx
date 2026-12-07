@@ -3,6 +3,7 @@ import { IconArrowRight, IconShoppingBag, IconTrash } from '@tabler/icons-react'
 import { Button } from 'erxes-ui/components/button';
 import { money, phoneHref, productById, productPath, purchasable, source, titleOf, weight } from './catalog';
 import { CheckoutInquiry } from './checkout';
+import { deliveryFee, deliveryOptions } from './delivery';
 import { Quantity, useStore } from './store';
 import { ActionLink, PageIntro, Photo, TextLink } from './ui';
 
@@ -13,6 +14,7 @@ export function CartContents({ checkout, compact = false }: { checkout: boolean;
     return product ? [{ product, quantity: line.quantity }] : [];
   });
   const subtotal = entries.reduce((sum, { product, quantity }) => sum + (product.price ?? 0) * quantity, 0);
+  const estimate = deliveryOptions[0] ? deliveryFee(deliveryOptions[0], subtotal) : null;
   const eligible = entries.every(({ product, quantity }) => purchasable(product) && quantity <= (product.stock ?? 999));
   if (!entries.length) return <div className="empty"><IconShoppingBag size={36} stroke={1.4} /><h2>Сагс хоосон байна</h2>
     <ActionLink href="/products">Бүтээгдэхүүн үзэх <IconArrowRight size={17} /></ActionLink></div>;
@@ -28,6 +30,7 @@ export function CartContents({ checkout, compact = false }: { checkout: boolean;
     </div>
     <aside className="cart-summary"><h2>Сагсны дүн</h2>
       <div className="cart-total"><span>Барааны дүн</span><strong>{money(subtotal)}</strong></div>
+      {!checkout && estimate !== null && <div className="cart-total"><span>Улаанбаатар хүргэлтийн тооцоо</span><strong>{money(estimate)}</strong></div>}
       {!eligible ? <p role="alert">Сагсан дахь бараа, тоо ширхэгээ шалгана уу.</p> : checkout ?
         <CheckoutInquiry subtotal={subtotal} items={entries.map(({ product, quantity }) => ({ name: product.name, price: product.price, quantity }))} /> :
         <ActionLink href="/checkout">Захиалга үргэлжлүүлэх <IconArrowRight size={17} /></ActionLink>}
