@@ -14,6 +14,7 @@ export const FormSheet = ({
   onSubmit,
   submitLabel,
   submitting,
+  size = 'lg',
   children,
 }: {
   open: boolean;
@@ -23,13 +24,14 @@ export const FormSheet = ({
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   submitLabel?: string;
   submitting?: boolean;
+  size?: 'lg' | '2xl';
   children: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'form' });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <Sheet.View size="lg">
+      <Sheet.View size={size}>
         <form onSubmit={onSubmit} className="flex h-full min-h-0 flex-col" noValidate>
           <Sheet.Header>
             <Sheet.Title>{title}</Sheet.Title>
