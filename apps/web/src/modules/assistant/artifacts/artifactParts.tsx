@@ -6,10 +6,11 @@ import {
   IconTable,
   type Icon,
 } from '@tabler/icons-react';
-import { Button, DropdownMenu, IconTip, useToast } from 'erxes-ui';
+import { Button, cn, DropdownMenu, IconTip, useToast } from 'erxes-ui';
 import type { TFunction } from 'i18next';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CopyButton } from '../CopyButton';
 import { Markdown } from '../Markdown';
 import { CsvTable, HtmlFrame } from './ArtifactPreview';
 import { csvRows } from './csvRows';
@@ -28,6 +29,67 @@ export const ARTIFACT_ICONS: Record<AssistantArtifactFormat, Icon> = {
   markdown: IconFileText,
 };
 
+const TILE_TONES: Record<AssistantArtifactFormat, string> = {
+  html: 'bg-primary/10 text-primary-text',
+  csv: 'bg-(--success)/10 text-(--success-text)',
+  markdown: 'bg-(--info)/10 text-(--info-text)',
+};
+
+const ArtifactTile = ({
+  format,
+  size = 'md',
+}: {
+  format: AssistantArtifactFormat;
+  size?: 'sm' | 'md';
+}) => {
+  const FormatIcon = ARTIFACT_ICONS[format];
+
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-lg',
+        size === 'sm' ? 'size-7' : 'size-9',
+        TILE_TONES[format],
+      )}
+    >
+      <FormatIcon className="size-4" />
+    </span>
+  );
+};
+
+/** The file's tile, title and kind, as every place that shows a file heads it. */
+export const ArtifactHeading = ({
+  artifact,
+  title,
+  size,
+}: {
+  artifact: AssistantArtifact;
+  title?: React.ReactNode;
+  size?: 'sm' | 'md';
+}) => {
+  const kind = useArtifactKind(artifact);
+
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2.5">
+      <ArtifactTile format={artifact.format} size={size} />
+      <span className="flex min-w-0 flex-1 flex-col text-left">
+        {title ?? <span className="truncate text-sm font-medium">{artifact.title}</span>}
+        <span className="truncate text-xs text-muted-foreground">{kind}</span>
+      </span>
+    </span>
+  );
+};
+
+/** Copy the file's text: the table as CSV, the document as Markdown. A report has no text to copy. */
+export const CopyArtifact = ({
+  artifact,
+  ready,
+}: {
+  artifact: AssistantArtifact;
+  ready: ReadyArtifact;
+}) => (artifact.format === 'html' ? null : <CopyButton text={ready.content} />);
+
 export const kindLabel = (format: AssistantArtifactFormat, t: TFunction<'assistant'>) =>
   ({
     html: t('artifact.html', 'Report'),
@@ -36,7 +98,7 @@ export const kindLabel = (format: AssistantArtifactFormat, t: TFunction<'assista
   })[format];
 
 /** What a file is, and for a table how many rows it has: "Table · 12 rows". */
-export const useArtifactKind = (artifact: AssistantArtifact) => {
+const useArtifactKind = (artifact: AssistantArtifact) => {
   const { t } = useTranslation('assistant');
 
   return artifact.format === 'csv'

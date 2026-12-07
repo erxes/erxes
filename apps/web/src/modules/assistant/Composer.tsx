@@ -15,7 +15,7 @@ import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
 import { useManagedAi } from './providers';
-import { useAttachments } from './useAttachments';
+import type { Attachments } from './useAttachments';
 import { useComposerMentions } from './useComposerMentions';
 import type { ModelRunState } from './useModelRun';
 import { usePagePicker } from './usePagePicker';
@@ -114,12 +114,12 @@ const pastedFiles = (event: ClipboardEvent<HTMLTextAreaElement>, name: string) =
 const useDraft = (
   canSend: boolean,
   page: AssistantPage | null,
+  attachments: Attachments,
   onSend: (message: ComposerMessage) => void,
 ) => {
   const [text, setText] = useState('');
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mentions = useComposerMentions({ body: text, setBody: setText, textarea });
-  const attachments = useAttachments();
   const picker = usePagePicker();
   const { files } = attachments;
   const { selections } = picker;
@@ -201,6 +201,7 @@ interface ComposerProps {
   block: ComposerBlock;
   blockShown: boolean;
   page: AssistantPage | null;
+  attachments: Attachments;
   onHidePage: () => void;
   onSend: (message: ComposerMessage) => void;
   onStop: () => void;
@@ -218,6 +219,7 @@ export const Composer = ({
   block,
   blockShown,
   page,
+  attachments,
   onHidePage,
   onSend,
   onStop,
@@ -232,9 +234,9 @@ export const Composer = ({
     shownBlock === null && customPlaceholder !== undefined ? customPlaceholder : defaultPlaceholder;
 
   const locked = block !== null;
-  const draft = useDraft(!busy && !locked, page, onSend);
+  const draft = useDraft(!busy && !locked, page, attachments, onSend);
   const { mentions, textarea } = draft;
-  const { onPaste, over, ...drop } = useFileDrop(draft.attachments.add, !locked && !minimal);
+  const { onPaste } = useFileDrop(attachments.add, !locked && !minimal);
   const listed = mentions.open && mentions.options.length > 0;
 
   useEffect(() => {
@@ -243,9 +245,7 @@ export const Composer = ({
 
   return (
     <form
-      {...drop}
-      data-dropping={over || undefined}
-      className="relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md data-dropping:border-primary/50 data-dropping:bg-primary/5"
+      className="relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md"
       onSubmit={(event) => {
         event.preventDefault();
         draft.send();
@@ -262,7 +262,7 @@ export const Composer = ({
         aria-autocomplete="list"
         aria-controls={listed ? MENTION_MENU_ID : undefined}
         aria-activedescendant={listed ? `${MENTION_MENU_ID}-${mentions.highlight}` : undefined}
-        placeholder={over ? t('attach.drop', 'Drop files to attach them') : placeholder}
+        placeholder={placeholder}
         disabled={locked}
         value={draft.text}
         rows={roomy ? 4 : 2}

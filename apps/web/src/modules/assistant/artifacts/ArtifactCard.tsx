@@ -1,40 +1,78 @@
 import type { AssistantArtifact } from '@erxes/core-contract';
-import { IconArrowsMaximize, IconLayoutSidebarRight } from '@tabler/icons-react';
+import { IconArrowsMaximize, IconLayoutSidebarRight, IconX } from '@tabler/icons-react';
 import { Button, cn, Dialog, IconTip } from 'erxes-ui';
-import { use, useRef, useState } from 'react';
+import { use, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ARTIFACT_ICONS,
+  ArtifactHeading,
   ArtifactPreview,
+  CopyArtifact,
   DownloadMenu,
   kindLabel,
-  useArtifactKind,
   useReadyArtifact,
 } from './artifactParts';
 import { type ArtifactCanvasControl, ArtifactCanvasContext } from './canvasContext';
+import type { ReadyArtifact } from './downloads';
 
-const CARD_ROWS = 6;
+const CARD_ROWS = 5;
+
+const useClipped = () => {
+  const [clipped, setClipped] = useState(false);
+
+  const watch = useCallback((box: HTMLDivElement | null) => {
+    if (!box) return undefined;
+
+    const check = () => setClipped(box.scrollHeight > box.clientHeight + 1);
+    const observer = new ResizeObserver(check);
+
+    observer.observe(box);
+    [...box.children].forEach((child) => observer.observe(child));
+    check();
+
+    return () => observer.disconnect();
+  }, []);
+
+  return { clipped, watch };
+};
 
 const FullView = ({
   artifact,
+  ready,
   open,
   onOpenChange,
-  actions,
   children,
 }: {
   artifact: AssistantArtifact;
+  ready: ReadyArtifact;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  actions: React.ReactNode;
   children: React.ReactNode;
 }) => {
   const { t } = useTranslation('assistant');
+  const closeLabel = t('artifact.close', 'Close');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <Dialog.Content className="flex max-h-lightbox flex-col sm:max-w-4xl">
-        <Dialog.HeaderCombined title={artifact.title} description={kindLabel(artifact.format, t)} />
-        <div className="absolute top-3 right-14">{actions}</div>
+        <header className="flex min-w-0 items-center gap-1">
+          <ArtifactHeading
+            artifact={artifact}
+            title={<Dialog.Title>{artifact.title}</Dialog.Title>}
+          />
+          <Dialog.Description className="sr-only">
+            {kindLabel(artifact.format, t)}
+          </Dialog.Description>
+          <CopyArtifact artifact={artifact} ready={ready} />
+          <DownloadMenu artifact={artifact} ready={ready} />
+          <IconTip label={closeLabel}>
+            <Dialog.Close
+              aria-label={closeLabel}
+              render={<Button variant="ghost" size="icon" tone="muted" />}
+            >
+              <IconX className="size-4" />
+            </Dialog.Close>
+          </IconTip>
+        </header>
         <div className="min-h-0 flex-1 overflow-auto rounded-md border">{children}</div>
       </Dialog.Content>
     </Dialog>
@@ -46,21 +84,17 @@ const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
   const printed = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const { ready, rows, html } = useReadyArtifact(artifact, printed);
-  const FormatIcon = ARTIFACT_ICONS[artifact.format];
-  const kind = useArtifactKind(artifact);
+  const { clipped, watch } = useClipped();
   const openLabel = t('artifact.open', 'Open');
 
   return (
     <section
       aria-label={artifact.title}
-      className="overflow-hidden rounded-lg border bg-background"
+      className="overflow-hidden rounded-xl border bg-background"
     >
-      <header className="flex items-center gap-2 border-b py-1.5 pr-1.5 pl-3">
-        <FormatIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium">{artifact.title}</span>
-          <span className="truncate text-xs text-muted-foreground">{kind}</span>
-        </span>
+      <header className="flex items-center gap-0.5 border-b bg-muted/40 py-1.5 pr-1.5 pl-2">
+        <ArtifactHeading artifact={artifact} />
+        <CopyArtifact artifact={artifact} ready={ready} />
         <IconTip label={openLabel}>
           <Button
             variant="ghost"
@@ -74,15 +108,19 @@ const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
         </IconTip>
         <DownloadMenu artifact={artifact} ready={ready} />
       </header>
-      <div ref={printed} className="max-h-64 overflow-hidden">
-        <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
+      <div ref={watch} className="relative max-h-48 overflow-hidden">
+        <div ref={printed}>
+          <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
+        </div>
+        {clipped && (
+          <div className="absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-linear-to-b from-transparent via-background/90 to-background pb-2">
+            <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+              {t('artifact.show-all', 'Show all')}
+            </Button>
+          </div>
+        )}
       </div>
-      <FullView
-        artifact={artifact}
-        open={open}
-        onOpenChange={setOpen}
-        actions={<DownloadMenu artifact={artifact} ready={ready} />}
-      >
+      <FullView artifact={artifact} ready={ready} open={open} onOpenChange={setOpen}>
         <ArtifactPreview artifact={artifact} rows={rows} html={html} />
       </FullView>
     </section>
@@ -99,8 +137,6 @@ const ArtifactLine = ({
   canvas: ArtifactCanvasControl;
 }) => {
   const { t } = useTranslation('assistant');
-  const FormatIcon = ARTIFACT_ICONS[artifact.format];
-  const kind = useArtifactKind(artifact);
   const shown = canvas.shown === rowKey;
 
   return (
@@ -113,13 +149,7 @@ const ArtifactLine = ({
         shown && 'border-primary bg-accent',
       )}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-        <FormatIcon aria-hidden className="size-4" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{artifact.title}</span>
-        <span className="truncate text-xs text-muted-foreground">{kind}</span>
-      </span>
+      <ArtifactHeading artifact={artifact} />
       <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
         <IconLayoutSidebarRight aria-hidden className="size-4" />
         {shown ? t('artifact.shown', 'Showing') : t('artifact.show', 'View')}

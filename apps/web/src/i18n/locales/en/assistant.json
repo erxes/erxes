@@ -196,7 +196,8 @@
     "max": "Attach up to {{max}} files",
     "type": "{{name}} can't be attached",
     "size": "{{name}} is over {{max}} MB",
-    "pasted": "Pasted text"
+    "pasted": "Pasted text",
+    "retry": "Try {{name}} again"
   },
   "select": {
     "start": "Select part of the page",
@@ -213,6 +214,7 @@
     "markdown": "Document",
     "rows": "{{kind}} · {{count}} rows",
     "open": "Open",
+    "show-all": "Show all",
     "download": "Download",
     "download-failed": "Could not create the file",
     "pdf": "Print or save as PDF",

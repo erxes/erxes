@@ -17,6 +17,7 @@ import { useDebounce } from 'use-debounce';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { AssistantAvatar } from '../AssistantAvatar';
+import { IconAction } from '../IconAction';
 import { useAssistantSettingsPath } from '../settingsPath';
 import { paths } from '~/lib/paths';
 import { RailSkeleton } from './RailSkeleton';
@@ -86,22 +87,6 @@ const SearchBox = ({
   );
 };
 
-const RailIcon = ({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) => (
-  <IconTip label={label}>
-    <Button variant="ghost" size="icon" tone="muted" aria-label={label} onClick={onClick}>
-      {children}
-    </Button>
-  </IconTip>
-);
-
 const RailLink = ({
   compact,
   to,
@@ -167,18 +152,21 @@ const CollapsedRail = ({
       aria-label={t('history', 'Conversations')}
       className="flex w-12 shrink-0 flex-col items-center gap-1 border-r bg-sidebar py-2"
     >
-      <RailIcon label={t('back', 'Back')} onClick={onBack}>
+      <IconAction label={t('back', 'Back')} onClick={onBack}>
         <IconArrowLeft />
-      </RailIcon>
-      <RailIcon label={t('show-chats', 'Show chats')} onClick={() => onExpand(false)}>
+      </IconAction>
+      <IconAction label={t('show-chats', 'Show chats')} onClick={() => onExpand(false)}>
         <IconLayoutSidebarLeftExpand />
-      </RailIcon>
-      <RailIcon label={t('new-chat', 'New chat')} onClick={onNewChat}>
+      </IconAction>
+      <IconAction label={t('new-chat', 'New chat')} onClick={onNewChat}>
         <IconEdit />
-      </RailIcon>
-      <RailIcon label={t('search-history', 'Search conversations')} onClick={() => onExpand(true)}>
+      </IconAction>
+      <IconAction
+        label={t('search-history', 'Search conversations')}
+        onClick={() => onExpand(true)}
+      >
         <IconSearch />
-      </RailIcon>
+      </IconAction>
       <span className="flex-1" />
       <SettingsLinks compact />
     </nav>

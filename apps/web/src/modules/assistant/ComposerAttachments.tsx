@@ -1,15 +1,19 @@
+import { AssistantFileType } from '@erxes/core-contract';
 import {
   IconAlertTriangle,
   IconFileText,
   IconPaperclip,
   IconPointer,
+  IconRefresh,
+  IconUpload,
   IconX,
 } from '@tabler/icons-react';
-import { Button, IconTip, Spinner } from 'erxes-ui';
+import { Button, cn, IconTip, Spinner } from 'erxes-ui';
 import { useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ATTACH_ACCEPT, sizeLabel, typeLabel } from './attachments';
+import { ATTACH_ACCEPT, FILE_ICONS, sizeLabel, typeLabel } from './attachments';
+import { IconAction } from './IconAction';
 import type { Attachments, Upload } from './useAttachments';
 import { useOnAssistantPage } from './useOnAssistantPage';
 import type { PagePicker, Picked, PickTarget } from './usePagePicker';
@@ -32,21 +36,24 @@ const ImageThumb = ({ image }: { image: Blob }) => {
   return <img ref={show} alt="" className="size-9 shrink-0 rounded-md border object-cover" />;
 };
 
-const Thumb = ({ image }: { image: Blob | null }) =>
-  image ? (
-    <ImageThumb image={image} />
-  ) : (
+export const FileThumb = ({ contentType }: { contentType: string }) => {
+  const type = AssistantFileType.safeParse(contentType).data;
+  const TypeIcon = (type && FILE_ICONS[type]) ?? IconFileText;
+
+  return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent">
-      <IconFileText aria-hidden className="size-4 text-muted-foreground" />
+      <TypeIcon aria-hidden className="size-4 text-muted-foreground" />
     </span>
   );
+};
+
+const Thumb = ({ image, contentType }: { image: Blob | null; contentType: string }) =>
+  image ? <ImageThumb image={image} /> : <FileThumb contentType={contentType} />;
 
 const RemoveButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
-  <IconTip label={label}>
-    <Button variant="ghost" size="icon" tone="muted" aria-label={label} onClick={onClick}>
-      <IconX className="size-3.5" />
-    </Button>
-  </IconTip>
+  <IconAction label={label} onClick={onClick}>
+    <IconX className="size-3.5" />
+  </IconAction>
 );
 
 const UploadStatus = ({ item }: { item: Upload }) => {
@@ -62,17 +69,29 @@ const UploadStatus = ({ item }: { item: Upload }) => {
   }
 };
 
-const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) => {
+const UploadTile = ({
+  item,
+  onRemove,
+  onRetry,
+}: {
+  item: Upload;
+  onRemove: () => void;
+  onRetry: () => void;
+}) => {
   const { t } = useTranslation('assistant');
+  const failed = item.status === 'failed';
 
   return (
-    <li className={TILE} title={item.status === 'failed' ? item.error : item.name}>
-      {item.status === 'failed' ? (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent">
+    <li
+      className={cn(TILE, failed && 'max-w-64 border-destructive/40')}
+      title={failed ? item.error : item.name}
+    >
+      {failed ? (
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-destructive/10">
           <IconAlertTriangle aria-hidden className="size-4 text-destructive-text" />
         </span>
       ) : (
-        <Thumb image={item.image} />
+        <Thumb image={item.image} contentType={item.contentType} />
       )}
       <span className="flex min-w-0 flex-1 flex-col text-xs">
         <span className="truncate font-medium">{item.name}</span>
@@ -80,6 +99,14 @@ const UploadTile = ({ item, onRemove }: { item: Upload; onRemove: () => void }) 
           <UploadStatus item={item} />
         </span>
       </span>
+      {failed && (
+        <IconAction
+          label={t('attach.retry', 'Try {{name}} again', { name: item.name })}
+          onClick={onRetry}
+        >
+          <IconRefresh className="size-3.5" />
+        </IconAction>
+      )}
       <RemoveButton
         label={t('attach.remove', 'Remove {{name}}', { name: item.name })}
         onClick={onRemove}
@@ -94,7 +121,7 @@ const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) 
   return (
     <li className={TILE} title={item.title}>
       {item.selection ? (
-        <Thumb image={item.image} />
+        <Thumb image={item.image} contentType="image/png" />
       ) : (
         <span className="flex size-9 shrink-0 items-center justify-center">
           <Spinner />
@@ -112,6 +139,22 @@ const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) 
   );
 };
 
+/** Over the whole chat while files are dragged onto it. */
+export const DropOverlay = ({ shown }: { shown: boolean }) => {
+  const { t } = useTranslation('assistant');
+
+  if (!shown) return null;
+
+  return (
+    <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-background/85 text-sm font-medium backdrop-blur-xs">
+      <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary-text">
+        <IconUpload aria-hidden className="size-5" />
+      </span>
+      {t('attach.drop', 'Drop files to attach them')}
+    </div>
+  );
+};
+
 export const AttachmentTray = ({
   attachments,
   picker,
@@ -126,7 +169,12 @@ export const AttachmentTray = ({
   return (
     <ul aria-label={t('attach.tray', 'To send')} className="flex flex-wrap gap-1.5">
       {attachments.items.map((item) => (
-        <UploadTile key={item.key} item={item} onRemove={() => attachments.remove(item.key)} />
+        <UploadTile
+          key={item.key}
+          item={item}
+          onRemove={() => attachments.remove(item.key)}
+          onRetry={() => attachments.retry(item)}
+        />
       ))}
       {picker?.items.map((item) => (
         <PickedTile key={item.key} item={item} onRemove={() => picker.remove(item.key)} />

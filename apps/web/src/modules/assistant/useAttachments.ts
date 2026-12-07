@@ -17,7 +17,7 @@ export type Upload = UploadBase &
   (
     | { status: 'uploading'; progress: number }
     | { status: 'ready'; file: AssistantAttachment }
-    | { status: 'failed'; error: string }
+    | { status: 'failed'; error: string; source: File }
   );
 
 const uploadKey = () => crypto.randomUUID();
@@ -59,12 +59,9 @@ const useFileChecks = () => {
   };
 };
 
-export const useAttachments = () => {
-  const { t } = useTranslation('assistant');
-  const { toast } = useToast();
+const useUploads = () => {
   const [items, setItems] = useState<Upload[]>([]);
   const uploads = useRef(new Map<string, AbortController>());
-  const checks = useFileChecks();
 
   useEffect(() => {
     const open = uploads.current;
@@ -75,21 +72,10 @@ export const useAttachments = () => {
   const update = (key: string, next: (item: UploadBase) => Upload) =>
     setItems((current) => current.map((item) => (item.key === key ? next(item) : item)));
 
-  const start = (file: File) => {
-    const key = uploadKey();
+  const send = (key: string, file: File) => {
     const controller = new AbortController();
 
     uploads.current.set(key, controller);
-
-    const base = {
-      key,
-      name: file.name,
-      contentType: file.type,
-      size: file.size,
-      image: isImage(file.type) ? file : null,
-    };
-
-    setItems((current) => [...current, { ...base, status: 'uploading', progress: 0 }]);
 
     uploadFile(file, {
       signal: controller.signal,
@@ -104,10 +90,56 @@ export const useAttachments = () => {
       )
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
-          update(key, (item) => ({ ...item, status: 'failed', error: uploadErrorMessage(error) }));
+          update(key, (item) => ({
+            ...item,
+            status: 'failed',
+            error: uploadErrorMessage(error),
+            source: file,
+          }));
       })
       .finally(() => uploads.current.delete(key));
   };
+
+  const start = (file: File) => {
+    const key = uploadKey();
+
+    const base = {
+      key,
+      name: file.name,
+      contentType: file.type,
+      size: file.size,
+      image: isImage(file.type) ? file : null,
+    };
+
+    setItems((current) => [...current, { ...base, status: 'uploading', progress: 0 }]);
+    send(key, file);
+  };
+
+  const retry = (item: Upload) => {
+    if (item.status !== 'failed') return;
+
+    update(item.key, (base) => ({ ...base, status: 'uploading', progress: 0 }));
+    send(item.key, item.source);
+  };
+
+  const remove = (key: string) => {
+    uploads.current.get(key)?.abort();
+    setItems((current) => current.filter((item) => item.key !== key));
+  };
+
+  const clear = () => {
+    uploads.current.forEach((upload) => upload.abort());
+    setItems([]);
+  };
+
+  return { items, start, retry, remove, clear };
+};
+
+export const useAttachments = () => {
+  const { t } = useTranslation('assistant');
+  const { toast } = useToast();
+  const { items, start, retry, remove, clear } = useUploads();
+  const checks = useFileChecks();
 
   const refuse = (title: string) => toast({ variant: 'destructive', title });
 
@@ -129,22 +161,17 @@ export const useAttachments = () => {
     checked.forEach(startChecked);
   };
 
-  const remove = (key: string) => {
-    uploads.current.get(key)?.abort();
-    setItems((current) => current.filter((item) => item.key !== key));
-  };
-
   return {
     items,
     add: (files: File[]) => void add(files),
     remove,
+    retry,
     full: items.length + checks.pending >= ASSISTANT_FILES_MAX,
     uploading: checks.checking || items.some((item) => item.status === 'uploading'),
     files: items.flatMap((item) => (item.status === 'ready' ? [item.file] : [])),
     clear: () => {
       checks.cancel();
-      uploads.current.forEach((upload) => upload.abort());
-      setItems([]);
+      clear();
     },
   };
 };

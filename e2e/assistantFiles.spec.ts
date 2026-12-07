@@ -53,6 +53,48 @@ test('a member attaches a file, the reply reads it, and its card stays after a r
   await expect(panel.getByText(/Its first line is: City,Orders\./)).toBeVisible();
 });
 
+test('a file dropped anywhere on the chat is attached, and a failed upload is tried again', async ({
+  page,
+}) => {
+  const name = `leads-${unique()}.csv`;
+  const panel = await openAssistant(page);
+
+  await ask(panel, 'Write the meeting notes for the weekly sales meeting');
+
+  const notes = panel.getByRole('region', { name: 'Weekly sales meeting' });
+
+  await expect(notes).toBeVisible();
+
+  const dataTransfer = await page.evaluateHandle((fileName) => {
+    const data = new DataTransfer();
+
+    data.items.add(new File(['City,Orders\nDarkhan,41\n'], fileName, { type: 'text/csv' }));
+
+    return data;
+  }, name);
+
+  await page.route('**/core/v1/files/**', (route) =>
+    route.request().method() === 'GET' ? route.continue() : route.abort('connectionreset'),
+  );
+  await notes.dispatchEvent('dragover', { dataTransfer });
+  await expect(panel.getByText('Drop files to attach them')).toBeVisible();
+  await notes.dispatchEvent('drop', { dataTransfer });
+
+  const tray = panel.getByRole('list', { name: 'To send' });
+  const retry = tray.getByRole('button', { name: `Try ${name} again` });
+
+  await expect(retry).toBeVisible();
+  await expectAccessible(page);
+
+  await page.unroute('**/core/v1/files/**');
+  await retry.click();
+  await expect(tray.getByText('CSV · 23 B')).toBeVisible();
+  await expect(retry).toBeHidden();
+
+  await ask(panel, 'What is in the file I attached?');
+  await expect(panel.getByText(/Its first line is: City,Orders\./)).toBeVisible();
+});
+
 test('a long paste becomes a text file the reply reads, and the message box stays empty', async ({
   page,
 }) => {

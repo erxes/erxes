@@ -5,10 +5,10 @@ import {
   type AssistantSelection,
   AssistantSelections,
 } from '@erxes/core-contract';
-import { IconFileText } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { fileDownloadUrl } from '~/lib/files';
 import { isImage, sizeLabel, typeLabel } from './attachments';
+import { FileThumb } from './ComposerAttachments';
 
 const CARD =
   'flex h-12 max-w-56 min-w-0 items-center gap-2 rounded-lg border bg-background p-1.5 pr-3 text-xs hover:bg-accent';
@@ -40,9 +40,7 @@ const FileCard = ({ file }: { file: AssistantAttachment }) => (
           className="size-9 shrink-0 rounded-md border object-cover"
         />
       ) : (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent">
-          <IconFileText aria-hidden className="size-4 text-muted-foreground" />
-        </span>
+        <FileThumb contentType={file.contentType} />
       )}
       <span className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{file.name}</span>
