@@ -90,9 +90,9 @@ export function AboutPage(): ReactElement {
 
 export function InfoPage(): ReactElement {
   return <><PageIntro label="MIGUN" title="Үйлчилгээ ба холбоо" /><section className="wrap section info-grid">
-    <article id="contact"><h2>Холбоо барих</h2><p>{shop.address}</p><p><a href={phoneHref(phone)}><IconPhone size={16} /> {phone}</a></p><p><a href={`mailto:${email}`}><IconMail size={16} /> {email}</a></p><TextLink href={facebook}><IconBrandFacebook size={16} /> Facebook</TextLink></article>
+    <article id="contact"><h2>Холбоо барих</h2><p>{shop.address}</p><p><a href={phoneHref(phone)}><IconPhone size={16} /> {phone}</a></p><p><a href={`mailto:${email}`}><IconMail size={16} /> {email}</a></p><p>Вэбийн нөхцөлд дурдсан захиалгын дугаар <a href={phoneHref('99038331')}>99038331</a></p><TextLink href={facebook}><IconBrandFacebook size={16} /> Facebook</TextLink></article>
     <article id="delivery"><h2>Хүргэлт</h2><p>Улаанбаатарт 24–72 цагийн дотор хүргэнэ. Орон нутагт карго эсвэл шуудангаар хүргүүлэх боломжтой. Төлбөр нь захиалгын дүн, хүргэлтийн нөхцөлөөс хамаарна.</p><TextLink href={phoneHref(phone)}>Хүргэлтийн дүн лавлах</TextLink></article>
     <article id="payment"><h2>Төлбөр, баримт</h2><p>Онлайн төлбөр идэвхгүй байна. MIGUN төлбөр болон захиалгын нөхцөлийг баталгаажуулна.</p></article>
-    <article id="returns"><h2>Буцаалт, солилцоо</h2><p>Гэмтэлтэй, буруу загвар эсвэл размер ирвэл 48 цагийн дотор MIGUN-тэй холбогдоно уу. Ашигласан эсвэл гэмтээсэн барааг буцаахгүй.</p><TextLink href={origin}>MIGUN эх сайт</TextLink></article>
+    <article id="returns"><h2>Буцаалт, солилцоо</h2><p>Гэмтэлтэй, буруу загвар эсвэл размер ирвэл 48 цагийн дотор MIGUN-тэй холбогдоно уу. Ашигласан эсвэл гэмтээсэн барааг буцаахгүй.</p><TextLink href={origin}>MIGUN эх сайт</TextLink></article>{shop.returnPolicy && <article id="terms"><h2>Үйлчилгээний нөхцөл</h2><details><summary>Эх дэлгүүрийн нөхцөл</summary><p>{shop.returnPolicy}</p></details></article>}
   </section></>;
 }
