@@ -69,7 +69,7 @@ export const checkAuthorization = (
   base: string,
 ): { authorization: Authorization } | { refused: string } => {
   const app = client.kind === 'app';
-  const issuer = app ? base : ISSUER;
+  const issuer = client.kind === 'plugin' ? ISSUER : base;
 
   const back = (params: Record<string, string>) =>
     answerTo({ redirectUri: query.redirect_uri, state: query.state, issuer }, params);
@@ -97,7 +97,7 @@ export const checkAuthorization = (
         error: 'invalid_target',
         error_description: resource
           ? `This server gives tokens for ${resource} only`
-          : 'A plugin app asks for no resource',
+          : 'This app asks for no resource',
       }),
     };
   }
@@ -140,11 +140,11 @@ export const issueCode = async (tx: Db, authorization: Authorization, userId: st
 /** The request the member allows or refuses on the consent page, signed for them, 10 minutes. */
 export const consentRequest = (
   authorization: Authorization,
-  app: AppClient,
+  app: Pick<AppClient, 'title'> & { address?: string | null },
   member: { orgId: string; userId: string },
 ) =>
   signJwt(
-    { org: member.orgId, authorization, app: { title: app.title, address: app.address } },
+    { org: member.orgId, authorization, app: { title: app.title, address: app.address ?? null } },
     {
       typ: CONSENT_TYP,
       audience: ISSUER,

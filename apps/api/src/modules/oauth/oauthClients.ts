@@ -3,11 +3,13 @@ import { eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import {
   type AppClient,
   appRedirectAllowed,
   isMetadataAddress,
   metadataClient,
+  redirectFits,
   registeredClient,
 } from './oauthApps';
 
@@ -16,6 +18,8 @@ const PLUGIN_SCOPES = new Set(['openid', 'profile', 'email', 'offline_access']);
 
 /** What an app asks for: the MCP server, as the member. */
 export const APP_SCOPES = ['mcp', 'offline_access'];
+
+export const ORG_APP_SCOPE = 'api';
 
 /** A form or query parameter: text, or missing (a repeated or nested one fails the parse). */
 export const param = z.string().optional();
@@ -65,28 +69,61 @@ const pluginClient = async (clientId: string) => {
     : null;
 };
 
-/** A plugin's own app, an app with a metadata document, or one that registered itself. */
+const orgApp = async (clientId: string) => {
+  const row = await withSystem('oauth org app', (tx) => orgAppOf(tx, clientId));
+
+  return row
+    ? {
+        kind: 'org' as const,
+        id: row.id,
+        title: row.name,
+        redirectUris: row.redirectUris,
+        orgId: row.orgId,
+        makerId: row.userId,
+        secretHash: row.secretHash,
+      }
+    : null;
+};
+
+/** A plugin's own app, an app with a metadata document, one that registered itself, or an organisation's. */
 export const clientOf = async (clientId: string | undefined) => {
   if (!clientId) return null;
 
   if (isMetadataAddress(clientId)) return metadataClient(clientId);
 
-  return (await pluginClient(clientId)) ?? registeredClient(clientId);
+  return (await pluginClient(clientId)) ?? (await registeredClient(clientId)) ?? orgApp(clientId);
 };
 
-export type OAuthClient = NonNullable<Awaited<ReturnType<typeof pluginClient>>> | AppClient;
+export type OAuthClient =
+  | NonNullable<Awaited<ReturnType<typeof pluginClient>>>
+  | NonNullable<Awaited<ReturnType<typeof orgApp>>>
+  | AppClient;
 
 /** The redirect address, if the client lists it (in a plugin's, `{subdomain}` the organisation's). */
 export const redirectAllowed = (client: OAuthClient, given: string, subdomain: string | null) =>
-  client.kind === 'app'
-    ? appRedirectAllowed(client, given)
-    : client.redirectUris.some(
+  client.kind === 'plugin'
+    ? client.redirectUris.some(
         (template) =>
           (subdomain ? template.replaceAll('{subdomain}', subdomain) : template) === given,
-      );
+      )
+    : appRedirectAllowed(client, given);
+
+export const newRedirectRefusal = (client: OAuthClient, given: string, userId: string) => {
+  if (client.kind !== 'org') return 'This redirect address is not registered for the app';
+
+  if (!redirectFits(client, given)) {
+    return 'The redirect address must be https, or http on localhost, and an app keeps at most 20';
+  }
+
+  return client.makerId === userId
+    ? null
+    : `${client.title} has not been connected from this address yet: the member who made it connects it first`;
+};
 
 /** The scopes asked for that the client may have, or its default. */
 export const scopeFor = (client: OAuthClient, asked: string | undefined) => {
+  if (client.kind === 'org') return ORG_APP_SCOPE;
+
   const allowed = client.kind === 'app' ? new Set(APP_SCOPES) : PLUGIN_SCOPES;
   const given = (asked ?? '').split(' ').filter((item) => allowed.has(item));
 
@@ -96,9 +133,15 @@ export const scopeFor = (client: OAuthClient, asked: string | undefined) => {
   return given.join(' ') || 'openid';
 };
 
-/** Whether the organisation can use the client: its plugin installed, or any app. */
+/** Whether the organisation can use the client: its plugin installed, its own app still there, or any app. */
 export const usable = async (tx: Db, client: OAuthClient) => {
   if (client.kind === 'app') return true;
+
+  if (client.kind === 'org') {
+    const app = await orgAppOf(tx, client.id);
+
+    return app !== null && (!app.expiresAt || app.expiresAt.getTime() > Date.now());
+  }
 
   const [row] = await tx
     .select({ status: pluginInstallations.status })

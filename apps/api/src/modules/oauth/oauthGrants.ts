@@ -57,14 +57,14 @@ export const exchangeCode = async (
     // A code works once.
     if (!used || !(await usable(tx, client))) return null;
 
-    const issued = await issueTokens(tx, code);
+    const issued = await issueTokens(tx, client, code);
     const member = issued && (await memberOf(code.orgId, code.userId));
 
     if (member) {
       await runAs(member, () =>
         recordAudit(tx, {
-          action: client.kind === 'app' ? 'auth.app_connected' : 'auth.oauth_signed_in',
-          targetType: client.kind,
+          action: client.kind === 'plugin' ? 'auth.oauth_signed_in' : 'auth.app_connected',
+          targetType: client.kind === 'org' ? 'api_key' : client.kind,
           targetId: client.id,
           targetLabel: client.title,
         }),
@@ -151,7 +151,7 @@ export const refreshGrant = async (
       .set({ usedAt: sql`now()` })
       .where(eq(oauthRefreshTokens.id, current.id));
 
-    return issueTokens(tx, { ...current, nonce: null });
+    return issueTokens(tx, client, { ...current, nonce: null });
   });
 
   return granted(tokens, 'The refresh token is not valid');

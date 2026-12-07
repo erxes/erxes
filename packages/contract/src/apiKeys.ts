@@ -2,7 +2,7 @@ import { apiKeys } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { Id, isoDate, listOf, readsByPost } from './common';
+import { Id, isoDate, listOf, OAuthRedirectUris, readsByPost } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { ApiKeyMcpServers } from './mcpServers';
 import {
@@ -14,6 +14,7 @@ import {
   ApiKeyIntegrations,
   ApiKeyKind,
   ApiKeyPlugins,
+  ApiKeyType,
   PluginName,
 } from './values';
 
@@ -21,6 +22,7 @@ export const ApiKey = createSelectSchema(apiKeys, {
   id: Id,
   userId: Id,
   kind: ApiKeyKind,
+  type: ApiKeyType,
   areas: ApiKeyAreas,
   pluginAccess: ApiKeyPlugins,
   actions: ApiKeyActions,
@@ -36,6 +38,8 @@ export const ApiKey = createSelectSchema(apiKeys, {
     userId: true,
     name: true,
     kind: true,
+    type: true,
+    redirectUris: true,
     areas: true,
     pluginAccess: true,
     actions: true,
@@ -94,6 +98,7 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
     tagIds: z.array(Id).max(50).default([]),
     /** Addresses and ranges it may call from; none for any. */
     allowedIps: z.array(IpRange).max(20).default([]),
+    redirectUris: OAuthRedirectUris.default([]),
     /** Days until it stops working; null: until it is revoked (regular keys only). */
     lifetimeDays: z.literal(API_KEY_LIFETIMES).nullable(),
   });
@@ -101,7 +106,10 @@ export const ApiKeyRules = createUpdateSchema(apiKeys, {
 export type ApiKeyRules = z.infer<typeof ApiKeyRules>;
 
 /** A new key. `plugin`: an installed plugin that declares agents, whose agents act by it. */
-export const NewApiKey = ApiKeyRules.extend({ plugin: PluginName.optional() });
+export const NewApiKey = ApiKeyRules.extend({
+  plugin: PluginName.optional(),
+  type: ApiKeyType.default('api'),
+});
 
 export type NewApiKey = z.infer<typeof NewApiKey>;
 
@@ -163,7 +171,7 @@ export const apiKeysContract = {
       successStatus: 201,
       summary: 'Create an API key',
       description:
-        "A new key; the key is returned once here. With plugin, the key is that plugin's agents' to act by. 403 OWNER_ONLY: a management key needs an owner or admin. 403 BEYOND_OWN_PERMISSIONS: an area your role lacks. 400 LIMIT_EXCEEDED past 20 keys. 404 PLUGIN_NOT_FOUND: plugin isn't installed here or declares no agents",
+        "A new key; the key is returned once here. With plugin, the key is that plugin's agents' to act by. With type oauth it is an app members connect at /core/v1/oauth/authorize: its id is the client id, key its client secret, and its redirect addresses are the ones given plus each one its maker first connects it from. 403 OWNER_ONLY: a management key needs an owner or admin. 403 BEYOND_OWN_PERMISSIONS: an area your role lacks. 400 LIMIT_EXCEEDED past 20 keys. 404 PLUGIN_NOT_FOUND: plugin isn't installed here or declares no agents",
     })
     .input(NewApiKey)
     .output(z.object({ apiKey: ApiKey, key: z.string() })),
@@ -173,9 +181,15 @@ export const apiKeysContract = {
       path: '/api-keys/{id}',
       summary: 'Change an API key',
       description:
-        'Change a key you made: its name and rules (a key made before rules takes them now). The secret stays; a lifetime given starts again from now',
+        'Change a key you made: its name and rules (a key made before rules takes them now). The secret stays; a lifetime given starts again from now; redirect addresses left out stay as they are',
     })
-    .input(ApiKeyRules.extend({ id: Id, lifetimeDays: ApiKeyRules.shape.lifetimeDays.optional() }))
+    .input(
+      ApiKeyRules.extend({
+        id: Id,
+        lifetimeDays: ApiKeyRules.shape.lifetimeDays.optional(),
+        redirectUris: OAuthRedirectUris.optional(),
+      }),
+    )
     .output(ApiKey),
   remove: base
     .route({

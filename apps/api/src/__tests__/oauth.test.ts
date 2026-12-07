@@ -304,7 +304,9 @@ describe('Sign in with erxes (OAuth 2.1 / OpenID Connect)', { timeout: 300_000 }
       app: 'Claude Code',
       address: null,
       redirectHost: '127.0.0.1:43123',
+      newRedirect: false,
       organisation: 'Acme',
+      access: null,
     });
     await expect(owner.api.oauthConsent.get({ request: `${request}x` })).rejects.toMatchObject({
       code: 'APP_REQUEST_INVALID',

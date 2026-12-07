@@ -21,7 +21,7 @@ import { installedPlugin } from '../plugins/installedPlugin';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
-export type KeyRulesInput = Omit<ApiKeyRules, 'name' | 'lifetimeDays'>;
+export type KeyRulesInput = Omit<ApiKeyRules, 'name' | 'lifetimeDays' | 'redirectUris'>;
 
 const invalid = (field: string, message: string) =>
   fail('INVALID_INPUT', message, { issues: [{ path: [field], message }] });

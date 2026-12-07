@@ -143,7 +143,7 @@ export const apiKeyColumns = (
     id: 'kind',
     accessorKey: 'kind',
     header: () => <RecordTable.InlineHead icon={IconCategory} label={t('kind-head', 'Kind')} />,
-    cell: ({ row }) => <KeyKindCell kind={row.original.kind} />,
+    cell: ({ row }) => <KeyKindCell kind={row.original.kind} type={row.original.type} />,
     size: 130,
   },
   {

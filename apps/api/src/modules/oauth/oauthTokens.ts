@@ -10,9 +10,10 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { sha256 } from '~/lib/crypto';
+import { ORG_APP_ACCESS_TYP } from '~/http/auth';
 import { signJwt } from '~/lib/signing';
 import { actsNow } from '~/modules/supportAccess/onVisit';
-import { newSecret } from './oauthClients';
+import { newSecret, type OAuthClient } from './oauthClients';
 
 const ACCESS_TTL = 3600;
 const REFRESH_DAYS = 30;
@@ -64,7 +65,25 @@ const appAccessToken = (issued: Issued, resource: string, member: Member) =>
     { typ: 'at+jwt', audience: resource, subject: issued.userId, expiresInSeconds: ACCESS_TTL },
   );
 
-const accessToken = (issued: Issued, member: Member) => {
+const orgAppAccessToken = (issued: Issued, member: Member) =>
+  signJwt(
+    {
+      org: issued.orgId,
+      scope: issued.scope,
+      client_id: issued.clientId,
+      sv: member.user.sessionVersion,
+    },
+    {
+      typ: ORG_APP_ACCESS_TYP,
+      audience: 'erxes-core',
+      subject: issued.userId,
+      expiresInSeconds: ACCESS_TTL,
+    },
+  );
+
+const accessToken = (client: OAuthClient, issued: Issued, member: Member) => {
+  if (client.kind === 'org') return orgAppAccessToken(issued, member);
+
   if (issued.resource) return appAccessToken(issued, issued.resource, member);
 
   const actor = {
@@ -138,7 +157,7 @@ const refreshToken = async (tx: Db, issued: Issued, member: Member) => {
  * Access token, ID token (openid) and a refresh token (offline_access, or always for an app), in
  * the member's organisation.
  */
-export const issueTokens = async (tx: Db, issued: Issued) => {
+export const issueTokens = async (tx: Db, client: OAuthClient, issued: Issued) => {
   const member = await memberOf(tx, issued);
 
   if (!member) return null;
@@ -146,12 +165,12 @@ export const issueTokens = async (tx: Db, issued: Issued) => {
   const scopes = issued.scope.split(' ');
 
   return {
-    access_token: await accessToken(issued, member),
+    access_token: await accessToken(client, issued, member),
     token_type: 'Bearer',
     expires_in: ACCESS_TTL,
     scope: issued.scope,
     ...(scopes.includes('openid') ? { id_token: await idToken(issued, member, scopes) } : {}),
-    ...(scopes.includes('offline_access') || issued.resource
+    ...(scopes.includes('offline_access') || client.kind !== 'plugin'
       ? { refresh_token: await refreshToken(tx, issued, member) }
       : {}),
   };

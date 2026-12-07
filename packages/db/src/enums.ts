@@ -247,6 +247,8 @@ export const AUTH_TOKEN_PURPOSES = ['invite', 'password_reset'] as const;
  */
 export const API_KEY_KINDS = ['member', 'regular', 'management'] as const;
 
+export const API_KEY_TYPES = ['api', 'oauth'] as const;
+
 /** The areas a regular key works with: data. */
 export const API_KEY_DATA_AREAS = [
   'contacts',

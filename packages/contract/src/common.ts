@@ -216,3 +216,16 @@ export const httpUrl = (max: number) =>
     .check(z.url())
     .max(max)
     .refine((value) => /^https?:\/\//.test(value), 'an http(s) address');
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export const isLoopbackUrl = (url: URL) =>
+  url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+
+export const OAuthRedirectUri = z.url().refine((value) => {
+  const url = URL.parse(value);
+
+  return url !== null && !value.includes('#') && (url.protocol === 'https:' || isLoopbackUrl(url));
+}, 'Use an https address, or http on localhost');
+
+export const OAuthRedirectUris = z.array(OAuthRedirectUri).max(20);

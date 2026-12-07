@@ -4,6 +4,7 @@ import {
   API_KEY_DATA_AREAS,
   API_KEY_KINDS,
   API_KEY_SETUP_AREAS,
+  API_KEY_TYPES,
   AUDIT_STREAM_FORMATS,
   AUTOMATION_STATUSES,
   BROADCAST_CHANNELS,
@@ -65,6 +66,10 @@ export const API_KEY_LIFETIMES = [30, 90, 365] as const;
 export { API_KEY_ACCESS, API_KEY_AREAS, API_KEY_DATA_AREAS, API_KEY_KINDS, API_KEY_SETUP_AREAS };
 
 export const ApiKeyKind = z.enum(API_KEY_KINDS);
+export const ApiKeyType = z.enum(API_KEY_TYPES);
+
+export type ApiKeyType = z.infer<typeof ApiKeyType>;
+
 export const ApiKeyArea = z.enum(API_KEY_AREAS);
 export const ApiKeyAccess = z.enum(API_KEY_ACCESS);
 

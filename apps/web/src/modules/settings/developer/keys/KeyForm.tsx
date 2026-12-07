@@ -1,3 +1,4 @@
+import type { ApiKeyType } from '@erxes/core-contract';
 import { Form, Input } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AccessSection, KindSection } from './KeyAccess';
@@ -6,7 +7,12 @@ import { fitLimits, type KeyDraft } from './keyDraft';
 import type { DraftProps } from './keyParts';
 
 /** The whole key form: name, kind, access, limits. The page around it saves. */
-export const KeyForm = ({ draft, onChange, saved }: DraftProps & { saved?: SavedExpiry }) => {
+export const KeyForm = ({
+  draft,
+  onChange,
+  saved,
+  type = 'api',
+}: DraftProps & { saved?: SavedExpiry; type?: ApiKeyType }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
   const change = (next: KeyDraft) => onChange(fitLimits(next));
 
@@ -21,9 +27,9 @@ export const KeyForm = ({ draft, onChange, saved }: DraftProps & { saved?: Saved
           maxLength={100}
         />
       </Form.Section>
-      <KindSection draft={draft} onChange={change} />
+      <KindSection draft={draft} onChange={change} app={type === 'oauth'} />
       <AccessSection draft={draft} onChange={change} />
-      <LimitsSection draft={draft} onChange={change} saved={saved} />
+      <LimitsSection draft={draft} onChange={change} saved={saved} app={type === 'oauth'} />
     </div>
   );
 };
