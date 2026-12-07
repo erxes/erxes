@@ -172,3 +172,8 @@ body>div:has(>.store-dialog.cart-drawer) { place-items:stretch end;padding:0; }
   .detail-grid { grid-template-columns:1fr; }
   .featured-edit,.brand-section,.living-section { padding-top:33px!important; }
 }
+
+.fulfillment-note,.inquiry-actions { display:grid;gap:6px;padding:10px;background:var(--paper);border:1px solid var(--line);font-size:.77rem; }
+.fulfillment-note details { font-size:.77rem; }
+.inquiry-actions .action { width:fit-content; }
+.cart-summary .total a { text-decoration:underline;text-underline-offset:3px; }

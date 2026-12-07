@@ -3,6 +3,7 @@ import { IconArrowLeft, IconArrowRight, IconShoppingBag, IconTrash } from '@tabl
 import { Button } from 'erxes-ui/components/button';
 import { available, money, origin, phone, phoneHref, productPath, publicPrice } from './catalog';
 import { CheckoutInquiry } from './checkout';
+import { deliveryStartingFee } from './delivery';
 import { findLine, Quantity, useStore } from './store';
 import { ActionLink, PageIntro, Photo, TextLink } from './ui';
 
@@ -32,6 +33,7 @@ export function CartContents({ checkout, clock, compact = false }: { checkout: b
     </div><aside className="cart-summary">
       <h2>Сагсны дүн</h2>
       <div className="total"><span>Барааны дүн</span><strong>{money(total)}</strong></div>
+      {!checkout && deliveryStartingFee !== null && <div className="total"><a href="/info#delivery">Хүргэлтийн нөхцөл</a><strong>{money(deliveryStartingFee)}-с</strong></div>}
       <p>Барааны нөөц болон хүргэлтийн төлбөрийг дэлгүүр баталгаажуулна.</p>
       {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ?
         <CheckoutInquiry total={total} items={entries.map(({ product, option, line, price }) => ({ name: [product.name.trim(), option === product ? product.sku : option.name, option === product ? null : option.sku].filter(Boolean).join(' · '), price, quantity: line.quantity }))} /> :
