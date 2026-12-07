@@ -5,9 +5,10 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ARTIFACT_ICONS,
+  ArtifactHeading,
   ArtifactPreview,
+  CopyArtifact,
   DownloadMenu,
-  useArtifactKind,
   useReadyArtifact,
 } from './artifactParts';
 
@@ -26,18 +27,7 @@ const FilePicker = ({
   onShow: (key: string) => void;
 }) => {
   const { t } = useTranslation('assistant');
-  const FormatIcon = ARTIFACT_ICONS[shown.artifact.format];
-  const kind = useArtifactKind(shown.artifact);
-
-  const label = (
-    <>
-      <FormatIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="flex min-w-0 flex-col text-left">
-        <span className="truncate text-sm font-medium">{shown.artifact.title}</span>
-        <span className="truncate text-xs text-muted-foreground">{kind}</span>
-      </span>
-    </>
-  );
+  const label = <ArtifactHeading artifact={shown.artifact} size="sm" />;
 
   if (files.length < 2) return <div className="flex min-w-0 items-center gap-2 px-2">{label}</div>;
 
@@ -90,6 +80,7 @@ export const ArtifactCanvas = ({
         <div className="flex min-w-0 flex-1">
           <FilePicker files={files} shown={shown} onShow={onShow} />
         </div>
+        <CopyArtifact artifact={shown.artifact} ready={ready} />
         <DownloadMenu artifact={shown.artifact} ready={ready} />
         <IconTip label={closeLabel}>
           <Button

@@ -6,13 +6,15 @@ import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { AgentBar, AgentDown, AgentHero, AgentOff, AgentRefused } from './AgentParts';
 import type { AssistantTab } from './assistantState';
 import { type ChatAgent, ChatAgentContext, useChatAgent } from './chatAgent';
-import { Composer } from './Composer';
+import { Composer, useFileDrop } from './Composer';
+import { DropOverlay } from './ComposerAttachments';
 import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
 import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
 import { PageGreeting, Starters } from './page/Welcome';
 import type { TranscriptFailure } from './runFailure';
 import { ChatFailure, type FailureAction, OutOfCredits } from './RunNotices';
+import { type Attachments, useAttachments } from './useAttachments';
 import { useConversation } from './useConversation';
 
 const RunFailure = ({
@@ -97,6 +99,7 @@ const ChatFoot = ({
   view,
   agent,
   context,
+  attachments,
   empty,
   open,
   roomy,
@@ -104,6 +107,7 @@ const ChatFoot = ({
   view: View;
   agent: ChatAgent | null;
   context: PageContext;
+  attachments: Attachments;
   empty: boolean;
   open: boolean;
   roomy: boolean;
@@ -127,6 +131,7 @@ const ChatFoot = ({
         block={view.block}
         blockShown={empty}
         page={context.page}
+        attachments={attachments}
         onHidePage={context.hide}
         onSend={view.send}
         onStop={view.stop}
@@ -191,6 +196,18 @@ const blankParts = ({
   return { hero: <EmptyHero winking={winking} />, after: <Suggestions {...below} /> };
 };
 
+/** The whole chat takes dropped files; while files are dragged, report frames let the drop through. */
+const useChatDrop = (enabled: boolean) => {
+  const attachments = useAttachments();
+  const { over, dragging, onDragOver, onDragLeave, onDrop } = useFileDrop(attachments.add, enabled);
+
+  return {
+    attachments,
+    over,
+    zone: { 'data-dragging': dragging || undefined, onDragOver, onDragLeave, onDrop },
+  };
+};
+
 export const Conversation = ({
   tab,
   open,
@@ -210,6 +227,10 @@ export const Conversation = ({
   const { model, transcript } = view;
   const agent = useChatAgent(view.agent);
   const [winking, setWinking] = useState(false);
+
+  const { attachments, over, zone } = useChatDrop(
+    view.loaded && view.block === null && !agent?.off,
+  );
 
   if (isApiError(view.thread.error, 'NOT_FOUND')) return <Gone onPage={onPage} onGone={onGone} />;
 
@@ -241,7 +262,11 @@ export const Conversation = ({
 
   return (
     <ChatAgentContext value={agent}>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div
+        {...zone}
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col data-dragging:[&_iframe]:pointer-events-none"
+      >
+        <DropOverlay shown={over} />
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {empty ? (
           blank.hero
@@ -257,6 +282,7 @@ export const Conversation = ({
           view={view}
           agent={agent}
           context={context}
+          attachments={attachments}
           empty={empty}
           open={open}
           roomy={welcome}

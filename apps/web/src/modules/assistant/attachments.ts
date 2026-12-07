@@ -5,6 +5,16 @@ import {
   AssistantImageType,
   assistantFileLimitMb,
 } from '@erxes/core-contract';
+import {
+  type Icon,
+  IconFileTypeCsv,
+  IconFileTypeDocx,
+  IconFileTypePdf,
+  IconFileTypeTxt,
+  IconFileTypeXls,
+  IconJson,
+  IconMarkdown,
+} from '@tabler/icons-react';
 
 const BY_EXTENSION: Record<string, AssistantFileType> = {
   png: 'image/png',
@@ -32,6 +42,16 @@ export const ATTACH_ACCEPT = [
 ].join(',');
 
 export const isImage = (contentType: string) => AssistantImageType.safeParse(contentType).success;
+
+export const FILE_ICONS: Partial<Record<AssistantFileType, Icon>> = {
+  'application/pdf': IconFileTypePdf,
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': IconFileTypeDocx,
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': IconFileTypeXls,
+  'text/plain': IconFileTypeTxt,
+  'text/markdown': IconMarkdown,
+  'text/csv': IconFileTypeCsv,
+  'application/json': IconJson,
+};
 
 const typeOf = (file: File) => {
   const declared = AssistantFileType.safeParse(file.type).data;
