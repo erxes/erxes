@@ -8,3 +8,7 @@ The standalone React storefront prerenders the complete public merchant catalog 
 - Run `corepack pnpm lint`, `corepack pnpm typecheck`, `corepack pnpm build`, and `node scripts/verify-deployment.mjs`.
 
 The catalog preserves the merchant's original names, price fields, SKUs, photos, product URLs, options and variants. Disabled variants remain visible without a purchase action. Items with no confirmed positive price use a price inquiry. The main brand feature presents LECHUZA, PÖPPELMANN, and Fleur Ami. ARTGLASS remains available in the catalog and brand directory.
+
+## Manual steps
+
+1. **QPay.** The current public Mandala Zochil checkout is disabled and publishes no payment methods. Confirm the authorized merchant tenant and sandbox. In erxes 3.x, open **Payment → Settings → Payment methods** (/payment/settings/methods) to configure the approved QPay method on the intended order channel. Review invoice reference, amount, expiration and verified provider status under **Payment → Invoices** (/payment/invoices). Connect the server-side invoice and callback flow before enabling transaction checkout. Verify pending, failed, cancelled and expired invoices as well as duplicate callbacks. The current storefront prepares an email inquiry.

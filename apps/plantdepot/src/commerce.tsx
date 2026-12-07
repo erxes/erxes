@@ -1,7 +1,8 @@
 import { type ReactElement } from 'react';
 import { IconArrowLeft, IconArrowRight, IconShoppingBag, IconTrash } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
-import { available, email, money, origin, phone, phoneHref, productPath, publicPrice } from './catalog';
+import { available, money, origin, phone, phoneHref, productPath, publicPrice } from './catalog';
+import { CheckoutInquiry } from './checkout';
 import { findLine, Quantity, useStore } from './store';
 import { ActionLink, PageIntro, Photo, TextLink } from './ui';
 
@@ -33,7 +34,7 @@ export function CartContents({ checkout, clock, compact = false }: { checkout: b
       <div className="total"><span>Барааны дүн</span><strong>{money(total)}</strong></div>
       <p>Барааны нөөц болон хүргэлтийн төлбөрийг дэлгүүр баталгаажуулна.</p>
       {!eligible ? <p className="out">Сагсан дахь тоо ширхэгээ шинэчилнэ үү.</p> : checkout ?
-        <ActionLink href={`mailto:${email}`}>Дэлгүүртэй холбогдох <IconArrowRight size={17} /></ActionLink> :
+        <CheckoutInquiry total={total} items={entries.map(({ product, option, line, price }) => ({ name: [product.name.trim(), option === product ? product.sku : option.name, option === product ? null : option.sku].filter(Boolean).join(' · '), price, quantity: line.quantity }))} /> :
         <ActionLink href="/checkout">Захиалга лавлах <IconArrowRight size={17} /></ActionLink>}
     </aside></div>
     {!compact && <a className="text-link back-link" href={checkout ? '/shopping-cart' : '/products'}><IconArrowLeft size={17} />{checkout ? 'Сагс руу буцах' : 'Үргэлжлүүлэн үзэх'}</a>}
