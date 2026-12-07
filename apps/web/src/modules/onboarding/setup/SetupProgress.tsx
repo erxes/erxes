@@ -1,11 +1,14 @@
+import type { AssistantAction } from '@erxes/core-contract';
 import { IconRefresh } from '@tabler/icons-react';
 import { Button, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@erxes/core-contract/client';
 import { QueryState } from '~/components/QueryState';
 import { AssistantAvatar } from '~/modules/assistant/AssistantAvatar';
+import { useFileDrop } from '~/modules/assistant/Composer';
 import { TranscriptFooter } from '~/modules/assistant/Conversation';
 import { Transcript } from '~/modules/assistant/Transcript';
+import { type TranscriptMessage, userText } from '~/modules/assistant/transcriptRows';
 import type { Attachments } from '~/modules/assistant/useAttachments';
 import type { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
@@ -67,6 +70,11 @@ const progressTitle = (view: View, running: boolean, ready: boolean) => {
   return ready ? 'set-up' : 'setup-title';
 };
 
+const isStartMessage = (message: TranscriptMessage, startPrompt: string) =>
+  message.role === 'user' &&
+  userText(message.parts) === startPrompt &&
+  !message.parts.some((part) => part.type === 'data-action' || part.type === 'data-files');
+
 export const SetupProgress = ({
   view,
   threadId,
@@ -88,19 +96,30 @@ export const SetupProgress = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
+  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(attachments.add, !running);
   const blocked = unavailable(view, threadId, onReset);
 
   if (blocked) return blocked;
 
+  const startPrompt = t('ask-start', { organization: organization.name });
+
+  const actions = {
+    ...view.actions,
+    busy: view.actions.busy || attachments.uploading,
+    onAction: (action: AssistantAction, label: string) => {
+      view.actions.onAction(action, label, attachments.files);
+
+      if (attachments.files.length > 0) attachments.clear();
+    },
+  };
+
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col"
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault();
-
-        if (!running) attachments.add([...event.dataTransfer.files]);
-      }}
+      data-over={over || undefined}
+      className="flex min-h-0 flex-1 flex-col data-over:ring-2 data-over:ring-inset data-over:ring-primary/40"
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <AssistantAvatar size={28} follow />
@@ -110,10 +129,10 @@ export const SetupProgress = ({
       </header>
       <Transcript
         messages={view.transcript.messages.filter(
-          (message, index) => !(index === 0 && message.role === 'user'),
+          (message) => !isStartMessage(message, startPrompt),
         )}
         footer={<TranscriptFooter view={view} resume={{ label: t('resume'), onClick: onResume }} />}
-        actions={view.actions}
+        actions={actions}
       />
       <ReplyBar attachments={attachments} running={running} onSend={onSend} />
     </div>

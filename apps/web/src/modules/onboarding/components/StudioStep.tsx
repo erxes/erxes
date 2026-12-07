@@ -67,7 +67,7 @@ const Studio = ({
   const since = view.thread.data?.createdAt ?? null;
   const readiness = useReadiness(running, since);
   const refresh = useRefreshReadiness();
-  const exampleData = exampleChoice ?? readiness.imported === 0;
+  const exampleData = exampleChoice ?? (!view.thread.isPending && readiness.imported === 0);
   const entering = finish.isPending && finish.variables.via === 'enter';
   const autoStarted = useRef(false);
   const idle = threadId === null && !view.busy && view.sendError === null;

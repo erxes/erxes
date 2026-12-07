@@ -142,7 +142,7 @@ const useDraft = (
   return { text, setText, textarea, mentions, attachments, picker, ready, send };
 };
 
-const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
+export const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
   const { t } = useTranslation('assistant');
   const [over, setOver] = useState(false);
 

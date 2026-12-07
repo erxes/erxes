@@ -153,7 +153,7 @@ describe('the channels row', () => {
     await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
 
-    expect(text()).not.toContain('Channels connected');
+    expect(text()).not.toContain('Apps connected');
   });
 });
 
@@ -164,7 +164,7 @@ describe('a channel connected before setup', () => {
     await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
 
-    expect(text()).not.toContain('Channels connected');
+    expect(text()).not.toContain('Apps connected');
   });
 });
 

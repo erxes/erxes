@@ -125,6 +125,15 @@ describe('entering the setup step', () => {
     await vi.waitFor(() => expect(text()).toContain('Bikes and repairs'));
     expect(text()).not.toContain('Start setting up Acme.');
   });
+
+  it('keeps an earlier user reply visible when the start message is before the loaded window', async () => {
+    state.entries = [member(10, 'Earlier answer'), said(11, 'What else?')];
+    state.providers = [AI];
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Earlier answer'), { timeout: 10_000 });
+  });
 });
 
 describe("the agent's options", () => {
@@ -156,6 +165,45 @@ describe("the agent's options", () => {
         ],
       },
     });
+  });
+
+  it('forwards ready tray files when clicking a card button and disables it while checking', async () => {
+    const gate: { open?: () => void } = {};
+
+    checking.gate = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+
+    state.entries = [member(1, 'Start setting up Acme.'), said(2, TEAM_FORM)];
+    await openStudio();
+    await vi.waitFor(() => expect(button('Save team size')?.disabled).toBe(false));
+
+    await attach(csv('clients.csv'));
+    await vi.waitFor(() => expect(button('Save team size')?.disabled).toBe(true));
+
+    await act(async () => {
+      gate.open?.();
+    });
+    await vi.waitFor(() => expect(button('Save team size')?.disabled).toBe(false));
+
+    await click('Save team size');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(2));
+    expect(sent(1)).toMatchObject({
+      threadId: 'thread-1',
+      message: {
+        parts: [
+          { type: 'text' },
+          {
+            type: 'data-action',
+            data: { surfaceId: 'team', name: 'team_size', context: { size: ['solo'] } },
+          },
+          WELCOME,
+          { type: 'data-files', data: { files: [{ id: 'id-clients.csv' }] } },
+        ],
+      },
+    });
+    expect(tiles()).toHaveLength(0);
   });
 });
 
@@ -254,7 +302,7 @@ describe('the readiness checklist', () => {
       'Business profile saved',
       'Workspace skill saved',
       'Customers imported2',
-      'Channels connected1',
+      'Apps connected1',
     ]);
     expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
 
@@ -263,5 +311,17 @@ describe('the readiness checklist', () => {
     });
 
     expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps example data off when the customer lookup fails', async () => {
+    state.providers = [AI];
+    state.failing.add('/core/v1/customers');
+    remember('o1:u1', 2, 'thread-1');
+    await render();
+
+    await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
+      timeout: 10_000,
+    });
+    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
   });
 });

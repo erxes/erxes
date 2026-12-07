@@ -105,7 +105,7 @@ export const useReadiness = (live: boolean, since: string | null) => {
   return {
     rows,
     ready: saved(memory) && saved(skill) && failed.length === 0,
-    imported: typeof imported === 'number' ? imported : 0,
+    imported: customers.data !== undefined && typeof imported === 'number' ? imported : null,
     failed: failed.length > 0,
     retry: () => Promise.all(failed.map((query) => query.refetch())),
   };

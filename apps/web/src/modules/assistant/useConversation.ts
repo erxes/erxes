@@ -1,4 +1,9 @@
-import type { AssistantAction, AssistantMessagePart, AssistantPage } from '@erxes/core-contract';
+import type {
+  AssistantAction,
+  AssistantAttachment,
+  AssistantMessagePart,
+  AssistantPage,
+} from '@erxes/core-contract';
 import { matchQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useAtomValue, useSetAtom } from 'jotai';
@@ -47,10 +52,12 @@ const actionParts = (
   action: AssistantAction,
   label: string,
   page: AssistantPage | null,
+  files: AssistantAttachment[] = [],
 ): AssistantMessagePart[] => [
   { type: 'text', text: label },
   { type: 'data-action', data: action },
   ...(page ? [{ type: 'data-page', data: page }] : []),
+  ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
 ];
 
 /** When a reply ends: marks it unread in a closed panel and refreshes what it may have changed. */
@@ -163,8 +170,8 @@ export const useConversation = (
     },
     actions: {
       busy,
-      onAction: (action: AssistantAction, label: string) =>
-        sendParts(actionParts(action, label, page)),
+      onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>
+        sendParts(actionParts(action, label, page, files)),
       onAsk: (text: string) => sendMessage({ text, mentions: [], page, files: [], selections: [] }),
     },
   };

@@ -67,7 +67,7 @@ const en = {
   'send-reply': 'Send',
   'attached-files': 'Here are our files to import.',
   'ready-customers': 'Customers imported',
-  'ready-channels': 'Channels connected',
+  'ready-channels': 'Apps connected',
 };
 
 const mn: typeof en = {
@@ -134,7 +134,7 @@ const mn: typeof en = {
   'send-reply': 'Илгээх',
   'attached-files': 'Оруулах файлууд энд байна.',
   'ready-customers': 'Харилцагчид орж ирсэн',
-  'ready-channels': 'Сувгууд холбогдсон',
+  'ready-channels': 'Холбогдсон аппууд',
 };
 
 i18n.addResourceBundle('en', ONBOARDING_NS, en, true, false);
