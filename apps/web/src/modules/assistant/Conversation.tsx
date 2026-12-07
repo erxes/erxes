@@ -196,6 +196,18 @@ const blankParts = ({
   return { hero: <EmptyHero winking={winking} />, after: <Suggestions {...below} /> };
 };
 
+/** The whole chat takes dropped files; while files are dragged, report frames let the drop through. */
+const useChatDrop = (enabled: boolean) => {
+  const attachments = useAttachments();
+  const { over, dragging, onDragOver, onDragLeave, onDrop } = useFileDrop(attachments.add, enabled);
+
+  return {
+    attachments,
+    over,
+    zone: { 'data-dragging': dragging || undefined, onDragOver, onDragLeave, onDrop },
+  };
+};
+
 export const Conversation = ({
   tab,
   open,
@@ -215,10 +227,8 @@ export const Conversation = ({
   const { model, transcript } = view;
   const agent = useChatAgent(view.agent);
   const [winking, setWinking] = useState(false);
-  const attachments = useAttachments();
 
-  const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(
-    attachments.add,
+  const { attachments, over, zone } = useChatDrop(
     view.loaded && view.block === null && !agent?.off,
   );
 
@@ -253,10 +263,8 @@ export const Conversation = ({
   return (
     <ChatAgentContext value={agent}>
       <div
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        {...zone}
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col data-dragging:[&_iframe]:pointer-events-none"
       >
         <DropOverlay shown={over} />
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}

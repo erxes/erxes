@@ -112,7 +112,7 @@ const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
         <div ref={printed}>
           <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
         </div>
-        {clipped && (
+        {(clipped || rows.length - 1 > CARD_ROWS) && (
           <div className="absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-linear-to-b from-transparent via-background/90 to-background pb-2">
             <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
               {t('artifact.show-all', 'Show all')}

@@ -142,12 +142,48 @@ const useDraft = (
   return { text, setText, textarea, mentions, attachments, picker, ready, send };
 };
 
+const hasFiles = (event: globalThis.DragEvent) =>
+  event.dataTransfer?.types.includes('Files') ?? false;
+
+/** Files are being dragged over the window: frames stop taking pointer events so drops reach the chat. */
+const useDraggingFiles = () => {
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    const enter = (event: globalThis.DragEvent) => {
+      if (hasFiles(event)) setDragging(true);
+    };
+
+    const leave = (event: globalThis.DragEvent) => {
+      if (!event.relatedTarget) setDragging(false);
+    };
+
+    const end = () => setDragging(false);
+
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('drop', end);
+    window.addEventListener('dragend', end);
+
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('drop', end);
+      window.removeEventListener('dragend', end);
+    };
+  }, []);
+
+  return dragging;
+};
+
 export const useFileDrop = (add: (files: File[]) => void, enabled: boolean) => {
   const { t } = useTranslation('assistant');
   const [over, setOver] = useState(false);
+  const dragging = useDraggingFiles();
 
   return {
     over,
+    dragging: enabled && dragging,
     onDragOver: (event: DragEvent) => {
       if (!enabled || !event.dataTransfer.types.includes('Files')) return;
 
