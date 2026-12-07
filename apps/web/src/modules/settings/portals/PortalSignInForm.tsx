@@ -249,11 +249,14 @@ const SaveSignIn = ({ id, draft, onSaved }: { id: string; draft: SignIn; onSaved
 
 /** The form's values: unsaved ones kept for this tab, else the portal's. */
 const useSignInDraft = (portal: Portal) => {
-  const [kept, setDraft] = useAtom(draftState(`${portal.id}:${portal.updatedAt}`));
+  const [kept, setKept] = useAtom(draftState(`${portal.id}:${portal.updatedAt}`));
+  const saved = SignIn.parse(portal);
+  const same = (next: SignIn) => JSON.stringify(SignIn.parse(next)) === JSON.stringify(saved);
+  const setDraft = (next: SignIn | null) => setKept(next && !same(next) ? next : null);
 
   useLeaveWarning(kept !== null, { kept: true });
 
-  return [kept ?? SignIn.parse(portal), setDraft] as const;
+  return [kept ?? saved, setDraft] as const;
 };
 
 /** How customers sign in to the portal: codes by email or phone, and Google, Apple or Facebook. */
