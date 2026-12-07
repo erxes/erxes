@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { IconArrowDownRight, IconArrowRight, IconBrandFacebook, IconLeaf, IconMail, IconPhone } from '@tabler/icons-react';
 import { Button } from 'erxes-ui/components/button';
-import { collectionPath, collections, email, facebook, getProduct, listingPrice, newest, origin, phone, phoneHref, popular, productPath, products, shop, signature } from './catalog';
+import { collectionPath, collections, email, facebook, getProduct, listingPrice, money, newest, origin, phone, phoneHref, popular, productPath, products, shop, signature } from './catalog';
 import { ProductGrid, RecentProducts } from './shop';
 import { ActionLink, Heading, PageIntro, Photo, TextLink } from './ui';
 
@@ -123,7 +123,9 @@ export function AboutPage(): ReactElement {
 export function InfoPage(): ReactElement {
   return <><PageIntro label="SAENGAK" title="Үйлчилгээ ба холбоо" /><section className="wrap section info-grid">
     <article id="contact"><h2>Холбоо барих</h2><p><a href={phoneHref(phone)}><IconPhone size={16} /> {phone}</a></p><p><a href={`mailto:${email}`}><IconMail size={16} /> {email}</a></p><TextLink href={facebook}>Facebook</TextLink></article>
-    <article id="delivery"><h2>Хүргэлт</h2><p>Хүргэлтийн нөхцөлийг дэлгүүрээс лавлана уу.</p><TextLink href={`${origin}/checkout`}>Эх дэлгүүр</TextLink></article>
+    <article id="delivery"><h2>Хүргэлт</h2>
+      <dl className="specs">{shop.delivery.map((option) => <div key={option.id}><dt>{option.title}</dt><dd>{option.fee === null ? 'Үнэ лавлах' : money(option.fee)}</dd></div>)}</dl>
+      <p>Хаягийн хамрах хүрээ, хүргэлтийн хугацааг Saengak-аас лавлана уу.</p><TextLink href={`${origin}/checkout`}>Эх дэлгүүр</TextLink></article>
     <article id="payment"><h2>Төлбөр, баримт</h2><p>Онлайн төлбөр идэвхгүй байна. Төлбөр, баримтын мэдээллийг дэлгүүрээс лавлана уу.</p></article>
     <article id="faq"><h2>Түгээмэл асуулт</h2><details><summary>Нөөцөө хаанаас шалгах вэ?</summary><p>Бүтээгдэхүүний хуудсан дээр нөөцийн төлөв харагдана.</p></details>
       <details><summary>Өмнөх захиалгаа яаж шалгах вэ?</summary><p><a href="/account">Миний бүртгэл</a> хэсгээр эх дэлгүүрт нэвтэрнэ.</p></details></article>
