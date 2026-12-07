@@ -74,54 +74,88 @@ export const isMetadataAddress = (clientId: string) => {
   );
 };
 
+export interface ClientRefusal {
+  refused: string;
+}
+
 const ClientMetadata = z.object({
   client_id: z.string(),
   client_name: ClientName,
   redirect_uris: RedirectUris,
-  token_endpoint_auth_method: z.literal('none').default('none'),
+  token_endpoint_auth_method: z.string().default('none'),
+  token_endpoint_auth_methods_supported: z.array(z.string()).default([]),
 });
 
-const readMetadata = async (address: string): Promise<AppClient | null> => {
-  try {
-    const answer = await requestOutbound(address, {
-      method: 'GET',
-      body: '',
-      headers: { accept: 'application/json' },
-      timeoutMs: METADATA_TIMEOUT_MS,
-      maxBytes: METADATA_MAX_BYTES,
-      overflow: 'fail',
-    });
+const appOfDocument = (address: string, json: unknown): AppClient | ClientRefusal => {
+  const parsed = ClientMetadata.safeParse(json);
 
-    const json: unknown = answer.status === 200 ? JSON.parse(answer.body.toString()) : null;
-    const metadata = ClientMetadata.safeParse(json).data;
-
-    // The document names itself: one at another address is not this app's.
-    if (!metadata || metadata.client_id !== address) return null;
+  if (!parsed.success) {
+    const [issue] = parsed.error.issues;
 
     return {
-      kind: 'app',
-      id: address,
-      title: metadata.client_name,
-      redirectUris: metadata.redirect_uris,
-      address: new URL(address).host,
+      refused: `${address} is not a valid app document: ${issue?.path.join('.')} ${issue?.message}`,
     };
-  } catch (error) {
-    log.warn({ err: error, address }, 'oauth: a client metadata document could not be read');
-
-    return null;
   }
+
+  const metadata = parsed.data;
+
+  // The document names itself: one at another address is not this app's.
+  if (metadata.client_id !== address) return { refused: `${address} names another app` };
+
+  const methods = [
+    metadata.token_endpoint_auth_method,
+    ...metadata.token_endpoint_auth_methods_supported,
+  ];
+
+  if (!methods.includes('none')) {
+    return {
+      refused: `${metadata.client_name} signs in with ${metadata.token_endpoint_auth_method}; erxes takes apps that sign in with PKCE alone (none)`,
+    };
+  }
+
+  return {
+    kind: 'app',
+    id: address,
+    title: metadata.client_name,
+    redirectUris: metadata.redirect_uris,
+    address: new URL(address).host,
+  };
 };
 
-const documents = new Map<string, { until: number; client: Promise<AppClient | null> }>();
+const readMetadata = async (address: string): Promise<AppClient | ClientRefusal> => {
+  const read = await requestOutbound(address, {
+    method: 'GET',
+    body: '',
+    headers: { accept: 'application/json' },
+    timeoutMs: METADATA_TIMEOUT_MS,
+    maxBytes: METADATA_MAX_BYTES,
+    overflow: 'fail',
+  })
+    .then((answer) =>
+      answer.status === 200
+        ? appOfDocument(address, JSON.parse(answer.body.toString()))
+        : { refused: `${address} answered ${answer.status}` },
+    )
+    .catch((error: unknown) => ({
+      refused: `${address} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+    }));
 
-/** The app a metadata document describes, read at most every 5 minutes; a failure isn't kept. */
+  if ('refused' in read)
+    log.warn({ address, refused: read.refused }, 'oauth: an app document was refused');
+
+  return read;
+};
+
+const documents = new Map<string, { until: number; client: Promise<AppClient | ClientRefusal> }>();
+
+/** The app a metadata document describes, read at most every 5 minutes; a refusal isn't kept. */
 export const metadataClient = (address: string) => {
   const known = documents.get(address);
 
   if (known && known.until > Date.now()) return known.client;
 
   const client = readMetadata(address).then((found) => {
-    if (!found) documents.delete(address);
+    if ('refused' in found) documents.delete(address);
 
     return found;
   });

@@ -7,6 +7,7 @@ import { orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import {
   type AppClient,
   appRedirectAllowed,
+  type ClientRefusal,
   isMetadataAddress,
   metadataClient,
   redirectFits,
@@ -85,19 +86,28 @@ const orgApp = async (clientId: string) => {
     : null;
 };
 
-/** A plugin's own app, an app with a metadata document, one that registered itself, or an organisation's. */
-export const clientOf = async (clientId: string | undefined) => {
-  if (!clientId) return null;
-
-  if (isMetadataAddress(clientId)) return metadataClient(clientId);
-
-  return (await pluginClient(clientId)) ?? (await registeredClient(clientId)) ?? orgApp(clientId);
-};
-
 export type OAuthClient =
   | NonNullable<Awaited<ReturnType<typeof pluginClient>>>
   | NonNullable<Awaited<ReturnType<typeof orgApp>>>
   | AppClient;
+
+const UNKNOWN: ClientRefusal = { refused: 'Unknown app' };
+
+/** A plugin's own app, an app with a metadata document, one that registered itself, or an organisation's. */
+export const clientOf = async (
+  clientId: string | undefined,
+): Promise<OAuthClient | ClientRefusal> => {
+  if (!clientId) return UNKNOWN;
+
+  if (isMetadataAddress(clientId)) return metadataClient(clientId);
+
+  return (
+    (await pluginClient(clientId)) ??
+    (await registeredClient(clientId)) ??
+    (await orgApp(clientId)) ??
+    UNKNOWN
+  );
+};
 
 /** The redirect address, if the client lists it (in a plugin's, `{subdomain}` the organisation's). */
 export const redirectAllowed = (client: OAuthClient, given: string, subdomain: string | null) =>
