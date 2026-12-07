@@ -54,8 +54,6 @@ export const usable = (integration: Listing): SQL | undefined => {
 
   if (who.type !== 'user') return isNull(ownerColumn);
 
-  if (who.assistant === 'personal') return own(who.userId);
-
   if (who.key) return uses(integration) ? isNull(ownerColumn) : sql`false`;
 
   return manages(integration) ? pickable() : own(who.userId);
@@ -64,11 +62,7 @@ export const usable = (integration: Listing): SQL | undefined => {
 export const callerMayUse = (ownerId: string | null) => {
   const who = caller();
 
-  if (who.type !== 'user') return true;
-
-  if (who.key) return ownerId === null;
-
-  return who.assistant === 'personal' ? ownerId === who.userId : true;
+  return who.type !== 'user' || !who.key || ownerId === null;
 };
 
 /** The owner a new connection gets: the member for a personal one, none for the organisation's. */

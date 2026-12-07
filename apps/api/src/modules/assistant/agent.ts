@@ -59,9 +59,7 @@ const callerOf = async (
 ): Promise<Member | null> => {
   if (thread.actsAs) return agentCaller(orgId, thread.actsAs, thread.worker ?? thread.userId);
 
-  const member = await memberOf(orgId, thread.userId);
-
-  return member && { ...member, assistant: 'personal' };
+  return memberOf(orgId, thread.userId);
 };
 
 const agentInstructions = ({ name, instructions }: { name: string; instructions: string }) =>

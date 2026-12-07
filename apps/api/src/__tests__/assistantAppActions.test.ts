@@ -134,12 +134,26 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth().at(-1)).toBe(`Bearer ${MEMBER_TOKEN}`);
   });
 
-  it('keeps the organisation’s GitHub out of an owner’s personal assistant', async () => {
+  it('opens it on the organisation’s GitHub for an owner, whose role manages it', async () => {
+    const { view } = await ask(t.owner(), callThen(CREATE));
+
+    expect(resultsOf(view, 'callApi')).toEqual([
+      expect.objectContaining({ ok: true, changed: true }),
+    ]);
+    expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
+  });
+
+  it('refuses the organisation’s GitHub to a member whose role doesn’t manage it', async () => {
+    const { data } = await t.owner().integrations.connections({ key: 'github' });
+    const shared = data.find((connection) => connection.ownerId === null);
     const opened = issueAuth().length;
 
-    await ask(t.owner(), callThen(CREATE));
+    await ask(
+      t.member(),
+      callThen({ ...CREATE, input: { ...CREATE.input, connection: shared?.id } }),
+    );
 
-    expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
+    expect(model.lastToolResult()).toContain('That GitHub connection is gone or turned off');
     expect(issueAuth()).toHaveLength(opened);
   });
 
