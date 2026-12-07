@@ -5,24 +5,27 @@ import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { vi } from 'vite-plus/test';
+import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
-import { exampleDataChoiceState, setupAnswersState } from '../setup/answers';
-import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
+import {
+  exampleDataChoiceState,
+  onboardingStepState,
+  onboardingThreadState,
+} from '../state/onboardingState';
+import { click } from './onboardingActions';
 import { earlier, type Made, made, OPENAI, threadRow } from './onboardingFixtures';
 
 export { earlier, made } from './onboardingFixtures';
 
 export {
+  attach,
   button,
-  choose,
   click,
-  FIRST_QUESTION,
   nameInput,
   readinessRows,
-  setUpWorkspace,
+  replyInput,
   submit,
   text,
   type,
@@ -43,6 +46,7 @@ const fresh = () => ({
   examplesAfter: 0 as number | null,
   examplesQueued: false,
   runFailure: null as { reason: string; detail: string } | null,
+  entries: [] as unknown[],
   connections: [] as { id: string; key: string; status: string; createdAt: string }[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
@@ -160,7 +164,7 @@ const threadOf = (pathname: string) =>
 
 const idleView = () => ({
   value: {
-    entries: [],
+    entries: state.entries,
     docs: state.runFailure ? { 'pi.live': { runFailure: state.runFailure } } : {},
   },
 });
@@ -236,6 +240,20 @@ const handleFetch = async (request: Request) => {
 export const callsTo = (path: string) =>
   state.calls.filter((call) => call.path === `/core/v1${path}`).map((call) => call.body);
 
+export const STARTED = {
+  message: {
+    parts: [
+      { type: 'text', text: 'Start setting up Acme.' },
+      { type: 'data-page', data: { path: '/welcome' } },
+    ],
+  },
+};
+
+export const enterSetup = async () => {
+  await click('Continue');
+  await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1), { timeout: 10_000 });
+};
+
 const SCOPES = ['o1:u1', 'o1:u2'];
 
 export const remember = (scope: string, step: 1 | 2, thread: string | null = null) => {
@@ -251,7 +269,6 @@ const forget = () => {
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingThreadState(scope), RESET);
-    store.set(setupAnswersState(scope), RESET);
     store.set(exampleDataChoiceState(scope), RESET);
   }
 };
@@ -260,8 +277,18 @@ let root: Root | undefined;
 
 export let queryClient = new QueryClient();
 
+const loadPage = () => {
+  for (const scope of SCOPES) {
+    onboardingStepState.remove(scope);
+    onboardingThreadState.remove(scope);
+    exampleDataChoiceState.remove(scope);
+  }
+};
+
 export const render = async (page: ReactElement = createElement(MainOnboarding)) => {
   const container = document.createElement('div');
+
+  loadPage();
 
   document.body.append(container);
   root = createRoot(container);

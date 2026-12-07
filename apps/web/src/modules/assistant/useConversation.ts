@@ -43,6 +43,16 @@ const partsOf = ({
   ...(selections.length ? [{ type: 'data-selections', data: { selections } }] : []),
 ];
 
+const actionParts = (
+  action: AssistantAction,
+  label: string,
+  page: AssistantPage | null,
+): AssistantMessagePart[] => [
+  { type: 'text', text: label },
+  { type: 'data-action', data: action },
+  ...(page ? [{ type: 'data-page', data: page }] : []),
+];
+
 /** When a reply ends: marks it unread in a closed panel and refreshes what it may have changed. */
 const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolean) => {
   const client = useQueryClient();
@@ -154,10 +164,7 @@ export const useConversation = (
     actions: {
       busy,
       onAction: (action: AssistantAction, label: string) =>
-        sendParts([
-          { type: 'text', text: label },
-          { type: 'data-action', data: action },
-        ]),
+        sendParts(actionParts(action, label, page)),
       onAsk: (text: string) => sendMessage({ text, mentions: [], page, files: [], selections: [] }),
     },
   };

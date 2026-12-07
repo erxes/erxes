@@ -10,8 +10,7 @@ import {
   holdProviders,
   made,
   nameInput,
-  FIRST_QUESTION,
-  setUpWorkspace,
+  enterSetup,
   readinessRows,
   render,
   reset,
@@ -130,9 +129,7 @@ describe('when a lookup fails', () => {
     state.providers = [AI];
     state.failing.add('/core/v1/assistant/memories');
     await render();
-    await click('Continue');
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
-    await setUpWorkspace();
+    await enterSetup();
 
     await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
       timeout: 10_000,
@@ -207,38 +204,28 @@ describe('Essentials', () => {
 });
 
 describe('the AI setup run', () => {
-  it('sends the same answers again from Try again when the first send failed', async () => {
+  it('sends the same start again from Try again when the first send failed', async () => {
     state.providers = [AI];
     state.sendFailures = 1;
     await render();
-    await click('Continue');
-
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
-    await setUpWorkspace();
+    await enterSetup();
     await vi.waitFor(() => expect(text()).toContain('Setup stopped'));
 
     await click('Try again');
 
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(2));
     expect(callsTo('/assistant/send')[1]).toEqual(callsTo('/assistant/send')[0]);
-    expect(document.querySelector('textarea')).toBeNull();
   });
 
-  it('goes back to the answers when the first send failed', async () => {
+  it('does not start again on its own after the first send failed', async () => {
     state.providers = [AI];
     state.sendFailures = 1;
     await render();
-    await click('Continue');
-
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION), { timeout: 10_000 });
-    await setUpWorkspace();
+    await enterSetup();
     await vi.waitFor(() => expect(text()).toContain('Setup stopped'));
+    await settle();
 
-    await click('Edit answers');
-
-    await vi.waitFor(() => expect(text()).toContain(FIRST_QUESTION));
-    expect(document.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toMatch(
-      /^Sales & CRM/,
-    );
+    expect(callsTo('/assistant/send')).toHaveLength(1);
+    expect(button('Try again')).toBeDefined();
   });
 });
