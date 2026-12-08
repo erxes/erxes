@@ -227,6 +227,7 @@ export const getSession = async (orgId: string, userId: string) =>
         ...(row.user.isSupport ? { support: true } : {}),
       }),
       hasPassword: row.hasPassword,
+      appearance: row.user.appearance,
     };
   });
 

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useLiveMode } from '~/lib/live';
+import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { NotificationList } from './NotificationList';
 import { type NotificationTab, NotificationTabs } from './NotificationTabs';
@@ -173,6 +174,7 @@ const InboxPicker = ({
 export const NotificationsBell = () => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications' });
   const [open, setOpen] = useState(false);
+  const side = useCoreTabSide();
   const [tab, setTab] = useState<NotificationTab>('all');
   const [picked, setSource] = useState<string | undefined>();
   const { count, bySource } = useUnreadCounts();
@@ -211,7 +213,7 @@ export const NotificationsBell = () => {
           <BellIndicators count={count} />
         </Popover.Trigger>
       </CoreTabTooltip>
-      <Popover.Content align="end" variant="flush" className="w-104">
+      <Popover.Content align="end" side={side} variant="flush" className="w-104">
         <BellHeader source={source} unread={unreadHere} onLeave={() => setOpen(false)} />
         <div className="flex items-stretch justify-between gap-2 border-b px-2">
           <NotificationTabs value={tab} onChange={setTab} unread={unreadHere} />

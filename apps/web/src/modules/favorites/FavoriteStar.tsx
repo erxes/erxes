@@ -2,6 +2,7 @@ import { IconStar, IconStarFilled } from '@tabler/icons-react';
 import { Button, Input, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCoreTabSide } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { useCurrentPath, useFavorites } from './useFavorites';
 
@@ -26,6 +27,7 @@ export const FavoriteStar = ({ appLabel }: { appLabel?: string }) => {
   const current = favorites.find((favorite) => favorite.path === path);
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
+  const side = useCoreTabSide();
   const buttonLabel = current ? t('edit', 'Edit favorite') : t('add', 'Add to favorites');
 
   const start = () => {
@@ -74,7 +76,7 @@ export const FavoriteStar = ({ appLabel }: { appLabel?: string }) => {
           )}
         </Popover.Trigger>
       </CoreTabTooltip>
-      <Popover.Content align="end" side="bottom" sideOffset={8} className="w-72">
+      <Popover.Content align="end" side={side} sideOffset={8} className="w-72">
         <FavoriteForm
           label={label}
           canRemove={Boolean(current)}

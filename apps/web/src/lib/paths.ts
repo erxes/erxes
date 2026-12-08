@@ -119,6 +119,7 @@ export const paths = {
     profile: '/settings/profile',
     security: '/settings/security',
     notifications: '/settings/notifications',
+    appearance: '/settings/appearance',
     assistantModel: '/settings/assistant-model',
     agents: '/settings/agents',
     agentNew: '/settings/agents/new',

@@ -1,8 +1,10 @@
-import { ListViewsProvider, Sidebar } from 'erxes-ui';
+import type { Appearance } from '@erxes/core-contract/authAppearance';
+import { cn, ListViewsProvider, Sidebar } from 'erxes-ui';
 import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
+import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
 import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
@@ -22,10 +24,33 @@ const PluginFloatingWidgets = lazyNamed(
   'PluginFloatingWidgets',
 );
 
+/** The frame around a Notch or Sidebar layout, loaded only by members who chose one. */
+const FrameBackdrop = lazyNamed(
+  () => import('~/modules/appearance/FrameBackdrop'),
+  'FrameBackdrop',
+);
+
 const ReturnTrip = lazyNamed(
   () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
   'ReturnTrip',
 );
+
+type Layout = Appearance['layout'];
+
+type Edge = Appearance['navPosition'];
+
+/** The tabs come first (top, left) or last (bottom, right) along the frame. */
+const LAYOUT_DIRECTION: Record<Layout, Record<Edge, string>> = {
+  default: { start: 'flex-col', end: 'flex-col' },
+  notch: { start: 'flex-col', end: 'flex-col-reverse' },
+  sidebar: { start: 'flex-row', end: 'flex-row-reverse' },
+};
+
+const CARD_MARGIN: Record<Layout, Record<Edge, string>> = {
+  default: { start: '', end: '' },
+  notch: { start: 'mx-2 mb-2', end: 'mx-2 mt-2' },
+  sidebar: { start: 'my-2 mr-2', end: 'my-2 ml-2' },
+};
 
 /** What pages, core's and plugins',and plugins' floating widgets draw inside. */
 const PageProviders = ({ children }: PropsWithChildren) => (
@@ -50,42 +75,72 @@ export const MainLayout = () => {
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 
+  const appearance = useMemberAppearance();
+  const layout = useShownLayout();
+  const framed = layout !== 'default';
+  const atEnd = framed && appearance.navPosition === 'end';
+
   // On paper the page prints alone and runs its full length: the frame around it is hidden and
   // every box that scrolls on screen lets its content flow.
   return (
     <Sidebar.Provider
-      className="relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
+      data-framed={framed}
+      className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
       sidebarKeyboardShortcut={false}
     >
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible">
+      <div
+        className={cn(
+          'relative flex min-w-0 flex-1 overflow-hidden print:block print:overflow-visible',
+          LAYOUT_DIRECTION[layout][atEnd ? 'end' : 'start'],
+        )}
+      >
+        {framed && (
+          <div className="contents print:hidden">
+            <Suspense fallback={null}>
+              <FrameBackdrop color={appearance.frameColor} still={!appearance.animate} />
+            </Suspense>
+          </div>
+        )}
         <div className="contents print:hidden">
-          <CoreTab />
-          <PlanBanner />
-          <LicenseBanner />
-          <SupportBanner />
+          <CoreTab vertical={layout === 'sidebar'} atEnd={atEnd} />
         </div>
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible">
-          <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
-            <main
-              id="main-content"
-              tabIndex={-1}
-              className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
-            >
-              <PageProviders>
-                <PageOutlet />
-              </PageProviders>
-            </main>
+        <div
+          className={cn(
+            'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden print:block print:overflow-visible',
+            // Framed, the app is a card on the frame's ground, clear of the edge the tabs sit on.
+            framed &&
+              'rounded-md bg-background shadow-sm print:m-0 print:rounded-none print:shadow-none',
+            framed && CARD_MARGIN[layout][appearance.navPosition],
+          )}
+        >
+          <div className="contents print:hidden">
+            <PlanBanner />
+            <LicenseBanner />
+            <SupportBanner />
+          </div>
+          <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible">
+            <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
+              >
+                <PageProviders>
+                  <PageOutlet />
+                </PageProviders>
+              </main>
+              <div className="contents print:hidden">
+                <AssistantHost />
+              </div>
+            </div>
             <div className="contents print:hidden">
-              <AssistantHost />
+              <SidePanelLayout />
             </div>
           </div>
-          <div className="contents print:hidden">
-            <SidePanelLayout />
-          </div>
+          <Suspense fallback={null}>
+            <ReturnTrip />
+          </Suspense>
         </div>
-        <Suspense fallback={null}>
-          <ReturnTrip />
-        </Suspense>
       </div>
       <div className="contents print:hidden">
         <PageProviders>

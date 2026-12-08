@@ -1274,6 +1274,16 @@
         }
       }
     },
+    "updateAppearance": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/appearance"
+        }
+      }
+    },
     "signOutEverywhere": {
       "~orpc": {
         "errorMap": {},

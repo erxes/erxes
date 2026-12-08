@@ -1,5 +1,6 @@
 import { LANGUAGES } from '@erxes/core-db/enums';
 import { z } from 'zod';
+import { Appearance, appearanceContract } from './authAppearance';
 import { base } from './authBase';
 import { twoFactorContract } from './authTwoFactor';
 import { isoDate } from './common';
@@ -15,6 +16,7 @@ export const Session = z.object({
   permissions: z.array(z.string()),
   /** False until the member sets one: a SaaS owner arrives signed in from erxes.io without one. */
   hasPassword: z.boolean(),
+  appearance: Appearance,
 });
 
 export type Session = z.infer<typeof Session>;
@@ -183,6 +185,7 @@ export const authContract = {
     )
     .output(Session),
   ...twoFactorContract,
+  ...appearanceContract,
   signOutEverywhere: base
     .route({
       method: 'POST',

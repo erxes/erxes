@@ -1,4 +1,6 @@
+import type { coreContract } from '@erxes/core-contract';
 import { auditLogs, type Caller, caller, db, users } from '@erxes/core-db';
+import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -132,4 +134,19 @@ export const mySignIns = async () => {
   return {
     data: rows.map((row) => ({ ...row, success: row.action === 'auth.signed_in' })),
   };
+};
+
+/** The member's appearance choices: the fields sent replace the saved ones, the rest stay. */
+export const updateAppearance = async (
+  input: InferContractRouterInputs<typeof coreContract>['auth']['updateAppearance'],
+) => {
+  const [row] = await db()
+    .update(users)
+    .set({ appearance: sql`${users.appearance} || ${JSON.stringify(input)}::jsonb` })
+    .where(eq(users.id, caller('user').userId))
+    .returning({ appearance: users.appearance });
+
+  if (!row) throw fail('UNAUTHORIZED', 'Sign in to continue');
+
+  return row.appearance;
 };
