@@ -90,6 +90,16 @@ const PortalsSettingsPage = lazyNamed(
 
 const PortalPage = lazyNamed(() => import('./portals/PortalPage'), 'PortalPage');
 
+const LoyaltyProgramsPage = lazyNamed(
+  () => import('~/modules/loyalty/programs/ProgramsPage'),
+  'ProgramsPage',
+);
+
+const LoyaltyProgramPage = lazyNamed(
+  () => import('~/modules/loyalty/programs/ProgramPage'),
+  'ProgramPage',
+);
+
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
 const IntegrationPage = lazyNamed(
@@ -129,6 +139,9 @@ export const SettingsRoutes = () => (
       <Route path="portals" element={<PortalsSettingsPage />} />
       <Route path="portals/:id" element={<PortalPage />} />
       <Route path="payments" element={<PaymentsSettingsPage />} />
+      <Route path="loyalty-programs" element={<LoyaltyProgramsPage />} />
+      <Route path="loyalty-programs/new" element={<LoyaltyProgramPage />} />
+      <Route path="loyalty-programs/:id" element={<LoyaltyProgramPage />} />
       <Route path="email" element={<EmailSettingsPage />} />
       <Route path="integrations" element={<IntegrationsSettingsPage />} />
       <Route path="integrations/:key" element={<IntegrationPage />} />

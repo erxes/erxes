@@ -8,6 +8,7 @@ import {
   IconCloudUpload,
   IconApps,
   IconArrowUpRight,
+  IconAward,
   IconPlug,
   IconHierarchy2,
   IconLifebuoy,
@@ -88,6 +89,15 @@ const useSettingsWorkspacePaths = (): SettingsPath[] => {
       : []),
     ...(can('payments.manage')
       ? [{ name: t('payments', 'Payments'), to: paths.settings.payments, icon: IconCash }]
+      : []),
+    ...(can('loyalty.view')
+      ? [
+          {
+            name: t('loyalty-programs', 'Loyalty programmes'),
+            to: paths.settings.loyaltyPrograms,
+            icon: IconAward,
+          },
+        ]
       : []),
     ...(can('integrations.manage')
       ? [
