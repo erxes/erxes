@@ -9,7 +9,6 @@ import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { CoreTab } from '~/modules/navigation/CoreTab';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
-import { ReturnTrip } from '~/modules/navigation/returnTrip';
 import { PlanBanner } from '~/modules/saas/PlanBanner';
 import { SupportBanner } from '~/modules/saas/SupportBanner';
 import { useSettingsReturn } from '~/modules/settings/components/SettingsSidebar';
@@ -21,6 +20,11 @@ import { LIST_VIEWS } from '~/modules/views/listViews';
 const PluginFloatingWidgets = lazyNamed(
   () => import('~/modules/plugins/PluginFloatingWidgets'),
   'PluginFloatingWidgets',
+);
+
+const ReturnTrip = lazyNamed(
+  () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
+  'ReturnTrip',
 );
 
 /** What pages, core's and plugins',and plugins' floating widgets draw inside. */
@@ -71,7 +75,9 @@ export const MainLayout = () => {
           </div>
           <SidePanelLayout />
         </div>
-        <ReturnTrip />
+        <Suspense fallback={null}>
+          <ReturnTrip />
+        </Suspense>
       </div>
       <PageProviders>
         <Suspense fallback={null}>

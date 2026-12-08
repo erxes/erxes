@@ -1,11 +1,11 @@
-import { Portal } from '@erxes/core-contract';
+import type { Portal } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Button, Form, Select, Spinner, storedFamily, Switch } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { paths } from '~/lib/paths';
 import { useLeaveWarning } from '~/lib/useLeaveWarning';
 import { DetourLink } from '~/modules/navigation/returnTrip';
@@ -13,19 +13,30 @@ import { useSavePortal } from './useSavePortal';
 
 const OFF = 'off';
 
-const SignIn = Portal.pick({
-  emailSignIn: true,
-  phoneSignIn: true,
-  passwordSignIn: true,
-  phoneConnectionId: true,
-  phoneTexts: true,
-  smsConnectionId: true,
-  googleConnectionId: true,
-  appleConnectionId: true,
-  facebookConnectionId: true,
-});
+type SignIn = Pick<
+  Portal,
+  | 'emailSignIn'
+  | 'phoneSignIn'
+  | 'passwordSignIn'
+  | 'phoneConnectionId'
+  | 'phoneTexts'
+  | 'smsConnectionId'
+  | 'googleConnectionId'
+  | 'appleConnectionId'
+  | 'facebookConnectionId'
+>;
 
-type SignIn = z.infer<typeof SignIn>;
+const SignIn: z.ZodType<SignIn> = z.object({
+  emailSignIn: z.boolean(),
+  phoneSignIn: z.boolean(),
+  passwordSignIn: z.boolean(),
+  phoneConnectionId: z.string().nullable(),
+  phoneTexts: z.boolean(),
+  smsConnectionId: z.string().nullable(),
+  googleConnectionId: z.string().nullable(),
+  appleConnectionId: z.string().nullable(),
+  facebookConnectionId: z.string().nullable(),
+});
 
 /** Unsaved changes, kept for this tab so a trip to connect a service comes back to them. */
 const draftState = storedFamily<SignIn | null>({
