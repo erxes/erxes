@@ -272,7 +272,7 @@ export const integrationsContract = {
       path: '/integrations/{key}/records/{recordType}',
       summary: 'List an app’s records',
       description:
-        "The records of one type an app lists for the automation builder's pickers (the Facebook pages, a repository's workflows), read with `connection`, else the default one. `parents`: the values of the inputs the picker depends on, nearest first. A type the app doesn't list answers none. 409 NOT_CONNECTED; 400 GATEWAY_REFUSED with the service's own message; 402 NOT_IN_PLAN for an own-key AI provider on SaaS",
+        "The records of one type an app lists for the automation builder's pickers (an owner's GitHub repositories, a repository's workflows), read with `connection`, else the default one. `parents`: the values of the inputs the picker depends on, nearest first. A type the app doesn't list answers none. 409 NOT_CONNECTED; 400 GATEWAY_REFUSED with the service's own message; 402 NOT_IN_PLAN for an own-key AI provider on SaaS",
     })
     .input(
       z.object({

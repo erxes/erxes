@@ -6,7 +6,6 @@ export {
   type AppHooks,
   type AppRecords,
   type Apps,
-  type AppWideHooks,
   type Delivery,
   DeliveryRefused,
   type HookTrigger,

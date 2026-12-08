@@ -171,7 +171,7 @@ const ActionSettings = ({
     <>
       <CatalogPicker
         kind="action"
-        items={actions.map((item) => ({ ...item, comingSoon: appOf(item) !== null }))}
+        items={actions}
         value={step.action}
         disabled={disabled}
         onChange={(type) =>

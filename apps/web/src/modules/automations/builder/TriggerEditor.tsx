@@ -18,27 +18,12 @@ import { AudienceEditor } from './triggerFields';
 import { type Hook, WebhookTriggerSettings } from './WebhookTriggerSettings';
 
 const KINDS = [
-  { kind: 'event', label: 'Event', hint: 'When something happens', comingSoon: false },
-  {
-    kind: 'schedule',
-    label: 'Schedule',
-    hint: 'Every few minutes, hours, days, weeks or months',
-    comingSoon: false,
-  },
-  { kind: 'date', label: 'Date', hint: 'Before or after a record’s date', comingSoon: false },
-  { kind: 'manual', label: 'Manual', hint: 'You start it on chosen records', comingSoon: false },
-  {
-    kind: 'webhook',
-    label: 'Webhook',
-    hint: 'When another system calls its address',
-    comingSoon: false,
-  },
-  {
-    kind: 'app',
-    label: 'App',
-    hint: 'When a connected app reports something',
-    comingSoon: true,
-  },
+  { kind: 'event', label: 'Event', hint: 'When something happens' },
+  { kind: 'schedule', label: 'Schedule', hint: 'Every few minutes, hours, days, weeks or months' },
+  { kind: 'date', label: 'Date', hint: 'Before or after a record’s date' },
+  { kind: 'manual', label: 'Manual', hint: 'You start it on chosen records' },
+  { kind: 'webhook', label: 'Webhook', hint: 'When another system calls its address' },
+  { kind: 'app', label: 'App', hint: 'When a connected app reports something' },
 ] as const;
 
 const defaults = (kind: AutomationTrigger['kind']): AutomationTrigger => {
@@ -96,26 +81,17 @@ const KindPicker = ({
         onValueChange={(next) => {
           const picked = KINDS.find((item) => item.kind === next);
 
-          if (picked && !picked.comingSoon && picked.kind !== value)
-            onChange(defaults(picked.kind));
+          if (picked && picked.kind !== value) onChange(defaults(picked.kind));
         }}
       >
-        {KINDS.map(({ kind, label, hint, comingSoon }) => (
-          <ChoiceboxGroup.Item key={kind} value={kind} disabled={Boolean(disabled) || comingSoon}>
+        {KINDS.map(({ kind, label, hint }) => (
+          <ChoiceboxGroup.Item key={kind} value={kind} disabled={disabled}>
             <Tooltip>
               <Tooltip.Trigger render={<span className="flex w-full items-center" />}>
                 <TriggerIcon kind={kind} className="mr-2 size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{t(`trigger-${kind}-title`, label)}</span>
-                {comingSoon && (
-                  <Badge variant="muted" size="sm" className="ml-1 shrink-0">
-                    {t('coming-soon-short', 'Soon')}
-                  </Badge>
-                )}
               </Tooltip.Trigger>
               <Tooltip.Content side="bottom" className="max-w-56 whitespace-normal">
-                {comingSoon && (
-                  <span className="block font-medium">{t('coming-soon', 'Coming soon')}</span>
-                )}
                 {t(`trigger-${kind}-hint`, hint)}
               </Tooltip.Content>
             </Tooltip>

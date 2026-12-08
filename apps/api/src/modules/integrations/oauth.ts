@@ -4,10 +4,8 @@ import {
   integrationConnections,
   integrationOAuthApps,
   requestOrgId,
-  withOrg,
-  withSystem,
 } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthorizeInput, IntegrationScope, ReturnTo } from '@erxes/core-contract';
 import { config } from '~/config';
@@ -70,27 +68,18 @@ export const withSignIn = (integration: KeyedIntegration) => {
   return integration;
 };
 
-export const SERVER_CLIENT = 'server';
-
-type AppClient = Client & { ref: string };
-
-const orgClient = async (tx: Db, key: string): Promise<AppClient | null> => {
+const orgClient = async (tx: Db, key: string): Promise<Client | null> => {
   const [row] = await tx
-    .select({ id: integrationOAuthApps.id, secretId: integrationOAuthApps.secretId })
+    .select({ secretId: integrationOAuthApps.secretId })
     .from(integrationOAuthApps)
     .where(eq(integrationOAuthApps.key, key))
     .limit(1);
 
-  return row
-    ? { ref: row.id, ...Client.parse(JSON.parse(await readSecret(tx, row.secretId))) }
-    : null;
+  return row ? Client.parse(JSON.parse(await readSecret(tx, row.secretId))) : null;
 };
 
-export const serverClient = (key: string): AppClient | null => {
-  const client = config.integrations.oauthApps[key];
-
-  return client ? { ref: SERVER_CLIENT, ...client } : null;
-};
+export const serverClient = (key: string): Client | null =>
+  config.integrations.oauthApps[key] ?? null;
 
 /**
  * How the organisation signs in to the app. The server's app (.env) stays out of sight; the
@@ -108,28 +97,6 @@ export const oauthFacts = async (tx: Db, key: string) => {
 };
 
 export const appClientOf = async (tx: Db, key: string) => serverClient(key) ?? orgClient(tx, key);
-
-export const clientByRef = async (key: string, ref: string) => {
-  if (ref === SERVER_CLIENT) {
-    const client = serverClient(key);
-
-    return client ? { ...client, orgId: null } : null;
-  }
-
-  const [row] = await withSystem('integration app lookup', (tx) =>
-    tx
-      .select({ orgId: integrationOAuthApps.orgId })
-      .from(integrationOAuthApps)
-      .where(and(eq(integrationOAuthApps.id, ref), eq(integrationOAuthApps.key, key)))
-      .limit(1),
-  );
-
-  if (!row) return null;
-
-  const client = await withOrg(row.orgId, (tx) => orgClient(tx, key));
-
-  return client?.ref === ref ? { ...client, orgId: row.orgId } : null;
-};
 
 const callbackUrl = (tx: Db) => config.integrations.oauthCallbackUrl ?? appLink(tx, CALLBACK_PATH);
 

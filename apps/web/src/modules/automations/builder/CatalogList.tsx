@@ -92,40 +92,28 @@ const RailButton = ({
   icon: Icon,
   active,
   picked = false,
-  soon = false,
   onClick,
 }: {
   label: string;
   icon: NodeIcon;
   active: boolean;
   picked?: boolean;
-  soon?: boolean;
   onClick: () => void;
-}) => {
-  const { t } = useTranslation('automations');
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={soon}
-      aria-pressed={active}
-      className={cn(
-        'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-60',
-        active && 'bg-primary/10 text-foreground hover:bg-primary/10',
-      )}
-    >
-      <Icon className={cn('size-4 shrink-0', active && 'text-primary-text')} />
-      <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
-      {soon && (
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {t('coming-soon-short', 'Soon')}
-        </span>
-      )}
-      {picked && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
-    </button>
-  );
-};
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={active}
+    className={cn(
+      'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+      active && 'bg-primary/10 text-foreground hover:bg-primary/10',
+    )}
+  >
+    <Icon className={cn('size-4 shrink-0', active && 'text-primary-text')} />
+    <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+    {picked && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
+  </button>
+);
 
 const RailHeading = ({ children }: { children: string }) => (
   <span className="px-2.5 pt-3 pb-1 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -164,7 +152,6 @@ const Rail = ({
       icon={entry.group.icon}
       active={active === entry.group.key}
       picked={picked.category(entry.group.key)}
-      soon={entry.group.comingSoon}
       onClick={() => onOpen(entry.group.key)}
     />
   );
@@ -279,12 +266,7 @@ export const CatalogList = ({
       <Command.List className="max-h-none min-h-0 flex-1 overflow-y-auto">
         <Command.Empty>{t('catalog-empty', 'Nothing matches')}</Command.Empty>
         {searching ? (
-          <SearchResults
-            kind={kind}
-            groups={groups.filter((entry) => !entry.group.comingSoon)}
-            picked={picked}
-            onChoose={onChoose}
-          />
+          <SearchResults kind={kind} groups={groups} picked={picked} onChoose={onChoose} />
         ) : (
           <CategoryItems
             kind={kind}
