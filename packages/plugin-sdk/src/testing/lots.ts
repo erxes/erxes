@@ -3,13 +3,16 @@
 // first (lots without expiry last); what no lot has is debt, which the next points in pay
 // first. A reversed spend gives back what it took, the last taken first. A reversed earn takes
 // its own lot's points, and the points it gave to spends and debts come from the other lots
-// instead (or are owed). A daily run expires what lots past their date still hold.
+// instead (or are owed), never what of it expired. A daily run expires what lots past their date
+// still hold.
 
 interface Lot {
   entryId: string | null;
   expiresAt: number | null;
   left: number;
   seq: number;
+  /** What reversals may still take back: the points less what was reversed and expired. */
+  open: number;
 }
 
 /** Points taken from a lot. */
@@ -98,6 +101,7 @@ export const addLot = (
     expiresAt: lot.expiresAt,
     left: lot.points,
     seq: model.lots.length,
+    open: lot.points,
   });
   payDebts(model);
 };
@@ -149,15 +153,21 @@ export const returnSpend = (model: Lots, entryId: string, points: number) => {
 };
 
 /**
- * Takes back `points` of an earn: what its lot still has first; then the points the lot gave
- * spends and debts come from the other lots, and the rest (expired, or taken by hand) too.
+ * Takes back up to `points` of an earn, never what of it expired, and answers what it took: what
+ * its lot still has first; then the points the lot gave spends and debts come from the other
+ * lots, and those taken by hand too.
  */
 export const reverseEarn = (model: Lots, entryId: string, points: number) => {
   const lot = model.lots.find((candidate) => candidate.entryId === entryId);
-  const own = Math.min(lot?.left ?? 0, points);
-  let excess = points - own;
 
-  if (lot) lot.left -= own;
+  if (!lot) return 0;
+
+  const wanted = Math.min(points, lot.open);
+  const own = Math.min(lot.left, wanted);
+  let excess = wanted - own;
+
+  lot.open -= wanted;
+  lot.left -= own;
 
   for (const holdings of model.spends.values()) {
     const instead: Holding[] = [];
@@ -194,6 +204,8 @@ export const reverseEarn = (model: Lots, entryId: string, points: number) => {
   }
 
   if (excess > 0) take(model, excess);
+
+  return wanted;
 };
 
 /** The daily run: what lots past their date hold expires. */
@@ -201,6 +213,7 @@ export const expireLots = (model: Lots, now: number) => {
   for (const lot of model.lots) {
     if (lot.expiresAt !== null && lot.expiresAt <= now && lot.left > 0) {
       model.expired += lot.left;
+      lot.open -= lot.left;
       lot.left = 0;
     }
   }

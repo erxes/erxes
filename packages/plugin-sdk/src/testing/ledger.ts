@@ -162,7 +162,10 @@ export const dropBalance = (ledger: Ledger, row: BalanceRow) =>
   ledger.balances.delete(balanceKey(row.orgId, row.programId, row.ownerType, row.ownerId));
 
 /** The owner's entries in the programme, in write order. */
-export const entriesOf = (ledger: Ledger, row: BalanceRow) =>
+export const entriesOf = (
+  ledger: Ledger,
+  row: Pick<BalanceRow, 'orgId' | 'programId' | 'ownerType' | 'ownerId'>,
+) =>
   ledger.entries.filter(
     (entry) =>
       entry.orgId === row.orgId &&

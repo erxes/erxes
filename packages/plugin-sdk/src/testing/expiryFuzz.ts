@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { LoyaltyClients } from './loyaltyDouble';
 import {
   addLot,
@@ -12,10 +13,13 @@ import {
 import { balanceIn, expectMatch, inOrder, type LoyaltyDriver } from './scenarioKit';
 
 // Random earns, spends, reversals, adjustments, clock moves and daily runs against a driver
-// and the lots model side by side: lite never expires more than lots by any daily run, and the
-// two balances differ by exactly what lots expired more. Lite expires less where debits came
-// before the earns they are counted against, where a spend given back went to later lots, and
-// after a programme's expiry was shortened.
+// and the lots model side by side: lite never expires more than lots by any daily run, never
+// takes an expired point back with a reversal (the earns due still hold all it expired), and
+// the two balances differ by exactly what lots expired more, less what lite's reversals of
+// earns took more. Lite expires less where debits came before the earns they are counted
+// against, where a spend given back went to later lots, and after a programme's expiry was
+// shortened; which earns an expiry took points of can differ too, so a reversal can take more
+// or less than lots would of one earn, never an expired point.
 
 /** mulberry32: the same seed gives the same run, so a failure can be run again. */
 const randomOf = (seed: number) => {
@@ -36,7 +40,12 @@ const randomOf = (seed: number) => {
 interface Reversible {
   key: string;
   entryId: string;
+  /** What lite may still reverse of it, as far as the fuzz knows. */
   left: number;
+  /** Its points less what reversals took. */
+  held: number;
+  /** An earn's expiry, epoch ms; null: a spend, or an earn that never expires. */
+  expiresAt: number | null;
 }
 
 /** What the fuzz saw: daily runs compared, the points lite expired, and how often it had less. */
@@ -57,6 +66,8 @@ interface Run {
   balance: number;
   /** What lite expired for this owner so far. */
   expired: number;
+  /** What lite's reversals of earns took beyond what lots' took. */
+  reversedMore: number;
   keys: number;
   earns: Reversible[];
   spends: Reversible[];
@@ -83,7 +94,13 @@ const earn = async (run: Run) => {
   const expiresAt = written.entry.expiresAt ? Date.parse(written.entry.expiresAt) : null;
 
   addLot(run.lots, { entryId: written.entry.id, points, expiresAt });
-  run.earns.push({ key: dedupeKey, entryId: written.entry.id, left: points });
+  run.earns.push({
+    key: dedupeKey,
+    entryId: written.entry.id,
+    left: points,
+    held: points,
+    expiresAt,
+  });
   run.balance = written.balance.balance;
 };
 
@@ -97,33 +114,68 @@ const spend = async (run: Run) => {
   const written = await run.sales.loyalty.spend({ ...run.owner, points, dedupeKey });
 
   spendLots(run.lots, points, written.entry.id);
-  run.spends.push({ key: dedupeKey, entryId: written.entry.id, left: points });
+  run.spends.push({
+    key: dedupeKey,
+    entryId: written.entry.id,
+    left: points,
+    held: points,
+    expiresAt: null,
+  });
   run.balance = written.balance.balance;
 };
 
-/** Reverses part of a random earn or spend that has some left, or all that is left. */
+/** Lite's answer when less than asked is left of an earn: some of it expired. */
+const Exceeds = z.object({ code: z.literal('REVERSE_EXCEEDS'), data: z.object({ left: z.int() }) });
+
+/** Lite's reversal of `points` of the item, or of all that is left past what it says is left. */
+const reverseIn = async (run: Run, item: Reversible, points: number | undefined) => {
+  const reversal = (asked: number | undefined) =>
+    run.sales.loyalty.reverse({
+      reverses: item.key,
+      dedupeKey: nextKey(run, 'reverse'),
+      points: asked,
+    });
+
+  try {
+    return await reversal(points);
+  } catch (error) {
+    const exceeds = Exceeds.safeParse(error);
+
+    if (!exceeds.success || (points !== undefined && exceeds.data.data.left >= points)) throw error;
+
+    item.left = exceeds.data.data.left;
+
+    return item.left > 0 ? reversal(undefined) : null;
+  }
+};
+
+/**
+ * Reverses part of a random earn or spend that has some left, or all that is left; `undo` does
+ * it in lots and answers what lots took.
+ */
 const reverse = async (
   run: Run,
   among: Reversible[],
-  undo: (entryId: string, points: number) => void,
+  undo: (entryId: string, points: number) => number,
 ) => {
   const open = among.filter((item) => item.left > 0);
   const item = open[between(run, 0, open.length - 1)];
 
   if (!item) return;
 
-  const points = run.random() < 0.2 ? undefined : between(run, 1, item.left);
+  const written = await reverseIn(
+    run,
+    item,
+    run.random() < 0.2 ? undefined : between(run, 1, item.left),
+  );
 
-  const written = await run.sales.loyalty.reverse({
-    reverses: item.key,
-    dedupeKey: nextKey(run, 'reverse'),
-    points,
-  });
+  if (!written) return;
 
   const reversed = Math.abs(written.entry.amount);
 
-  undo(item.entryId, reversed);
+  run.reversedMore += reversed - undo(item.entryId, reversed);
   item.left -= reversed;
+  item.held -= reversed;
   run.balance = written.balance.balance;
 };
 
@@ -147,10 +199,19 @@ const adjust = async (run: Run) => {
   run.balance = written.balance.balance;
 };
 
+/** What the earns due by `now` still hold: their points less what reversals took. */
+const heldDue = (run: Run, now: number) =>
+  run.earns
+    .filter((item) => item.expiresAt !== null && item.expiresAt <= now)
+    .reduce((sum, item) => sum + item.held, 0);
+
 /** Runs the daily job in both and compares what each expired so far. */
 const daily = async (driver: LoyaltyDriver, run: Run, step: string) => {
   await driver.daily();
-  expireLots(run.lots, (await driver.now()).getTime());
+
+  const now = (await driver.now()).getTime();
+
+  expireLots(run.lots, now);
 
   const page = await run.sales.loyalty.entries({ ...run.owner, kind: 'expire', limit: 100 });
   const expired = page.data.reduce((sum, entry) => sum - entry.amount, 0);
@@ -163,11 +224,19 @@ const daily = async (driver: LoyaltyDriver, run: Run, step: string) => {
     );
   }
 
+  // Expiries take points of earns due, which reversals then never take again.
+  if (expired > heldDue(run, now)) {
+    throw new Error(
+      `${run.name} ${step}: lite expired ${expired}, more than its earns due hold after reversals`,
+    );
+  }
+
   expectMatch(
     run.balance - lotsBalance(run.lots),
-    run.lots.expired - expired,
+    run.lots.expired - expired - run.reversedMore,
     `${run.name} ${step}: lite's balance above lots'`,
   );
+
   run.seen.dailies += 1;
   run.seen.expired += expired - run.expired;
   run.seen.later += expired < run.lots.expired ? 1 : 0;
@@ -185,7 +254,11 @@ const STEPS = [
   {
     weight: 10,
     run: (run: Run) =>
-      reverse(run, run.spends, (entryId, points) => returnSpend(run.lots, entryId, points)),
+      reverse(run, run.spends, (entryId, points) => {
+        returnSpend(run.lots, entryId, points);
+
+        return points;
+      }),
   },
   { weight: 10, run: adjust },
 ] as const;
@@ -244,6 +317,7 @@ export const expiryFuzz = async (
         lots: newLots(),
         balance: 0,
         expired: 0,
+        reversedMore: 0,
         keys: 0,
         earns: [],
         spends: [],

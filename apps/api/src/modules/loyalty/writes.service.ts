@@ -1,4 +1,5 @@
 import {
+  earnLeft,
   type LoyaltyAdjustInput,
   type LoyaltyPointsInput,
   type LoyaltyReverseInput,
@@ -7,13 +8,13 @@ import {
   tiersByThreshold,
 } from '@erxes/core-contract';
 import { caller, callerUserId, type Db, loyaltyBalances, loyaltyEntries } from '@erxes/core-db';
-import { eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { balanceOf, checkOwner, lockBalance } from './balances';
-import { publishChanged } from './changes';
+import { type EntryRow, publishChanged } from './changes';
 import { withNextExpiry } from './expiry';
 import { checkCovers, keyedEntry, repeatOf, type Write, writeEntry } from './ledger';
 import { checkLive, loyaltySource, type ProgramRow, usableProgram } from './programRows';
@@ -112,10 +113,40 @@ const reversedOf = async (tx: Db, entryId: string) => {
   return row?.points ?? 0;
 };
 
+/** The owner's entries in the entry's programme, in the order they were written. */
+const ledgerOf = (tx: Db, entry: EntryRow) =>
+  tx
+    .select({
+      id: loyaltyEntries.id,
+      kind: loyaltyEntries.kind,
+      amount: loyaltyEntries.amount,
+      expiresAt: loyaltyEntries.expiresAt,
+      reversesId: loyaltyEntries.reversesId,
+      createdAt: loyaltyEntries.createdAt,
+    })
+    .from(loyaltyEntries)
+    .where(
+      and(
+        eq(loyaltyEntries.programId, entry.programId),
+        eq(loyaltyEntries.ownerType, entry.ownerType),
+        eq(loyaltyEntries.ownerId, entry.ownerId),
+      ),
+    )
+    .orderBy(asc(loyaltyEntries.createdAt), asc(loyaltyEntries.id));
+
+/**
+ * What a reversal of the entry may still take: a spend's points less earlier reversals; an
+ * earn's less those and what of it expired (`earnLeft`).
+ */
+const leftOf = async (tx: Db, entry: EntryRow) =>
+  entry.kind === 'earn'
+    ? earnLeft(await ledgerOf(tx, entry), entry.id)
+    : Math.abs(entry.amount) - (await reversedOf(tx, entry.id));
+
 /**
  * Undoes the caller's own earn or spend, all that is left of it or `points` (409
- * REVERSE_EXCEEDS past it). Reversing an earn that was spent can take the balance below zero.
- * It goes through in an archived programme.
+ * REVERSE_EXCEEDS past it): an earn's points that expired are not taken again. Reversing an earn
+ * that was spent can take the balance below zero. It goes through in an archived programme.
  */
 export const reverse = async (tx: Db, input: z.output<typeof LoyaltyReverseInput>) => {
   const target = await reversible(tx, input.reverses);
@@ -142,7 +173,7 @@ export const reverse = async (tx: Db, input: z.output<typeof LoyaltyReverseInput
     owner,
     key: { value: input.dedupeKey, asked },
     points: async () => {
-      const left = Math.abs(target.amount) - (await reversedOf(tx, target.id));
+      const left = await leftOf(tx, target);
       const points = input.points ?? left;
 
       if (points > left || points === 0) {

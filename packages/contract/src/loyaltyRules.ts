@@ -1,8 +1,10 @@
 import { LOYALTY_ENTRY_KINDS, LOYALTY_OWNER_TYPES } from '@erxes/core-db/enums';
+import type { loyaltyEntries } from '@erxes/core-db/schema';
 import { z } from 'zod';
 
 // Loyalty's values and the rules core and the SDK's test double (`@erxes/plugin-sdk/testing`)
-// both apply. Nothing here builds on a table, so a browser may import it.
+// both apply. Nothing here builds on a table (it reads one's type only), so a browser may import
+// it.
 
 /** Who holds points: a customer or a company. */
 export const LoyaltyOwnerType = z.enum(LOYALTY_OWNER_TYPES);
@@ -111,3 +113,70 @@ export const monthsLater = (date: Date, months: number) => {
  */
 export const pointsToExpire = (sums: { balance: number; earnedDue: number; debits: number }) =>
   Math.max(0, Math.min(sums.balance, sums.earnedDue - sums.debits));
+
+/** An entry as `earnLeft` reads it. */
+export type LoyaltyLedgerLine = Pick<
+  typeof loyaltyEntries.$inferSelect,
+  'id' | 'kind' | 'amount' | 'expiresAt' | 'reversesId' | 'createdAt'
+>;
+
+/** An earn as the replay in `earnLeft` holds it: its points less reversals, and what expired. */
+interface Held {
+  id: string;
+  expiresAt: number;
+  points: number;
+  expired: number;
+}
+
+/**
+ * An expiry as the daily run took it: the debits so far had the soonest-expiring points of the
+ * earns due that had not expired, and the run expired the next of them.
+ */
+const expireDue = (earns: readonly Held[], debits: number, points: number, at: number) => {
+  let unpaid = debits;
+  let left = points;
+
+  for (const earn of earns.filter((held) => held.expiresAt <= at)) {
+    const open = Math.max(0, earn.points - earn.expired);
+    const spent = Math.min(open, Math.max(0, unpaid));
+    const taken = Math.min(open - spent, left);
+
+    unpaid -= spent;
+    earn.expired += taken;
+    left -= taken;
+  }
+};
+
+/**
+ * What a reversal of an earn may still take back: its points less earlier reversals and what
+ * expired of them. Expiry has no lots, so the owner's entries in the programme, in the order they
+ * were written, are replayed: each `expire` entry took what the formula counts
+ * (`pointsToExpire`), the soonest-expiring points due after what the debits so far (spends less
+ * their reversals, negative adjustments) and earlier expiries had.
+ */
+export const earnLeft = (entries: readonly LoyaltyLedgerLine[], earnId: string) => {
+  const earns: Held[] = [];
+  let debits = 0;
+
+  for (const entry of entries) {
+    if (entry.kind === 'earn') {
+      const expiresAt = entry.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY;
+      const at = earns.findIndex((held) => held.expiresAt > expiresAt);
+      const held = { id: entry.id, expiresAt, points: entry.amount, expired: 0 };
+
+      earns.splice(at === -1 ? earns.length : at, 0, held);
+    } else if (entry.kind === 'expire') {
+      expireDue(earns, debits, -entry.amount, entry.createdAt.getTime());
+    } else if (entry.kind === 'reverse' && entry.amount < 0) {
+      const reversed = earns.find((held) => held.id === entry.reversesId);
+
+      if (reversed) reversed.points += entry.amount;
+    } else if (entry.kind === 'spend' || entry.kind === 'reverse' || entry.amount < 0) {
+      debits -= entry.amount;
+    }
+  }
+
+  const earn = earns.find((held) => held.id === earnId);
+
+  return earn ? Math.max(0, earn.points - earn.expired) : 0;
+};

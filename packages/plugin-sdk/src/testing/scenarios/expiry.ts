@@ -1,4 +1,4 @@
-import { balanceIn, club, expectMatch, type LoyaltyScenario } from '../scenarioKit';
+import { balanceIn, club, expectError, expectMatch, type LoyaltyScenario } from '../scenarioKit';
 import type { LoyaltyClients } from '../loyaltyDouble';
 
 // Expiry without lots: the daily job takes what earns due now add up to, less every debit.
@@ -8,6 +8,12 @@ const expiries = async (
   client: LoyaltyClients,
   owner: { programId: string; ownerType: 'customer' | 'company'; ownerId: string },
 ) => (await client.loyalty.entries({ ...owner, kind: 'expire' })).data.map((entry) => entry.amount);
+
+/** A refund of order `order`: the reversal of its earn, all that is left of it. */
+const refund = (order: number) => ({
+  reverses: `order:${order}:earn`,
+  dedupeKey: `order:${order}:refund`,
+});
 
 export const expiryScenarios: LoyaltyScenario[] = [
   {
@@ -77,6 +83,44 @@ export const expiryScenarios: LoyaltyScenario[] = [
       await driver.daily();
       expectMatch(await expiries(sales, owner), [-25]);
       expectMatch((await balanceIn(sales, owner)).balance, 0, 'balance');
+    },
+  },
+  {
+    name: 'reversing an earn takes back what of it was spent or is left, never what expired',
+    run: async (driver) => {
+      const { owner, sales } = await club(driver, { expiryMonths: 1 });
+
+      // Never spent, the first sale's points expire: refunding the sale takes nothing back.
+      await sales.loyalty.earn({ ...owner, points: 100, dedupeKey: 'order:1:earn' });
+      await driver.advance({ months: 1, days: 1 });
+      await driver.daily();
+      await expectError(sales.loyalty.reverse(refund(1)), {
+        code: 'REVERSE_EXCEEDS',
+        status: 409,
+        data: { left: 0 },
+      });
+
+      // A later sale's points, 60 of them spent, change nothing about the first's.
+      await sales.loyalty.earn({ ...owner, points: 100, dedupeKey: 'order:2:earn' });
+      await sales.loyalty.spend({ ...owner, points: 60, dedupeKey: 'order:3:points' });
+      await expectError(sales.loyalty.reverse(refund(1)), {
+        code: 'REVERSE_EXCEEDS',
+        data: { left: 0 },
+      });
+
+      // The rest of the second sale's points expire; its refund takes back the 60 spent.
+      await driver.advance({ months: 1, days: 1 });
+      await driver.daily();
+      expectMatch(await expiries(sales, owner), [-40, -100], 'expired');
+      await expectError(sales.loyalty.reverse({ ...refund(2), points: 61 }), {
+        code: 'REVERSE_EXCEEDS',
+        data: { left: 60 },
+      });
+
+      const reversed = await sales.loyalty.reverse(refund(2));
+
+      expectMatch(reversed.entry.amount, -60, 'reversed');
+      expectMatch(reversed.balance, { balance: -60, earnedLifetime: 140 });
     },
   },
   {

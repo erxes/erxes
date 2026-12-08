@@ -1,4 +1,5 @@
 import {
+  earnLeft,
   type LoyaltyAdjustInput,
   type LoyaltyOwnerType,
   type LoyaltyPointsInput,
@@ -14,6 +15,7 @@ import {
   checkLive,
   checkOwner,
   type DoubleContext,
+  entriesOf,
   type EntryRow,
   fail,
   invalid,
@@ -186,7 +188,12 @@ export const reverse = (
 
   checkOwner(ledger, context.orgId, target.ownerType, target.ownerId);
 
-  const left = Math.abs(target.amount) - reversedOf(ledger.entries, target);
+  // An earn's points that expired are not taken again.
+  const left =
+    target.kind === 'earn'
+      ? earnLeft(entriesOf(ledger, target), target.id)
+      : Math.abs(target.amount) - reversedOf(ledger.entries, target);
+
   const points = input.points ?? left;
 
   if (points > left || points === 0) {
