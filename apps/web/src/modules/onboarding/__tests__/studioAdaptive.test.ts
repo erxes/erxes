@@ -97,7 +97,7 @@ describe('entering the setup step', () => {
     await vi.waitFor(() => expect(text()).toContain('Acme is ready'), { timeout: 10_000 });
     await settle();
 
-    expect(callsTo('/assistant/send')).toEqual([expect.objectContaining(STARTED)]);
+    expect(callsTo('/assistant/send')).toMatchObject([STARTED]);
     expect(sent(0)).not.toHaveProperty('threadId');
 
     for (const fixed of ['Sales & CRM', 'Nowhere yet', 'Facebook Messenger', 'Website chat']) {
