@@ -1231,6 +1231,13 @@
         "taxes": "Taxes",
         "taxes-description": "The rates every line takes, and rules for the products taxed otherwise."
       },
+      "points-as": {
+        "title": "Paid with points",
+        "payment": "As a payment",
+        "payment-hint": "The part paid with loyalty points goes on the receipt as a non-cash payment, so VAT is on the whole sale.",
+        "discount": "As a discount",
+        "discount-hint": "The part paid with loyalty points comes off the lines before tax, so VAT is only on what was paid in money."
+      },
       "no-receipts": "No receipts here",
       "no-receipts-description": "Receipts appear as the plugins’ invoices are paid.",
       "test-ok": "PosAPI answered",

@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EbarimtPointsAs } from './EbarimtPointsAs';
 import { type DraftRule, draftRule, EbarimtRules } from './EbarimtRules';
 import { FormSection } from './FormSection';
 
@@ -44,6 +45,7 @@ const draftOf = (saved: EbarimtSettings | null) => ({
     cityTaxPercent: String(saved?.cityTaxPercent ?? 0),
   } satisfies Record<TextKey, string>,
   rules: (saved?.rules ?? []).map(draftRule),
+  pointsAs: saved?.pointsAs ?? 'payment',
 });
 
 type Draft = ReturnType<typeof draftOf>;
@@ -116,6 +118,7 @@ const inputOf = (draft: Draft, rules: DraftRule[]) => ({
   rules: rules
     .filter((rule) => rule.categoryIds.length || rule.productIds.length)
     .map(({ key: _key, ...rule }) => rule),
+  pointsAs: draft.pointsAs,
 });
 
 /** The form's groups: connection, business and taxes. */
@@ -184,6 +187,10 @@ const FormSections = ({
           {TAX_FIELDS.map(({ key, label, placeholder }) => field(key, label, placeholder))}
         </div>
         <EbarimtRules rules={draft.rules} onChange={(rules) => setDraft({ ...draft, rules })} />
+        <EbarimtPointsAs
+          value={draft.pointsAs}
+          onChange={(pointsAs) => setDraft({ ...draft, pointsAs })}
+        />
       </FormSection>
     </>
   );
