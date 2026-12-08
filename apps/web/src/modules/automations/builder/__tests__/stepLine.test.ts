@@ -38,6 +38,37 @@ describe('a step’s line on its card', () => {
     expect(line.detail).toBe('Note: Approved');
   });
 
+  it('names a chosen option by its label: the loyalty programme, not its id', () => {
+    const givePoints = action('core.loyalty.give_points', 'Give loyalty points', [
+      {
+        key: 'programId',
+        label: 'Programme',
+        type: 'select',
+        required: true,
+        options: [
+          { value: 'prog-1', label: 'Bonus points' },
+          { value: 'prog-2', label: 'Gold club' },
+        ],
+      },
+      { key: 'points', label: 'Points', type: 'number', required: true },
+    ]);
+
+    const line = describeStep(
+      {
+        id: 'give',
+        type: 'action',
+        action: 'core.loyalty.give_points',
+        input: { programId: 'prog-2', points: 150 },
+      },
+      { ...context, actions: [givePoints] },
+    );
+
+    expect(line).toEqual({
+      title: 'Give loyalty points',
+      detail: 'Programme: Gold club · Points: 150',
+    });
+  });
+
   it('shows an AI employee step by its goal, never the employee’s id', () => {
     const line = describeStep(
       { id: 'ai', type: 'ai', agentId: 'agent-17', goal: 'Weekly report' },
