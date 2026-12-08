@@ -67,7 +67,11 @@ const dueBalances = (tx: Db, now: Date, after: RowKey | null) => {
     .for('update', { of: balances });
 };
 
-/** One `expire` entry per balance with points due, by `rowKey`. */
+/**
+ * One `expire` entry per balance with points due, by `rowKey`, written while the batch holds
+ * those balances' locks (`dueBalances`): a merge, which takes them before it moves entries,
+ * moves the entry with the rest.
+ */
 const writeExpiries = async (tx: Db, due: { row: BalanceRow; points: number }[], now: Date) => {
   if (!due.length) return new Map<string, EntryRow>();
 

@@ -93,25 +93,28 @@ const mergeOwner = async (tx: Db, kept: Owner, mergedId: string) => {
     eq(loyaltyBalances.ownerId, mergedId),
   );
 
-  // The one change the ledger's trigger lets an entry take: its owner.
-  await tx
-    .update(loyaltyEntries)
-    .set({ ownerId: kept.ownerId })
-    .where(and(eq(loyaltyEntries.ownerType, kept.ownerType), eq(loyaltyEntries.ownerId, mergedId)));
-
   const held = await tx
     .select({ programId: loyaltyBalances.programId })
     .from(loyaltyBalances)
     .where(merged);
-
-  if (!held.length) return;
 
   const programs = await programsById(
     tx,
     held.map((row) => row.programId),
   );
 
-  const rows = await lockBoth(tx, kept, mergedId, [...programs.values()]);
+  // Both owners' balances first, as the daily job and every write lock them: an expiry the job
+  // is writing for the merged owner under its balance's lock is in before the entries move.
+  const rows = held.length ? await lockBoth(tx, kept, mergedId, [...programs.values()]) : [];
+
+  // The one change the ledger's trigger lets an entry take: its owner.
+  await tx
+    .update(loyaltyEntries)
+    .set({ ownerId: kept.ownerId })
+    .where(and(eq(loyaltyEntries.ownerType, kept.ownerType), eq(loyaltyEntries.ownerId, mergedId)));
+
+  if (!rows.length) return;
+
   const now = new Date();
   const changes: Change[] = [];
 
