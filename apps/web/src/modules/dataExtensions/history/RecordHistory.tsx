@@ -1,4 +1,4 @@
-import type { DataExtensionChange } from '@erxes/core-contract';
+import type { DataExtensionChange, DataExtensionField } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconClockEdit } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -6,9 +6,10 @@ import { Button, Empty, RelativeDateDisplay, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
+import { useFields } from '../dataQueries';
 import { ChangeLines } from './ChangeLines';
 
-const Entry = ({ entry }: { entry: DataExtensionChange }) => {
+const Entry = ({ entry, fields }: { entry: DataExtensionChange; fields: DataExtensionField[] }) => {
   const { t } = useTranslation('data', { keyPrefix: 'history' });
   const actor = entry.actorName ?? t('someone', 'Someone');
 
@@ -27,7 +28,7 @@ const Entry = ({ entry }: { entry: DataExtensionChange }) => {
           </RelativeDateDisplay>
         </span>
       </p>
-      <ChangeLines changes={entry.changes} />
+      <ChangeLines changes={entry.changes} fields={fields} />
     </li>
   );
 };
@@ -62,6 +63,8 @@ export const RecordHistory = ({
   recordId: string;
 }) => {
   const { t } = useTranslation('data', { keyPrefix: 'history' });
+  // The fields' options and links, so changes read as labels and names, not stored values.
+  const { fields } = useFields(recordType);
 
   const history = useInfiniteQuery(
     orpc.dataChanges.history.infiniteOptions({
@@ -82,7 +85,7 @@ export const RecordHistory = ({
             {pages
               .flatMap((page) => page.data)
               .map((entry) => (
-                <Entry key={entry.id} entry={entry} />
+                <Entry key={entry.id} entry={entry} fields={fields} />
               ))}
           </ul>
           {history.hasNextPage && (
