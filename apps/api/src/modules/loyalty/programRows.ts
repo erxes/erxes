@@ -1,0 +1,55 @@
+import { tierFor, tiersByThreshold } from '@erxes/core-contract';
+import { type Caller, caller, type Db, loyaltyPrograms } from '@erxes/core-db';
+import { arrayContains, eq, inArray } from 'drizzle-orm';
+import { fail, notFound } from '~/http/errors';
+
+// Loyalty programmes as the ledger reads them, and who may use which.
+
+export type ProgramRow = typeof loyaltyPrograms.$inferSelect;
+
+/**
+ * The name loyalty writes on a caller's entries and keys their dedupe keys by: the plugin's, or
+ * `core` for members, automations and core's own jobs.
+ */
+export const loyaltySource = (who: Caller) => (who.type === 'plugin' ? who.plugin : 'core');
+
+/** The programmes the caller may use: a plugin those that name it; members and core every one. */
+export const usedBy = (who: Caller) =>
+  who.type === 'plugin' ? arrayContains(loyaltyPrograms.plugins, [who.plugin]) : undefined;
+
+/** The programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. */
+export const usableProgram = async (tx: Db, id: string) => {
+  const [program] = await tx
+    .select()
+    .from(loyaltyPrograms)
+    .where(eq(loyaltyPrograms.id, id))
+    .limit(1);
+
+  if (!program) throw notFound('Loyalty programme');
+
+  const who = caller();
+
+  if (who.type === 'plugin' && !program.plugins.includes(who.plugin)) {
+    throw fail('SOURCE_NOT_ALLOWED', 'This loyalty programme does not name this plugin');
+  }
+
+  return program;
+};
+
+/** The organisation's programmes with these ids, by id. */
+export const programsById = async (tx: Db, ids: string[]) => {
+  const rows = ids.length
+    ? await tx.select().from(loyaltyPrograms).where(inArray(loyaltyPrograms.id, ids))
+    : [];
+
+  return new Map(rows.map((program) => [program.id, program]));
+};
+
+/** A new owner's tier: the one zero points reach where thresholds decide, else none. */
+export const startingTier = (program: Pick<ProgramRow, 'tiers'>) =>
+  tiersByThreshold(program.tiers) ? tierFor(program.tiers, 0) : null;
+
+/** 409 PROGRAM_ARCHIVED: an archived programme takes no earn, spend, adjust or setTier. */
+export const checkLive = (program: ProgramRow) => {
+  if (program.archivedAt) throw fail('PROGRAM_ARCHIVED', 'This loyalty programme is archived');
+};

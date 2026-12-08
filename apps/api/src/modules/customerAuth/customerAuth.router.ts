@@ -1,4 +1,5 @@
 import { httpOf, unscoped, type CoreContext } from '~/orpc';
+import { myPoints } from '~/modules/loyalty/reads.service';
 import {
   confirmAddLogin,
   deleteMyAccount,
@@ -84,4 +85,5 @@ export const customerAccountRouter = {
   ),
   signOutEverywhere: unscoped.customerAccount.signOutEverywhere.handler(() => signOutEverywhere()),
   remove: unscoped.customerAccount.remove.handler(() => deleteMyAccount()),
+  points: unscoped.customerAccount.points.handler(() => myPoints()),
 };

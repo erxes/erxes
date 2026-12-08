@@ -72,6 +72,9 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   // A member's own GitHub sign-in picks the installation: no key does it for them.
   githubApp: null,
   leads: 'contacts',
+  // Points are worth money: members move them signed in, plugins with their scopes; no key.
+  loyalty: null,
+  loyaltyPrograms: null,
   notifications: null,
   organizations: { lookup: true, writes: 'settings' },
   payments: 'payments',

@@ -8,6 +8,8 @@ import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
 import { workspaceDeletionJob } from '~/modules/saas/deletion';
 import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
+import { loyaltyDaily } from '~/modules/loyalty/daily';
+import { tierRecheckJob } from '~/modules/loyalty/tiers';
 import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
@@ -69,6 +71,8 @@ export const JOBS = [
   auditStreamsSchedule,
   resealSchedule,
   licenseSchedule,
+  loyaltyDaily,
+  tierRecheckJob,
   subscriptionSync,
   workspaceDeletionJob,
   pollSchedule,
