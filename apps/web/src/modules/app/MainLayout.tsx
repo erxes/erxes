@@ -13,7 +13,7 @@ import { CoreTab } from '~/modules/navigation/CoreTab';
 import { LicenseBanner } from '~/modules/license/LicenseBanner';
 import { PlanBanner } from '~/modules/saas/PlanBanner';
 import { SupportBanner } from '~/modules/saas/SupportBanner';
-import { useSettingsReturn } from '~/modules/settings/components/SettingsSidebar';
+import { useSettingsReturn } from '~/modules/settings/components/settingsReturn';
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
