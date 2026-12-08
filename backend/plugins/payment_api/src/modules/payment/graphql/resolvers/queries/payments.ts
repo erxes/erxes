@@ -50,7 +50,7 @@ const withoutHiddenConfig = <T extends { config?: Record<string, unknown> }>(
 };
 
 const queries: Record<string, Resolver> = {
-  async payments(_root, args, { models }: IContext) {
+  payments(_root, args, { models }: IContext) {
     const filter: any = {};
 
     if (args.status) {
@@ -101,18 +101,15 @@ const queries: Record<string, Resolver> = {
       ...(await generateFilterQuery(args)),
     };
 
-    const count = async (query) => {
-      return models.PaymentMethods.find(query).countDocuments();
-    };
+    const count = (query) => models.PaymentMethods.find(query).countDocuments();
 
-    for (const kind of PAYMENTS.ALL) {
-      const countQueryResult = await count({ kind, ...qry });
-      counts.byKind[kind] = !args.kind
-        ? countQueryResult
-        : args.kind === kind
-          ? countQueryResult
-          : 0;
-    }
+    const byKind = await Promise.all(
+      PAYMENTS.ALL.map((kind) => count({ kind, ...qry })),
+    );
+
+    PAYMENTS.ALL.forEach((kind, i) => {
+      counts.byKind[kind] = !args.kind || args.kind === kind ? byKind[i] : 0;
+    });
 
     counts.byStatus.active = await count({ status: 'active', ...qry });
     counts.byStatus.inactive = await count({ status: 'inactive', ...qry });

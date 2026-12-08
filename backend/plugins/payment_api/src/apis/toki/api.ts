@@ -243,11 +243,11 @@ const getTokiTransaction = async (models: IModels, _id: string) => {
 };
 
 // QR statuses after which the payment can no longer succeed
-const QR_TERMINAL_STATUSES: string[] = [
+const QR_TERMINAL_STATUSES = new Set<string>([
   PAYMENT_STATUS.CANCELLED,
   PAYMENT_STATUS.FAILED,
   PAYMENT_STATUS.EXPIRED,
-];
+]);
 
 // Mini-program callback, per Toki's doc:
 // { orderID, transactionID, status, statusCode, transRequestId, token, amount }
@@ -358,7 +358,7 @@ const qrCallback = async (models: IModels, data: TokiCallbackData) => {
 
   // Cancelled, failed or expired at Toki: record it, so the customer sees the
   // outcome instead of a payment that stays pending. Never downgrades a paid one.
-  if (QR_TERMINAL_STATUSES.includes(status)) {
+  if (QR_TERMINAL_STATUSES.has(status)) {
     await models.Transactions.updateOne(
       { _id: transaction._id, status: PAYMENT_STATUS.PENDING },
       { $set: { status, updatedAt: new Date() } },
@@ -434,16 +434,16 @@ export interface ITokiConfig {
 }
 
 export class TokiAPI extends BaseAPI {
-  private merchantId: string;
-  private environment: 'production' | 'staging';
-  private apiKey?: string;
-  private username?: string;
-  private password?: string;
-  private domain?: string;
+  private readonly merchantId: string;
+  private readonly environment: 'production' | 'staging';
+  private readonly apiKey?: string;
+  private readonly username?: string;
+  private readonly password?: string;
+  private readonly domain?: string;
   // Needed to settle mini-program payments found by status polling
-  private models?: IModels;
+  private readonly models?: IModels;
   // The settings as saved, for validation in authorize()
-  private settings: ITokiConfig;
+  private readonly settings: ITokiConfig;
 
   constructor(config: ITokiConfig, domain?: string, models?: IModels) {
     super(config);
