@@ -20,11 +20,11 @@ import { getOrganization } from '~/modules/organizations/organizations.service';
 import { gatewayAt, type GatewayRow, resolveGateway } from './gateways.service';
 import { resolveInvoiceLines } from './invoiceLines';
 import { ebarimtIdOf } from './taxConfig';
+import { queueCheck } from './invoiceChecks';
 import {
   callbackSignature,
   eventPayload,
   invoiceWithGateway,
-  queueCheck,
   refresh,
   selectInvoices,
   shownInvoice,
