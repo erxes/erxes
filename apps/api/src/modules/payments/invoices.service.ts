@@ -24,6 +24,7 @@ import { queueCheck } from './invoiceChecks';
 import {
   callbackSignature,
   eventPayload,
+  gatewayAmount,
   invoiceWithGateway,
   refresh,
   selectInvoices,
@@ -61,6 +62,8 @@ interface InvoiceInput {
   payerPhone?: string;
   payerEmail?: string;
   returnUrl?: string;
+  /** What loyalty points the caller spent paid of `amount`; the gateway takes the rest. */
+  pointsAmount?: number;
 }
 
 /** The gateway's invoice; a refusal (a payer it can't bill, an amount it won't take) is a 400. */
@@ -97,7 +100,8 @@ const prepareInvoice = (orgId: string, input: InvoiceInput) =>
 /**
  * Opens an invoice with the gateway, then stores it. The gateway is asked
  * between two short scopes; two calls at once with one dedupe key both get
- * the invoice stored first. Call it outside any scope.
+ * the invoice stored first. Call it outside any scope. Of an invoice points
+ * paid part of (`pointsAmount`), the gateway collects the rest.
  */
 export const createInvoice = async (input: InvoiceInput) => {
   const orgId = requestOrgId();
@@ -106,10 +110,11 @@ export const createInvoice = async (input: InvoiceInput) => {
   if (prepared.existing) return prepared.existing;
 
   const { gateway, id, lines, ebarimtId, currency, callbackUrl } = prepared;
+  const pointsAmount = input.pointsAmount ?? null;
 
   const created = await openAtGateway(gateway, {
     invoiceId: id,
-    amount: input.amount,
+    amount: gatewayAmount({ amount: input.amount, pointsAmount }),
     currency,
     description: input.description,
     callbackUrl,
@@ -128,6 +133,7 @@ export const createInvoice = async (input: InvoiceInput) => {
         referenceType: input.referenceType,
         referenceId: input.referenceId,
         amount: input.amount,
+        pointsAmount,
         currency,
         description: input.description,
         gatewayInvoiceId: created.gatewayInvoiceId,
@@ -206,7 +212,7 @@ export const cancelInvoice = async (id: string) => {
     .then(({ payments, client }) =>
       payments.cancel(client, {
         gatewayInvoiceId: invoice.gatewayInvoiceId ?? '',
-        amount: invoice.amount,
+        amount: gatewayAmount(invoice),
         state: invoice.payment,
       }),
     )

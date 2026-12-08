@@ -19,6 +19,7 @@ import { publishCoreEvents } from '~/modules/events/events.service';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { withSecret } from '~/modules/secrets/vault';
 import { gatewayAt } from './gateways.service';
+import { pointsRefunded } from './pointsRefunded';
 
 const log = logger.child({ component: 'payments' });
 
@@ -39,9 +40,14 @@ const refundKind = sql<Invoice['refundable']['gateway']>`case
     sql` `,
   )} else 'none' end end`;
 
+/** What the gateway collects: the invoice less what loyalty points paid of it. */
+export const gatewayAmount = (invoice: Pick<InvoiceRow, 'amount' | 'pointsAmount'>) =>
+  invoice.amount - (invoice.pointsAmount ?? 0);
+
 /**
  * Invoices as the API answers them: the payer's part of `payment` (the rest is
- * the gateway's own state), the gateway's kind and what can still be refunded.
+ * the gateway's own state), the gateway's kind and the money that can still be
+ * refunded (what points paid goes back as points).
  */
 export const selectInvoices = (client: Db) =>
   client
@@ -58,7 +64,9 @@ export const selectInvoices = (client: Db) =>
       gatewayKind: integrationConnections.key,
       refundable: {
         amount: sql<number>`case when ${paymentInvoices.status} = 'paid'
-          then coalesce(${paymentInvoices.paidAmount}, ${paymentInvoices.amount}) - ${paymentInvoices.refundedAmount}
+          then coalesce(${paymentInvoices.paidAmount}, ${paymentInvoices.amount})
+            - coalesce(${paymentInvoices.pointsAmount}, 0)
+            - (${paymentInvoices.refundedAmount} - ${pointsRefunded})
           else 0 end`.mapWith(Number),
         gateway: refundKind,
       },
@@ -180,6 +188,8 @@ const markPaid = async (
   brought: Record<string, unknown> | null,
 ) => {
   const offered = check.paymentIds ?? [check.paymentId];
+  // What the gateway took, and what points paid before it.
+  const paidAmount = check.paidAmount + (invoice.pointsAmount ?? 0);
 
   // One after another, in the same order for every invoice, so two checks never
   // wait on each other's locks.
@@ -190,7 +200,7 @@ const markPaid = async (
       tx,
       invoice,
       kind,
-      check.paidAmount,
+      paidAmount,
       offered[index] ?? null,
       brought,
     );
@@ -226,7 +236,7 @@ const markPaid = async (
       type: 'core.payment.paid',
       entityType: 'payment_invoice',
       entityId: invoice.id,
-      payload: { ...eventPayload(paid), paidAmount: check.paidAmount, gateway: kind },
+      payload: { ...eventPayload(paid), paidAmount, gateway: kind },
     }),
   );
 
@@ -307,12 +317,12 @@ export const refresh = async (orgId: string, id: string, callback?: { body?: unk
   }
 
   const { payments, client } = await gatewayAt(gateway);
+  const amount = gatewayAmount(invoice);
 
   const brought =
     callback?.body === undefined
       ? null
-      : (payments.callback?.(callback.body, { invoiceId: invoice.id, amount: invoice.amount }) ??
-        null);
+      : (payments.callback?.(callback.body, { invoiceId: invoice.id, amount }) ?? null);
 
   if (brought)
     await withOrg(orgId, (tx) =>
@@ -326,7 +336,7 @@ export const refresh = async (orgId: string, id: string, callback?: { body?: unk
 
   const check = await payments.check(client, {
     gatewayInvoiceId: invoice.gatewayInvoiceId,
-    amount: invoice.amount,
+    amount,
     state: { ...invoice.payment, ...brought },
   });
 
