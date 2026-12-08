@@ -46,10 +46,14 @@ export const useAppearance = () => {
 
   const update = useMutation(
     orpc.auth.updateAppearance.mutationOptions({
-      onMutate: (change) =>
+      // A session read already on its way may predate this save: drop it before showing the
+      // change, and the read after the last save settles brings the account's state.
+      onMutate: async (change) => {
+        await client.cancelQueries({ queryKey: sessionKey });
         client.setQueryData(sessionKey, (session) =>
           session ? { ...session, appearance: { ...session.appearance, ...change } } : session,
-        ),
+        );
+      },
       onError: (error) => toast({ variant: 'destructive', title: messageOf(error) }),
       onSettled: () =>
         client.isMutating({ mutationKey }) > 1
