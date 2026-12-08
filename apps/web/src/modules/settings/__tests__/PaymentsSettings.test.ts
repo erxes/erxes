@@ -1,5 +1,11 @@
 // @vitest-environment happy-dom
-import type { EbarimtReceipt, Integration, Invoice, PaymentGateway } from '@erxes/core-contract';
+import type {
+  EbarimtReceipt,
+  Integration,
+  Invoice,
+  PaymentGateway,
+  Refund,
+} from '@erxes/core-contract';
 import { act } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
@@ -92,7 +98,33 @@ const INVOICE = {
   refundable: { amount: 0, gateway: 'full' },
   ebarimtId: null,
   methodSplit: null,
+  pointsAmount: null,
 } satisfies Invoice;
+
+/** A sale loyalty points paid MNT 500.00 of; the gateway took the rest. */
+const POINTS_INVOICE = {
+  ...INVOICE,
+  id: 'invoice-2',
+  description: 'Order R2',
+  referenceId: 'R2',
+  pointsAmount: 50_000,
+  refundedAmount: 30_000,
+} satisfies Invoice;
+
+/** Money and points given back for it. */
+const POINTS_REFUND = {
+  id: 'refund-1',
+  invoiceId: POINTS_INVOICE.id,
+  amount: 10_000,
+  pointsAmount: 20_000,
+  reason: 'Returned a shirt',
+  method: 'manual',
+  status: 'succeeded',
+  error: null,
+  requestedByType: 'plugin',
+  requestedBy: 'sales',
+  createdAt: CREATED,
+} satisfies Refund;
 
 const RECEIPT = {
   id: 'receipt-1',
@@ -143,8 +175,14 @@ const answers: Record<string, (request: Request) => Promise<unknown>> = {
 
     return { defaultGatewayId };
   },
-  '/core/v1/payments/invoices': async () => ({ data: [INVOICE], pageInfo: PAGE_INFO }),
+  '/core/v1/payments/invoices': async () => ({
+    data: [INVOICE, POINTS_INVOICE],
+    pageInfo: PAGE_INFO,
+  }),
   [`/core/v1/payments/invoices/${INVOICE.id}/refunds`]: async () => ({ data: [] }),
+  [`/core/v1/payments/invoices/${POINTS_INVOICE.id}/refunds`]: async () => ({
+    data: [POINTS_REFUND],
+  }),
   '/core/v1/ebarimt/receipts': async () => ({ data: [RECEIPT], pageInfo: PAGE_INFO }),
   '/core/v1/integrations': async () => ({ data: [TEST_INTEGRATION] }),
 };
@@ -166,9 +204,9 @@ afterEach(unmount);
 const rowOf = (container: Element, name: string) =>
   [...container.querySelectorAll('li')].find((row) => row.textContent?.includes(name));
 
-const invoiceDialog = () =>
+const invoiceDialog = (description = 'Order R1') =>
   [...document.querySelectorAll('[role="dialog"]')].find((dialog) =>
-    dialog.textContent?.includes('Order R1'),
+    dialog.textContent?.includes(description),
   );
 
 describe('Settings › Payments', () => {
@@ -196,5 +234,25 @@ describe('Settings › Payments', () => {
 
     await act(async () => row?.click());
     await vi.waitFor(() => expect(invoiceDialog()?.textContent).toContain('Failed'));
+    expect(invoiceDialog()?.textContent).not.toContain('Paid in points');
+  });
+
+  it('shows what loyalty points paid of an invoice, and gave back in a refund', async () => {
+    const container = await renderSettings('/settings/payments', 'Order R2');
+
+    const row = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Order R2'),
+    );
+
+    await act(async () => row?.click());
+    // Intl puts a no-break space between the currency and the amount.
+    await vi.waitFor(() =>
+      expect(invoiceDialog('Order R2')?.textContent).toMatch(/Paid in pointsMNT\s500\.00/),
+    );
+    await vi.waitFor(() =>
+      expect(invoiceDialog('Order R2')?.textContent).toMatch(
+        /MNT\s100\.00\+ MNT\s200\.00 in points/,
+      ),
+    );
   });
 });

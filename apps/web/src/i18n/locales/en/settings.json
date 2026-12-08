@@ -999,8 +999,11 @@
     "method": {
       "cash": "Cash",
       "card": "Card terminal",
-      "transfer": "Bank transfer"
+      "transfer": "Bank transfer",
+      "points": "Loyalty points"
     },
+    "points-paid": "Paid in points",
+    "refund-points": "+ {{amount}} in points",
     "refunded-total": "Refunded",
     "status-label": "Status",
     "manual": "manual",

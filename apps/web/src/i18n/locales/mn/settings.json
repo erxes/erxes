@@ -994,8 +994,11 @@
     "method": {
       "cash": "Бэлэн",
       "card": "Картын терминал",
-      "transfer": "Дансны шилжүүлэг"
+      "transfer": "Дансны шилжүүлэг",
+      "points": "Лоялти оноо"
     },
+    "points-paid": "Оноогоор төлсөн",
+    "refund-points": "+ {{amount}} оноогоор",
     "refunded-total": "Буцаасан",
     "status-label": "Төлөв",
     "manual": "гараар",
