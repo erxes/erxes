@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, listOf } from './common';
 import { DataExtensionValuesInput } from './dataExtensionValues';
+import { CustomerPoints } from './loyalty';
 import {
   addressWith,
   PhoneMethod,
@@ -36,6 +37,15 @@ export const customerAccountContract = {
     })
     .input(CustomerProfileFields.extend({ values: DataExtensionValuesInput.optional() }))
     .output(CustomerProfile),
+  points: base
+    .route({
+      method: 'GET',
+      path: '/portal/me/points',
+      summary: 'Get my loyalty points',
+      description:
+        "The signed-in customer's points in each live loyalty programme, zeros where they have none, with the programme's name, what a point is worth and the tier's name",
+    })
+    .output(listOf(CustomerPoints)),
   logins: base
     .route({
       method: 'GET',

@@ -106,6 +106,17 @@ export const CORE_PERMISSIONS = [
   },
   { action: 'payments.refund', group: 'Payments', label: 'Refund payments' },
   {
+    action: 'loyalty.view',
+    group: 'Loyalty',
+    label: 'See loyalty programmes, and customers’ and companies’ points',
+  },
+  { action: 'loyalty.adjust', group: 'Loyalty', label: 'Correct points by hand and set tiers' },
+  {
+    action: 'loyalty.manage',
+    group: 'Loyalty',
+    label: 'Add, change and archive loyalty programmes',
+  },
+  {
     action: 'products.manage',
     group: 'Products',
     label: 'Add, edit and archive products and categories',

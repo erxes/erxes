@@ -2290,6 +2290,16 @@
         }
       }
     },
+    "points": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/portal/me/points"
+        }
+      }
+    },
     "logins": {
       "~orpc": {
         "errorMap": {},
@@ -3129,6 +3139,120 @@
         "route": {
           "method": "POST",
           "path": "/license/refresh"
+        }
+      }
+    }
+  },
+  "loyalty": {
+    "balance": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/balance"
+        }
+      }
+    },
+    "entries": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/entries"
+        }
+      }
+    },
+    "earn": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/earn"
+        }
+      }
+    },
+    "spend": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/spend"
+        }
+      }
+    },
+    "reverse": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/reverse"
+        }
+      }
+    },
+    "adjust": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/adjust"
+        }
+      }
+    },
+    "setTier": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/set-tier"
+        }
+      }
+    }
+  },
+  "loyaltyPrograms": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/programs"
+        }
+      }
+    },
+    "create": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/programs"
+        }
+      }
+    },
+    "update": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/loyalty/programs/{id}"
+        }
+      }
+    },
+    "archive": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/programs/{id}/archive"
         }
       }
     }

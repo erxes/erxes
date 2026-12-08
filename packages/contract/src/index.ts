@@ -98,6 +98,12 @@ export * from './files';
 
 export * from './leads';
 
+export * from './loyalty';
+
+export * from './loyaltyPrograms';
+
+export * from './loyaltyRules';
+
 export * from './stream';
 
 export * from './money';

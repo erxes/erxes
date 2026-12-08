@@ -61,6 +61,8 @@ import { viewsContract } from './views';
 import { transferContract } from './transfer';
 import { leadsContract } from './leads';
 import { licenseContract } from './license';
+import { loyaltyContract } from './loyalty';
+import { loyaltyProgramsContract } from './loyaltyPrograms';
 
 /** The whole core API's type, each module by name, so its declaration stays small. */
 export type CoreContract = {
@@ -96,6 +98,8 @@ export type CoreContract = {
   files: typeof filesContract;
   leads: typeof leadsContract;
   license: typeof licenseContract;
+  loyalty: typeof loyaltyContract;
+  loyaltyPrograms: typeof loyaltyProgramsContract;
   notifications: typeof notificationsContract;
   oauthConsent: typeof oauthConsentContract;
   organizations: typeof organizationsContract;
@@ -163,6 +167,8 @@ export const coreContract: CoreContract = {
   files: filesContract,
   leads: leadsContract,
   license: licenseContract,
+  loyalty: loyaltyContract,
+  loyaltyPrograms: loyaltyProgramsContract,
   notifications: notificationsContract,
   oauthConsent: oauthConsentContract,
   organizations: organizationsContract,
