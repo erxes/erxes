@@ -54,7 +54,8 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     methodSplit: true,
     /**
      * What loyalty points paid of `amount`, in money (the caller spent them with `loyalty.spend`);
-     * the gateway or the recorded methods took the rest. Null: no points.
+     * the gateway or the recorded methods took the rest. Null: no points, or the payer paid after
+     * the invoice was cancelled or expired, when the caller had given them back.
      */
     pointsAmount: true,
     source: true,
@@ -199,7 +200,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Create an invoice',
       description:
-        "An invoice at a gateway for a record (plugins: payments:write), in the organisation's currency unless `currency` says otherwise; without `gatewayId`, the organisation's default gateway, else the oldest active one that takes the currency. 400 CURRENCY_NOT_SUPPORTED when the gateway doesn't take it. With `lines`, their amounts add up to `amount`: 400 LINES_MISMATCH, INVALID_PRODUCT. 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the invoice gets a receipt from it. With `pointsAmount`, less than `amount`, the gateway takes the rest: the caller spent those points first (`loyalty.spend`) and reverses the spend when the invoice is cancelled or expires",
+        "An invoice at a gateway for a record (plugins: payments:write), in the organisation's currency unless `currency` says otherwise; without `gatewayId`, the organisation's default gateway, else the oldest active one that takes the currency. 400 CURRENCY_NOT_SUPPORTED when the gateway doesn't take it. With `lines`, their amounts add up to `amount`: 400 LINES_MISMATCH, INVALID_PRODUCT. 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the invoice gets a receipt from it. With `pointsAmount`, less than `amount`, the gateway takes the rest: the caller spent those points first (`loyalty.spend`) and reverses the spend when the invoice is cancelled or expires. Paid at the gateway after that, it books the money alone: `paidAmount` is what the gateway took, `pointsAmount` is null, and `core.payment.paid` says `settledFrom` cancelled or expired. Spend the points again with a new key (the old one answers the reversed spend) or refund the money",
     })
     .input(InvoiceRequest)
     .output(Invoice),

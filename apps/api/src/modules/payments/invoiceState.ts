@@ -8,6 +8,7 @@ import {
   system,
   withOrg,
 } from '@erxes/core-db';
+import { SETTLEABLE_STATUSES } from '@erxes/core-db/enums';
 import { and, eq, getTableColumns, inArray, ne, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { notFound } from '~/http/errors';
@@ -95,6 +96,7 @@ export const eventPayload = (
   methodSplit: invoice.methodSplit,
   metadata: invoice.metadata,
   lines: invoice.lines,
+  pointsAmount: invoice.pointsAmount,
 });
 
 /**
@@ -120,15 +122,30 @@ const settledWith = (tx: Db, kind: string, paymentIds: string[], exceptId: strin
       ),
     );
 
-/**
- * What a payment the gateway confirms settles: a pending invoice, and one that
- * was cancelled or expired while the payer was still paying (a gateway's cancel
- * is best effort). A payment the gateway took is recorded, never dropped.
- */
-const SETTLEABLE: Invoice['status'][] = ['pending', 'cancelled', 'expired'];
+/** A status a payment the gateway confirms settles (`SETTLEABLE_STATUSES`). */
+type Settleable = (typeof SETTLEABLE_STATUSES)[number];
 
-/** Not paid yet, so a payment the gateway confirms would settle it (`SETTLEABLE`). */
-export const settleable = (status: Invoice['status']) => SETTLEABLE.includes(status);
+/**
+ * Not paid yet, so a payment the gateway confirms would settle it: pending, or cancelled or
+ * expired while the payer was still paying. A payment the gateway took is recorded, never
+ * dropped.
+ */
+export const settleable = (status: Invoice['status']): status is Settleable =>
+  SETTLEABLE_STATUSES.some((open) => open === status);
+
+const SETTLEABLE = [...SETTLEABLE_STATUSES];
+
+/** What a settled invoice says paid it. */
+type Booked = { paidAmount: number; pointsAmount: number | null };
+
+/**
+ * What the gateway took, with what points paid before it. Once the invoice was cancelled or
+ * expired the caller gave the points back, so a payment after that pays the money alone.
+ */
+const bookedOf = (invoice: InvoiceRow, gatewayTook: number): Booked =>
+  invoice.status === 'cancelled' || invoice.status === 'expired'
+    ? { paidAmount: gatewayTook, pointsAmount: null }
+    : { paidAmount: gatewayTook + (invoice.pointsAmount ?? 0), pointsAmount: invoice.pointsAmount };
 
 /**
  * Settles the invoice with `paymentId` unless a gateway of the same kind
@@ -140,7 +157,7 @@ const settleWith = async (
   tx: Db,
   invoice: InvoiceRow,
   kind: string,
-  paidAmount: number,
+  booked: Booked,
   paymentId: string | null,
   brought: Record<string, unknown> | null,
 ) => {
@@ -154,7 +171,8 @@ const settleWith = async (
     .set({
       status: 'paid',
       paidAt: sql`now()`,
-      paidAmount,
+      paidAmount: booked.paidAmount,
+      pointsAmount: booked.pointsAmount,
       gatewayPaymentId: paymentId,
       payment: brought ? sql`${payment} || ${JSON.stringify(brought)}::jsonb` : undefined,
       updatedAt: sql`now()`,
@@ -188,29 +206,25 @@ const markPaid = async (
   brought: Record<string, unknown> | null,
 ) => {
   const offered = check.paymentIds ?? [check.paymentId];
-  // What the gateway took, and what points paid before it.
-  const paidAmount = check.paidAmount + (invoice.pointsAmount ?? 0);
+  // Read under a lock held to the end of the transaction: a cancel or an expiry
+  // may have landed since `refresh` read the invoice, and settling covers it too.
+  const was = await current(tx, invoice.id, true);
+  const settledFrom = was.status;
+
+  if (!settleable(settledFrom)) return was;
+
+  const booked = bookedOf(was, check.paidAmount);
 
   // One after another, in the same order for every invoice, so two checks never
   // wait on each other's locks.
   const settleFirst = async (index: number): Promise<InvoiceRow | undefined> => {
     if (index >= offered.length) return undefined;
 
-    const settled = await settleWith(
-      tx,
-      invoice,
-      kind,
-      paidAmount,
-      offered[index] ?? null,
-      brought,
-    );
+    const settled = await settleWith(tx, invoice, kind, booked, offered[index] ?? null, brought);
 
     return settled ?? settleFirst(index + 1);
   };
 
-  // Read under a lock held to the end of the transaction: a cancel or an expiry
-  // may have landed since `refresh` read the invoice, and settling covers it too.
-  const was = (await current(tx, invoice.id, true)).status;
   const paid = await settleFirst(0);
 
   if (!paid) {
@@ -225,10 +239,10 @@ const markPaid = async (
     return now;
   }
 
-  if (was !== 'pending')
+  if (settledFrom !== 'pending')
     log.warn(
-      { invoice: invoice.id, was },
-      'the payer paid an invoice that was no longer pending; recorded it as paid',
+      { invoice: invoice.id, was: settledFrom },
+      'the payer paid an invoice that was no longer pending; recorded what the gateway took as paid',
     );
 
   await settledByGateway(() =>
@@ -236,7 +250,7 @@ const markPaid = async (
       type: 'core.payment.paid',
       entityType: 'payment_invoice',
       entityId: invoice.id,
-      payload: { ...eventPayload(paid), paidAmount, gateway: kind },
+      payload: { ...eventPayload(paid), paidAmount: booked.paidAmount, gateway: kind, settledFrom },
     }),
   );
 

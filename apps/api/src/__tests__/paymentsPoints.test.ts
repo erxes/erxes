@@ -1,6 +1,8 @@
+import { paymentInvoices } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { test as testGateway } from '~/modules/integrations/gateways/test';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
 /** A sale for order `id`. */
@@ -144,9 +146,49 @@ describe('payments paid with loyalty points', { timeout: 240_000 }, () => {
       refundable: { amount: 6_000, gateway: 'partial' },
     });
     expect(await eventsOf('core.payment.paid', invoice.id)).toMatchObject([
-      { paidAmount: 10_000, gateway: 'test' },
+      { paidAmount: 10_000, pointsAmount: 4_000, settledFrom: 'pending', gateway: 'test' },
     ]);
   });
+
+  /** Ends a pending invoice: the plugin cancels it, or its time runs out. */
+  const end = async (id: string, how: 'cancelled' | 'expired') => {
+    if (how === 'cancelled') return t.hr().payments.cancelInvoice({ id });
+
+    await adminDb()
+      .update(paymentInvoices)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(paymentInvoices.id, id));
+
+    return t.hr().payments.getInvoice({ id });
+  };
+
+  it.each(['cancelled', 'expired'] as const)(
+    'books only the money the payer paid after the invoice was %s, its points given back',
+    async (ended) => {
+      const invoice = await t.hr().payments.createInvoice({
+        ...sale(`late-${ended}`, 10_000),
+        pointsAmount: 4_000,
+      });
+
+      expect(await end(invoice.id, ended)).toMatchObject({ status: ended });
+
+      // The event tells the plugin there were points to give back, and it reversed its spend.
+      expect(await eventsOf(`core.payment.${ended}`, invoice.id)).toMatchObject([
+        { pointsAmount: 4_000 },
+      ]);
+
+      // The payer paid the 6,000 at the gateway after all: the points no longer pay any of it.
+      expect(await t.owner().payments.payTestInvoice({ id: invoice.id })).toMatchObject({
+        status: 'paid',
+        paidAmount: 6_000,
+        pointsAmount: null,
+        refundable: { amount: 6_000 },
+      });
+      expect(await eventsOf('core.payment.paid', invoice.id)).toMatchObject([
+        { paidAmount: 6_000, pointsAmount: null, settledFrom: ended },
+      ]);
+    },
+  );
 
   it('refunds money through the gateway, records points given back, and counts both', async () => {
     const invoice = await t.hr().payments.createInvoice({

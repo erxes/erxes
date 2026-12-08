@@ -105,7 +105,7 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       type: 'core.payment.paid',
       entityType: 'payment_invoice',
       entityId: row.id,
-      payload: { ...eventPayload(row), paidAmount: row.amount, gateway: null },
+      payload: { ...eventPayload(row), paidAmount: row.amount, gateway: null, settledFrom: null },
     },
   ]);
   await recordAudit(client, {

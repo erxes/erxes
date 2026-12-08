@@ -82,6 +82,23 @@ describe('ebarimt receipts for sales paid partly with points', { timeout: 240_00
     });
   });
 
+  it('lists only the money of a sale paid at the gateway after its invoice was cancelled', async () => {
+    await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
+
+    const { method: _method, ...invoice } = sale('g1', 'card');
+    const opened = await t.hr().payments.createInvoice(invoice);
+
+    // The plugin gave the ₮220 of points back when the invoice was cancelled; the payer paid
+    // the ₮880 at the gateway after all.
+    await t.hr().payments.cancelInvoice({ id: opened.id });
+    await t.owner().payments.payTestInvoice({ id: opened.id });
+    await settle();
+    expect(lastPut()).toMatchObject({
+      totalAmount: 880,
+      payments: [{ code: 'PAYMENT_CARD', paidAmount: 880 }],
+    });
+  });
+
   it('takes points off the lines before tax when the config says discount', async () => {
     await saveEbarimt(t.owner(), { ...settings(), pointsAs: 'discount' });
 

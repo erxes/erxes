@@ -487,6 +487,12 @@ export const INVOICE_STATUSES = [
   'failed',
 ] as const;
 
+/**
+ * What a payment the gateway confirms settles: a pending invoice, and one cancelled or expired
+ * while the payer was still paying (a gateway's cancel is best effort).
+ */
+export const SETTLEABLE_STATUSES = ['pending', 'cancelled', 'expired'] as const;
+
 export const REFUND_STATUSES = ['succeeded', 'failed'] as const;
 export const REFUND_METHODS = ['gateway', 'manual'] as const;
 
