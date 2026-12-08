@@ -31,6 +31,18 @@
  *   });
  *   await core.forOrg(orgId).payments.refund({ id: invoice.id, reason: 'Out of stock' });
  *
+ * Loyalty points (scopes `loyalty:read`, `loyalty:write`; subscribe to `core.loyalty.changed`):
+ * core keeps the ledger of whole points, per programme a member set up to name the plugin; the
+ * plugin decides what earns how much. Paying with points: spend them, then record the payment
+ * (or create the invoice) with `pointsAmount`, their money worth; reverse the spend if it fails.
+ *
+ *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
+ *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });
+ *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `order:${order.id}:points` });
+ *   await core.forOrg(orgId).loyalty.reverse({ reverses: `order:${order.id}:points`, dedupeKey: `order:${order.id}:unpaid` });
+ *
+ * In tests, `loyaltyDouble()` from `@erxes/plugin-sdk/testing` stands in for core's loyalty.
+ *
  * Products (scopes `products:read`, `products:write`): one catalog per organisation, shared by plugins.
  * Prices are integers in the organisation's currency's smallest unit (`organizations.current()`).
  *
