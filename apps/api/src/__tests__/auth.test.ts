@@ -125,6 +125,10 @@ describe('sign-in (/core/v1/auth)', () => {
       animate: false,
     });
     expect((await (await signedIn()).api.auth.me({})).appearance.layout).toBe('sidebar');
+    // Saving one needs a signed-in member.
+    await expect(
+      server.browser().api.auth.updateAppearance({ layout: 'notch' }),
+    ).rejects.toMatchObject({ status: 401 });
   });
 
   it('fills a fresh organisation with example data once, for its owner', async () => {

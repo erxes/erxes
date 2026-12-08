@@ -3,6 +3,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMediaQuery, useToast } from 'erxes-ui';
 import { useSession } from '~/modules/auth/session';
+import { appearanceSaves } from './appearanceSaves';
 
 /** Below erxes-ui's mobile breakpoint, where app sidebars fold away too. */
 const NARROW = '(max-width: 1023px)';
@@ -41,24 +42,11 @@ export const useAppearance = () => {
   const appearance = useMemberAppearance();
   const { toast } = useToast();
   const client = useQueryClient();
-  const sessionKey = orpc.auth.me.queryKey();
-  const mutationKey = orpc.auth.updateAppearance.mutationKey();
 
   const update = useMutation(
     orpc.auth.updateAppearance.mutationOptions({
-      // A session read already on its way may predate this save: drop it before showing the
-      // change, and the read after the last save settles brings the account's state.
-      onMutate: async (change) => {
-        await client.cancelQueries({ queryKey: sessionKey });
-        client.setQueryData(sessionKey, (session) =>
-          session ? { ...session, appearance: { ...session.appearance, ...change } } : session,
-        );
-      },
+      ...appearanceSaves(client, orpc.auth.me.queryKey()),
       onError: (error) => toast({ variant: 'destructive', title: messageOf(error) }),
-      onSettled: () =>
-        client.isMutating({ mutationKey }) > 1
-          ? undefined
-          : client.invalidateQueries({ queryKey: sessionKey }),
     }),
   );
 
