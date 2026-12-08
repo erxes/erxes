@@ -129,6 +129,21 @@ describe('plugins in core’s settings', () => {
     expect(links(container).map(([, href]) => href)).not.toContain('/settings/integrations');
   });
 
+  it('links Loyalty programmes for a member with loyalty.view alone, and not without it', async () => {
+    member.can = (action) => action === 'loyalty.view';
+
+    const container = await renderSettings();
+
+    expect(links(container)).toContainEqual(['Loyalty programmes', '/settings/loyalty-programs']);
+
+    unmount();
+    member.can = (action) => action !== 'loyalty.view';
+
+    const without = await renderSettings();
+
+    expect(links(without).map(([, href]) => href)).not.toContain('/settings/loyalty-programs');
+  });
+
   it('sends a member to the catalog from an integration core does not list them', async () => {
     const container = await renderSettings('/settings/integrations/chat.archive', 'LINE');
 
