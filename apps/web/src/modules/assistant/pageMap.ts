@@ -3,6 +3,7 @@ import {
   ASSISTANT_PAGE_FIELDS_MAX,
   type AssistantPage,
   type AssistantPageAction,
+  type AssistantTourStep,
 } from '@erxes/core-contract';
 import { fillableFields } from 'erxes-ui';
 
@@ -72,7 +73,12 @@ const byLabel = (label: string) => {
   )?.element;
 };
 
-const pointed = ({ field, row, label }: AssistantPageAction) => {
+type PageTarget = Pick<AssistantTourStep, 'field' | 'row' | 'label'>;
+
+export const targetName = ({ field, row, label }: PageTarget) => field ?? label ?? row ?? '';
+
+/** The element a step names on the page shown now: a form field, a table row or a control. */
+export const targetOf = ({ field, row, label }: PageTarget) => {
   if (field) return shownFields().find(({ name }) => name === field)?.element;
 
   if (row) {
@@ -84,31 +90,17 @@ const pointed = ({ field, row, label }: AssistantPageAction) => {
   return label ? byLabel(label) : undefined;
 };
 
+export type Values = NonNullable<AssistantPageAction['values']>;
+
 export interface Target {
   name: string;
   element: Element;
 }
 
-export interface Ran {
-  targets: Target[];
-  missing: string[];
-}
-
-/** Points at, or fills, what the action names on the page shown now. */
-export const runOnPage = (action: AssistantPageAction): Ran => {
-  if (action.kind === 'point') {
-    const name = action.field ?? action.row ?? action.label ?? '';
-    const element = pointed(action);
-
-    return element
-      ? { targets: [{ name, element }], missing: [] }
-      : { targets: [], missing: [name] };
-  }
-
-  if (action.kind === 'open') return { targets: [], missing: [] };
-
+/** Fills the form fields on the page shown now; names no field takes are missing. */
+export const fillPage = (values: Values) => {
   const fields = shownFields();
-  const entries = Object.entries(action.values ?? {});
+  const entries = Object.entries(values);
   const fieldOf = (name: string) => fields.find((item) => item.name === name);
 
   const found = entries.flatMap(([name, value]) => {
@@ -120,21 +112,37 @@ export const runOnPage = (action: AssistantPageAction): Ran => {
   found.forEach(({ field, value }) => field.fill(value));
 
   return {
-    targets: found.map(({ field }) => ({ name: field.name, element: field.element })),
+    targets: found.map(({ field }): Target => ({ name: field.name, element: field.element })),
     missing: entries.flatMap(([name]) => (fieldOf(name) ? [] : [name])),
   };
 };
 
-/** Whether a target the action names is on the page yet. */
-export const isReady = (action: AssistantPageAction) =>
-  action.kind === 'point'
-    ? Boolean(pointed(action))
-    : action.kind === 'open' ||
-      Object.keys(action.values ?? {}).every((name) =>
-        shownFields().some((field) => field.name === name),
-      );
+export const canFill = (values: Values) =>
+  Object.keys(values).every((name) => shownFields().some((field) => field.name === name));
+
+export interface TourStep extends AssistantTourStep {
+  path: string;
+  advance: NonNullable<AssistantTourStep['advance']>;
+}
+
+/** A tour's steps with their pages; a point is a tour of one step. */
+export const stepsOf = (action: AssistantPageAction): TourStep[] => {
+  if (action.kind === 'point') {
+    return [{ ...action, path: action.path, advance: 'click' }];
+  }
+
+  let path = action.path;
+
+  return (action.steps ?? []).map((step) => {
+    path = step.path ?? path;
+
+    return { ...step, path, advance: step.advance ?? 'next' };
+  });
+};
 
 const trimmed = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
 
+export const isPath = (path: string, pathname: string) => trimmed(path) === trimmed(pathname);
+
 export const isOnPath = (action: AssistantPageAction, pathname: string) =>
-  trimmed(action.path) === trimmed(pathname);
+  isPath(action.path, pathname);
