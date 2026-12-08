@@ -11,9 +11,9 @@ export const useSavePortal = () => {
 
   return useMutation(
     orpc.portals.update.mutationOptions({
-      onSuccess: () => {
-        void client.invalidateQueries({ queryKey: orpc.portals.key() });
+      onSuccess: async () => {
         toast({ title: t('saved', 'Saved') });
+        await client.invalidateQueries({ queryKey: orpc.portals.key() });
       },
       onError: (failure) =>
         toast({

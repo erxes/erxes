@@ -47,7 +47,9 @@ const useStartTrip = () => {
   const { pathname, search } = location;
   const kept = z.json().safeParse(location.state);
 
-  return (to: string, back?: string) =>
+  return (to: string, back?: string) => {
+    if (to === pathname + search) return;
+
     setTrip({
       from: pathname + search,
       state: kept.success ? kept.data : null,
@@ -55,6 +57,7 @@ const useStartTrip = () => {
       label: back ?? null,
       away: false,
     });
+  };
 };
 
 /** Opens `to` to make something there; `back` names this page on the way back. */
