@@ -5,7 +5,7 @@ import {
   type AssistantPageAction,
   type AssistantTourStep,
 } from '@erxes/core-contract';
-import { fillableFields } from 'erxes-ui';
+import { mountedForms } from 'erxes-ui';
 
 const PANEL = '#assistant-panel';
 
@@ -34,7 +34,37 @@ const controlLabel = (element: Element) =>
       (element instanceof HTMLElement ? element.innerText : element.textContent),
   );
 
-const shownFields = () => fillableFields().filter(({ element }) => onPage(element));
+type MountedForm = ReturnType<typeof mountedForms>[number];
+
+const nameOf = (element: Element) =>
+  element.getAttribute('data-field') ?? element.getAttribute('name') ?? '';
+
+const ownerOf = (element: Element, forms: MountedForm[]) => {
+  const name = nameOf(element);
+  const owner = forms.find((form) => form.getValues(name) !== undefined);
+
+  return owner ?? (element.hasAttribute('data-field') ? forms[0] : undefined);
+};
+
+/** The fields of mounted forms that are on the page now, in page order. */
+const shownFields = () => {
+  const forms = mountedForms();
+  const seen = new Set<string>();
+
+  return [...document.querySelectorAll('[data-field], [name]')].flatMap((element) => {
+    const name = nameOf(element);
+    const form = name && !seen.has(name) ? ownerOf(element, forms) : undefined;
+
+    if (!form || !onPage(element)) return [];
+
+    seen.add(name);
+
+    const fill = (value: unknown) =>
+      form.setValue(name, value, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
+
+    return [{ name, element, fill }];
+  });
+};
 
 const shownControls = () =>
   [...document.querySelectorAll(CONTROLS)]
