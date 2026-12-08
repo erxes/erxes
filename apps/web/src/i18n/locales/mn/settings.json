@@ -1708,6 +1708,7 @@
     "confirm-deactivate-team-members": "Сонгосон {{count}} багийн гишүүнийг идэвхгүй болгохдоо итгэлтэй байна уу?",
     "success": "Амжилттай",
     "team-members-deactivated": "{{count}} багийн гишүүн амжилттай идэвхгүй боллоо",
+    "team-members-activated": "{{count}} багийн гишүүн идэвхжлээ",
     "something-went-wrong": "Алдаа гарлаа",
     "confirm-delete-team-members": "Сонгосон {{count}} багийн гишүүнийг устгахдаа итгэлтэй байна уу?",
     "team-member-deleted": "Багийн гишүүн амжилттай устгагдлаа",

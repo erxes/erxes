@@ -14,7 +14,13 @@ export const MemberPanelActions = ({ user }: { user: User }) => {
   const [resettingPassword, setResettingPassword] = useState(false);
   const permissions = useMemberPermissions(user);
 
-  if (!permissions?.canSetPassword && !permissions?.canToggle) return null;
+  if (
+    !permissions?.canSetPassword &&
+    !permissions?.canToggle &&
+    !permissions?.canResendInvitation
+  ) {
+    return null;
+  }
 
   return (
     <>

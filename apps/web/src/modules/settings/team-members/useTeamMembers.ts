@@ -1,19 +1,28 @@
 import type { User } from '@erxes/core-contract';
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useListFilterParams, useToast } from 'erxes-ui';
+import { parseAsBoolean, useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { patchCachedRecord, useCursorList } from '~/lib/cursorList';
 import { useCan, useSession } from '~/modules/auth/session';
 import { TEAM_MEMBER_CURSOR_SESSION_KEY } from './constants';
 
+/** The list's Deactivated tab (`?deactivated=true`): only those switched off, to switch back on. */
+export const useDeactivatedTab = () =>
+  useQueryState('deactivated', parseAsBoolean.withDefault(false));
+
 /**
  * The list's filter bar: its conditions and search. Deactivated members stay out until a
- * condition asks about status, so the list opens on those who work here.
+ * condition asks about status, so the list opens on those who work here; the Deactivated tab
+ * shows only them.
  */
 const useTeamMemberFilters = () => {
   const { filter, search } = useListFilterParams();
+  const [deactivated] = useDeactivatedTab();
   const byStatus = filter?.includes('"subject.status"') ?? false;
+
+  if (deactivated) return { filter, search, isActive: false };
 
   return { filter, search, ...(byStatus ? {} : { isActive: true }) };
 };
@@ -94,15 +103,19 @@ export const useTeamMemberDisable = () => {
 };
 
 /**
- * Disables several members (command bar), one request each; resolves with how
- * many were disabled and fails only when none were.
+ * Deactivates or activates several members (command bar), one request each; resolves with how
+ * many changed and fails only when none did.
  */
-export const useTeamMembersDeactivate = () => {
+export const useTeamMembersSetDisabled = () => {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: async (ids: string[]) => {
-      const results = await Promise.allSettled(ids.map((id) => orpc.users.disable.call({ id })));
+    mutationFn: async ({ ids, disabled }: { ids: string[]; disabled: boolean }) => {
+      const results = await Promise.allSettled(
+        ids.map((id) =>
+          disabled ? orpc.users.disable.call({ id }) : orpc.users.enable.call({ id }),
+        ),
+      );
 
       const failed = results.find(
         (result): result is PromiseRejectedResult => result.status === 'rejected',
@@ -117,6 +130,41 @@ export const useTeamMembersDeactivate = () => {
     onSettled: () => client.invalidateQueries({ queryKey: orpc.users.key() }),
   });
 };
+
+/** Sends an invitation again to a member who hasn't accepted it yet, and toasts either way. */
+export const useResendInvitation = () => {
+  const { toast } = useToast();
+  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+
+  return useMutation(
+    orpc.users.resendInvitation.mutationOptions({
+      onSuccess: () => toast({ variant: 'success', title: t('invitation-resent') }),
+      onError: (error) =>
+        toast({
+          variant: 'destructive',
+          title: t('invitation-resend-failed'),
+          description: messageOf(error),
+        }),
+    }),
+  );
+};
+
+/**
+ * Sends invitations again to several members (command bar), one request each; resolves with
+ * how many went and how many failed.
+ */
+export const useResendInvitations = () =>
+  useMutation({
+    mutationFn: async (ids: string[]) => {
+      const results = await Promise.allSettled(
+        ids.map((id) => orpc.users.resendInvitation.call({ id })),
+      );
+
+      const sent = results.filter((result) => result.status === 'fulfilled').length;
+
+      return { sent, failed: results.length - sent };
+    },
+  });
 
 /** Invites every row in one request, all or none. */
 export const useTeamMembersInvite = () => {
@@ -181,7 +229,7 @@ export const useTeamMemberSetPassword = () => {
 /** What the signed-in member may do to `user` (the API enforces the same rules). */
 export const permissionsFor = (
   me: Pick<User, 'id' | 'role'>,
-  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind'>,
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status'>,
   can: (action: string) => boolean,
 ) => {
   const self = user.id === me.id;
@@ -195,6 +243,8 @@ export const permissionsFor = (
     canEditEmail: !notPerson && (self || (manager && ownerRights)),
     canChangeRole: manager && !self && ownerRights && !notPerson,
     canToggle: manages && !self && ownerRights,
+    /** Someone invited who hasn't accepted yet gets the email again. */
+    canResendInvitation: can('team.invite') && user.status === 'invited' && user.canSignIn,
     canSetPassword: manager && !self && ownerRights && user.canSignIn,
     /** Owners always sign in. */
     canChangeSignIn: manager && !self && !notPerson && user.role !== 'owner',
@@ -205,7 +255,7 @@ export const permissionsFor = (
 
 /** `permissionsFor` the signed-in member. */
 export const useMemberPermissions = (
-  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind'> | undefined,
+  user: Pick<User, 'id' | 'role' | 'canSignIn' | 'kind' | 'status'> | undefined,
 ) => {
   const { user: me } = useSession();
   const can = useCan();
