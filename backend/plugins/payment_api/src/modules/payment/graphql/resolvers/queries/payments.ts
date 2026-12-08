@@ -29,6 +29,26 @@ const generateFilterQuery = (params: IParam) => {
   return query;
 };
 
+// Shop credentials that stay server-side: the client portal token used by
+// cpPayments is sent from the portal's browser, so treat its answers as public
+const CLIENT_PORTAL_HIDDEN_CONFIG = ['tokiApiKey', 'tokiPassword'];
+
+const withoutHiddenConfig = <T extends { config?: Record<string, unknown> }>(
+  payment: T,
+): T => {
+  if (!payment.config) {
+    return payment;
+  }
+
+  const config = { ...payment.config };
+
+  for (const key of CLIENT_PORTAL_HIDDEN_CONFIG) {
+    delete config[key];
+  }
+
+  return { ...payment, config };
+};
+
 const queries: Record<string, Resolver> = {
   async payments(_root, args, { models }: IContext) {
     const filter: any = {};
@@ -55,7 +75,11 @@ const queries: Record<string, Resolver> = {
       filter.kind = args.kind;
     }
 
-    return models.PaymentMethods.find(filter).sort({ type: 1 }).lean();
+    const payments = await models.PaymentMethods.find(filter)
+      .sort({ type: 1 })
+      .lean();
+
+    return payments.map(withoutHiddenConfig);
   },
 
   async paymentsTotalCount(

@@ -75,9 +75,10 @@ export type TokiMiniProgramData = {
   callbackUrl: string;
 };
 
-// Saved as transaction.response and read by the payment widget
+// Saved as transaction.response and read by the payment widget. No
+// miniProgram when it can't be confirmed (production without the API key).
 export type TokiInvoiceResult = {
-  miniProgram: TokiMiniProgramData;
+  miniProgram?: TokiMiniProgramData;
   requestId?: string;
   transactionId?: string;
   qrData?: string;
@@ -541,20 +542,32 @@ export class TokiAPI extends BaseAPI {
     };
   }
 
+  // In production Toki confirms mini-program payments only with the shop's
+  // API key, so without it the mini program is not offered at all
+  private get canConfirmMiniProgram() {
+    return this.environment === 'staging' || !!this.apiKey;
+  }
+
   async createInvoice(transaction: ITransactionDocument) {
     const transactionId = String(transaction._id);
     const description = transaction.description || 'Payment';
 
-    // What the shop page passes to Toki's buy() inside the Toki app
-    const result: TokiInvoiceResult = {
-      miniProgram: {
+    if (!this.canConfirmMiniProgram && !this.hasQrCredentials) {
+      throw new Error('Toki API key is not set in the Toki payment settings');
+    }
+
+    const result: TokiInvoiceResult = {};
+
+    if (this.canConfirmMiniProgram) {
+      // What the shop page passes to Toki's buy() inside the Toki app
+      result.miniProgram = {
         merchantId: this.merchantId,
         amount: transaction.amount,
         orderId: transactionId,
         description,
         callbackUrl: this.callbackUrl,
-      },
-    };
+      };
+    }
 
     if (!this.hasQrCredentials) {
       return result;
@@ -753,33 +766,55 @@ export class TokiAPI extends BaseAPI {
       // Paid inside the Toki app: Toki's callback stored these
       const transactionId = String(transaction._id);
       const miniProgram = await getMiniProgramPayment(transactionId);
+      let miniProgramError: unknown;
+
       if (miniProgram) {
-        const status = await this.checkMiniProgramPayment(
-          transaction,
-          miniProgram,
-        );
+        try {
+          const status = await this.checkMiniProgramPayment(
+            transaction,
+            miniProgram,
+          );
 
-        if (status !== PAYMENT_STATUS.PAID) {
-          return status;
+          if (status === PAYMENT_STATUS.PAID) {
+            // Without models the payment cannot be claimed, so not paid yet
+            if (!this.models) {
+              console.warn(
+                '[TOKI][CHECK] No models; cannot settle',
+                transactionId,
+              );
+              return PAYMENT_STATUS.PENDING;
+            }
+
+            await settleMiniProgramPayment(
+              this.models,
+              transactionId,
+              miniProgram,
+            );
+
+            return PAYMENT_STATUS.PAID;
+          }
+        } catch (e) {
+          // Kept for after the QR check: a bad callback must not hide a QR
+          miniProgramError = e;
         }
-
-        // Without models the payment cannot be claimed, so it is not paid yet
-        if (!this.models) {
-          console.warn('[TOKI][CHECK] No models; cannot settle', transactionId);
-          return PAYMENT_STATUS.PENDING;
-        }
-
-        await settleMiniProgramPayment(this.models, transactionId, miniProgram);
-
-        return PAYMENT_STATUS.PAID;
       }
 
       const requestId = transaction.response?.requestId;
       if (requestId && this.hasQrCredentials) {
-        return await this.checkQr(requestId);
+        const qrStatus = await this.checkQr(requestId);
+
+        // While a Toki-app payment is unconfirmed, only a paid QR decides;
+        // an expired QR must not end the re-checks
+        if (qrStatus === PAYMENT_STATUS.PAID || !miniProgram) {
+          return qrStatus;
+        }
       }
 
-      // Nothing to check yet (mini-program payment without a callback so far)
+      if (miniProgramError) {
+        throw miniProgramError;
+      }
+
+      // Not confirmed yet, or no callback so far
       return PAYMENT_STATUS.PENDING;
     } catch (e) {
       console.error('[TOKI][CHECK] Error', e);

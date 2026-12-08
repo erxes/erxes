@@ -77,19 +77,27 @@
     the customer's `token` as `Authorization: Bearer` and the shop's `api-key`
     (`tokiApiKey`, the same key as the client portal's Toki login). The doc's
     `apps.toki.mn/jump` host with the fixed `im_api_key: shoppy123` answers
-    "Invalid token provided" in production, so only
-    `tokiEnvironment: 'staging'` still uses it, with Toki's test merchant.
+    "Invalid token provided" in production. `tokiEnvironment: 'staging'`
+    still uses the doc's staging host, `staging-apps.toki.mn/jump`, with that
+    key and Toki's test merchant.
     What the callback brought is kept in Redis before Toki is asked, so the
     invoice re-check jobs can still confirm it when Toki can't right away.
     Only the latest unconfirmed callback is kept, and it never replaces a
     confirmed payment. One order binds one Toki payment
     (`response.tokiTransRequestId`, set conditionally): a second one is
-    refused and logged for a refund. A production setup without QR must have
-    the API key (`validateTokiConfig`).
+    refused and logged for a refund. In production the mini program needs
+    the API key: `validateTokiConfig` requires it when there is no QR, and
+    without it `createInvoice` leaves out `miniProgram` (and fails when there
+    is no QR either), so nobody pays a payment that can't be confirmed.
   - Merchant QR: only when both QR username and password are set. Logs in to
     `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
     creates the QR with `payment-request/merchant-qr`. A QR failure is returned
-    as `qrError` next to the still-valid `miniProgram` data.
+    as `qrError` next to the still-valid `miniProgram` data. `check()` asks
+    about the QR even when a mini-program callback is stored; while that
+    callback is unconfirmed, only a paid QR changes the status, so an expired
+    QR doesn't stop the re-checks.
+  - `cpPayments` (client portal) leaves `tokiApiKey` and `tokiPassword` out of
+    `config`: the portal's token comes from its browser.
     The widget's `TokiForm` uses the bridge when the Toki app injected it,
     otherwise shows the QR, otherwise tells the customer to open the shop in Toki.
 
