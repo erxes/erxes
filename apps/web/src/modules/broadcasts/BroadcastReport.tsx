@@ -12,6 +12,7 @@ import { PacingBanner } from './PacingBanner';
 import { PreviewPanel } from './PreviewPanel';
 import { RecipientsTable } from './RecipientsTable';
 import { RepeatPanel } from './repeat/RepeatPanel';
+import { useOrgDateTime } from './useOrgDateTime';
 
 const Tile = ({ label, value, note }: { label: string; value: string; note?: string }) => (
   <div className="rounded-lg border bg-background p-4">
@@ -112,7 +113,7 @@ const Tiles = ({ broadcast }: { broadcast: Broadcast }) => {
 /** A broadcast that went or is going: its numbers, its recipients and its copy. */
 export const BroadcastReport = ({ broadcast }: { broadcast: Broadcast }) => {
   const { t } = useTranslation('broadcasts');
-  const fmt = useFormat();
+  const orgDateTime = useOrgDateTime();
   const can = useCan();
 
   return (
@@ -140,9 +141,9 @@ export const BroadcastReport = ({ broadcast }: { broadcast: Broadcast }) => {
           )}
           <p className="text-sm text-muted-foreground">
             {broadcast.startedAt &&
-              t('started', 'Started {{when}}', { when: fmt.dateTime(broadcast.startedAt) })}
+              t('started', 'Started {{when}}', { when: orgDateTime(broadcast.startedAt) })}
             {broadcast.finishedAt &&
-              ` · ${t('finished', 'finished {{when}}', { when: fmt.dateTime(broadcast.finishedAt) })}`}
+              ` · ${t('finished', 'finished {{when}}', { when: orgDateTime(broadcast.finishedAt) })}`}
           </p>
           {broadcast.total > 0 && (
             <>

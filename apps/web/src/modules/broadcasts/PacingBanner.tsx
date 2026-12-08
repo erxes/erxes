@@ -2,8 +2,9 @@ import type { Broadcast } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconClockPause } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { cn, useFormat } from 'erxes-ui';
+import { cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useOrgDateTime } from './useOrgDateTime';
 
 /** Whether the organisation's emails wait now, asked while an email broadcast is sending. */
 const usePacing = (broadcast: Broadcast) =>
@@ -21,7 +22,7 @@ const usePacing = (broadcast: Broadcast) =>
  */
 export const PacingBanner = ({ broadcast }: { broadcast: Broadcast }) => {
   const { t } = useTranslation('broadcasts');
-  const fmt = useFormat();
+  const orgDateTime = useOrgDateTime();
   const pacing = usePacing(broadcast);
   const waiting = broadcast.stats.queued + broadcast.stats.sending;
 
@@ -45,7 +46,7 @@ export const PacingBanner = ({ broadcast }: { broadcast: Broadcast }) => {
           )
         : t('pacing-limit', 'Sending is paced: {{count}} held until {{when}}', {
             count: waiting,
-            when: pacing.until ? fmt.dateTime(pacing.until) : '',
+            when: pacing.until ? orgDateTime(pacing.until) : '',
           })}
     </p>
   );
