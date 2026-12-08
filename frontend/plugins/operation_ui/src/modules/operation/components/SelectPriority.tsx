@@ -169,13 +169,10 @@ const SelectPriorityRoot = ({
 };
 
 const SelectPriorityFilterView = ({ queryKey }: { queryKey?: string }) => {
-  const [priority, setPriority] = useQueryState<string>(queryKey || 'priority');
+  const [priority, setPriority] = useQueryState<number>(queryKey || 'priority');
   return (
     <Filter.View filterKey={queryKey || 'priority'}>
-      <SelectPriorityProvider
-        value={Number(priority)}
-        onValueChange={(value) => setPriority(String(value))}
-      >
+      <SelectPriorityProvider value={priority} onValueChange={setPriority}>
         <SelectPriorityContent />
       </SelectPriorityProvider>
     </Filter.View>
@@ -190,13 +187,13 @@ const SelectPriorityFilterBar = ({
   iconOnly?: boolean;
   queryKey?: string;
 }) => {
-  const [priority, setPriority] = useQueryState<string>(queryKey || 'priority');
+  const [priority, setPriority] = useQueryState<number>(queryKey || 'priority');
   const [open, setOpen] = useState(false);
   return (
     <SelectPriorityProvider
-      value={Number(priority)}
+      value={priority}
       onValueChange={(value) => {
-        setPriority(String(value));
+        setPriority(value);
         setOpen(false);
       }}
     >
