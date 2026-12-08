@@ -6384,6 +6384,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "route_key": {
+          "name": "route_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "secret_id": {
           "name": "secret_id",
           "type": "text",
@@ -6503,6 +6509,28 @@
           ],
           "isUnique": false,
           "where": "\"core_integration_subscriptions\".\"next_poll_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_integration_subscriptions_route_idx": {
+          "name": "core_integration_subscriptions_route_idx",
+          "columns": [
+            {
+              "expression": "app",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "route_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core_integration_subscriptions\".\"route_key\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
