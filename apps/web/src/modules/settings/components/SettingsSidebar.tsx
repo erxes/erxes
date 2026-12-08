@@ -39,6 +39,7 @@ import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
 import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
+import { settingsReturnTo } from './settingsReturn';
 
 interface SettingsPath {
   name: string;
@@ -164,21 +165,6 @@ function SettingsNavigationGroup({
   );
 }
 
-/** The last address outside settings: where "Exit settings" goes. */
-let returnTo: string = paths.home;
-
-/**
- * Keeps the return address current; `MainLayout` calls it on every page. A history distance
- * would miscount, since nuqs adds entries for query changes without advancing the router's index.
- */
-export const useSettingsReturn = () => {
-  const { pathname, search } = useLocation();
-
-  useEffect(() => {
-    if (!pathname.startsWith(paths.settings.root)) returnTo = pathname + search;
-  }, [pathname, search]);
-};
-
 const useActiveItemInView = () => {
   const { pathname } = useLocation();
   const content = useRef<HTMLDivElement>(null);
@@ -201,7 +187,7 @@ function SettingsExitButton() {
   const navigate = useNavigate();
   const { t } = useTranslation('common', { keyPrefix: 'sidebar' });
 
-  const handleExitSettings = () => void navigate(returnTo);
+  const handleExitSettings = () => void navigate(settingsReturnTo());
 
   return (
     <Sidebar.Header variant="sticky">
