@@ -35,6 +35,8 @@ const SCOPE_LABELS: Record<string, string> = {
   'files:read': 'Read files',
   'files:write': 'Upload and delete files',
   'live:write': 'Refresh its screens live',
+  'loyalty:read': 'Read loyalty programmes and customers’ and companies’ points',
+  'loyalty:write': 'Give, spend and reverse loyalty points, and set tiers',
   'notifications:write': 'Send notifications to team members',
   'payments:read': 'Read invoices and refunds',
   'payments:write': 'Create invoices and refunds',
