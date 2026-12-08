@@ -1,5 +1,8 @@
 import { cn } from 'erxes-ui';
-import { type FrameStyle, frameFillVars } from './frames';
+import type { Appearance } from '@erxes/core-contract/authAppearance';
+import { frameFillVars, resolveFrameStyle } from './frames';
+
+type FrameColor = Appearance['frameColor'];
 
 const PARTICLE_COUNT = 18;
 
@@ -25,10 +28,10 @@ const Particle = ({ effect, index }: { effect: 'snow' | 'petals'; index: number 
 
 /**
  * The frame's ground behind a framed layout, with its theme's motion when it has one. Still,
- * the aurora's glows stay put and nothing falls.
+ * the aurora's glows and the snow or petals stay where they are.
  */
-export const FrameBackdrop = ({ frame, still }: { frame: FrameStyle; still: boolean }) => {
-  const effect = still && frame.effect !== 'aurora' ? undefined : frame.effect;
+export const FrameBackdrop = ({ color, still }: { color: FrameColor; still: boolean }) => {
+  const { effect, ...frame } = resolveFrameStyle(color);
   const cssVariables = frameFillVars(frame);
 
   return (

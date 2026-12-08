@@ -7,39 +7,54 @@ import { useSession } from '~/modules/auth/session';
 /** Below erxes-ui's mobile breakpoint, where app sidebars fold away too. */
 const NARROW = '(max-width: 1023px)';
 
+/** What a member who never chose sees, and what a session from an older API falls back to. */
+const DEFAULT_APPEARANCE: Appearance = {
+  layout: 'default',
+  navPosition: 'start',
+  frameColor: 'indigo',
+  animate: true,
+};
+
+/** The member's choices with the defaults filled in, so a session without them still draws. */
+export const useMemberAppearance = (): Appearance => ({
+  ...DEFAULT_APPEARANCE,
+  ...useSession().appearance,
+});
+
 /** On a narrow screen a frame would take room the page needs. */
 export const useNarrowScreen = () => useMediaQuery(NARROW);
 
 /** The layout the app draws: Default on a narrow screen, the member's choice once it is wide. */
 export const useShownLayout = (): Appearance['layout'] => {
-  const { appearance } = useSession();
+  const { layout } = useMemberAppearance();
 
-  return useNarrowScreen() ? 'default' : appearance.layout;
+  return useNarrowScreen() ? 'default' : layout;
 };
 
 /**
  * The member's layout around the app, saved on their account so it follows them to every
- * device. A change shows at once everywhere the session is read; a failed save reloads it.
+ * device. A change shows at once everywhere the session is read. Once the last save settles,
+ * the session is read again, so a failed save or replies arriving out of order end on what
+ * the account holds.
  */
 export const useAppearance = () => {
-  const { appearance } = useSession();
+  const appearance = useMemberAppearance();
   const { toast } = useToast();
   const client = useQueryClient();
   const sessionKey = orpc.auth.me.queryKey();
-
-  const put = (change: Partial<Appearance>) =>
-    client.setQueryData(sessionKey, (session) =>
-      session ? { ...session, appearance: { ...session.appearance, ...change } } : session,
-    );
+  const mutationKey = orpc.auth.updateAppearance.mutationKey();
 
   const update = useMutation(
     orpc.auth.updateAppearance.mutationOptions({
-      onMutate: put,
-      onSuccess: put,
-      onError: (error) => {
-        void client.invalidateQueries({ queryKey: sessionKey });
-        toast({ variant: 'destructive', title: messageOf(error) });
-      },
+      onMutate: (change) =>
+        client.setQueryData(sessionKey, (session) =>
+          session ? { ...session, appearance: { ...session.appearance, ...change } } : session,
+        ),
+      onError: (error) => toast({ variant: 'destructive', title: messageOf(error) }),
+      onSettled: () =>
+        client.isMutating({ mutationKey }) > 1
+          ? undefined
+          : client.invalidateQueries({ queryKey: sessionKey }),
     }),
   );
 

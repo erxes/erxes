@@ -4,11 +4,8 @@ import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
-import { FrameBackdrop } from '~/modules/appearance/FrameBackdrop';
-import { resolveFrameStyle } from '~/modules/appearance/frames';
-import { useShownLayout } from '~/modules/appearance/useAppearance';
+import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
-import { useSession } from '~/modules/auth/session';
 import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
@@ -25,6 +22,12 @@ import { LIST_VIEWS } from '~/modules/views/listViews';
 const PluginFloatingWidgets = lazyNamed(
   () => import('~/modules/plugins/PluginFloatingWidgets'),
   'PluginFloatingWidgets',
+);
+
+/** The frame around a Notch or Sidebar layout, loaded only by members who chose one. */
+const FrameBackdrop = lazyNamed(
+  () => import('~/modules/appearance/FrameBackdrop'),
+  'FrameBackdrop',
 );
 
 const ReturnTrip = lazyNamed(
@@ -72,7 +75,7 @@ export const MainLayout = () => {
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 
-  const { appearance } = useSession();
+  const appearance = useMemberAppearance();
   const layout = useShownLayout();
   const framed = layout !== 'default';
   const atEnd = framed && appearance.navPosition === 'end';
@@ -93,10 +96,9 @@ export const MainLayout = () => {
       >
         {framed && (
           <div className="contents print:hidden">
-            <FrameBackdrop
-              frame={resolveFrameStyle(appearance.frameColor)}
-              still={!appearance.animate}
-            />
+            <Suspense fallback={null}>
+              <FrameBackdrop color={appearance.frameColor} still={!appearance.animate} />
+            </Suspense>
           </div>
         )}
         <div className="contents print:hidden">

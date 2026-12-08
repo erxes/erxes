@@ -359,9 +359,14 @@
     animation-name: frame-petal-fall;
   }
 
-  /* The member turned the frame's motion off: the glows hold still, as with reduced motion. */
+  /* The member turned the frame's motion off: the glows hold still, as with reduced motion,
+     and the snow or petals stop where they are. */
   .frame-fill[data-still] > .frame-glow {
     animation: none;
+  }
+
+  .frame-fill[data-still] > .frame-particle {
+    animation-play-state: paused;
   }
 }
 
