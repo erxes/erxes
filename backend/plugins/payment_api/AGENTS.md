@@ -229,9 +229,11 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   (`SET NX`, 365 days), rejects ids already saved on another transaction, and
   saves `response.tokiTransRequestId`. The callback and status polling both
   go through it; a rejected or still-pending payment claims nothing.
-- The Toki customer token stays in Redis (`toki_mp_<transactionId>`, 7 days),
-  never in `transaction.response`, which GraphQL can read. An unverified
-  callback never overwrites a stored one.
+- The Toki customer token stays in Redis for 7 days, never in
+  `transaction.response`, which GraphQL can read: `toki_mp_<transactionId>`
+  once confirmed, `toki_mp_unverified_<transactionId>` for the latest
+  unconfirmed callback. A newer unconfirmed callback replaces the older one;
+  neither replaces a confirmed payment.
 - Toki mini-program callbacks are server-to-server: reply
   `{ status: 'success' }`, never redirect. Toki QR redirects whose payment is
   cancelled, failed or expired record that status on a pending transaction
@@ -248,6 +250,8 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
 - `pnpm nx lint payment_api`
 - `pnpm nx build payment_api`
 - `node --test backend/plugins/payment_api/src/utils/__tests__/legacyContentTypes.test.cjs`
+- `node --test backend/plugins/payment_api/src/apis/toki/__tests__/api.test.cjs`
+  (Toki rules offline: Toki, Redis and the models are fakes)
 - Smoke: pay a test invoice with a `contentType`, confirm the owning plugin's
   `payments` queue receives one `callback` job with `status: paid`.
 - Smoke: call `invoiceEdit` as a user in `payment:admin` (succeeds) and as a
