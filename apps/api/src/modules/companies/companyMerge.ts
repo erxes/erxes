@@ -7,6 +7,7 @@ import { unique } from '~/lib/contacts';
 import { combineContacts, pickedRow, pickFields } from '~/lib/merge';
 import { contactsMerged } from '~/modules/activities/contactHistory';
 import { mergeHostValues } from '~/modules/dataExtensions/hostRecords';
+import { mergeLoyalty } from '~/modules/loyalty/merge';
 import { copyTags } from '~/modules/tags/tagLinks';
 import { type CompanyRow, findCompany, inOrg, selectCompanies } from './companyRows';
 
@@ -89,6 +90,7 @@ export const mergeCompanies = async (input: CompanyMerge) => {
   const otherIds = others.map((other) => other.id);
 
   await moveRelations(tx, keep.id, otherIds);
+  await mergeLoyalty(tx, { ownerType: 'company', keepId: keep.id, otherIds });
   await mergeHostValues(tx, 'core.company', keep.id, otherIds);
   await tx.delete(companies).where(inArray(companies.id, otherIds));
 
