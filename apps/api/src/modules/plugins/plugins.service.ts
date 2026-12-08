@@ -62,7 +62,10 @@ const approveNewScopes = async (tx: Db, plugin: string, manifest: PluginManifest
   );
 };
 
-/** Installs every plugin row in every organisation, in one insert. */
+/**
+ * Installs every plugin row in every organisation, in one insert. Each installation it makes runs
+ * the plugin's `onInstall` jobs, as an owner installing it does (a copy of core's branches).
+ */
 const installAll = async (
   tx: Db,
   orgIds: string[],
@@ -72,7 +75,19 @@ const installAll = async (
     rows.map((row) => ({ orgId, plugin: row.name, grantedScopes: requestedScopes(row) })),
   );
 
-  if (values.length) await tx.insert(pluginInstallations).values(values).onConflictDoNothing();
+  if (!values.length) return;
+
+  const made = await tx.insert(pluginInstallations).values(values).onConflictDoNothing().returning({
+    orgId: pluginInstallations.orgId,
+    plugin: pluginInstallations.plugin,
+    updatedAt: pluginInstallations.updatedAt,
+  });
+
+  const jobsOf = new Map(rows.map((row) => [row.name, row.manifest?.jobs]));
+
+  await inOrder(made, (row) =>
+    queueInstallJobs(tx, row.orgId, row.plugin, jobsOf.get(row.plugin), row.updatedAt),
+  );
 };
 
 /**
