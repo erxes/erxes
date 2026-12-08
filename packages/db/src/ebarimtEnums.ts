@@ -35,6 +35,12 @@ export const EBARIMT_PRINT_BLOCKS = [
   'footer',
 ] as const;
 
+/**
+ * How a config sends what loyalty points paid of an invoice (`pointsAmount`): as a non-cash
+ * payment, with tax on the whole sale, or as a discount off the lines before tax.
+ */
+export const EBARIMT_POINTS_AS = ['payment', 'discount'] as const;
+
 /** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
 export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
 

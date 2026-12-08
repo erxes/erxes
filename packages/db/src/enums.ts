@@ -353,6 +353,9 @@ export const PLUGIN_SCOPES = [
   'files:write',
   'inventories:write',
   'live:write',
+  /** Read loyalty points, and earn, spend, reverse and set tiers, in the programmes that list it. */
+  'loyalty:read',
+  'loyalty:write',
   'notifications:write',
   'payments:read',
   'payments:write',
@@ -460,14 +463,17 @@ export const IMPORT_ROW_ACTIONS = ['create', 'update', 'skip', 'error'] as const
 
 // ─── Payments ───────────────────────────────────────────────────────────────
 
+/** The money a payment taken outside a gateway is recorded with: what a split's shares name. */
+export const MONEY_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+
+/** A recorded payment's method: its money, or `points` when loyalty points pay all of it. */
+export const RECORDED_PAYMENT_METHODS = [...MONEY_PAYMENT_METHODS, 'points'] as const;
+
 /**
  * How an invoice was paid: through its gateway, or recorded as taken outside
- * one (cash, a card terminal, a bank transfer).
+ * one (cash, a card terminal, a bank transfer, or loyalty points alone).
  */
-export const PAYMENT_METHODS = ['gateway', 'cash', 'card', 'transfer'] as const;
-
-/** The methods a payment taken outside a gateway is recorded with. */
-export const RECORDED_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+export const PAYMENT_METHODS = ['gateway', ...RECORDED_PAYMENT_METHODS] as const;
 
 /** How a gateway refunds: any part, only the whole payment, or not at all. */
 export const GATEWAY_REFUND_KINDS = ['partial', 'full', 'none'] as const;
@@ -510,6 +516,8 @@ export * from './bankEnums';
 export * from './ebarimtEnums';
 
 export * from './integrationEnums';
+
+export * from './loyaltyEnums';
 
 /**
  * A portal's customer key: `secret` for its server, `publishable` for its web and mobile apps
