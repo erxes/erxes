@@ -1,30 +1,31 @@
 // @vitest-environment happy-dom
-import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { act } from 'react';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { act, type ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { Toaster } from '../../components/toaster';
 import { loaded, settle, setupPageRender } from '../../lib/render-page';
 import { ReportPageContainer, ReportTable } from './Report';
 
 const render = setupPageRender();
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 /** The report page at an address, once its code (which loads on first use) is in. */
-const page = async (
-  searchParams: string,
-  onUrlUpdate?: OnUrlUpdateFunction,
-  onExport?: () => void,
-) => {
+const page = async (props: Omit<ComponentProps<typeof ReportPageContainer>, 'children'> = {}) => {
   render(
-    <ReportPageContainer onExport={onExport}>
-      <ReportTable>
-        <ReportTable.Body>
-          <ReportTable.Row>
-            <ReportTable.Cell>Cash</ReportTable.Cell>
-          </ReportTable.Row>
-        </ReportTable.Body>
-      </ReportTable>
-    </ReportPageContainer>,
-    searchParams,
-    onUrlUpdate,
+    <>
+      <Toaster />
+      <ReportPageContainer {...props}>
+        <ReportTable>
+          <ReportTable.Body>
+            <ReportTable.Row>
+              <ReportTable.Cell>Cash</ReportTable.Cell>
+            </ReportTable.Row>
+          </ReportTable.Body>
+        </ReportTable>
+      </ReportPageContainer>
+    </>,
   );
   await loaded(() => size() !== undefined);
   await settle();
@@ -40,7 +41,7 @@ const size = () =>
 
 describe('ReportPageContainer', () => {
   it('zooms the sheet in steps of 10%, between 60% and 160%', async () => {
-    await page('?inPreview=true');
+    await page();
 
     expect(size()).toBe('100');
 
@@ -51,21 +52,36 @@ describe('ReportPageContainer', () => {
     expect(size()).toBe('60');
   });
 
-  it('shows the sidebar from the start, and hides it on the toggle', async () => {
-    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>();
+  it('closes its tab on Close', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
 
-    await page('', onUrlUpdate);
+    await page();
+    act(() => button('Close')?.click());
 
-    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?inPreview=true');
+    expect(close).toHaveBeenCalled();
+  });
 
-    act(() => button('hide sidebar')?.click());
-    await settle();
+  it('opens the app on Close when the browser keeps the tab open, whatever its history', async () => {
+    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    // The report may be the oldest entry with later ones after it, so going back may do nothing.
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
+    window.history.replaceState(null, '', '/accounting/print/journal?from=2026-01-01');
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
 
-    expect(onUrlUpdate.mock.lastCall?.[0].queryString).toBe('?inPreview=false');
+    await page();
+    act(() => button('Close')?.click());
+
+    expect(assign).toHaveBeenCalledWith('/accounting');
+  });
+
+  it('prints a landscape report on landscape paper', async () => {
+    await page({ orientation: 'landscape' });
+
+    expect(document.querySelector('.print-landscape')).not.toBeNull();
   });
 
   it('names its table and cells by data-slot, so a report reads back its figures', async () => {
-    await page('?inPreview=true');
+    await page();
 
     const table = document.querySelector('table[data-slot="table"]');
 
@@ -80,14 +96,46 @@ describe('ReportPageContainer', () => {
   });
 
   it('offers Excel only with an export', async () => {
-    const onExport = vi.fn<() => void>();
+    let finish: (() => void) | undefined;
 
-    await page('?inPreview=true');
+    const exported = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+
+    const onExport = vi.fn<() => Promise<void>>(() => exported);
+
+    await page();
     expect(button('Export to excel')).toBeUndefined();
 
     document.body.innerHTML = '';
-    await page('?inPreview=true', undefined, onExport);
+    await page({ onExport });
     act(() => button('Export to excel')?.click());
     expect(onExport).toHaveBeenCalled();
+    expect(button('Export to excel')?.disabled).toBe(true);
+    await settle();
+    expect(button('Export to excel')?.disabled).toBe(true);
+
+    act(() => finish?.());
+    await settle();
+    expect(button('Export to excel')?.disabled).toBe(false);
+  });
+
+  it('takes an export that returns its file', async () => {
+    const onExport = vi.fn<() => Promise<Blob>>(() => Promise.resolve(new Blob(['Cash'])));
+
+    await page({ onExport });
+    act(() => button('Export to excel')?.click());
+
+    expect(onExport).toHaveBeenCalled();
+  });
+
+  it('says why an export failed', async () => {
+    await page({ onExport: () => Promise.reject(new Error('The server is down')) });
+    act(() => button('Export to excel')?.click());
+    await loaded(() => document.body.textContent?.includes('The server is down') ?? false);
+
+    expect(document.body.textContent).toContain('Not exported');
+    expect(document.body.textContent).toContain('The server is down');
+    expect(button('Export to excel')?.disabled).toBe(false);
   });
 });

@@ -125,3 +125,10 @@
   margin: 0;
   margin-top: 5mm;
 }
+/* A landscape report (ReportPageContainer's orientation) asks for this named page. */
+@page landscape {
+  size: A4 landscape;
+}
+@utility print-landscape {
+  page: landscape;
+}

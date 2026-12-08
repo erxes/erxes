@@ -55,11 +55,15 @@ export const useAppTabs = (apps: NavApp[]) => {
   useEffect(() => {
     if (!routeApp) return;
 
-    setLastLocation((previous) =>
-      previous[routeApp.id] === pathname + search
-        ? previous
-        : { ...previous, [routeApp.id]: pathname + search },
-    );
+    // A print page (`/<app>/print/...`) opens in its own browser tab, so the app tab never
+    // returns to it.
+    if (!pathname.startsWith(`/${routeApp.path}/print/`)) {
+      setLastLocation((previous) =>
+        previous[routeApp.id] === pathname + search
+          ? previous
+          : { ...previous, [routeApp.id]: pathname + search },
+      );
+    }
 
     if (routeApp.id !== SETTINGS_APP.id) {
       setOpenIds((previous) =>

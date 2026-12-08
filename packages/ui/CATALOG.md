@@ -32,7 +32,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<PageContainer>` A page's outer box, full height, with `PageHeader` first inside it.
 - `PageHeader.{Start, End}` A page's title bar, with the breadcrumb and its one primary action.
 - `<PageSubHeader variant>` A bar under the page header with a rule below it, for tabs or controls.
-- `<ReportPageContainer>` A printable report page: a toolbar to zoom and print, then the sheet.
+- `<ReportPageContainer>` A printable report page: a toolbar, then the sheet.
 - `ReportTable.{Header, Body, Footer, Head, Row, …}` A printable report's table, bordered, sized in em.
 
 ## Lists
