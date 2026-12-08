@@ -1,4 +1,4 @@
-import type { LoyaltyProgram } from '@erxes/core-contract';
+import type { LoyaltyBalance, LoyaltyEntry, LoyaltyProgram } from '@erxes/core-contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'erxes-ui';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
@@ -24,6 +24,9 @@ export const SESSION = {
   user: { id: 'member-owner-00001' },
 };
 
+/** Bat, a customer, whose points the tests show. */
+export const BAT_ID = 'customer-bat-00001';
+
 export const program = (fields: Partial<LoyaltyProgram> = {}): LoyaltyProgram => ({
   id: 'program-bonus-0001',
   name: 'Bonus points',
@@ -36,6 +39,48 @@ export const program = (fields: Partial<LoyaltyProgram> = {}): LoyaltyProgram =>
   createdAt: NOW,
   updatedAt: NOW,
   ...fields,
+});
+
+export const balance = (fields: Partial<LoyaltyBalance> = {}): LoyaltyBalance => ({
+  programId: 'program-bonus-0001',
+  ownerType: 'customer',
+  ownerId: BAT_ID,
+  balance: 0,
+  earnedLifetime: 0,
+  tier: null,
+  lastActivityAt: null,
+  nextExpiry: null,
+  ...fields,
+});
+
+export const entry = (fields: Partial<LoyaltyEntry> = {}): LoyaltyEntry => ({
+  id: 'entry-000000000001',
+  programId: 'program-bonus-0001',
+  ownerType: 'customer',
+  ownerId: BAT_ID,
+  kind: 'earn',
+  amount: 100,
+  expiresAt: null,
+  reversesId: null,
+  source: 'core',
+  dedupeKey: null,
+  targetType: null,
+  targetId: null,
+  note: null,
+  createdBy: null,
+  createdAt: NOW,
+  ...fields,
+});
+
+/** One page of a keyset list holding `data`; `endCursor` says another page follows. */
+export const page = <T>(data: T[], endCursor: string | null = null) => ({
+  data,
+  pageInfo: {
+    hasNextPage: endCursor !== null,
+    hasPreviousPage: false,
+    startCursor: null,
+    endCursor,
+  },
 });
 
 /** A request the page made: its method, its path under /core/v1, its query and JSON body. */
@@ -64,6 +109,7 @@ const bodyOf = async (request: Request): Promise<unknown> => {
 /** Core's answers through `fetch`, and the plain lookups every page makes. */
 export const serve = () => {
   answers.set('GET /plugins', () => ({ data: [] }));
+  answers.set('GET /users', () => page([]));
   vi.stubGlobal('fetch', async (request: Request) => {
     const url = new URL(request.url);
 

@@ -601,6 +601,7 @@
     "detail": "Detail",
     "activity": "Activity",
     "fields": "Fields",
+    "points": "Points",
     "untitled": "Untitled",
     "extension-not-saved": "{{title}} was not saved",
     "chat": {
