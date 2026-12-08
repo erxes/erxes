@@ -109,7 +109,9 @@ export const monthsLater = (date: Date, months: number) => {
  * What the daily job expires for an owner in a programme, without lots: points are spent
  * soonest-expiring first, so what is due and not yet spent is what earns due now add up to
  * (each less its own reversals) less every debit so far (spends less their reversals, earlier
- * expiries, negative adjustments), and never more than the balance.
+ * expiries, negative adjustments), and never more than the balance. It never expires more than
+ * a lots model would, but may expire later, and never for an earn counted against a debit made
+ * before it (points of a manual adjustment spent first, say).
  */
 export const pointsToExpire = (sums: { balance: number; earnedDue: number; debits: number }) =>
   Math.max(0, Math.min(sums.balance, sums.earnedDue - sums.debits));

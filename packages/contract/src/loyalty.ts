@@ -255,7 +255,7 @@ export const loyaltyContract = {
       path: '/loyalty/earn',
       successStatus: 201,
       summary: 'Give an owner points',
-      description: `The points expire the programme's \`expiryMonths\` after now; a threshold tier is checked again. 409 PROGRAM_ARCHIVED. ${PLUGIN_WRITE}. ${REPEATS}`,
+      description: `The points expire the programme's \`expiryMonths\` after now; a threshold tier is checked again. The daily job expires without lots, soonest-expiring first: never more than lots would, but maybe later, and never for an earn counted against a debit made before it (points of a manual adjustment spent first, say). 409 PROGRAM_ARCHIVED. ${PLUGIN_WRITE}. ${REPEATS}`,
     })
     .input(LoyaltyPointsInput)
     .output(LoyaltyWrite),
