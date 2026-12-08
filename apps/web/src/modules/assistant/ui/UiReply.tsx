@@ -75,7 +75,12 @@ export const UiReply = ({
 
   useEffect(() => answer.sync(text, state.streaming), [answer, text, state.streaming]);
 
-  const host = { live: state.live, press: answer.press, ask: onAsk };
+  const host = {
+    live: state.live,
+    working: state.working || state.streaming,
+    press: answer.press,
+    ask: onAsk,
+  };
 
   return (
     <UiHostContext value={host}>

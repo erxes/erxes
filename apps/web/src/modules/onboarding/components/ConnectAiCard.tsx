@@ -16,7 +16,7 @@ import { KeysFields, useKeysForm } from '~/modules/settings/vault/KeysForm';
 import { useKeyedIntegrations } from '~/modules/settings/vault/useVault';
 import { usePlan } from '~/modules/saas/usePlan';
 import { ONBOARDING_NS } from '../i18n';
-import { OptionCards } from '../setup/OptionCards';
+import { OptionCards } from '~/components/OptionCards';
 import { LookupFailed } from './LookupFailed';
 
 const ProviderKeys = ({ integration }: { integration: Integration }) => {

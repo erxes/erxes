@@ -23,6 +23,7 @@ export const OptionCards = <K extends string>({
   multiple = false,
   compact = false,
   disabled = false,
+  arrowsPick = true,
   onPick,
 }: {
   label: string;
@@ -31,6 +32,7 @@ export const OptionCards = <K extends string>({
   multiple?: boolean;
   compact?: boolean;
   disabled?: boolean;
+  arrowsPick?: boolean;
   onPick: (key: K) => void;
 }) => {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -48,7 +50,9 @@ export const OptionCards = <K extends string>({
     if (next === undefined || !option) return;
 
     event.preventDefault();
-    onPick(option.key);
+
+    if (arrowsPick) onPick(option.key);
+
     buttons.current[next]?.focus();
   };
 
@@ -56,7 +60,7 @@ export const OptionCards = <K extends string>({
     <div
       role={multiple ? 'group' : 'radiogroup'}
       aria-label={label}
-      className={compact ? 'flex flex-wrap gap-2' : 'grid w-full grid-cols-1 gap-2 sm:grid-cols-2'}
+      className={compact ? 'flex flex-wrap gap-2' : 'grid w-full grid-cols-1 gap-2 @sm:grid-cols-2'}
     >
       {options.map(({ key, label: name, hint, icon: OptionIcon }, index) => {
         const on = selected.includes(key);
@@ -77,27 +81,51 @@ export const OptionCards = <K extends string>({
             onKeyDown={multiple ? undefined : onArrow(index)}
             className={compact ? CHIP : CARD}
           >
-            {OptionIcon && (
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
-                <OptionIcon className="size-4" />
-              </span>
-            )}
-            {compact ? (
-              name
-            ) : (
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-medium">{name}</span>
-                {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-              </span>
-            )}
-            {!compact && multiple && (
-              <span className="flex size-4 shrink-0 items-center justify-center rounded border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
-                <IconCheck className="size-3" stroke={3} />
-              </span>
-            )}
+            <CardFace
+              name={name}
+              hint={hint}
+              icon={OptionIcon}
+              compact={compact}
+              multiple={multiple}
+            />
           </button>
         );
       })}
     </div>
   );
 };
+
+const CardFace = ({
+  name,
+  hint,
+  icon: OptionIcon,
+  compact,
+  multiple,
+}: {
+  name: string;
+  hint: string | undefined;
+  icon: Icon | undefined;
+  compact: boolean;
+  multiple: boolean;
+}) => (
+  <>
+    {OptionIcon && (
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+        <OptionIcon className="size-4" />
+      </span>
+    )}
+    {compact ? (
+      name
+    ) : (
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-medium">{name}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </span>
+    )}
+    {!compact && multiple && (
+      <span className="flex size-4 shrink-0 items-center justify-center rounded border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
+        <IconCheck className="size-3" stroke={3} />
+      </span>
+    )}
+  </>
+);

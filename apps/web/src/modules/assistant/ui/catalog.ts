@@ -1,5 +1,6 @@
 import type { ReactComponentImplementation } from '@erxes/assistant-catalog/react';
 import { assistantCatalog } from '@erxes/assistant-catalog';
+import { Ask } from './components/ask';
 import { Chart } from './components/Chart';
 import { Connect } from './components/Connect';
 import { ChoicePicker } from './components/choices';
@@ -39,6 +40,7 @@ export const uiCatalog = assistantCatalog<ReactComponentImplementation>(
     Flow,
     Suggestions,
     Connect,
+    Ask,
   ],
   (path) => page.open(path),
 );

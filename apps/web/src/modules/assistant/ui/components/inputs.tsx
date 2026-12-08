@@ -24,6 +24,7 @@ import {
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiHost } from '../host';
+import { useAskFooter, useAskInput, useAskSubmit } from './ask';
 import { Weighted, weighted } from './children';
 import { Field, Problems } from './field';
 import { listOf, optionalText, pickedEntry, pickedRecord, textOf } from './values';
@@ -32,18 +33,23 @@ const BUTTON_VARIANTS = { default: 'outline', primary: 'default', borderless: 'g
 
 export const Button = createComponentImplementation(ButtonApi, ({ props, buildChild }) => {
   const host = useUiHost();
+  const footer = useAskFooter();
+
+  const send = (label: string) => {
+    host.press(label);
+    void props.action();
+  };
+
+  useAskSubmit(send);
 
   return (
     <Weighted weight={props.weight}>
       <UiButton
-        className="self-start"
-        variant={BUTTON_VARIANTS[props.variant ?? 'default']}
-        size="sm"
+        className={footer ? undefined : 'self-start'}
+        variant={footer === 'skip' ? 'ghost' : BUTTON_VARIANTS[props.variant ?? 'default']}
+        size={footer === 'action' ? 'default' : 'sm'}
         disabled={!host.live || props.isValid === false}
-        onClick={(event) => {
-          host.press(event.currentTarget.textContent.trim());
-          void props.action();
-        }}
+        onClick={(event) => send(event.currentTarget.textContent.trim())}
       >
         {buildChild(props.child)}
       </UiButton>
@@ -53,6 +59,7 @@ export const Button = createComponentImplementation(ButtonApi, ({ props, buildCh
 
 export const TextField = createComponentImplementation(TextFieldApi, ({ props }) => {
   const id = useId();
+  useAskInput(false);
   const host = useUiHost();
   const value = textOf(props.value);
 
@@ -83,6 +90,7 @@ export const TextField = createComponentImplementation(TextFieldApi, ({ props })
 
 export const CheckBox = createComponentImplementation(CheckBoxApi, ({ props }) => {
   const id = useId();
+  useAskInput(false);
   const host = useUiHost();
 
   return (
@@ -115,6 +123,7 @@ const timeOf = (value: string) => (value.includes('T') ? value.slice(11, 16) : '
 
 export const DateTimeInput = createComponentImplementation(DateTimeInputApi, ({ props }) => {
   const id = useId();
+  useAskInput(false);
   const host = useUiHost();
   const { t } = useTranslation('assistant');
   const value = textOf(props.value);
@@ -169,6 +178,7 @@ export const DateTimeInput = createComponentImplementation(DateTimeInputApi, ({ 
 
 export const MemberPicker = createComponentImplementation(MemberPickerApi, ({ props }) => {
   const id = useId();
+  useAskInput(false);
   const host = useUiHost();
   const { t } = useTranslation('assistant');
 

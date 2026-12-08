@@ -1,7 +1,7 @@
 {
   "protocolVersion": "1.0",
   "catalogId": "https://erxes.io/a2ui/catalogs/assistant/v1.json",
-  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.\n\nNever collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.",
+  "instructions": "Lay a surface out with Column and Row; put related content in a Card.\n\nText renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.\n\nUse Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.\n\nPut a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle \"cards\" gives each option an icon and a short hint.\n\nAn input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as \"sms\" or \"this_quarter\". openPage(path) opens a workspace page instead.\n\nTo join text with a bound value, use formatString(\"Hello ${/user/name}\"); there are no operators such as +.\n\nGive a validation check its own message; do not add a Text for the error.\n\nNever collect a password, API key or token with a TextField: what the member types there reaches you. Use Connect, which saves it to the vault without you seeing it.",
   "components": {
     "Text": {
       "type": "object",
@@ -395,6 +395,49 @@
                   "value": {
                     "type": "string",
                     "description": "The stable value associated with this option."
+                  },
+                  "icon": {
+                    "type": "string",
+                    "enum": [
+                      "users",
+                      "user-plus",
+                      "building",
+                      "store",
+                      "package",
+                      "cart",
+                      "receipt",
+                      "cash",
+                      "card",
+                      "chart",
+                      "mail",
+                      "message",
+                      "phone",
+                      "megaphone",
+                      "send",
+                      "bolt",
+                      "robot",
+                      "sparkles",
+                      "calendar",
+                      "clock",
+                      "import",
+                      "tag",
+                      "star",
+                      "heart",
+                      "briefcase",
+                      "headset",
+                      "ticket",
+                      "truck",
+                      "world",
+                      "plug",
+                      "settings",
+                      "school"
+                    ],
+                    "description": "For displayStyle \"cards\": the icon that fits the option."
+                  },
+                  "hint": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "For displayStyle \"cards\": what the option covers, in two to five words."
                   }
                 },
                 "required": [
@@ -413,10 +456,10 @@
               "type": "string",
               "enum": [
                 "checkbox",
-                "chips"
+                "chips",
+                "cards"
               ],
-              "description": "The display style of the component.",
-              "default": "checkbox"
+              "description": "cards for two to six options worth an icon and a hint, such as setup focuses; chips for short values, such as sizes or dates; checkbox for a long plain list."
             },
             "filterable": {
               "type": "boolean",
@@ -1100,6 +1143,60 @@
         "kind"
       ],
       "unevaluatedProperties": false
+    },
+    "Ask": {
+      "type": "object",
+      "properties": {
+        "component": {
+          "const": "Ask"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "common_types.json#/$defs/DataBinding"
+            },
+            {
+              "$ref": "common_types.json#/$defs/FunctionCall",
+              "description": "Invokes a named function, combining common function properties with the catalog function definition."
+            }
+          ],
+          "description": "The question in one short line, such as \"What should we set up first?\"."
+        },
+        "child": {
+          "$ref": "common_types.json#/$defs/ComponentId",
+          "description": "The id of the one input that answers it, or of a Column of up to three inputs and Callouts."
+        },
+        "action": {
+          "$ref": "common_types.json#/$defs/ComponentId",
+          "description": "The id of the primary Button whose Event carries every input's path."
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "This question's place in a short series, from 1."
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 5,
+          "description": "How many questions the series has, when you ask more than one in turn."
+        },
+        "skip": {
+          "$ref": "common_types.json#/$defs/ComponentId",
+          "description": "The id of a borderless Button that goes on without an answer, such as \"Skip\"."
+        }
+      },
+      "required": [
+        "component",
+        "title",
+        "child",
+        "action"
+      ],
+      "unevaluatedProperties": false
     }
   },
   "functions": {
@@ -1656,6 +1753,9 @@
         },
         {
           "$ref": "#/components/Connect"
+        },
+        {
+          "$ref": "#/components/Ask"
         }
       ],
       "discriminator": {

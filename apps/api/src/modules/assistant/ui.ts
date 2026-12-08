@@ -35,11 +35,19 @@ surface("new-task")
 $/form/priority = ["normal"]
 $/form/assignee = []
 $/form/due = ""
-root = Card(Column([priority, assignee, due, send]))
-priority = ChoicePicker("Priority", "mutuallyExclusive", [{label: "Normal", value: "normal"}, {label: "Urgent", value: "urgent"}], $/form/priority)
+root = Ask("Who takes it, and by when?", fields, send)
+fields = Column([priority, assignee, due])
+priority = ChoicePicker("Priority", "mutuallyExclusive", [{label: "Normal", value: "normal"}, {label: "Urgent", value: "urgent"}], $/form/priority, "chips")
 assignee = MemberPicker("Assign to", $/form/assignee)
 due = DateTimeInput($/form/due, true, false, _, _, "Due date")
 send = Button(Text("Create task"), "primary", Event("create_task", {priority: $/form/priority, assignee: $/form/assignee, due: $/form/due}))
+</a2ui>`,
+  `<a2ui>
+surface("reach")
+$/form/channel = ["email"]
+root = Ask("Where should the offer go out?", channel, send)
+channel = ChoicePicker(_, "mutuallyExclusive", [{label: "Email", value: "email", icon: "mail", hint: "Newsletter list"}, {label: "SMS", value: "sms", icon: "phone", hint: "Customers with a phone"}, {label: "Messenger", value: "messenger", icon: "message", hint: "Recent chats"}], $/form/channel, "cards")
+send = Button(Text("Next"), "primary", Event("pick_channel", {channel: $/form/channel}))
 </a2ui>`,
   `Sign in to Fal.ai here; I won't see your key.
 
