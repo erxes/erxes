@@ -19,8 +19,10 @@ import {
 import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
+import { withPageMap } from './pageMap';
 import { transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
+import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, shownView, useThread } from './useThread';
 
@@ -44,7 +46,7 @@ const partsOf = ({
 }: ComposerMessage): AssistantMessagePart[] => [
   ...(text ? [{ type: 'text', text }] : []),
   ...(mentions.length ? [{ type: 'data-mentions', data: { mentions } }] : []),
-  ...(page ? [{ type: 'data-page', data: page }] : []),
+  ...(page ? [{ type: 'data-page', data: withPageMap(page) }] : []),
   ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
   ...(selections.length ? [{ type: 'data-selections', data: { selections } }] : []),
 ];
@@ -57,7 +59,7 @@ const actionParts = (
 ): AssistantMessagePart[] => [
   { type: 'text', text: label },
   { type: 'data-action', data: action },
-  ...(page ? [{ type: 'data-page', data: page }] : []),
+  ...(page ? [{ type: 'data-page', data: withPageMap(page) }] : []),
   ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
 ];
 
@@ -115,10 +117,12 @@ export const useConversation = (
   const busy = transcript.running || send.isPending;
 
   useRunRefresh(transcript, open);
+  const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
 
-  const sendParts = (parts: AssistantMessagePart[]) =>
+  const sendParts = (parts: AssistantMessagePart[]) => {
+    armPageActions(transcript.messages.length);
     send.mutate(
       sendRequest({
         threadId: tab.threadId,
@@ -130,6 +134,7 @@ export const useConversation = (
       }),
       { onSuccess: sent },
     );
+  };
 
   const sendMessage = (message: ComposerMessage) => sendParts(partsOf(message));
 

@@ -272,6 +272,7 @@ value companyTitle
 value customerTitle
 value displayNum
 value editorText
+value fillableFields
 value fixNum
 value formatAmount
 value formatMoney

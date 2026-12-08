@@ -1,6 +1,7 @@
 import { cn, Spinner } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { CopyButton } from './CopyButton';
+import { PageActionCard } from './PageActionCard';
 import { Reply, type ReplyActions } from './Reply';
 import { RunTrace } from './RunTrace';
 import type { ActivityRow } from './stepLabels';
@@ -51,6 +52,8 @@ const Row = ({
           <ArtifactRow artifact={row.artifact} rowKey={row.key} />
         </Suspense>
       );
+    case 'pageAction':
+      return <PageActionCard action={row.action} rowKey={row.key} />;
   }
 };
 

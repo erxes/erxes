@@ -6,7 +6,13 @@ import {
 } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { Id } from './common';
-import { AssistantMentions, AssistantPage, AssistantPagePath } from './records';
+import {
+  AssistantMentions,
+  AssistantPage,
+  AssistantPageFieldName,
+  AssistantPageLabel,
+  AssistantPagePath,
+} from './records';
 
 export const ASSISTANT_FILES_MAX = 5;
 
@@ -139,3 +145,34 @@ export const AssistantArtifact = z.object({
 });
 
 export type AssistantArtifact = z.infer<typeof AssistantArtifact>;
+
+export const ASSISTANT_PAGE_ACTION_KINDS = ['open', 'point', 'fill'] as const;
+
+const ASSISTANT_FILL_MAX = 30;
+
+const FillValue = z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()]);
+
+export const AssistantPageAction = z
+  .object({
+    kind: z.enum(ASSISTANT_PAGE_ACTION_KINDS),
+    title: z.string().trim().min(1).max(100),
+    path: AssistantPagePath,
+    field: AssistantPageFieldName.optional(),
+    row: Id.optional(),
+    label: AssistantPageLabel.optional(),
+    values: z
+      .record(AssistantPageFieldName, FillValue)
+      .refine((values) => Object.keys(values).length <= ASSISTANT_FILL_MAX, 'too many fields')
+      .optional(),
+    note: z.string().trim().min(1).max(120).optional(),
+  })
+  .refine(
+    (action) => action.kind !== 'point' || Boolean(action.field ?? action.row ?? action.label),
+    'point needs a field, row or label',
+  )
+  .refine(
+    (action) => action.kind !== 'fill' || Object.keys(action.values ?? {}).length > 0,
+    'fill needs values',
+  );
+
+export type AssistantPageAction = z.infer<typeof AssistantPageAction>;

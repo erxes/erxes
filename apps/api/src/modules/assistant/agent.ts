@@ -29,6 +29,7 @@ import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { createArtifact } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
+import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
 import { memberSettingsTools } from './tools/memberSettings';
 import { workTools } from './works/workTools';
@@ -135,7 +136,11 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
   createArtifact,
   ...(thread.actsAs
     ? []
-    : [listConnectable(scope.orgId, tools.caller), checkMcpServer(scope.orgId, tools.caller)]),
+    : [
+        listConnectable(scope.orgId, tools.caller),
+        checkMcpServer(scope.orgId, tools.caller),
+        showOnPage,
+      ]),
   ...webTools,
   ...mindTools,
   ...(codeMode ? [runCode(tools)] : []),

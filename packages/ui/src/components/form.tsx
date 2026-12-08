@@ -1,10 +1,11 @@
 import React from 'react';
-import type { ControllerProps, FieldPath, FieldValues } from 'react-hook-form';
+import type { ControllerProps, FieldPath, FieldValues, FormProviderProps } from 'react-hook-form';
 import { Controller, FormProvider, useFormContext, useFormState } from 'react-hook-form';
 
 import { useRender } from '@base-ui/react/use-render';
 import { cva, type VariantProps } from 'class-variance-authority';
 
+import { useFillableForm } from './form-fill';
 import { FormSaveBar, FormSection } from './form-layout';
 import { Label } from './label';
 import { cn } from '../lib/utils';
@@ -126,12 +127,13 @@ const FormControl = ({
   children,
   ...props
 }: Omit<React.HTMLAttributes<HTMLElement>, 'children'> & { children: React.ReactElement }) => {
-  const { error, formItemId, formDescriptionId, formMessageId } = useFormField();
+  const { error, name, formItemId, formDescriptionId, formMessageId } = useFormField();
 
   return useRender({
     render: children,
     props: {
       id: formItemId,
+      'data-field': name,
       'aria-describedby': !error ? formDescriptionId : `${formDescriptionId} ${formMessageId}`,
       'aria-invalid': !!error,
       ...props,
@@ -189,12 +191,28 @@ const FormMessage = ({
   );
 };
 
+const FillableForm = () => {
+  useFillableForm();
+
+  return null;
+};
+
+const FormRoot = <TFieldValues extends FieldValues, TContext, TTransformedValues>({
+  children,
+  ...form
+}: FormProviderProps<TFieldValues, TContext, TTransformedValues>) => (
+  <FormProvider {...form}>
+    <FillableForm />
+    {children}
+  </FormProvider>
+);
+
 /**
  * react-hook-form's provider with field, label, control and error parts.
  * A settings page lays out `Form.Item`s with `Form.Label` above and `Form.Message` below, in
  * `Form.Section` cards, and ends with `Form.SaveBar`.
  */
-export const Form = Object.assign(FormProvider, {
+export const Form = Object.assign(FormRoot, {
   Control: FormControl,
   Description: FormDescription,
   Field: FormField,

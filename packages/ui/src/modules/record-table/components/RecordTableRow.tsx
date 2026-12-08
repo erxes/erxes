@@ -39,6 +39,7 @@ export const RecordTableRow = ({
       data-state={selected ? 'selected' : undefined}
       groupStart={groupStart}
       data-group-start={groupStart ? '' : undefined}
+      data-record-id={id}
       {...props}
       ref={mergeRefs(ref, inViewRef)}
       className={cn('h-cell', className)}
