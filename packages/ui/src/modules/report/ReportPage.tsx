@@ -159,15 +159,13 @@ const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) =>
 
 /**
  * Closes the report's tab. A browser keeps a tab open that no script opened (a pasted address,
- * or any tab in Firefox): then the report goes back, or to its app when there is no back.
+ * or any tab in Firefox): then the tab opens the report's app. Going back instead would do
+ * nothing when the report is the tab's oldest page.
  */
 const closeReport = () => {
   window.close();
 
-  if (window.closed) return;
-
-  if (window.history.length > 1) window.history.back();
-  else window.location.assign(`/${window.location.pathname.split('/')[1] ?? ''}`);
+  if (!window.closed) window.location.assign(`/${window.location.pathname.split('/')[1] ?? ''}`);
 };
 
 /**

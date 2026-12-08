@@ -61,20 +61,10 @@ describe('ReportPageContainer', () => {
     expect(close).toHaveBeenCalled();
   });
 
-  it('goes back on Close when the browser keeps the tab open', async () => {
+  it('opens the app on Close when the browser keeps the tab open, whatever its history', async () => {
     vi.spyOn(window, 'close').mockImplementation(() => undefined);
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
-    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
-
-    await page();
-    act(() => button('Close')?.click());
-
-    expect(back).toHaveBeenCalled();
-  });
-
-  it('opens the app on Close when the tab has nothing to go back to', async () => {
-    vi.spyOn(window, 'close').mockImplementation(() => undefined);
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    // The report may be the oldest entry with later ones after it, so going back may do nothing.
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(3);
     window.history.replaceState(null, '', '/accounting/print/journal?from=2026-01-01');
     const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
 
@@ -106,7 +96,13 @@ describe('ReportPageContainer', () => {
   });
 
   it('offers Excel only with an export', async () => {
-    const onExport = vi.fn<() => Promise<void>>(async () => undefined);
+    let finish: (() => void) | undefined;
+
+    const exported = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+
+    const onExport = vi.fn<() => Promise<void>>(() => exported);
 
     await page();
     expect(button('Export to excel')).toBeUndefined();
@@ -117,7 +113,20 @@ describe('ReportPageContainer', () => {
     expect(onExport).toHaveBeenCalled();
     expect(button('Export to excel')?.disabled).toBe(true);
     await settle();
+    expect(button('Export to excel')?.disabled).toBe(true);
+
+    act(() => finish?.());
+    await settle();
     expect(button('Export to excel')?.disabled).toBe(false);
+  });
+
+  it('takes an export that returns its file', async () => {
+    const onExport = vi.fn<() => Promise<Blob>>(() => Promise.resolve(new Blob(['Cash'])));
+
+    await page({ onExport });
+    act(() => button('Export to excel')?.click());
+
+    expect(onExport).toHaveBeenCalled();
   });
 
   it('says why an export failed', async () => {
