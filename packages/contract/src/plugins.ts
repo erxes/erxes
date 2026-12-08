@@ -204,7 +204,8 @@ export const PluginManifest = z.object({
    * Events it wants at its API (`core.payment.*`, `core.customer.created`,
    * `hr.*`): core POSTs each to `<api.url>/events` with a core token, retrying
    * until it answers 2xx. Payment events: its own invoices only (scope
-   * `payments:read`); customer and company events need `customers:read`;
+   * `payments:read`); `core.loyalty.changed`: the programmes that name it only
+   * (`loyalty:read`); customer and company events need `customers:read`;
    * other plugins' events need `events:read`. Its own events are not sent back.
    */
   subscriptions: z.array(EventPattern).max(100).optional(),

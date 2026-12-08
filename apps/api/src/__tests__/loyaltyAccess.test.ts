@@ -1,7 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { pluginInstallations } from '@erxes/core-db';
+import { and, eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it, onTestFinished } from 'vite-plus/test';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
 import { READ_CONTACTS } from './apiKeySupport';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
+import { pluginApi } from './pluginApi';
+import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const refused = (code: string, status = 403) => ({ status, code });
@@ -148,6 +152,66 @@ describe('who may use loyalty points', { timeout: 240_000 }, () => {
       refused('SCOPE_REQUIRED'),
     );
     await expect(neither.loyaltyPrograms.list({})).rejects.toMatchObject(refused('SCOPE_REQUIRED'));
+  });
+
+  it('tells core.loyalty.changed to the plugins its programme names, with loyalty:read', async () => {
+    /** A plugin with its own API, subscribed to loyalty changes, installed with these scopes. */
+    const listening = async (name: string, scopes: ('events:read' | 'loyalty:read')[]) => {
+      const api = await pluginApi(t.url(''), name);
+
+      onTestFinished(api.close);
+
+      const secret = await rotatePluginSecret(name);
+
+      const token = async (org?: string) =>
+        (
+          await t.client().plugins.token({
+            grant_type: 'client_credentials',
+            client_id: name,
+            client_secret: secret,
+            org,
+          })
+        ).access_token;
+
+      await t.client(await token()).plugins.registerManifest({
+        title: name,
+        version: '1',
+        api: { url: api.url },
+        scopes,
+        subscriptions: ['core.loyalty.changed'],
+      });
+      await token(t.ids.org);
+      // Exactly these scopes, as an owner granted them.
+      await adminDb()
+        .update(pluginInstallations)
+        .set({ grantedScopes: scopes })
+        .where(and(eq(pluginInstallations.plugin, name), eq(pluginInstallations.orgId, t.ids.org)));
+
+      return () => api.received.filter((event) => event.type === 'core.loyalty.changed');
+    };
+
+    const outsider = await listening('crm', ['events:read']);
+    const named = await listening('shop', ['loyalty:read']);
+    const unnamed = await listening('pos', ['loyalty:read']);
+
+    const program = await t.owner().loyaltyPrograms.create({
+      name: 'Shop club',
+      pointValue: 1,
+      plugins: ['hr', 'shop'],
+    });
+
+    await t.hr().loyalty.earn({
+      programId: program.id,
+      ...owner(),
+      points: 100,
+      dedupeKey: 'shop:1:earn',
+      note: 'Order #1',
+    });
+    await settle();
+
+    expect(named()).toMatchObject([{ payload: { programId: program.id, balance: 100 } }]);
+    expect(outsider()).toEqual([]);
+    expect(unnamed()).toEqual([]);
   });
 
   it('keeps API keys out', async () => {

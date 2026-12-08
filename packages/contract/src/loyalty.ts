@@ -98,6 +98,7 @@ const maybeText = (title: string) => z.string().nullable().meta({ title });
 /**
  * `core.loyalty.changed`, published after each write commits: the owner's balance and tier in
  * the programme now, the tier before, and the entry written (null for a tier change alone).
+ * Plugins hear it only for the programmes that name them, with `loyalty:read`.
  */
 export const LoyaltyChanged = z.object({
   programId: text('Programme'),
