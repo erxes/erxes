@@ -17,6 +17,7 @@ import {
   mySignIns,
   sessionVersionOf,
   signOutEverywhere,
+  updateAppearance,
 } from '~/modules/auth/account.service';
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
@@ -118,6 +119,7 @@ export const authRouter = {
   }),
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
   onboarded: scoped.auth.onboarded.handler(({ input }) => markOnboarded(input ?? {})),
+  updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),
   changePassword: scoped.auth.changePassword.handler(async ({ input, context }) => {
     const result = await changeOwnPassword(input);
 

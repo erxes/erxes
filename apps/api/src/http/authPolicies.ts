@@ -20,6 +20,7 @@ export const AUTH_ACCESS = {
   'auth.acceptInvitation': PUBLIC,
   'auth.me': MEMBER,
   'auth.onboarded': MEMBER,
+  'auth.updateAppearance': MEMBER,
   'auth.changePassword': MEMBER,
   'auth.signIns': MEMBER,
 } as const;

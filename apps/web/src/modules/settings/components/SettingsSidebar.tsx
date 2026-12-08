@@ -2,6 +2,7 @@ import { paths } from '~/lib/paths';
 import {
   IconSourceCode,
   IconBellCog,
+  IconLayoutDashboard,
   IconCash,
   IconChevronLeft,
   IconCloudUpload,
@@ -228,6 +229,11 @@ const useSettingsAccountPaths = (): SettingsPath[] => {
       name: t('notifications', 'Notifications'),
       to: paths.settings.notifications,
       icon: IconBellCog,
+    },
+    {
+      name: t('appearance', 'Appearance'),
+      to: paths.settings.appearance,
+      icon: IconLayoutDashboard,
     },
     ...(can('assistant.chat')
       ? [

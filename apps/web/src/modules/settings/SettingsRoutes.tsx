@@ -5,6 +5,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { usePlan } from '~/modules/saas/usePlan';
 import { RecordPage } from '~/modules/side-panel/RecordPage';
+import { AppearanceSettingsPage } from './appearance/AppearanceSettingsPage';
 import { AuditLogPage } from './audit-log/AuditLogPage';
 import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
@@ -140,6 +141,7 @@ export const SettingsRoutes = () => (
       <Route path="license" element={<LicensePage />} />
       <Route path="support-access" element={<SupportAccessPage />} />
       <Route path="notifications" element={<NotificationSettingsPage />} />
+      <Route path="appearance" element={<AppearanceSettingsPage />} />
       <Route path="profile" element={<ProfileSettingsPage />} />
       <Route path="security" element={<SecuritySettingsPage />} />
       <Route path="assistant-model" element={<AssistantModelPage />} />

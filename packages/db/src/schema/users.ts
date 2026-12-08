@@ -1,3 +1,8 @@
+import type {
+  APPEARANCE_FRAME_COLORS,
+  APPEARANCE_LAYOUTS,
+  APPEARANCE_NAV_POSITIONS,
+} from '../appearanceEnums';
 import { type NOTIFICATION_DELIVERIES, USER_KINDS, USER_STATUSES } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
@@ -114,6 +119,16 @@ export const users = pgTable(
         groups?: Record<string, (typeof NOTIFICATION_DELIVERIES)[number]>;
         email?: boolean;
         browser?: boolean;
+      }>()
+      .default({})
+      .notNull(),
+    /** The member's layout around the app, kept on the account so every device shows it. */
+    appearance: jsonb()
+      .$type<{
+        layout?: (typeof APPEARANCE_LAYOUTS)[number];
+        navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
+        frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
+        animate?: boolean;
       }>()
       .default({})
       .notNull(),

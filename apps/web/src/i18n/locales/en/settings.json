@@ -4,6 +4,42 @@
   "core-modules": "Core Modules",
   "automations": "Automations",
   "exit-settings": "Exit Settings",
+  "appearance": {
+    "title": "Appearance",
+    "layout": "Layout",
+    "layout-description": "Where the app tabs sit. Saved to your account, so it follows you to every device.",
+    "layout-narrow": "This window is narrow, so the app shows Default here. Your choice returns on a wider screen.",
+    "layouts": {
+      "default": "Default",
+      "notch": "Notch",
+      "sidebar": "Sidebar"
+    },
+    "position": "Position",
+    "position-description": "Which edge of the frame the app tabs sit on.",
+    "edges": {
+      "top": "Top",
+      "bottom": "Bottom",
+      "left": "Left",
+      "right": "Right"
+    },
+    "frame": "Frame color",
+    "frame-description": "The color around the app.",
+    "frame-unused": "Used by the Notch and Sidebar layouts.",
+    "themes": "Animated themes",
+    "themes-description": "Animated themes. Seasonal switches to New Year and March 8 on their dates.",
+    "motion": "Motion",
+    "motion-description": "Let the aurora drift, the snow and petals fall. Off, the theme holds still.",
+    "frames": {
+      "indigo": "Indigo",
+      "graphite": "Graphite",
+      "forest": "Forest",
+      "plum": "Plum",
+      "erxes": "erxes",
+      "new-year": "New Year",
+      "march-8": "March 8",
+      "seasonal": "Seasonal"
+    }
+  },
   "profile": {
     "_": "Profile",
     "email": "Email",

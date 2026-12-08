@@ -1,127 +1,32 @@
 import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
-import { restrictToHorizontalAxis, restrictToParentElement } from '@dnd-kit/modifiers';
-import { horizontalListSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
+import {
+  restrictToHorizontalAxis,
+  restrictToParentElement,
+  restrictToVerticalAxis,
+} from '@dnd-kit/modifiers';
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { IconArrowBarToRight, IconGripVertical, IconX } from '@tabler/icons-react';
 import { cn, ContextMenu, TabButton, useSortList, useSortRoleDescription } from 'erxes-ui';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
 import type { NavApp } from './apps';
-
-/** The app's icon; on hover it turns into a grip, as tabs can be dragged. */
-const TabIcon = ({
-  icon: Icon,
-  active,
-  dragging,
-}: {
-  icon: NavApp['icon'];
-  active: boolean;
-  dragging: boolean;
-}) => (
-  <span className="relative size-4 shrink-0">
-    <Icon
-      className={cn(
-        'size-4 text-muted-foreground transition-opacity group-hover/tab:opacity-0',
-        active && 'text-primary-text',
-        dragging && 'opacity-0',
-      )}
-    />
-    <IconGripVertical
-      aria-hidden
-      className={cn(
-        'absolute inset-0 size-4 text-muted-foreground opacity-0 transition-opacity group-hover/tab:opacity-100',
-        dragging && 'opacity-100',
-      )}
-    />
-  </span>
-);
-
-/**
- * ×, shown on the active tab and on hover; it never starts a drag. Pointer only, so it is
- * not a control nested in role="tab": Delete and the context menu close the focused tab.
- */
-const TabCloseButton = ({
-  label,
-  active,
-  onClose,
-}: {
-  label: string;
-  active: boolean;
-  onClose: () => void;
-}) => (
-  <span
-    aria-hidden
-    title={label}
-    className={cn(
-      'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground group-focus-within/tab:opacity-100 group-hover/tab:opacity-100',
-      active && 'opacity-100',
-    )}
-    onClick={(event) => {
-      event.stopPropagation();
-      onClose();
-    }}
-    onPointerDown={(event) => event.stopPropagation()}
-  >
-    <IconX className="size-3" />
-  </span>
-);
-
-interface TabMenuActions {
-  canCloseOthers: boolean;
-  canCloseToRight: boolean;
-  onCloseOthers: () => void;
-  onCloseToRight: () => void;
-}
-
-/** Right click: close this tab, the others, or those to its right. */
-const TabMenu = ({
-  closeLabel,
-  onClose,
-  canCloseOthers,
-  canCloseToRight,
-  onCloseOthers,
-  onCloseToRight,
-}: TabMenuActions & { closeLabel: string; onClose: () => void }) => {
-  const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-
-  return (
-    <ContextMenu.Content>
-      <ContextMenu.Item onClick={onClose}>
-        <IconX />
-        {closeLabel}
-      </ContextMenu.Item>
-      <ContextMenu.Item disabled={!canCloseOthers} onClick={onCloseOthers}>
-        <IconX />
-        {t('close-other-tabs', 'Close other tabs')}
-      </ContextMenu.Item>
-      <ContextMenu.Item disabled={!canCloseToRight} onClick={onCloseToRight}>
-        <IconArrowBarToRight />
-        {t('close-tabs-to-right', 'Close tabs to the right')}
-      </ContextMenu.Item>
-    </ContextMenu.Content>
-  );
-};
-
-/** Enter or Space opens the tab, Delete closes it (the keyboard's ×, as in the ARIA tabs pattern). */
-const handleTabKey = (
-  event: KeyboardEvent<HTMLDivElement>,
-  actions: {
-    onSelect: () => void;
-    onClose: () => void;
-    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
-  },
-) => {
-  if (event.target !== event.currentTarget) return;
-
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    actions.onSelect();
-  } else if (event.key === 'Delete') {
-    event.preventDefault();
-    actions.onClose();
-  } else actions.onKeyDown(event);
-};
+import {
+  focusTabByKey,
+  handleTabKey,
+  middleClickToClose,
+  TabCloseButton,
+  TabIcon,
+  TabMenu,
+  type TabMenuActions,
+} from './CoreTabAppTabParts';
+import { CoreTabTooltip } from './CoreTabTooltip';
+import { useCoreTabVertical } from './coreTabSide';
 
 const CoreTabAppTab = ({
   app,
@@ -141,6 +46,7 @@ const CoreTabAppTab = ({
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
+  const vertical = useCoreTabVertical();
 
   const { attributes, isDragging, listeners, setNodeRef, transform, transition } = useSortable({
     id: app.id,
@@ -154,8 +60,8 @@ const CoreTabAppTab = ({
     if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [active]);
 
-  return (
-    // The drag moves this wrapper, so the tab keeps its own colour transitions.
+  // The drag moves this wrapper, so the tab keeps its own colour transitions.
+  const tab = (
     <div
       ref={setNodeRef}
       className={cn('sortable shrink-0', isDragging && 'z-10')}
@@ -168,49 +74,41 @@ const CoreTabAppTab = ({
         <ContextMenu.Trigger
           {...attributes}
           {...listeners}
+          {...middleClickToClose(listeners, onClose)}
           ref={ref}
           role="tab"
           aria-selected={active}
           tabIndex={tabbable ? 0 : -1}
-          title={app.label}
+          title={vertical ? undefined : app.label}
+          aria-label={vertical ? app.label : undefined}
           data-active={active}
           render={
+            // A rail has room for the icon only: a square pill, its label in a tooltip.
             <TabButton
               render={<div />}
-              variant="raised"
+              variant={vertical ? 'pill' : 'raised'}
               active={active}
               dragging={isDragging}
-              className="group/tab min-w-24 max-w-48"
+              className={cn('group/tab', vertical ? 'size-8 justify-center' : 'min-w-24 max-w-48')}
             />
           }
           onClick={onSelect}
-          onMouseDown={(event) => {
-            // Middle click must not take focus before it closes the tab.
-            if (event.button === 1) {
-              event.preventDefault();
-
-              return;
-            }
-
-            listeners?.onMouseDown?.(event);
-          }}
-          onAuxClick={(event) => {
-            // Middle click closes, like a browser tab.
-            if (event.button === 1) {
-              event.preventDefault();
-              onClose();
-            }
-          }}
           onKeyDown={(event) => handleTabKey(event, { onSelect, onClose, onKeyDown })}
         >
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
-          <span className="min-w-0 flex-1 truncate">{app.label}</span>
-          <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
+          {!vertical && (
+            <>
+              <span className="min-w-0 flex-1 truncate">{app.label}</span>
+              <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
+            </>
+          )}
         </ContextMenu.Trigger>
         <TabMenu closeLabel={closeLabel} onClose={onClose} {...menu} />
       </ContextMenu>
     </div>
   );
+
+  return vertical ? <CoreTabTooltip label={app.label}>{tab}</CoreTabTooltip> : tab;
 };
 
 /** Browser-like app tabs: click to switch, × or middle click to close, drag to reorder. */
@@ -233,6 +131,7 @@ export const CoreTabAppTabs = ({
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const listRef = useRef<HTMLDivElement | null>(null);
+  const vertical = useCoreTabVertical();
 
   const sensors = usePointerSortSensors();
 
@@ -244,23 +143,6 @@ export const CoreTabAppTabs = ({
     if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };
 
-  // Arrow keys move between tabs, Home/End jump to the ends.
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
-    const targets: Record<string, number> = {
-      ArrowLeft: index - 1,
-      ArrowRight: index + 1,
-      Home: 0,
-      End: tabs.length - 1,
-    };
-
-    const next = targets[event.key];
-
-    if (next === undefined || next < 0 || next >= tabs.length) return;
-
-    event.preventDefault();
-    listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
-  };
-
   const tabbableId = tabs.some((tab) => tab.id === activeId) ? activeId : tabs[0]?.id;
 
   return (
@@ -268,7 +150,10 @@ export const CoreTabAppTabs = ({
       {...sortList}
       autoScroll={false}
       collisionDetection={closestCenter}
-      modifiers={[restrictToHorizontalAxis, restrictToParentElement]}
+      modifiers={[
+        vertical ? restrictToVerticalAxis : restrictToHorizontalAxis,
+        restrictToParentElement,
+      ]}
       sensors={sensors}
       onDragEnd={handleDragEnd}
     >
@@ -276,10 +161,16 @@ export const CoreTabAppTabs = ({
         ref={listRef}
         role="tablist"
         aria-label={t('plugins', 'Apps')}
-        aria-orientation="horizontal"
-        className="hide-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        className={cn(
+          'hide-scroll flex flex-1 items-center gap-1',
+          vertical ? 'min-h-0 flex-col overflow-y-auto' : 'min-w-0 overflow-x-auto',
+        )}
       >
-        <SortableContext items={tabs.map((tab) => tab.id)} strategy={horizontalListSortingStrategy}>
+        <SortableContext
+          items={tabs.map((tab) => tab.id)}
+          strategy={vertical ? verticalListSortingStrategy : horizontalListSortingStrategy}
+        >
           {tabs.map((app, index) => (
             <CoreTabAppTab
               key={app.id}
@@ -292,7 +183,9 @@ export const CoreTabAppTabs = ({
               onClose={() => onClose(app.id)}
               onCloseOthers={() => onCloseOthers(app.id)}
               onCloseToRight={() => onCloseToRight(app.id)}
-              onKeyDown={(event) => handleKeyDown(event, index)}
+              onKeyDown={(event) =>
+                focusTabByKey(listRef, event, { index, count: tabs.length, vertical })
+              }
             />
           ))}
         </SortableContext>

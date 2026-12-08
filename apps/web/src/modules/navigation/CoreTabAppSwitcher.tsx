@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
 import type { NavApp } from './apps';
+import { useCoreTabSide } from './coreTabSide';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 // Loaded when the switcher first opens: the top bar is in every page's shell.
@@ -60,6 +61,7 @@ export const CoreTabAppSwitcher = ({
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useState(false);
+  const side = useCoreTabSide();
 
   const select = (app: NavApp) => {
     setOpen(false);
@@ -83,13 +85,7 @@ export const CoreTabAppSwitcher = ({
           <IconGridDots className="size-4" />
         </Popover.Trigger>
       </CoreTabTooltip>
-      <Popover.Content
-        align="start"
-        side="bottom"
-        sideOffset={8}
-        variant="compact"
-        className="w-80"
-      >
+      <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-80">
         <Suspense fallback={null}>
           <FavoritesList onOpen={() => setOpen(false)} />
         </Suspense>

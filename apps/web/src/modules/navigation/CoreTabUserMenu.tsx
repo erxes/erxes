@@ -26,6 +26,7 @@ import {
   recordOpenModeState,
   type TRecordOpenMode,
 } from '~/modules/side-panel/useSidePanel';
+import { useCoreTabSide } from './coreTabSide';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 /** Name and email at the top of the menu. */
@@ -154,6 +155,7 @@ export const CoreTabUserMenu = () => {
   const { t } = useTranslation('organization');
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
   const userName = user.fullName || sidebarT('profile');
+  const side = useCoreTabSide();
 
   return (
     <DropdownMenu>
@@ -174,7 +176,7 @@ export const CoreTabUserMenu = () => {
           </Avatar>
         </DropdownMenu.Trigger>
       </CoreTabTooltip>
-      <DropdownMenu.Content align="end" className="w-56 min-w-56!" side="bottom" sideOffset={8}>
+      <DropdownMenu.Content align="end" className="w-56 min-w-56!" side={side} sideOffset={8}>
         <DropdownMenu.LinkItem render={<Link to={paths.settings.profile} />}>
           <UserIdentity />
           <IconChevronRight className="text-muted-foreground" />

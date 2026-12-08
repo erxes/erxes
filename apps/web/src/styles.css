@@ -261,3 +261,140 @@
 .dark [data-mly-slash-command-description] {
   color: var(--muted-foreground);
 }
+
+/* Framed layouts (Settings > Appearance): the frame's ground and its themes' motion, never for reduced motion. */
+.frame-fill {
+  background: var(--frame-light);
+}
+
+.dark .frame-fill {
+  background: var(--frame-dark);
+}
+
+.frame-glow {
+  position: absolute;
+  width: 45vmax;
+  height: 45vmax;
+  border-radius: 9999px;
+  filter: blur(60px);
+  opacity: 0.4;
+  will-change: transform;
+}
+
+.frame-glow-violet {
+  top: -15vmax;
+  left: -15vmax;
+  background: oklch(0.55 0.25 295);
+}
+
+.frame-glow-cyan {
+  bottom: -20vmax;
+  left: -10vmax;
+  background: oklch(0.6 0.15 220);
+}
+
+.frame-glow-pink {
+  top: 20vh;
+  right: -20vmax;
+  background: oklch(0.55 0.22 340);
+}
+
+.frame-particle {
+  display: none;
+  position: absolute;
+  top: -12px;
+  left: var(--particle-left);
+  width: calc(var(--particle-base) + var(--particle-step) * 2px);
+  height: calc(var(--particle-base) + var(--particle-step) * 2px);
+}
+
+.frame-snow {
+  --particle-base: 3px;
+  border-radius: 9999px;
+  background: oklch(0.72 0.07 240 / 0.8);
+}
+
+.frame-petal {
+  --particle-base: 7px;
+  border-radius: 80% 0 80% 0;
+  background: oklch(0.7 0.15 355 / 0.75);
+}
+
+.dark .frame-glow {
+  opacity: 0.75;
+}
+
+.dark .frame-snow {
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: 0 0 4px rgb(255 255 255 / 0.5);
+}
+
+.dark .frame-petal {
+  background: oklch(0.82 0.1 355 / 0.8);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame-glow-violet {
+    animation: frame-drift-a 14s ease-in-out infinite alternate;
+  }
+
+  .frame-glow-cyan {
+    animation: frame-drift-b 18s ease-in-out infinite alternate;
+  }
+
+  .frame-glow-pink {
+    animation: frame-drift-c 16s ease-in-out infinite alternate;
+  }
+
+  .frame-particle {
+    display: block;
+    animation-name: frame-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    animation-delay: var(--particle-delay);
+    animation-duration: var(--particle-duration);
+  }
+
+  .frame-petal {
+    animation-name: frame-petal-fall;
+  }
+
+  /* The member turned the frame's motion off: the glows hold still, as with reduced motion. */
+  .frame-fill[data-still] > .frame-glow {
+    animation: none;
+  }
+}
+
+@keyframes frame-drift-a {
+  to {
+    transform: translate3d(70vw, 60vh, 0);
+  }
+}
+
+@keyframes frame-drift-b {
+  to {
+    transform: translate3d(60vw, -70vh, 0);
+  }
+}
+
+@keyframes frame-drift-c {
+  to {
+    transform: translate3d(-70vw, 30vh, 0);
+  }
+}
+
+@keyframes frame-fall {
+  to {
+    transform: translate3d(24px, 105vh, 0);
+  }
+}
+
+@keyframes frame-petal-fall {
+  50% {
+    transform: translate3d(-18px, 52vh, 0) rotate(160deg);
+  }
+
+  to {
+    transform: translate3d(14px, 105vh, 0) rotate(320deg);
+  }
+}

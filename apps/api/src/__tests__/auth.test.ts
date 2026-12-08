@@ -106,6 +106,27 @@ describe('sign-in (/core/v1/auth)', () => {
     expect((await api.auth.onboarded({})).user.onboardedAt).toBe(done.user.onboardedAt);
   });
 
+  it('keeps appearance choices on the member, changing only the fields sent', async () => {
+    const { api } = await signedIn();
+
+    expect((await api.auth.me({})).appearance).toEqual({
+      layout: 'default',
+      navPosition: 'start',
+      frameColor: 'indigo',
+      animate: true,
+    });
+
+    await api.auth.updateAppearance({ layout: 'sidebar', frameColor: 'new-year' });
+
+    expect(await api.auth.updateAppearance({ navPosition: 'end', animate: false })).toEqual({
+      layout: 'sidebar',
+      navPosition: 'end',
+      frameColor: 'new-year',
+      animate: false,
+    });
+    expect((await (await signedIn()).api.auth.me({})).appearance.layout).toBe('sidebar');
+  });
+
   it('fills a fresh organisation with example data once, for its owner', async () => {
     const umbrella = { email: 'owner@umbrella.mn', password: 'pw-umbrella' };
 
