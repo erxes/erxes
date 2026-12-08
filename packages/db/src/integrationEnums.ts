@@ -94,8 +94,6 @@ export const TELEGRAM_ALBUM_KINDS = ['photo', 'video', 'document', 'audio'] as c
 
 export const TELEGRAM_JOIN_DECISIONS = ['approve', 'decline'] as const;
 
-export const FACEBOOK_ATTACHMENT_KINDS = ['image', 'video', 'audio', 'file'] as const;
-
 // ─── Microsoft Dynamics (an organisation's ERP) ─────────────────────────────
 
 /** A paid invoice's sales order in Microsoft Dynamics: being sent, sent, or refused. */

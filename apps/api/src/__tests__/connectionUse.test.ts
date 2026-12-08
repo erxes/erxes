@@ -3,9 +3,14 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { adminDb, useTestDatabase } from './db';
-import { APP_ID, APP_SECRET, GRAPH } from './facebook.fixture';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { useTwoOrgs } from './support';
+
+const GRAPH = 'https://graph.facebook.com/v23.0';
+
+const APP_ID = '1234567890';
+
+const APP_SECRET = 'fb-app-secret';
 
 describe('plugins use the organisation’s connections (decision 52)', { timeout: 300_000 }, () => {
   useTestDatabase();

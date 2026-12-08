@@ -7,8 +7,6 @@ import { appLink } from '~/modules/email/email';
 import { defineJob } from '~/modules/jobs/jobs';
 import { saveSecret } from '~/modules/secrets/vault';
 import { hookEvents } from './apps';
-import { appHookUrl, appVerifyToken, eventsInUse } from './appWide';
-import { appClientOf } from './oauth';
 import {
   connectionKeys,
   markFailed,
@@ -95,53 +93,11 @@ const loaded = (orgId: string, id: string) =>
     );
   });
 
-type Loaded = NonNullable<Awaited<ReturnType<typeof loaded>>>;
-
-type AppWide = Extract<NonNullable<Loaded['app']['hooks']>, { appWide: true }>;
-
-const syncAppWide = async (orgId: string, state: Loaded, hooks: AppWide) => {
-  const { subscription, app, keys } = state;
-  const { id } = subscription;
-  const scope = hooks.scope.parse(subscription.params);
-  const routeKey = hooks.route(scope);
-
-  const setup = await withOrg(orgId, async (tx) => {
-    const client = await appClientOf(tx, app.key);
-
-    return client && { client, url: await appHookUrl(tx, app.key, client.ref) };
-  });
-
-  if (!setup) throw new Error(`${app.name} has no app to hear its events: add one in Settings`);
-
-  const { client, url } = setup;
-  const events = await eventsInUse(app, { client: client.ref, orgId, routeKey });
-
-  if (events.length)
-    await hooks.subscribe({
-      keys,
-      scope,
-      client,
-      url,
-      verifyToken: appVerifyToken(app.key, client.ref),
-      events,
-      appEvents: await eventsInUse(app, { client: client.ref, orgId }),
-    });
-  else if (subscription.externalId) await hooks.unsubscribe({ keys, scope });
-
-  return withOrg(orgId, (tx) =>
-    subscription.triggers.length
-      ? finishListening(tx, id, subscription.triggers, routeKey)
-      : finishRemoval(tx, id),
-  );
-};
-
 const syncRound = async (orgId: string, id: string) => {
   const state = await loaded(orgId, id);
   const hooks = state?.app.hooks;
 
   if (!state || !hooks) return false;
-
-  if (hooks.appWide) return syncAppWide(orgId, state, hooks);
 
   const { subscription, app, keys, secret } = state;
   const scope = hooks.scope.parse(subscription.params);

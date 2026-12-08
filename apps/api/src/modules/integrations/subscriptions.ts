@@ -48,14 +48,6 @@ export const resolveAppTrigger = (trigger: AppTrigger) => {
   return { ok: true as const, app, definition, params: params.data };
 };
 
-const routeKeyOf = (resolved: Extract<ReturnType<typeof resolveAppTrigger>, { ok: true }>) => {
-  const { hooks } = resolved.app;
-
-  return resolved.definition.via === 'hook' && hooks?.appWide
-    ? hooks.route(hooks.scope.parse(resolved.params))
-    : null;
-};
-
 const subscriptionFor = async (tx: Db, trigger: AppTrigger) => {
   const resolved = resolveAppTrigger(trigger);
 
@@ -90,7 +82,6 @@ const subscriptionFor = async (tx: Db, trigger: AppTrigger) => {
       channel,
       params: resolved.params,
       paramsKey,
-      routeKey: routeKeyOf(resolved),
       secretId,
       nextPollAt: resolved.definition.via === 'poll' ? new Date() : null,
     })

@@ -29,7 +29,6 @@ export interface AppClient {
 }
 
 export interface AppHooks<C, S extends Keys = Keys> {
-  appWide?: never;
   scope: S;
   subscribe(input: {
     keys: C;
@@ -41,36 +40,6 @@ export interface AppHooks<C, S extends Keys = Keys> {
   }): Promise<{ externalId: string; secret?: string }>;
   unsubscribe(input: { keys: C; scope: z.output<S>; externalId: string }): Promise<void>;
   receive(delivery: Delivery, secret: string): Received;
-}
-
-type Enrich<C, S> = (input: {
-  keys: C;
-  scope: S;
-  payload: Record<string, unknown>;
-}) => Promise<Record<string, unknown>>;
-
-export interface AppWideHooks<C, S extends Keys = Keys> {
-  appWide: true;
-  scope: S;
-  route(scope: z.output<S>): string;
-  subscribe(input: {
-    keys: C;
-    scope: z.output<S>;
-    client: AppClient;
-    url: string;
-    verifyToken: string;
-    events: string[];
-    appEvents: string[];
-  }): Promise<void>;
-  unsubscribe(input: { keys: C; scope: z.output<S> }): Promise<void>;
-  receive(
-    delivery: Delivery,
-    client: { secret: string; verifyToken: string },
-  ): {
-    reply?: { status: number; body: unknown };
-    routes: { route: string; events: AppEvent[] }[];
-  };
-  enrich?: Partial<Record<string, Enrich<C, z.output<S>>>>;
 }
 
 interface TriggerInfo {
@@ -159,6 +128,6 @@ export type AppRecords<C> = Record<
 >;
 
 export interface Apps<K> {
-  hooks?: AppHooks<K> | AppWideHooks<K>;
+  hooks?: AppHooks<K>;
   triggers?: AppTrigger<K>[];
 }
