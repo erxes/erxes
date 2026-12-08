@@ -12,7 +12,9 @@ import { fail, notFound } from '~/http/errors';
 import { requestInfo } from '~/http/requestContext';
 import { wholeList } from '~/lib/keyset';
 import { lockKeys } from '~/lib/locks';
+import { recordAudit } from '~/modules/audit/audit.service';
 import { updateCustomer } from '~/modules/customers/customers.service';
+import { accountDeleted, removeCustomerAccount } from '~/modules/portals/portals.service';
 import { issueCode, proveCode } from './customerCodeReplies';
 import { type Address, addressOf, type PhoneMethod } from './customerCodes';
 import { checkTheirValues, profileOf } from './customerFields';
@@ -170,6 +172,22 @@ export const signOutEverywhere = () =>
       .update(customerSessions)
       .set({ revokedAt: sql`now()` })
       .where(activeSessions());
+
+    return { ok: true as const };
+  });
+
+/**
+ * Deletes the signed-in account, as staff can: its logins and sessions go, so every device is
+ * signed out. The customer record and their accounts on other portals stay.
+ */
+export const deleteMyAccount = () =>
+  withOrg(requestOrgId(), async (tx) => {
+    const { accountId, customerId } = caller('customer');
+
+    await recordAudit(
+      tx,
+      accountDeleted(await removeCustomerAccount(tx, { customerId, id: accountId })),
+    );
 
     return { ok: true as const };
   });

@@ -258,4 +258,46 @@ describe('customer accounts (decision 42)', { timeout: 300_000 }, () => {
     await aMinuteLater();
     await expect(t.app().signIn('forget-me@example.com')).rejects.toBeTruthy();
   });
+
+  it('lets a customer delete their own account on the portal they signed in to', async () => {
+    const acme = await t.signedIn('leave-me@example.com', 'acme');
+    const outlet = await t.signedIn('leave-me@example.com', 'outlet');
+    const customerId = acme.customer.id;
+    const before = await t.owner().customerAccounts.list({ customerId });
+    const onAcme = before.data.find((account) => account.portalId === t.sites.acme);
+
+    if (!onAcme) throw new Error('no account on acme');
+
+    expect(await acme.me.customerAccount.remove({})).toEqual({ ok: true });
+
+    // Signed out at once, refresh tokens too; the other portal's account carries on.
+    await expect(acme.me.customerAccount.me({})).rejects.toMatchObject({ status: 401 });
+    await expect(
+      t.app().api.customerAuth.refresh({ refreshToken: acme.refreshToken }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect((await outlet.me.customerAccount.me({})).id).toBe(customerId);
+
+    const left = await t.owner().customerAccounts.list({ customerId });
+
+    expect(left.data.map((account) => account.portalId)).toEqual([t.sites.outlet]);
+    expect((await t.owner().customers.get({ id: customerId })).primaryEmail).toBe(
+      'leave-me@example.com',
+    );
+
+    // Audited as the customer's own act, by portal, without the logins.
+    const [entry] = (await t.owner().audit.list({ targetId: onAcme.id })).data;
+
+    expect(entry).toMatchObject({
+      action: 'customer_account.deleted',
+      actorType: 'customer',
+      actorId: customerId,
+      targetLabel: 'acme shop',
+      metadata: { portalId: t.sites.acme, customerId },
+    });
+    expect(JSON.stringify(entry)).not.toContain('leave-me@example.com');
+
+    // Signing in again finds no account; they may sign up afresh.
+    await aMinuteLater();
+    await expect(t.app().signIn('leave-me@example.com')).rejects.toBeTruthy();
+  });
 });

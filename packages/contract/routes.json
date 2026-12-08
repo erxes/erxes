@@ -2349,6 +2349,16 @@
           "path": "/portal/me/sign-out-everywhere"
         }
       }
+    },
+    "remove": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/portal/me"
+        }
+      }
     }
   },
   "customerAuth": {

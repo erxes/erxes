@@ -329,7 +329,7 @@ export const portalsContract = {
 
 /**
  * Staff see a customer's accounts on the organisation's portals, and delete one the customer
- * asks to be rid of. Customers can't delete their own (`/portal/me/*` signs out only).
+ * asks to be rid of. Customers delete their own with `DELETE /portal/me`.
  */
 export const customerAccountsContract = {
   list: base

@@ -100,4 +100,13 @@ export const customerAccountContract = {
       description: 'Sign out of this portal everywhere (access tokens end within 15 minutes)',
     })
     .output(z.object({ ok: z.literal(true) })),
+  remove: base
+    .route({
+      method: 'DELETE',
+      path: '/portal/me',
+      summary: 'Delete my account',
+      description:
+        "Delete my account on this portal, as app stores require: its logins, password and sessions go, and every device is signed out at once. The customer record the organisation keeps, with orders and history, stays; accounts on the organisation's other portals carry on, and I may sign up again",
+    })
+    .output(z.object({ ok: z.literal(true) })),
 };

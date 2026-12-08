@@ -25,6 +25,7 @@ export const CUSTOMER_ACCESS = {
   'customerAccount.sessions': CUSTOMER,
   'customerAccount.revokeSession': CUSTOMER,
   'customerAccount.signOutEverywhere': CUSTOMER,
+  'customerAccount.remove': CUSTOMER,
 
   'customerNotifications.create': { plugin: 'notifications:write' },
   'customerNotifications.list': CUSTOMER,

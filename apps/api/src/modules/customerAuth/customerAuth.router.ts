@@ -1,6 +1,7 @@
 import { httpOf, unscoped, type CoreContext } from '~/orpc';
 import {
   confirmAddLogin,
+  deleteMyAccount,
   myLogins,
   myProfile,
   mySessions,
@@ -82,4 +83,5 @@ export const customerAccountRouter = {
     revokeMySession(input.id),
   ),
   signOutEverywhere: unscoped.customerAccount.signOutEverywhere.handler(() => signOutEverywhere()),
+  remove: unscoped.customerAccount.remove.handler(() => deleteMyAccount()),
 };

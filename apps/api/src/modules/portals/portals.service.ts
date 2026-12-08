@@ -16,6 +16,7 @@ import type { InferContractRouterInputs } from '@orpc/contract';
 import { fail, notFound } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
 import { lockKeys } from '~/lib/locks';
+import { recordOf } from '~/orpc';
 import { unknownPortal } from '~/modules/customerAuth/customerPortals';
 import { requireReplyTo } from '~/modules/email/replyTos.service';
 import { requireFromAddress } from '~/modules/email/sender';
@@ -278,3 +279,9 @@ export const removeCustomerAccount = async (
 
   return account;
 };
+
+/** The audit entry for a deleted account, labelled by its portal: the logins aren't kept. */
+export const accountDeleted = (account: Awaited<ReturnType<typeof removeCustomerAccount>>) => ({
+  ...recordOf('customer_account', 'deleted', account.id, { name: account.portalName }),
+  metadata: { portalId: account.portalId, customerId: account.customerId },
+});
