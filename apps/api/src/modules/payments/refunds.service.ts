@@ -209,9 +209,10 @@ const pointsBackOf = async (client: Db, invoiceId: string) =>
  * Gives money back for a paid invoice (row locked: two refunds can't both
  * take what is left). Through the gateway when it can — QPay refunds whole
  * payments only — or `manual` to record money paid back outside erxes. A
- * gateway's refusal is kept as a failed refund and changes nothing else.
- * `pointsAmount` records the money worth of the points the caller gave back
- * itself; points alone are recorded without the gateway.
+ * gateway's refusal is kept as a failed refund and changes nothing else: neither
+ * part counts. `pointsAmount` records the money worth of the points it gives
+ * back, which the caller reverses once the refund succeeded; points alone are
+ * recorded without the gateway.
  */
 export const refundInvoice = async (client: Db, input: RefundRequest) => {
   const { invoice, gateway } = await ownInvoice(client, input.id);

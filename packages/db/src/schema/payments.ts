@@ -175,8 +175,9 @@ export const paymentRefunds = pgTable(
     /** Money sent back; 0 when only points went back. */
     amount: bigint({ mode: 'number' }).notNull(),
     /**
-     * The money worth of the points the caller gave back with `loyalty.reverse` before asking;
-     * null: none. Payments only records it, so the receipt is restated.
+     * The money worth of the points it gives back, which the caller reverses with
+     * `loyalty.reverse` once it succeeded; null: none. Payments only records it, so the receipt
+     * is restated.
      */
     pointsAmount: bigint({ mode: 'number' }),
     reason: text().notNull(),

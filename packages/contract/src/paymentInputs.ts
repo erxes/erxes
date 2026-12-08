@@ -71,9 +71,12 @@ export type InvoiceRequest = z.infer<typeof InvoiceRequest>;
 export const RefundRequest = z
   .object({
     id: Id,
-    /** Money to send back; 0 when the caller gave back points alone. */
+    /** Money to send back; 0 when only points go back. */
     amount: z.int().min(0).optional(),
-    /** The money worth of the points the caller gave back first with `loyalty.reverse`. */
+    /**
+     * The money worth of the points it gives back; the caller reverses them with
+     * `loyalty.reverse` once the refund succeeded.
+     */
     pointsAmount: PointsAmount.optional(),
     reason: z.string().trim().min(1).max(255),
     manual: z.boolean().default(false),

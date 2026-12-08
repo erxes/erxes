@@ -108,7 +108,10 @@ export const Refund = createSelectSchema(paymentRefunds, {
   invoiceId: true,
   /** Money sent back; 0 when only points went back. */
   amount: true,
-  /** The money worth of the points the caller gave back with `loyalty.reverse`; null: none. */
+  /**
+   * The money worth of the points it gives back, which the caller reverses with `loyalty.reverse`
+   * once the refund succeeded; null: none.
+   */
   pointsAmount: true,
   reason: true,
   /** `gateway`: sent through it; `manual`: the organisation paid it back itself and recorded it. */
@@ -241,7 +244,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Refund an invoice',
       description:
-        'Give money back for a paid invoice (all the money that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. A refused refund is kept as failed. `pointsAmount` records the money worth of the points the caller gave back first with `loyalty.reverse`, up to what points paid and was not given back yet (409 NOT_REFUNDABLE past it); `refundedAmount` counts both, and the receipt is restated. Points alone (`amount` 0) are recorded without the gateway. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
+        'Give money back for a paid invoice (all the money that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. `pointsAmount` is the money worth of the points it gives back, up to what points paid and was not given back yet (409 NOT_REFUNDABLE past it); `refundedAmount` counts both, and the receipt is restated. Points alone (`amount` 0) are recorded without the gateway. Refund first, then give the points back with `loyalty.reverse` once the refund succeeded: a refused refund is kept as failed and records neither part, and its `dedupeKey` answers it again, so a retry takes a new one. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
     })
     .input(RefundRequest)
     .output(z.object({ refund: Refund, invoice: Invoice })),

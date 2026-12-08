@@ -1,5 +1,5 @@
 import { paymentInvoices } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { test as testGateway } from '~/modules/integrations/gateways/test';
 import { adminDb, useTestDatabase } from './db';
@@ -265,6 +265,47 @@ describe('payments paid with loyalty points', { timeout: 240_000 }, () => {
     expect(
       (await t.hr().payments.refunds({ id: invoice.id })).data.map((row) => row.pointsAmount),
     ).toEqual([1_000, 2_000, 1_000]);
+  });
+
+  it('records neither part of a refund of money and points the gateway refuses', async () => {
+    const invoice = await t.hr().payments.createInvoice({
+      ...sale('g3', 10_000),
+      pointsAmount: 4_000,
+    });
+
+    const refusing = (fails: boolean) =>
+      adminDb()
+        .update(paymentInvoices)
+        .set({
+          payment: sql`${paymentInvoices.payment} || ${JSON.stringify({ testRefundFails: fails })}::jsonb`,
+        })
+        .where(eq(paymentInvoices.id, invoice.id));
+
+    const refund = (dedupeKey: string) =>
+      t.hr().payments.refund({
+        id: invoice.id,
+        amount: 2_000,
+        pointsAmount: 1_000,
+        reason: 'Returned',
+        dedupeKey,
+      });
+
+    await t.owner().payments.payTestInvoice({ id: invoice.id });
+    await refusing(true);
+
+    // Refused: kept as failed, the invoice as it was. The plugin gives no points back.
+    const refused = await refund('order:g3:return');
+
+    expect(refused.refund).toMatchObject({ status: 'failed', amount: 2_000, pointsAmount: 1_000 });
+    expect(refused.invoice).toMatchObject({ refundedAmount: 0, refundable: { amount: 6_000 } });
+    expect((await refund('order:g3:return')).refund.id).toBe(refused.refund.id);
+
+    // The gateway works again: a new key refunds both, and then the plugin reverses the points.
+    await refusing(false);
+    expect((await refund('order:g3:return:2')).invoice).toMatchObject({
+      refundedAmount: 3_000,
+      refundable: { amount: 4_000 },
+    });
   });
 
   it('gives a sale points paid all of back as points, recorded without a gateway', async () => {
