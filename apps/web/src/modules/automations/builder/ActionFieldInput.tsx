@@ -97,7 +97,7 @@ const CLEAR = '__clear';
 /** A value for the field chosen in another input: shaped like that field. */
 const ChosenFieldValue = (props: ActionInputProps & { fieldInput: string }) => {
   const { t } = useTranslation('automations');
-  const { value, onChange, disabled, input, dataFields, fieldInput } = props;
+  const { field, value, onChange, disabled, input, dataFields, fieldInput } = props;
 
   const chosen = dataFieldsOf(dataFields).find(
     (item) => fieldKeyOf(item.path) === input[fieldInput],
@@ -124,7 +124,7 @@ const ChosenFieldValue = (props: ActionInputProps & { fieldInput: string }) => {
       disabled={disabled}
       onValueChange={(next) => onChange(next === CLEAR ? '' : isBoolean ? next === 'true' : next)}
     >
-      <Select.Trigger>
+      <Select.Trigger aria-label={field.label}>
         <Select.Value />
       </Select.Trigger>
       <Select.Content>
