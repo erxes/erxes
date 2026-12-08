@@ -6,7 +6,7 @@ import {
 import { orpc } from '@erxes/core-contract/client';
 import { IconCheck } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, useFormat } from 'erxes-ui';
+import { Badge } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { forwardPaging } from '~/lib/cursorList';
 import { liveOptions } from '~/lib/live';
 import { paths } from '~/lib/paths';
 import { flattenPages, LoadMore, OptionSelect, SearchBar } from './BroadcastBits';
+import { useOrgDateTime } from './useOrgDateTime';
 
 const RECIPIENT_BADGE = {
   queued: 'secondary',
@@ -26,10 +27,10 @@ const RECIPIENT_BADGE = {
 } as const satisfies Record<Recipient['status'], string>;
 
 const Seen = ({ at }: { at: string | null }) => {
-  const fmt = useFormat();
+  const orgDateTime = useOrgDateTime();
 
   return at ? (
-    <span title={fmt.dateTime(at)}>
+    <span title={orgDateTime(at)}>
       <IconCheck className="size-4 text-success" />
     </span>
   ) : null;
@@ -37,7 +38,7 @@ const Seen = ({ at }: { at: string | null }) => {
 
 const RecipientRow = ({ row, email }: { row: Recipient; email: boolean }) => {
   const { t } = useTranslation('broadcasts');
-  const fmt = useFormat();
+  const orgDateTime = useOrgDateTime();
 
   return (
     <tr>
@@ -64,7 +65,7 @@ const RecipientRow = ({ row, email }: { row: Recipient; email: boolean }) => {
         )}
       </td>
       <td className="px-3 py-2 text-xs whitespace-nowrap text-muted-foreground">
-        {row.sentAt ? fmt.dateTime(row.sentAt) : '—'}
+        {row.sentAt ? orgDateTime(row.sentAt) : '—'}
       </td>
       {email && (
         <td className="px-3 py-2">

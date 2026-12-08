@@ -91,7 +91,7 @@ const useStartExport = (onStarted: () => void) => {
           title: t('export-started', 'Export started'),
           description: t(
             'export-started-description',
-            "You'll get a notification when the file is ready (Settings › Import & export).",
+            "You'll get a notification when the file is ready (Contacts › Settings › Import & export history).",
           ),
         });
 

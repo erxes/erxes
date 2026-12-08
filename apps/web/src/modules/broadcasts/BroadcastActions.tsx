@@ -18,6 +18,7 @@ import { useCan } from '~/modules/auth/session';
 import { isRemovable, useBroadcastHandlers, useDuplicateBroadcast } from './broadcastQueries';
 import { RepeatActions } from './repeat/RepeatActions';
 import { ScheduleButton } from './ScheduleButton';
+import { useOrgDateTime } from './useOrgDateTime';
 
 /**
  * The status moves, with sending and stopping behind a confirmation. `broadcast` carries the
@@ -149,7 +150,7 @@ export const BroadcastActions = ({
 }) => {
   const { t } = useTranslation('broadcasts');
   const can = useCan();
-  const fmt = useFormat();
+  const orgDateTime = useOrgDateTime();
   const { onError } = useBroadcastHandlers();
   const { move, sendNow, stop } = useMoves(broadcast, prepare);
   const { id, status } = broadcast;
@@ -161,7 +162,7 @@ export const BroadcastActions = ({
         <>
           <span className="text-sm text-muted-foreground">
             {broadcast.scheduledAt &&
-              t('goes-at', 'Goes {{when}}', { when: fmt.dateTime(broadcast.scheduledAt) })}
+              t('goes-at', 'Goes {{when}}', { when: orgDateTime(broadcast.scheduledAt) })}
           </span>
           <Button variant="outline" onClick={() => move.unschedule.mutate({ id })}>
             {t('unschedule', 'Unschedule')}

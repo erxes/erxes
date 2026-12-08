@@ -19,6 +19,7 @@ import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
+import { queueInstallJobs } from '~/modules/plugins/pluginJobs';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { accessOf, type EntitlementRow, NOT_IN_PLAN } from './access';
@@ -95,16 +96,35 @@ const reconcilePlugins = async (tx: Db, row: EntitlementRow, now = new Date()) =
 
   const toInstall = named('installed');
 
-  if (toInstall.length)
-    await tx
-      .insert(pluginInstallations)
-      .values(
-        toInstall.map((plugin) => ({
-          plugin: plugin.name,
-          grantedScopes: requestedScopes(plugin),
-        })),
-      )
-      .onConflictDoNothing();
+  const made = toInstall.length
+    ? await tx
+        .insert(pluginInstallations)
+        .values(
+          toInstall.map((plugin) => ({
+            plugin: plugin.name,
+            grantedScopes: requestedScopes(plugin),
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({
+          orgId: pluginInstallations.orgId,
+          plugin: pluginInstallations.plugin,
+          updatedAt: pluginInstallations.updatedAt,
+        })
+    : [];
+
+  // As an owner installing it: the plugin's `onInstall` jobs run (a copy of core's branches).
+  const jobsOf = new Map(toInstall.map((plugin) => [plugin.name, plugin.manifest?.jobs]));
+
+  await inOrder(made, (installation) =>
+    queueInstallJobs(
+      tx,
+      installation.orgId,
+      installation.plugin,
+      jobsOf.get(installation.plugin),
+      installation.updatedAt,
+    ),
+  );
 
   await inOrder(toInstall, async (plugin) => {
     await syncPluginDataFields(tx, plugin.name, plugin.manifest?.fields);
