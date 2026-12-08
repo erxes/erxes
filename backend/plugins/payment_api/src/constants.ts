@@ -140,16 +140,15 @@ export const PAYMENTS = {
     title: 'Toki',
     kind: 'toki',
     apiUrl: 'https://ms-api.toki.mn',
-    // Mini-program API (Toki's doc writes these with http://)
-    miniProgramUrl: {
-      production: 'https://apps.toki.mn',
-      staging: 'https://staging-apps.toki.mn',
-    },
+    // Mini-program status check on staging (Toki's doc writes it with http://).
+    // Production goes through apiUrl with actions.miniProgramStatus.
+    miniProgramStagingUrl: 'https://staging-apps.toki.mn',
     actions: {
       getToken: 'third-party-service/v1/auth/token',
       invoice: 'third-party-service/v1/payment-request/merchant-qr',
       checkInvoice: 'third-party-service/v1/payment-request',
       cancelInvoice: 'third-party-service/v1/payment-request',
+      miniProgramStatus: 'third-party-service/v1/shoppy/transaction-status',
     },
     handlerMethod: 'POST',
     acceptedCurrencies: ['MNT'],

@@ -29,8 +29,28 @@ const generateFilterQuery = (params: IParam) => {
   return query;
 };
 
+// Shop credentials that stay server-side: the client portal token used by
+// cpPayments is sent from the portal's browser, so treat its answers as public
+const CLIENT_PORTAL_HIDDEN_CONFIG = ['tokiApiKey', 'tokiPassword'];
+
+const withoutHiddenConfig = <T extends { config?: Record<string, unknown> }>(
+  payment: T,
+): T => {
+  if (!payment.config) {
+    return payment;
+  }
+
+  const config = { ...payment.config };
+
+  for (const key of CLIENT_PORTAL_HIDDEN_CONFIG) {
+    delete config[key];
+  }
+
+  return { ...payment, config };
+};
+
 const queries: Record<string, Resolver> = {
-  async payments(_root, args, { models }: IContext) {
+  payments(_root, args, { models }: IContext) {
     const filter: any = {};
 
     if (args.status) {
@@ -55,7 +75,11 @@ const queries: Record<string, Resolver> = {
       filter.kind = args.kind;
     }
 
-    return models.PaymentMethods.find(filter).sort({ type: 1 }).lean();
+    const payments = await models.PaymentMethods.find(filter)
+      .sort({ type: 1 })
+      .lean();
+
+    return payments.map(withoutHiddenConfig);
   },
 
   async paymentsTotalCount(
@@ -77,18 +101,15 @@ const queries: Record<string, Resolver> = {
       ...(await generateFilterQuery(args)),
     };
 
-    const count = async (query) => {
-      return models.PaymentMethods.find(query).countDocuments();
-    };
+    const count = (query) => models.PaymentMethods.find(query).countDocuments();
 
-    for (const kind of PAYMENTS.ALL) {
-      const countQueryResult = await count({ kind, ...qry });
-      counts.byKind[kind] = !args.kind
-        ? countQueryResult
-        : args.kind === kind
-          ? countQueryResult
-          : 0;
-    }
+    const byKind = await Promise.all(
+      PAYMENTS.ALL.map((kind) => count({ kind, ...qry })),
+    );
+
+    PAYMENTS.ALL.forEach((kind, i) => {
+      counts.byKind[kind] = !args.kind || args.kind === kind ? byKind[i] : 0;
+    });
 
     counts.byStatus.active = await count({ status: 'active', ...qry });
     counts.byStatus.inactive = await count({ status: 'inactive', ...qry });

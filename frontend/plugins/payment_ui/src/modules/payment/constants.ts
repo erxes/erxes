@@ -240,15 +240,23 @@ export const PAYMENT_KINDS = {
           { value: 'staging', label: 'Staging' },
         ],
       },
+      // Mini program in production: Toki confirms payments only with the shop's
+      // API key, the same one as Client Portal → Toki → API key.
+      {
+        key: 'tokiApiKey',
+        label: 'api-key',
+        type: 'password',
+        optional: true,
+      },
       // QR only. Leave both empty to use the mini program (Toki app) only.
       {
         key: 'tokiUsername',
-        label: 'QR username',
+        label: 'qr-username',
         optional: true,
       },
       {
         key: 'tokiPassword',
-        label: 'QR password',
+        label: 'qr-password',
         type: 'password',
         optional: true,
       },

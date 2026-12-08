@@ -72,14 +72,32 @@
     `buy()` bridge (`JSReceiver.buyfromShoppy` / `webkit.messageHandlers.buyfromShoppy`)
     with the `miniProgram` data `createInvoice` returns. Toki POSTs
     `{ orderID, transRequestId, token, amount, ... }` to `/pl:payment/callback/toki`,
-    and erxes confirms it with `<apps host>/jump/v1/shoppy/transaction-status`
-    using the customer's `token` plus the fixed `im_api_key: shoppy123`. Needs
-    only the merchant ID; `tokiEnvironment: 'staging'` switches to Toki's
-    staging host and test merchant.
+    and erxes confirms it with
+    `ms-api.toki.mn/third-party-service/v1/shoppy/transaction-status`, sending
+    the customer's `token` as `Authorization: Bearer` and the shop's `api-key`
+    (`tokiApiKey`, the same key as the client portal's Toki login). The doc's
+    `apps.toki.mn/jump` host with the fixed `im_api_key: shoppy123` answers
+    "Invalid token provided" in production. `tokiEnvironment: 'staging'`
+    still uses the doc's staging host, `staging-apps.toki.mn/jump`, with that
+    key and Toki's test merchant.
+    What the callback brought is kept in Redis before Toki is asked, so the
+    invoice re-check jobs can still confirm it when Toki can't right away.
+    Only the latest unconfirmed callback is kept, and it never replaces a
+    confirmed payment. One order binds one Toki payment
+    (`response.tokiTransRequestId`, set conditionally): a second one is
+    refused and logged for a refund. In production the mini program needs
+    the API key: `validateTokiConfig` requires it when there is no QR, and
+    without it `createInvoice` leaves out `miniProgram` (and fails when there
+    is no QR either), so nobody pays a payment that can't be confirmed.
   - Merchant QR: only when both QR username and password are set. Logs in to
     `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
     creates the QR with `payment-request/merchant-qr`. A QR failure is returned
-    as `qrError` next to the still-valid `miniProgram` data.
+    as `qrError` next to the still-valid `miniProgram` data. `check()` asks
+    about the QR even when a mini-program callback is stored; while that
+    callback is unconfirmed, only a paid QR changes the status, so an expired
+    QR doesn't stop the re-checks.
+  - `cpPayments` (client portal) leaves `tokiApiKey` and `tokiPassword` out of
+    `config`: the portal's token comes from its browser.
     The widget's `TokiForm` uses the bridge when the Toki app injected it,
     otherwise shows the QR, otherwise tells the customer to open the shop in Toki.
 
@@ -211,9 +229,11 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   (`SET NX`, 365 days), rejects ids already saved on another transaction, and
   saves `response.tokiTransRequestId`. The callback and status polling both
   go through it; a rejected or still-pending payment claims nothing.
-- The Toki customer token stays in Redis (`toki_mp_<transactionId>`, 7 days),
-  never in `transaction.response`, which GraphQL can read. An unverified
-  callback never overwrites a stored one.
+- The Toki customer token stays in Redis for 7 days, never in
+  `transaction.response`, which GraphQL can read: `toki_mp_<transactionId>`
+  once confirmed, `toki_mp_unverified_<transactionId>` for the latest
+  unconfirmed callback. A newer unconfirmed callback replaces the older one;
+  neither replaces a confirmed payment.
 - Toki mini-program callbacks are server-to-server: reply
   `{ status: 'success' }`, never redirect. Toki QR redirects whose payment is
   cancelled, failed or expired record that status on a pending transaction
@@ -230,6 +250,8 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
 - `pnpm nx lint payment_api`
 - `pnpm nx build payment_api`
 - `node --test backend/plugins/payment_api/src/utils/__tests__/legacyContentTypes.test.cjs`
+- `node --test backend/plugins/payment_api/src/apis/toki/__tests__/api.test.cjs`
+  (Toki rules offline: Toki, Redis and the models are fakes)
 - Smoke: pay a test invoice with a `contentType`, confirm the owning plugin's
   `payments` queue receives one `callback` job with `status: paid`.
 - Smoke: call `invoiceEdit` as a user in `payment:admin` (succeeds) and as a
