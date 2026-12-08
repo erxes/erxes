@@ -73,14 +73,12 @@ const byLabel = (label: string) => {
   )?.element;
 };
 
-type PageTarget = Pick<AssistantTourStep, 'field' | 'row' | 'label'>;
+type PageTarget = Pick<AssistantTourStep, 'row' | 'label'>;
 
-export const targetName = ({ field, row, label }: PageTarget) => field ?? label ?? row ?? '';
+export const targetName = ({ row, label }: PageTarget) => label ?? row ?? '';
 
-/** The element a step names on the page shown now: a form field, a table row or a control. */
-export const targetOf = ({ field, row, label }: PageTarget) => {
-  if (field) return shownFields().find(({ name }) => name === field)?.element;
-
+/** The element a step names on the page shown now: a table row or a control. */
+export const targetOf = ({ row, label }: PageTarget) => {
   if (row) {
     const found = document.querySelector(`[data-record-id="${CSS.escape(row)}"]`);
 

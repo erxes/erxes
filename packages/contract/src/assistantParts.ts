@@ -156,20 +156,18 @@ const FillValue = z.union([z.string().max(10_000), z.number(), z.boolean(), z.nu
 
 const PageNote = z.string().trim().min(1).max(200);
 
-const hasTarget = (target: { field?: string; row?: string; label?: string }) =>
-  Boolean(target.field ?? target.row ?? target.label);
+const hasTarget = (target: { row?: string; label?: string }) => Boolean(target.row ?? target.label);
 
 export const AssistantTourStep = z
   .object({
     path: AssistantPagePath.optional(),
-    field: AssistantPageFieldName.optional(),
     row: Id.optional(),
     label: AssistantPageLabel.optional(),
     title: z.string().trim().min(1).max(100),
     note: PageNote.optional(),
     advance: z.enum(ASSISTANT_TOUR_ADVANCES).optional(),
   })
-  .refine(hasTarget, 'a step needs a field, row or label');
+  .refine(hasTarget, 'a step needs a row or label');
 
 export type AssistantTourStep = z.infer<typeof AssistantTourStep>;
 
@@ -178,7 +176,6 @@ export const AssistantPageAction = z
     kind: z.enum(ASSISTANT_PAGE_ACTION_KINDS),
     title: z.string().trim().min(1).max(100),
     path: AssistantPagePath,
-    field: AssistantPageFieldName.optional(),
     row: Id.optional(),
     label: AssistantPageLabel.optional(),
     values: z
@@ -188,10 +185,7 @@ export const AssistantPageAction = z
     note: PageNote.optional(),
     steps: z.array(AssistantTourStep).min(1).max(ASSISTANT_TOUR_STEPS_MAX).optional(),
   })
-  .refine(
-    (action) => action.kind !== 'point' || hasTarget(action),
-    'point needs a field, row or label',
-  )
+  .refine((action) => action.kind !== 'point' || hasTarget(action), 'point needs a row or label')
   .refine(
     (action) => action.kind !== 'fill' || Object.keys(action.values ?? {}).length > 0,
     'fill needs values',
