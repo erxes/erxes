@@ -548,7 +548,7 @@
       "plugins": "Таны plugin-ууд",
       "plugins-description": "Нээх боломжтой бүх plugin.",
       "core-modules": "Үндсэн модулиуд",
-      "core-modules-description": "Contacts, segment, automation болон бусад үндсэн модуль."
+      "core-modules-description": "Contacts, хадгалсан харагдац, automation болон бусад үндсэн модуль."
     }
   },
   "loading": "Ачаалж байна...",
