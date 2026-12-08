@@ -177,6 +177,12 @@ export const restrictedOverrides = [
     },
   },
   {
+    // The SDK's loyalty double (`@erxes/plugin-sdk/testing`) implements its two namespaces of the
+    // contract in memory for plugins' tests; core's own procedures stay in apps/api/src/orpc.ts.
+    files: ['packages/plugin-sdk/src/testing/router.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: decided, patterns: [noApps] }] },
+  },
+  {
     files: ['packages/integrations/**'],
     rules: {
       'no-restricted-imports': [
