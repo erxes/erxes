@@ -128,7 +128,7 @@ describe('sign-in (/core/v1/auth)', () => {
     // Saving one needs a signed-in member.
     await expect(
       server.browser().api.auth.updateAppearance({ layout: 'notch' }),
-    ).rejects.toMatchObject({ status: 401 });
+    ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
   });
 
   it('fills a fresh organisation with example data once, for its owner', async () => {
