@@ -13,18 +13,41 @@ const pause = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-/** The daily job's `expire` entries wait 3 s before they are written. */
-const slowExpiries = async () => {
-  await adminDb().execute(sql`
-    create or replace function slow_expire() returns trigger language plpgsql as $$
-    begin
-      if new.kind = 'expire' then perform pg_sleep(3); end if;
-      return new;
-    end $$`);
-  await adminDb().execute(sql`
-    create trigger slow_expire before insert on core_loyalty_entries
-    for each row execute function slow_expire()`);
+/** Writes a test-only trigger holds for 3 s, with their locks. */
+const SLOW = {
+  /** The daily job's `expire` entries. */
+  expire: { table: 'core_loyalty_entries', on: 'insert', when: `new.kind = 'expire'` },
+  /** A balance's tier changing alone, as a programme's new tiers recheck it. */
+  recheck: {
+    table: 'core_loyalty_balances',
+    on: 'update',
+    when: 'new.balance = old.balance and new.tier is distinct from old.tier',
+  },
+  /** Any change to a programme. */
+  program: { table: 'core_loyalty_programs', on: 'update', when: 'true' },
+} as const;
+
+/** What `SLOW[kind]` names waits 3 s before it is written, its locks held. */
+const slowDown = async (kind: keyof typeof SLOW) => {
+  const { table, on, when } = SLOW[kind];
+
+  await adminDb().execute(
+    sql.raw(`create or replace function slow_${kind}() returns trigger language plpgsql as $$
+      begin
+        if ${when} then perform pg_sleep(3); end if;
+        return new;
+      end $$`),
+  );
+  await adminDb().execute(
+    sql.raw(`create trigger slow_${kind} before ${on} on ${table}
+      for each row execute function slow_${kind}()`),
+  );
 };
+
+const tiers = (goldFrom: number | null) => [
+  { key: 'silver', name: 'Silver', minPoints: goldFrom === null ? null : 0 },
+  { key: 'gold', name: 'Gold', minPoints: goldFrom },
+];
 
 /** What of the ledger still names the customer. */
 const entriesOf = (ownerId: string) =>
@@ -45,7 +68,80 @@ describe('loyalty work interleaved', { timeout: 240_000 }, () => {
 
   afterEach(async () => {
     vi.useRealTimers();
-    await adminDb().execute(sql`drop trigger if exists slow_expire on core_loyalty_entries`);
+
+    for (const [kind, { table }] of Object.entries(SLOW)) {
+      await adminDb().execute(sql.raw(`drop trigger if exists slow_${kind} on ${table}`));
+    }
+  });
+
+  /** A programme hr may use with these fields, a customer, and the owner to spread into calls. */
+  const club = async (fields: { tiers?: ReturnType<typeof tiers>; expiryMonths?: number }) => {
+    const program = await t.owner().loyaltyPrograms.create({
+      name: 'Club',
+      pointValue: 1,
+      plugins: ['hr'],
+      ...fields,
+    });
+
+    const customer = await t.owner().customers.create({ firstName: 'Bat' });
+
+    return {
+      program,
+      owner: { programId: program.id, ownerType: 'customer' as const, ownerId: customer.id },
+    };
+  };
+
+  it('an earn while a member lowers a tier’s threshold ends on the tier the new thresholds give', async () => {
+    const { program, owner } = await club({ tiers: tiers(1_000) });
+
+    await t.hr().loyalty.earn({ ...owner, points: 900, dedupeKey: 'order:1:earn' });
+    await slowDown('recheck');
+
+    // Gold now starts at 500, its recheck held before it commits; a sale earns 50 meanwhile.
+    const update = t.owner().loyaltyPrograms.update({ id: program.id, tiers: tiers(500) });
+
+    await pause(800);
+    await t.hr().loyalty.earn({ ...owner, points: 50, dedupeKey: 'order:2:earn' });
+    await update;
+
+    expect((await t.hr().loyalty.balance(owner)).data).toMatchObject([
+      { earnedLifetime: 950, tier: 'gold' },
+    ]);
+  });
+
+  it('two changes at once to a programme each keep its rules, the second checked on the first', async () => {
+    const { program } = await club({ tiers: tiers(1_000) });
+
+    await slowDown('program');
+
+    // One member makes the tiers manual; another adds a window, which needs thresholds.
+    const manual = t.owner().loyaltyPrograms.update({ id: program.id, tiers: tiers(null) });
+
+    await pause(800);
+    await expect(
+      t.owner().loyaltyPrograms.update({ id: program.id, tierWindowMonths: 12 }),
+    ).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' });
+    await manual;
+
+    const [stored] = (await t.owner().loyaltyPrograms.list({})).data.filter(
+      (row) => row.id === program.id,
+    );
+
+    expect(stored).toMatchObject({ tierWindowMonths: null, tiers: tiers(null) });
+  });
+
+  it('an earn while a member archives the programme is refused once the archive is in', async () => {
+    const { program, owner } = await club({});
+
+    await slowDown('program');
+
+    const archived = t.owner().loyaltyPrograms.archive({ id: program.id });
+
+    await pause(800);
+    await expect(
+      t.hr().loyalty.earn({ ...owner, points: 50, dedupeKey: 'archived:1:earn' }),
+    ).rejects.toMatchObject({ status: 409, code: 'PROGRAM_ARCHIVED' });
+    await archived;
   });
 
   it('a merge while the daily job expires the merged customer’s points takes the expiry along', async () => {
@@ -71,7 +167,7 @@ describe('loyalty work interleaved', { timeout: 240_000 }, () => {
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(monthsLater(new Date(), 2));
-    await slowExpiries();
+    await slowDown('expire');
 
     // The daily job expires the merged customer's 100; a member merges the two meanwhile.
     const daily = runDaily(new Date());

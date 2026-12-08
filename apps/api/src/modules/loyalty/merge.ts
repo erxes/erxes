@@ -86,8 +86,16 @@ const mergeEntry = async (tx: Db, programId: string, kept: Owner, mergedId: stri
       .returning(),
   );
 
-/** One merged owner into the kept one, in every programme where it holds a balance. */
-const mergeOwner = async (tx: Db, kept: Owner, mergedId: string) => {
+/**
+ * One merged owner into the kept one, in every programme where it holds a balance (`programs`
+ * has them, locked).
+ */
+const mergeOwner = async (
+  tx: Db,
+  kept: Owner,
+  mergedId: string,
+  programs: Map<string, ProgramRow>,
+) => {
   const merged = and(
     eq(loyaltyBalances.ownerType, kept.ownerType),
     eq(loyaltyBalances.ownerId, mergedId),
@@ -98,14 +106,11 @@ const mergeOwner = async (tx: Db, kept: Owner, mergedId: string) => {
     .from(loyaltyBalances)
     .where(merged);
 
-  const programs = await programsById(
-    tx,
-    held.map((row) => row.programId),
-  );
+  const its = held.flatMap((row) => programs.get(row.programId) ?? []);
 
   // Both owners' balances first, as the daily job and every write lock them: an expiry the job
   // is writing for the merged owner under its balance's lock is in before the entries move.
-  const rows = held.length ? await lockBoth(tx, kept, mergedId, [...programs.values()]) : [];
+  const rows = its.length ? await lockBoth(tx, kept, mergedId, its) : [];
 
   // The one change the ledger's trigger lets an entry take: its owner.
   await tx
@@ -144,11 +149,30 @@ const mergeOwner = async (tx: Db, kept: Owner, mergedId: string) => {
  * Moves the points of `otherIds` to `keepId` as core merges customers or companies, one merged
  * owner after another: their entries (the only update the ledger takes), their balances added
  * up, and one `merge` entry naming each on the kept owner, published as `core.loyalty.changed`.
+ * Their programmes are read first and held, as writes hold them: a change to one waits for the
+ * merge, and one changed meanwhile is read as changed.
  */
-export const mergeLoyalty = (
+export const mergeLoyalty = async (
   tx: Db,
   merge: { ownerType: LoyaltyOwnerType; keepId: string; otherIds: string[] },
-) =>
-  inOrder(merge.otherIds, (mergedId) =>
-    mergeOwner(tx, { ownerType: merge.ownerType, ownerId: merge.keepId }, mergedId),
+) => {
+  const held = await tx
+    .selectDistinct({ programId: loyaltyBalances.programId })
+    .from(loyaltyBalances)
+    .where(
+      and(
+        eq(loyaltyBalances.ownerType, merge.ownerType),
+        inArray(loyaltyBalances.ownerId, merge.otherIds),
+      ),
+    );
+
+  const programs = await programsById(
+    tx,
+    held.map((row) => row.programId),
+    'share',
   );
+
+  await inOrder(merge.otherIds, (mergedId) =>
+    mergeOwner(tx, { ownerType: merge.ownerType, ownerId: merge.keepId }, mergedId, programs),
+  );
+};

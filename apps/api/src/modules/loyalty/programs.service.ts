@@ -51,11 +51,12 @@ export const createProgram = async (
 
 /**
  * Changes the fields sent. The programme as it would be keeps the tier rules (400 INVALID_INPUT
- * otherwise); new tiers or a new window recheck its owners' tiers. A new `expiryMonths` applies
- * to later earns only.
+ * otherwise), checked on it locked, so a change at the same time is checked on this one; writes
+ * in flight finish first, and later ones read the change. New tiers or a new window recheck its
+ * owners' tiers. A new `expiryMonths` applies to later earns only.
  */
 export const updateProgram = async (tx: Db, { id, ...changes }: ProgramFields & { id: string }) => {
-  const program = await usableProgram(tx, id);
+  const program = await usableProgram(tx, id, 'update');
 
   const issues = loyaltyProgramIssues({
     tiers: changes.tiers ?? program.tiers,
@@ -82,9 +83,12 @@ export const updateProgram = async (tx: Db, { id, ...changes }: ProgramFields & 
   return updated;
 };
 
-/** Archives the programme once, in the audit log; archiving it again changes nothing. */
+/**
+ * Archives the programme once, in the audit log; archiving it again changes nothing. Writes in
+ * flight finish first; later ones find it archived.
+ */
 export const archiveProgram = async (tx: Db, id: string) => {
-  const program = await usableProgram(tx, id);
+  const program = await usableProgram(tx, id, 'update');
 
   if (program.archivedAt) return program;
 

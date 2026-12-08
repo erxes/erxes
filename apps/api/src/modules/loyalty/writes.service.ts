@@ -47,7 +47,7 @@ const pointsWrite = async (
   kind: 'earn' | 'spend',
   write: (program: ProgramRow) => Pick<Write, 'points' | 'entry' | 'earned'>,
 ) => {
-  const program = await usableProgram(tx, input.programId);
+  const program = await usableProgram(tx, input.programId, 'share');
   const owner = ownerOf(input);
   const amount = kind === 'earn' ? input.points : -input.points;
   const asked = { kind, programId: program.id, ...owner, amount };
@@ -150,7 +150,7 @@ const leftOf = async (tx: Db, entry: EntryRow) =>
  */
 export const reverse = async (tx: Db, input: z.output<typeof LoyaltyReverseInput>) => {
   const target = await reversible(tx, input.reverses);
-  const program = await usableProgram(tx, target.programId);
+  const program = await usableProgram(tx, target.programId, 'share');
   const sign = target.kind === 'earn' ? -1 : 1;
   const owner = ownerOf(target);
 
@@ -202,7 +202,7 @@ export const reverse = async (tx: Db, input: z.output<typeof LoyaltyReverseInput
  * the balance below zero; tiers don't count it.
  */
 export const adjust = async (tx: Db, input: z.output<typeof LoyaltyAdjustInput>) => {
-  const program = await usableProgram(tx, input.programId);
+  const program = await usableProgram(tx, input.programId, 'share');
   const owner = ownerOf(input);
   const asked = { kind: 'adjust' as const, programId: program.id, ...owner, amount: input.points };
   const repeat = input.dedupeKey ? await repeatOf(tx, input.dedupeKey, asked) : null;
@@ -254,7 +254,7 @@ export const adjust = async (tx: Db, input: z.output<typeof LoyaltyAdjustInput>)
  * null clears it. It publishes only a change.
  */
 export const setTier = async (tx: Db, input: z.output<typeof LoyaltySetTierInput>) => {
-  const program = await usableProgram(tx, input.programId);
+  const program = await usableProgram(tx, input.programId, 'share');
   const owner = ownerOf(input);
 
   await checkOwner(tx, owner);

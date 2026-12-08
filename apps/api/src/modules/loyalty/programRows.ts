@@ -1,6 +1,6 @@
 import { tierFor, tiersByThreshold } from '@erxes/core-contract';
 import { type Caller, caller, type Db, loyaltyPrograms } from '@erxes/core-db';
-import { arrayContains, eq, inArray } from 'drizzle-orm';
+import { arrayContains, asc, eq, inArray } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 
 // Loyalty programmes as the ledger reads them, and who may use which.
@@ -17,13 +17,19 @@ export const loyaltySource = (who: Caller) => (who.type === 'plugin' ? who.plugi
 export const usedBy = (who: Caller) =>
   who.type === 'plugin' ? arrayContains(loyaltyPrograms.plugins, [who.plugin]) : undefined;
 
-/** The programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. */
-export const usableProgram = async (tx: Db, id: string) => {
-  const [program] = await tx
-    .select()
-    .from(loyaltyPrograms)
-    .where(eq(loyaltyPrograms.id, id))
-    .limit(1);
+/**
+ * How a read holds programmes to the end of the transaction: writes `share`, so a change waits
+ * for them and they read the programme as changed; changes `update`, so they take turns.
+ */
+type ProgramLock = 'share' | 'update';
+
+/**
+ * The programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. With `lock`,
+ * held so (`ProgramLock`).
+ */
+export const usableProgram = async (tx: Db, id: string, lock?: ProgramLock) => {
+  const found = tx.select().from(loyaltyPrograms).where(eq(loyaltyPrograms.id, id)).limit(1);
+  const [program] = await (lock ? found.for(lock) : found);
 
   if (!program) throw notFound('Loyalty programme');
 
@@ -36,11 +42,18 @@ export const usableProgram = async (tx: Db, id: string) => {
   return program;
 };
 
-/** The organisation's programmes with these ids, by id. */
-export const programsById = async (tx: Db, ids: string[]) => {
-  const rows = ids.length
-    ? await tx.select().from(loyaltyPrograms).where(inArray(loyaltyPrograms.id, ids))
-    : [];
+/**
+ * The organisation's programmes with these ids, by id. With `lock`, held so (`ProgramLock`):
+ * only before any balance is locked, as a change locks its programme before balances.
+ */
+export const programsById = async (tx: Db, ids: string[], lock?: ProgramLock) => {
+  const found = tx
+    .select()
+    .from(loyaltyPrograms)
+    .where(inArray(loyaltyPrograms.id, ids))
+    .orderBy(asc(loyaltyPrograms.id));
+
+  const rows = ids.length ? await (lock ? found.for(lock) : found) : [];
 
   return new Map(rows.map((program) => [program.id, program]));
 };
