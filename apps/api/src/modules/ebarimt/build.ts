@@ -1,8 +1,4 @@
-import {
-  type EBARIMT_TAX_TYPES,
-  type PAYMENT_METHODS,
-  RECORDED_PAYMENT_METHODS,
-} from '@erxes/core-db/enums';
+import { type EBARIMT_TAX_TYPES, PAYMENT_METHODS } from '@erxes/core-db/enums';
 import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 
 // Builds the PosAPI 3.0 receipt for an invoice. Core keeps money in the
@@ -11,6 +7,8 @@ import type { EbarimtTaxRule, InvoiceLine, MethodShare, ebarimtSettings } from '
 type Settings = typeof ebarimtSettings.$inferSelect;
 
 type TaxType = (typeof EBARIMT_TAX_TYPES)[number];
+
+type Method = (typeof PAYMENT_METHODS)[number];
 
 const toTugrik = (minor: number) => Math.round(minor) / 100;
 
@@ -62,8 +60,11 @@ export interface BuildInput {
   paidAt: Date;
   /** The bill this receipt replaces. */
   inactiveId: string | null;
-  /** How it was paid, each method's share cut down to what is still paid: cash goes to PosAPI as `CASH`. */
-  payments: { method: (typeof PAYMENT_METHODS)[number]; amount: number }[];
+  /**
+   * How it was paid, each method's share cut down to what is still paid: cash goes to PosAPI as
+   * `CASH`; what loyalty points paid (`points`) by the config's `pointsAs`.
+   */
+  payments: { method: Method; amount: number }[];
   today?: Date;
 }
 
@@ -119,34 +120,59 @@ export const linesFor = (
 };
 
 /**
- * The methods that paid the invoice, for `amount` of its total: a split is cut in
- * proportion like the lines, in a fixed order (cash, card, transfer) so the last one's rounding
- * doesn't depend on the order it was sent in; an invoice paid one way is that method for it all.
+ * `part` cut from `amounts` in proportion, none more than its amount: each rounded down, then
+ * one unit more for the largest remainders (the first of equal ones first).
+ */
+const cutShares = (amounts: number[], part: number) => {
+  const whole = BigInt(amounts.reduce((total, amount) => total + amount, 0));
+
+  if (whole === 0n) return amounts.map(() => 0);
+
+  const exact = amounts.map((amount) => BigInt(amount) * BigInt(part));
+  const cuts = exact.map((value) => Number(value / whole));
+  const rest = part - cuts.reduce((total, cut) => total + cut, 0);
+
+  const largest = exact
+    .map((value, index) => ({ index, remainder: value % whole }))
+    .toSorted((a, b) =>
+      a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+    )
+    .slice(0, rest)
+    .map(({ index }) => index);
+
+  return cuts.map((cut, index) => cut + (largest.includes(index) ? 1 : 0));
+};
+
+/**
+ * The methods that paid what the invoice keeps (`kept.amount`, of which loyalty points pay
+ * `kept.points`): the money's methods cut in proportion like the lines, in a fixed order (cash,
+ * card, transfer) so the last one's rounding doesn't depend on the order they were sent in, an
+ * invoice paid one way being that method for all its money; then what points still pay.
  */
 export const paymentsFor = (
-  invoice: {
-    amount: number;
-    method: BuildInput['payments'][number]['method'];
-    methodSplit: MethodShare[] | null;
-  },
-  amount: number,
+  invoice: { method: Method; methodSplit: MethodShare[] | null },
+  kept: { amount: number; points: number },
 ): BuildInput['payments'] => {
-  if (!invoice.methodSplit) return [{ method: invoice.method, amount }];
+  const money = kept.amount - kept.points;
 
-  const split = invoice.methodSplit.toSorted(
-    (a, b) =>
-      RECORDED_PAYMENT_METHODS.indexOf(a.method) - RECORDED_PAYMENT_METHODS.indexOf(b.method),
+  const split: BuildInput['payments'] =
+    invoice.methodSplit ??
+    (invoice.method === 'points' ? [] : [{ method: invoice.method, amount: money }]);
+
+  const shares = split.toSorted(
+    (a, b) => PAYMENT_METHODS.indexOf(a.method) - PAYMENT_METHODS.indexOf(b.method),
   );
 
-  const shares = scaledShares(
-    split.map((share) => share.amount),
-    invoice.amount,
-    amount,
+  const cuts = scaledShares(
+    shares.map((share) => share.amount),
+    shares.reduce((total, share) => total + share.amount, 0),
+    money,
   );
 
-  return split
-    .map(({ method }, index) => ({ method, amount: shares[index] ?? 0 }))
-    .filter((share) => share.amount > 0);
+  return [
+    ...shares.map(({ method }, index) => ({ method, amount: cuts[index] ?? 0 })),
+    { method: 'points' as const, amount: kept.points },
+  ].filter((share) => share.amount > 0);
 };
 
 const ruleFor = (rules: EbarimtTaxRule[], productId: string | null, path: string[]) =>
@@ -158,7 +184,9 @@ const ruleFor = (rules: EbarimtTaxRule[], productId: string | null, path: string
     : undefined;
 
 interface Item {
+  /** The line, less its share of what points paid when they go on as a discount (`bonus`). */
   line: InvoiceLine;
+  bonus: number;
   product: ProductInfo | null;
   taxType: TaxType;
   taxCode: string | null;
@@ -190,7 +218,7 @@ const taxOf = (input: BuildInput, line: InvoiceLine, product: ProductInfo | null
   return { taxType: 'VAT_ABLE' as const, taxCode: null };
 };
 
-const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
+const itemOf = (input: BuildInput, { line, bonus }: Pick<Item, 'line' | 'bonus'>): Item => {
   const product = (line.productId && input.products.get(line.productId)) || null;
   const { taxType, taxCode } = taxOf(input, line, product);
   const taxed = taxType === 'VAT_ABLE';
@@ -201,6 +229,7 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
 
   return {
     line,
+    bonus,
     product,
     taxType,
     taxCode,
@@ -209,7 +238,36 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
   };
 };
 
-const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Settings) => {
+/**
+ * The lines and payments the receipt lists. With `pointsAs: discount`, what points paid comes
+ * off the lines before tax, each line its share (`bonus`), and points pay nothing on the
+ * receipt; with `payment`, they pay as a non-cash payment and VAT is on the whole sale.
+ */
+const withPoints = (input: BuildInput) => {
+  const points = input.payments
+    .filter((payment) => payment.method === 'points')
+    .reduce((total, payment) => total + payment.amount, 0);
+
+  if (input.settings.pointsAs !== 'discount' || points === 0) {
+    return { lines: input.lines.map((line) => ({ line, bonus: 0 })), payments: input.payments };
+  }
+
+  const cuts = cutShares(
+    input.lines.map((line) => line.amount),
+    points,
+  );
+
+  return {
+    lines: input.lines.map((line, index) => {
+      const bonus = cuts[index] ?? 0;
+
+      return { line: { ...line, amount: line.amount - bonus }, bonus };
+    }),
+    payments: input.payments.filter((payment) => payment.method !== 'points'),
+  };
+};
+
+const posItem = ({ line, bonus, product, taxCode, vat, cityTax }: Item, settings: Settings) => {
   const barcode = product?.barcode || line.barcode || '';
   const name = product?.shortName || line.name;
 
@@ -222,7 +280,7 @@ const posItem = ({ line, product, taxCode, vat, cityTax }: Item, settings: Setti
     measureUnit: product?.unit || 'ш',
     qty: line.quantity,
     unitPrice: toTugrik(line.unitPrice),
-    totalBonus: 0,
+    totalBonus: toTugrik(bonus),
     totalVAT: toTugrikTax(vat),
     totalCityTax: toTugrikTax(cityTax),
     totalAmount: toTugrik(line.amount),
@@ -253,11 +311,14 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
 /**
  * The receipt PosAPI takes and its totals in the smallest unit; null when
  * every line is left off (NOT_SEND) or nothing is paid. Cash is `CASH`;
- * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
+ * a gateway, card terminal, transfer or points paying as a payment is
+ * non-cash (`PAYMENT_CARD`).
  */
 export const buildReceipt = (input: BuildInput) => {
-  const items = input.lines
-    .filter((line) => line.amount > 0)
+  const { lines, payments } = withPoints(input);
+
+  const items = lines
+    .filter(({ line }) => line.amount > 0)
     .map((line) => itemOf(input, line))
     .filter((item) => item.taxType !== 'NOT_SEND');
 
@@ -309,7 +370,7 @@ export const buildReceipt = (input: BuildInput) => {
         data: {},
         items: group.map((item) => posItem(item, settings)),
       })),
-      payments: paidParts(input.payments, totals.totalAmount).map((payment) => ({
+      payments: paidParts(payments, totals.totalAmount).map((payment) => ({
         code: payment.method === 'cash' ? 'CASH' : 'PAYMENT_CARD',
         exchangeCode: '',
         status: 'PAID',

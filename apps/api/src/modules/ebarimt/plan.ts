@@ -6,7 +6,8 @@ import {
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
+import { pointsRefunded } from '~/modules/payments/pointsRefunded';
 import { firstBarcode } from '~/modules/products/productBarcodes';
 import { type ProductInfo } from './build';
 import { ownReceiptPlugins } from './plugins';
@@ -72,9 +73,24 @@ export const anyActive = async (tx: Db) => {
   return Boolean(row);
 };
 
-/** What the invoice still holds: paid less refunded (nothing unless it was paid). */
-export const keptAmount = (invoice: InvoiceRow) =>
-  invoice.status === 'paid' ? (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount : 0;
+/**
+ * What the invoice's receipt is for: what it still holds (paid less refunded, money and points
+ * alike), of which loyalty points pay `points` (what they paid less what refunds gave back as
+ * points). Nothing unless it is paid and gets a receipt: an issued one is returned.
+ */
+const keptOf = (invoice: InvoiceRow & { pointsRefunded: number }) =>
+  invoice.status === 'paid' && invoice.taxReceipt
+    ? {
+        amount: (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount,
+        points: (invoice.pointsAmount ?? 0) - invoice.pointsRefunded,
+      }
+    : { amount: 0, points: 0 };
+
+/** What the receipt comes to before lines left off it: less the points, when they are a discount. */
+export const receiptAmount = (read: {
+  kept: { amount: number; points: number };
+  settings: Pick<SettingsRow, 'pointsAs'>;
+}) => read.kept.amount - (read.settings.pointsAs === 'discount' ? read.kept.points : 0);
 
 /** The products of the lines: code, short name, barcode, unit and the categories they sit in. */
 const productInfo = async (tx: Db, ids: string[]) => {
@@ -126,7 +142,7 @@ const productInfo = async (tx: Db, ids: string[]) => {
 /** Everything a sync reads before calling out, or null when the invoice needs nothing. */
 export const readForSync = async (tx: Db, invoiceId: string) => {
   const [invoice] = await tx
-    .select()
+    .select({ ...getTableColumns(paymentInvoices), pointsRefunded })
     .from(paymentInvoices)
     .where(eq(paymentInvoices.id, invoiceId))
     .limit(1);
@@ -152,6 +168,7 @@ export const readForSync = async (tx: Db, invoiceId: string) => {
 
   return {
     invoice,
+    kept: keptOf(invoice),
     settings,
     off,
     active,
