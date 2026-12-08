@@ -128,7 +128,8 @@ export const Calendar = ({ className, classNames, ...props }: CalendarProps) => 
       locale={fmt.locale}
       className={cn('p-3', className)}
       classNames={getBaseClassNames({
-        [UI.Months]: 'relative',
+        // Months side by side; the previous and next buttons sit over the outer ends.
+        [UI.Months]: 'relative flex flex-col gap-4 sm:flex-row',
         [UI.Month]: 'space-y-4 ml-0',
         // Clear of the previous and next buttons, which sit over its ends.
         [UI.MonthCaption]: 'flex justify-center items-center h-7 px-8',

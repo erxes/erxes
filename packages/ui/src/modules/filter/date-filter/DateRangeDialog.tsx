@@ -210,8 +210,9 @@ const DateRangeDialogContent = ({
             <DateTabSwitch tab={tab} onTabChange={setTab} />
           </div>
         </Dialog.Header>
-        <div className="flex h-88 justify-center overflow-auto border-y border-muted py-6">
-          <Tabs.Content value="day" className="self-center outline-hidden">
+        <div className="flex h-96 justify-center overflow-auto border-y border-muted py-6">
+          {/* my-auto, not self-center: content taller than the box scrolls from its top. */}
+          <Tabs.Content value="day" className="my-auto outline-hidden">
             <Calendar
               mode="range"
               numberOfMonths={2}
