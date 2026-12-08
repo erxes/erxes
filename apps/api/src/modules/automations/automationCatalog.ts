@@ -4,7 +4,7 @@ import { connectedIntegrations } from '~/modules/integrations/actions';
 import { appCatalog, appTriggerTypes } from '~/modules/integrations/appCatalog';
 import { eventTypeCatalog } from '~/modules/webhooks/webhooks.service';
 import { type CatalogSearch, keyLabel } from '@erxes/core-contract';
-import { actionCatalog } from './actions/catalog';
+import { actionCatalog, coreChoices } from './actions/catalog';
 import { actionText, ranked } from './catalogSearch';
 import { type Carried, healedFields } from './dataFields';
 import { isEventType, learnedEventData, outputType } from './eventData';
@@ -68,7 +68,12 @@ const fullCatalog = async (client: Db) => {
   const triggers = [...(await eventTypeCatalog(client)), ...appTriggerTypes()];
   const installed = await installedPlugins(client);
   const learned = await learnedEventData(client);
-  const actions = actionCatalog(installed, await connectedIntegrations(client));
+
+  const actions = actionCatalog(
+    installed,
+    await connectedIntegrations(client),
+    await coreChoices(client),
+  );
 
   return {
     triggers: [
