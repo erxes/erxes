@@ -81,6 +81,11 @@
     `tokiEnvironment: 'staging'` still uses it, with Toki's test merchant.
     What the callback brought is kept in Redis before Toki is asked, so the
     invoice re-check jobs can still confirm it when Toki can't right away.
+    Only the latest unconfirmed callback is kept, and it never replaces a
+    confirmed payment. One order binds one Toki payment
+    (`response.tokiTransRequestId`, set conditionally): a second one is
+    refused and logged for a refund. A production setup without QR must have
+    the API key (`validateTokiConfig`).
   - Merchant QR: only when both QR username and password are set. Logs in to
     `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
     creates the QR with `payment-request/merchant-qr`. A QR failure is returned

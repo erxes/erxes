@@ -108,15 +108,21 @@ const readReply = async <T>(response: {
 };
 
 // The customer's token is kept in Redis, not in transaction.response,
-// because transaction.response is readable through GraphQL.
+// because transaction.response is readable through GraphQL. The confirmed
+// payment and the latest unconfirmed callback are kept under separate keys.
 const miniProgramKey = (transactionId: string) => `toki_mp_${transactionId}`;
+const unverifiedKey = (transactionId: string) =>
+  `toki_mp_unverified_${transactionId}`;
 
 type MiniProgramPayment = { transRequestId: string; token: string };
 
+// What check() asks Toki about: the confirmed payment, else the latest callback
 const getMiniProgramPayment = async (
   transactionId: string,
 ): Promise<MiniProgramPayment | null> => {
-  const raw = await redis.get(miniProgramKey(transactionId));
+  const raw =
+    (await redis.get(miniProgramKey(transactionId))) ||
+    (await redis.get(unverifiedKey(transactionId)));
   if (!raw) return null;
 
   try {
@@ -134,20 +140,18 @@ const getMiniProgramPayment = async (
 };
 
 // Remembers the Toki payment so check() can poll it later. An unverified
-// callback never replaces one that is already stored; a verified one does.
+// callback replaces only the previous unverified one, so a bad callback can't
+// block a later real one; it never replaces a confirmed payment.
 const rememberMiniProgramPayment = async (
   transactionId: string,
   payment: MiniProgramPayment,
   verified: boolean,
 ) => {
-  const key = miniProgramKey(transactionId);
-  const value = JSON.stringify(payment);
+  const key = verified
+    ? miniProgramKey(transactionId)
+    : unverifiedKey(transactionId);
 
-  if (verified) {
-    await redis.set(key, value, 'EX', MINI_PROGRAM_TTL);
-  } else {
-    await redis.set(key, value, 'EX', MINI_PROGRAM_TTL, 'NX');
-  }
+  await redis.set(key, JSON.stringify(payment), 'EX', MINI_PROGRAM_TTL);
 };
 
 // How long a claimed Toki payment stays locked in Redis; the paid transaction
@@ -188,10 +192,27 @@ const settleMiniProgramPayment = async (
 ) => {
   await claimMiniProgramPayment(models, transactionId, payment.transRequestId);
 
-  await models.Transactions.updateOne(
-    { _id: transactionId },
+  // One order takes one Toki payment. Conditional, so when two different
+  // payments for the same order settle at once, only one is recorded and the
+  // other is refused and logged instead of overwriting it.
+  const bound = await models.Transactions.updateOne(
+    {
+      _id: transactionId,
+      'response.tokiTransRequestId': { $in: [null, payment.transRequestId] },
+    },
     { $set: { 'response.tokiTransRequestId': payment.transRequestId } },
   );
+
+  if (!bound.matchedCount) {
+    console.error(
+      '[TOKI][SETTLE] Order already paid with another Toki payment',
+      {
+        transactionId,
+        transRequestId: payment.transRequestId,
+      },
+    );
+    throw new Error('This order was already paid with another Toki payment');
+  }
 
   await rememberMiniProgramPayment(transactionId, payment, true);
 };
@@ -245,6 +266,17 @@ const miniProgramCallback = async (
   const { transaction, payment } = await getTokiTransaction(models, orderID);
 
   if (transaction.status === PAYMENT_STATUS.PAID) {
+    // A different Toki payment for a paid order: logged, so a double payment
+    // can be found and refunded (not verified with Toki)
+    const paidWith = transaction.response?.tokiTransRequestId;
+    if (transRequestId && paidWith && transRequestId !== paidWith) {
+      console.warn('[TOKI][CALLBACK] Another Toki payment for a paid order', {
+        transactionId: String(transaction._id),
+        transRequestId,
+        paidWith,
+      });
+    }
+
     return transaction;
   }
 
@@ -261,8 +293,8 @@ const miniProgramCallback = async (
   const transactionId = String(transaction._id);
 
   // Unverified: kept before asking Toki, so the re-check jobs can ask again
-  // when Toki can't confirm it now. Never replaces a stored payment, and
-  // claims nothing.
+  // when Toki can't confirm it now. Replaces only an earlier unverified
+  // callback, and claims nothing.
   await rememberMiniProgramPayment(transactionId, supplied, false);
 
   // Source of truth: Toki must say the payment is COMPLETED. If Toki's reply
@@ -355,22 +387,36 @@ export const tokiCallbackHandler = async (
 
 /**
  * Settings rules shared by add (`authorize`) and edit (`paymentEdit`):
- * a merchant ID is required unless the environment is staging, and the QR
- * username and password are set together or not at all.
+ * a merchant ID is required unless the environment is staging, the QR
+ * username and password are set together or not at all, and a production
+ * setup without QR (mini program only) needs the API key.
  */
 export const validateTokiConfig = (config: {
   tokiMerchantId?: unknown;
   tokiEnvironment?: unknown;
+  tokiApiKey?: unknown;
   tokiUsername?: unknown;
   tokiPassword?: unknown;
 }) => {
-  if (!asText(config.tokiMerchantId) && config.tokiEnvironment !== 'staging') {
+  const staging = config.tokiEnvironment === 'staging';
+
+  if (!asText(config.tokiMerchantId) && !staging) {
     throw new Error('Merchant ID is required');
   }
 
-  if (!!asText(config.tokiUsername) !== !!asText(config.tokiPassword)) {
+  const hasQr = !!asText(config.tokiUsername);
+
+  if (hasQr !== !!asText(config.tokiPassword)) {
     throw new Error(
       'Fill in both username and password for Toki QR, or leave both empty',
+    );
+  }
+
+  // Mini program only: in production Toki confirms its payments only with the
+  // shop's API key. Not required with QR, since a QR-only shop may have none.
+  if (!staging && !hasQr && !asText(config.tokiApiKey)) {
+    throw new Error(
+      'API key is required for the Toki mini program (Client Portal → Toki → API key)',
     );
   }
 };
@@ -630,6 +676,15 @@ export class TokiAPI extends BaseAPI {
     }
 
     const data: TokiMiniProgramStatusData = res.data || {};
+
+    // Field names only, no values: shows whether Toki's reply names the order
+    // and amount, so they can be made required once Toki is known to send them
+    console.log('[TOKI][MP] transaction-status reply', {
+      transactionId: String(transaction._id),
+      status: data.status,
+      fields: Object.keys(res),
+      dataFields: Object.keys(data),
+    });
 
     if (data.status !== 'COMPLETED') {
       return PAYMENT_STATUS.PENDING;

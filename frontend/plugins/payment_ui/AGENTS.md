@@ -107,7 +107,9 @@
   production; it is the same key as Client Portal → Toki → API key. QR username and
   password are optional: both empty means mini program only. `payment_api` enforces the
   same rules with `validateTokiConfig` on both add (`authorize`) and edit (`paymentEdit`,
-  before saving, so a rejected edit keeps the old config).
+  before saving, so a rejected edit keeps the old config), and also requires the API key
+  in production when both QR fields are empty. Field labels are `payment` namespace keys
+  (`api-key`, ...), so add new ones to `backend/gateway/src/locales/*/payment.json`.
 - The payment settings sheet closes only after the `paymentAdd` / `paymentEdit` mutation
   resolves. `PaymentForm`'s `onSubmit` is `async` and awaits the mutation, so a failure keeps
   the sheet open with the entered values and reports the error through a `destructive` toast.
