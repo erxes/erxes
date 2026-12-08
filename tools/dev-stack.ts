@@ -102,7 +102,7 @@ const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
   execFileSync(command, args, {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, ...env },
+    env: { ...process.env, DATA_ROLE: '', DATA_RUNTIME_ROLE: '', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

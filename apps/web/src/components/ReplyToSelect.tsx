@@ -3,7 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 
 /**
@@ -63,9 +63,9 @@ export const ReplyToSelect = ({
         {stale
           ? t('stale', 'This address isn’t verified any more: choose another or add it again.')
           : t('hint', 'Only confirmed addresses.')}{' '}
-        <Link className="underline" to={paths.settings.email}>
+        <DetourLink className="underline" to={paths.settings.email}>
           {t('manage', 'Manage addresses')}
-        </Link>
+        </DetourLink>
       </p>
     </div>
   );

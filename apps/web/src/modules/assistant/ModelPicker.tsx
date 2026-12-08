@@ -7,7 +7,7 @@ import { IconBrain, IconCheck, IconChevronDown, IconSettings } from '@tabler/ico
 import { Button, cn, Command, IconTip, Popover, Slider } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useDetour } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { useErxesAiOnly, useProviderName } from './providers';
@@ -57,7 +57,7 @@ export const ProviderModelGroups = ({
 
 const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void }) => {
   const { t } = useTranslation('assistant');
-  const navigate = useNavigate();
+  const detour = useDetour();
   const canManage = useCan()('assistant.manage');
   const erxesAiOnly = useErxesAiOnly();
   const { run, entries, setPicked, picked } = state;
@@ -81,7 +81,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
             <Command.Group>
               <Command.Item
                 value="manage-providers"
-                onSelect={() => void navigate(paths.settings.aiIntegrations)}
+                onSelect={() => detour(paths.settings.aiIntegrations)}
               >
                 <IconSettings aria-hidden />
                 {t('model.manage', 'Manage AI providers')}

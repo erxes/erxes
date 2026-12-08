@@ -11,7 +11,7 @@ import {
 } from 'erxes-ui';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { DetourLink } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useStageName } from '~/modules/leads/i18n';
 import { useLeadStages } from '~/modules/leads/useLeads';
@@ -61,12 +61,12 @@ export const DataFieldSelect = ({
     return (
       <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
         {t('no-data-fields', 'No fields yet.')}{' '}
-        <Link
+        <DetourLink
           to={paths.settings.dataFieldsOf(`core.${subject}`)}
           className="text-primary-text hover:underline"
         >
           {t('add-in-data-model', 'Add one in the Data model')}
-        </Link>
+        </DetourLink>
       </p>
     );
   }

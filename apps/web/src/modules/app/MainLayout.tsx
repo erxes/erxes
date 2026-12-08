@@ -22,6 +22,11 @@ const PluginFloatingWidgets = lazyNamed(
   'PluginFloatingWidgets',
 );
 
+const ReturnTrip = lazyNamed(
+  () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
+  'ReturnTrip',
+);
+
 /** What pages, core's and plugins',and plugins' floating widgets draw inside. */
 const PageProviders = ({ children }: PropsWithChildren) => (
   <ListViewsProvider views={LIST_VIEWS}>
@@ -70,6 +75,9 @@ export const MainLayout = () => {
           </div>
           <SidePanelLayout />
         </div>
+        <Suspense fallback={null}>
+          <ReturnTrip />
+        </Suspense>
       </div>
       <PageProviders>
         <Suspense fallback={null}>

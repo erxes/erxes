@@ -5,6 +5,7 @@ import { Separator } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormSheet } from '~/components/FormSheet';
+import { useReturnTrip } from '~/modules/navigation/returnTrip';
 import { useFields, useRefreshDataModel } from '../../dataQueries';
 import { FormError } from '../../form/DraftEditor';
 import { useDataErrorText } from '../../useDataErrors';
@@ -30,8 +31,19 @@ const useFieldSave = (
 ) => {
   const refresh = useRefreshDataModel();
   const errorText = useDataErrorText();
+  const returnTrip = useReturnTrip();
   const handlers = { onSuccess: () => void refresh().then(onDone) };
-  const create = useMutation(orpc.dataFields.create.mutationOptions(handlers));
+
+  const create = useMutation(
+    orpc.dataFields.create.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+
+        if (!returnTrip()) onDone();
+      },
+    }),
+  );
+
   const update = useMutation(orpc.dataFields.update.mutationOptions(handlers));
   const error = create.error ?? update.error;
 
