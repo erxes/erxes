@@ -158,13 +158,6 @@ export const createRateLimits = () => ({
       key: (req) => `automation-hooks:${ip(req)}:${String(req.params.id)}`,
     }),
   ],
-  appWideHooks: [
-    rateLimit({
-      windowSeconds: 60,
-      max: 6000,
-      key: (req) => `app-wide-hooks:${ip(req)}:${String(req.params.app)}`,
-    }),
-  ],
   appHooks: [
     rateLimit({
       windowSeconds: 60,

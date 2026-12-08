@@ -11,11 +11,11 @@ import { type Delivery, DeliveryRefused } from '@erxes/plugin-sdk/integrations';
 import { connectionOn, delivered, subscriptionState } from './subscriptionState';
 import { hookSignature } from './subscriptionSync';
 
-export const MAX_HOOK_BYTES = '1mb';
+const MAX_HOOK_BYTES = '1mb';
 
 const Params = z.object({ id: z.string().min(1).max(64), sig: z.string().min(1).max(128) });
 
-export const noHook = () => fail('NOT_FOUND', 'No such webhook');
+const noHook = () => fail('NOT_FOUND', 'No such webhook');
 
 const ownerOf = async (req: Request) => {
   const params = Params.safeParse(req.params);
@@ -47,7 +47,7 @@ const parsedBody = (raw: string, type: string): unknown => {
   return raw;
 };
 
-export const deliveryOf = (req: Request): Delivery => {
+const deliveryOf = (req: Request): Delivery => {
   const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
 
   const headers = Object.fromEntries(
@@ -69,7 +69,7 @@ const deliver = async (tx: Db, id: string, delivery: Delivery) => {
   const state = await subscriptionState(tx, id);
   const hooks = state?.app.hooks;
 
-  if (!state || !hooks || hooks.appWide) throw noHook();
+  if (!state || !hooks) throw noHook();
 
   const { app, subscription } = state;
   const on = await connectionOn(tx, subscription.connectionId);

@@ -1,5 +1,5 @@
 {
-  "id": "d62b2855-b30e-41d9-a0d9-23c5a8cb1207",
+  "id": "9ea46036-b65c-48f3-a2fb-d57d7f303b97",
   "prevId": "981ef4e7-af4e-4caa-ae33-2854084f101f",
   "version": "7",
   "dialect": "postgresql",
@@ -2076,13 +2076,6 @@
         },
         "notification_settings": {
           "name": "notification_settings",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "appearance": {
-          "name": "appearance",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,

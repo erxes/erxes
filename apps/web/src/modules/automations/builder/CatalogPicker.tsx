@@ -38,10 +38,7 @@ const currentThenRecent = (
 ) => [
   ...(selected ? [selected] : []),
   ...recent.flatMap(
-    (type) =>
-      items.find(
-        (item) => item.type === type && item.type !== selected?.type && !item.comingSoon,
-      ) ?? [],
+    (type) => items.find((item) => item.type === type && item.type !== selected?.type) ?? [],
   ),
 ];
 

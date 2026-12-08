@@ -112,9 +112,6 @@ export const defineIntegration = <K extends Keys, C, O extends ClientOptions = C
   if (definition.oauth && keys !== oauthKeys)
     throw new Error(`${definition.key} signs in with OAuth: its keys are oauthKeys`);
 
-  if (definition.hooks?.appWide && !definition.oauth)
-    throw new Error(`${definition.key} hears its app's events: it signs in with OAuth`);
-
   fieldsOf(keys);
 
   return definition;
