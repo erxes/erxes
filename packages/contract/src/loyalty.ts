@@ -275,7 +275,7 @@ export const loyaltyContract = {
       path: '/loyalty/reverse',
       successStatus: 201,
       summary: 'Reverse an earn or a spend',
-      description: `Undoes the caller's own earn or spend named by \`reverses\` (its \`dedupeKey\`; 404 when it has none), all that is left of it or \`points\`: 409 REVERSE_EXCEEDS (\`left\`) past what is left. What expired of an earn is not left: the daily job took it (\`left\` 0 when all of it expired). Reversing an earn that was spent can take the balance below zero, and checks a threshold tier again. It goes through in an archived programme. Plugins with loyalty:write, in programmes that name them (403 SOURCE_NOT_ALLOWED). ${REPEATS}`,
+      description: `Undoes the caller's own earn or spend named by \`reverses\` (its \`dedupeKey\`; 404 when it has none), all that is left of it or \`points\`: 409 REVERSE_EXCEEDS (\`left\`) past what is left. What expired of an earn is not left: the daily job took it (\`left\` 0 when all of it expired). Reversing an earn that was spent can take the balance below zero, and checks a threshold tier again. It goes through in an archived programme, and in one that no longer names the plugin, so its refunds still take points back. Plugins with loyalty:write. ${REPEATS}`,
     })
     .input(LoyaltyReverseInput)
     .output(LoyaltyWrite),

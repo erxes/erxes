@@ -5,7 +5,7 @@ import { oneRow } from '~/lib/rows';
 import { type BalanceRow, balanceOf, lockBalance, type Owner } from './balances';
 import { type EntryRow, publishChanged } from './changes';
 import { balancesOf, withNextExpiry } from './expiry';
-import { loyaltySource, type ProgramRow, usableProgram } from './programRows';
+import { loyaltySource, programOf, type ProgramRow } from './programRows';
 import { tierNow } from './tiers';
 
 // The ledger's writes: one entry and the balance changed with it, under the balance's lock, in
@@ -52,7 +52,8 @@ export const repeatOf = async (tx: Db, key: string, asked: Asked) => {
     throw fail('DEDUPE_MISMATCH', 'This dedupeKey was sent before with another request');
   }
 
-  const program = await usableProgram(tx, stored.programId);
+  // The caller's own entry: each write checked who may use its programme before it asked.
+  const program = await programOf(tx, stored.programId);
 
   return { entry: stored, balance: oneRow(await balancesOf(tx, stored, [program])) };
 };

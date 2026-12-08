@@ -139,6 +139,44 @@ export const reversalScenarios: LoyaltyScenario[] = [
     },
   },
   {
+    name: 'a plugin taken off a programme still reverses its own earns and spends there, nothing else',
+    run: async (driver) => {
+      const { owner, sales, member, program } = await club(driver);
+      const refused = { code: 'SOURCE_NOT_ALLOWED', status: 403 };
+
+      await sales.loyalty.earn({ ...owner, points: 100, dedupeKey: 'order:1:earn' });
+      await sales.loyalty.spend({ ...owner, points: 30, dedupeKey: 'order:2:points' });
+      await member.loyaltyPrograms.update({ id: program.id, plugins: [] });
+
+      await expectError(
+        sales.loyalty.earn({ ...owner, points: 1, dedupeKey: 'order:3:earn' }),
+        refused,
+        'earn',
+      );
+      await expectError(
+        sales.loyalty.spend({ ...owner, points: 1, dedupeKey: 'order:3:points' }),
+        refused,
+        'spend',
+      );
+      await expectError(sales.loyalty.setTier({ ...owner, tier: null }), refused, 'setTier');
+      await expectError(sales.loyalty.balance(owner), refused, 'read');
+
+      // Its refunds still give back what it took and take back what it gave.
+      const back = await sales.loyalty.reverse({
+        reverses: 'order:2:points',
+        dedupeKey: 'order:2:refund',
+      });
+
+      expectMatch(back.entry, { kind: 'reverse', amount: 30, source: driver.plugins[0] });
+
+      const refund = { reverses: 'order:1:earn', dedupeKey: 'order:1:refund', points: 40 };
+      const taken = await sales.loyalty.reverse(refund);
+
+      expectMatch(taken.balance, { balance: 60, earnedLifetime: 60 });
+      expectMatch((await sales.loyalty.reverse(refund)).entry.id, taken.entry.id, 'repeat');
+    },
+  },
+  {
     name: 'a member adjusts with a reason; taking never leaves the balance below zero',
     run: async (driver) => {
       const { owner, member } = await club(driver);

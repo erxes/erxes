@@ -17,7 +17,7 @@ import { balanceOf, checkOwner, lockBalance } from './balances';
 import { type EntryRow, publishChanged } from './changes';
 import { withNextExpiry } from './expiry';
 import { checkCovers, keyedEntry, repeatOf, type Write, writeEntry } from './ledger';
-import { checkLive, loyaltySource, type ProgramRow, usableProgram } from './programRows';
+import { checkLive, loyaltySource, programOf, type ProgramRow, usableProgram } from './programRows';
 
 // The writes, each in core's order of checks: the programme (404, SOURCE_NOT_ALLOWED), a repeat
 // of the caller's key, the owner (404), an archived programme (409), then the write's own rule.
@@ -146,11 +146,13 @@ const leftOf = async (tx: Db, entry: EntryRow) =>
 /**
  * Undoes the caller's own earn or spend, all that is left of it or `points` (409
  * REVERSE_EXCEEDS past it): an earn's points that expired are not taken again. Reversing an earn
- * that was spent can take the balance below zero. It goes through in an archived programme.
+ * that was spent can take the balance below zero. It goes through in an archived programme, and
+ * in one that no longer names the plugin.
  */
 export const reverse = async (tx: Db, input: z.output<typeof LoyaltyReverseInput>) => {
   const target = await reversible(tx, input.reverses);
-  const program = await usableProgram(tx, target.programId, 'share');
+  // Its own entry: a programme that no longer names the plugin still takes the reversal.
+  const program = await programOf(tx, target.programId, 'share');
   const sign = target.kind === 'earn' ? -1 : 1;
   const owner = ownerOf(target);
 

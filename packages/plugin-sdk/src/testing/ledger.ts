@@ -92,13 +92,23 @@ export const sourceOf = (caller: DoubleCaller) =>
 export const mayUse = (program: ProgramRow, caller: DoubleCaller) =>
   caller.type === 'member' || program.plugins.includes(caller.plugin);
 
-/** The organisation's programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. */
-export const usableProgram = (ledger: Ledger, context: DoubleContext, id: string) => {
+/**
+ * The organisation's programme, or 404, whoever asks: for the caller's own entries, which a
+ * plugin a programme no longer names still reverses.
+ */
+export const programOf = (ledger: Ledger, context: DoubleContext, id: string) => {
   const program = ledger.programs.get(id);
 
   if (!program || program.orgId !== context.orgId) {
     throw fail('NOT_FOUND', 'Loyalty programme not found');
   }
+
+  return program;
+};
+
+/** The organisation's programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. */
+export const usableProgram = (ledger: Ledger, context: DoubleContext, id: string) => {
+  const program = programOf(ledger, context, id);
 
   if (!mayUse(program, context.caller)) {
     throw fail('SOURCE_NOT_ALLOWED', 'This loyalty programme does not name this plugin');

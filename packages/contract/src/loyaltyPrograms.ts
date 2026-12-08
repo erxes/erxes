@@ -38,7 +38,10 @@ export const LoyaltyProgram = createSelectSchema(loyaltyPrograms, {
   name: true,
   /** Money one point is worth, in minor units of the organisation's currency (100 = ₮1). */
   pointValue: true,
-  /** The plugins that may use it: earn, spend, reverse, set tiers and read it. */
+  /**
+   * The plugins that may use it: earn, spend, reverse, set tiers and read it. One taken off
+   * still reverses its own earns and spends there.
+   */
   plugins: true,
   /** Months an earn's points last; null: they never expire. */
   expiryMonths: true,

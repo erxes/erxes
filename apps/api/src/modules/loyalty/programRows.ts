@@ -24,15 +24,24 @@ export const usedBy = (who: Caller) =>
 type ProgramLock = 'share' | 'update';
 
 /**
- * The programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. With `lock`,
- * held so (`ProgramLock`).
+ * The organisation's programme, or 404, whoever asks: for the caller's own entries, which a
+ * plugin a programme no longer names still reverses. With `lock`, held so (`ProgramLock`).
  */
-export const usableProgram = async (tx: Db, id: string, lock?: ProgramLock) => {
+export const programOf = async (tx: Db, id: string, lock?: ProgramLock) => {
   const found = tx.select().from(loyaltyPrograms).where(eq(loyaltyPrograms.id, id)).limit(1);
   const [program] = await (lock ? found.for(lock) : found);
 
   if (!program) throw notFound('Loyalty programme');
 
+  return program;
+};
+
+/**
+ * The programme, or 404; 403 SOURCE_NOT_ALLOWED for a plugin it doesn't name. With `lock`,
+ * held so (`ProgramLock`).
+ */
+export const usableProgram = async (tx: Db, id: string, lock?: ProgramLock) => {
+  const program = await programOf(tx, id, lock);
   const who = caller();
 
   if (who.type === 'plugin' && !program.plugins.includes(who.plugin)) {

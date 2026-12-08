@@ -22,6 +22,7 @@ import {
   type Ledger,
   lockBalance,
   peekBalance,
+  programOf,
   publish,
   reversedOf,
   sourceOf,
@@ -69,7 +70,8 @@ const repeatOf = (ledger: Ledger, context: DoubleContext, dedupeKey: string, req
 
   if (!same) throw fail('DEDUPE_MISMATCH', 'This dedupeKey was sent before with another request');
 
-  const program = usableProgram(ledger, context, stored.programId);
+  // The caller's own entry: each write checked who may use its programme before it asked.
+  const program = programOf(ledger, context, stored.programId);
 
   return {
     entry: stored,
@@ -174,7 +176,8 @@ export const reverse = (
   input: z.output<typeof LoyaltyReverseInput>,
 ) => {
   const target = reversible(ledger, context, input.reverses);
-  const program = usableProgram(ledger, context, target.programId);
+  // Its own entry: a programme that no longer names the plugin still takes the reversal.
+  const program = programOf(ledger, context, target.programId);
   const sign = target.kind === 'earn' ? -1 : 1;
 
   const repeat = repeatOf(ledger, context, input.dedupeKey, {
