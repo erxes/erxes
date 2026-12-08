@@ -175,9 +175,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
      apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
      its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
-     its apps. A page under `/<path>/print/` opens in its own tab to print: web draws it without
-     its top bar, side panels or assistant, and never makes it the app tab's address
-     (`apps/web/src/modules/app/PrintLayout.tsx`); a report there is a `ReportPageContainer`.
+     its apps. A page under `/<path>/print/` opens in its own tab to print, and the app tab never
+     returns to it (`apps/web/src/modules/navigation/useAppTabs.ts`); a report there is a
+     `ReportPageContainer`. On paper every page prints without web's top bar, side panels or
+     assistant (`apps/web/src/modules/app/MainLayout.tsx`).
      `settings` (`{ path, label, icon? }`, each `path` under `/<path>/`) are the
      plugin's own settings pages, drawn in its layout; core's settings sidebar links each plugin
      once, to its first page, else to its record type's Data model fields, in "Plugin settings"

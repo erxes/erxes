@@ -18,8 +18,10 @@ import { Label } from 'erxes-ui/components/label';
 import { Popover } from 'erxes-ui/components/popover';
 import { ScrollArea } from 'erxes-ui/components/scroll-area';
 import { Separator } from 'erxes-ui/components/separator';
+import { toast } from 'erxes-ui/hooks/use-toast';
 import { stored } from 'erxes-ui/lib/stored';
 import { cn } from 'erxes-ui/lib/utils';
+import { errorMessage } from 'erxes-ui/utils/file-storage';
 import { PageContainer } from 'erxes-ui/modules/layout/components/Page';
 
 /** How a member prints reports, kept in this browser. */
@@ -126,7 +128,7 @@ const PrintButton = () => {
   );
 };
 
-/** Export to Excel, busy until the export settles. */
+/** Export to Excel, busy until the export settles; a failed export says why. */
 const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'report' });
   const [exporting, setExporting] = useState(false);
@@ -136,6 +138,12 @@ const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) =>
 
     try {
       await onExport();
+    } catch (error) {
+      toast({
+        title: t('not-exported', 'Not exported'),
+        description: errorMessage(error, t('export-failed', 'The export failed.')),
+        variant: 'destructive',
+      });
     } finally {
       setExporting(false);
     }
@@ -150,8 +158,21 @@ const ExportButton = ({ onExport }: { onExport: () => Promise<void> | void }) =>
 };
 
 /**
+ * Closes the report's tab. A browser keeps a tab open that no script opened (a pasted address,
+ * or any tab in Firefox): then the report goes back, or to its app when there is no back.
+ */
+const closeReport = () => {
+  window.close();
+
+  if (window.closed) return;
+
+  if (window.history.length > 1) window.history.back();
+  else window.location.assign(`/${window.location.pathname.split('/')[1] ?? ''}`);
+};
+
+/**
  * A printable report page, opened in its own tab at the app's print address
- * (`/<app>/print/...`, which core draws without its frame): a toolbar to zoom, export, print and
+ * (`/<app>/print/...`, which prints without core's frame): a toolbar to zoom, export, print and
  * close the tab, then the sheet. The sheet's text follows the print size, which `ReportTable`
  * scales with. `title` names the toolbar, Export to Excel shows with `onExport`, and a
  * `landscape` report prints on A4 landscape.
@@ -171,14 +192,21 @@ export const ReportPageContainer = ({
   const [{ printsize, showTableLayoutOnEveryPage }] = useAtom(printSettingsState);
 
   return (
-    <PageContainer className="h-full print:block print:h-auto">
+    // The paper's orientation sits on the outer box: a box inside the scrolling sheet can't
+    // choose the printed page.
+    <PageContainer
+      className={cn(
+        'h-full print:block print:h-auto',
+        orientation === 'landscape' && 'print-landscape',
+      )}
+    >
       <header className="styled-scroll box-border flex h-10 shrink-0 items-center justify-between gap-8 overflow-auto bg-sidebar px-3 print:hidden">
         <span className="truncate px-3 text-sm font-medium">{title ?? t('report', 'Report')}</span>
         <PrintSize />
         <div className="flex items-center gap-3">
           {onExport && <ExportButton onExport={onExport} />}
           <PrintButton />
-          <Button variant="ghost" onClick={() => window.close()}>
+          <Button variant="ghost" onClick={closeReport}>
             <IconX />
             {t('close', 'Close')}
           </Button>
@@ -190,7 +218,7 @@ export const ReportPageContainer = ({
           <div
             className={cn(
               '[&_td]:break-inside-avoid [&_tr]:break-inside-avoid mx-auto bg-background p-8 pl-15 text-(length:--report-font-size) shadow-sm print:shadow-none',
-              orientation === 'landscape' ? 'max-w-7xl print-landscape' : 'max-w-5xl',
+              orientation === 'landscape' ? 'max-w-7xl' : 'max-w-5xl',
               !showTableLayoutOnEveryPage && 'print:[&_thead]:table-row-group',
             )}
             style={{ '--report-font-size': fontSizeOf(printsize) }}

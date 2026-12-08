@@ -1,23 +1,31 @@
 // @vitest-environment happy-dom
 import { act, type ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { Toaster } from '../../components/toaster';
 import { loaded, settle, setupPageRender } from '../../lib/render-page';
 import { ReportPageContainer, ReportTable } from './Report';
 
 const render = setupPageRender();
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 /** The report page at an address, once its code (which loads on first use) is in. */
 const page = async (props: Omit<ComponentProps<typeof ReportPageContainer>, 'children'> = {}) => {
   render(
-    <ReportPageContainer {...props}>
-      <ReportTable>
-        <ReportTable.Body>
-          <ReportTable.Row>
-            <ReportTable.Cell>Cash</ReportTable.Cell>
-          </ReportTable.Row>
-        </ReportTable.Body>
-      </ReportTable>
-    </ReportPageContainer>,
+    <>
+      <Toaster />
+      <ReportPageContainer {...props}>
+        <ReportTable>
+          <ReportTable.Body>
+            <ReportTable.Row>
+              <ReportTable.Cell>Cash</ReportTable.Cell>
+            </ReportTable.Row>
+          </ReportTable.Body>
+        </ReportTable>
+      </ReportPageContainer>
+    </>,
   );
   await loaded(() => size() !== undefined);
   await settle();
@@ -53,6 +61,29 @@ describe('ReportPageContainer', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  it('goes back on Close when the browser keeps the tab open', async () => {
+    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(2);
+    const back = vi.spyOn(window.history, 'back').mockImplementation(() => undefined);
+
+    await page();
+    act(() => button('Close')?.click());
+
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('opens the app on Close when the tab has nothing to go back to', async () => {
+    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1);
+    window.history.replaceState(null, '', '/accounting/print/journal?from=2026-01-01');
+    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => undefined);
+
+    await page();
+    act(() => button('Close')?.click());
+
+    expect(assign).toHaveBeenCalledWith('/accounting');
+  });
+
   it('prints a landscape report on landscape paper', async () => {
     await page({ orientation: 'landscape' });
 
@@ -86,6 +117,16 @@ describe('ReportPageContainer', () => {
     expect(onExport).toHaveBeenCalled();
     expect(button('Export to excel')?.disabled).toBe(true);
     await settle();
+    expect(button('Export to excel')?.disabled).toBe(false);
+  });
+
+  it('says why an export failed', async () => {
+    await page({ onExport: () => Promise.reject(new Error('The server is down')) });
+    act(() => button('Export to excel')?.click());
+    await loaded(() => document.body.textContent?.includes('The server is down') ?? false);
+
+    expect(document.body.textContent).toContain('Not exported');
+    expect(document.body.textContent).toContain('The server is down');
     expect(button('Export to excel')?.disabled).toBe(false);
   });
 });
