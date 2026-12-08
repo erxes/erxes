@@ -64,8 +64,6 @@ export interface CatalogItem {
   /** The integration an action belongs to (`qpay`, `frontline.facebook`), and its name. */
   integration?: string | null;
   integrationName?: string | null;
-  /** Listed, but not offered yet. */
-  comingSoon?: boolean;
 }
 
 export interface CatalogGroup {
@@ -75,7 +73,6 @@ export interface CatalogGroup {
   icon: ComponentType<{ className?: string }>;
   logo?: boolean;
   order: number;
-  comingSoon?: boolean;
 }
 
 /** Core's categories (`catalogCategory`), in this order. */
@@ -97,7 +94,7 @@ const CORE_ICONS: Record<string, TablerIcon> = {
   'core.webhook.reply': IconArrowBackUp,
 };
 
-const areaOf = (item: CatalogItem): CatalogGroup => {
+export const groupOf = (item: CatalogItem): CatalogGroup => {
   const key = catalogCategory(item);
 
   if (item.integration) {
@@ -126,10 +123,6 @@ const areaOf = (item: CatalogItem): CatalogGroup => {
 
   return { key, source: 'core', ...(CORE_AREAS[key] ?? GENERAL) };
 };
-
-/** An item's category; one not offered yet comes last. */
-export const groupOf = (item: CatalogItem): CatalogGroup =>
-  item.comingSoon ? { ...areaOf(item), comingSoon: true, order: 200 } : areaOf(item);
 
 /** What a word in a plugin's type usually means, first match first (`frontline.facebook.message_received`). */
 const WORD_ICONS: [RegExp, TablerIcon][] = [

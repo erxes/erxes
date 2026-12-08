@@ -185,8 +185,6 @@
   "trigger-webhook-hint": "When another system calls its address",
   "trigger-app-title": "App",
   "trigger-app-hint": "When a connected app reports something",
-  "coming-soon": "Coming soon",
-  "coming-soon-short": "Soon",
   "trigger-data": "From the trigger",
   "hook-address": "Address",
   "hook-address-after-save": "Save to get the address.",
