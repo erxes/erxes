@@ -83,6 +83,14 @@ const sealing = {
     'Save a secret with saveSecret and read it with readSecret or openSecret (apps/api/src/modules/secrets/vault.ts).',
 };
 
+// Payments keep the money loyalty points paid (`pointsAmount`) and eBarimt reads it off the
+// invoice; neither calls loyalty, whose points the plugin spends and reverses (decision 62).
+const noLoyalty = {
+  group: ['~/modules/loyalty', '~/modules/loyalty/**', '../loyalty', '../loyalty/**'],
+  message:
+    'Payments and eBarimt keep the money points paid (pointsAmount) and never call loyalty: the plugin spends and reverses the points (decision 62).',
+};
+
 // Packages are shared with plugins and never reach into an app.
 const noApps = {
   group: ['@erxes/api', '@erxes/api/*', '@erxes/web', '@erxes/web/*', '**/apps/**'],
@@ -255,6 +263,12 @@ export const restrictedOverrides = [
       'no-restricted-imports': ['error', { paths: [...apiPaths, sealing] }],
       'no-restricted-properties': ['error', oneTransaction],
       'no-restricted-globals': ['error', noTimers],
+    },
+  },
+  {
+    files: ['apps/api/src/modules/payments/**', 'apps/api/src/modules/ebarimt/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [...apiPaths, sealing], patterns: [noLoyalty] }],
     },
   },
   {
