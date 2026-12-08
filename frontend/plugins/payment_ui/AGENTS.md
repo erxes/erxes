@@ -103,10 +103,11 @@
 - `invoiceEdit` returns the edited `Invoice` with `_id`, so Apollo's normalized cache refreshes
   the row; do not add a refetch for it.
 - Toki settings: Merchant ID is required unless Environment is Staging (then Toki's test
-  merchant is used). QR username and password are optional: both empty means mini program
-  only. `payment_api` enforces the same rules with `validateTokiConfig` on both add
-  (`authorize`) and edit (`paymentEdit`, before saving, so a rejected edit keeps the old
-  config).
+  merchant is used). API key is what Toki needs to confirm mini-program payments in
+  production; it is the same key as Client Portal → Toki → API key. QR username and
+  password are optional: both empty means mini program only. `payment_api` enforces the
+  same rules with `validateTokiConfig` on both add (`authorize`) and edit (`paymentEdit`,
+  before saving, so a rejected edit keeps the old config).
 - The payment settings sheet closes only after the `paymentAdd` / `paymentEdit` mutation
   resolves. `PaymentForm`'s `onSubmit` is `async` and awaits the mutation, so a failure keeps
   the sheet open with the entered values and reports the error through a `destructive` toast.

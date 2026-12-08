@@ -72,10 +72,15 @@
     `buy()` bridge (`JSReceiver.buyfromShoppy` / `webkit.messageHandlers.buyfromShoppy`)
     with the `miniProgram` data `createInvoice` returns. Toki POSTs
     `{ orderID, transRequestId, token, amount, ... }` to `/pl:payment/callback/toki`,
-    and erxes confirms it with `<apps host>/jump/v1/shoppy/transaction-status`
-    using the customer's `token` plus the fixed `im_api_key: shoppy123`. Needs
-    only the merchant ID; `tokiEnvironment: 'staging'` switches to Toki's
-    staging host and test merchant.
+    and erxes confirms it with
+    `ms-api.toki.mn/third-party-service/v1/shoppy/transaction-status`, sending
+    the customer's `token` as `Authorization: Bearer` and the shop's `api-key`
+    (`tokiApiKey`, the same key as the client portal's Toki login). The doc's
+    `apps.toki.mn/jump` host with the fixed `im_api_key: shoppy123` answers
+    "Invalid token provided" in production, so only
+    `tokiEnvironment: 'staging'` still uses it, with Toki's test merchant.
+    What the callback brought is kept in Redis before Toki is asked, so the
+    invoice re-check jobs can still confirm it when Toki can't right away.
   - Merchant QR: only when both QR username and password are set. Logs in to
     `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
     creates the QR with `payment-request/merchant-qr`. A QR failure is returned
