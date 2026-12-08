@@ -129,3 +129,11 @@ END $$;
 --> statement-breakpoint
 CREATE TRIGGER core_loyalty_entries_no_truncate BEFORE TRUNCATE ON core_loyalty_entries
   FOR EACH STATEMENT EXECUTE FUNCTION core_loyalty_entries_no_truncate();
+--> statement-breakpoint
+-- The built-in Member role sees customers' and companies' points, as a new organisation's does.
+SELECT set_config('app.system', 'on', true);
+--> statement-breakpoint
+UPDATE core_roles SET permissions = array_append(permissions, 'loyalty.view')
+WHERE key = 'member' AND builtin AND NOT ('loyalty.view' = ANY (permissions));
+--> statement-breakpoint
+SELECT set_config('app.system', '', true);
