@@ -118,7 +118,7 @@ export const authRouter = {
     return { ok: true as const };
   }),
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
-  onboarded: scoped.auth.onboarded.handler(({ input }) => markOnboarded(input ?? {})),
+  onboarded: scoped.auth.onboarded.handler(() => markOnboarded()),
   updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),
   changePassword: scoped.auth.changePassword.handler(async ({ input, context }) => {
     const result = await changeOwnPassword(input);

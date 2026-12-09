@@ -6,7 +6,7 @@ description: Show that a behaviour change works in the running app, not only in 
 Use synthetic data only. Never point the app at a copy of production data.
 
 1. Start the stack from the repo root: `vp run dev:stack up`. It starts Postgres 18 on tmpfs,
-   migrates, creates the e2e owner's organisation with example data, starts the API and the UI,
+   migrates, creates the e2e owner's organisation, starts the API and the UI,
    and returns once both answer, printing their URLs and the sign-in. Ports and the container
    name come from the checkout's path, so parallel checkouts never collide. `vp run dev:stack status`
    shows it again; `vp run dev:stack down` stops it when you are done. Logs are in `.scratch/dev-stack/`.

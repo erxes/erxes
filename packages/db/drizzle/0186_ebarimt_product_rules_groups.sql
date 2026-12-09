@@ -72,7 +72,7 @@ DO $$ BEGIN
   IF pg_has_role(current_user, 'erxes_core_system', 'SET') THEN
     SET LOCAL ROLE erxes_core_system;
   ELSIF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
-    RAISE EXCEPTION 'migration 0185 copies every organisation''s eBarimt rules: run it as a login that may SET ROLE erxes_core_system, or bypasses row level security';
+    RAISE EXCEPTION 'migration 0186 copies every organisation''s eBarimt rules: run it as a login that may SET ROLE erxes_core_system, or bypasses row level security';
   END IF;
 
   -- Each config's rules become product rules of that config, in their order.

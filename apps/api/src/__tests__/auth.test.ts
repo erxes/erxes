@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { hashPassword, sha256 } from '~/lib/crypto';
 import { inOrder } from '~/lib/sequence';
-import { settle } from './settle';
 
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
@@ -130,66 +129,6 @@ describe('sign-in (/core/v1/auth)', () => {
       server.browser().api.auth.updateAppearance({ layout: 'notch' }),
     ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
   });
-
-  it('fills a fresh organisation with example data once, for its owner', async () => {
-    const umbrella = { email: 'owner@umbrella.mn', password: 'pw-umbrella' };
-
-    await createOrganization({
-      subdomain: 'umbrella',
-      name: 'Umbrella',
-      owner: { email: umbrella.email, passwordHash: await hashPassword(umbrella.password) },
-    });
-
-    const { api } = await signedIn(umbrella);
-
-    const customersIn = async (state: 'customer' | 'lead') =>
-      (await api.customers.list({ state })).totalCount;
-
-    await api.auth.onboarded({ exampleData: true, language: 'mn' });
-    // Seeded by a job, right after.
-    await settle();
-    expect(await customersIn('customer')).toBe(5);
-    expect(await customersIn('lead')).toBe(5);
-    expect((await api.companies.list({})).data.map((company) => company.primaryName)).toContain(
-      'Хангай Трейд ХХК',
-    );
-    expect(
-      (await api.views.list({ recordType: 'customer' })).data.map((view) => view.name),
-    ).toEqual(['VIP харилцагчид']);
-    expect((await api.automations.list({})).data).toHaveLength(1);
-    // Created without a country, so the example's region is taken.
-    expect(await api.organizations.current()).toMatchObject({
-      country: 'MN',
-      currency: 'MNT',
-      currencies: ['USD', 'CNY'],
-      timezone: 'Asia/Ulaanbaatar',
-    });
-    expect(
-      (await api.productCategories.list()).data.map(({ code, name }) => `${code ?? ''} ${name}`),
-    ).toEqual(['7 Ажил үйлчилгээ', '0 Бараанууд', '9 Бусад бараа', '1 Бэлэн бүтээгдэхүүн']);
-    expect(
-      (await api.products.list({ limit: 50 })).data
-        .map(({ code, name }) => `${code ?? ''} ${name}`)
-        .toSorted(),
-    ).toEqual([
-      '101 Жишээ бараа 1',
-      '102 Жишээ бараа 2',
-      '103 Жишээ бараа 3',
-      '104 Жишээ бараа 4',
-      '105 Жишээ бараа 5',
-      '701 Жишээ үйлчилгээ 1',
-      '702 Жишээ үйлчилгээ 2',
-      '901 Жишээ бараа 6',
-      '902 Жишээ бараа 7',
-      '903 Жишээ бараа 8',
-    ]);
-
-    // Again (another browser, a second click): nothing more.
-    await (await signedIn(umbrella)).api.auth.onboarded({ exampleData: true, language: 'mn' });
-    await settle();
-    expect(await customersIn('customer')).toBe(5);
-    expect((await api.companies.list({})).totalCount).toBe(4);
-  }, 600_000);
 
   const wrongPassword = (email: string) =>
     server.browser().api.auth.signIn({ email, password: 'nope' });

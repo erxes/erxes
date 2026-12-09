@@ -9,13 +9,9 @@ import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
-import {
-  exampleDataChoiceState,
-  onboardingStepState,
-  onboardingThreadState,
-} from '../state/onboardingState';
+import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
 import { click } from './onboardingActions';
-import { earlier, type Made, made, OPENAI, threadRow } from './onboardingFixtures';
+import { earlier, type Made, OPENAI, threadRow } from './onboardingFixtures';
 
 export { earlier, made } from './onboardingFixtures';
 
@@ -37,14 +33,11 @@ const fresh = () => ({
   providersHang: false,
   providersGate: null as Promise<void> | null,
   planGate: null as Promise<void> | null,
-  onCustomers: null as (() => void) | null,
   aiKeyRefused: false,
   memories: [] as Made[],
   orgSkills: [] as Made[],
   tags: [] as Made[],
   customers: [earlier('c1')],
-  examplesAfter: 0 as number | null,
-  examplesQueued: false,
   runFailure: null as { reason: string; detail: string } | null,
   entries: [] as unknown[],
   connections: [] as { id: string; key: string; status: string; createdAt: string }[],
@@ -65,26 +58,7 @@ export const state = fresh();
 
 export const AI = { provider: 'erxes', label: 'erxes AI' };
 
-const listCustomers = (query: URLSearchParams) => {
-  state.onCustomers?.();
-
-  if (state.examplesQueued && state.examplesAfter !== null) {
-    if (state.examplesAfter > 0) state.examplesAfter -= 1;
-    else {
-      state.examplesQueued = false;
-      state.customers = [...state.customers, made('example')];
-    }
-  }
-
-  const data =
-    query.get('search') === '@example.com'
-      ? state.customers.filter(({ id }) => id.startsWith('example'))
-      : state.customers;
-
-  return { data, totalCount: data.length };
-};
-
-const Onboarded = z.object({ exampleData: z.boolean().optional() }).optional();
+const listCustomers = () => ({ data: state.customers, totalCount: state.customers.length });
 
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
@@ -199,10 +173,6 @@ const answer = (method: string, pathname: string, body: unknown, query: URLSearc
 
   if (method === 'POST' && pathname === '/core/v1/users') return invited(body);
 
-  if (pathname === '/core/v1/auth/onboarded' && Onboarded.parse(body)?.exampleData) {
-    state.examplesQueued = true;
-  }
-
   if (method === 'POST' && pathname === '/core/v1/integrations/openai/connections')
     return connectAi();
 
@@ -269,7 +239,6 @@ const forget = () => {
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingThreadState(scope), RESET);
-    store.set(exampleDataChoiceState(scope), RESET);
   }
 };
 
@@ -281,7 +250,6 @@ const loadPage = () => {
   for (const scope of SCOPES) {
     onboardingStepState.remove(scope);
     onboardingThreadState.remove(scope);
-    exampleDataChoiceState.remove(scope);
   }
 };
 

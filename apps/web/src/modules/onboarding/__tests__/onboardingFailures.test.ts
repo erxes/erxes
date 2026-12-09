@@ -6,7 +6,6 @@ import {
   callsTo,
   click,
   holdInvites,
-  earlier,
   holdProviders,
   made,
   nameInput,
@@ -84,45 +83,6 @@ describe('when a lookup fails', () => {
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
     expect(nameInput()?.value).toBe('Ada Lovelace');
-  });
-
-  it('waits for the example records, not for other customers arriving', async () => {
-    let imported = 0;
-
-    state.examplesAfter = 2;
-    state.onCustomers = () => {
-      imported += 1;
-      state.customers = [...state.customers, earlier(`imported-${imported}`)];
-    };
-
-    await render();
-    await click('Open workspace');
-
-    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 6000 });
-    expect(callsTo('/customers')).toHaveLength(3);
-  });
-
-  it('opens the workspace when the example data deadline passes mid-check', async () => {
-    state.examplesAfter = null;
-
-    const start = Date.now();
-    const clock = [start, start + 5999];
-    const timeout = AbortSignal.timeout.bind(AbortSignal);
-
-    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-      if (ms < 0) throw new RangeError(`negative timeout ${ms}`);
-
-      return timeout(ms);
-    });
-    vi.spyOn(Date, 'now').mockImplementation(() =>
-      callsTo('/auth/onboarded').length > 0 ? (clock.shift() ?? start + 6001) : start,
-    );
-
-    await render();
-    await click('Open workspace');
-
-    await vi.waitFor(() => expect(text()).toBe('Home'));
-    expect(callsTo('/customers')).toHaveLength(1);
   });
 
   it('shows a readiness error with a retry instead of a zero count', async () => {

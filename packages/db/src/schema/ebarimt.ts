@@ -71,7 +71,7 @@ export const ebarimtSettings = pgTable(
     /** The product classification code sent on every line. */
     classificationCode: text().default('').notNull(),
     /**
-     * Unread: migration 0185 moved these into `core_ebarimt_product_rules`. It stays one release
+     * Unread: migration 0186 moved these into `core_ebarimt_product_rules`. It stays one release
      * because the API before it still selects it while the new schema applies (expand, then
      * contract, deploy/README.md); the next migration drops it.
      */

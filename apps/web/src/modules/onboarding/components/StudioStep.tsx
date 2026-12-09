@@ -9,13 +9,8 @@ import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { Readiness, useReadiness, useRefreshReadiness } from '../setup/readiness';
 import { SetupProgress } from '../setup/SetupProgress';
-import {
-  exampleDataChoiceState,
-  onboardingThreadState,
-  useOnboardingScope,
-} from '../state/onboardingState';
+import { onboardingThreadState, useOnboardingScope } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
-import { ExampleDataSwitch } from './ExampleDataSwitch';
 import { InviteCard } from './InviteCard';
 
 const WELCOME_PAGE = { path: '/welcome' };
@@ -61,13 +56,11 @@ const Studio = ({
   const { organization } = useSession();
   const scope = useOnboardingScope();
   const [threadId, setThreadId] = useAtom(onboardingThreadState(scope));
-  const [exampleChoice, setExampleChoice] = useAtom(exampleDataChoiceState(scope));
   const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, WELCOME_PAGE);
   const running = view.busy || (threadId !== null && view.watch.isPending);
   const since = view.thread.data?.createdAt ?? null;
   const readiness = useReadiness(running, since);
   const refresh = useRefreshReadiness();
-  const exampleData = exampleChoice ?? (!view.thread.isPending && readiness.imported === 0);
   const entering = finish.isPending && finish.variables.via === 'enter';
   const autoStarted = useRef(false);
   const idle = threadId === null && !view.busy && view.sendError === null;
@@ -104,17 +97,11 @@ const Studio = ({
       <aside className="flex flex-col gap-3">
         <Readiness readiness={readiness} />
         <InviteCard />
-        <ExampleDataSwitch
-          label={t('example-data-ai')}
-          checked={exampleData}
-          disabled={finish.isPending}
-          onChange={setExampleChoice}
-        />
         <Button
           size="lg"
           variant={readiness.ready ? 'default' : 'outline'}
           disabled={finish.isPending}
-          onClick={() => finish.mutate({ exampleData, via: 'enter' })}
+          onClick={() => finish.mutate({ via: 'enter' })}
         >
           {entering ? <Spinner size="sm" /> : <IconArrowRight />}
           {t('enter-workspace')}
