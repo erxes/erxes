@@ -285,7 +285,7 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
 
-  const onboarding = onboardingReply(turn.asked, turn.seen);
+  const onboarding = onboardingReply(turn);
 
   if (onboarding) return onboarding;
 
