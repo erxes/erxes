@@ -154,6 +154,12 @@ export const NotificationSettings = z.object({
 
 export type NotificationSettings = z.infer<typeof NotificationSettings>;
 
+export const NotificationSettingsChange = z.object({
+  groups: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), NotificationDelivery).optional(),
+  email: z.boolean().optional(),
+  browser: z.boolean().optional(),
+});
+
 /** Some notifications (`ids`), one inbox's (`source`) or all, read or unread. */
 export const MarkReadInput = z.object({
   ids: z.array(Id).max(200).optional(),
@@ -238,13 +244,7 @@ export const notificationsContract = {
       summary: 'Change my notification settings',
       description: 'Where each group of notifications goes, and the email and browser switches',
     })
-    .input(
-      z.object({
-        groups: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), NotificationDelivery).optional(),
-        email: z.boolean().optional(),
-        browser: z.boolean().optional(),
-      }),
-    )
+    .input(NotificationSettingsChange)
     .output(NotificationSettings),
   create: base
     .route({

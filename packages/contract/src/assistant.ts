@@ -16,14 +16,17 @@ import {
   AssistantProvider,
   BuiltinAssistantProvider,
 } from './assistantProvider';
-import { AgentConversationKey, AssistantThinkingLevel, IntegrationKey, PluginName } from './values';
+import { AssistantModelId, AssistantSendRequest } from './assistantSend';
+import { AssistantThinkingLevel } from './values';
 
 export * from './assistantProvider';
 
-export const AssistantModelId = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/, 'a model id such as gpt-6-luna');
+export {
+  AssistantMessagePart,
+  AssistantModelId,
+  AssistantSendRequest,
+  AssistantThreadPurpose,
+} from './assistantSend';
 
 export const AssistantModel = z.object({
   id: z.string(),
@@ -46,10 +49,6 @@ export const AssistantProviderModels = z.object({
 });
 
 export type AssistantProviderModels = z.infer<typeof AssistantProviderModels>;
-
-export const AssistantMessagePart = z.looseObject({ type: z.string() });
-
-export type AssistantMessagePart = z.infer<typeof AssistantMessagePart>;
 
 export const AssistantSettings = createSelectSchema(assistantSettings).pick({
   codeMode: true,
@@ -81,26 +80,6 @@ export const AssistantAppearance = createSelectSchema(assistantAppearances).pick
 });
 
 export type AssistantAppearance = z.infer<typeof AssistantAppearance>;
-
-export const AssistantSendRequest = z
-  .object({
-    threadId: Id.optional(),
-    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
-    provider: AssistantProvider.optional(),
-    model: AssistantModelId.optional(),
-    thinkingLevel: AssistantThinkingLevel.optional(),
-    plugin: PluginName.optional(),
-    agentKey: IntegrationKey.optional(),
-    instance: AgentConversationKey.optional(),
-  })
-  .refine(
-    ({ threadId, ...agent }) =>
-      [agent.plugin, agent.agentKey, agent.instance].filter(Boolean).length ===
-      (threadId || !agent.plugin ? 0 : 3),
-    { message: 'plugin, agentKey and instance go together, without a threadId', path: ['plugin'] },
-  );
-
-export type AssistantSendRequest = z.infer<typeof AssistantSendRequest>;
 
 /** A conversation as the panel follows it: the whole view, then the changes of each commit. */
 export type AssistantWatchEvent = { value: ConversationView } | { ops: readonly Op[] };
@@ -210,7 +189,7 @@ export const assistantContract = {
       path: '/assistant/send',
       summary: 'Send a message to the assistant',
       description:
-        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
+        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. purpose, only without a threadId or plugin, starts a conversation the assistant runs under that purpose's rules: member-welcome is a new member's personal setup, which reads the workspace and changes only the member's own settings. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
     })
     .input(AssistantSendRequest)
     .output(z.object({ threadId: Id })),

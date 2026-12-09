@@ -129,6 +129,7 @@ export const users = pgTable(
         navPosition?: (typeof APPEARANCE_NAV_POSITIONS)[number];
         frameColor?: (typeof APPEARANCE_FRAME_COLORS)[number];
         animate?: boolean;
+        startPage?: string | null;
       }>()
       .default({})
       .notNull(),
