@@ -82,6 +82,30 @@ const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolea
   });
 };
 
+/** Stops a reply; a stop pressed before the thread exists is sent once the thread is known. */
+const useStopReply = (threadId: string | null, sending: boolean) => {
+  const { toast } = useToast();
+  const wanted = useRef(false);
+
+  const stopThread = useMutation(
+    orpc.assistant.stopThread.mutationOptions({
+      onError: (error: Error) => toast({ variant: 'destructive', title: messageOf(error) }),
+    }),
+  );
+
+  return {
+    started: (id: string) => {
+      if (wanted.current) stopThread.mutate({ id });
+
+      wanted.current = false;
+    },
+    stop: () => {
+      if (sending) wanted.current = true;
+      else if (threadId) stopThread.mutate({ id: threadId });
+    },
+  };
+};
+
 export const useConversation = (
   tab: AssistantTab,
   onThreadId: (threadId: string) => void,
@@ -89,7 +113,6 @@ export const useConversation = (
   page: AssistantPage | null,
   purpose?: AssistantThreadPurpose,
 ) => {
-  const { toast } = useToast();
   const model = useModelRun();
   const thread = useThread(tab.threadId);
   const watch = useQuery(conversationOptions(tab.threadId));
@@ -98,17 +121,12 @@ export const useConversation = (
 
   const history = useHistory(tab.threadId, watch.data, transcript.messages);
 
-  const stopWanted = useRef(false);
-  const onError = (error: Error) => toast({ variant: 'destructive', title: messageOf(error) });
-  const stopThread = useMutation(orpc.assistant.stopThread.mutationOptions({ onError }));
-
   const send = useMutation(orpc.assistant.send.mutationOptions());
+  const stopper = useStopReply(tab.threadId, send.isPending);
 
   /** A new chat learns its thread from the reply to its first message, then watches it. */
   const sent = ({ threadId }: { threadId: string }) => {
-    if (stopWanted.current) stopThread.mutate({ id: threadId });
-
-    stopWanted.current = false;
+    stopper.started(threadId);
 
     if (threadId !== tab.threadId) onThreadId(threadId);
     else void watch.refetch({ cancelRefetch: false });
@@ -172,10 +190,7 @@ export const useConversation = (
     retry: () => {
       if (send.variables) send.mutate(send.variables, { onSuccess: sent });
     },
-    stop: () => {
-      if (send.isPending) stopWanted.current = true;
-      else if (tab.threadId) stopThread.mutate({ id: tab.threadId });
-    },
+    stop: stopper.stop,
     actions: {
       busy,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>
