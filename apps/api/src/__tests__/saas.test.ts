@@ -1,13 +1,12 @@
 import { verifyPluginSession } from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
-import { SignJWT } from 'jose';
 import { describe, expect, it } from 'vite-plus/test';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
 import { HR_SECRET } from './plugin';
 import {
   CUSTOMER,
-  HANDOFF_SECRET,
+  handoff,
   nowSeconds,
   pluginItem,
   STRIPE_KEY,
@@ -18,14 +17,6 @@ import { useTestServer } from './support';
 
 const ORG_ID = 'saasOrg0000000001';
 const WORKSPACE = { organization: { subdomain: 'cloud', name: 'Cloud Co' } };
-
-/** Exactly erxes.io's `workspaceUrl` token: HS256 `{ user: { email } }`, 5 minutes. */
-const handoff = (email: string) =>
-  new SignJWT({ user: { email } })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(new TextEncoder().encode(HANDOFF_SECRET));
 
 describe('SaaS: entitlements from the Stripe customer', { timeout: 300_000 }, () => {
   useTestDatabase();

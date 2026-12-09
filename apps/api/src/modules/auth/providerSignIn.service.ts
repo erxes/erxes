@@ -12,6 +12,7 @@ import {
 } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -36,7 +37,7 @@ const organizationOf = async (subdomain: string | undefined, host: string | unde
     tx
       .select({ id: organizations.id })
       .from(organizations)
-      .where(named ? sql`lower(${organizations.subdomain}) = ${named}` : undefined)
+      .where(named ? atSubdomain(named) : notDeleted)
       .limit(2),
   );
 

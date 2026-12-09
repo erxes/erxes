@@ -1314,8 +1314,15 @@
     {
       "idx": 187,
       "version": "7",
-      "when": 1796781649475,
-      "tag": "0187_ebarimt_product_rules_groups",
+      "when": 1796783083355,
+      "tag": "0187_organization_deleted_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796783648421,
+      "tag": "0188_ebarimt_product_rules_groups",
       "breakpoints": true
     }
   ]

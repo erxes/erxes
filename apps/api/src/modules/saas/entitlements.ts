@@ -12,6 +12,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
@@ -342,7 +343,7 @@ export const refreshAllEntitlements = async () => {
   if (!config.saas.enabled) return 0;
 
   const orgs = await withSystem('saas: organisations', (tx) =>
-    tx.select({ id: organizations.id }).from(organizations),
+    tx.select({ id: organizations.id }).from(organizations).where(notDeleted),
   );
 
   let refreshed = 0;
