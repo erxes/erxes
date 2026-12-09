@@ -19,25 +19,26 @@ const useProfileSave = () => {
   const { user } = useSession();
   const client = useQueryClient();
 
-  const update = useMutation(
-    orpc.users.update.mutationOptions({
-      onSuccess: (updated) =>
-        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-          current?.user.id === updated.id
-            ? {
-                ...current,
-                user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
-              }
-            : current,
-        ),
-      onError: (error) =>
-        toast({
-          title: t('profile-failed'),
-          description: messageOf(error),
-          variant: 'destructive',
-        }),
-    }),
-  );
+  const options = orpc.users.update.mutationOptions({
+    onSuccess: (updated) =>
+      client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+        current?.user.id === updated.id
+          ? {
+              ...current,
+              user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
+            }
+          : current,
+      ),
+    onError: (error) =>
+      toast({
+        title: t('profile-failed'),
+        description: messageOf(error),
+        variant: 'destructive',
+      }),
+  });
+
+  const update = useMutation(options);
+  const avatar = useMutation(options);
 
   const save = (name: string, then: () => void) => {
     const changes = profileChanges(user, name);
@@ -46,9 +47,9 @@ const useProfileSave = () => {
     else then();
   };
 
-  const saveAvatar = (avatarUrl: string | null) => update.mutate({ id: user.id, avatarUrl });
+  const saveAvatar = (avatarUrl: string | null) => avatar.mutateAsync({ id: user.id, avatarUrl });
 
-  return { save, saveAvatar, saving: update.isPending };
+  return { save, saveAvatar, saving: update.isPending || avatar.isPending };
 };
 
 const nameErrorKey = (name: string, tried: boolean) =>
@@ -65,7 +66,7 @@ const NameField = ({
   error: string | null;
   disabled: boolean;
   onChange: (name: string) => void;
-  onAvatar: (url: string | null) => void;
+  onAvatar: (url: string | null) => Promise<unknown>;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { user } = useSession();

@@ -20,7 +20,9 @@ const firstImage = (files: FileList | null) => {
 
 type Pending = { preview?: string; url?: string };
 
-const usePictureUpload = (src: string | null | undefined, onSave: (url: string | null) => void) => {
+type SaveAvatar = (url: string | null) => unknown;
+
+const usePictureUpload = (src: string | null | undefined, onSave: SaveAvatar) => {
   const { isLoading, upload } = useUpload();
   const [pending, setPending] = useState<Pending | null>(null);
 
@@ -41,7 +43,7 @@ const usePictureUpload = (src: string | null | undefined, onSave: (url: string |
         if (!isStoredAddress(response)) return;
 
         setPending((current) => ({ ...current, url: response }));
-        onSave(response);
+        Promise.resolve(onSave(response)).catch(() => setPending(null));
       },
     });
   };
@@ -73,7 +75,9 @@ const Picture = ({
 }) => (
   <>
     <Avatar.Image src={readImage(src)} onLoad={onLoad} />
-    <Avatar.Fallback>{name ? initials(name) : <IconUser className="size-4" />}</Avatar.Fallback>
+    <Avatar.Fallback aria-hidden>
+      {name ? initials(name) : <IconUser className="size-4" />}
+    </Avatar.Fallback>
     {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
   </>
 );
@@ -133,7 +137,7 @@ const PickButton = ({
 type AvatarEditorProps = {
   src?: string | null;
   name?: string;
-  onSave: (url: string | null) => void;
+  onSave: SaveAvatar;
   canEdit?: boolean;
   size?: AvatarProps['size'];
   className?: string;
