@@ -34,7 +34,9 @@
  * Loyalty points (scopes `loyalty:read`, `loyalty:write`; subscribe to `core.loyalty.changed`):
  * core keeps the ledger of whole points, per programme a member set up to name the plugin; the
  * plugin decides what earns how much. Paying with points: spend them, then record the payment
- * (or create the invoice) with `pointsAmount`, their money worth; reverse the spend if it fails.
+ * (or create the invoice) with `pointsAmount`, their money worth. Reverse the spend only when core
+ * refused that call or the invoice ended (`core.payment.cancelled`, `core.payment.expired`); after
+ * a timeout, call again with the same `dedupeKey`, since the invoice may exist and count the points.
  *
  *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
  *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });

@@ -171,7 +171,8 @@ const applyRefund = async (
     payload: {
       ...eventPayload(updated),
       refundId: refund.id,
-      refundAmount: back,
+      refundAmount: refund.amount,
+      refundPointsAmount: refund.pointsAmount,
       refundedAmount: updated.refundedAmount,
       full: input.full,
       method: refund.method,

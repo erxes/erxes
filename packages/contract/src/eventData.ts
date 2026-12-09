@@ -59,7 +59,10 @@ export const INVOICE_REFUNDED_DATA = {
   record: 'Invoice',
   payload: InvoicePayload.extend({
     refundId: text('Refund'),
+    // The money this refund sent back; what it gave back in points is `refundPointsAmount`, and
+    // `refundedAmount` counts both.
     refundAmount: number('Refunded now'),
+    refundPointsAmount: z.number().nullable().meta({ title: 'Refunded now in points' }),
     refundedAmount: number('Refunded in all'),
     full: z.boolean().meta({ title: 'Refunded in full' }),
     method: text('Refunded through'),

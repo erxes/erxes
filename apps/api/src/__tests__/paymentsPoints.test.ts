@@ -254,13 +254,14 @@ describe('payments paid with loyalty points', { timeout: 240_000 }, () => {
     expect(
       (await eventsOf('core.payment.refunded', invoice.id)).map((payload) => [
         payload.refundAmount,
+        payload.refundPointsAmount,
         payload.refundedAmount,
         payload.full,
       ]),
     ).toEqual([
-      [5_000, 10_000, true],
-      [2_000, 5_000, false],
-      [3_000, 3_000, false],
+      [4_000, 1_000, 10_000, true],
+      [0, 2_000, 5_000, false],
+      [2_000, 1_000, 3_000, false],
     ]);
     expect(
       (await t.hr().payments.refunds({ id: invoice.id })).data.map((row) => row.pointsAmount),
