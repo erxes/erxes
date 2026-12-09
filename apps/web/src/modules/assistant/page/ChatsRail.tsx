@@ -219,7 +219,14 @@ export const RailContent = ({
           </IconTip>
         )}
       </div>
-      <Button variant="outline" className="w-full justify-start" onClick={onNewChat}>
+      <Button
+        variant="secondary"
+        tone="primary"
+        fill="tint"
+        size="lg"
+        className="w-full"
+        onClick={onNewChat}
+      >
         <IconEdit />
         {t('new-chat', 'New chat')}
       </Button>
