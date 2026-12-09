@@ -37,6 +37,8 @@
  * (or create the invoice) with `pointsAmount`, their money worth. Reverse the spend only when core
  * refused that call or the invoice ended (`core.payment.cancelled`, `core.payment.expired`); after
  * a timeout, call again with the same `dedupeKey`, since the invoice may exist and count the points.
+ * A new attempt after a reversal spends under a new key (`order:<id>:points:2`): the old key
+ * answers the entry that was reversed and takes nothing.
  *
  *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
  *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });
