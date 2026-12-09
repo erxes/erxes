@@ -1,4 +1,5 @@
 import { cn, Label } from 'erxes-ui';
+import { useInAsk } from './ask';
 import { weighted } from './children';
 
 export const Problems = ({
@@ -24,12 +25,20 @@ export const Field = ({
   htmlFor?: string;
   weight?: number;
   children: React.ReactNode;
-}) => (
-  <div
-    style={{ '--weight': weight }}
-    className={cn('flex min-w-0 flex-col gap-1.5', weighted(weight))}
-  >
-    {label && <Label htmlFor={htmlFor}>{label}</Label>}
-    {children}
-  </div>
-);
+}) => {
+  const plain = useInAsk();
+
+  return (
+    <div
+      style={{ '--weight': weight }}
+      className={cn('flex min-w-0 flex-col gap-1.5', weighted(weight))}
+    >
+      {label && (
+        <Label htmlFor={htmlFor} variant={plain ? 'plain' : 'default'}>
+          {label}
+        </Label>
+      )}
+      {children}
+    </div>
+  );
+};

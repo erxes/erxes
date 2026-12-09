@@ -4,11 +4,11 @@ import { useAtom, useSetAtom } from 'jotai';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Attachments, useAttachments } from '~/modules/assistant/useAttachments';
-import { useConversation, useRunEnded } from '~/modules/assistant/useConversation';
+import { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { Readiness, useReadiness, useRefreshReadiness } from '../setup/readiness';
-import { SetupProgress } from '../setup/SetupProgress';
+import { SetupRail } from '../setup/SetupRail';
+import { SetupStage } from '../setup/SetupStage';
 import { onboardingThreadState, useOnboardingScope } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
 import { InviteCard } from './InviteCard';
@@ -43,6 +43,30 @@ export const StudioStep = ({ finish }: { finish: Finish }) => {
   );
 };
 
+const Done = ({ finish, onResume }: { finish: Finish; onResume: () => void }) => {
+  const { t } = useTranslation(ONBOARDING_NS);
+  const entering = finish.isPending && finish.variables.via === 'enter';
+
+  return (
+    <div className="mt-10 flex flex-col gap-3">
+      <InviteCard />
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Button
+          size="lg"
+          disabled={finish.isPending}
+          onClick={() => finish.mutate({ via: 'enter' })}
+        >
+          {entering ? <Spinner size="sm" /> : <IconArrowRight />}
+          {t('enter-workspace')}
+        </Button>
+        <Button size="lg" variant="ghost" onClick={onResume}>
+          {t('keep-going')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 const Studio = ({
   finish,
   attachments,
@@ -58,12 +82,9 @@ const Studio = ({
   const [threadId, setThreadId] = useAtom(onboardingThreadState(scope));
   const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, WELCOME_PAGE);
   const running = view.busy || (threadId !== null && view.watch.isPending);
-  const since = view.thread.data?.createdAt ?? null;
-  const readiness = useReadiness(running, since);
-  const refresh = useRefreshReadiness();
-  const entering = finish.isPending && finish.variables.via === 'enter';
   const autoStarted = useRef(false);
   const idle = threadId === null && !view.busy && view.sendError === null;
+  const [plan, setPlan] = useState<HTMLElement | null>(null);
 
   const start = useEffectEvent(() =>
     view.send(asMessage(t('ask-start', { organization: organization.name }))),
@@ -76,37 +97,27 @@ const Studio = ({
     start();
   }, [idle]);
 
-  useRunEnded(running, () => void refresh());
+  const resume = () => {
+    if (!running) view.send(asMessage(t('ask-continue')));
+  };
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-4 lg:grid-cols-3">
-      <section className="flex min-h-128 flex-col overflow-hidden rounded-2xl border bg-background shadow-sm lg:col-span-2 lg:h-160">
-        <SetupProgress
-          view={view}
-          threadId={threadId}
-          running={running}
-          ready={readiness.ready}
-          attachments={attachments}
-          onSend={(text, files) => view.send(asMessage(text, files))}
-          onResume={() => {
-            if (!running) view.send(asMessage(t('ask-continue')));
-          }}
-          onReset={onReset}
-        />
-      </section>
-      <aside className="flex flex-col gap-3">
-        <Readiness readiness={readiness} />
-        <InviteCard />
-        <Button
-          size="lg"
-          variant={readiness.ready ? 'default' : 'outline'}
-          disabled={finish.isPending}
-          onClick={() => finish.mutate({ via: 'enter' })}
-        >
-          {entering ? <Spinner size="sm" /> : <IconArrowRight />}
-          {t('enter-workspace')}
-        </Button>
-      </aside>
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-hidden rounded-2xl border bg-background shadow-sm lg:min-h-160 lg:flex-row">
+      <SetupRail onSlot={setPlan} />
+      <main className="flex min-w-0 flex-1 flex-col px-6 py-10 sm:px-10 lg:px-14 lg:py-14">
+        <div className="flex w-full max-w-2xl flex-1 flex-col">
+          <SetupStage
+            view={view}
+            threadId={threadId}
+            running={running}
+            attachments={attachments}
+            plan={plan}
+            onResume={resume}
+            onReset={onReset}
+            done={<Done finish={finish} onResume={resume} />}
+          />
+        </div>
+      </main>
     </div>
   );
 };

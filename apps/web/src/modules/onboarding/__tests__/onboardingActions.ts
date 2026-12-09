@@ -13,13 +13,30 @@ export const click = async (name: string) => {
 
 export const text = () => document.body.textContent ?? '';
 
-export const readinessRows = () =>
-  [...document.querySelectorAll('li[data-done]')].map((row) =>
-    [...row.children]
-      .filter((child) => !child.classList.contains('sr-only'))
-      .map((child) => child.textContent)
-      .join(''),
+export const planSteps = () =>
+  [...document.querySelectorAll('aside ol[aria-label="Plan"]')].map((plan) =>
+    [...plan.querySelectorAll('li')].map((step) =>
+      step.getAttribute('aria-current') ? `${step.textContent} ←` : step.textContent,
+    ),
   );
+
+export const setupOpened = () =>
+  vi.waitFor(() => expect(planSteps()).toContainEqual(['Basics ←', 'Your plan']), {
+    timeout: 10_000,
+  });
+
+const option = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="checkbox"]')].find(
+    (element) => element.textContent?.trim() === name,
+  );
+
+export const pick = async (name: string) => {
+  await vi.waitFor(() => expect(option(name)?.disabled).toBe(false), { timeout: 10_000 });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await act(async () => {
+    option(name)?.click();
+  });
+};
 
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
@@ -45,9 +62,6 @@ export const submit = async (element: Element | null) => {
     element?.closest('form')?.requestSubmit();
   });
 };
-
-export const replyInput = () =>
-  document.querySelector<HTMLInputElement>('input[placeholder="Add a note or drop files…"]');
 
 export const attach = async (...files: File[]) => {
   const input = document.querySelector<HTMLInputElement>('input[type="file"]');

@@ -5,15 +5,13 @@ import {
   button,
   callsTo,
   click,
-  nameInput,
-  earlier,
   enterSetup,
-  made,
-  readinessRows,
+  nameInput,
+  planSteps,
   remember,
   render,
-  replyInput,
   reset,
+  setupOpened,
   setUp,
   STARTED,
   state,
@@ -85,7 +83,8 @@ describe('saved onboarding progress', () => {
     await render();
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
-    expect(replyInput()).toBeNull();
+    expect(nameInput()).not.toBeNull();
+    expect(planSteps()).toEqual([]);
 
     await enterSetup();
 
@@ -98,31 +97,39 @@ describe('saved onboarding progress', () => {
     remember('o1:u1', 2);
     await render();
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await setupOpened();
+    expect(nameInput()).toBeNull();
   });
 });
 
+const readyToEnter = async () => {
+  state.providers = [AI];
+  await render();
+  await enterSetup();
+  await vi.waitFor(() => expect(text()).toContain('Acme is ready'), { timeout: 10_000 });
+};
+
 describe('with an AI provider', () => {
-  it('starts the agent once from /welcome, and the checklist follows live counts', async () => {
-    state.providers = [AI];
-    state.memories = [made('m1', 'business_profile'), earlier('m2', 'preferred_language')];
-    state.tags = [made('t1'), made('t2'), earlier('t3')];
-    state.orgSkills = [earlier('s1')];
-    await render();
+  it('starts the agent once from /welcome and lands on the ready screen', async () => {
+    await readyToEnter();
 
-    await vi.waitFor(() => expect(text()).toContain('Setup'));
-    await enterSetup();
+    expect(callsTo('/assistant/send')).toEqual([expect.objectContaining(STARTED)]);
+    expect(button('Enter workspace')).toBeDefined();
+    expect(button('Keep setting up')).toBeDefined();
+  });
 
-    expect(callsTo('/assistant/send')[0]).toMatchObject(STARTED);
+  it('enters the workspace from the ready screen', async () => {
+    await readyToEnter();
+    await click('Enter workspace');
 
-    await vi.waitFor(() =>
-      expect(readinessRows()).toEqual([
-        'Profile & theme',
-        'Business profile saved',
-        'Customer tags created2',
-      ]),
-    );
-    expect(text()).toContain('Set up Acme');
-    expect(callsTo('/assistant/send')).toHaveLength(1);
+    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 6000 });
+    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+  });
+
+  it('finishes from Skip to workspace during setup', async () => {
+    await readyToEnter();
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
   });
 });

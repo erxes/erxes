@@ -1,18 +1,13 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { orpc } from '@erxes/core-contract/client';
 import {
   AI,
   button,
   callsTo,
   click,
-  earlier,
   enterSetup,
   holdWatch,
-  made,
-  queryClient,
-  readinessRows,
+  planSteps,
   remember,
   render,
   reset,
@@ -22,6 +17,7 @@ import {
   text,
   unmount,
 } from './onboardingHarness';
+import { FOCUS, IMPORT, KIND, member, plan, said, SUMMARY } from './studioReplies';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
@@ -31,104 +27,64 @@ beforeEach(reset);
 
 afterEach(unmount);
 
-const openStudio = async () => {
+const CONTINUE = {
+  parts: [
+    { type: 'text', text: 'Continue setting up from where you stopped.' },
+    { type: 'data-page', data: { path: '/welcome' } },
+  ],
+};
+
+const IMPORTING = ['BasicsStore', 'Inbox channels', 'Import customers ←'];
+
+const shownHeadings = () =>
+  [...document.querySelectorAll('h2')]
+    .filter((heading) => !heading.closest('[hidden]'))
+    .map((heading) => heading.textContent);
+
+const resumeSaved = async () => {
   state.providers = [AI];
+  remember('o1:u1', 2, 'thread-1');
   await render();
-  await enterSetup();
 };
 
 describe('the AI setup progress', () => {
-  it('counts what a reply set up when the reply ended before the chat first loaded', async () => {
+  it('shows the agent working, then the ready screen once the run ends', async () => {
     const release = holdWatch();
 
-    await openStudio();
+    state.providers = [AI];
+    await render();
+    await enterSetup();
     await settle();
 
     expect(text()).toContain('Setting up Acme…');
-
-    state.onWatch = () => {
-      state.memories = [made('m1', 'business_profile')];
-    };
+    expect(button('Enter workspace')).toBeUndefined();
 
     await release();
 
-    await vi.waitFor(() => expect(readinessRows()).toContain('Business profile saved'), {
-      timeout: 3000,
-    });
-  });
-
-  it('shows a failed refresh with a retry while the last counts stay on screen', async () => {
-    state.memories = [made('m1', 'business_profile')];
-    await openStudio();
-    await vi.waitFor(() => expect(readinessRows()).toContain('Business profile saved'));
-
-    state.failing.add('/core/v1/assistant/memories');
-    await act(() => queryClient.refetchQueries({ queryKey: orpc.assistant.memories.key() }));
-
-    await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'));
-    expect(readinessRows()).toContain('Business profile saved');
-
-    state.failing.clear();
-    await click('Try again');
-
-    await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
-  });
-});
-
-describe('the checklist', () => {
-  it('ticks only what this setup saved, not what the workspace already had', async () => {
-    state.providers = [AI];
-    state.memories = [earlier('m1', 'business_profile'), made('m2', 'preferred_language')];
-    state.orgSkills = [earlier('s1')];
-    state.tags = [earlier('t1')];
-    remember('o1:u1', 2, 'thread-1');
-    await render();
-
-    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
-    await settle();
-    expect(readinessRows()).toEqual(['Profile & theme']);
-    expect([...document.querySelectorAll('li .sr-only')].map((label) => label.textContent)).toEqual(
-      ['Done', 'Not yet', 'Not yet', 'Not yet'],
-    );
-
-    state.memories = [made('m1', 'business_profile')];
-    state.orgSkills = [made('s2')];
-    state.tags = [earlier('t1'), made('t2')];
-    await act(() => queryClient.invalidateQueries());
-
-    await vi.waitFor(() =>
-      expect(readinessRows()).toEqual([
-        'Profile & theme',
-        'Business profile saved',
-        'Workspace skill saved',
-        'Customer tags created1',
-      ]),
-    );
-    expect(text()).toContain('Acme is set up');
+    await vi.waitFor(() => expect(text()).toContain('Acme is ready'));
+    expect(button('Enter workspace')).toBeDefined();
   });
 });
 
 describe('a setup whose first load fails', () => {
-  it('does not claim the workspace is set up', async () => {
-    state.providers = [AI];
+  it('does not claim the workspace is ready', async () => {
     state.failing.add('/core/v1/assistant/threads/thread-1/watch');
-    remember('o1:u1', 2, 'thread-1');
-    await render();
+    await resumeSaved();
 
     await vi.waitFor(() => expect(text()).toContain('Setup stopped'), { timeout: 10_000 });
-    expect(text()).not.toContain('Acme is set up');
+    expect(text()).not.toContain('Acme is ready');
+    expect(button('Enter workspace')).toBeUndefined();
   });
 });
 
 describe('a setup run that stopped', () => {
-  it('continues the same setup from the Continue button', async () => {
-    state.providers = [AI];
+  it('says why and continues the same setup from the Continue button', async () => {
     state.runFailure = { reason: 'no_model', detail: 'Model openai/x is not available' };
-    remember('o1:u1', 2, 'thread-1');
-    await render();
+    await resumeSaved();
 
     await vi.waitFor(() => expect(text()).toContain('Setup stopped'), { timeout: 10_000 });
     expect(text()).toContain('Model openai/x is not available');
+    expect(button('Enter workspace')).toBeUndefined();
 
     state.runFailure = null;
     await click('Continue');
@@ -136,44 +92,15 @@ describe('a setup run that stopped', () => {
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
     expect(callsTo('/assistant/send')[0]).toMatchObject({
       threadId: 'thread-1',
-      message: {
-        parts: [
-          { type: 'text', text: 'Continue setting up from where you stopped.' },
-          { type: 'data-page', data: { path: '/welcome' } },
-        ],
-      },
+      message: CONTINUE,
     });
-  });
-});
-
-describe('the channels row', () => {
-  it('stays hidden while the only new connection is turned off', async () => {
-    state.connections = [{ ...made('c1'), key: 'telegram', status: 'disabled' }];
-    await openStudio();
-    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
-    await settle();
-
-    expect(text()).not.toContain('Apps connected');
-  });
-});
-
-describe('a channel connected before setup', () => {
-  it('is not counted as connected by setup', async () => {
-    state.connections = [{ ...earlier('c1'), key: 'telegram', status: 'active' }];
-    await openStudio();
-    await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
-    await settle();
-
-    expect(text()).not.toContain('Apps connected');
   });
 });
 
 describe('a setup run that ran out of credits', () => {
   it('continues the same setup from the Continue button', async () => {
-    state.providers = [AI];
     state.runFailure = { reason: 'model_error', detail: '402 {"code":"insufficient_credits"}' };
-    remember('o1:u1', 2, 'thread-1');
-    await render();
+    await resumeSaved();
 
     await vi.waitFor(() => expect(text()).toContain('Out of AI credits'), { timeout: 10_000 });
 
@@ -193,12 +120,63 @@ describe('a saved setup chat that cannot be loaded', () => {
     await render();
 
     await vi.waitFor(() => expect(button('Try again')).toBeDefined(), { timeout: 10_000 });
-    expect(text()).not.toContain('Set up Acme');
+    expect(text()).not.toContain('Acme is ready');
 
     state.failing.clear();
     await click('Try again');
 
-    await vi.waitFor(() => expect(text()).toContain('Set up Acme'));
+    await vi.waitFor(() => expect(text()).toContain('Acme is ready'));
     expect(callsTo('/assistant/threads/thread-9')).toHaveLength(2);
+  });
+});
+
+describe("the agent's plan", () => {
+  it('shows the latest plan in the rail while the stage asks its current step', async () => {
+    state.entries = [
+      member(1, 'Start setting up Acme.'),
+      said(2, KIND),
+      member(3, 'Store'),
+      said(4, FOCUS),
+      member(5, 'Contacts & leads'),
+      said(6, plan('current', 'todo')),
+      member(7, 'Email'),
+      said(8, IMPORT),
+    ];
+    await resumeSaved();
+
+    await vi.waitFor(() => expect(planSteps()).toContainEqual(IMPORTING));
+    expect(planSteps().flat()).not.toContain('Inbox channels ←');
+    expect(shownHeadings()).toEqual(['Your setup', 'Drop your customer list']);
+    expect(text()).toContain('Step 2 of 2');
+    expect(text()).not.toContain('What kind of business is Acme?');
+    expect(text()).not.toContain('What should we set up first?');
+  });
+
+  it('keeps an earlier plan in the rail when the latest reply only asks', async () => {
+    state.entries = [said(1, IMPORT), member(2, 'Skip'), said(3, KIND)];
+    await resumeSaved();
+
+    await vi.waitFor(() => expect(planSteps()).toContainEqual(IMPORTING));
+    expect(shownHeadings()).toEqual(['Your setup', 'What kind of business is Acme?']);
+  });
+});
+
+describe('a finished setup', () => {
+  it('shows the summary under the ready heading, and Keep setting up resumes the same setup', async () => {
+    state.entries = [member(1, 'Start setting up Acme.'), said(2, SUMMARY)];
+    await resumeSaved();
+
+    await vi.waitFor(() => expect(text()).toContain('Acme is ready'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(text()).toContain('12 imported'));
+    expect(planSteps()).toContainEqual(['BasicsStore', 'Inbox channels', 'Import customers']);
+    expect(text()).not.toContain('All set.');
+
+    await click('Keep setting up');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    expect(callsTo('/assistant/send')[0]).toMatchObject({
+      threadId: 'thread-1',
+      message: CONTINUE,
+    });
   });
 });

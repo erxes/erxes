@@ -53,18 +53,16 @@ export const OnboardingShell = ({
         <Logo className="h-6 text-foreground" />
         <div className="flex justify-center">{showSteps && <StepIndicator step={step} />}</div>
         <div className="flex justify-end">
-          {step === 1 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              tone="muted"
-              disabled={finish.isPending || busy}
-              onClick={() => finish.mutate({ via: 'skip' })}
-            >
-              {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
-              {t('skip')}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            tone="muted"
+            disabled={finish.isPending || busy}
+            onClick={() => finish.mutate({ via: 'skip' })}
+          >
+            {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
+            {t('skip')}
+          </Button>
         </div>
       </header>
       {finish.error && (

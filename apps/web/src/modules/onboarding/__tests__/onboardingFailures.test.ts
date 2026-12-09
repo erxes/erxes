@@ -7,10 +7,8 @@ import {
   click,
   holdInvites,
   holdProviders,
-  made,
   nameInput,
   enterSetup,
-  readinessRows,
   render,
   reset,
   settle,
@@ -83,24 +81,6 @@ describe('when a lookup fails', () => {
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
     expect(nameInput()?.value).toBe('Ada Lovelace');
-  });
-
-  it('shows a readiness error with a retry instead of a zero count', async () => {
-    state.providers = [AI];
-    state.failing.add('/core/v1/assistant/memories');
-    await render();
-    await enterSetup();
-
-    await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
-      timeout: 10_000,
-    });
-
-    state.failing.clear();
-    state.memories = [made('m1', 'business_profile')];
-    await click('Try again');
-
-    await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
-    expect(readinessRows()).toEqual(['Profile & theme', 'Business profile saved']);
   });
 });
 

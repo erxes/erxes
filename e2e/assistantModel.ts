@@ -5,6 +5,7 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
+import { onboardingReply } from './onboardingModel';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
@@ -115,8 +116,9 @@ const WELCOME_FORM = [
   'surface("welcome")',
   '$/form/channel = ["email"]',
   '$/form/mention = ""',
-  'root = Card(Column([channel, mention, send]))',
-  'channel = ChoicePicker("Channel", "mutuallyExclusive", [{label: "Email", value: "email"}, {label: "SMS", value: "sms"}, {label: "Messenger", value: "messenger"}], $/form/channel)',
+  'root = Ask("Where should it go, and what must it say?", fields, send)',
+  'fields = Column([channel, mention])',
+  'channel = ChoicePicker("Channel", "mutuallyExclusive", [{label: "Email", value: "email", icon: "mail", hint: "Newsletter list"}, {label: "SMS", value: "sms", icon: "phone", hint: "Customers with a phone"}, {label: "Messenger", value: "messenger", icon: "message", hint: "Recent chats"}], $/form/channel, "cards")',
   'mention = TextField("Anything the message must mention?", $/form/mention, "A discount code, a link…")',
   'send = Button(Text("Draft message"), "primary", Event("draft_welcome", {channel: $/form/channel, mention: $/form/mention}))',
   '</a2ui>',
@@ -282,6 +284,10 @@ export const script = (request: ChatRequest): Reply => {
   if (turn.asked.startsWith('Who are our top')) return topCustomers(turn);
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
+
+  const onboarding = onboardingReply(turn.asked, turn.seen);
+
+  if (onboarding) return onboarding;
 
   if (turn.seen.includes('"event":"sales_by_channel"'))
     return { text: 'Web brought ₮71.2M, stores ₮47.7M.' };

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useDebounce } from 'use-debounce';
 import { tagsQuery } from '~/modules/tags/useTags';
 import { useUiHost } from '../host';
+import { useAskInput } from './ask';
 import { Field, Problems } from './field';
 import { listOf, optionalText, pickedEntry, pickedRecord } from './values';
 
@@ -40,6 +41,7 @@ const usePlaceholder = (kind: RecordKind) => {
 
 export const RecordPicker = createComponentImplementation(RecordPickerApi, ({ props }) => {
   const id = useId();
+  useAskInput(false);
   const host = useUiHost();
   const placeholder = usePlaceholder(props.kind);
   const [typed, setTyped] = useState('');

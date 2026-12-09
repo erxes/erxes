@@ -3,7 +3,7 @@ import {
   ButtonApi,
   CardApi,
   CheckBoxApi,
-  ChoicePickerApi,
+  ChoicePickerApi as BasicChoicePickerApi,
   ColumnApi,
   DateTimeInputApi,
   DividerApi,
@@ -14,8 +14,14 @@ import {
   TextFieldApi as BasicTextFieldApi,
 } from '@a2ui/web_core/catalogs/basic/v1';
 import { spec } from '@a2ui/web_core/catalog';
-import { Catalog, type ComponentApi, createFunctionImplementation } from '@a2ui/web_core/v1_0';
+import {
+  Catalog,
+  CommonSchemas,
+  type ComponentApi,
+  createFunctionImplementation,
+} from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
+import { AskApi, FileDropApi, OPTION_ICONS, PLAN_STATUSES, PlanApi } from './asking';
 import {
   BadgeApi,
   CalloutApi,
@@ -44,7 +50,57 @@ const TextFieldApi = {
   ),
 };
 
+const ChoicePickerApi = {
+  name: BasicChoicePickerApi.name,
+  schema: spec(
+    BasicChoicePickerApi.schema.extend({
+      options: z
+        .array(
+          spec(
+            z.object({
+              label: CommonSchemas.DynamicString.describe(
+                'REF:#/$defs/DynamicString|The text to display for this option.',
+              ),
+              value: z.string().describe('The stable value associated with this option.'),
+              icon: z
+                .enum(OPTION_ICONS)
+                .optional()
+                .describe('For displayStyle "cards": the icon that fits the option.'),
+              hint: z
+                .string()
+                .max(40)
+                .optional()
+                .describe(
+                  'For displayStyle "cards": what the option covers, in two to five words.',
+                ),
+            }),
+            { closure: 'additionalProperties' },
+          ),
+        )
+        .describe('The list of available options to choose from.'),
+      displayStyle: z
+        .enum(['checkbox', 'chips', 'cards'])
+        .optional()
+        .describe(
+          'cards for two to six options worth an icon and a hint, such as setup focuses; chips for short values, such as sizes or dates; checkbox for a long plain list.',
+        ),
+      other: z
+        .boolean()
+        .optional()
+        .describe(
+          'true adds a last choice where the member writes their own answer; their text joins the value.',
+        ),
+    }),
+    { mixins: ['Checkable'] },
+  ),
+};
+
 export {
+  OPTION_ICONS,
+  AskApi,
+  FileDropApi,
+  PlanApi,
+  PLAN_STATUSES,
   RECORD_KINDS,
   CONNECT_KINDS,
   BadgeApi,
@@ -98,6 +154,9 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   FlowApi,
   SuggestionsApi,
   ConnectApi,
+  AskApi,
+  PlanApi,
+  FileDropApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
@@ -105,6 +164,8 @@ const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content
 Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.
 
 Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.
+
+Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.
 
 An input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as "sms" or "this_quarter". openPage(path) opens a workspace page instead.
 
