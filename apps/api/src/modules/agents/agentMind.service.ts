@@ -1,7 +1,7 @@
 import type { Db } from '@erxes/core-db';
 import { refuseUnknownCustomer } from './agentChats.service';
 import { agentOrThrow, removeAgent } from './agents.service';
-import { BUILT_IN_SKILLS } from './skills/builtIn';
+import { TEAM_SKILLS } from './skills/builtIn';
 import {
   clearMemories,
   listMemories,
@@ -55,7 +55,7 @@ export const clearAgentMemories = async (client: Db, id: string) => {
 export const agentSkillsOf = async (client: Db, id: string) => {
   const agent = await agentOrThrow(client, id);
 
-  return skillCatalogOf(client, ownerOf(id), agent.inTeam ? BUILT_IN_SKILLS : []);
+  return skillCatalogOf(client, ownerOf(id), agent.inTeam ? TEAM_SKILLS : []);
 };
 
 export const saveAgentSkill = async (client: Db, id: string, change: SkillChange) => {

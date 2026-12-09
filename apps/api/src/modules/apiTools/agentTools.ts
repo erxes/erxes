@@ -2,14 +2,7 @@ import { enterScope } from '@erxes/core-db';
 import { z } from 'zod';
 import { type AgentToolCall, agentTool } from '~/modules/agents/tool';
 import { storeServerFile } from '~/modules/files/files.service';
-import {
-  CallApiInput,
-  type CallKind,
-  callProcedure,
-  SEARCH_MAX,
-  searchApi,
-  type ToolScope,
-} from './calls';
+import { CallApiInput, callProcedure, SEARCH_MAX, searchApi, type ToolScope } from './calls';
 import { ASSISTANT_CODE_LIMITS, programGate } from './codeMode';
 import { opensFiles, programLimits, readOwnFile, runApiProgram } from './program';
 import { bounded, longResult, outlineOf, RESULT_FILES } from './results';
@@ -28,7 +21,6 @@ type Caller = Awaited<ReturnType<ToolScope['caller']>>;
 export type AgentToolScope = Omit<ToolScope, 'caller'> & {
   caller: (call: AgentToolCall) => Promise<Caller>;
   keepsLongResults?: true;
-  kind?: CallKind;
 };
 
 const forCall = (scope: AgentToolScope, call: AgentToolCall): ToolScope => ({
@@ -77,7 +69,7 @@ export const apiTools = (scope: AgentToolScope) => [
       query: z.string().trim().min(1).max(200),
       limit: z.int().min(1).max(SEARCH_MAX).optional(),
     }),
-    execute: ({ query, limit }, call) => searchApi(forCall(scope, call), query, limit, scope.kind),
+    execute: ({ query, limit }, call) => searchApi(forCall(scope, call), query, limit),
   }),
   agentTool({
     name: 'callApi',
@@ -86,7 +78,7 @@ export const apiTools = (scope: AgentToolScope) => [
     input: CallApiInput,
     execute: async ({ procedure, input }, call) => {
       const tools = forCall(scope, call);
-      const answer = await callProcedure(tools, procedure, input, scope.kind);
+      const answer = await callProcedure(tools, procedure, input);
 
       return scope.keepsLongResults ? keptAsFile(tools, procedure, answer) : bounded(answer);
     },

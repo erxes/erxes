@@ -4,7 +4,6 @@ import {
   ASSISTANT_AVATAR_COLORS,
   ASSISTANT_AVATAR_EXPRESSIONS,
   ASSISTANT_RECORD_TYPES,
-  ASSISTANT_THREAD_PURPOSES,
   ASSISTANT_WORK_OPEN,
   ASSISTANT_WORK_STATUSES,
 } from '../assistantEnums';
@@ -42,12 +41,10 @@ export const assistantThreads = pgTable(
     pinned: boolean().default(false).notNull(),
     /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
     background: boolean().default(false).notNull(),
-    purpose: text({ enum: ASSISTANT_THREAD_PURPOSES }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
-    check('core_assistant_threads_purpose_check', inList(table.purpose, ASSISTANT_THREAD_PURPOSES)),
     check(
       'core_assistant_threads_agent_check',
       sql`(${table.plugin} IS NULL AND ${table.agentKey} IS NULL AND ${table.instance} IS NULL) OR (${table.plugin} IS NOT NULL AND ${table.agentKey} IS NOT NULL AND ${table.instance} IS NOT NULL)`,

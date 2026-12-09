@@ -2,7 +2,6 @@ import {
   type AssistantMessagePart,
   type AssistantProvider,
   AssistantThinkingLevel,
-  type AssistantThreadPurpose,
   type coreContract,
 } from '@erxes/core-contract';
 import type { InferContractRouterOutputs } from '@orpc/contract';
@@ -89,19 +88,17 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
 export const sendRequest = ({
   threadId,
   agent,
-  purpose,
   parts,
   run,
   locked = false,
 }: {
   threadId: string | null;
   agent: ChatAgentRef | null;
-  purpose?: AssistantThreadPurpose | undefined;
   parts: AssistantMessagePart[];
   run: Pick<ModelRun, 'provider' | 'model' | 'thinkingLevel'> | null;
   locked?: boolean;
 }) => ({
-  ...(threadId ? { threadId } : (agent ?? (purpose ? { purpose } : {}))),
+  ...(threadId ? { threadId } : (agent ?? {})),
   message: { parts },
   ...(run && !locked ? { provider: run.provider } : {}),
   ...(run?.model && !locked ? { model: run.model } : {}),

@@ -3,7 +3,7 @@ import { agents, type Db, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { installedPlugins } from '~/modules/apiTools/plugins';
 import { memoryExtension } from './memory/memoryExtension';
-import { BUILT_IN_SKILLS, pluginSkills } from './skills/builtIn';
+import { pluginSkills, TEAM_SKILLS } from './skills/builtIn';
 import { skillsExtension } from './skills/skillsExtension';
 import { WEB_RESEARCH_SKILL } from './skills/webResearch';
 
@@ -21,7 +21,7 @@ interface Mind {
   audience: PluginAgentAudience;
 }
 
-const teamSkills = BUILT_IN_SKILLS.filter((skill) => skill !== WEB_RESEARCH_SKILL);
+const teamSkills = TEAM_SKILLS.filter((skill) => skill !== WEB_RESEARCH_SKILL);
 
 export const agentMemoryOn = (orgId: string, id: string) =>
   withOrg(orgId, async (tx) => {
