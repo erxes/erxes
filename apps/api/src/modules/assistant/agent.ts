@@ -181,7 +181,7 @@ export const assistantAgent: Agent = {
           orgId: scope.orgId,
           unattended: true,
           plugins,
-          apps: true,
+          ...(welcome ? {} : { apps: true as const }),
           references: referencesIn(scope.orgId, scope.key),
           refused: (denial) => {
             lastDenial = denial;

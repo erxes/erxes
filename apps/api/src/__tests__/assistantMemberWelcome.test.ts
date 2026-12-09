@@ -3,10 +3,13 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
+import { BEARER, fakeMcp } from './fakeMcp';
 import { connectProvider, fakeModel, inSteps, type Reply, systemOf } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0031';
+
+const WEATHER = { procedure: 'mcp:weather:get_weather', input: { city: 'Ulaanbaatar' } };
 
 const Found = z.object({
   procedures: z.array(z.object({ procedure: z.string(), changes: z.boolean() })),
@@ -139,6 +142,44 @@ describe("a new member's welcome run", () => {
     expect(resultsOf(view, 'setStartPage')).toEqual([
       expect.objectContaining({ ok: false, code: 'FORBIDDEN' }),
     ]);
+  });
+
+  it('reaches none of the member’s connected MCP tools', async () => {
+    const mcp = await fakeMcp();
+
+    try {
+      await t.member().assistant.addMcpServer({
+        url: mcp.url('/bearer/mcp'),
+        name: 'Weather',
+        auth: 'bearer',
+        bearerToken: BEARER,
+      });
+
+      const { view } = await welcome(
+        t.member(),
+        { tool: 'searchApi', input: { query: 'weather', limit: 20 } },
+        { tool: 'callApi', input: WEATHER },
+      );
+
+      const found = Found.parse(resultsOf(view, 'searchApi')[0]).procedures;
+
+      expect(found.map((entry) => entry.procedure)).not.toContain(WEATHER.procedure);
+      expect(resultsOf(view, 'callApi')).toEqual([
+        expect.objectContaining({ ok: false, code: 'UNKNOWN_PROCEDURE' }),
+      ]);
+      expect(mcp.seen.calls).toEqual([]);
+
+      model.script(inSteps({ tool: 'callApi', input: WEATHER }, { text: 'Done.' }));
+
+      const ordinary = await chat(t.member(), {
+        model: 'kimi-k3',
+        message: userMessage('Weather?'),
+      });
+
+      expect(resultsOf(ordinary.view, 'callApi')).toEqual([expect.objectContaining({ ok: true })]);
+    } finally {
+      await mcp.close();
+    }
   });
 
   it('starts only a new conversation with the assistant', async () => {
