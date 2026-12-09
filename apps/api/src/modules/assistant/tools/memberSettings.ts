@@ -1,9 +1,10 @@
 import { NotificationSettingsChange } from '@erxes/core-contract';
-import { CORE_APP_PERMISSIONS, CoreAppPath } from '@erxes/core-contract/authAppearance';
+import { CoreAppPath, opensCoreApp } from '@erxes/core-contract/authAppearance';
 import { type Caller, db, enterScope, withOrg } from '@erxes/core-db';
 import { z } from 'zod';
 import { can } from '~/http/access';
 import { agentTool } from '~/modules/agents/tool';
+import type { InstalledPlugin } from '~/modules/apiTools/plugins';
 import { refusal } from '~/modules/apiTools/results';
 import { updateAppearance } from '~/modules/auth/account.service';
 import { updateNotificationSettings } from '~/modules/notifications/settings.service';
@@ -13,6 +14,7 @@ type Member = Extract<Caller, { type: 'user' }>;
 interface Self {
   orgId: string;
   caller: () => Promise<Member | null>;
+  plugins: InstalledPlugin[];
 }
 
 const asMember = async <T>(self: Self, work: (member: Member) => Promise<T>) => {
@@ -24,11 +26,8 @@ const asMember = async <T>(self: Self, work: (member: Member) => Promise<T>) => 
   return enterScope(member, self.orgId, () => withOrg(self.orgId, () => work(member)));
 };
 
-const opens = (member: Member, path: CoreAppPath) => {
-  const permission = CORE_APP_PERMISSIONS[path];
-
-  return permission === null || can(member, permission);
-};
+const opens = (self: Self, member: Member, path: CoreAppPath) =>
+  opensCoreApp(path, (action) => can(member, action), self.plugins.length > 0);
 
 export const memberSettingsTools = (self: Self) => [
   agentTool({
@@ -38,7 +37,7 @@ export const memberSettingsTools = (self: Self) => [
     input: z.object({ page: CoreAppPath.nullable() }),
     execute: ({ page }) =>
       asMember(self, async (member) => {
-        if (page !== null && !opens(member, page)) {
+        if (page !== null && !opens(self, member, page)) {
           return refusal('FORBIDDEN', `The member's role does not open ${page}`);
         }
 

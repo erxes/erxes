@@ -6,6 +6,7 @@ import {
 } from '@erxes/core-db/appearanceEnums';
 import { z } from 'zod';
 import { base } from './authBase';
+import { AssistantPagePath } from './records';
 
 export const AppearanceLayout = z.enum(APPEARANCE_LAYOUTS);
 export const AppearanceNavPosition = z.enum(APPEARANCE_NAV_POSITIONS);
@@ -15,7 +16,7 @@ export const CoreAppPath = z.enum(CORE_APP_PATHS);
 
 export type CoreAppPath = z.infer<typeof CoreAppPath>;
 
-export const CORE_APP_PERMISSIONS: Record<CoreAppPath, string | null> = {
+const CORE_APP_PERMISSIONS: Record<CoreAppPath, string | null> = {
   contacts: null,
   products: null,
   automations: 'automations.view',
@@ -24,11 +25,25 @@ export const CORE_APP_PERMISSIONS: Record<CoreAppPath, string | null> = {
   objects: 'objects.view',
 };
 
+export const opensCoreApp = (
+  path: CoreAppPath,
+  can: (action: string) => boolean,
+  opensPluginReport: boolean,
+) => {
+  const permission = CORE_APP_PERMISSIONS[path];
+
+  return permission === null || can(permission) || (path === 'reports' && opensPluginReport);
+};
+
 export const StartPage = z
   .string()
   .trim()
+  .min(1)
   .max(100)
-  .regex(/^[\w-]+(\/[\w-]+)*$/, 'an app path such as contacts');
+  .refine(
+    (path) => AssistantPagePath.safeParse(`/${path}`).success,
+    'an app path such as contacts',
+  );
 
 /** The signed-in member's layout around the app; a choice they never made reads as the default. */
 export const Appearance = z.object({

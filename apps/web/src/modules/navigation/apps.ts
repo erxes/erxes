@@ -8,7 +8,7 @@ import {
   IconSettings,
   IconSpeakerphone,
 } from '@tabler/icons-react';
-import { CORE_APP_PERMISSIONS, CoreAppPath } from '@erxes/core-contract/authAppearance';
+import { CoreAppPath, opensCoreApp } from '@erxes/core-contract/authAppearance';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '~/modules/auth/session';
@@ -64,14 +64,13 @@ export const useNavApps = (): NavApp[] => {
   const can = useCan();
   const coreLabel = useCoreAppLabel();
   const text = usePluginText();
+  const opensPluginReport = pluginReportsOf(plugins, can).length > 0;
 
   return [
-    ...CORE_APPS.filter((app) => {
-      const permission = CORE_APP_PERMISSIONS[app.path];
-      const allowed = permission === null || can(permission);
-
-      return app.path === 'reports' ? allowed || pluginReportsOf(plugins, can).length > 0 : allowed;
-    }).map((app) => ({ ...app, label: coreLabel(app) })),
+    ...CORE_APPS.filter((app) => opensCoreApp(app.path, can, opensPluginReport)).map((app) => ({
+      ...app,
+      label: coreLabel(app),
+    })),
     ...plugins.flatMap(({ remote, config, extends: extended }) =>
       pluginApps(config).map((app): NavApp => ({
         id: app.name === config.name ? `plugin:${remote}` : `plugin:${remote}/${app.name}`,

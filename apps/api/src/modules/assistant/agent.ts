@@ -119,7 +119,7 @@ interface Kit {
 
 const memberWelcomeTools = ({ scope, tools, mindTools }: Kit) => [
   ...apiTools({ ...tools, kind: 'read' }),
-  ...memberSettingsTools({ orgId: scope.orgId, caller: tools.caller }),
+  ...memberSettingsTools({ orgId: scope.orgId, caller: tools.caller, plugins: tools.plugins }),
   ...mindTools,
 ];
 

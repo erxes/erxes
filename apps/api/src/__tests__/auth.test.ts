@@ -138,6 +138,21 @@ describe('sign-in (/core/v1/auth)', () => {
     ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
   });
 
+  it('keeps a plugin app as the start page, and refuses an address outside the app', async () => {
+    const { api } = await signedIn();
+
+    expect((await api.auth.updateAppearance({ startPage: 'sales.v2' })).startPage).toBe('sales.v2');
+    expect((await api.auth.updateAppearance({ startPage: 'sales-v2' })).startPage).toBe('sales-v2');
+
+    for (const startPage of ['//evil.example', 'https://evil.example', '']) {
+      await expect(api.auth.updateAppearance({ startPage })).rejects.toMatchObject({
+        status: 400,
+      });
+    }
+
+    expect((await api.auth.me({})).appearance.startPage).toBe('sales-v2');
+  });
+
   const wrongPassword = (email: string) =>
     server.browser().api.auth.signIn({ email, password: 'nope' });
 
