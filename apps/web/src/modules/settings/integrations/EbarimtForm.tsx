@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Checkbox, Input, InputGroup, Label, Spinner, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EbarimtPointsAs } from './EbarimtPointsAs';
 import { FormSection } from './FormSection';
 
 const BUSINESS_FIELDS = [
@@ -44,6 +45,7 @@ const draftOf = (saved: EbarimtSettings | null) => ({
     vatPercent: String(saved?.vatPercent ?? 10),
     cityTaxPercent: String(saved?.cityTaxPercent ?? 0),
   } satisfies Record<TextKey, string>,
+  pointsAs: saved?.pointsAs ?? 'payment',
 });
 
 type Draft = ReturnType<typeof draftOf>;
@@ -114,6 +116,7 @@ const inputOf = (draft: Draft) => ({
   ...draft.flags,
   vatPercent: Number(draft.text.vatPercent || 0),
   cityTaxPercent: Number(draft.text.cityTaxPercent || 0),
+  pointsAs: draft.pointsAs,
 });
 
 /** A tax on one line: checked, every line carries it at the percent beside it. */
@@ -230,6 +233,10 @@ const FormSections = ({
             />
           ))}
         </div>
+        <EbarimtPointsAs
+          value={draft.pointsAs}
+          onChange={(pointsAs) => setDraft({ ...draft, pointsAs })}
+        />
       </FormSection>
     </>
   );

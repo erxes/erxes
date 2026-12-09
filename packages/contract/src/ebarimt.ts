@@ -69,6 +69,11 @@ export const EbarimtSettings = createSelectSchema(ebarimtSettings, {
   hasCityTax: true,
   cityTaxPercent: true,
   classificationCode: true,
+  /**
+   * How what loyalty points paid of an invoice (`pointsAmount`) goes on its receipts: `payment`,
+   * a non-cash payment with tax on the whole sale, or `discount`, off the lines before tax.
+   */
+  pointsAs: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -104,6 +109,7 @@ const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
     hasCityTax: true,
     cityTaxPercent: true,
     classificationCode: true,
+    pointsAs: true,
   })
   // The tax flags too: a percent sent without its flag would silently charge nothing.
   .required({

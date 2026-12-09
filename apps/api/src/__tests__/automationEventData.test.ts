@@ -154,8 +154,10 @@ describe('automation data learned from events', () => {
       'referenceType',
       'referenceId',
       'lines',
+      'pointsAmount',
       'paidAmount',
       'gateway',
+      'settledFrom',
     ]);
 
     await t.owner().payments.recordPayment({

@@ -48,6 +48,7 @@ const BUILTIN_ROLES = [
       'assistant.chat',
       'objects.view',
       'objects.edit',
+      'loyalty.view',
     ],
   },
 ] as const;

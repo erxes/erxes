@@ -1,5 +1,12 @@
 import { CoreEvent } from '@erxes/core-contract';
-import { events, plugins, pluginInstallations, withOrg } from '@erxes/core-db';
+import {
+  type Db,
+  events,
+  loyaltyPrograms,
+  plugins,
+  pluginInstallations,
+  withOrg,
+} from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { isAddressed } from '~/modules/events/addressed';
@@ -27,9 +34,29 @@ const paymentConcerns = (plugin: string, payload: unknown) => {
   );
 };
 
+const LoyaltyPayload = z.object({ programId: z.string() });
+
+const isLoyalty = (event: Pick<EventRow, 'type'>) => event.type.startsWith('core.loyalty.');
+
+/** The plugins a loyalty event's programme names now; none for any other event. */
+const namedBy = async (tx: Db, event: Pick<EventRow, 'type' | 'payload'>) => {
+  const parsed = LoyaltyPayload.safeParse(event.payload);
+
+  if (!isLoyalty(event) || !parsed.success) return [];
+
+  const [program] = await tx
+    .select({ plugins: loyaltyPrograms.plugins })
+    .from(loyaltyPrograms)
+    .where(eq(loyaltyPrograms.id, parsed.data.programId))
+    .limit(1);
+
+  return program?.plugins ?? [];
+};
+
 /**
  * May this plugin see this event? Payment events: its own invoices and those with a line for
- * it; eBarimt receipts: those of its own invoices (both `payments:read`); customers and companies:
+ * it; eBarimt receipts: those of its own invoices (both `payments:read`); loyalty changes: those
+ * of the programmes that name it (`named`), with `loyalty:read`; customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
  * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`) and a bot's notification
  * (`core.notification.created`): the plugin it belongs to;
@@ -39,6 +66,7 @@ const pluginMaySee = (
   plugin: string,
   scopes: string[],
   event: Pick<EventRow, 'type' | 'source' | 'payload'>,
+  named: readonly string[],
 ) => {
   if (event.source === plugin) return false;
 
@@ -50,6 +78,8 @@ const pluginMaySee = (
   if (event.type.startsWith('core.payment.') || event.type.startsWith('core.ebarimt.')) {
     return scopes.includes('payments:read') && paymentConcerns(plugin, event.payload);
   }
+
+  if (isLoyalty(event)) return scopes.includes('loyalty:read') && named.includes(plugin);
 
   if (event.type.startsWith('core.customer.') || event.type.startsWith('core.company.'))
     return scopes.includes('customers:read');
@@ -68,8 +98,11 @@ const loadDelivery = (orgId: string, plugin: string, eventId: string) =>
     const target = await activeInstallation(tx, plugin);
     const url = target?.manifest?.api?.url;
 
-    // Uninstalled, suspended, scopes taken away, or the event is gone: nothing to send.
-    if (!event || !target || !url || !pluginMaySee(plugin, target.scopes, event)) return null;
+    // Uninstalled, suspended, scopes taken away, out of the programme, or the event is gone:
+    // nothing to send.
+    if (!event || !target || !url) return null;
+
+    if (!pluginMaySee(plugin, target.scopes, event, await namedBy(tx, event))) return null;
 
     return { event, url };
   });
@@ -134,11 +167,13 @@ export const pluginEventsConsumer: EventConsumer = {
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
       .where(and(eq(pluginInstallations.status, 'active'), eq(plugins.status, 'active')));
 
+    const named = await namedBy(tx, event);
+
     const subscribed = installed.filter(
       (row) =>
         row.manifest?.api?.url &&
         (row.manifest.subscriptions ?? []).some((pattern) => matchesPattern(pattern, event.type)) &&
-        pluginMaySee(row.plugin, row.scopes, event),
+        pluginMaySee(row.plugin, row.scopes, event, named),
     );
 
     await pluginEventJob.enqueueAll(

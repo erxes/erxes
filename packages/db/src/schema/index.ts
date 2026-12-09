@@ -95,3 +95,5 @@ export * from './supportVisits';
 export * from './identities';
 
 export * from './license';
+
+export * from './loyalty';

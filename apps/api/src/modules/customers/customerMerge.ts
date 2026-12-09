@@ -20,6 +20,7 @@ import { combineContacts, pickedRow, pickFields } from '~/lib/merge';
 import { contactsMerged } from '~/modules/activities/contactHistory';
 import { moveMemories } from '~/modules/agents/memory/mergeMemories';
 import { mergeHostValues } from '~/modules/dataExtensions/hostRecords';
+import { mergeLoyalty } from '~/modules/loyalty/merge';
 import { copyTags } from '~/modules/tags/tagLinks';
 import { type CustomerRow, findCustomer, inOrg, selectCustomers } from './customerRows';
 
@@ -195,6 +196,7 @@ export const mergeCustomers = async (input: CustomerMerge) => {
   const otherIds = others.map((other) => other.id);
 
   await moveRelations(tx, keep.id, otherIds);
+  await mergeLoyalty(tx, { ownerType: 'customer', keepId: keep.id, otherIds });
   await mergeHostValues(tx, 'core.customer', keep.id, otherIds);
   // Deleting first frees their primary email and phone for the kept customer.
   await tx.delete(customers).where(inArray(customers.id, otherIds));

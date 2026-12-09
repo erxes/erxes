@@ -8,6 +8,8 @@ import { subscriptionSync } from '~/modules/integrations/subscriptionSync';
 import { workspaceDeletionJob } from '~/modules/saas/deletion';
 import { resealSchedule } from '~/modules/secrets/vault';
 import { licenseSchedule } from '~/modules/license/activation';
+import { loyaltyDaily } from '~/modules/loyalty/daily';
+import { tierRecheckJob } from '~/modules/loyalty/tiers';
 import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
@@ -20,7 +22,7 @@ import { rampNoticeJob } from '~/modules/email/rampNotices';
 import { cloudflareMoveJob } from '~/modules/files/cloudflareMove';
 import { CONSUMER_JOBS } from '~/modules/events/consumers';
 import { msdOrderJob } from '~/modules/msdynamics/sync';
-import { paymentCheckJob } from '~/modules/payments/invoiceState';
+import { paymentCheckJob } from '~/modules/payments/invoiceChecks';
 import { pluginEventJob } from '~/modules/plugins/pluginEvents';
 import { pluginJob, pluginJobSchedules } from '~/modules/plugins/pluginJobs';
 import { smsJob } from '~/modules/sms/sms';
@@ -67,6 +69,8 @@ export const JOBS = [
   auditStreamsSchedule,
   resealSchedule,
   licenseSchedule,
+  loyaltyDaily,
+  tierRecheckJob,
   subscriptionSync,
   workspaceDeletionJob,
   pollSchedule,

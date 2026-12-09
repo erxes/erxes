@@ -1,5 +1,5 @@
 import type { AuditEntry } from '@erxes/core-contract';
-import { formatMoney, textOf } from 'erxes-ui';
+import { formatMoney, formatter, textOf } from 'erxes-ui';
 
 type Changes = Record<string, [unknown, unknown]>;
 
@@ -23,7 +23,8 @@ const fieldName = (field: string) =>
       ? 'tags'
       : field.replace(/([A-Z])/g, ' $1').toLowerCase();
 
-const fields = (changes: Changes | null) => {
+/** The fields an entry names: the keys of its changes, or of what an update sent. */
+const fields = (changes: Record<string, unknown> | null) => {
   const names = Object.keys(changes ?? {}).map(fieldName);
 
   return names.length > 3
@@ -62,6 +63,38 @@ const settingSentence = (action: string, label: string, changes: Changes | null)
 };
 
 /**
+ * A member's correction to an owner's points (`loyalty.adjusted`: the target is the customer or
+ * company, the label its programme) and changes to loyalty programmes (`loyalty_program.*`).
+ */
+const loyaltySentence = (entry: AuditEntry, label: string, language: string) => {
+  const metadata = entry.metadata ?? {};
+
+  switch (entry.action) {
+    case 'loyalty.adjusted': {
+      const points = typeof metadata.points === 'number' ? metadata.points : 0;
+      const size = Math.abs(points);
+      const count = `${formatter(language).number(size)} ${size === 1 ? 'point' : 'points'}`;
+      const owner = `a ${entry.targetType ?? 'record'}`;
+
+      return `${points < 0 ? `took ${count} from ${owner}` : `gave ${owner} ${count}`} in ${label}: ${textOf(metadata.reason)}`;
+    }
+
+    case 'loyalty_program.created':
+      return `created the loyalty programme ${label}`;
+    case 'loyalty_program.updated': {
+      const changed = fields(metadata);
+
+      return `updated the loyalty programme ${label}${changed ? `: ${changed}` : ''}`;
+    }
+
+    case 'loyalty_program.archived':
+      return `archived the loyalty programme ${label}`;
+  }
+
+  return null;
+};
+
+/**
  * One readable sentence for an entry ("changed Bold's role from Member to
  * Admin"); the actor's name is shown next to it. Plugin actions read from
  * their names (`hr.employee.deleted` → "employee deleted"). Amounts read in `language`.
@@ -71,7 +104,9 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
   const changes = entry.changes;
   const metadata = entry.metadata ?? {};
   const [record = '', verb = ''] = entry.action.split('.');
-  const setting = settingSentence(entry.action, label, changes);
+
+  const setting =
+    settingSentence(entry.action, label, changes) ?? loyaltySentence(entry, label, language);
 
   if (setting) return setting;
 

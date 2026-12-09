@@ -10,9 +10,9 @@ import {
   activeReceipt,
   configOf,
   configOff,
-  keptAmount,
   readForSync,
   type ReceiptRow,
+  receiptAmount,
 } from './plan';
 import { deleteReceipt, findCompany, putReceipt } from './posapi';
 import { answerable, heldReceipt, noteWaiting } from './unconfirmed';
@@ -67,11 +67,10 @@ type Read = NonNullable<Awaited<ReturnType<typeof readForSync>>>;
 
 /** What the invoice's receipt should become; null: it is right as it is. Calls out (the tax office). */
 const planFor = async (read: Read) => {
-  const { invoice, settings, active } = read;
-  // An invoice that gets no receipt keeps nothing to issue one for: an issued one is returned.
-  const kept = invoice.taxReceipt ? keptAmount(invoice) : 0;
+  const { invoice, settings, active, kept } = read;
 
-  if (kept <= 0) return active ? ({ kind: 'return', previous: active } satisfies Plan) : null;
+  if (kept.amount <= 0)
+    return active ? ({ kind: 'return', previous: active } satisfies Plan) : null;
 
   let buyer: Buyer;
 
@@ -89,7 +88,7 @@ const planFor = async (read: Read) => {
   }
 
   const built = buildReceipt({
-    lines: linesFor(invoice, kept),
+    lines: linesFor(invoice, kept.amount),
     settings,
     catalog: read.catalog,
     buyer,
@@ -109,7 +108,7 @@ const planFor = async (read: Read) => {
 
 /** Whether the invoice now wants another receipt than the unconfirmed one it holds. */
 const wantsOther = (held: ReceiptRow, plan: Plan | null, read: Read) => {
-  if (!plan) return (read.invoice.taxReceipt ? keptAmount(read.invoice) : 0) !== held.totalAmount;
+  if (!plan) return receiptAmount(read) !== held.totalAmount;
 
   return (
     plan.kind !== 'put' ||

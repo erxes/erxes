@@ -11,6 +11,7 @@ import { useCan } from '~/modules/auth/session';
 import { useCompany, useCompanyEdit } from '~/modules/contacts/companies/useCompanies';
 import { useCustomer, useCustomerEdit } from '~/modules/contacts/customers/useCustomers';
 import { LeadHeaderActions } from '~/modules/leads/LeadHeaderActions';
+import { usePointsTab } from '~/modules/loyalty/points/usePointsTab';
 import { usePluginRelationTabs } from '~/modules/plugins/PluginRelationTabs';
 import { ContactsBreadcrumb } from '~/modules/contacts/components/ContactsBreadcrumb';
 import { CompanyPanelDetail } from './details/CompanyPanelDetail';
@@ -92,7 +93,10 @@ const useRecordHeading = ({ contentType, contentId }: TRelationEntity) => {
   return { failed: query.error };
 };
 
-/** Detail (with its Data Extensions fields), plugins' tabs and Activity; a full page adds Description. */
+/**
+ * Detail (with its Data Extensions fields), plugins' tabs, Points (with loyalty.view) and
+ * Activity; a full page adds Description.
+ */
 const useContactTabs = ({
   contentType,
   contentId,
@@ -116,6 +120,8 @@ const useContactTabs = ({
       : { customerIds: [], companyIds: [contentId] },
   });
 
+  const pointsTabs = usePointsTab(isCustomer ? 'customer' : 'company', contentId);
+
   const tabs: IRecordSidePanelTab[] = [
     {
       value: DETAIL_TAB,
@@ -128,6 +134,7 @@ const useContactTabs = ({
       ),
     },
     ...relationTabs,
+    ...pointsTabs,
     {
       value: ACTIVITY_TAB,
       label: t('activity', 'Activity'),

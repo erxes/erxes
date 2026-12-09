@@ -199,6 +199,46 @@ describe('an audit entry as a sentence', () => {
     ['tag.created', {}, 'created tag'],
     ['field.created', { targetLabel: 'Size' }, 'created property Size'],
     ['field_group.deleted', { targetLabel: 'Basics' }, 'deleted property group Basics'],
+    [
+      'loyalty.adjusted',
+      {
+        targetType: 'customer',
+        targetId: 'cus1',
+        targetLabel: 'Gold club',
+        metadata: { programId: 'p1', points: 1250, reason: 'Late order', entryId: 'e1' },
+      },
+      'gave a customer 1,250 points in Gold club: Late order',
+    ],
+    [
+      'loyalty.adjusted',
+      {
+        targetType: 'company',
+        targetId: 'com1',
+        targetLabel: 'Gold club',
+        metadata: { programId: 'p1', points: -1, reason: 'Counted twice', entryId: 'e2' },
+      },
+      'took 1 point from a company in Gold club: Counted twice',
+    ],
+    [
+      'loyalty_program.created',
+      { targetType: 'loyalty_program', targetLabel: 'Gold club' },
+      'created the loyalty programme Gold club',
+    ],
+    [
+      'loyalty_program.updated',
+      { targetLabel: 'Gold club', metadata: { name: 'Gold club', expiryMonths: 12 } },
+      'updated the loyalty programme Gold club: name, expiry months',
+    ],
+    [
+      'loyalty_program.updated',
+      { targetLabel: 'Gold club' },
+      'updated the loyalty programme Gold club',
+    ],
+    [
+      'loyalty_program.archived',
+      { targetLabel: 'Gold club' },
+      'archived the loyalty programme Gold club',
+    ],
     ['webhook.created', { targetLabel: 'Orders' }, 'webhook created · Orders'],
     ['broadcast', {}, 'broadcast'],
   ])('reads %s as a sentence', (action, row, sentence) => {

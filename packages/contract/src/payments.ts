@@ -1,4 +1,4 @@
-import { GATEWAY_REFUND_KINDS, RECORDED_PAYMENT_METHODS } from '@erxes/core-db/enums';
+import { GATEWAY_REFUND_KINDS } from '@erxes/core-db/enums';
 import { organizations, paymentInvoices } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -6,45 +6,18 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { InvoiceStatus } from './values';
 import { CursorQuery, cursorPageOf, Id, isoDate, listOf } from './common';
-import { Currency } from './money';
-import { DedupeKey } from './platform';
-import { TaxBuyer } from './ebarimt';
-import { InvoiceLine, InvoiceLineInput } from './invoiceLines';
+import { InvoiceLine } from './invoiceLines';
 import { IntegrationConnection } from './integrations';
+import { InvoiceRequest, RecordedPayment } from './paymentInputs';
 import { MethodShare } from './paymentMethods';
 import { PayerInstructions } from './paymentPayer';
 import { Refund, RefundRequest } from './paymentRefunds';
 
 export { Refund, RefundRequest } from './paymentRefunds';
 
-/** The caller's own data on an invoice (order lines, room number): at most 8 KB of JSON, returned in events. */
-export const InvoiceMetadata = z
-  .record(z.string(), z.unknown())
-  .refine((value) => JSON.stringify(value).length <= 8192, 'at most 8 KB of JSON');
-
-/** What an invoice is for, whether it goes to a gateway or records a payment made outside one. */
-export const InvoiceFields = z.object({
-  amount: z.int().min(1).max(1_000_000_000_00),
-  currency: Currency.optional(),
-  description: z.string().trim().min(1).max(255),
-  /** The caller's record it is for: `order` and its id. */
-  referenceType: z.string().trim().min(1).max(60),
-  referenceId: z.string().trim().min(1).max(100),
-  /** The record's number people know it by (an order's `#0012`); its eBarimt receipts are found by it. */
-  referenceNumber: z.string().trim().min(1).max(60).optional(),
-  dedupeKey: DedupeKey.optional(),
-  metadata: InvoiceMetadata.optional(),
-  lines: z.array(InvoiceLineInput).max(100).optional(),
-  /** Who the tax receipt is for, where the organisation issues them (eBarimt). */
-  taxBuyer: TaxBuyer.optional(),
-  /** False: no tax receipt for it, as for an order that needs none. */
-  taxReceipt: z.boolean().default(true),
-  /**
-   * The eBarimt config that issues its receipt (`ebarimt.configs`); none: the default. 404 for an
-   * unknown one; 400 EBARIMT_CONFIG_OFF for one turned off, when the invoice gets a receipt.
-   */
-  ebarimtId: Id.optional(),
-});
+// The inputs live in ./paymentInputs; this module keeps giving them to those who import them
+// from `@erxes/core-contract/payments`.
+export { InvoiceFields, InvoiceMetadata, InvoiceRequest, RecordedPayment } from './paymentInputs';
 
 const int = () => z.int();
 
@@ -56,6 +29,7 @@ export const Invoice = createSelectSchema(paymentInvoices, {
   metadata: z.record(z.string(), z.unknown()),
   lines: z.array(InvoiceLine),
   methodSplit: () => z.array(MethodShare),
+  pointsAmount: int,
   taxBuyer: () => z.object({ companyNo: z.string().optional(), consumerNo: z.string().optional() }),
   paidAmount: int,
   refundedAmount: int,
@@ -68,10 +42,19 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     id: true,
     /** Null when the payment was recorded as taken outside a gateway (`method`). */
     gatewayId: true,
-    /** `gateway`, or `cash`, `card` or `transfer` for a payment recorded by hand (`recordPayment`). */
+    /**
+     * `gateway`, or `cash`, `card` or `transfer` for a payment recorded by hand (`recordPayment`),
+     * or `points` when loyalty points paid all of it.
+     */
     method: true,
     /** What each method paid when a recorded payment used several; null: all of it was `method`. */
     methodSplit: true,
+    /**
+     * What loyalty points paid of `amount`, in money (the caller spent them with `loyalty.spend`);
+     * the gateway or the recorded methods took the rest. Null: no points, or the payer paid after
+     * the invoice was cancelled or expired, when the caller had given them back.
+     */
+    pointsAmount: true,
     source: true,
     /** In the currency's smallest unit: $12.50 → 1250, ₮1,500 → 150000, ¥500 → 500 (`currencyDigits`). */
     amount: true,
@@ -91,7 +74,10 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     taxReceipt: true,
     /** The eBarimt config that issues its receipt; null: the organisation's default. */
     ebarimtId: true,
-    /** What the gateway says was paid, and how much of it was given back. */
+    /**
+     * What was paid (what the gateway says, with `pointsAmount`), and how much of it was given
+     * back, money and points alike.
+     */
     paidAmount: true,
     refundedAmount: true,
     /** For the payer: QR (text and PNG data), a short link, bank app links. */
@@ -114,22 +100,6 @@ export const PaymentSettings = createSelectSchema(organizations, {
 }).pick({ defaultGatewayId: true });
 
 export type PaymentSettings = z.infer<typeof PaymentSettings>;
-
-/** A payment taken outside a gateway, recorded as a paid invoice. */
-export const RecordedPayment = InvoiceFields.extend({
-  /** The method that paid most of it: what lists and the audit trail show. */
-  method: z.enum(RECORDED_PAYMENT_METHODS),
-  /**
-   * Taken with several methods, each once, `method` the largest share (400 SPLIT_MISMATCH unless
-   * the shares add up to `amount`; a retry with its `dedupeKey` gets the stored payment). One eBarimt
-   * receipt lists each share by what PosAPI tells apart: cash as cash, card and transfer as
-   * non-cash. Cut after a partial refund, the shares round in the order cash, card, transfer, the
-   * last taking the remainder.
-   */
-  split: z.array(MethodShare).min(2).optional(),
-});
-
-export type RecordedPayment = z.infer<typeof RecordedPayment>;
 
 /**
  * Payments: an organisation's gateway connections (QPay, …) and invoices
@@ -202,28 +172,9 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Create an invoice',
       description:
-        "An invoice at a gateway for a record (plugins: payments:write), in the organisation's currency unless `currency` says otherwise; without `gatewayId`, the organisation's default gateway, else the oldest active one that takes the currency. 400 CURRENCY_NOT_SUPPORTED when the gateway doesn't take it. With `lines`, their amounts add up to `amount`: 400 LINES_MISMATCH, INVALID_PRODUCT. 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the invoice gets a receipt from it",
+        "An invoice at a gateway for a record (plugins: payments:write), in the organisation's currency unless `currency` says otherwise; without `gatewayId`, the organisation's default gateway, else the oldest active one that takes the currency. 400 CURRENCY_NOT_SUPPORTED when the gateway doesn't take it. With `lines`, their amounts add up to `amount`: 400 LINES_MISMATCH, INVALID_PRODUCT. 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the invoice gets a receipt from it. With `pointsAmount`, less than `amount`, the gateway takes the rest: the caller spent those points first (`loyalty.spend`) and reverses the spend when the invoice is cancelled or expires. Paid at the gateway after that, it books the money alone: `paidAmount` is what the gateway took, `pointsAmount` is null, and `core.payment.paid` says `settledFrom` cancelled or expired. Spend the points again with a new key (the old one answers the reversed spend) or refund the money",
     })
-    .input(
-      InvoiceFields.extend({
-        gatewayId: Id.optional(),
-        /** Minutes the invoice can be paid in (default 30). */
-        expiresInMinutes: z
-          .int()
-          .min(1)
-          .max(60 * 24 * 7)
-          .default(30),
-        /** The payer's phone: StorePay bills it (required there); SocialPay sends the invoice to it. */
-        payerPhone: z.string().trim().min(6).max(20).optional(),
-        /** The payer's email, prefilled on card pages (Stripe, PayPal). */
-        payerEmail: z.email().max(200).optional(),
-        /** Where card pages (Golomt, TDB, HiPay, Stripe, PayPal) send the payer once done. */
-        returnUrl: z
-          .url({ protocol: /^https?$/ })
-          .max(1000)
-          .optional(),
-      }),
-    )
+    .input(InvoiceRequest)
     .output(Invoice),
   recordPayment: base
     .route({
@@ -232,7 +183,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Record an outside payment',
       description:
-        'Record a payment taken outside a gateway (cash, a card terminal, a bank transfer) as a paid invoice (plugins: payments:write). It publishes core.payment.paid, so eBarimt issues its receipt; refunds are recorded by hand. 400 LINES_MISMATCH, INVALID_PRODUCT, SPLIT_MISMATCH; 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the payment gets a receipt from it',
+        'Record a payment taken outside a gateway (cash, a card terminal, a bank transfer) as a paid invoice (plugins: payments:write). It publishes core.payment.paid, so eBarimt issues its receipt; refunds are recorded by hand. `pointsAmount` is what loyalty points the caller spent first (`loyalty.spend`) paid of it; the method, or the split, took the rest, and when points paid all of it the method is `points`. 400 LINES_MISMATCH, INVALID_PRODUCT, SPLIT_MISMATCH; 400 EBARIMT_CONFIG_OFF when `ebarimtId` names a config that is turned off and the payment gets a receipt from it',
     })
     .input(RecordedPayment)
     .output(Invoice),
@@ -262,7 +213,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Refund an invoice',
       description:
-        'Give money back for a paid invoice (all that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. A refused refund is kept as failed. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
+        'Give money back for a paid invoice (all the money that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. `pointsAmount` is the money worth of the points it gives back, up to what points paid and was not given back yet (409 NOT_REFUNDABLE past it); `refundedAmount` counts both, and the receipt is restated. Points alone (`amount` 0) are recorded without the gateway. Refund first, then give the points back with `loyalty.reverse` once the refund succeeded: a refused refund is kept as failed and records neither part, and its `dedupeKey` answers it again, so a retry takes a new one. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
     })
     .input(RefundRequest)
     .output(z.object({ refund: Refund, invoice: Invoice })),

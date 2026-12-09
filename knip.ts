@@ -36,6 +36,7 @@ const config: KnipConfig = {
       project: ['src/**/*.ts'],
     },
     'packages/plugin-sdk': {
+      entry: ['src/**/*.test.ts'],
       project: ['src/**/*.ts'],
     },
     'packages/integrations': {

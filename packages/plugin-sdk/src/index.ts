@@ -31,6 +31,26 @@
  *   });
  *   await core.forOrg(orgId).payments.refund({ id: invoice.id, reason: 'Out of stock' });
  *
+ * Loyalty points (scopes `loyalty:read`, `loyalty:write`; subscribe to `core.loyalty.changed`):
+ * core keeps the ledger of whole points, per programme a member set up to name the plugin; the
+ * plugin decides what earns how much. Paying with points: spend them, then record the payment
+ * (or create the invoice) with `pointsAmount`, their money worth. Reverse the spend only when core
+ * refused that call or the invoice ended (`core.payment.cancelled`, `core.payment.expired`); after
+ * a timeout, call again with the same keys, since the invoice may exist and count the points.
+ * Each payment attempt has its own keys, for the spend, the invoice and the reversal: an old key
+ * answers what it did the first time (a reversed spend, an ended invoice) and does nothing new.
+ *
+ *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
+ *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });
+ *   const pay = `order:${order.id}:pay:${attempt}`;   // a new attempt after a reversal: attempt + 1
+ *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `${pay}:points` });
+ *   await core.forOrg(orgId).payments.createInvoice({ ...sale, pointsAmount, dedupeKey: pay });  // sale: the input above
+ *   // Later, in the events handler (or at once when core refused the createInvoice call):
+ *   if (event.type === 'core.payment.cancelled' || event.type === 'core.payment.expired')
+ *     await core.forOrg(orgId).loyalty.reverse({ reverses: `${pay}:points`, dedupeKey: `${pay}:back` });
+ *
+ * In tests, `loyaltyDouble()` from `@erxes/plugin-sdk/testing` stands in for core's loyalty.
+ *
  * Products (scopes `products:read`, `products:write`): one catalog per organisation, shared by plugins.
  * Prices are integers in the organisation's currency's smallest unit (`organizations.current()`).
  *

@@ -250,8 +250,11 @@ type DescribeContext = {
   firstValue?: string;
 };
 
-const namedValue = (type: ActionField['type'], value: unknown, context: DescribeContext) => {
-  switch (type) {
+/** A chosen value by its name: an option's label, a stage's or an automation's name. */
+const namedValue = (field: ActionField, value: unknown, context: DescribeContext) => {
+  switch (field.type) {
+    case 'select':
+      return field.options?.find((option) => option.value === value)?.label;
     case 'data_field':
       return context.fields.find((item) => item.path === `subject.data.${String(value)}`)?.label;
     case 'lead_stage':
@@ -281,7 +284,7 @@ const actionDetail = (
     // Saved by id; its name lives in the plugin.
     if (field.type === 'plugin_record') return [];
 
-    const named = namedValue(field.type, value, context);
+    const named = namedValue(field, value, context);
 
     const text = named ?? (field.type === 'automation' ? '' : valueText(value, context.fields));
 

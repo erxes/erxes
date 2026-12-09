@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { Id } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { DedupeKey } from './platform';
-import { Invoice, InvoiceFields } from './payments';
+import { InvoiceFields } from './paymentInputs';
+import { Invoice } from './payments';
 
 const { CURRENCY_NOT_SUPPORTED, INVALID_PRODUCT, LINES_MISMATCH, NO_GATEWAY } = ERRORS;
 

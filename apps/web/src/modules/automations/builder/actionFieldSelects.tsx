@@ -48,6 +48,7 @@ export const asList = (value: unknown) =>
 
 /** One of the record's Data Extensions fields, saved by key (`data_field`). */
 export const DataFieldSelect = ({
+  field,
   value,
   onChange,
   disabled,
@@ -73,7 +74,7 @@ export const DataFieldSelect = ({
 
   return (
     <Select value={textOf(value)} disabled={disabled} onValueChange={onChange}>
-      <Select.Trigger>
+      <Select.Trigger aria-label={field.label}>
         <Select.Value placeholder={t('choose-field', 'Choose a field')} />
       </Select.Trigger>
       <Select.Content>
@@ -88,7 +89,7 @@ export const DataFieldSelect = ({
 };
 
 /** Saved by id; older steps saved the stage's name. */
-export const LeadStageSelect = ({ value, onChange, disabled }: ActionInputProps) => {
+export const LeadStageSelect = ({ field, value, onChange, disabled }: ActionInputProps) => {
   const { t } = useTranslation('automations');
   const { stages } = useLeadStages();
   const stageName = useStageName();
@@ -99,7 +100,7 @@ export const LeadStageSelect = ({ value, onChange, disabled }: ActionInputProps)
 
   return (
     <Select value={current?.id ?? ''} disabled={disabled} onValueChange={onChange}>
-      <Select.Trigger>
+      <Select.Trigger aria-label={field.label}>
         <Select.Value placeholder={t('choose-stage', 'Choose a stage')} />
       </Select.Trigger>
       <Select.Content>
@@ -119,7 +120,7 @@ export const LeadStageSelect = ({ value, onChange, disabled }: ActionInputProps)
   );
 };
 
-export const AutomationSelect = ({ value, onChange, disabled }: ActionInputProps) => {
+export const AutomationSelect = ({ field, value, onChange, disabled }: ActionInputProps) => {
   const { t } = useTranslation('automations');
   const { automationId } = useContext(BuilderContext);
   const automations = useQuery(automationsQuery());
@@ -149,7 +150,7 @@ export const AutomationSelect = ({ value, onChange, disabled }: ActionInputProps
   return (
     <div className="space-y-1.5">
       <Select value={textOf(value)} disabled={disabled} onValueChange={onChange}>
-        <Select.Trigger>
+        <Select.Trigger aria-label={field.label}>
           <Select.Value placeholder={t('choose-automation', 'Choose an automation')} />
         </Select.Trigger>
         <Select.Content>
@@ -185,7 +186,7 @@ export const OptionSelect = ({ field, value, onChange, disabled }: ActionInputPr
 
   return (
     <Select value={textOf(value)} onValueChange={onChange} disabled={disabled}>
-      <Select.Trigger>
+      <Select.Trigger aria-label={field.label}>
         <Select.Value placeholder={field.placeholder ?? t('choose', 'Choose…')} />
       </Select.Trigger>
       <Select.Content>

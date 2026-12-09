@@ -10,6 +10,7 @@ import { publishCoreEvents } from '~/modules/events/events.service';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
 import { eventPayload, type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
+import { pointsRefunded } from './pointsRefunded';
 
 const log = logger.child({ component: 'payments' });
 
@@ -40,22 +41,53 @@ const refundByDedupeKey = async (client: Db, invoiceId: string, key: string) => 
   return existing ?? null;
 };
 
-/** How much is refunded, checked against what is left and what the gateway can refund. */
-const refundAmount = (invoice: InvoiceRow, gateway: GatewayRow | null, input: RefundRequest) => {
-  const left =
-    invoice.status === 'paid' ? (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount : 0;
+/**
+ * What is left to give back of a paid invoice: money (what the gateway or the recorded methods
+ * took, less money refunds) and points (what points paid, less what refunds recorded of them).
+ */
+const leftOf = (invoice: InvoiceRow, pointsBack: number) => {
+  const points = invoice.pointsAmount ?? 0;
+  const paid = (invoice.paidAmount ?? invoice.amount) - points;
 
-  if (left <= 0)
+  if (invoice.status !== 'paid') return { paid, money: 0, points: 0 };
+
+  return { paid, money: paid - (invoice.refundedAmount - pointsBack), points: points - pointsBack };
+};
+
+/**
+ * How much money and points are refunded, checked against what is left and what the gateway
+ * can refund. Points alone, or money paid back outside erxes, need no gateway.
+ */
+const refundPlan = (
+  invoice: InvoiceRow,
+  gateway: GatewayRow | null,
+  input: RefundRequest,
+  pointsBack: number,
+) => {
+  const left = leftOf(invoice, pointsBack);
+
+  if (left.money + left.points <= 0)
     throw fail(
       'NOT_REFUNDABLE',
       `The invoice is ${invoice.status === 'refunded' ? 'already refunded' : invoice.status}`,
     );
 
-  const amount = input.amount ?? left;
+  const money = input.amount ?? left.money;
+  const points = input.pointsAmount ?? 0;
 
-  if (amount > left) throw fail('NOT_REFUNDABLE', `Only ${left} can still be refunded`);
+  if (money > left.money) throw fail('NOT_REFUNDABLE', `Only ${left.money} can still be refunded`);
 
-  if (input.manual) return { amount, full: amount === left, paymentId: null };
+  if (points > left.points) {
+    throw fail('NOT_REFUNDABLE', `Only ${left.points} of what points paid is left to give back`);
+  }
+
+  if (money + points === 0) {
+    throw fail('NOT_REFUNDABLE', 'Only what points paid is left: send pointsAmount');
+  }
+
+  const full = money + points === left.money + left.points;
+
+  if (input.manual || money === 0) return { money, points, full, paymentId: null };
 
   if (!gateway) {
     throw fail(
@@ -72,7 +104,8 @@ const refundAmount = (invoice: InvoiceRow, gateway: GatewayRow | null, input: Re
       'This gateway does not refund: refund outside erxes and record it as manual',
     );
 
-  if (refunds === 'full' && (amount !== left || invoice.refundedAmount > 0)) {
+  // The gateway's whole payment: all the money it took, none of it refunded yet.
+  if (refunds === 'full' && money !== left.paid) {
     throw fail(
       'PARTIAL_NOT_SUPPORTED',
       `${gateway.name} refunds whole payments only: refund the rest outside erxes and record it as manual`,
@@ -82,7 +115,7 @@ const refundAmount = (invoice: InvoiceRow, gateway: GatewayRow | null, input: Re
   if (!invoice.gatewayPaymentId)
     throw fail('NOT_REFUNDABLE', 'The gateway gave no payment id to refund');
 
-  return { amount, full: amount === left, paymentId: invoice.gatewayPaymentId };
+  return { money, points, full, paymentId: invoice.gatewayPaymentId };
 };
 
 /** The gateway's refund; a refusal is the outcome, kept on the refund row. */
@@ -107,18 +140,23 @@ const gatewayRefund = async (
   }
 };
 
-/** Books a succeeded refund on the invoice, then its event and audit entry. */
+/**
+ * Books a succeeded refund on the invoice, its money and its points alike, then its event and
+ * audit entry.
+ */
 const applyRefund = async (
   client: Db,
   invoice: InvoiceRow,
   refund: RefundRow,
   input: { full: boolean; reason: string },
 ) => {
+  const back = refund.amount + (refund.pointsAmount ?? 0);
+
   const updated = oneRow(
     await client
       .update(paymentInvoices)
       .set({
-        refundedAmount: sql`${paymentInvoices.refundedAmount} + ${refund.amount}`,
+        refundedAmount: sql`${paymentInvoices.refundedAmount} + ${back}`,
         status: input.full ? 'refunded' : 'paid',
         updatedAt: sql`now()`,
       })
@@ -134,6 +172,7 @@ const applyRefund = async (
       ...eventPayload(updated),
       refundId: refund.id,
       refundAmount: refund.amount,
+      refundPointsAmount: refund.pointsAmount,
       refundedAmount: updated.refundedAmount,
       full: input.full,
       method: refund.method,
@@ -151,17 +190,30 @@ const applyRefund = async (
       reason: input.reason,
       source: invoice.source,
       reference: `${invoice.referenceType}:${invoice.referenceId}`,
+      ...(refund.pointsAmount !== null && { pointsAmount: refund.pointsAmount }),
     },
   });
 
   return updated;
 };
 
+/** The money worth of points the invoice's refunds gave back so far. */
+const pointsBackOf = async (client: Db, invoiceId: string) =>
+  oneRow(
+    await client
+      .select({ points: pointsRefunded })
+      .from(paymentInvoices)
+      .where(eq(paymentInvoices.id, invoiceId)),
+  ).points;
+
 /**
  * Gives money back for a paid invoice (row locked: two refunds can't both
  * take what is left). Through the gateway when it can — QPay refunds whole
  * payments only — or `manual` to record money paid back outside erxes. A
- * gateway's refusal is kept as a failed refund and changes nothing else.
+ * gateway's refusal is kept as a failed refund and changes nothing else: neither
+ * part counts. `pointsAmount` records the money worth of the points it gives
+ * back, which the caller reverses once the refund succeeded; points alone are
+ * recorded without the gateway.
  */
 export const refundInvoice = async (client: Db, input: RefundRequest) => {
   const { invoice, gateway } = await ownInvoice(client, input.id);
@@ -172,11 +224,15 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   if (existing) return { refund: existing, invoice: await shownInvoice(client, invoice.id) };
 
-  const { amount, full, paymentId } = refundAmount(invoice, gateway, input);
+  const plan = refundPlan(invoice, gateway, input, await pointsBackOf(client, invoice.id));
 
   const outcome =
-    paymentId && gateway
-      ? await gatewayRefund(invoice, gateway, { paymentId, amount, note: input.reason })
+    plan.paymentId && gateway
+      ? await gatewayRefund(invoice, gateway, {
+          paymentId: plan.paymentId,
+          amount: plan.money,
+          note: input.reason,
+        })
       : { status: 'succeeded' as const, gatewayRefundId: null, error: null };
 
   const requester = actorOf(caller());
@@ -187,9 +243,10 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
       .values({
         id: newId(),
         invoiceId: invoice.id,
-        amount,
+        amount: plan.money,
+        pointsAmount: plan.points || null,
         reason: input.reason,
-        method: input.manual ? 'manual' : 'gateway',
+        method: plan.paymentId ? 'gateway' : 'manual',
         ...outcome,
         requestedByType: requester.actorType,
         requestedBy: requester.actorId,
@@ -199,7 +256,7 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
   );
 
   if (outcome.status !== 'failed')
-    await applyRefund(client, invoice, refund, { full, reason: input.reason });
+    await applyRefund(client, invoice, refund, { full: plan.full, reason: input.reason });
 
   return { refund, invoice: await shownInvoice(client, invoice.id) };
 };

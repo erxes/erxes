@@ -4,7 +4,8 @@ import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { safeEqual } from '~/lib/crypto';
-import { callbackSignature, refresh, refreshForCallback, settleable } from './invoiceState';
+import { refreshForCallback } from './invoiceChecks';
+import { callbackSignature, refresh, settleable } from './invoiceState';
 
 /** Where the invoice's caller wants the payer back (`returnUrl` on create). */
 const ReturnTo = z.object({ returnUrl: z.url({ protocol: /^https?$/ }).optional() });

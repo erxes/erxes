@@ -1,7 +1,6 @@
 import type { Product } from '@erxes/core-contract';
 import { IconCurrencyDollar, IconRulerMeasure, IconWeight } from '@tabler/icons-react';
 import {
-  amountStep,
   fromAmountInput,
   NumberField,
   toAmountInput,
@@ -11,11 +10,9 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { CurrencySelect } from '~/components/RegionSelect';
+import { currencyDecimals } from '~/lib/money';
 import { PRODUCT_PANEL_SCOPE } from './ProductPanelFields';
 import { useProductEdit } from './useProductEdit';
-
-/** The decimals a currency's amounts have: 2 for USD (step 0.01), 0 for JPY. */
-const decimalsOf = (currency: string) => Math.max(0, Math.round(-Math.log10(amountStep(currency))));
 
 /**
  * Price as people read it (in the currency's units), with its currency on the same row. A new
@@ -51,7 +48,7 @@ export const ProductPriceRow = ({ product }: { product: Product }) => {
             scope={`${PRODUCT_PANEL_SCOPE}.${id}.price`}
             value={Number(toAmountInput(price, currency))}
             // The currency is beside it, so only the amount: 4,998,000.00.
-            formatValue={(next) => fmt.number(next, { decimals: decimalsOf(currency) })}
+            formatValue={(next) => fmt.number(next, { decimals: currencyDecimals(currency) })}
             variant="field"
             onSave={savePrice}
           />

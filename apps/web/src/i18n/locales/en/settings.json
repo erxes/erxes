@@ -911,6 +911,8 @@
       "files-read": "Read files",
       "files-write": "Upload and delete files",
       "live-write": "Refresh its screens live",
+      "loyalty-read": "Read loyalty programmes and customers’ and companies’ points",
+      "loyalty-write": "Give, spend and reverse loyalty points, and set tiers",
       "notifications-write": "Send notifications to team members",
       "payments-read": "Read invoices and refunds",
       "payments-write": "Create invoices and refunds",
@@ -999,8 +1001,11 @@
     "method": {
       "cash": "Cash",
       "card": "Card terminal",
-      "transfer": "Bank transfer"
+      "transfer": "Bank transfer",
+      "points": "Loyalty points"
     },
+    "points-paid": "Paid in points",
+    "refund-points": "+ {{amount}} in points",
     "refunded-total": "Refunded",
     "status-label": "Status",
     "manual": "manual",
@@ -1241,6 +1246,13 @@
         "business-description": "As registered with the tax office.",
         "taxes": "Taxes",
         "taxes-description": "The rates every line takes; Product rules tax some products otherwise."
+      },
+      "points-as": {
+        "title": "Paid with points",
+        "payment": "As a payment",
+        "payment-hint": "The part paid with loyalty points goes on the receipt as a non-cash payment, so VAT is on the whole sale.",
+        "discount": "As a discount",
+        "discount-hint": "The part paid with loyalty points comes off the lines before tax, so VAT is only on what was paid in money."
       },
       "no-receipts": "No receipts here",
       "no-receipts-description": "Receipts appear as the plugins’ invoices are paid.",

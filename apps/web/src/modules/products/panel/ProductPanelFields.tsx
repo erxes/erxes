@@ -12,7 +12,6 @@ import {
 import {
   Combobox,
   Command,
-  MultipleSelector,
   PopoverScoped,
   RecordTableInlineCell,
   TextField,
@@ -21,11 +20,10 @@ import {
 } from 'erxes-ui';
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { messageOf } from '@erxes/core-contract/client';
 import { ContactTextField, useEmptyText } from '~/modules/side-panel/details/ContactDetailFields';
 import { TagsSelect } from '~/modules/tags/TagsSelect';
 import { CategoryPicker } from '../categories/CategoryPicker';
-import { pluginTitle, useInstalledPlugins } from '../useCatalogContext';
+import { PluginsSelect } from '../PluginsSelect';
 import { useCanManageProducts } from '../useProducts';
 import { useProductEdit } from './useProductEdit';
 
@@ -217,8 +215,6 @@ export const ProductPluginsRow = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const manage = useCanManageProducts();
   const edit = useProductEdit();
-  const { plugins, error } = useInstalledPlugins();
-  const options = plugins.map((plugin) => ({ value: plugin.name, label: plugin.title }));
   const inputId = useId();
 
   return (
@@ -228,25 +224,13 @@ export const ProductPluginsRow = ({ product }: { product: Product }) => {
       htmlFor={inputId}
       cell={false}
     >
-      <MultipleSelector
+      <PluginsSelect
         id={inputId}
-        value={product.plugins.map((name) => ({ value: name, label: pluginTitle(plugins, name) }))}
-        onChange={(chosen) =>
-          edit.mutate({ id: product.id, plugins: chosen.map((option) => option.value) })
-        }
-        options={options}
+        value={product.plugins}
+        onChange={(plugins) => edit.mutate({ id: product.id, plugins })}
         disabled={!manage}
         placeholder={t('form.plugins-placeholder', 'Choose the apps that sell or use it')}
-        emptyIndicator={
-          <p className="p-2 text-center text-sm text-muted-foreground">
-            {plugins.length === 0
-              ? t('form.no-plugins', 'No apps installed')
-              : t('form.all-plugins-chosen', 'Every installed app is chosen')}
-          </p>
-        }
-        hidePlaceholderWhenSelected
       />
-      {error && <p className="text-xs text-destructive-text">{messageOf(error)}</p>}
     </PanelField>
   );
 };

@@ -17,6 +17,7 @@ import type { EBARIMT_PRINT_BLOCKS } from '../enums';
 import {
   EBARIMT_BUYER_TYPES,
   EBARIMT_PAPER_SIZES,
+  EBARIMT_POINTS_AS,
   EBARIMT_RECEIPT_KINDS,
   EBARIMT_RECEIPT_STATUSES,
   EBARIMT_RULE_KINDS,
@@ -76,6 +77,8 @@ export const ebarimtSettings = pgTable(
      * contract, deploy/README.md); the next migration drops it.
      */
     rules: jsonb().$type<unknown[]>().default([]).notNull(),
+    /** How what loyalty points paid of an invoice goes on its receipt: a payment or a discount. */
+    pointsAs: text({ enum: EBARIMT_POINTS_AS }).default('payment').notNull(),
     updatedBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -86,6 +89,7 @@ export const ebarimtSettings = pgTable(
       .on(table.orgId)
       .where(sql`${table.isDefault}`),
     check('core_ebarimt_settings_status_check', inList(table.status, EBARIMT_STATUSES)),
+    check('core_ebarimt_settings_points_as_check', inList(table.pointsAs, EBARIMT_POINTS_AS)),
     check(
       'core_ebarimt_settings_percent_check',
       sql`${table.vatPercent} >= 0 AND ${table.vatPercent} <= 100 AND ${table.cityTaxPercent} >= 0 AND ${table.cityTaxPercent} <= 100`,

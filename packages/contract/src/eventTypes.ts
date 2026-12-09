@@ -12,6 +12,7 @@ import {
   SUPPRESSION_DATA,
 } from './eventData';
 import { type CoreEventType, event } from './eventTypeInfo';
+import { LOYALTY_CHANGED_DATA } from './loyalty';
 
 /**
  * Events core publishes (plugins add theirs through their manifest). Webhooks
@@ -102,6 +103,15 @@ export const CORE_EVENT_TYPES = [
       'A payment is refunded, in part or in full',
     ),
     ...INVOICE_REFUNDED_DATA,
+  },
+  {
+    ...event(
+      'core.loyalty.changed',
+      'Loyalty points changed',
+      null,
+      'An owner’s points or tier in a loyalty programme change: an earn, spend, reversal, adjustment, expiry or merge, or a new tier',
+    ),
+    ...LOYALTY_CHANGED_DATA,
   },
   {
     ...event(

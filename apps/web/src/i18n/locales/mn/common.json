@@ -144,6 +144,7 @@
     "api-keys": "API түлхүүр",
     "mcp": "MCP сервер",
     "payments": "Төлбөр",
+    "loyalty-programs": "Лоялти хөтөлбөрүүд",
     "recycle-bin": "Хогийн сав",
     "plan": "Багц",
     "license": "Лиценз",
@@ -611,6 +612,7 @@
     "detail": "Дэлгэрэнгүй",
     "activity": "Үйл ажиллагаа",
     "fields": "Талбарууд",
+    "points": "Оноо",
     "untitled": "Нэргүй",
     "extension-not-saved": "{{title}} хадгалагдсангүй",
     "chat": {

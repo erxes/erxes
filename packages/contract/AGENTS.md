@@ -10,7 +10,8 @@ the type check in the contract, the services and web. Clients take only the type
 chain: at runtime they pass `coreRoutes` (`routes.json`) to `OpenAPILink` and import values from
 `src/values.ts`, so a browser never loads a table or drizzle.
 
-- `src/<domain>.ts` has the domain's schemas and its `<domain>Contract`; `src/index.ts` assembles `coreContract`.
+- `src/<domain>.ts` has the domain's schemas and its `<domain>Contract`; `src/coreContract.ts`
+  assembles `coreContract`, and `src/index.ts` re-exports every module.
 - `src/values.ts` has what browsers use at runtime and builds on no table: `CORE_API_PREFIX`, the
   z.enums a UI lists, `RoleKey`, `NewPassword`. A value a UI imports goes here, or in another module
   with no table import (`common.ts`, `money.ts`).

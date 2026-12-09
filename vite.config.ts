@@ -132,6 +132,10 @@ export default defineConfig({
         test: { name: 'lint', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
+        root: 'packages/plugin-sdk',
+        test: { name: 'plugin-sdk', include: ['src/**/*.test.ts'], environment: 'node' },
+      },
+      {
         root: 'packages/create-erxes',
         test: {
           name: 'create-erxes',

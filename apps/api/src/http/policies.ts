@@ -4,6 +4,7 @@ import { MESSAGING_ACCESS } from './messagingPolicies';
 import { MEMBER, needs, type Policy, type ProcedurePath, PUBLIC } from './policyRules';
 import { CUSTOMER_ACCESS } from './customerPolicies';
 import { DATA_EXTENSION_ACCESS } from './dataExtensionPolicies';
+import { LOYALTY_ACCESS } from './loyaltyPolicies';
 import { PAYMENT_ACCESS } from './paymentPolicies';
 import { SUPPORT_ACCESS } from './supportPolicies';
 import { INTEGRATION_ACCESS } from './integrationPolicies';
@@ -275,6 +276,8 @@ export const ACCESS = {
   'automations.cancelRun': needs('automations.manage'),
 
   ...PAYMENT_ACCESS,
+
+  ...LOYALTY_ACCESS,
 
   ...SUPPORT_ACCESS,
 
