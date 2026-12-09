@@ -1,26 +1,33 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createStore, Provider } from 'jotai';
+import { createStore, Provider, useAtomValue } from 'jotai';
 import { RESET } from 'jotai/utils';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
+import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
+import { assistantAskState } from '~/modules/assistant/assistantState';
 import { MainOnboarding } from '../MainOnboarding';
-import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
-import { click, pick } from './onboardingActions';
-import { OPENAI, threadRow } from './onboardingFixtures';
+import {
+  type OnboardingStep,
+  onboardingStepState,
+  onboardingWhoState,
+} from '../state/onboardingState';
+import { click, heading, pick } from './onboardingActions';
+import { OPENAI } from './onboardingFixtures';
+import { stubbed } from './sessionStub';
 
 export {
-  attach,
   button,
+  checked,
   click,
+  heading,
   nameInput,
   pick,
-  planSteps,
-  setupOpened,
+  stepLabel,
   submit,
   text,
   type,
@@ -33,17 +40,14 @@ const fresh = () => ({
   providersGate: null as Promise<void> | null,
   planGate: null as Promise<void> | null,
   aiKeyRefused: false,
-  runFailure: null as { reason: string; detail: string } | null,
-  entries: [] as unknown[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
-  sendFailures: 0,
+  emailUpdates: true,
   inviteRefused: new Set<string>(),
   inviteGate: null as Promise<void> | null,
   profileGate: null as Promise<void> | null,
   sessionGate: null as Promise<void> | null,
-  watchGate: null as Promise<void> | null,
-  missingThreads: new Set<string>(),
+  memoryGate: null as Promise<void> | null,
   calls: [] as { method: string; path: string; body: unknown }[],
 });
 
@@ -63,6 +67,7 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+  '/core/v1/notifications/settings': () => notificationSettings(),
 };
 
 const connectAi = () => {
@@ -84,10 +89,26 @@ const connectAi = () => {
   );
 };
 
-const POSTS: Record<string, () => unknown> = {
+const notificationSettings = () => ({ groups: [], email: state.emailUpdates, browser: false });
+
+const Change = z.object({ email: z.boolean().optional() });
+
+const StartPage = z.object({ startPage: z.string().nullable() });
+
+const WRITES: Record<string, (body: unknown) => unknown> = {
   '/core/v1/auth/onboarded': () => ({ ok: true }),
-  '/core/v1/assistant/send': () => ({ threadId: 'thread-1' }),
   '/core/v1/users/u1': () => ({ id: 'u1', fullName: 'owner', onboardedAt: null }),
+  '/core/v1/assistant/memories': () => ({ id: 'memory-1' }),
+  '/core/v1/auth/appearance': (body) => {
+    stubbed.startPage = StartPage.parse(body).startPage;
+
+    return body;
+  },
+  '/core/v1/notifications/settings': (body) => {
+    state.emailUpdates = Change.parse(body).email ?? state.emailUpdates;
+
+    return notificationSettings();
+  },
 };
 
 const Invite = z.object({ email: z.string() });
@@ -105,44 +126,8 @@ const invited = async (body: unknown) => {
     : Response.json({ id: email }, { status: 201 });
 };
 
-const refusedSend = () => {
-  if (state.sendFailures === 0) return null;
-
-  state.sendFailures -= 1;
-
-  return failure(502, 'AGENT_RUN_FAILED');
-};
-
-const threadOf = (pathname: string) =>
-  /^\/core\/v1\/assistant\/threads\/([^/]+)/.exec(pathname)?.[1];
-
-const idleView = () => ({
-  value: {
-    entries: state.entries,
-    docs: state.runFailure ? { 'pi.live': { runFailure: state.runFailure } } : {},
-  },
-});
-
-const watched = () =>
-  new Response(`event: message\ndata: ${JSON.stringify(idleView())}\n\nevent: done\n\n`, {
-    headers: { 'content-type': 'text/event-stream' },
-  });
-
 const answer = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
-
-  const thread = threadOf(pathname);
-
-  if (thread && state.missingThreads.has(thread)) {
-    return Response.json(
-      { defined: true, code: 'NOT_FOUND', status: 404, message: 'Thread not found' },
-      { status: 404 },
-    );
-  }
-
-  if (thread && pathname.endsWith('/watch')) return watched();
-
-  if (thread && method === 'GET') return Response.json(threadRow(thread));
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
     return new Promise<Response>(() => undefined);
@@ -153,15 +138,15 @@ const answer = (method: string, pathname: string, body: unknown, query: URLSearc
   if (method === 'POST' && pathname === '/core/v1/integrations/openai/connections')
     return connectAi();
 
-  if (pathname === '/core/v1/assistant/send') {
-    const refused = refusedSend();
+  if (method === 'GET') {
+    const known = GETS[pathname];
 
-    if (refused) return refused;
+    return Response.json(known ? known(query) : { data: [] });
   }
 
-  const known = (method === 'GET' ? GETS : POSTS)[pathname];
+  const write = WRITES[pathname];
 
-  return Response.json(known ? known(query) : { data: [] });
+  return Response.json(write ? write(body) : { data: [] });
 };
 
 const handleFetch = async (request: Request) => {
@@ -179,7 +164,7 @@ const handleFetch = async (request: Request) => {
 
   if (pathname === '/core/v1/auth/me') await state.sessionGate;
 
-  if (pathname.endsWith('/watch')) await state.watchGate;
+  if (pathname === '/core/v1/assistant/memories') await state.memoryGate;
 
   return answer(request.method, pathname, body, searchParams);
 };
@@ -187,34 +172,27 @@ const handleFetch = async (request: Request) => {
 export const callsTo = (path: string) =>
   state.calls.filter((call) => call.path === `/core/v1${path}`).map((call) => call.body);
 
-export const STARTED = {
-  message: {
-    parts: [
-      { type: 'text', text: 'Start setting up Acme. Business: Store. Set up first: Contacts.' },
-      { type: 'data-page', data: { path: '/welcome' } },
-    ],
-  },
-};
+export const writesTo = (path: string) =>
+  state.calls
+    .filter((call) => call.path === `/core/v1${path}` && call.method !== 'GET')
+    .map((call) => call.body);
 
-export const answerBasics = async (who = 'Store') => {
-  await pick(who);
-  await pick('Contacts');
-  await click('Make my plan');
-};
-
-export const enterSetup = async (who = 'Store') => {
+export const toStart = async (who = 'Store') => {
   await click('Continue');
-  await answerBasics(who);
-  await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1), { timeout: 10_000 });
+  await pick(who);
+  await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
 };
 
 const SCOPES = ['o1:u1', 'o1:u2'];
 
-export const remember = (scope: string, step: 1 | 2, thread: string | null = null) => {
-  const store = createStore();
+export const remember = (scope: string, step: OnboardingStep) => {
+  createStore().set(onboardingStepState(scope), step);
+};
 
-  store.set(onboardingStepState(scope), step);
-  store.set(onboardingThreadState(scope), thread);
+export const savedStep = (scope: string) => {
+  onboardingStepState.remove(scope);
+
+  return createStore().get(onboardingStepState(scope));
 };
 
 const forget = () => {
@@ -222,9 +200,17 @@ const forget = () => {
 
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
-    store.set(onboardingThreadState(scope), RESET);
+    store.set(onboardingWhoState(scope), RESET);
   }
 };
+
+const Home = () => {
+  const asked = useAtomValue(assistantAskState);
+
+  return createElement('main', { 'data-asked': asked ?? '' }, 'Home');
+};
+
+export const askedAssistant = () => document.querySelector('main')?.dataset['asked'];
 
 let root: Root | undefined;
 
@@ -233,7 +219,7 @@ export let queryClient = new QueryClient();
 const loadPage = () => {
   for (const scope of SCOPES) {
     onboardingStepState.remove(scope);
-    onboardingThreadState.remove(scope);
+    onboardingWhoState.remove(scope);
   }
 };
 
@@ -261,10 +247,14 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
               MemoryRouter,
               { initialEntries: ['/welcome'] },
               createElement(
-                Routes,
+                NuqsAdapter,
                 null,
-                createElement(Route, { path: '/welcome', element: page }),
-                createElement(Route, { path: '/', element: createElement('main', null, 'Home') }),
+                createElement(
+                  Routes,
+                  null,
+                  createElement(Route, { path: '/welcome', element: page }),
+                  createElement(Route, { path: '/', element: createElement(Home) }),
+                ),
               ),
             ),
           ),
@@ -277,7 +267,7 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const hold = (
-  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'watchGate' | 'planGate',
+  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'memoryGate' | 'planGate',
 ) => {
   const waiting: (() => void)[] = [];
 
@@ -299,7 +289,7 @@ export const holdProviders = () => hold('providersGate');
 
 export const holdSession = () => hold('sessionGate');
 
-export const holdWatch = () => hold('watchGate');
+export const holdMemory = () => hold('memoryGate');
 
 export const holdPlan = () => hold('planGate');
 
@@ -312,6 +302,7 @@ export const setUp = async () => {
 
 export const reset = () => {
   forget();
+  stubbed.startPage = null;
   Object.assign(state, fresh());
 };
 

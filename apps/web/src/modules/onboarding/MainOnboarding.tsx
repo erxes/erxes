@@ -1,32 +1,31 @@
-import { IconArrowRight } from '@tabler/icons-react';
-import { useIsMutating, useQuery } from '@tanstack/react-query';
-import { Button, Spinner, usePreviousHotkeyScope } from 'erxes-ui';
+import { useIsMutating } from '@tanstack/react-query';
+import { usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
-import { Suspense, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
-import { CrashBoundary } from '~/components/CrashBoundary';
 import { QueryState } from '~/components/QueryState';
 import { LANDING } from '~/lib/landing';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
+import { TeamStep, UpdatesStep } from './components/LastStep';
+import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
-import { LookupFailed } from './components/LookupFailed';
-import { useCanTalkToAi } from './flow';
-import { ONBOARDING_NS } from './i18n';
+import { StartStep } from './components/StartStep';
+import { WhoStep } from './components/WhoStep';
+import { useOnboardingFlow } from './flow';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
-import { onboardingStepState, useOnboardingScope } from './state/onboardingState';
+import {
+  type OnboardingStep,
+  onboardingStepState,
+  useOnboardingScope,
+} from './state/onboardingState';
 import { useFinishOnboarding } from './useFinishOnboarding';
-
-const StudioStep = lazyNamed(() => import('./components/StudioStep'), 'StudioStep');
 
 const useWelcomeHotkeyScope = () => {
   const { setHotkeyScopeAndMemorizePreviousScope, goBackToPreviousHotkeyScope } =
@@ -43,68 +42,53 @@ const Centered = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-screen w-full items-center justify-center px-6">{children}</div>
 );
 
-const SkipToWorkspace = ({ finish }: { finish: ReturnType<typeof useFinishOnboarding> }) => {
-  const { t } = useTranslation(ONBOARDING_NS);
+const Step = ({
+  step,
+  finish,
+  move,
+}: {
+  step: OnboardingStep;
+  finish: ReturnType<typeof useFinishOnboarding>;
+  move: (offset: 1 | -1) => void;
+}) => {
+  const { user } = useSession();
+  const { owner } = useOnboardingFlow();
+  const [name, setName] = useState(() => startingName(user));
+  const next = () => move(1);
+  const back = () => move(-1);
 
-  return (
-    <Button
-      variant="ghost"
-      disabled={finish.isPending}
-      onClick={() => finish.mutate({ via: 'skip' })}
-    >
-      <IconArrowRight />
-      {t('skip')}
-    </Button>
+  if (step === 'profile') return <EssentialsStep name={name} onName={setName} onContinue={next} />;
+
+  if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
+
+  if (step === 'start') return <StartStep onNext={next} onBack={back} />;
+
+  return owner ? (
+    <TeamStep finish={finish} onBack={back} />
+  ) : (
+    <UpdatesStep finish={finish} onBack={back} />
   );
 };
 
-const useHasAi = () => {
-  const canChat = useCanTalkToAi();
-  const providers = useQuery({ ...orpc.assistant.providers.queryOptions(), enabled: canChat });
-
-  if (!canChat) return { providers: null, hasAi: false };
-
-  return { providers, hasAi: providers.isPending ? undefined : hasAiProvider(providers.data) };
-};
-
 const GuidedOnboarding = () => {
-  const { user } = useSession();
-  const [name, setName] = useState(() => startingName(user));
-  const { providers, hasAi } = useHasAi();
+  const { steps } = useOnboardingFlow();
   const plan = usePlan();
-  const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
-  const step = hasAi ? storedStep : 1;
+  const [stored, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
+  const step = steps.includes(stored) ? stored : 'profile';
+  const index = steps.indexOf(step);
   const finish = useFinishOnboarding();
   const savingProfile = useIsMutating({ mutationKey: orpc.users.update.mutationKey() }) > 0;
 
+  const move = (offset: 1 | -1) => {
+    if (finish.isPending || finish.isSuccess) return;
+
+    setStep(steps[index + offset] ?? step);
+  };
+
   return (
-    <OnboardingShell step={step} showSteps={hasAi === true} finish={finish} busy={savingProfile}>
-      <LookupFailed queries={providers?.data ? [providers, plan] : [plan]} />
-      {providers?.isError && !providers.data ? (
-        <QueryState query={providers} className="m-auto">
-          {() => null}
-        </QueryState>
-      ) : step === 1 ? (
-        <EssentialsStep
-          hasAi={hasAi}
-          finish={finish}
-          name={name}
-          onName={setName}
-          onContinue={() => setStep(2)}
-        />
-      ) : (
-        <CrashBoundary scope="page" action={<SkipToWorkspace finish={finish} />}>
-          <Suspense
-            fallback={
-              <div className="flex flex-1 items-center justify-center">
-                <Spinner />
-              </div>
-            }
-          >
-            <StudioStep finish={finish} />
-          </Suspense>
-        </CrashBoundary>
-      )}
+    <OnboardingShell step={index + 1} steps={steps.length} finish={finish} busy={savingProfile}>
+      <LookupFailed queries={[plan]} />
+      <Step step={step} finish={finish} move={move} />
     </OnboardingShell>
   );
 };

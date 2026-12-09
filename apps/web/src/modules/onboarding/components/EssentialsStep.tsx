@@ -1,3 +1,4 @@
+import { IconArrowRight } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
 import { useId, useState } from 'react';
@@ -5,15 +6,10 @@ import { useTranslation } from 'react-i18next';
 import type { Session } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { AvatarEditor } from '~/components/AvatarEditor';
-import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
-import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
-import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
-import { Appear, EASE_OUT_QUAD } from './Appear';
-import { ConnectAiCard } from './ConnectAiCard';
-import { InviteCard } from './InviteCard';
+import { Question } from './Question';
 import { ThemePicker } from './ThemePicker';
 
 const useProfileSave = () => {
@@ -120,99 +116,48 @@ const NameField = ({
   );
 };
 
-const Actions = ({ hasAi, busy }: { hasAi: boolean | undefined; busy: boolean }) => {
-  const { t } = useTranslation(ONBOARDING_NS);
-  const { owner } = useOnboardingFlow();
-
-  if (hasAi === undefined) {
-    return (
-      <Button size="lg" disabled>
-        <Spinner size="sm" />
-      </Button>
-    );
-  }
-
-  return (
-    <>
-      {!hasAi && owner && <InviteCard />}
-      <Button type="submit" size="lg" disabled={busy}>
-        {busy && <Spinner size="sm" />}
-        {hasAi ? t('continue') : t('open-workspace')}
-      </Button>
-    </>
-  );
-};
-
 export const EssentialsStep = ({
-  hasAi,
-  finish,
   name,
   onName,
   onContinue,
 }: {
-  hasAi: boolean | undefined;
-  finish: ReturnType<typeof useFinishOnboarding>;
   name: string;
   onName: (name: string) => void;
   onContinue: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
-  const { owner } = useOnboardingFlow();
-  const client = useQueryClient();
   const profile = useProfileSave();
   const [tried, setTried] = useState(false);
-  const blank = !name.trim();
   const nameError = nameErrorKey(name, tried);
-  const busy = profile.saving || finish.isPending;
-
-  const advance = async () => {
-    const listed = await client
-      .query({ ...orpc.assistant.providers.queryOptions(), staleTime: 0 })
-      .catch(() => client.getQueryData(orpc.assistant.providers.queryKey()));
-
-    if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
-
-    if (hasAiProvider(listed)) onContinue();
-    else finish.mutate({ via: 'enter' });
-  };
 
   return (
-    <Appear
-      y={24}
-      duration={500}
-      easing={EASE_OUT_QUAD}
-      className="m-auto flex w-full max-w-md flex-col gap-3"
+    <Question
+      title={t('welcome-title', { organization: organization.name })}
+      onSubmit={() => {
+        setTried(true);
+
+        if (!name.trim() || profile.saving) return;
+
+        profile.save(name, onContinue);
+      }}
+      actions={
+        <Button type="submit" size="lg" disabled={profile.saving}>
+          {profile.saving ? <Spinner size="sm" /> : <IconArrowRight />}
+          {t('continue')}
+        </Button>
+      }
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          setTried(true);
-
-          if (hasAi === undefined || blank || busy) return;
-
-          profile.save(name, () => void advance());
-        }}
-        className="flex flex-col gap-5 rounded-2xl border bg-background p-6 shadow-sm"
-      >
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight">
-            {t('welcome-title', { organization: organization.name })}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t('welcome-subtitle')}</p>
-        </div>
+      <div className="flex w-full max-w-md flex-col gap-5">
         <NameField
           name={name}
           error={nameError && t(nameError)}
-          disabled={busy}
+          disabled={profile.saving}
           onChange={onName}
           onAvatar={profile.saveAvatar}
         />
         <ThemePicker />
-        <Actions hasAi={hasAi} busy={busy} />
-      </form>
-      {hasAi === false && owner && <ConnectAiCard />}
-    </Appear>
+      </div>
+    </Question>
   );
 };

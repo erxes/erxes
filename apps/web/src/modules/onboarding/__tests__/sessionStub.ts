@@ -3,6 +3,8 @@ export const stubbed = {
   fullName: null as string | null,
   username: null as string | null,
   role: 'owner',
+  denied: [] as string[],
+  startPage: null as string | null,
 };
 
 export const sessionModule = {
@@ -19,7 +21,8 @@ export const sessionModule = {
     organization: { id: 'o1', name: 'Acme' },
     permissions: [],
     hasPassword: stubbed.hasPassword,
+    appearance: { startPage: stubbed.startPage },
   }),
-  useCan: () => () => true,
+  useCan: () => (action: string) => !stubbed.denied.includes(action),
   useSessionQuery: () => ({ refetch: () => Promise.resolve() }),
 };

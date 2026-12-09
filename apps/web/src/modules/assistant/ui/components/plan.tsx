@@ -35,7 +35,7 @@ const Mark = ({ status, working }: { status: Status; working: boolean }) => {
   );
 };
 
-export const PlanSteps = ({
+const PlanSteps = ({
   steps,
   working,
 }: {

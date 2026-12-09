@@ -1,17 +1,22 @@
 import { storedFamily } from 'erxes-ui';
 import { z } from 'zod';
 import { useSession } from '~/modules/auth/session';
+import { NOTHING_PICKED } from '../setup/basicsChoices';
+
+const ONBOARDING_STEPS = ['profile', 'who', 'start', 'last'] as const;
+
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const onboardingStepState = storedFamily({
   key: 'erxes:onboarding:step',
-  schema: z.union([z.literal(1), z.literal(2)]),
-  initial: 1,
+  schema: z.enum(ONBOARDING_STEPS),
+  initial: 'profile',
 });
 
-export const onboardingThreadState = storedFamily({
-  key: 'erxes:onboarding:thread',
-  schema: z.string().nullable(),
-  initial: null,
+export const onboardingWhoState = storedFamily({
+  key: 'erxes:onboarding:who',
+  schema: z.object({ keys: z.array(z.string().max(40)).max(1), other: z.string().max(120) }),
+  initial: NOTHING_PICKED,
 });
 
 export const useOnboardingScope = () => {

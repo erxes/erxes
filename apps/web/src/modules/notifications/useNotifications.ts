@@ -119,7 +119,13 @@ export const useNotificationSettings = () => {
     }),
   );
 
-  return { settings: query.data, loading: query.isPending, error: query.error, update };
+  return {
+    settings: query.data,
+    loading: query.isPending,
+    error: query.error,
+    refetch: query.refetch,
+    update,
+  };
 };
 
 export interface Inbox {

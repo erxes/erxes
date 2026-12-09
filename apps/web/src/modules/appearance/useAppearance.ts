@@ -51,5 +51,10 @@ export const useAppearance = () => {
     }),
   );
 
-  return { appearance, setAppearance: (change: Partial<Appearance>) => update.mutate(change) };
+  return {
+    appearance,
+    saving: update.isPending,
+    setAppearance: (change: Partial<Appearance>, then?: () => void) =>
+      update.mutate(change, { onSuccess: () => then?.() }),
+  };
 };

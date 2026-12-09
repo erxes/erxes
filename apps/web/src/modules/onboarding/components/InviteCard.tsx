@@ -164,7 +164,7 @@ export const InviteCard = () => {
   };
 
   return (
-    <details className="group rounded-xl border bg-background">
+    <details open className="group rounded-xl border bg-background">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
         <IconUserPlus className="size-4 text-muted-foreground" />
         <span className="flex-1">{t('invite-title')}</span>

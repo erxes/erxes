@@ -9,23 +9,17 @@ import type { useFinishOnboarding } from '../useFinishOnboarding';
 
 type Finish = ReturnType<typeof useFinishOnboarding>;
 
-const StepIndicator = ({ step }: { step: 1 | 2 }) => {
+const StepDots = ({ step, steps }: { step: number; steps: number }) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const labels = [t('step-essentials'), t('step-ai')];
 
   return (
-    <ol className="flex items-center gap-3 text-xs font-medium">
-      {labels.map((label, index) => (
+    <ol aria-label={t('steps', { step, count: steps })} className="flex items-center gap-2">
+      {Array.from({ length: steps }, (_, index) => index + 1).map((dot) => (
         <li
-          key={label}
-          aria-current={index + 1 === step ? 'step' : undefined}
-          className="flex items-center gap-1.5 text-muted-foreground aria-[current=step]:text-foreground"
-        >
-          <span className="flex size-5 items-center justify-center rounded-full border text-2xs">
-            {index + 1}
-          </span>
-          {label}
-        </li>
+          key={dot}
+          aria-current={dot === step ? 'step' : undefined}
+          className="size-2 rounded-full bg-muted-foreground/30 transition-all aria-[current=step]:w-5 aria-[current=step]:bg-primary"
+        />
       ))}
     </ol>
   );
@@ -33,13 +27,13 @@ const StepIndicator = ({ step }: { step: 1 | 2 }) => {
 
 export const OnboardingShell = ({
   step,
-  showSteps,
+  steps,
   finish,
   busy,
   children,
 }: {
-  step: 1 | 2;
-  showSteps: boolean;
+  step: number;
+  steps: number;
   finish: Finish;
   busy: boolean;
   children: ReactNode;
@@ -51,7 +45,9 @@ export const OnboardingShell = ({
     <div className="flex min-h-screen w-full flex-col bg-background">
       <header className="grid grid-cols-3 items-center gap-2 border-b px-4 py-3 sm:px-6">
         <Logo className="h-6 text-foreground" />
-        <div className="flex justify-center">{showSteps && <StepIndicator step={step} />}</div>
+        <div className="flex justify-center">
+          <StepDots step={step} steps={steps} />
+        </div>
         <div className="flex justify-end">
           <Button
             variant="ghost"

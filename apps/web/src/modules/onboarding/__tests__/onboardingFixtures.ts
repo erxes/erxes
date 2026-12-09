@@ -1,5 +1,3 @@
-const SETUP_STARTED = '2026-12-07T00:00:00.000Z';
-
 export const OPENAI = {
   key: 'openai',
   plugin: null,
@@ -19,15 +17,3 @@ export const OPENAI = {
   status: { state: 'not-set-up', count: 0 },
   actions: [],
 };
-
-export const threadRow = (id: string) => ({
-  id,
-  title: null,
-  actsAs: null,
-  plugin: null,
-  agentKey: null,
-  instance: null,
-  pinned: false,
-  createdAt: SETUP_STARTED,
-  updatedAt: SETUP_STARTED,
-});
