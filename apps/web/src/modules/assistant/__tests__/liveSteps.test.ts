@@ -6,9 +6,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { i18n, i18nReady } from '~/i18n';
+import { RunTrace } from '../RunTrace';
 import { TraceList } from '../Steps';
 import type { ActivityRow } from '../stepLabels';
-import { ThinkingLine } from '../ThinkingLine';
 import type { Step } from '../transcriptRows';
 
 let root: Root | null = null;
@@ -140,17 +140,42 @@ describe('steps while they run', () => {
   });
 });
 
-describe('the live bar', () => {
-  it('swaps the step icon when the label stays the same', () => {
+const live = (steps: Step[]) =>
+  createElement(RunTrace, {
+    rows: [{ kind: 'steps', key: 'r1', steps } satisfies ActivityRow],
+    live: true,
+    startedAt: Date.now() - 4000,
+    endedAt: null,
+  });
+
+describe('the live line', () => {
+  const running = [
+    step({
+      key: 'a',
+      tool: 'callApi',
+      name: 'tags.list',
+      title: 'Find the VIP tag',
+      status: 'done',
+    }),
+    step({ key: 'b', tool: 'searchApi', name: 'searchApi', query: 'customers.update' }),
+  ];
+
+  it('shows only what it is doing now, with no tool icon or timer', () => {
     const { container, show } = mount();
-    const search = step({ key: 'a', tool: 'readWebPage', name: 'readWebPage' });
 
-    show(createElement(ThinkingLine, { label: 'Working', step: search }));
+    show(live(running));
 
-    expect(iconsOf(container)).toEqual(['tabler-icon-world']);
+    expect(container.textContent).toBe('Looking up how to do it');
+    expect(iconsOf(container)).toEqual(['tabler-icon-caret-down-filled']);
+  });
 
-    show(createElement(ThinkingLine, { label: 'Working', step: step({ key: 'b' }) }));
+  it('opens the steps taken so far when clicked', () => {
+    const { container, show } = mount();
 
-    expect(iconsOf(container)).toEqual(['tabler-icon-search']);
+    show(live(running));
+
+    act(() => container.querySelector('button')?.click());
+
+    expect(container.textContent).toContain('Find the VIP tag');
   });
 });

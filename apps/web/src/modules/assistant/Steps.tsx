@@ -7,7 +7,7 @@ import { STATUS_TONE, ToolIcon, useConnectorIcon } from './toolMeta';
 import type { Step } from './transcriptRows';
 import { isWebStep, StepError, WebStepCard } from './WebStepCards';
 
-export const clock = (ms: number) => {
+const clock = (ms: number) => {
   const seconds = Math.max(0, Math.round(ms / 1000));
 
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
