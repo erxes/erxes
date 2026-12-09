@@ -6,17 +6,12 @@ import {
   AI,
   button,
   queryClient,
-  callsTo,
   click,
-  enterSetup,
-  holdProfile,
   nameInput,
-  remember,
   render,
   reset,
   setUp,
   state,
-  text,
   type,
   unmount,
 } from './onboardingHarness';
@@ -29,91 +24,7 @@ beforeEach(reset);
 
 afterEach(unmount);
 
-const exampleSwitch = () => document.querySelector<HTMLElement>('[role="switch"]');
-
-const switchedOn = () =>
-  vi.waitFor(() => expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true'), {
-    timeout: 10_000,
-  });
-
 const emailInput = () => document.querySelector<HTMLInputElement>('input[inputmode="email"]');
-
-const flip = async () => {
-  await act(async () => {
-    exampleSwitch()?.click();
-  });
-};
-
-describe('the example data choice', () => {
-  it('cannot change while the profile saves, so the workspace opens with what was on screen', async () => {
-    const release = holdProfile();
-
-    await render();
-    await vi.waitFor(() => expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true'));
-    await type(nameInput(), 'Ada Lovelace');
-    await click('Open workspace');
-
-    await vi.waitFor(() => expect(exampleSwitch()?.hasAttribute('data-disabled')).toBe(true));
-    await flip();
-    await release();
-
-    await vi.waitFor(() =>
-      expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: true, language: 'en' }]),
-    );
-  });
-
-  it('survives starting a new setup chat', async () => {
-    state.providers = [AI];
-    state.missingThreads.add('gone');
-    remember('o1:u1', 2, 'gone');
-    await render();
-
-    await vi.waitFor(() => expect(text()).toContain('This setup was deleted'), {
-      timeout: 10_000,
-    });
-    await flip();
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
-
-    await click('Start setup again');
-
-    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
-  });
-});
-
-const startFresh = async () => {
-  state.providers = [AI];
-  await render();
-  await enterSetup();
-  await switchedOn();
-};
-
-const reload = async () => {
-  unmount();
-  await render();
-  await vi.waitFor(() => expect(exampleSwitch()).not.toBeNull(), { timeout: 10_000 });
-};
-
-describe('the example data choice after a reload', { timeout: 60_000 }, () => {
-  it('stays on for a fresh start', async () => {
-    await startFresh();
-
-    await reload();
-
-    await vi.waitFor(() => expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true'), {
-      timeout: 10_000,
-    });
-  });
-
-  it('stays off once the owner turned it off', async () => {
-    await startFresh();
-    await flip();
-
-    await reload();
-
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
-  });
-});
 
 describe('inviting by email', () => {
   it('keeps a pasted address that is not valid in the field to fix, with its error read out', async () => {

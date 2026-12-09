@@ -270,10 +270,8 @@ describe('the reply bar', () => {
   });
 });
 
-const exampleSwitch = () => document.querySelector<HTMLElement>('[role="switch"]');
-
 describe('the readiness checklist', () => {
-  it('follows what setup saved, adds customers and channels as they arrive, and sets the example data default', async () => {
+  it('follows what setup saved, adds customers and channels as they arrive', async () => {
     state.providers = [AI];
     state.connections = [
       { ...made('c1'), key: 'telegram', status: 'disabled' },
@@ -285,7 +283,6 @@ describe('the readiness checklist', () => {
     await vi.waitFor(() => expect(text()).toContain('Set up Acme'), { timeout: 10_000 });
     await settle();
     expect(readinessRows()).toEqual(['Profile & theme']);
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
 
     state.memories = [made('m1', 'business_profile')];
     state.orgSkills = [made('s1')];
@@ -304,16 +301,9 @@ describe('the readiness checklist', () => {
       'Customers imported2',
       'Apps connected1',
     ]);
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
-
-    await act(async () => {
-      exampleSwitch()?.click();
-    });
-
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('true');
   });
 
-  it('keeps example data off when the customer lookup fails', async () => {
+  it('shows a load error when the customer lookup fails', async () => {
     state.providers = [AI];
     state.failing.add('/core/v1/customers');
     remember('o1:u1', 2, 'thread-1');
@@ -322,6 +312,5 @@ describe('the readiness checklist', () => {
     await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
       timeout: 10_000,
     });
-    expect(exampleSwitch()?.getAttribute('aria-checked')).toBe('false');
   });
 });

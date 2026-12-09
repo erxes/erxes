@@ -44,7 +44,7 @@ const existing = await core.customers.list({ limit: 1 });
 
 if (existing.data.length > 0) throw new Error('the org already has customers; seed a fresh one');
 
-await core.auth.onboarded({ exampleData: false, language: 'en' });
+await core.auth.onboarded();
 
 const TAGS = [
   ['VIP', '#e11d48'],

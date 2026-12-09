@@ -22,7 +22,6 @@ import { rampNoticeJob } from '~/modules/email/rampNotices';
 import { cloudflareMoveJob } from '~/modules/files/cloudflareMove';
 import { CONSUMER_JOBS } from '~/modules/events/consumers';
 import { msdOrderJob } from '~/modules/msdynamics/sync';
-import { exampleDataJob } from '~/modules/organizations/exampleData';
 import { paymentCheckJob } from '~/modules/payments/invoiceChecks';
 import { pluginEventJob } from '~/modules/plugins/pluginEvents';
 import { pluginJob, pluginJobSchedules } from '~/modules/plugins/pluginJobs';
@@ -62,7 +61,6 @@ export const JOBS = [
   pluginImportCheckJob,
   pluginImportRunJob,
   exportRunJob,
-  exampleDataJob,
   cloudflareMoveJob,
   ...BROADCAST_JOBS,
   broadcastRepeat,

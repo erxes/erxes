@@ -1,4 +1,3 @@
-import { LANGUAGES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { Appearance, appearanceContract } from './authAppearance';
 import { base } from './authBase';
@@ -217,16 +216,6 @@ export const authContract = {
       summary: 'Finish onboarding',
       description: 'The signed-in member finished the welcome steps (on every browser)',
     })
-    .input(
-      z
-        .object({
-          /** Fill a fresh organisation with example contacts, notes and an automation (owners; once, while it has no contacts). */
-          exampleData: z.boolean().optional(),
-          /** The language of the example data: the member's UI language. */
-          language: z.enum(LANGUAGES).optional(),
-        })
-        .optional(),
-    )
     .output(Session),
   changePassword: base
     .route({

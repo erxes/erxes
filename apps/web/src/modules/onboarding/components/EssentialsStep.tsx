@@ -11,7 +11,6 @@ import { profileChanges } from '../profile';
 import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
 import { Appear, EASE_OUT_QUAD } from './Appear';
 import { ConnectAiCard } from './ConnectAiCard';
-import { ExampleDataSwitch } from './ExampleDataSwitch';
 import { InviteCard } from './InviteCard';
 import { ThemePicker } from './ThemePicker';
 
@@ -103,17 +102,7 @@ const NameField = ({
   );
 };
 
-const Actions = ({
-  hasAi,
-  busy,
-  exampleData,
-  onExampleData,
-}: {
-  hasAi: boolean | undefined;
-  busy: boolean;
-  exampleData: boolean;
-  onExampleData: (value: boolean) => void;
-}) => {
+const Actions = ({ hasAi, busy }: { hasAi: boolean | undefined; busy: boolean }) => {
   const { t } = useTranslation(ONBOARDING_NS);
 
   if (hasAi === undefined) {
@@ -126,17 +115,7 @@ const Actions = ({
 
   return (
     <>
-      {!hasAi && (
-        <>
-          <InviteCard />
-          <ExampleDataSwitch
-            label={t('example-data')}
-            checked={exampleData}
-            disabled={busy}
-            onChange={onExampleData}
-          />
-        </>
-      )}
+      {!hasAi && <InviteCard />}
       <Button type="submit" size="lg" disabled={busy}>
         {busy && <Spinner size="sm" />}
         {hasAi ? t('continue') : t('open-workspace')}
@@ -160,7 +139,6 @@ export const EssentialsStep = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
-  const [exampleData, setExampleData] = useState(true);
   const client = useQueryClient();
   const profile = useProfileSave();
   const [tried, setTried] = useState(false);
@@ -176,7 +154,7 @@ export const EssentialsStep = ({
     if (client.isMutating({ mutationKey: FINISH_ONBOARDING_KEY }) > 0) return;
 
     if (hasAiProvider(listed)) onContinue();
-    else finish.mutate({ exampleData, via: 'enter' });
+    else finish.mutate({ via: 'enter' });
   };
 
   return (
@@ -211,12 +189,7 @@ export const EssentialsStep = ({
           onChange={onName}
         />
         <ThemePicker />
-        <Actions
-          hasAi={hasAi}
-          busy={busy}
-          exampleData={exampleData}
-          onExampleData={setExampleData}
-        />
+        <Actions hasAi={hasAi} busy={busy} />
       </form>
       {hasAi === false && <ConnectAiCard />}
     </Appear>

@@ -49,7 +49,7 @@ const SkipToWorkspace = ({ finish }: { finish: ReturnType<typeof useFinishOnboar
     <Button
       variant="ghost"
       disabled={finish.isPending}
-      onClick={() => finish.mutate({ exampleData: false, via: 'skip' })}
+      onClick={() => finish.mutate({ via: 'skip' })}
     >
       <IconArrowRight />
       {t('skip')}

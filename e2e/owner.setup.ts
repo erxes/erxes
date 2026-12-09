@@ -12,6 +12,6 @@ setup('the owner creates the organisation', async ({ request, baseURL }) => {
   if (required) await api.auth.setup(OWNER);
   else await api.auth.signIn({ email: OWNER.email, password: OWNER.password });
 
-  await api.auth.onboarded({ language: 'en' });
+  await api.auth.onboarded();
   await request.storageState({ path: OWNER_STATE });
 });

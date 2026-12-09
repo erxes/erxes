@@ -20,7 +20,6 @@ import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { hashPassword, isCurrentPasswordHash, verifyPassword } from '~/lib/crypto';
 import { asMember } from './account.service';
-import { type ExampleLanguage, exampleDataJob } from '~/modules/organizations/exampleData';
 
 const invalidCredentials = () => fail('INVALID_CREDENTIALS', 'Wrong email or password');
 
@@ -231,15 +230,9 @@ export const getSession = async (orgId: string, userId: string) =>
     };
   });
 
-/**
- * The member finished the welcome steps: remembered for every browser (first
- * time only). An owner may ask for example data: a job seeds it right
- * after, while the organisation has no contacts.
- */
-export const markOnboarded = async (
-  input: { exampleData?: boolean; language?: ExampleLanguage } = {},
-) => {
-  const { userId, role } = caller('user');
+/** The member finished the welcome steps: remembered for every browser (first time only). */
+export const markOnboarded = async () => {
+  const { userId } = caller('user');
   const orgId = requestOrgId();
   const tx = db();
 
@@ -247,15 +240,6 @@ export const markOnboarded = async (
     .update(users)
     .set({ onboardedAt: sql`coalesce(${users.onboardedAt}, now())` })
     .where(eq(users.id, userId));
-
-  // Queued with the change: seeded right after (see `exampleDataJob`).
-  if (input.exampleData && role === 'owner') {
-    await exampleDataJob.enqueue(tx, {
-      orgId,
-      payload: { userId, language: input.language ?? 'en' },
-      dedupeKey: `example-data:${orgId}`,
-    });
-  }
 
   return getSession(orgId, userId);
 };

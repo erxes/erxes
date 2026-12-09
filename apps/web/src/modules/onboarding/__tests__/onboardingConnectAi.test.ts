@@ -176,9 +176,7 @@ describe('a self-hosted owner with no AI provider', () => {
 
     await click('Open workspace');
 
-    await vi.waitFor(() =>
-      expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: true, language: 'en' }]),
-    );
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
     expect(callsTo('/integrations/openai/connections')).toEqual([]);
   });
 });

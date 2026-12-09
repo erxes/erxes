@@ -43,14 +43,13 @@ describe('a SaaS owner arriving without a password', () => {
     expect(button('Skip to workspace')).toBeDefined();
   });
 
-  it('finishes onboarding at once from Skip to workspace, without example data', async () => {
+  it('finishes onboarding at once from Skip to workspace', async () => {
     await render();
     await click('Skip to workspace');
 
-    await vi.waitFor(
-      () => expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: false, language: 'en' }]),
-      { timeout: 500 },
-    );
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]), {
+      timeout: 500,
+    });
     expect(callsTo('/users/u1')).toEqual([]);
   });
 });
@@ -69,15 +68,12 @@ describe('without an AI provider', () => {
   it('opens the workspace from Essentials with a one-word name saved without a last name', async () => {
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Add starter example data'));
-    expect(text()).toContain('Invite teammates');
+    await vi.waitFor(() => expect(text()).toContain('Invite teammates'));
     expect(text()).not.toContain('Setup');
 
     await click('Open workspace');
 
-    await vi.waitFor(() =>
-      expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: true, language: 'en' }]),
-    );
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
     expect(callsTo('/users/u1')).toEqual([{ fullName: 'owner', username: 'owner' }]);
   });
 });
@@ -128,6 +124,5 @@ describe('with an AI provider', () => {
     );
     expect(text()).toContain('Set up Acme');
     expect(callsTo('/assistant/send')).toHaveLength(1);
-    expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
   });
 });
