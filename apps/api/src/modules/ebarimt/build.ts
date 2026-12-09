@@ -245,9 +245,28 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
  * every line is left off (NOT_SEND) or nothing is paid. Cash is `CASH`;
  * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
  */
+/**
+ * `taxOf` for this receipt's lines, each product and plugin tax worked out once: pairing a
+ * group compares many lines, and a line's quantity or amount never changes its tax.
+ */
+const taxOfLines = (input: BuildInput) => {
+  const known = new Map<string, ReturnType<typeof taxOf>>();
+
+  return (line: InvoiceLine) => {
+    const key = JSON.stringify([line.productId, line.tax ?? null]);
+    const tax = known.has(key) ? (known.get(key) ?? null) : taxOf(input, line);
+
+    known.set(key, tax);
+
+    return tax;
+  };
+};
+
 export const buildReceipt = (input: BuildInput) => {
+  const lineTax = taxOfLines(input);
+
   const items = combineGroups(input.lines, input.catalog.groups, (main, sub) =>
-    isDeepStrictEqual(taxOf(input, main), taxOf(input, sub)),
+    isDeepStrictEqual(lineTax(main), lineTax(sub)),
   )
     .filter((line) => line.amount > 0)
     .map((line) => itemOf(input, line))
