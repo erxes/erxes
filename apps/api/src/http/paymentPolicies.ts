@@ -57,7 +57,9 @@ export const PAYMENT_ACCESS = {
   'ebarimt.createProductRule': needs('integrations.manage'),
   'ebarimt.updateProductRule': needs('integrations.manage'),
   'ebarimt.removeProductRule': needs('integrations.manage'),
-  'ebarimt.productGroups': needs('integrations.manage'),
+  // A plugin that sends its own receipts (`taxReceipts: 'own'`) puts the groups' lines together
+  // as core's receipts do, so it reads them; changing them stays integrations.manage.
+  'ebarimt.productGroups': { member: 'integrations.manage', plugin: 'payments:read' },
   'ebarimt.createProductGroup': needs('integrations.manage'),
   'ebarimt.updateProductGroup': needs('integrations.manage'),
   'ebarimt.removeProductGroup': needs('integrations.manage'),

@@ -49,7 +49,10 @@ A sale is taxed by its config's base; a line keeps only how it differs.
   product or category for one config (409 `TAKEN`), so an exception is a rule of its own: a
   product rule `VAT_ABLE` inside a VAT-free category, a 0 % `ctax` rule inside a taxed one.
 - Product groups only shape the receipt (a main product and its sub product on one line). They
-  never change a sale's lines, its stock or what accounting posts.
+  never change a sale's lines, its stock or what accounting posts. A plugin that sends its own
+  receipts lists the active ones (`ebarimt.productGroups` with `isActive`; plugins
+  `payments:read`) and pairs its lines as core does (`combineGroups`): in the groups' order,
+  only lines taxed alike, the pair taxed as its main product.
 
 ## taxInfo, on two levels
 

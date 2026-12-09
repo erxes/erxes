@@ -68,4 +68,20 @@ describe('eBarimt product groups list', { timeout: 240_000 }, () => {
     expect(mainsOf(await t.owner().ebarimt.productGroups({ search: 'b1' }))).toEqual([beer.id]);
     expect((await t.other().ebarimt.productGroups({})).data).toEqual([]);
   });
+
+  it('are read by a plugin that sends its own receipts, and by members who manage integrations', async () => {
+    const goods = (name: string) => t.owner().products.create({ kind: 'goods', name });
+    const [soda, bottle] = [await goods('Soda'), await goods('Bottle')];
+
+    await t.owner().ebarimt.createProductGroup({ mainProductId: soda.id, subProductId: bottle.id });
+
+    // A plugin pairs its own receipts' lines by them: it reads them, never changes them.
+    expect(mainsOf(await t.hr().ebarimt.productGroups({ mainProductId: soda.id }))).toEqual([
+      soda.id,
+    ]);
+    await expect(
+      t.hr().ebarimt.createProductGroup({ mainProductId: bottle.id, subProductId: soda.id }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(t.member().ebarimt.productGroups({})).rejects.toMatchObject({ status: 403 });
+  });
 });

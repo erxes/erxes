@@ -176,7 +176,7 @@ export const ebarimtProductsContract = {
       path: '/ebarimt/product-groups',
       summary: 'List eBarimt product groups',
       description:
-        'A page of groups in the order they apply. `search` matches either product’s name, short name or code, or is one of its barcodes; `mainProductId` and `subProductId` keep the groups of that product; `isActive` the groups on or off',
+        'A page of groups in the order they apply. `search` matches either product’s name, short name or code, or is one of its barcodes; `mainProductId` and `subProductId` keep the groups of that product; `isActive` the groups on or off. Plugins read them (payments:read) to put their own receipts’ lines together as core’s are',
     })
     .input(EbarimtProductGroupQuery)
     .output(cursorPageOf(EbarimtProductGroupRow)),
