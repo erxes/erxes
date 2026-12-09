@@ -16,3 +16,11 @@ export const linkFor = async (client: Db, link: string) => {
 
   return `${config.app.url.replace('{subdomain}', organization?.subdomain ?? '')}${link}`;
 };
+
+export const shownFile = async <File extends { publicUrl: string | null }>(
+  client: Db,
+  file: File,
+) => ({
+  ...file,
+  publicUrl: file.publicUrl === null ? null : await linkFor(client, file.publicUrl),
+});
