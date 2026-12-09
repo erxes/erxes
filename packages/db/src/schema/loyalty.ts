@@ -136,7 +136,7 @@ export const loyaltyEntries = pgTable(
       .where(sql`${table.reversesId} IS NOT NULL`),
     // The daily job finds the earns that came due across organisations.
     index('core_loyalty_entries_expires_idx')
-      .on(table.expiresAt)
+      .on(table.orgId, table.expiresAt)
       .where(sql`${table.expiresAt} IS NOT NULL`),
     foreignKey({
       columns: [table.orgId],

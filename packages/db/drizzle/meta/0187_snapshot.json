@@ -19694,6 +19694,12 @@
           "name": "core_loyalty_entries_expires_idx",
           "columns": [
             {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
               "expression": "expires_at",
               "isExpression": false,
               "asc": true,
