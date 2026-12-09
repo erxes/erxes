@@ -6,6 +6,9 @@
   "exit-settings": "Exit Settings",
   "appearance": {
     "title": "Appearance",
+    "start-page": "Start page",
+    "start-page-description": "Where erxes opens.",
+    "start-home": "Home",
     "layout": "Layout",
     "layout-description": "Where the app tabs sit. Saved to your account, so it follows you to every device.",
     "layout-narrow": "This window is narrow, so the app shows Default here. Your choice returns on a wider screen.",

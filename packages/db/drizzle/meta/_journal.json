@@ -1338,6 +1338,13 @@
       "when": 1796786181344,
       "tag": "0190_loyalty",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796793375962,
+      "tag": "0191_assistant_thread_purpose",
+      "breakpoints": true
     }
   ]
 }

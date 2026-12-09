@@ -41,11 +41,10 @@ const en = {
   'password-failed': 'Could not set the password',
   password: 'Password',
   'confirm-password': 'Confirm password',
-  'member-welcome': 'Welcome to {{organization}}',
-  'member-welcome-name': 'Welcome to {{organization}}, {{name}}',
-  'member-welcome-description': 'Your account is ready.',
   'setting-up': 'Setting up {{organization}}…',
   'set-up': '{{organization}} is ready',
+  'member-setting-up': 'Getting your workspace ready…',
+  'member-set-up': 'You’re all set',
   'setup-stopped': 'Setup stopped',
   resume: 'Continue',
   'keep-going': 'Keep setting up',
@@ -53,6 +52,7 @@ const en = {
   'plan-basics': 'Basics',
   'plan-yours': 'Your plan',
   'ask-start': 'Start setting up {{organization}}.',
+  'ask-start-member': 'Start my personal setup in {{organization}}.',
   'ask-continue': 'Continue setting up from where you stopped.',
 };
 
@@ -94,11 +94,10 @@ const mn: typeof en = {
   'password-failed': 'Нууц үгийг тохируулж чадсангүй',
   password: 'Нууц үг',
   'confirm-password': 'Нууц үг давтах',
-  'member-welcome': '{{organization}}-д тавтай морил',
-  'member-welcome-name': '{{name}}, {{organization}}-д тавтай морил',
-  'member-welcome-description': 'Таны бүртгэл бэлэн боллоо.',
   'setting-up': '{{organization}}-г тохируулж байна…',
   'set-up': '{{organization}} бэлэн боллоо',
+  'member-setting-up': 'Таны ажлын орчныг бэлдэж байна…',
+  'member-set-up': 'Бүх зүйл бэлэн боллоо',
   'setup-stopped': 'Тохиргоо зогслоо',
   resume: 'Үргэлжлүүлэх',
   'keep-going': 'Тохиргоог үргэлжлүүлэх',
@@ -106,6 +105,7 @@ const mn: typeof en = {
   'plan-basics': 'Үндсэн мэдээлэл',
   'plan-yours': 'Таны төлөвлөгөө',
   'ask-start': '{{organization}}-н тохиргоог эхлүүлнэ үү.',
+  'ask-start-member': '{{organization}}-д миний хувийн тохиргоог эхлүүлнэ үү.',
   'ask-continue': 'Зогссон газраасаа тохиргоог үргэлжлүүлнэ үү.',
 };
 

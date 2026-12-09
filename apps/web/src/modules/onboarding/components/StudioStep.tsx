@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { type Attachments, useAttachments } from '~/modules/assistant/useAttachments';
 import { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
+import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { SetupRail } from '../setup/SetupRail';
 import { SetupStage } from '../setup/SetupStage';
@@ -45,11 +46,12 @@ export const StudioStep = ({ finish }: { finish: Finish }) => {
 
 const Done = ({ finish, onResume }: { finish: Finish; onResume: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
+  const { owner } = useOnboardingFlow();
   const entering = finish.isPending && finish.variables.via === 'enter';
 
   return (
     <div className="mt-10 flex flex-col gap-3">
-      <InviteCard />
+      {owner && <InviteCard />}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button
           size="lg"
@@ -59,9 +61,11 @@ const Done = ({ finish, onResume }: { finish: Finish; onResume: () => void }) =>
           {entering ? <Spinner size="sm" /> : <IconArrowRight />}
           {t('enter-workspace')}
         </Button>
-        <Button size="lg" variant="ghost" onClick={onResume}>
-          {t('keep-going')}
-        </Button>
+        {owner && (
+          <Button size="lg" variant="ghost" onClick={onResume}>
+            {t('keep-going')}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -78,16 +82,25 @@ const Studio = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
+  const flow = useOnboardingFlow();
   const scope = useOnboardingScope();
   const [threadId, setThreadId] = useAtom(onboardingThreadState(scope));
-  const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, WELCOME_PAGE);
+
+  const view = useConversation(
+    { key: 'onboarding', threadId },
+    setThreadId,
+    true,
+    WELCOME_PAGE,
+    flow.purpose,
+  );
+
   const running = view.busy || (threadId !== null && view.watch.isPending);
   const autoStarted = useRef(false);
   const idle = threadId === null && !view.busy && view.sendError === null;
   const [plan, setPlan] = useState<HTMLElement | null>(null);
 
   const start = useEffectEvent(() =>
-    view.send(asMessage(t('ask-start', { organization: organization.name }))),
+    view.send(asMessage(t(flow.start, { organization: organization.name }))),
   );
 
   useEffect(() => {

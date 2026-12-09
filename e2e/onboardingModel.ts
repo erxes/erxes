@@ -1,4 +1,5 @@
 import type { Reply } from '../apps/api/src/__tests__/fakeModel';
+import { type MemberTurn, memberOnboardingReply } from './memberOnboardingModel';
 
 const block = (lines: string[]) => ['<a2ui>', ...lines, '</a2ui>'].join('\n');
 
@@ -65,8 +66,12 @@ const setupStep = (seen: string): Reply => {
   return { text: SETUP_FOCUS };
 };
 
-export const onboardingReply = (asked: string, seen: string): Reply | null => {
-  if (seen.includes('"event":"onboarding_step"')) return setupStep(seen);
+export const onboardingReply = (turn: MemberTurn): Reply | null => {
+  const member = memberOnboardingReply(turn);
 
-  return asked.startsWith('Start setting up') ? { text: SETUP_KIND } : null;
+  if (member) return member;
+
+  if (turn.seen.includes('"event":"onboarding_step"')) return setupStep(turn.seen);
+
+  return turn.asked.startsWith('Start setting up') ? { text: SETUP_KIND } : null;
 };

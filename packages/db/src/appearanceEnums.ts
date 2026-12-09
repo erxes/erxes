@@ -6,6 +6,15 @@ export const APPEARANCE_LAYOUTS = ['default', 'notch', 'sidebar'] as const;
 /** The frame edge the app tabs sit on: top or left (`start`), bottom or right (`end`). */
 export const APPEARANCE_NAV_POSITIONS = ['start', 'end'] as const;
 
+export const CORE_APP_PATHS = [
+  'contacts',
+  'products',
+  'automations',
+  'broadcasts',
+  'reports',
+  'objects',
+] as const;
+
 /** The frame's color: plain colors, animated themes, and `seasonal`, the theme for today's date. */
 export const APPEARANCE_FRAME_COLORS = [
   'indigo',

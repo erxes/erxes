@@ -1,24 +1,25 @@
 import { IconArrowRight } from '@tabler/icons-react';
-import { useIsMutating } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { Button, Spinner, usePreviousHotkeyScope } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { QueryState } from '~/components/QueryState';
+import { LANDING } from '~/lib/landing';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/providers';
+import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
-import { MemberWelcome } from './components/MemberWelcome';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
 import { LookupFailed } from './components/LookupFailed';
+import { useCanTalkToAi } from './flow';
 import { ONBOARDING_NS } from './i18n';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
@@ -57,12 +58,20 @@ const SkipToWorkspace = ({ finish }: { finish: ReturnType<typeof useFinishOnboar
   );
 };
 
-const OwnerOnboarding = () => {
+const useHasAi = () => {
+  const canChat = useCanTalkToAi();
+  const providers = useQuery({ ...orpc.assistant.providers.queryOptions(), enabled: canChat });
+
+  if (!canChat) return { providers: null, hasAi: false };
+
+  return { providers, hasAi: providers.isPending ? undefined : hasAiProvider(providers.data) };
+};
+
+const GuidedOnboarding = () => {
   const { user } = useSession();
   const [name, setName] = useState(() => startingName(user));
-  const providers = useAssistantProviders();
+  const { providers, hasAi } = useHasAi();
   const plan = usePlan();
-  const hasAi = providers.isPending ? undefined : hasAiProvider(providers.data);
   const [storedStep, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = hasAi ? storedStep : 1;
   const finish = useFinishOnboarding();
@@ -70,8 +79,8 @@ const OwnerOnboarding = () => {
 
   return (
     <OnboardingShell step={step} showSteps={hasAi === true} finish={finish} busy={savingProfile}>
-      <LookupFailed queries={providers.data ? [providers, plan] : [plan]} />
-      {providers.isError && !providers.data ? (
+      <LookupFailed queries={providers?.data ? [providers, plan] : [plan]} />
+      {providers?.isError && !providers.data ? (
         <QueryState query={providers} className="m-auto">
           {() => null}
         </QueryState>
@@ -101,14 +110,13 @@ const OwnerOnboarding = () => {
 };
 
 export const MainOnboarding = () => {
-  const navigate = useNavigate();
   const needsOnboarding = useNeedsOnboarding();
   const { user, hasPassword } = useSession();
   const plan = usePlan();
 
   useWelcomeHotkeyScope();
 
-  if (!needsOnboarding) return <Navigate to={paths.home} replace />;
+  if (!needsOnboarding) return <Navigate to={paths.home} replace state={LANDING} />;
 
   if (!hasPassword && !plan.data) {
     return (
@@ -129,11 +137,5 @@ export const MainOnboarding = () => {
     );
   }
 
-  if (user.role === 'owner') return <OwnerOnboarding key={user.id} />;
-
-  return (
-    <Centered>
-      <MemberWelcome onDone={() => void navigate(paths.home, { replace: true })} />
-    </Centered>
-  );
+  return <GuidedOnboarding key={user.id} />;
 };

@@ -18,6 +18,7 @@ import {
 import { useAppearance, useNarrowScreen } from '~/modules/appearance/useAppearance';
 import { LayoutPreview } from './LayoutPreview';
 import { MotionSwitch } from './MotionSwitch';
+import { StartPageChoice } from './StartPageChoice';
 
 type Layout = Appearance['layout'];
 
@@ -196,6 +197,12 @@ export const AppearanceSettingsPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto flex max-w-2xl flex-col gap-8 p-6">
+          <Section
+            title={t('start-page', 'Start page')}
+            description={t('start-page-description', 'Where erxes opens.')}
+          >
+            {(labelledBy) => <StartPageChoice labelledBy={labelledBy} />}
+          </Section>
           <Section
             title={t('layout', 'Layout')}
             description={t(

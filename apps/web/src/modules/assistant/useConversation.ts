@@ -3,6 +3,7 @@ import type {
   AssistantAttachment,
   AssistantMessagePart,
   AssistantPage,
+  AssistantThreadPurpose,
 } from '@erxes/core-contract';
 import { matchQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
@@ -84,6 +85,7 @@ export const useConversation = (
   onThreadId: (threadId: string) => void,
   open: boolean,
   page: AssistantPage | null,
+  purpose?: AssistantThreadPurpose,
 ) => {
   const { toast } = useToast();
   const model = useModelRun();
@@ -121,6 +123,7 @@ export const useConversation = (
       sendRequest({
         threadId: tab.threadId,
         agent,
+        purpose,
         parts,
         run: agent ? null : model.run,
         locked: model.locked,

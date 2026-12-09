@@ -11,7 +11,7 @@ export const ownThread = () =>
 
 type NewThread = Pick<
   typeof assistantThreads.$inferInsert,
-  'userId' | 'plugin' | 'agentKey' | 'instance' | 'title'
+  'userId' | 'plugin' | 'agentKey' | 'instance' | 'title' | 'purpose'
 >;
 
 export const openThread = async (client: Db, values: NewThread) => {
