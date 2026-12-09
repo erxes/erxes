@@ -6,6 +6,7 @@ export const AUTH_ACCESS = {
   'auth.setup': PUBLIC,
   'auth.signIn': PUBLIC,
   'auth.signInProviders': PUBLIC,
+  'auth.workspace': PUBLIC,
   'auth.signInWithProvider': PUBLIC,
   'auth.signOut': PUBLIC,
   'auth.signOutEverywhere': MEMBER,
