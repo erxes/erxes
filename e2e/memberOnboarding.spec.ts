@@ -9,7 +9,7 @@ import {
   unique,
 } from './fixtures';
 
-const PASSWORD = 'E2e-member-pass-1';
+const PASSWORD = `Mm-${unique()}${unique()}-1`;
 
 const signInAsNewMember = async (browser: Browser, api: ReturnType<typeof coreClient>) => {
   const email = `member-${unique()}@e2e.test`;
