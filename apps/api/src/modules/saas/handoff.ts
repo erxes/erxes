@@ -1,5 +1,6 @@
 import { organizations, runAs, usedTokens, users, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { jwtVerify } from 'jose';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -25,11 +26,7 @@ const handoffOrganization = async (org: string | undefined, host: string | undef
     tx
       .select({ id: organizations.id })
       .from(organizations)
-      .where(
-        org
-          ? eq(organizations.id, org)
-          : eq(sql`lower(${organizations.subdomain})`, (subdomain ?? '').toLowerCase()),
-      )
+      .where(org ? and(notDeleted, eq(organizations.id, org)) : atSubdomain(subdomain ?? ''))
       .limit(1),
   );
 

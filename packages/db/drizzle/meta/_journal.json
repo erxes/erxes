@@ -1314,8 +1314,15 @@
     {
       "idx": 187,
       "version": "7",
-      "when": 1796782390654,
-      "tag": "0187_loyalty",
+      "when": 1796783083355,
+      "tag": "0187_organization_deleted_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796783629172,
+      "tag": "0188_loyalty",
       "breakpoints": true
     }
   ]

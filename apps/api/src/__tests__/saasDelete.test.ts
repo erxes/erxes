@@ -5,13 +5,12 @@ import { describe, expect, it } from 'vite-plus/test';
 import { localPath } from '~/modules/files/storage';
 import { adminDb, useTestDatabase } from './db';
 import { setUpHr } from './hrPlugin';
-import { useSaas } from './saasSupport';
+import { handoff, useSaas } from './saasSupport';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 /** The workspace erxes.io makes at the deleted one's address. */
 const NEW_ACME = 'newAcme000000001';
-
 const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
 
 /** What is left of an organisation, read as the owner (no row level security). */
@@ -109,6 +108,24 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
     });
 
     expect(again.status).toBe(201);
+
+    // Its address leads to the new workspace, not to the one being deleted.
+    const opened = await fetch(
+      t.url(`/core/v1/saas/login?token=${await handoff('owner@acme.mn')}`),
+      {
+        redirect: 'manual',
+        headers: { 'x-forwarded-host': 'acme.next.erxes.io' },
+      },
+    );
+
+    expect(opened.headers.get('location')).toBe('/');
+
+    const session = opened.headers
+      .getSetCookie()
+      .find((item) => item.startsWith('erxes_session='))
+      ?.split(';')[0];
+
+    expect((await t.browser(session).api.auth.me({})).organization.id).toBe(NEW_ACME);
 
     await settle();
 

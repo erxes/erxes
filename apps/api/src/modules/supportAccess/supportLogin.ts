@@ -11,6 +11,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
+import { atSubdomain } from '~/modules/organizations/live';
 import type { Request, Response } from 'express';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
@@ -187,11 +188,7 @@ const enter = (orgId: string, staff: SupportClaims) =>
 
 const organizationAt = async (subdomain: string) => {
   const [row] = await withSystem('support: organisation', (tx) =>
-    tx
-      .select({ id: organizations.id })
-      .from(organizations)
-      .where(eq(sql`lower(${organizations.subdomain})`, subdomain))
-      .limit(1),
+    tx.select({ id: organizations.id }).from(organizations).where(atSubdomain(subdomain)).limit(1),
   );
 
   return row?.id;

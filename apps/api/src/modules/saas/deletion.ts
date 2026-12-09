@@ -66,31 +66,17 @@ export const workspaceDeletionJob = defineJob({
 });
 
 /**
- * Where a workspace being deleted moves, so erxes.io can make a new one at its address at once.
- * No real subdomain has a dot.
- */
-const DELETED_SUBDOMAIN = sql`${organizations.id} || '.deleted'`;
-
-/**
- * erxes.io deleted the organisation: nobody gets in from now on, its address is free, and the
- * job deletes the workspace. False when there is no such workspace (deleted before).
+ * erxes.io deleted the organisation: nobody gets in from now on, its subdomain is free for a new
+ * one, and the job deletes the workspace. False when there is no such workspace (deleted before).
  */
 export const startWorkspaceDeletion = async (orgId: string) => {
   const found = await withSystem('saas: delete a workspace', async (tx) => {
-    const org = await withOrg(orgId, async (scoped) => {
-      const [current] = await scoped
-        .select({ subdomain: organizations.subdomain })
-        .from(organizations)
-        .limit(1);
-
-      if (current) {
-        await scoped
-          .update(organizations)
-          .set({ subdomain: DELETED_SUBDOMAIN, updatedAt: sql`now()` });
-      }
-
-      return current;
-    });
+    const [org] = await withOrg(orgId, (scoped) =>
+      scoped
+        .update(organizations)
+        .set({ deletedAt: sql`coalesce(${organizations.deletedAt}, now())` })
+        .returning({ subdomain: organizations.subdomain }),
+    );
 
     if (!org) return false;
 
