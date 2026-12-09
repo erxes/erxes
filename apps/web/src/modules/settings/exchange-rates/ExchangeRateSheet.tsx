@@ -1,11 +1,13 @@
 import type { ExchangeRate } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { DatePicker, Form, Input, Select, toIsoDay } from 'erxes-ui';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { FormSheet } from '~/components/FormSheet';
+import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { useSaveExchangeRate } from './useExchangeRates';
 
@@ -71,6 +73,7 @@ const CurrencyField = ({
 
 const RateFields = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'exchange-rates' });
+  const currencies = useCurrencies();
   const { control } = useFormContext<RateValues>();
 
   return (
@@ -92,6 +95,18 @@ const RateFields = () => {
           </Form.Item>
         )}
       />
+      {/* A rate needs two currencies: say where the second one comes from. */}
+      {currencies.length < 2 && (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {t(
+            'no-other-currencies',
+            'Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.',
+          )}{' '}
+          <Link to={paths.settings.general} className="font-medium text-primary-text underline">
+            {t('open-general', 'Open General settings')}
+          </Link>
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-4">
         <CurrencyField
           name="mainCurrency"

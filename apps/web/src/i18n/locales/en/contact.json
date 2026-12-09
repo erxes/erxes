@@ -192,7 +192,7 @@
     "upload-failed": "Could not start the import",
     "import": "Import",
     "export-started": "Export started",
-    "export-started-description": "You'll get a notification when the file is ready (Settings › Import & export).",
+    "export-started-description": "You'll get a notification when the file is ready (Contacts › Settings › Import & export history).",
     "export-failed": "Could not export",
     "export": "Export",
     "export-title": "Export",

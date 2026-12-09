@@ -5,10 +5,16 @@ type FormField = Pick<IntegrationField, 'label' | 'type' | 'options' | 'recordTy
 
 const formFields = z.registry<FormField>();
 
-const labelled = <S extends z.ZodType>(schema: S, meta: FormField) => {
-  formFields.add(schema, meta);
+/**
+ * Registers a copy, so one schema shared by several fields (Google's three client ids) keeps
+ * each field's own label instead of the last one registered.
+ */
+const labelled = <S extends z.ZodType>(schema: S, meta: FormField): S => {
+  const own = schema.clone();
 
-  return schema;
+  formFields.add(own, meta);
+
+  return own;
 };
 
 export const field = (

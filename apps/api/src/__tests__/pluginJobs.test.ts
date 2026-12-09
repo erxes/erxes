@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import type { z } from 'zod';
 import { describeError, queue } from '~/modules/jobs/jobs';
+import { createOrganization } from '~/modules/organizations/organizations.service';
 import { pluginRoleSql } from '~/modules/plugins/pluginRole';
 import { adminDb, testDatabaseUrl, useTestDatabase } from './db';
 import { pluginApi } from './pluginApi';
@@ -201,6 +202,29 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     expect(backfills()).toEqual([t.ids.otherOrg, t.ids.org]);
 
     await t.owner().plugins.install({ name: 'hr' });
+    await settle();
+    api.jobs.length = 0;
+  });
+
+  it('runs an onInstall job in an organisation that gets the plugin installed automatically', async () => {
+    await register([...JOBS, { name: 'facts.backfill', onInstall: true }]);
+    api.jobs.length = 0;
+
+    // Auto-install (self-hosted, development) puts every plugin in a new organisation.
+    const { organization, owner } = await createOrganization({
+      subdomain: 'initech',
+      name: 'Initech',
+      owner: { email: 'o@initech.mn' },
+    });
+
+    await settle();
+
+    expect(api.jobs.filter((job) => job.name === 'facts.backfill').map((job) => job.orgId)).toEqual(
+      [organization.id],
+    );
+
+    // The other tests count two organisations with the plugin.
+    await t.client({ user: owner.id, org: organization.id }).plugins.uninstall({ name: 'hr' });
     await settle();
     api.jobs.length = 0;
   });

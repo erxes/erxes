@@ -4,6 +4,7 @@ import { Empty, cn, MemberInline, Tooltip, useFormat } from 'erxes-ui';
 import { useMemo, useState } from 'react';
 import { useLeadReport } from '~/modules/leads/useLeads';
 import { useLeadsT, useStageName } from '~/modules/leads/i18n';
+import { reportEnd } from './reportRange';
 
 /**
  * The lead report's pieces: drawn full size on Reports › Leads and as tiles
@@ -13,17 +14,9 @@ import { useLeadsT, useStageName } from '~/modules/leads/i18n';
 
 export const REPORT_RANGES = ['7', '30', '90', '365'] as const;
 
-const currentMinute = () => {
-  const now = new Date();
-
-  now.setSeconds(0, 0);
-
-  return now.getTime();
-};
-
 /** The report for people or companies over the last `days` days (to the minute, so tiles share it). */
 export const useLeadReportFor = (recordType: LeadRecordType, days: number) => {
-  const [to] = useState(currentMinute);
+  const [to] = useState(reportEnd);
 
   const range = useMemo(
     () => ({

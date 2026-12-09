@@ -538,7 +538,7 @@
       "plugins": "Your plugins",
       "plugins-description": "Every plugin you can open.",
       "core-modules": "Core modules",
-      "core-modules-description": "Contacts, segments, automations and the other core modules."
+      "core-modules-description": "Contacts, saved views, automations and the other core modules."
     }
   },
   "loading": "Loading...",
