@@ -6,7 +6,7 @@ import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { configOf, type ReceiptRow } from './plan';
 import { ownReceiptPlugins } from './plugins';
-import { selectReceipts } from './receipts.service';
+import { selectReceipts } from './receiptList';
 
 const shownReceipt = async (client: Db, id: string) =>
   oneRow(await selectReceipts(client).where(eq(ebarimtReceipts.id, id)).limit(1));

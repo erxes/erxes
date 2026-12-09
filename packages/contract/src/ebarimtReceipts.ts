@@ -42,8 +42,8 @@ export const EbarimtReceipt = createSelectSchema(ebarimtReceipts, {
     totalVat: true,
     totalCityTax: true,
     billId: true,
+    // The lottery number is kept only to print the receipt again (`printReceipt`): never listed.
     billDate: true,
-    lottery: true,
     /** The text of the receipt's QR code. */
     qrData: true,
     error: true,
@@ -54,13 +54,14 @@ export const EbarimtReceipt = createSelectSchema(ebarimtReceipts, {
   })
   .extend({
     /**
-     * Whose record it is for (`source`, `referenceType`, `referenceId`) and its currency: the
+     * Whose record it is for (`source`, `referenceType`, `referenceId`, `referenceNumber`) and its currency: the
      * invoice's, or what the plugin that recorded it said (in tögrög).
      */
     ...createSelectSchema(paymentInvoices).pick({
       source: true,
       referenceType: true,
       referenceId: true,
+      referenceNumber: true,
       currency: true,
     }).shape,
     /** A plugin sent it to its own PosAPI and recorded it here (`recordReceipt`); core never sends it. */
@@ -120,6 +121,8 @@ export const RecordedReceipt = createUpdateSchema(ebarimtReceipts, {
     /** The plugin's record it is for: `pos:order` and its id. */
     referenceType: z.string().trim().min(1).max(60),
     referenceId: z.string().trim().min(1).max(100),
+    /** The record's number people know it by (an order's `#0012`); the receipt is found by it. */
+    referenceNumber: z.string().trim().min(1).max(60).optional(),
     /** The plugin's key for this receipt; a retry with it answers the receipt recorded first. */
     dedupeKey: DedupeKey,
     /** The plugin's own invoice it is for, if any; a POS cash sale has none. */

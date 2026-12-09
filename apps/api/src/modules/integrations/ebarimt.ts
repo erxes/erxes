@@ -1,7 +1,7 @@
 import { CursorQuery } from '@erxes/core-contract';
 import { anyActive, configOf } from '~/modules/ebarimt/plan';
 import { RECEIPT_ACTIONS } from '~/modules/ebarimt/receiptActions';
-import { listReceipts } from '~/modules/ebarimt/receipts.service';
+import { listReceipts } from '~/modules/ebarimt/receiptList';
 import { countUnresolved } from '~/modules/ebarimt/unconfirmed';
 import type { PagedIntegration } from './define';
 

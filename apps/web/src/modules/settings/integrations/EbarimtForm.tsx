@@ -2,10 +2,9 @@ import type { EbarimtSettings } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { EBARIMT_TAXPAYER_URL } from '@erxes/core-contract/values';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Label, Spinner, useToast } from 'erxes-ui';
+import { Button, Checkbox, Input, InputGroup, Label, Spinner, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type DraftRule, draftRule, EbarimtRules } from './EbarimtRules';
 import { FormSection } from './FormSection';
 
 const BUSINESS_FIELDS = [
@@ -14,12 +13,13 @@ const BUSINESS_FIELDS = [
   { key: 'districtCode', label: 'District code', placeholder: '4 digits' },
   { key: 'posNo', label: 'POS number', placeholder: '' },
   { key: 'branchNo', label: 'Branch number', placeholder: '' },
+  { key: 'classificationCode', label: 'Product classification code', placeholder: '' },
 ] as const;
 
-const TAX_FIELDS = [
-  { key: 'vatPercent', label: 'VAT %', placeholder: '10' },
-  { key: 'cityTaxPercent', label: 'City tax %', placeholder: '0' },
-  { key: 'classificationCode', label: 'Product classification code', placeholder: '' },
+/** Each tax: whether lines carry it, and at what percent (0 % is a rate, not none). */
+const TAXES = [
+  { flag: 'hasVat', key: 'vatPercent', label: 'VAT', placeholder: '10' },
+  { flag: 'hasCityTax', key: 'cityTaxPercent', label: 'City tax', placeholder: '1' },
 ] as const;
 
 type TextKey =
@@ -27,9 +27,10 @@ type TextKey =
   | 'posApiUrl'
   | 'taxpayerUrl'
   | (typeof BUSINESS_FIELDS)[number]['key']
-  | (typeof TAX_FIELDS)[number]['key'];
+  | (typeof TAXES)[number]['key'];
 
 const draftOf = (saved: EbarimtSettings | null) => ({
+  flags: { hasVat: saved?.hasVat ?? true, hasCityTax: saved?.hasCityTax ?? false },
   text: {
     name: saved?.name ?? '',
     posApiUrl: saved?.posApiUrl ?? '',
@@ -43,7 +44,6 @@ const draftOf = (saved: EbarimtSettings | null) => ({
     vatPercent: String(saved?.vatPercent ?? 10),
     cityTaxPercent: String(saved?.cityTaxPercent ?? 0),
   } satisfies Record<TextKey, string>,
-  rules: (saved?.rules ?? []).map(draftRule),
 });
 
 type Draft = ReturnType<typeof draftOf>;
@@ -108,15 +108,52 @@ const useConfigSaved = (onSaved?: (config: EbarimtSettings) => void) => {
   };
 };
 
-/** What the form sends: numbers parsed, and rules that name a category or product. */
-const inputOf = (draft: Draft, rules: DraftRule[]) => ({
+/** What the form sends, numbers parsed. */
+const inputOf = (draft: Draft) => ({
   ...draft.text,
+  ...draft.flags,
   vatPercent: Number(draft.text.vatPercent || 0),
   cityTaxPercent: Number(draft.text.cityTaxPercent || 0),
-  rules: rules
-    .filter((rule) => rule.categoryIds.length || rule.productIds.length)
-    .map(({ key: _key, ...rule }) => rule),
 });
+
+/** A tax on one line: checked, every line carries it at the percent beside it. */
+const TaxRate = ({
+  label,
+  on,
+  percent,
+  placeholder,
+  onToggle,
+  onPercent,
+}: {
+  label: string;
+  on: boolean;
+  percent: string;
+  placeholder: string;
+  onToggle: (on: boolean) => void;
+  onPercent: (value: string) => void;
+}) => {
+  const id = useId();
+
+  return (
+    <div className="flex items-center gap-3">
+      <Checkbox id={id} checked={on} onCheckedChange={(checked) => onToggle(checked)} />
+      <Label htmlFor={id} variant="plain" className="min-w-24">
+        {label}
+      </Label>
+      <InputGroup className="w-28">
+        <InputGroup.Input
+          aria-label={`${label} %`}
+          inputMode="decimal"
+          value={percent}
+          placeholder={placeholder}
+          disabled={!on}
+          onChange={(event) => onPercent(event.target.value)}
+        />
+        <InputGroup.Addon align="end">%</InputGroup.Addon>
+      </InputGroup>
+    </div>
+  );
+};
 
 /** The form's groups: connection, business and taxes. */
 const FormSections = ({
@@ -177,13 +214,22 @@ const FormSections = ({
         title={t('section.taxes', 'Taxes')}
         description={t(
           'section.taxes-description',
-          'The rates every line takes, and rules for the products taxed otherwise.',
+          'The rates every line takes; Product rules tax some products otherwise.',
         )}
       >
-        <div className="grid gap-3 sm:grid-cols-3">
-          {TAX_FIELDS.map(({ key, label, placeholder }) => field(key, label, placeholder))}
+        <div className="grid gap-3 sm:grid-cols-2">
+          {TAXES.map((tax) => (
+            <TaxRate
+              key={tax.key}
+              label={t(`field.${tax.flag}`, tax.label)}
+              on={draft.flags[tax.flag]}
+              percent={text[tax.key]}
+              placeholder={tax.placeholder}
+              onToggle={(on) => setDraft({ ...draft, flags: { ...draft.flags, [tax.flag]: on } })}
+              onPercent={(value) => setDraft({ ...draft, text: { ...text, [tax.key]: value } })}
+            />
+          ))}
         </div>
-        <EbarimtRules rules={draft.rules} onChange={(rules) => setDraft({ ...draft, rules })} />
       </FormSection>
     </>
   );
@@ -214,7 +260,7 @@ export const EbarimtForm = ({
     !text.districtCode;
 
   const submit = () => {
-    const input = inputOf(draft, draft.rules);
+    const input = inputOf(draft);
 
     if (saved) update.mutate({ ...input, id: saved.id, status: saved.status });
     else create.mutate(input);

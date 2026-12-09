@@ -202,6 +202,7 @@ export const restrictedOverrides = [
       'packages/db/src/dataExtensionEnums.ts',
       'packages/db/src/emailEnums.ts',
       'packages/db/src/integrationEnums.ts',
+      'packages/db/src/ebarimtEnums.ts',
     ],
     rules: {
       'no-restricted-imports': ['error', { paths: decided, patterns: [noApps, noDriver] }],

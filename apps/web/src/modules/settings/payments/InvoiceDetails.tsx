@@ -231,7 +231,7 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
           </pre>
         )}
         <Refunds invoice={invoice} />
-        <EbarimtReceipts invoice={invoice} />
+        {can('ebarimt.view') && <EbarimtReceipts invoice={invoice} />}
         {can('payments.refund') && invoice.refundable.amount > 0 && (
           <RefundForm invoice={invoice} onDone={onClose} />
         )}

@@ -2,17 +2,11 @@ import { LEAD_SOURCES, type ViewRecordType } from '@erxes/core-contract';
 import { companies, customerCompanies, customers, type Db, leadStages } from '@erxes/core-db';
 import type { CONTENT_TYPES } from '@erxes/core-db/enums';
 import { asc, sql } from 'drizzle-orm';
-import { field, type FieldSpec } from './fieldSpec';
-import { textArray } from '@erxes/plugin-sdk/filter';
+import { field, type FieldSpec, idsNamed, storedValues } from './fieldSpec';
 import { companyDataFilterFields, dataFilterFields } from './dataFilterFields';
 import { productFields } from './productFilterFields';
+import { receiptFields } from './receiptFilterFields';
 import { relationFields } from './relationFields';
-
-/**
- * A column that stores one of fixed lower-case values (a state, a source): "is" compares the
- * value as stored instead of lower(column), so the column's index applies.
- */
-const storedValues = (names: string[]) => textArray(names.map((name) => name.toLowerCase()));
 
 export const isCompanyList = (recordType: ViewRecordType) =>
   recordType === 'company' || recordType === 'company_lead';
@@ -84,8 +78,7 @@ const lifecycleFields = (recordType: ViewRecordType, stageNames: string[]): Fiel
           field('leadStageId', 'Lead stage', 'select', sql`${table.leadStageId}`, {
             group: 'lead',
             options: stageNames,
-            lookup: (names) =>
-              sql`array(select ${leadStages.id} from ${leadStages} where lower(${leadStages.name}) = any(${textArray(names.map((name) => name.toLowerCase()))}))`,
+            lookup: idsNamed(leadStages, leadStages.id, leadStages.name),
           }),
           field(
             'leadStageChangedAt',
@@ -159,6 +152,8 @@ export const filterFields = async (
 ): Promise<FieldSpec[]> => {
   if (recordType === 'product')
     return [...(await productFields(client)), ...(await dataFilterFields(client, recordType))];
+
+  if (recordType === 'ebarimt_receipt') return receiptFields(client);
 
   const isCompany = isCompanyList(recordType);
   const stageNames = recordType === 'customer' ? [] : await stageNamesOf(client);

@@ -11,7 +11,8 @@ import type { FieldSpec } from './fieldSpec';
  * customer's company's, `subject.company.data.<key>`), and `data.<key>` as a list's sort.
  */
 
-const SOURCES: Record<ViewRecordType, { recordType: string; id: PgColumn }> = {
+/** The lists Data Extensions fields extend; eBarimt's receipts have none. */
+const SOURCES: Partial<Record<ViewRecordType, { recordType: string; id: PgColumn }>> = {
   customer: { recordType: 'core.customer', id: customers.id },
   lead: { recordType: 'core.customer', id: customers.id },
   company: { recordType: 'core.company', id: companies.id },
@@ -20,9 +21,9 @@ const SOURCES: Record<ViewRecordType, { recordType: string; id: PgColumn }> = {
 };
 
 const sourceOf = (client: Db, list: ViewRecordType) => {
-  const { recordType, id } = SOURCES[list];
+  const source = SOURCES[list];
 
-  return hostListSource(client, recordType, sql`${id}`);
+  return source ? hostListSource(client, source.recordType, sql`${source.id}`) : undefined;
 };
 
 /** The list's Data Extensions fields as filters: members' under Properties, a plugin's under its title. */

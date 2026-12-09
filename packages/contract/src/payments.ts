@@ -1,5 +1,5 @@
 import { GATEWAY_REFUND_KINDS, RECORDED_PAYMENT_METHODS } from '@erxes/core-db/enums';
-import { organizations, paymentInvoices, paymentRefunds } from '@erxes/core-db/schema';
+import { organizations, paymentInvoices } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema } from 'drizzle-zod';
@@ -13,6 +13,9 @@ import { InvoiceLine, InvoiceLineInput } from './invoiceLines';
 import { IntegrationConnection } from './integrations';
 import { MethodShare } from './paymentMethods';
 import { PayerInstructions } from './paymentPayer';
+import { Refund, RefundRequest } from './paymentRefunds';
+
+export { Refund, RefundRequest } from './paymentRefunds';
 
 /** The caller's own data on an invoice (order lines, room number): at most 8 KB of JSON, returned in events. */
 export const InvoiceMetadata = z
@@ -27,6 +30,8 @@ export const InvoiceFields = z.object({
   /** The caller's record it is for: `order` and its id. */
   referenceType: z.string().trim().min(1).max(60),
   referenceId: z.string().trim().min(1).max(100),
+  /** The record's number people know it by (an order's `#0012`); its eBarimt receipts are found by it. */
+  referenceNumber: z.string().trim().min(1).max(60).optional(),
   dedupeKey: DedupeKey.optional(),
   metadata: InvoiceMetadata.optional(),
   lines: z.array(InvoiceLineInput).max(100).optional(),
@@ -76,6 +81,7 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     /** The caller's record it is for (`order` and its id). */
     referenceType: true,
     referenceId: true,
+    referenceNumber: true,
     status: true,
     metadata: true,
     lines: true,
@@ -103,44 +109,11 @@ export const Invoice = createSelectSchema(paymentInvoices, {
 
 export type Invoice = z.infer<typeof Invoice>;
 
-export const Refund = createSelectSchema(paymentRefunds, {
-  id: Id,
-  invoiceId: Id,
-  amount: int,
-  createdAt: isoDate,
-}).pick({
-  id: true,
-  invoiceId: true,
-  amount: true,
-  reason: true,
-  /** `gateway`: sent through it; `manual`: the organisation paid it back itself and recorded it. */
-  method: true,
-  status: true,
-  error: true,
-  /** Who asked: a team member (`requestedBy` = user id), a plugin (its name) or `system`. */
-  requestedByType: true,
-  requestedBy: true,
-  createdAt: true,
-});
-
-export type Refund = z.infer<typeof Refund>;
-
 export const PaymentSettings = createSelectSchema(organizations, {
   defaultGatewayId: () => Id.nullable(),
 }).pick({ defaultGatewayId: true });
 
 export type PaymentSettings = z.infer<typeof PaymentSettings>;
-
-/** Money back for a paid invoice: all that is left unless `amount`. */
-export const RefundRequest = z.object({
-  id: Id,
-  amount: z.int().min(1).optional(),
-  reason: z.string().trim().min(1).max(255),
-  manual: z.boolean().default(false),
-  dedupeKey: DedupeKey.optional(),
-});
-
-export type RefundRequest = z.infer<typeof RefundRequest>;
 
 /** A payment taken outside a gateway, recorded as a paid invoice. */
 export const RecordedPayment = InvoiceFields.extend({

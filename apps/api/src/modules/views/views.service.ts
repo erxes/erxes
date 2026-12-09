@@ -25,13 +25,19 @@ const isCoreList = (recordType: ViewListType): recordType is ViewRecordType =>
  * What a list's views need: to see the list, and to share a view or change a shared one. A
  * plugin's list needs neither: the plugin's own API decides what its list shows.
  */
-const corePermissions = (recordType: ViewRecordType) =>
-  recordType === 'product'
-    ? { see: null, share: 'products.manage' }
-    : { see: 'contacts.view', share: 'contacts.edit' };
+const CONTACTS = { see: 'contacts.view', share: 'contacts.edit' } as const;
+
+const CORE_PERMISSIONS = {
+  customer: CONTACTS,
+  lead: CONTACTS,
+  company: CONTACTS,
+  company_lead: CONTACTS,
+  product: { see: null, share: 'products.manage' },
+  ebarimt_receipt: { see: 'ebarimt.view', share: 'ebarimt.view' },
+} as const satisfies Record<ViewRecordType, { see: string | null; share: string }>;
 
 const permissionsOf = (recordType: ViewListType) =>
-  isCoreList(recordType) ? corePermissions(recordType) : { see: null, share: null };
+  isCoreList(recordType) ? CORE_PERMISSIONS[recordType] : { see: null, share: null };
 
 /** The member may see the list the views are of. */
 const assertSees = (recordType: ViewListType) => {
@@ -44,7 +50,7 @@ const assertSees = (recordType: ViewListType) => {
 const withEditable = () => {
   const mayShare = sql.join(
     VIEW_RECORD_TYPES.map(
-      (type) => sql`when ${type} then ${callerCan(corePermissions(type).share)}`,
+      (type) => sql`when ${type} then ${callerCan(CORE_PERMISSIONS[type].share)}`,
     ),
     sql` `,
   );
