@@ -1,3 +1,4 @@
+import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import type { Session } from '@erxes/core-contract';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -190,7 +191,7 @@ const useEnterApp = () => {
 
   return (session: Session) => {
     signedIn(session);
-    void navigate(paths.home, { replace: true });
+    void navigate(paths.home, { replace: true, state: LANDING });
   };
 };
 

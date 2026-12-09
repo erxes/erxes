@@ -8,6 +8,7 @@ import { usePlugins } from '~/modules/plugins/usePlugins';
 import { OnboardingGuard } from '~/modules/onboarding/OnboardingGuard';
 import { MainLayout } from './MainLayout';
 import { NotFoundPage } from './NotFoundPage';
+import { StartRoute } from './StartRoute';
 
 // Every page is its own chunk, fetched the first time it opens.
 const HomePage = lazyNamed(() => import('~/modules/home/HomePage'), 'HomePage');
@@ -104,7 +105,7 @@ export const AppRoutes = () => (
         </OnboardingGuard>
       }
     >
-      <Route index element={<HomePage />} />
+      <Route index element={<StartRoute home={<HomePage />} />} />
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />
       <Route path="automations/*" element={<AutomationsRoutes />} />

@@ -8,6 +8,7 @@ import {
   IconSettings,
   IconSpeakerphone,
 } from '@tabler/icons-react';
+import { CORE_APP_PERMISSIONS, CoreAppPath } from '@erxes/core-contract/authAppearance';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '~/modules/auth/session';
@@ -34,21 +35,21 @@ export const SETTINGS_APP: NavApp = {
   kind: 'core',
 };
 
-const CORE_APPS: NavApp[] = [
-  { id: 'contacts', label: 'Contacts', icon: IconAddressBook, path: 'contacts', kind: 'core' },
-  { id: 'products', label: 'Products', icon: IconPackage, path: 'products', kind: 'core' },
-  { id: 'automations', label: 'Automations', icon: IconBolt, path: 'automations', kind: 'core' },
-  {
-    id: 'broadcasts',
-    label: 'Broadcasts',
-    icon: IconSpeakerphone,
-    path: 'broadcasts',
-    kind: 'core',
-  },
-  { id: 'reports', label: 'Reports', icon: IconChartPie, path: 'reports', kind: 'core' },
-  // Custom objects' records (Data Extensions), each object in the app's sidebar.
-  { id: 'objects', label: 'Objects', icon: IconBox, path: 'objects', kind: 'core' },
-];
+const CORE_APP_LOOKS: Record<CoreAppPath, Pick<NavApp, 'label' | 'icon'>> = {
+  contacts: { label: 'Contacts', icon: IconAddressBook },
+  products: { label: 'Products', icon: IconPackage },
+  automations: { label: 'Automations', icon: IconBolt },
+  broadcasts: { label: 'Broadcasts', icon: IconSpeakerphone },
+  reports: { label: 'Reports', icon: IconChartPie },
+  objects: { label: 'Objects', icon: IconBox },
+};
+
+const CORE_APPS = CoreAppPath.options.map((path) => ({
+  id: path,
+  path,
+  kind: 'core' as const,
+  ...CORE_APP_LOOKS[path],
+}));
 
 /** A core app's name in the member's language; a plugin's comes from its own text (`usePluginText`). */
 export const useCoreAppLabel = () => {
@@ -66,15 +67,10 @@ export const useNavApps = (): NavApp[] => {
 
   return [
     ...CORE_APPS.filter((app) => {
-      if (app.id === 'automations') return can('automations.view');
+      const permission = CORE_APP_PERMISSIONS[app.path];
+      const allowed = permission === null || can(permission);
 
-      if (app.id === 'broadcasts') return can('broadcasts.view');
-
-      if (app.id === 'objects') return can('objects.view');
-
-      return app.id === 'reports'
-        ? can('contacts.view') || pluginReportsOf(plugins, can).length > 0
-        : true;
+      return app.path === 'reports' ? allowed || pluginReportsOf(plugins, can).length > 0 : allowed;
     }).map((app) => ({ ...app, label: coreLabel(app) })),
     ...plugins.flatMap(({ remote, config, extends: extended }) =>
       pluginApps(config).map((app): NavApp => ({

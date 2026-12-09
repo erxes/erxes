@@ -14,6 +14,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   navPosition: 'start',
   frameColor: 'indigo',
   animate: true,
+  startPage: null,
 };
 
 /** The member's choices with the defaults filled in, so a session without them still draws. */
