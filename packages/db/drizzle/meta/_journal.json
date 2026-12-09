@@ -1310,6 +1310,13 @@
       "when": 1796781124605,
       "tag": "0186_free_deleted_workspace_subdomains",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796783083355,
+      "tag": "0187_organization_deleted_at",
+      "breakpoints": true
     }
   ]
 }

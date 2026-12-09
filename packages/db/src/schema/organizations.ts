@@ -34,7 +34,7 @@ export interface MemberRestrictions {
   allDepartmentsUserIds: string[];
 }
 
-/** A tenant. `id` is permanent; `subdomain` may change (never reused). */
+/** A tenant. `id` is permanent; `subdomain` may change, and a deleted one's is free again. */
 export const organizations = pgTable(
   'organizations',
   {
@@ -63,6 +63,15 @@ export const organizations = pgTable(
       .notNull(),
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
+    /**
+     * When erxes.io deleted it: nobody gets in, a background job removes it, and its subdomain is
+     * free for a new organisation at once.
+     */
+    deletedAt: timestamp({ withTimezone: true, mode: 'date' }),
   },
-  (table) => [uniqueIndex('core_organizations_subdomain_key').on(sql`lower(${table.subdomain})`)],
+  (table) => [
+    uniqueIndex('core_organizations_subdomain_key')
+      .on(sql`lower(${table.subdomain})`)
+      .where(sql`${table.deletedAt} is null`),
+  ],
 );

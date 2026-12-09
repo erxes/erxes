@@ -16,6 +16,7 @@ import {
 import { effectivePermissions } from '~/modules/roles/roles.service';
 import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
 import { and, eq, sql } from 'drizzle-orm';
+import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { hashPassword, isCurrentPasswordHash, verifyPassword } from '~/lib/crypto';
@@ -51,7 +52,7 @@ const findAccount = async (email: string, subdomain: string | undefined) => {
           eq(users.canSignIn, true),
           // erxes support comes in only through erxes.io's link.
           eq(users.isSupport, false),
-          subdomain ? sql`lower(${organizations.subdomain}) = ${subdomain}` : undefined,
+          subdomain ? atSubdomain(subdomain) : notDeleted,
         ),
       )
       .limit(2),
@@ -98,7 +99,7 @@ const recordFailure = async (
       tx
         .select({ id: organizations.id })
         .from(organizations)
-        .where(sql`lower(${organizations.subdomain}) = ${subdomain}`)
+        .where(atSubdomain(subdomain))
         .limit(1),
     );
 
