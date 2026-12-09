@@ -33,18 +33,14 @@ export const Field = ({
   return (
     <div
       style={{ '--weight': weight }}
-      className={cn(
-        'flex min-w-0 flex-col gap-1.5',
-        question && '@container gap-5',
-        weighted(weight),
-      )}
+      className={cn('flex min-w-0 flex-col gap-1.5', question && 'gap-5', weighted(weight))}
     >
       {label && (
         <Label htmlFor={htmlFor} variant={question ? 'question' : plain ? 'plain' : 'default'}>
           {label}
         </Label>
       )}
-      {children}
+      {question ? <div className="@container w-full">{children}</div> : children}
     </div>
   );
 };

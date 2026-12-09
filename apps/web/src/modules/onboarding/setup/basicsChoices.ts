@@ -63,7 +63,8 @@ export const toggled = (picked: Picked, key: string, multiple: boolean): Picked 
 };
 
 export const answered = (picked: Picked) =>
-  picked.keys.some((key) => key !== OTHER) || picked.other.trim() !== '';
+  picked.keys.some((key) => key !== OTHER) ||
+  (picked.keys.includes(OTHER) && picked.other.trim() !== '');
 
 export const described = (picked: Picked, options: readonly OptionCard<string>[]) =>
   [
