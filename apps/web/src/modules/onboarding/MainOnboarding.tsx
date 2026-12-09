@@ -9,6 +9,7 @@ import { Navigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { QueryState } from '~/components/QueryState';
+import { LANDING } from '~/lib/landing';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { hasAiProvider } from '~/modules/assistant/providers';
@@ -115,7 +116,7 @@ export const MainOnboarding = () => {
 
   useWelcomeHotkeyScope();
 
-  if (!needsOnboarding) return <Navigate to={paths.home} replace />;
+  if (!needsOnboarding) return <Navigate to={paths.home} replace state={LANDING} />;
 
   if (!hasPassword && !plan.data) {
     return (
