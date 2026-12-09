@@ -4,6 +4,7 @@ import {
   IconEdit,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
+  IconPlus,
   IconSearch,
   IconSettings,
   IconX,
@@ -219,17 +220,16 @@ export const RailContent = ({
           </IconTip>
         )}
       </div>
-      <Button
-        variant="secondary"
-        tone="primary"
-        fill="tint"
-        size="lg"
-        className="w-full"
+      <button
+        type="button"
         onClick={onNewChat}
+        className="group flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-full px-2 text-sm font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:shadow-focus"
       >
-        <IconEdit />
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+          <IconPlus aria-hidden className="size-3" />
+        </span>
         {t('new-chat', 'New chat')}
-      </Button>
+      </button>
       <SearchBox value={text} focus={focusSearch} onChange={setText} />
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         <Suspense fallback={<RailSkeleton />}>
