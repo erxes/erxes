@@ -36,14 +36,16 @@
  * plugin decides what earns how much. Paying with points: spend them, then record the payment
  * (or create the invoice) with `pointsAmount`, their money worth. Reverse the spend only when core
  * refused that call or the invoice ended (`core.payment.cancelled`, `core.payment.expired`); after
- * a timeout, call again with the same `dedupeKey`, since the invoice may exist and count the points.
- * A new attempt after a reversal spends under a new key (`order:<id>:points:2`): the old key
- * answers the entry that was reversed and takes nothing.
+ * a timeout, call again with the same keys, since the invoice may exist and count the points.
+ * Each payment attempt has its own keys, for the spend, the invoice and the reversal: an old key
+ * answers what it did the first time (a reversed spend, an ended invoice) and does nothing new.
  *
  *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
  *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });
- *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `order:${order.id}:points` });
- *   await core.forOrg(orgId).loyalty.reverse({ reverses: `order:${order.id}:points`, dedupeKey: `order:${order.id}:unpaid` });
+ *   const pay = `order:${order.id}:pay:${attempt}`;   // a new attempt after a reversal: attempt + 1
+ *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `${pay}:points` });
+ *   await core.forOrg(orgId).payments.createInvoice({ ...invoice, pointsAmount, dedupeKey: pay });
+ *   await core.forOrg(orgId).loyalty.reverse({ reverses: `${pay}:points`, dedupeKey: `${pay}:back` });
  *
  * In tests, `loyaltyDouble()` from `@erxes/plugin-sdk/testing` stands in for core's loyalty.
  *
