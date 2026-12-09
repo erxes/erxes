@@ -9,6 +9,9 @@ import { useSaas } from './saasSupport';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
+/** The workspace erxes.io makes at the deleted one's address. */
+const NEW_ACME = 'newAcme000000001';
+
 const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
 
 /** What is left of an organisation, read as the owner (no row level security). */
@@ -91,13 +94,21 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
     expect((await leftOf(t.ids.org)).organization).toBe(1);
   });
 
-  it('locks everyone out at once, then deletes the workspace, its plugin data and its files', async () => {
+  it('locks everyone out and frees its address at once, then deletes the workspace, its plugin data and its files', async () => {
     const answer = await fromErxesIo('DELETE', `/organizations/${t.ids.org}`);
 
     expect(answer).toEqual({ status: 202, body: { organizationStatus: 'deleting' } });
     await expect(t.owner().customers.list({})).rejects.toMatchObject({
       code: 'ORGANIZATION_DISABLED',
     });
+
+    // erxes.io may make a workspace at the same address before the deletion finishes.
+    const again = await fromErxesIo('PUT', `/organizations/${NEW_ACME}`, {
+      organization: { subdomain: 'acme', name: 'Acme again' },
+      owner: { email: 'owner@acme.mn' },
+    });
+
+    expect(again.status).toBe(201);
 
     await settle();
 
@@ -112,23 +123,24 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
     expect(existsSync(localPath(fileKey))).toBe(false);
   });
 
-  it('leaves the other workspace as it was', async () => {
+  it('leaves the other workspaces as they were, the new one at its address too', async () => {
     expect(await leftOf(t.ids.otherOrg)).toMatchObject({
       organization: 1,
       users: 1,
       employees: 1,
     });
     expect((await t.other().customers.list({})).totalCount).toBe(0);
+
+    const [made] = await adminDb()
+      .select({ subdomain: organizations.subdomain })
+      .from(organizations)
+      .where(eq(organizations.id, NEW_ACME));
+
+    expect(made).toEqual({ subdomain: 'acme' });
+    expect((await leftOf(NEW_ACME)).users).toBe(1);
   });
 
-  it('answers 404 once it is gone, and its address is free again', async () => {
+  it('answers 404 once it is gone', async () => {
     expect((await fromErxesIo('DELETE', `/organizations/${t.ids.org}`)).status).toBe(404);
-
-    const again = await fromErxesIo('PUT', '/organizations/newAcme000000001', {
-      organization: { subdomain: 'acme', name: 'Acme again' },
-      owner: { email: 'owner@acme.mn' },
-    });
-
-    expect(again.status).toBe(201);
   });
 });

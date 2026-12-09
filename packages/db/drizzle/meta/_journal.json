@@ -1303,6 +1303,13 @@
       "when": 1796779698596,
       "tag": "0185_drop_example_data_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1796781124605,
+      "tag": "0186_free_deleted_workspace_subdomains",
+      "breakpoints": true
     }
   ]
 }
