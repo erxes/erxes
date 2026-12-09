@@ -244,6 +244,10 @@ export const ERRORS = {
 
   // erxes.io: workspaces and sign-in links (saas.http.ts).
   OWNER_REQUIRED: { status: 400 },
+  /** The workspace was deleted: restore it before changing it. */
+  WORKSPACE_DELETED: { status: 409 },
+  /** Its purge has started (or is due): it can no longer be restored. */
+  RESTORE_TOO_LATE: { status: 409 },
   TOKEN_USED: { status: 400 },
   NOT_A_MEMBER: { status: 403 },
 
