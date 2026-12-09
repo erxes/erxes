@@ -78,6 +78,7 @@ const NameField = ({
         src={user.avatarUrl}
         name={name || (user.email ?? '')}
         onSave={onAvatar}
+        size="xl"
         className="size-12 shrink-0"
       />
       <div className="flex flex-1 flex-col gap-1.5">

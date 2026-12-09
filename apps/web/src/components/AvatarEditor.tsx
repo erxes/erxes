@@ -1,126 +1,200 @@
-import { IconCamera, IconTrash } from '@tabler/icons-react';
-import { Avatar, Button, cn, Popover, readImage, Upload } from 'erxes-ui';
+import { IconCamera, IconUser, IconX } from '@tabler/icons-react';
+import { Avatar, type AvatarProps, cn, readImage, useUpload } from 'erxes-ui';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { initials } from './UserAvatar';
 
-/** An upload's address once stored: previews (`data:`, `blob:`) are never saved. */
-const storedUrl = (value: { url?: string } | null | undefined) => {
-  const url = value?.url ?? '';
+const isStoredAddress = (url: string) => url !== '' && !/^(data|blob):/.test(url);
 
-  return /^(data|blob):/.test(url) ? undefined : url;
+const firstImage = (files: FileList | null) => {
+  const image = Array.from(files ?? []).find((file) => file.type.startsWith('image/'));
+
+  if (!image) return null;
+
+  const list = new DataTransfer();
+
+  list.items.add(image);
+
+  return list.files;
 };
 
-/** The picture and its upload controls: preview (click to choose a file), Upload, Remove. */
-const AvatarUpload = ({
-  value,
-  onChange,
-  compact,
-}: {
-  value: string;
-  onChange: (url: string | null) => void;
-  /** One form row high (32px) instead of the 64px preview. */
-  compact?: boolean;
-}) => {
-  const { t } = useTranslation('common', { keyPrefix: 'avatar' });
-  // In a form row the buttons match the row's 28px inputs.
-  const buttonSize = compact ? 'default' : 'sm';
+type Pending = { preview?: string; url?: string };
 
-  return (
-    <Upload.Root
-      // Its own preview of the last upload is dropped when the saved picture changes (removed, replaced).
-      key={value || 'none'}
-      value={value}
-      onChange={(next) => {
-        const url = storedUrl('url' in next ? next : null);
+const usePictureUpload = (src: string | null | undefined, onSave: (url: string | null) => void) => {
+  const { isLoading, upload } = useUpload();
+  const [pending, setPending] = useState<Pending | null>(null);
 
-        if (url !== undefined) onChange(url || null);
-      }}
-      className="items-center"
-    >
-      <Upload.Preview variant="avatar" size={compact ? 'sm' : 'default'} />
-      <div className={cn('flex gap-1.5', compact ? 'items-center' : 'flex-col')}>
-        <Upload.Button size={buttonSize} variant="outline" type="button" />
-        {/* Clears the picture; the stored file stays (erxes-ui's remove button would delete it by name). */}
-        {value && (
-          <Button
-            size={buttonSize}
-            variant="ghost"
-            type="button"
-            tone="muted"
-            onClick={() => onChange(null)}
-          >
-            <IconTrash />
-            {t('remove', 'Remove')}
-          </Button>
-        )}
-      </div>
-    </Upload.Root>
-  );
+  const start = (files: FileList | null) => {
+    const image = firstImage(files);
+
+    if (!image || isLoading) return;
+
+    setPending({});
+    upload({
+      files: image,
+      afterRead: ({ result }) => {
+        if (typeof result === 'string') {
+          setPending((current) => current && { ...current, preview: result });
+        }
+      },
+      afterUpload: ({ response }) => {
+        if (!isStoredAddress(response)) return;
+
+        setPending((current) => ({ ...current, url: response }));
+        onSave(response);
+      },
+    });
+  };
+
+  const remove = () => {
+    setPending(null);
+    onSave(null);
+  };
+
+  const settle = () => {
+    if (pending?.url !== undefined && pending.url === src) setPending(null);
+  };
+
+  const preview = pending && (isLoading || pending.url) ? pending.preview : undefined;
+
+  return { uploading: isLoading, preview, start, remove, settle };
 };
 
-/**
- * A record's picture in its header (customer, company, team member), as erxes
- * does: who may edit it clicks it — a camera shows on hover — and uploads,
- * changes or removes the picture; saved as soon as the upload is stored.
- */
-export const AvatarEditor = ({
+const Picture = ({
   src,
   name,
-  onSave,
-  canEdit = true,
-  className,
+  preview,
+  onLoad,
 }: {
+  src?: string | null;
+  name?: string;
+  preview?: string;
+  onLoad?: () => void;
+}) => (
+  <>
+    <Avatar.Image src={readImage(src)} onLoad={onLoad} />
+    <Avatar.Fallback>{name ? initials(name) : <IconUser className="size-4" />}</Avatar.Fallback>
+    {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
+  </>
+);
+
+const RemoveBadge = ({ label, onRemove }: { label: string; onRemove: () => void }) => (
+  <button
+    type="button"
+    aria-label={label}
+    title={label}
+    onClick={onRemove}
+    className="absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground opacity-0 shadow-sm transition-opacity outline-offset-1 group-focus-within/picker:opacity-100 group-hover/picker:opacity-100 pointer-coarse:opacity-100 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+  >
+    <IconX className="size-3" />
+  </button>
+);
+
+const PickButton = ({
+  label,
+  uploading,
+  dragging,
+  onPick,
+  children,
+}: {
+  label: string;
+  uploading: boolean;
+  dragging: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    type="button"
+    aria-label={label}
+    title={label}
+    aria-busy={uploading}
+    disabled={uploading}
+    onClick={onPick}
+    className={cn(
+      'group relative block size-full cursor-pointer rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-progress',
+      dragging && 'outline-2 outline-primary',
+    )}
+  >
+    {children}
+    {!uploading && (
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
+          dragging && 'opacity-100',
+        )}
+      >
+        <IconCamera className="size-4" />
+      </span>
+    )}
+  </button>
+);
+
+type AvatarEditorProps = {
   src?: string | null;
   name?: string;
   onSave: (url: string | null) => void;
   canEdit?: boolean;
+  size?: AvatarProps['size'];
   className?: string;
-}) => {
+};
+
+const AvatarPicker = ({ src, name, onSave, size, className }: AvatarEditorProps) => {
   const { t } = useTranslation('common', { keyPrefix: 'avatar' });
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const { uploading, preview, start, remove, settle } = usePictureUpload(src, onSave);
 
-  const picture = (
-    <>
-      <Avatar.Image src={readImage(src ?? undefined)} />
-      <Avatar.Fallback>{name?.charAt(0)}</Avatar.Fallback>
-    </>
-  );
-
-  if (!canEdit) {
-    return (
-      <Avatar size="lg" className={cn('size-7 flex-none', className)}>
-        {picture}
-      </Avatar>
-    );
-  }
-
-  // The avatar is the trigger, so the focus ring follows its round edge.
   return (
-    <Popover>
-      <Popover.Trigger
-        nativeButton={false}
-        render={<Avatar size="lg" className={cn('group size-7 flex-none', className)} />}
-        aria-label={t('change', 'Change picture')}
-        title={t('change', 'Change picture')}
+    <div
+      className={cn('group/picker relative size-7 flex-none', className)}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(!uploading);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        start(event.dataTransfer.files);
+      }}
+    >
+      <PickButton
+        label={t('change', 'Change picture')}
+        uploading={uploading}
+        dragging={dragging}
+        onPick={() => inputRef.current?.click()}
       >
-        {picture}
-        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-data-popup-open:opacity-100">
-          <IconCamera className="size-3.5" />
-        </span>
-      </Popover.Trigger>
-      <Popover.Content align="start" sideOffset={8} className="w-64">
-        <div className="space-y-3">
-          <p className="text-sm font-medium">{t('title', 'Picture')}</p>
-          <AvatarUpload value={src ?? ''} onChange={onSave} />
-        </div>
-      </Popover.Content>
-    </Popover>
+        <Avatar size={size} className="size-full">
+          <Picture src={src} name={name} preview={preview} onLoad={settle} />
+        </Avatar>
+      </PickButton>
+      {uploading && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-1 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
+        />
+      )}
+      {src && !uploading && <RemoveBadge label={t('remove', 'Remove picture')} onRemove={remove} />}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          start(event.target.files);
+          event.target.value = '';
+        }}
+      />
+    </div>
   );
 };
 
-/** The same controls as a form field (the add forms), saved with the form. */
-export const AvatarUploadField = ({
-  value,
-  onChange,
-}: {
-  value: string | null;
-  onChange: (url: string | null) => void;
-}) => <AvatarUpload value={value ?? ''} onChange={onChange} compact />;
+export const AvatarEditor = ({ canEdit = true, size = 'lg', ...props }: AvatarEditorProps) =>
+  canEdit ? (
+    <AvatarPicker size={size} {...props} />
+  ) : (
+    <Avatar size={size} className={cn('size-7 flex-none', props.className)}>
+      <Picture src={props.src} name={props.name} />
+    </Avatar>
+  );

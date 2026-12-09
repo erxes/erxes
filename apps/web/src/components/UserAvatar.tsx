@@ -1,6 +1,6 @@
 import { AiMark, Avatar, type AvatarProps, cn } from 'erxes-ui';
 
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name
     .split(/[\s@._-]+/)
     .filter(Boolean)
