@@ -49,7 +49,8 @@ test('an invited member sets up their own start page and notifications, one ques
   await expectAccessibleInBothThemes(page);
   await page.getByRole('radio', { name: /^Sales/ }).click();
 
-  await expect(question(page, 'What will you focus on first?')).toBeVisible();
+  await expect(question(page, 'What will you work on first?')).toBeVisible();
+  await page.getByRole('checkbox', { name: /^Contacts/ }).click();
   await page.getByRole('button', { name: 'Make my plan' }).click();
 
   await expect(question(page, 'Where should erxes open for you?')).toBeVisible();

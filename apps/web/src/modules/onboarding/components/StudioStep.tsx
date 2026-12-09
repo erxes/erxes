@@ -1,13 +1,13 @@
 import { IconArrowRight } from '@tabler/icons-react';
 import { Button, Spinner } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Attachments, useAttachments } from '~/modules/assistant/useAttachments';
 import { useConversation } from '~/modules/assistant/useConversation';
-import { useSession } from '~/modules/auth/session';
 import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
+import { Basics } from '../setup/Basics';
 import { SetupRail } from '../setup/SetupRail';
 import { SetupStage } from '../setup/SetupStage';
 import { onboardingThreadState, useOnboardingScope } from '../state/onboardingState';
@@ -81,7 +81,6 @@ const Studio = ({
   onReset: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const { organization } = useSession();
   const flow = useOnboardingFlow();
   const scope = useOnboardingScope();
   const [threadId, setThreadId] = useAtom(onboardingThreadState(scope));
@@ -95,23 +94,19 @@ const Studio = ({
   );
 
   const running = view.busy || (threadId !== null && view.watch.isPending);
-  const autoStarted = useRef(false);
-  const idle = threadId === null && !view.busy && view.sendError === null;
+  const [first, setFirst] = useState<string | null>(null);
   const [plan, setPlan] = useState<HTMLElement | null>(null);
+  const asking = threadId === null && first === null;
 
-  const start = useEffectEvent(() =>
-    view.send(asMessage(t(flow.start, { organization: organization.name }))),
-  );
-
-  useEffect(() => {
-    if (!idle || autoStarted.current) return;
-
-    autoStarted.current = true;
-    start();
-  }, [idle]);
+  const begin = (message: string) => {
+    setFirst(message);
+    view.send(asMessage(message));
+  };
 
   const resume = () => {
-    if (!running) view.send(asMessage(t('ask-continue')));
+    if (running) return;
+
+    view.send(asMessage(threadId === null && first ? first : t('ask-continue')));
   };
 
   return (
@@ -119,16 +114,20 @@ const Studio = ({
       <SetupRail onSlot={setPlan} />
       <main className="flex min-w-0 flex-1 flex-col px-6 py-10 sm:px-10 lg:px-14 lg:py-14">
         <div className="flex w-full max-w-2xl flex-1 flex-col">
-          <SetupStage
-            view={view}
-            threadId={threadId}
-            running={running}
-            attachments={attachments}
-            plan={plan}
-            onResume={resume}
-            onReset={onReset}
-            done={<Done finish={finish} onResume={resume} />}
-          />
+          {asking ? (
+            <Basics onDone={begin} />
+          ) : (
+            <SetupStage
+              view={view}
+              threadId={threadId}
+              running={running}
+              attachments={attachments}
+              plan={plan}
+              onResume={resume}
+              onReset={onReset}
+              done={<Done finish={finish} onResume={resume} />}
+            />
+          )}
         </div>
       </main>
     </div>

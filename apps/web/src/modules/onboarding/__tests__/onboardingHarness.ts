@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
 import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
-import { click } from './onboardingActions';
+import { click, pick } from './onboardingActions';
 import { OPENAI, threadRow } from './onboardingFixtures';
 
 export {
@@ -190,14 +190,21 @@ export const callsTo = (path: string) =>
 export const STARTED = {
   message: {
     parts: [
-      { type: 'text', text: 'Start setting up Acme.' },
+      { type: 'text', text: 'Start setting up Acme. Business: Store. Set up first: Contacts.' },
       { type: 'data-page', data: { path: '/welcome' } },
     ],
   },
 };
 
-export const enterSetup = async () => {
+export const answerBasics = async (who = 'Store') => {
+  await pick(who);
+  await pick('Contacts');
+  await click('Make my plan');
+};
+
+export const enterSetup = async (who = 'Store') => {
   await click('Continue');
+  await answerBasics(who);
   await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1), { timeout: 10_000 });
 };
 

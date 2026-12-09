@@ -9,22 +9,6 @@ export interface MemberTurn {
 
 const block = (lines: string[]) => ['<a2ui>', ...lines, '</a2ui>'].join('\n');
 
-const MEMBER_ROLE = block([
-  'surface("member-role")',
-  '$/form/role = []',
-  'root = Ask("What is your role?", role, next)',
-  'role = ChoicePicker(_, "mutuallyExclusive", [{label: "Sales", value: "sales", icon: "briefcase", hint: "Leads and deals"}, {label: "Support", value: "support", icon: "message", hint: "Answer customers"}, {label: "Marketing", value: "marketing", icon: "megaphone", hint: "Campaigns"}, {label: "Operations", value: "operations", icon: "settings", hint: "Keep things running"}], $/form/role, "cards", other=true)',
-  'next = Button(Text("Continue"), "primary", Event("onboarding_step", {role: $/form/role}))',
-]);
-
-const MEMBER_FOCUS = block([
-  'surface("member-focus")',
-  '$/form/memberFocus = ["customers"]',
-  'root = Ask("What will you focus on first?", memberFocus, next)',
-  'memberFocus = ChoicePicker(_, "multipleSelection", [{label: "Customers", value: "customers", icon: "users", hint: "Find and follow up"}, {label: "Products", value: "products", icon: "package", hint: "Catalog and prices"}, {label: "Broadcasts", value: "broadcasts", icon: "megaphone", hint: "Email and SMS"}], $/form/memberFocus, "cards", other=true)',
-  'next = Button(Text("Make my plan"), "primary", Event("onboarding_step", {memberFocus: $/form/memberFocus}))',
-]);
-
 const plan = (id: string, start: string, notify: string) =>
   block([
     `surface("${id}")`,
@@ -95,13 +79,11 @@ const memberStep = (turn: MemberTurn): Reply | null => {
     return page ? afterTool(turn, 'setStartPage', { page }, NOTIFY) : { text: NOTIFY };
   }
 
-  if (seen.includes('"memberFocus"')) return { text: START_PAGE };
-
-  return seen.includes('"role"') ? { text: MEMBER_FOCUS } : null;
+  return null;
 };
 
 export const memberOnboardingReply = (turn: MemberTurn): Reply | null => {
   if (turn.seen.includes('"event":"onboarding_step"')) return memberStep(turn);
 
-  return turn.asked.startsWith('Start my personal setup') ? { text: MEMBER_ROLE } : null;
+  return turn.asked.startsWith('Start my personal setup') ? { text: START_PAGE } : null;
 };

@@ -27,7 +27,9 @@ export const setupOpened = () =>
 
 const option = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="checkbox"]')].find(
-    (element) => element.textContent?.trim() === name,
+    (element) =>
+      element.textContent?.trim() === name ||
+      element.querySelector('.font-medium')?.textContent === name,
   );
 
 export const pick = async (name: string) => {

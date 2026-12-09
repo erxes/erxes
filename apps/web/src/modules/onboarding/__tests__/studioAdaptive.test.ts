@@ -6,11 +6,11 @@ import type * as Attachments from '~/modules/assistant/attachments';
 import { MainOnboarding } from '../MainOnboarding';
 import {
   AI,
+  answerBasics,
   attach,
   button,
   callsTo,
   click,
-  enterSetup,
   pick,
   remember,
   render,
@@ -23,7 +23,12 @@ import {
   type,
   unmount,
 } from './onboardingHarness';
-import { FOCUS, IMPORT, KIND, member, said } from './studioReplies';
+import { FOCUS, IMPORT, KIND, member, PLAIN_FORM, said } from './studioReplies';
+
+const shownHeadings = () =>
+  [...document.querySelectorAll('h2')]
+    .filter((heading) => !heading.closest('[hidden]'))
+    .map((heading) => heading.textContent);
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
@@ -90,19 +95,61 @@ const action = (surfaceId: string, context: Record<string, unknown>) => ({
 });
 
 describe('entering the setup step', () => {
-  it('starts the agent once from /welcome, even in StrictMode, with no fixed questions', async () => {
+  it('asks the basics on the page, then starts the agent once with the answers, even in StrictMode', async () => {
     state.providers = [AI];
     await render(createElement(StrictMode, null, createElement(MainOnboarding)));
-    await enterSetup();
+    await click('Continue');
+
+    await vi.waitFor(() => expect(shownHeadings()).toContain('What kind of business is Acme?'));
+    expect(callsTo('/assistant/send')).toEqual([]);
+
+    await answerBasics();
     await vi.waitFor(() => expect(text()).toContain('Acme is ready'), { timeout: 10_000 });
     await settle();
 
     expect(callsTo('/assistant/send')).toMatchObject([STARTED]);
     expect(sent(0)).not.toHaveProperty('threadId');
+  });
 
-    for (const fixed of ['Sales & CRM', 'Nowhere yet', 'Facebook Messenger', 'Website chat']) {
-      expect(text()).not.toContain(fixed);
-    }
+  it('takes a written business kind from Other', async () => {
+    state.providers = [AI];
+    await render();
+    await click('Continue');
+    await pick('Other');
+    await type(document.querySelector('input[placeholder="Write your own"]'), 'Bike repair');
+    await click('Continue');
+    await pick('Products');
+    await click('Make my plan');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
+    expect(sent(0)).toMatchObject({
+      message: {
+        parts: [
+          {
+            type: 'text',
+            text: 'Start setting up Acme. Business: Bike repair. Set up first: Products.',
+          },
+          WELCOME,
+        ],
+      },
+    });
+  });
+});
+
+describe('a form the agent writes without an Ask', () => {
+  it('is the page question, its choices drawn as cards, never under a ready heading', async () => {
+    await asked(PLAIN_FORM);
+
+    await vi.waitFor(() => expect(text()).toContain('What would you like to set up first?'), {
+      timeout: 10_000,
+    });
+
+    const cards = [...document.querySelectorAll('[role="checkbox"]')].map(
+      (card) => card.textContent,
+    );
+
+    expect(cards).toEqual(['Sales pipelines', 'Point of sale']);
+    expect(text()).not.toContain('Acme is ready');
   });
 });
 

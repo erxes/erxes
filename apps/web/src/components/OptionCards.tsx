@@ -1,5 +1,7 @@
-import { IconCheck, type Icon } from '@tabler/icons-react';
-import { type KeyboardEvent, useRef } from 'react';
+import { IconCheck } from '@tabler/icons-react';
+import { type ComponentType, type KeyboardEvent, useRef } from 'react';
+
+type Icon = ComponentType<{ className?: string }>;
 
 export type OptionCard<K extends string> = {
   key: K;
