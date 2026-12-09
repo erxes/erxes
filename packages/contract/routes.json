@@ -1274,6 +1274,16 @@
         }
       }
     },
+    "workspace": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/workspace"
+        }
+      }
+    },
     "updateAppearance": {
       "~orpc": {
         "errorMap": {},

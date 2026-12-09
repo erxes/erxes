@@ -7,6 +7,7 @@ import {
   setupTwoFactor,
 } from '~/modules/auth/twoFactor.service';
 import { acceptInvitation, invitationInfo } from '~/modules/auth/tokens.service';
+import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
 import { memberOf, sessionClaims } from '~/http/auth';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -67,6 +68,9 @@ export const authRouter = {
   ),
   signInProviders: unscoped.auth.signInProviders.handler(({ input, context }) =>
     listSignInProviders(input, httpOf(context).req.get('host')),
+  ),
+  workspace: unscoped.auth.workspace.handler(({ input, context }) =>
+    findWorkspace(input.subdomain, httpOf(context).req.get('host')),
   ),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),

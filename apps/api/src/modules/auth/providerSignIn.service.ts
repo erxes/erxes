@@ -27,7 +27,7 @@ type Inputs = InferContractRouterInputs<typeof coreContract>['auth'];
  * The organisation a sign-in is for: named by the request, then the address, then
  * DEFAULT_SUBDOMAIN; with none of them, a self-hosted server's only organisation.
  */
-const organizationOf = async (subdomain: string | undefined, host: string | undefined) => {
+export const organizationOf = async (subdomain: string | undefined, host: string | undefined) => {
   const named =
     subdomain?.trim().toLowerCase() || subdomainFromHost(host) || config.auth.defaultSubdomain;
 
