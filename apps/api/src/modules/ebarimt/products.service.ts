@@ -150,7 +150,12 @@ const checkOverlap = async (client: Db, rule: RuleInput, id?: string) => {
 export const forgetConfig = async (client: Db, settingsId: string) => {
   await client
     .delete(ebarimtProductRules)
-    .where(sql`${ebarimtProductRules.settingsIds} = array[${settingsId}]::text[]`);
+    .where(
+      and(
+        arrayOverlaps(ebarimtProductRules.settingsIds, [settingsId]),
+        sql`cardinality(array_remove(${ebarimtProductRules.settingsIds}, ${settingsId})) = 0`,
+      ),
+    );
   await client
     .update(ebarimtProductRules)
     .set({ settingsIds: sql`array_remove(${ebarimtProductRules.settingsIds}, ${settingsId})` })

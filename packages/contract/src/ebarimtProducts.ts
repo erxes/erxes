@@ -6,7 +6,12 @@ import { CursorQuery, cursorPageOf, Id, isoDate, listOf, QueryBoolean } from './
 import { COMMON_ERRORS } from './errors';
 import { EbarimtTaxType } from './values';
 
-const ids = (max: number) => z.array(Id).max(max);
+/** Ids, each once: a rule naming a config twice would lose both on removing it. */
+const ids = (max: number) =>
+  z
+    .array(Id)
+    .max(max)
+    .transform((list) => [...new Set(list)]);
 
 /**
  * A product rule: the products it covers (listed, or in a listed category or one below it), on

@@ -221,13 +221,16 @@ describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () 
     const cafe = await config('Cafe', '12345678912');
     const [water, juice] = [await goods('Kiosk water'), await goods('Cafe juice')];
 
+    // Named twice, it is kept once.
     const only = await t.owner().ebarimt.createProductRule({
       title: 'Kiosk water',
       kind: 'vat',
       productIds: [water.id],
-      settingsIds: [kiosk.id],
+      settingsIds: [kiosk.id, kiosk.id],
       taxType: 'VAT_ZERO',
     });
+
+    expect(only.settingsIds).toEqual([kiosk.id]);
 
     const shared = await t.owner().ebarimt.createProductRule({
       title: 'Juice',
