@@ -3,7 +3,7 @@ import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { UserAvatar } from '~/components/UserAvatar';
+import { AvatarEditor } from '~/components/AvatarEditor';
 import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
@@ -46,7 +46,9 @@ const useProfileSave = () => {
     else then();
   };
 
-  return { save, saving: update.isPending };
+  const saveAvatar = (avatarUrl: string | null) => update.mutate({ id: user.id, avatarUrl });
+
+  return { save, saveAvatar, saving: update.isPending };
 };
 
 const nameErrorKey = (name: string, tried: boolean) =>
@@ -57,11 +59,13 @@ const NameField = ({
   error,
   disabled,
   onChange,
+  onAvatar,
 }: {
   name: string;
   error: string | null;
   disabled: boolean;
   onChange: (name: string) => void;
+  onAvatar: (url: string | null) => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { user } = useSession();
@@ -70,11 +74,10 @@ const NameField = ({
 
   return (
     <div className="flex items-end gap-3">
-      <UserAvatar
-        name={name || (user.email ?? '')}
+      <AvatarEditor
         src={user.avatarUrl}
-        corners="circle"
-        size="xl"
+        name={name || (user.email ?? '')}
+        onSave={onAvatar}
         className="size-12 shrink-0"
       />
       <div className="flex flex-1 flex-col gap-1.5">
@@ -187,6 +190,7 @@ export const EssentialsStep = ({
           error={nameError && t(nameError)}
           disabled={busy}
           onChange={onName}
+          onAvatar={profile.saveAvatar}
         />
         <ThemePicker />
         <Actions hasAi={hasAi} busy={busy} />
