@@ -32,6 +32,17 @@ export const FOCUS = [
   ]),
 ].join('\n');
 
+export const PLAIN_FORM = block([
+  'surface("setup-form")',
+  '$/form/what = ""',
+  '$/form/first = []',
+  'root = Card(fields)',
+  'fields = Column([what, first, next])',
+  'what = TextField("What does Acme do?", $/form/what, "e.g. retail store, clinic")',
+  'first = ChoicePicker("What would you like to set up first?", "multipleSelection", [{label: "Sales pipelines", value: "sales"}, {label: "Point of sale", value: "pos"}], $/form/first, "chips")',
+  'next = Button(Text("Next"), "primary", Event("onboarding_step", {what: $/form/what, first: $/form/first}))',
+]);
+
 export const plan = (channels: string, customers: string) =>
   block([
     `surface("plan-${channels}-${customers}")`,

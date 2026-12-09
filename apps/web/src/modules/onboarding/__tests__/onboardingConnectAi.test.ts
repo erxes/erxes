@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
+  answerBasics,
   button,
   callsTo,
   click,
@@ -69,6 +70,7 @@ describe('a self-hosted owner with no AI provider', () => {
     await click('Continue');
 
     await setupOpened();
+    await answerBasics();
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
   });
 

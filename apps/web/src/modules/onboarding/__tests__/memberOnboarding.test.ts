@@ -39,14 +39,17 @@ describe('an invited member with AI connected', () => {
     expect(nameInput()).not.toBeNull();
     expect(text()).not.toContain('Invite teammates');
 
-    await enterSetup();
+    await enterSetup('Sales');
 
     expect(callsTo('/assistant/send')).toMatchObject([
       {
         purpose: 'member-welcome',
         message: {
           parts: [
-            { type: 'text', text: 'Start my personal setup in Acme.' },
+            {
+              type: 'text',
+              text: 'Start my personal setup in Acme. My role: Sales. Focus first: Contacts.',
+            },
             { type: 'data-page', data: { path: '/welcome' } },
           ],
         },
@@ -57,7 +60,7 @@ describe('an invited member with AI connected', () => {
   it('ends on a ready screen that enters the workspace', async () => {
     state.providers = [AI];
     await render();
-    await enterSetup();
+    await enterSetup('Sales');
 
     await vi.waitFor(() => expect(text()).toContain('You’re all set'), { timeout: 10_000 });
     expect(text()).not.toContain('Invite teammates');

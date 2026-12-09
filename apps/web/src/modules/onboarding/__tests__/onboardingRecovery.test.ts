@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { orpc } from '@erxes/core-contract/client';
 import {
   AI,
+  answerBasics,
   button,
   callsTo,
   click,
@@ -103,6 +104,7 @@ describe('a saved setup chat that was deleted', () => {
     });
 
     await click('Start setup again');
+    await answerBasics();
 
     await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
     expect(callsTo('/assistant/send')[0]).not.toHaveProperty('threadId');

@@ -205,7 +205,7 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
 
   const control = multiple ? <Checks id={id} {...shared} /> : <Radios id={id} {...shared} />;
 
-  const style = props.displayStyle ?? 'checkbox';
+  const style = host.stage ? 'cards' : (props.displayStyle ?? 'checkbox');
 
   const drawn = {
     cards: <Cards label={label ?? ''} multiple={multiple} oneTap={ask.oneTap} {...shared} />,

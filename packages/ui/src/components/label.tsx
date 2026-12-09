@@ -17,6 +17,9 @@ const labelVariants = cva(
         plain: 'text-sm font-medium text-foreground',
         // A field name beside its value, with an optional icon before it.
         muted: 'gap-1.5 text-xs font-medium text-accent-foreground',
+        // A page's one question, as large as its heading (the onboarding steps).
+        question:
+          'text-2xl leading-tight font-semibold tracking-tight text-balance text-foreground',
         peer: '',
       },
     },
