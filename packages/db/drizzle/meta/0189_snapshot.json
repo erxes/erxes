@@ -1,5 +1,5 @@
 {
-  "id": "21da2b84-61ac-4c0f-ba80-22f359d98b0e",
+  "id": "2c5f6fe1-f1ac-450e-a488-0304c37b3aec",
   "prevId": "48cc97b0-ba14-4856-99e0-910319f3b094",
   "version": "7",
   "dialect": "postgresql",
@@ -1320,6 +1320,12 @@
         },
         "deleted_at": {
           "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purge_at": {
+          "name": "purge_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -6738,12 +6744,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "points_amount": {
-          "name": "points_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source": {
           "name": "source",
           "type": "text",
@@ -7043,7 +7043,7 @@
         },
         "core_payment_invoices_method_check": {
           "name": "core_payment_invoices_method_check",
-          "value": "\"core_payment_invoices\".\"method\" IN ('gateway', 'cash', 'card', 'transfer', 'points')"
+          "value": "\"core_payment_invoices\".\"method\" IN ('gateway', 'cash', 'card', 'transfer')"
         },
         "core_payment_invoices_gateway_check": {
           "name": "core_payment_invoices_gateway_check",
@@ -7052,10 +7052,6 @@
         "core_payment_invoices_refunded_check": {
           "name": "core_payment_invoices_refunded_check",
           "value": "\"core_payment_invoices\".\"refunded_amount\" >= 0 AND \"core_payment_invoices\".\"refunded_amount\" <= coalesce(\"core_payment_invoices\".\"paid_amount\", \"core_payment_invoices\".\"amount\")"
-        },
-        "core_payment_invoices_points_check": {
-          "name": "core_payment_invoices_points_check",
-          "value": "(\"core_payment_invoices\".\"points_amount\" IS NULL OR (\"core_payment_invoices\".\"points_amount\" > 0 AND \"core_payment_invoices\".\"points_amount\" <= \"core_payment_invoices\".\"amount\")) AND (\"core_payment_invoices\".\"method\" = 'points') = (\"core_payment_invoices\".\"points_amount\" IS NOT NULL AND \"core_payment_invoices\".\"points_amount\" = \"core_payment_invoices\".\"amount\")"
         }
       },
       "isRLSEnabled": false
@@ -7088,12 +7084,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "points_amount": {
-          "name": "points_amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
         },
         "reason": {
           "name": "reason",
@@ -7231,7 +7221,7 @@
       "checkConstraints": {
         "core_payment_refunds_amount_check": {
           "name": "core_payment_refunds_amount_check",
-          "value": "\"core_payment_refunds\".\"amount\" >= 0 AND (\"core_payment_refunds\".\"points_amount\" IS NULL OR \"core_payment_refunds\".\"points_amount\" > 0) AND (\"core_payment_refunds\".\"amount\" > 0 OR \"core_payment_refunds\".\"points_amount\" IS NOT NULL)"
+          "value": "\"core_payment_refunds\".\"amount\" > 0"
         },
         "core_payment_refunds_method_check": {
           "name": "core_payment_refunds_method_check",
@@ -17586,13 +17576,6 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "points_as": {
-          "name": "points_as",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'payment'"
-        },
         "updated_by": {
           "name": "updated_by",
           "type": "text",
@@ -17675,10 +17658,6 @@
         "core_ebarimt_settings_status_check": {
           "name": "core_ebarimt_settings_status_check",
           "value": "\"core_ebarimt_settings\".\"status\" IN ('active', 'disabled')"
-        },
-        "core_ebarimt_settings_points_as_check": {
-          "name": "core_ebarimt_settings_points_as_check",
-          "value": "\"core_ebarimt_settings\".\"points_as\" IN ('payment', 'discount')"
         },
         "core_ebarimt_settings_percent_check": {
           "name": "core_ebarimt_settings_percent_check",
@@ -19758,617 +19737,6 @@
         "core_server_license_one_row": {
           "name": "core_server_license_one_row",
           "value": "\"core_server_license\".\"id\" = 'server'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.core_loyalty_balances": {
-      "name": "core_loyalty_balances",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "program_id": {
-          "name": "program_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "balance": {
-          "name": "balance",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "earned_lifetime": {
-          "name": "earned_lifetime",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "tier": {
-          "name": "tier",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_activity_at": {
-          "name": "last_activity_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "daily_checked_at": {
-          "name": "daily_checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "core_loyalty_balances_org_program_idx": {
-          "name": "core_loyalty_balances_org_program_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "program_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_loyalty_balances_org_id_fkey": {
-          "name": "core_loyalty_balances_org_id_fkey",
-          "tableFrom": "core_loyalty_balances",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "core_loyalty_balances_program_fkey": {
-          "name": "core_loyalty_balances_program_fkey",
-          "tableFrom": "core_loyalty_balances",
-          "tableTo": "core_loyalty_programs",
-          "columnsFrom": [
-            "org_id",
-            "program_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "core_loyalty_balances_pkey": {
-          "name": "core_loyalty_balances_pkey",
-          "columns": [
-            "org_id",
-            "owner_type",
-            "owner_id",
-            "program_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "core_loyalty_balances_owner_type_check": {
-          "name": "core_loyalty_balances_owner_type_check",
-          "value": "\"core_loyalty_balances\".\"owner_type\" IN ('customer', 'company')"
-        },
-        "core_loyalty_balances_earned_check": {
-          "name": "core_loyalty_balances_earned_check",
-          "value": "\"core_loyalty_balances\".\"earned_lifetime\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.core_loyalty_entries": {
-      "name": "core_loyalty_entries",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "program_id": {
-          "name": "program_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dedupe_key": {
-          "name": "dedupe_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_type": {
-          "name": "target_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "core_loyalty_entries_dedupe_key": {
-          "name": "core_loyalty_entries_dedupe_key",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "source",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "dedupe_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"core_loyalty_entries\".\"dedupe_key\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_loyalty_entries_org_owner_idx": {
-          "name": "core_loyalty_entries_org_owner_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "owner_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_loyalty_entries_org_target_idx": {
-          "name": "core_loyalty_entries_org_target_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_loyalty_entries\".\"target_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_loyalty_entries_org_reverses_idx": {
-          "name": "core_loyalty_entries_org_reverses_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "reverses_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_loyalty_entries\".\"reverses_id\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_loyalty_entries_expires_idx": {
-          "name": "core_loyalty_entries_expires_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_loyalty_entries\".\"expires_at\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_loyalty_entries_org_id_fkey": {
-          "name": "core_loyalty_entries_org_id_fkey",
-          "tableFrom": "core_loyalty_entries",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "core_loyalty_entries_program_fkey": {
-          "name": "core_loyalty_entries_program_fkey",
-          "tableFrom": "core_loyalty_entries",
-          "tableTo": "core_loyalty_programs",
-          "columnsFrom": [
-            "org_id",
-            "program_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "core_loyalty_entries_reverses_fkey": {
-          "name": "core_loyalty_entries_reverses_fkey",
-          "tableFrom": "core_loyalty_entries",
-          "tableTo": "core_loyalty_entries",
-          "columnsFrom": [
-            "org_id",
-            "reverses_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "core_loyalty_entries_org_id_id_key": {
-          "name": "core_loyalty_entries_org_id_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "core_loyalty_entries_owner_type_check": {
-          "name": "core_loyalty_entries_owner_type_check",
-          "value": "\"core_loyalty_entries\".\"owner_type\" IN ('customer', 'company')"
-        },
-        "core_loyalty_entries_kind_check": {
-          "name": "core_loyalty_entries_kind_check",
-          "value": "\"core_loyalty_entries\".\"kind\" IN ('earn', 'spend', 'reverse', 'adjust', 'expire', 'merge')"
-        },
-        "core_loyalty_entries_amount_check": {
-          "name": "core_loyalty_entries_amount_check",
-          "value": "CASE \"core_loyalty_entries\".\"kind\" WHEN 'earn' THEN \"core_loyalty_entries\".\"amount\" > 0 WHEN 'spend' THEN \"core_loyalty_entries\".\"amount\" < 0 WHEN 'expire' THEN \"core_loyalty_entries\".\"amount\" < 0 WHEN 'merge' THEN \"core_loyalty_entries\".\"amount\" = 0 ELSE \"core_loyalty_entries\".\"amount\" <> 0 END"
-        },
-        "core_loyalty_entries_expires_check": {
-          "name": "core_loyalty_entries_expires_check",
-          "value": "\"core_loyalty_entries\".\"expires_at\" IS NULL OR \"core_loyalty_entries\".\"kind\" = 'earn'"
-        },
-        "core_loyalty_entries_reverses_check": {
-          "name": "core_loyalty_entries_reverses_check",
-          "value": "(\"core_loyalty_entries\".\"kind\" = 'reverse') = (\"core_loyalty_entries\".\"reverses_id\" IS NOT NULL)"
-        },
-        "core_loyalty_entries_dedupe_check": {
-          "name": "core_loyalty_entries_dedupe_check",
-          "value": "CASE \"core_loyalty_entries\".\"kind\" WHEN 'adjust' THEN true WHEN 'expire' THEN \"core_loyalty_entries\".\"dedupe_key\" IS NULL WHEN 'merge' THEN \"core_loyalty_entries\".\"dedupe_key\" IS NULL ELSE \"core_loyalty_entries\".\"dedupe_key\" IS NOT NULL END"
-        },
-        "core_loyalty_entries_target_check": {
-          "name": "core_loyalty_entries_target_check",
-          "value": "(\"core_loyalty_entries\".\"target_type\" IS NULL) = (\"core_loyalty_entries\".\"target_id\" IS NULL)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.core_loyalty_programs": {
-      "name": "core_loyalty_programs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "point_value": {
-          "name": "point_value",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "plugins": {
-          "name": "plugins",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "expiry_months": {
-          "name": "expiry_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tiers": {
-          "name": "tiers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "tier_window_months": {
-          "name": "tier_window_months",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "core_loyalty_programs_org_created_idx": {
-          "name": "core_loyalty_programs_org_created_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_loyalty_programs_org_id_fkey": {
-          "name": "core_loyalty_programs_org_id_fkey",
-          "tableFrom": "core_loyalty_programs",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "core_loyalty_programs_org_id_id_key": {
-          "name": "core_loyalty_programs_org_id_id_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "core_loyalty_programs_point_value_check": {
-          "name": "core_loyalty_programs_point_value_check",
-          "value": "\"core_loyalty_programs\".\"point_value\" > 0"
-        },
-        "core_loyalty_programs_months_check": {
-          "name": "core_loyalty_programs_months_check",
-          "value": "coalesce(\"core_loyalty_programs\".\"expiry_months\", 1) > 0 AND coalesce(\"core_loyalty_programs\".\"tier_window_months\", 1) > 0"
         }
       },
       "isRLSEnabled": false
