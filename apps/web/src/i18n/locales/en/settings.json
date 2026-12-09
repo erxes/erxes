@@ -1350,6 +1350,7 @@
         "tax-code": "Tax code",
         "tax-code-hint": "The tax office’s code for a VAT-free or 0% product",
         "tax-percent": "City tax %",
+        "tax-percent-hint": "Only on configs that charge no city tax; a config that charges it taxes every line at its own rate.",
         "city-tax": "City tax {{percent}}%",
         "configs": "Configs",
         "configs-hint": "None picked: the receipts of every config follow it.",
@@ -1364,6 +1365,7 @@
         "category-count_one": "{{count}} category",
         "category-count_other": "{{count}} categories",
         "every-config": "Every config",
+        "removed-config": "Removed config",
         "empty": "No rules: every product is taxed as its config says."
       },
       "product-groups": {

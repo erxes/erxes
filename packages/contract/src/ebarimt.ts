@@ -105,12 +105,15 @@ const EbarimtSettingsInput = createUpdateSchema(ebarimtSettings, {
     cityTaxPercent: true,
     classificationCode: true,
   })
+  // The tax flags too: a percent sent without its flag would silently charge nothing.
   .required({
     name: true,
     posApiUrl: true,
     companyName: true,
     merchantTin: true,
     districtCode: true,
+    hasVat: true,
+    hasCityTax: true,
   });
 
 const {

@@ -88,9 +88,11 @@ const useCoverText = (configs: EbarimtSettings[]) => {
   const { t } = useTranslation('settings', { keyPrefix: KEY_PREFIX });
 
   return (rule: EbarimtProductRule) => {
-    const names = configs
-      .filter((config) => rule.settingsIds.includes(config.id))
-      .map((config) => config.name);
+    // A config removed since keeps its place: the rule stays its, never every config's.
+    const names = rule.settingsIds.map(
+      (id) =>
+        configs.find((config) => config.id === id)?.name ?? t('removed-config', 'Removed config'),
+    );
 
     return [
       t('product-count', {

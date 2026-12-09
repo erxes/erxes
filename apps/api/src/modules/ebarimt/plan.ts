@@ -156,7 +156,8 @@ const groupsOf = (tx: Db, productIds: string[]) =>
             inArray(ebarimtProductGroups.subProductId, productIds),
           ),
         )
-        .orderBy(asc(ebarimtProductGroups.sortOrder), asc(ebarimtProductGroups.createdAt))
+        // The order the list shows them in (sort, then id), so the first listed pairs first.
+        .orderBy(asc(ebarimtProductGroups.sortOrder), asc(ebarimtProductGroups.id))
     : [];
 
 /** Everything a sync reads before calling out, or null when the invoice needs nothing. */

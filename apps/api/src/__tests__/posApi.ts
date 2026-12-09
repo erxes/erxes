@@ -139,6 +139,8 @@ export const usePosApi = () => {
       merchantTin: '37900846788',
       districtCode: '3505',
       posNo: '10001',
+      hasVat: true,
+      hasCityTax: false,
     }),
   };
 };

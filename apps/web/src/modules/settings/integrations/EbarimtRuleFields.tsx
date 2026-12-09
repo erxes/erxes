@@ -54,15 +54,18 @@ export const inputOf = ({
 
 const Field = ({
   label,
+  htmlFor,
   hint,
   children,
 }: {
   label: string;
+  /** The id of the input the label names, for a plain input. */
+  htmlFor?: string;
   hint?: string;
   children: ReactNode;
 }) => (
   <div className="space-y-1.5">
-    <Label>{label}</Label>
+    <Label htmlFor={htmlFor}>{label}</Label>
     {children}
     {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
   </div>
@@ -108,11 +111,20 @@ const CoverFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
 /** A `vat` rule's tax type and code, or a `ctax` rule's percent. */
 const TaxFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt' });
+  const id = useId();
 
   if (draft.kind === 'ctax') {
     return (
-      <Field label={t('product-rules.tax-percent', 'City tax %')}>
+      <Field
+        label={t('product-rules.tax-percent', 'City tax %')}
+        htmlFor={`${id}-percent`}
+        hint={t(
+          'product-rules.tax-percent-hint',
+          'Only on configs that charge no city tax; a config that charges it taxes every line at its own rate.',
+        )}
+      >
         <Input
+          id={`${id}-percent`}
           inputMode="decimal"
           value={draft.taxPercent}
           onChange={(event) => onChange({ ...draft, taxPercent: event.target.value })}
@@ -146,12 +158,14 @@ const TaxFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draft)
       </Field>
       <Field
         label={t('product-rules.tax-code', 'Tax code')}
+        htmlFor={`${id}-code`}
         hint={t(
           'product-rules.tax-code-hint',
           'The tax office’s code for a VAT-free or 0% product',
         )}
       >
         <Input
+          id={`${id}-code`}
           value={draft.taxCode}
           onChange={(event) => onChange({ ...draft, taxCode: event.target.value })}
         />
@@ -217,12 +231,14 @@ export const RuleFields = ({
   onChange: (draft: Draft) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: KEY_PREFIX });
+  const id = useId();
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t('title', 'Title')}>
+        <Field label={t('title', 'Title')} htmlFor={`${id}-title`}>
           <Input
+            id={`${id}-title`}
             value={draft.title}
             onChange={(event) => onChange({ ...draft, title: event.target.value })}
           />

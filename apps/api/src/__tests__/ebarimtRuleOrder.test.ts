@@ -180,6 +180,39 @@ describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () 
     });
   });
 
+  it('pair a group across repeated lines of its products', async () => {
+    const bun = await goods('Bun');
+    const sauce = await goods('Sauce');
+
+    await t.owner().ebarimt.createProductGroup({ mainProductId: bun.id, subProductId: sauce.id });
+
+    const invoice = await t.hr().payments.createInvoice({
+      amount: 2 * 2_000 + 2 * 500,
+      currency: 'MNT',
+      description: 'buns',
+      referenceType: 'order',
+      referenceId: 'buns-1',
+      lines: [
+        { productId: bun.id, quantity: 1, unitPrice: 2_000 },
+        { productId: bun.id, quantity: 1, unitPrice: 2_000 },
+        { productId: sauce.id, quantity: 2, unitPrice: 500 },
+      ],
+    });
+
+    await t.owner().payments.payTestInvoice({ id: invoice.id });
+    await settle();
+
+    // Both buns take a sauce: no sauce is left on a line of its own.
+    expect(fake.puts.at(-1)?.receipts).toMatchObject([
+      {
+        items: [
+          { name: 'Bun', qty: 1, totalAmount: 25 },
+          { name: 'Bun', qty: 1, totalAmount: 25 },
+        ],
+      },
+    ]);
+  });
+
   it('tax a line as its sale, or as its own exception says', () => {
     const sale = {
       ebarimtId: 'config',

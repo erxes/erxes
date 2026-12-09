@@ -143,7 +143,7 @@ export const ebarimtProductsContract = {
       successStatus: 201,
       summary: 'Add an eBarimt product rule',
       description:
-        'Tax some products otherwise: a `vat` rule sets their tax type and code, a `ctax` rule their city tax. To except a product from its category’s rule, give the product a rule of its own. 409 TAKEN when a rule of the same kind already names one of the products or categories for one of the configs (`field`, the rule as `id`, the ids as `values`); 400 INVALID_REFERENCE for an unknown config',
+        'Tax some products otherwise: a `vat` rule sets their tax type and code, a `ctax` rule their city tax on configs that charge none (a config that charges city tax taxes every line still taxed at its own rate). To except a product from its category’s rule, give the product a rule of its own. 409 TAKEN when a rule of the same kind already names one of the products or categories for one of the configs (`field`, the rule as `id`, the ids as `values`); 400 INVALID_REFERENCE for an unknown config',
     })
     .input(EbarimtProductRuleInput)
     .output(EbarimtProductRule),

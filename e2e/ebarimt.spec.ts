@@ -91,6 +91,8 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
     companyName: 'E2E Shop',
     merchantTin: '37900846788',
     districtCode: '3505',
+    hasVat: true,
+    hasCityTax: false,
   });
 
   const tile = page.getByRole('link', { name: /eBarimt/ });
