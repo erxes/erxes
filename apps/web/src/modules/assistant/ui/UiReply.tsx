@@ -8,7 +8,7 @@ import { Markdown } from '../Markdown';
 import type { ReplyActions, ReplyState } from '../Reply';
 import { createAnswer, type UiPart } from './answer';
 import { openPagesWith } from './catalog';
-import { UiHostContext } from './host';
+import { UiHostContext, type UiStage } from './host';
 
 const Undrawn = () => {
   const { t } = useTranslation('assistant');
@@ -55,14 +55,21 @@ const Part = ({ part, typing, state }: { part: UiPart; typing: boolean; state: R
 const keyOf = (part: UiPart, index: number) =>
   part.type === 'surface' ? `surface-${part.surface.id}` : `${part.type}-${index}`;
 
+const shownParts = (parts: readonly UiPart[], stage: UiStage | null) =>
+  stage && parts.some((part) => part.type === 'surface')
+    ? parts.filter((part) => part.type !== 'text')
+    : parts;
+
 export const UiReply = ({
   text,
   state,
   actions,
+  stage,
 }: {
   text: string;
   state: ReplyState;
   actions: ReplyActions;
+  stage: UiStage | null;
 }) => {
   const navigate = useNavigate();
   const [answer] = useState(() => createAnswer(text, state.streaming));
@@ -80,16 +87,19 @@ export const UiReply = ({
     working: state.working || state.streaming,
     press: answer.press,
     ask: onAsk,
+    stage,
   };
+
+  const parts = shownParts(view.parts, stage);
 
   return (
     <UiHostContext value={host}>
       <div className="flex min-w-0 flex-col gap-2.5">
-        {view.parts.map((part, index) => (
+        {parts.map((part, index) => (
           <Part
             key={keyOf(part, index)}
             part={part}
-            typing={state.streaming && !view.drawing && index === view.parts.length - 1}
+            typing={state.streaming && !view.drawing && index === parts.length - 1}
             state={state}
           />
         ))}

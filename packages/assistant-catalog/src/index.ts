@@ -21,8 +21,8 @@ import {
   createFunctionImplementation,
 } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
+import { AskApi, FileDropApi, OPTION_ICONS, PLAN_STATUSES, PlanApi } from './asking';
 import {
-  AskApi,
   BadgeApi,
   CalloutApi,
   ChartApi,
@@ -30,7 +30,6 @@ import {
   ConnectApi,
   FlowApi,
   MemberPickerApi,
-  OPTION_ICONS,
   RECORD_KINDS,
   RecordPickerApi,
   StatApi,
@@ -85,6 +84,12 @@ const ChoicePickerApi = {
         .describe(
           'cards for two to six options worth an icon and a hint, such as setup focuses; chips for short values, such as sizes or dates; checkbox for a long plain list.',
         ),
+      other: z
+        .boolean()
+        .optional()
+        .describe(
+          'true adds a last choice where the member writes their own answer; their text joins the value.',
+        ),
     }),
     { mixins: ['Checkable'] },
   ),
@@ -93,6 +98,9 @@ const ChoicePickerApi = {
 export {
   OPTION_ICONS,
   AskApi,
+  FileDropApi,
+  PlanApi,
+  PLAN_STATUSES,
   RECORD_KINDS,
   CONNECT_KINDS,
   BadgeApi,
@@ -147,6 +155,8 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   SuggestionsApi,
   ConnectApi,
   AskApi,
+  PlanApi,
+  FileDropApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
@@ -155,7 +165,7 @@ Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] insi
 
 Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.
 
-Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint.
+Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.
 
 An input keeps what the member enters at the data path it is bound to. Initialise every bound path. A Button's Event(name, context) sends the click to you as the member's next message, with the context's values read at that moment: pass each input's path in the context. The member sees those values under their message, so give options values they can read, such as "sms" or "this_quarter". openPage(path) opens a workspace page instead.
 

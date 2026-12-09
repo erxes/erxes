@@ -5,6 +5,8 @@ import { Chart } from './components/Chart';
 import { Connect } from './components/Connect';
 import { ChoicePicker } from './components/choices';
 import { Badge, Stat, Table } from './components/data';
+import { FileDrop } from './components/files';
+import { Plan } from './components/plan';
 import { Button, CheckBox, DateTimeInput, MemberPicker, TextField } from './components/inputs';
 import { Column, Divider, List, Row, SurfaceCard, SurfaceTabs, Text } from './components/layout';
 import { Callout, Flow, Suggestions } from './components/notices';
@@ -41,6 +43,8 @@ export const uiCatalog = assistantCatalog<ReactComponentImplementation>(
     Suggestions,
     Connect,
     Ask,
+    Plan,
+    FileDrop,
   ],
   (path) => page.open(path),
 );

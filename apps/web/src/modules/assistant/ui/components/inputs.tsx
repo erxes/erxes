@@ -47,7 +47,7 @@ export const Button = createComponentImplementation(ButtonApi, ({ props, buildCh
       <UiButton
         className={footer ? undefined : 'self-start'}
         variant={footer === 'skip' ? 'ghost' : BUTTON_VARIANTS[props.variant ?? 'default']}
-        size={footer === 'action' ? 'default' : 'sm'}
+        size={footer && host.stage ? 'lg' : footer === 'action' ? 'default' : 'sm'}
         disabled={!host.live || props.isValid === false}
         onClick={(event) => send(event.currentTarget.textContent.trim())}
       >

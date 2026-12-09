@@ -1,5 +1,6 @@
 import { ChoicePickerApi } from '@erxes/assistant-catalog';
 import { createComponentImplementation } from '@erxes/assistant-catalog/react';
+import type { Icon } from '@tabler/icons-react';
 import { Checkbox, Label, RadioGroup, ToggleGroup } from 'erxes-ui';
 import { useId } from 'react';
 import { OptionCards } from '~/components/OptionCards';
@@ -8,6 +9,7 @@ import { useAskInput } from './ask';
 import { numbered } from './children';
 import { Field, Problems } from './field';
 import { OPTION_ICON } from './optionIcons';
+import { useOther } from './other';
 import { listOf, optionalText, textOf } from './values';
 
 interface Choice {
@@ -17,7 +19,7 @@ interface Choice {
 
 interface CardChoice extends Choice {
   hint?: string;
-  icon?: keyof typeof OPTION_ICON;
+  icon?: Icon;
 }
 
 const Chips = ({
@@ -139,7 +141,7 @@ const Cards = ({
         key: option.value,
         label: option.label,
         hint: option.hint,
-        icon: option.icon && OPTION_ICON[option.icon],
+        icon: option.icon,
       }))}
       selected={picked}
       multiple={multiple}
@@ -162,22 +164,36 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
   const host = useUiHost();
   const multiple = props.variant !== 'mutuallyExclusive';
   const ask = useAskInput(!multiple);
-  const picked = listOf(props.value);
   const label = optionalText(props.label);
 
-  const options = props.options.map((option) => ({
+  const given: CardChoice[] = props.options.map((option) => ({
     label: textOf(option.label),
     value: option.value,
     hint: option.hint,
-    icon: option.icon,
+    icon: option.icon && OPTION_ICON[option.icon],
   }));
+
+  const other = useOther({
+    enabled: props.other === true,
+    options: given,
+    picked: listOf(props.value),
+    multiple,
+    oneTap: ask.oneTap,
+    disabled: !host.live,
+    setValue: props.setValue,
+    submit: ask.submit,
+  });
+
+  const options = other ? [...given, other.option] : given;
 
   const shared = {
     options,
-    picked,
+    picked: other ? other.picked : listOf(props.value),
     disabled: !host.live,
     onPick: (values: string[]) => {
-      props.setValue(values);
+      if (other?.pick(values)) return;
+
+      if (!other) props.setValue(values);
 
       const [value] = values;
 
@@ -200,6 +216,7 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
   return (
     <Field label={label} weight={props.weight}>
       {drawn}
+      {other?.field}
       <Problems id={`${id}-problems`} messages={props.validationErrors} />
     </Field>
   );

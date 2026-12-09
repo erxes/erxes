@@ -3,6 +3,7 @@ import { createComponentImplementation } from '@erxes/assistant-catalog/react';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { Button, cn, Collapsible } from 'erxes-ui';
 import { createContext, use, useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useUiHost } from '../host';
 import { textOf } from './values';
 
@@ -20,6 +21,8 @@ const AskContext = createContext<AskSlot | null>(null);
 const FooterContext = createContext<'action' | 'skip' | null>(null);
 
 export const useAskFooter = () => use(FooterContext);
+
+export const useInAsk = () => use(AskContext) !== null;
 
 export const useAskSubmit = (submit: Submit) => {
   const ask = use(AskContext);
@@ -103,12 +106,82 @@ const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => 
   </div>
 );
 
+const StageStep = ({ step, steps }: { step: number; steps: number }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <p className="text-sm font-medium text-primary-text tabular-nums">
+      {t('ui.step-of', 'Step {{step}} of {{steps}}', { step, steps })}
+    </p>
+  );
+};
+
+const Footer = ({
+  slot,
+  skip,
+  action,
+  className,
+}: {
+  slot: AskSlot;
+  skip: React.ReactNode;
+  action: React.ReactNode;
+  className: string;
+}) => (
+  <footer className={cn('flex items-center gap-2', slot.oneTap && !skip && 'hidden', className)}>
+    <AskContext value={slot}>
+      {skip && <FooterContext value="skip">{skip}</FooterContext>}
+      <div className={cn('ml-auto', slot.oneTap && 'hidden')}>
+        <FooterContext value="action">{action}</FooterContext>
+      </div>
+    </AskContext>
+  </footer>
+);
+
+const OnStage = ({
+  title,
+  place,
+  body,
+  footer,
+}: {
+  title: string;
+  place: { step: number; steps: number } | null;
+  body: React.ReactNode;
+  footer: React.ReactNode;
+}) => (
+  <section aria-label={title} className="flex w-full min-w-0 flex-col gap-8">
+    <header className="flex flex-col gap-3">
+      {place && <StageStep {...place} />}
+      <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h2>
+    </header>
+    <div className="@container">{body}</div>
+    {footer}
+  </section>
+);
+
 export const Ask = createComponentImplementation(AskApi, ({ props, buildChild }) => {
   const host = useUiHost();
   const slot = useAskSlot(host.live);
   const title = textOf(props.title);
 
   const body = <AskContext value={slot}>{buildChild(props.child)}</AskContext>;
+  const skip = props.skip ? buildChild(props.skip) : null;
+  const action = buildChild(props.action);
+
+  const place =
+    props.step !== undefined && props.steps !== undefined
+      ? { step: Math.min(props.step, props.steps), steps: props.steps }
+      : null;
+
+  if (host.stage) {
+    return (
+      <OnStage
+        title={title}
+        place={place}
+        body={body}
+        footer={<Footer slot={slot} skip={skip} action={action} className="gap-3" />}
+      />
+    );
+  }
 
   if (!host.live && !host.working) return <Answered title={title} body={body} />;
 
@@ -118,25 +191,16 @@ export const Ask = createComponentImplementation(AskApi, ({ props, buildChild })
       className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs"
     >
       <header className="flex flex-col gap-2 px-4 pt-4 pb-3">
-        {props.step !== undefined && props.steps !== undefined && (
-          <Steps step={Math.min(props.step, props.steps)} steps={props.steps} />
-        )}
+        {place && <Steps {...place} />}
         <h3 className="text-base leading-snug font-semibold text-balance">{title}</h3>
       </header>
       <div className="@container px-4 pb-4">{body}</div>
-      <footer
-        className={cn(
-          'flex items-center gap-2 border-t bg-muted/40 px-4 py-2.5',
-          slot.oneTap && !props.skip && 'hidden',
-        )}
-      >
-        <AskContext value={slot}>
-          {props.skip && <FooterContext value="skip">{buildChild(props.skip)}</FooterContext>}
-          <div className={cn('ml-auto', slot.oneTap && 'hidden')}>
-            <FooterContext value="action">{buildChild(props.action)}</FooterContext>
-          </div>
-        </AskContext>
-      </footer>
+      <Footer
+        slot={slot}
+        skip={skip}
+        action={action}
+        className="border-t bg-muted/40 px-4 py-2.5"
+      />
     </section>
   );
 });
