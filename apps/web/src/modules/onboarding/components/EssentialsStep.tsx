@@ -148,7 +148,7 @@ export const EssentialsStep = ({
         </Button>
       }
     >
-      <div className="flex w-full max-w-md flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <NameField
           name={name}
           error={nameError && t(nameError)}
