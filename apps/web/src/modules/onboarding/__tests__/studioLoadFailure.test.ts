@@ -33,8 +33,6 @@ describe('when the setup step cannot load', () => {
 
     await click('Skip to workspace');
 
-    await vi.waitFor(() =>
-      expect(callsTo('/auth/onboarded')).toEqual([{ exampleData: false, language: 'en' }]),
-    );
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
   });
 });

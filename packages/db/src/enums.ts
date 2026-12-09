@@ -266,7 +266,7 @@ export const API_KEY_AREAS = [...API_KEY_DATA_AREAS, ...API_KEY_SETUP_AREAS] as 
 /** What a key may do in an area. */
 export const API_KEY_ACCESS = ['read', 'write'] as const;
 
-/** The languages core's emails and example data come in. */
+/** The languages core's emails come in. */
 export const LANGUAGES = ['en', 'mn'] as const;
 
 /** How a member gets one kind of notification. */

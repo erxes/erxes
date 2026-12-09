@@ -59,7 +59,7 @@ export const OnboardingShell = ({
               size="sm"
               tone="muted"
               disabled={finish.isPending || busy}
-              onClick={() => finish.mutate({ exampleData: false, via: 'skip' })}
+              onClick={() => finish.mutate({ via: 'skip' })}
             >
               {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
               {t('skip')}

@@ -1,6 +1,6 @@
 /**
  * A throwaway stack for this checkout: Postgres 18 in Docker on tmpfs, migrated, with the
- * e2e owner's organisation and its example data, and the API and UI dev servers.
+ * e2e owner's organisation, and the API and UI dev servers.
  *   vp run dev:stack up [plugin dir...] | down | status
  * Each plugin dir is a plugin checkout (`pnpm create erxes`): `up` gives it a database role and a
  * secret, starts its API and UI dev servers, and installs it in the e2e organisation.
@@ -159,7 +159,7 @@ const startPostgres = async () => {
   throw new Error(`Postgres in ${stack.container} did not start`);
 };
 
-/** The organisation and owner (migrating first) and the API's role; example data comes after. */
+/** The organisation and owner (migrating first) and the API's role. */
 const seed = () => {
   const printed = run(
     'pnpm',
@@ -213,14 +213,14 @@ const pluginServersOf = (plugins: DevPlugin[], given?: Map<string, string>) => {
   );
 };
 
-const loadExampleData = async (token: string) => {
+/** The owner skips the welcome steps. */
+const markOnboarded = async (token: string) => {
   const response = await fetch(`${api}/core/v1/auth/onboarded`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ exampleData: true, language: 'en' }),
+    headers: { authorization: `Bearer ${token}` },
   });
 
-  if (!response.ok) throw new Error(`example data: ${response.status} ${await response.text()}`);
+  if (!response.ok) throw new Error(`onboarded: ${response.status} ${await response.text()}`);
 };
 
 const serverNames = () => [
@@ -358,7 +358,7 @@ const up = async (dirs: string[]) => {
   const ofPlugins = pluginServersOf(plugins);
 
   await startAll(coreServers(plugins));
-  await loadExampleData(token);
+  await markOnboarded(token);
   await startAll(ofPlugins);
   await installPlugins(plugins, api, token, sleep);
   await status();
