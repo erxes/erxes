@@ -1,20 +1,21 @@
 import type { Browser, Page } from '@playwright/test';
-import { connectFakeModel } from './assistantPanel';
-import {
-  coreClient,
-  expect,
-  expectAccessible,
-  expectAccessibleInBothThemes,
-  test,
-  unique,
-} from './fixtures';
+import { coreClient, expect, expectAccessibleInBothThemes, test, unique } from './fixtures';
 
 const PASSWORD = `Mm-${unique()}${unique()}-1`;
 
-const signInAsNewMember = async (browser: Browser, api: ReturnType<typeof coreClient>) => {
+const signInAsNewMember = async (
+  browser: Browser,
+  api: ReturnType<typeof coreClient>,
+  role?: string,
+) => {
   const email = `member-${unique()}@e2e.test`;
 
-  await api.users.invite({ email, password: PASSWORD, fullName: 'Mia Member' });
+  await api.users.invite({
+    email,
+    password: PASSWORD,
+    fullName: 'Mia Member',
+    ...(role ? { role } : {}),
+  });
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
@@ -27,49 +28,39 @@ const signInAsNewMember = async (browser: Browser, api: ReturnType<typeof coreCl
   return page;
 };
 
-const question = (page: Page, name: string) => page.getByRole('heading', { name, level: 2 });
+const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
 
-test.beforeEach(connectFakeModel);
-
-test('an invited member sets up their own start page and notifications, one question at a time', async ({
+test('an invited member picks their role, start page and updates, one screen at a time', async ({
   browser,
   api,
   baseURL,
 }) => {
   const page = await signInAsNewMember(browser, api);
-  const plan = page.getByRole('complementary').getByRole('list', { name: 'Plan' });
 
-  await expect(page.getByRole('heading', { name: 'Welcome to E2E Org', level: 1 })).toBeVisible();
-  await expect(page.getByText('Invite teammates')).toBeHidden();
-  await expectAccessible(page);
+  await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 1 of 4' })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-  await expect(question(page, 'What is your role?')).toBeVisible();
-  await expect(page.getByText('Start my personal setup in E2E Org.')).toBeHidden();
+  await expect(title(page, 'What is your role?')).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await page.getByRole('radio', { name: /^Sales/ }).click();
 
-  await expect(question(page, 'What will you work on first?')).toBeVisible();
+  await expect(title(page, 'Where should erxes open first?')).toBeVisible();
   await expectAccessibleInBothThemes(page);
-  await page.getByRole('checkbox', { name: /^Contacts/ }).click();
-  await page.getByRole('button', { name: 'Make my plan' }).click();
-
-  await expect(question(page, 'Where should erxes open for you?')).toBeVisible();
-  await expect(page.getByText('Step 1 of 2')).toBeVisible();
-  await expect(plan.getByRole('listitem').filter({ hasText: 'Start page' })).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
   await page.getByRole('radio', { name: /^Contacts/ }).click();
 
-  await expect(question(page, 'Where should updates reach you?')).toBeVisible();
-  await expect(page.getByText('Step 2 of 2')).toBeVisible();
+  await expect(title(page, 'Where should updates reach you?')).toBeVisible();
+  await expect(page.getByText('Invite teammates')).toBeHidden();
+  await expect(page.getByRole('radio', { name: /^Inbox and email/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.getByRole('radio', { name: /^Inbox only/ }).click();
-
-  await expect(question(page, 'You’re all set')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Workspace set up by the owner' })).toBeVisible();
-  await expect(plan.locator('[aria-current]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Keep setting up' })).toBeHidden();
+  await expect(page.getByRole('radio', { name: /^Inbox only/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expectAccessibleInBothThemes(page);
 
   await page.getByRole('button', { name: 'Enter workspace' }).click();
@@ -78,10 +69,48 @@ test('an invited member sets up their own start page and notifications, one ques
   const own = coreClient(page.request, baseURL);
 
   await expect(own.auth.me()).resolves.toMatchObject({
-    user: { onboardedAt: expect.any(String) },
+    user: { onboardedAt: expect.any(String), fullName: 'Mia Member' },
     appearance: { startPage: 'contacts' },
   });
   await expect(own.notifications.settings()).resolves.toMatchObject({ email: false });
+  await expect(own.assistant.memories()).resolves.toMatchObject({
+    data: [expect.objectContaining({ key: 'member_profile', content: 'Sales' })],
+  });
+
+  await page.context().close();
+});
+
+test('a member who may not chat with the assistant gets three screens, without the role question', async ({
+  browser,
+  api,
+  baseURL,
+}) => {
+  const role = await api.roles.create({
+    name: `No assistant ${unique()}`,
+    permissions: ['contacts.view'],
+  });
+
+  const page = await signInAsNewMember(browser, api, role.key);
+
+  await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 1 of 3' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+  await expect(title(page, 'Where should erxes open first?')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 2 of 3' })).toBeVisible();
+  await page.getByRole('radio', { name: /^Home/ }).click();
+
+  await expect(title(page, 'Where should updates reach you?')).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+  await page.getByRole('button', { name: 'Enter workspace' }).click();
+  await expect(page).not.toHaveURL(/\/welcome$/);
+
+  const own = coreClient(page.request, baseURL);
+
+  await expect(own.auth.me()).resolves.toMatchObject({
+    user: { onboardedAt: expect.any(String) },
+    appearance: { startPage: null },
+  });
 
   await page.context().close();
 });

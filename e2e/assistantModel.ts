@@ -5,7 +5,6 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
-import { onboardingReply } from './onboardingModel';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
@@ -285,9 +284,10 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
 
-  const onboarding = onboardingReply(turn);
-
-  if (onboarding) return onboarding;
+  if (turn.asked.startsWith('Set up E2E Org with me'))
+    return turn.calls.includes('loadSkill')
+      ? { text: 'Let’s set up E2E Org, one step at a time.' }
+      : { tool: 'loadSkill', input: { name: 'workspace-setup' } };
 
   if (turn.seen.includes('"event":"sales_by_channel"'))
     return { text: 'Web brought ₮71.2M, stores ₮47.7M.' };
