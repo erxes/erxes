@@ -67,7 +67,8 @@ describe('deleting a workspace with loyalty points', { timeout: 300_000 }, () =>
     expect(await rowsOf(t.ids.org)).toEqual({ programs: 1, entries: 6, balances: 1 });
 
     saas.enable();
-    expect(await saas.fromErxesIo('DELETE', `/organizations/${t.ids.org}`)).toEqual({
+    // Removed at once, not kept 30 days, so the purge runs now.
+    expect(await saas.fromErxesIo('DELETE', `/organizations/${t.ids.org}?now=true`)).toMatchObject({
       status: 202,
       body: { organizationStatus: 'deleting' },
     });
