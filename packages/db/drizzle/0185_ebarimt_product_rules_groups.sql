@@ -1,3 +1,4 @@
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 CREATE TABLE "core_ebarimt_product_groups" (
 	"id" text PRIMARY KEY NOT NULL,
 	"org_id" text DEFAULT nullif(current_setting('app.org_id', true), '') NOT NULL,
@@ -26,7 +27,7 @@ CREATE TABLE "core_ebarimt_product_rules" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "core_ebarimt_product_rules_kind_check" CHECK ("core_ebarimt_product_rules"."kind" IN ('vat', 'ctax')),
-	CONSTRAINT "core_ebarimt_product_rules_tax_check" CHECK (("core_ebarimt_product_rules"."kind" = 'vat' and "core_ebarimt_product_rules"."tax_type" is not null and "core_ebarimt_product_rules"."tax_percent" is null) or ("core_ebarimt_product_rules"."kind" = 'ctax' and "core_ebarimt_product_rules"."tax_type" is null and "core_ebarimt_product_rules"."tax_code" is null and "core_ebarimt_product_rules"."tax_percent" >= 0 and "core_ebarimt_product_rules"."tax_percent" <= 100)),
+	CONSTRAINT "core_ebarimt_product_rules_tax_check" CHECK (("core_ebarimt_product_rules"."kind" = 'vat' and "core_ebarimt_product_rules"."tax_type" is not null and "core_ebarimt_product_rules"."tax_percent" is null) or ("core_ebarimt_product_rules"."kind" = 'ctax' and "core_ebarimt_product_rules"."tax_type" is null and "core_ebarimt_product_rules"."tax_code" is null and "core_ebarimt_product_rules"."tax_percent" is not null and "core_ebarimt_product_rules"."tax_percent" >= 0 and "core_ebarimt_product_rules"."tax_percent" <= 100)),
 	CONSTRAINT "core_ebarimt_product_rules_tax_type_check" CHECK ("core_ebarimt_product_rules"."tax_type" is null or "core_ebarimt_product_rules"."tax_type" IN ('VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'))
 );
 --> statement-breakpoint
@@ -36,16 +37,6 @@ ALTER TABLE "core_ebarimt_product_groups" ADD CONSTRAINT "core_ebarimt_product_g
 ALTER TABLE "core_ebarimt_product_rules" ADD CONSTRAINT "core_ebarimt_product_rules_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "core_ebarimt_product_groups_main_key" ON "core_ebarimt_product_groups" USING btree ("org_id","main_product_id");--> statement-breakpoint
 CREATE INDEX "core_ebarimt_product_rules_org_idx" ON "core_ebarimt_product_rules" USING btree ("org_id","created_at");--> statement-breakpoint
--- Each config's rules by category become product rules of that config, in their order.
-INSERT INTO "core_ebarimt_product_rules" ("id", "org_id", "title", "kind", "product_ids", "category_ids", "settings_ids", "tax_type", "tax_code", "created_at", "updated_at")
-SELECT substr(md5(random()::text || s."id" || r.n::text), 1, 17), s."org_id", s."name" || ' ' || r.n, 'vat',
-  ARRAY(SELECT jsonb_array_elements_text(coalesce(r.rule->'productIds', '[]'::jsonb))),
-  ARRAY(SELECT jsonb_array_elements_text(coalesce(r.rule->'categoryIds', '[]'::jsonb))),
-  ARRAY[s."id"], r.rule->>'taxType', nullif(r.rule->>'taxCode', ''),
-  s."created_at" + r.n * interval '1 millisecond', now()
-FROM "core_ebarimt_settings" s
-CROSS JOIN LATERAL jsonb_array_elements(s."rules") WITH ORDINALITY AS r(rule, n);--> statement-breakpoint
-ALTER TABLE "core_ebarimt_settings" DROP COLUMN "rules";--> statement-breakpoint
 ALTER TABLE core_ebarimt_product_rules ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE core_ebarimt_product_rules FORCE ROW LEVEL SECURITY;
@@ -72,18 +63,41 @@ ALTER TABLE "core_views" ADD CONSTRAINT "core_views_record_type_check" CHECK ("c
 -- Whether a config charges VAT and city tax, apart from their percents: 0 % is a rate, not none.
 ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_vat" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_city_tax" boolean DEFAULT false NOT NULL;--> statement-breakpoint
--- The rows below are every organisation's: read and changed as the system, then back.
-SELECT set_config('app.system', 'on', true);
+GRANT SELECT, INSERT, UPDATE, DELETE ON core_ebarimt_product_rules, core_ebarimt_product_groups TO erxes_core_system;
 --> statement-breakpoint
--- Seeing eBarimt receipts gets its own permission. Roles that saw them with payments.manage
--- until now keep doing so.
-UPDATE core_roles
-SET permissions = array_append(permissions, 'ebarimt.view'), updated_at = now()
-WHERE 'payments.manage' = ANY(permissions) AND NOT 'ebarimt.view' = ANY(permissions);
+-- Every organisation's rows, so as erxes_core_system, which row security lets through (a
+-- superuser needs no role). A login that can't become it fails here instead of copying nothing.
+DO $$ BEGIN
+  IF pg_has_role(current_user, 'erxes_core_system', 'SET') THEN
+    SET LOCAL ROLE erxes_core_system;
+  END IF;
+
+  -- Each config's rules become product rules of that config, in their order.
+  INSERT INTO core_ebarimt_product_rules (id, org_id, title, kind, product_ids, category_ids, settings_ids, tax_type, tax_code, created_at, updated_at)
+  SELECT substr(md5(random()::text || s.id || r.n::text), 1, 17), s.org_id, s.name || ' ' || r.n, 'vat',
+    ARRAY(SELECT jsonb_array_elements_text(coalesce(r.rule->'productIds', '[]'::jsonb))),
+    ARRAY(SELECT jsonb_array_elements_text(coalesce(r.rule->'categoryIds', '[]'::jsonb))),
+    ARRAY[s.id], r.rule->>'taxType', nullif(r.rule->>'taxCode', ''),
+    s.created_at + r.n * interval '1 millisecond', now()
+  FROM core_ebarimt_settings s
+  CROSS JOIN LATERAL jsonb_array_elements(s.rules) WITH ORDINALITY AS r(rule, n);
+
+  -- Seeing eBarimt receipts gets its own permission. Roles that saw them with payments.manage
+  -- keep doing so, and so do API keys made with it (a key keeps its maker's permissions).
+  UPDATE core_roles
+  SET permissions = array_append(permissions, 'ebarimt.view'), updated_at = now()
+  WHERE 'payments.manage' = ANY(permissions) AND NOT 'ebarimt.view' = ANY(permissions);
+
+  UPDATE core_api_keys
+  SET permissions = array_append(permissions, 'ebarimt.view'), updated_at = now()
+  WHERE 'payments.manage' = ANY(permissions) AND NOT 'ebarimt.view' = ANY(permissions);
+
+  -- A config charged a tax when its percent was above 0; the flags say so from now on. Only the
+  -- configs the defaults got wrong change.
+  UPDATE core_ebarimt_settings SET has_vat = vat_percent > 0, has_city_tax = city_tax_percent > 0
+  WHERE has_vat <> (vat_percent > 0) OR has_city_tax <> (city_tax_percent > 0);
+
+  RESET ROLE;
+END $$;
 --> statement-breakpoint
--- A config charged a tax when its percent was above 0; the flags say so from now on. Only the
--- configs the defaults got wrong change.
-UPDATE "core_ebarimt_settings" SET "has_vat" = "vat_percent" > 0, "has_city_tax" = "city_tax_percent" > 0
-WHERE "has_vat" <> ("vat_percent" > 0) OR "has_city_tax" <> ("city_tax_percent" > 0);
---> statement-breakpoint
-SELECT set_config('app.system', '', true);
+SET LOCAL lock_timeout TO DEFAULT;

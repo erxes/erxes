@@ -1070,6 +1070,7 @@
         "return": "Буцаалт"
       },
       "records": "баримт",
+      "all-receipts": "Бүх баримт",
       "by-day": "Өдрөөр бүлэглэх",
       "day-total": "{{count}} баримт · {{amount}} · НӨАТ {{vat}} · НХАТ {{ctax}}",
       "day-total-failed": "Өдрийн дүнг тоолж чадсангүй"

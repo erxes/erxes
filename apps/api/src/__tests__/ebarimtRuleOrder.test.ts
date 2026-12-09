@@ -2,13 +2,14 @@ import { taxOfLine } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { saveEbarimt, usePosApi } from './posApi';
+import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
 describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const { settings } = usePosApi();
+  const { fake, settings } = usePosApi();
 
   const category = (name: string, parentId?: string) =>
     t.owner().productCategories.create({ name, parentId });
@@ -143,6 +144,40 @@ describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () 
       null,
       null,
     ]);
+  });
+
+  it('pair a group’s products only when they are taxed alike', async () => {
+    const coffee = await goods('Coffee');
+    const cup = await goods('Cup deposit');
+
+    await t.owner().ebarimt.createProductRule({
+      title: 'Deposits',
+      kind: 'vat',
+      productIds: [cup.id],
+      taxType: 'NOT_SEND',
+    });
+    await t.owner().ebarimt.createProductGroup({ mainProductId: coffee.id, subProductId: cup.id });
+
+    const invoice = await t.hr().payments.createInvoice({
+      amount: 2 * 5_500 + 2 * 1_000,
+      currency: 'MNT',
+      description: 'coffee',
+      referenceType: 'order',
+      referenceId: 'coffee-1',
+      lines: [
+        { productId: coffee.id, quantity: 2, unitPrice: 5_500 },
+        { productId: cup.id, quantity: 2, unitPrice: 1_000 },
+      ],
+    });
+
+    await t.owner().payments.payTestInvoice({ id: invoice.id });
+    await settle();
+
+    // The deposit stays off the receipt instead of being taxed inside the coffee's line.
+    expect(fake.puts.at(-1)).toMatchObject({
+      totalAmount: 110,
+      receipts: [{ items: [{ name: 'Coffee', qty: 2, totalAmount: 110 }] }],
+    });
   });
 
   it('tax a line as its sale, or as its own exception says', () => {

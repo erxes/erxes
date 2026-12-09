@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { CoreListFilter } from '~/modules/views/CoreListFilter';
+import { ViewBar } from '~/modules/views/ViewBar';
 import { ReceiptRow } from '../payments/EbarimtReceipts';
 import { ReceiptsByDay } from './EbarimtActivityDays';
 
@@ -93,7 +94,7 @@ export const EbarimtActivity = () => {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end">
+      <ViewBar recordType="ebarimt_receipt" allLabel={t('all-receipts', 'All receipts')}>
         <CoreListFilter
           recordType="ebarimt_receipt"
           optionLabel={optionLabel}
@@ -101,7 +102,7 @@ export const EbarimtActivity = () => {
         >
           <ByDayToggle />
         </CoreListFilter>
-      </div>
+      </ViewBar>
       <QueryState
         query={receipts}
         isEmpty={({ pages }) => !pages[0]?.data.length}

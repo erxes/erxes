@@ -31,16 +31,22 @@ const EPSILON = 1e-9;
 /**
  * Puts each group's main product and sub product on one line, in the groups' order: as many of
  * the pair as both lines hold, priced together, under the main product. What is left of either
- * stays on its own line. Lines keep their order; a pair takes its main line's place.
+ * stays on its own line. Lines keep their order; a pair takes its main line's place. Only lines
+ * taxed alike pair (`taxedAlike`): the pair is taxed as its main product, so a VAT-free or
+ * left-off sub product stays on its own line and keeps its tax.
  */
-export const combineGroups = (lines: InvoiceLine[], groups: ProductGroup[]) => {
+export const combineGroups = (
+  lines: InvoiceLine[],
+  groups: ProductGroup[],
+  taxedAlike: (main: InvoiceLine, sub: InvoiceLine) => boolean,
+) => {
   let rest = lines.map((line) => ({ line, pairs: [] as InvoiceLine[] }));
 
   for (const group of groups) {
     const main = rest.find(({ line }) => line.productId === group.mainProductId && line.quantity);
     const sub = rest.find(({ line }) => line.productId === group.subProductId && line.quantity);
 
-    if (!main || !sub) continue;
+    if (!main || !sub || !taxedAlike(main.line, sub.line)) continue;
 
     const quantity = Math.min(main.line.quantity, sub.line.quantity);
     const mainAmount = amountOf(main.line, quantity);

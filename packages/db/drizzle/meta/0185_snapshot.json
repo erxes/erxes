@@ -16937,7 +16937,7 @@
         },
         "core_ebarimt_product_rules_tax_check": {
           "name": "core_ebarimt_product_rules_tax_check",
-          "value": "(\"core_ebarimt_product_rules\".\"kind\" = 'vat' and \"core_ebarimt_product_rules\".\"tax_type\" is not null and \"core_ebarimt_product_rules\".\"tax_percent\" is null) or (\"core_ebarimt_product_rules\".\"kind\" = 'ctax' and \"core_ebarimt_product_rules\".\"tax_type\" is null and \"core_ebarimt_product_rules\".\"tax_code\" is null and \"core_ebarimt_product_rules\".\"tax_percent\" >= 0 and \"core_ebarimt_product_rules\".\"tax_percent\" <= 100)"
+          "value": "(\"core_ebarimt_product_rules\".\"kind\" = 'vat' and \"core_ebarimt_product_rules\".\"tax_type\" is not null and \"core_ebarimt_product_rules\".\"tax_percent\" is null) or (\"core_ebarimt_product_rules\".\"kind\" = 'ctax' and \"core_ebarimt_product_rules\".\"tax_type\" is null and \"core_ebarimt_product_rules\".\"tax_code\" is null and \"core_ebarimt_product_rules\".\"tax_percent\" is not null and \"core_ebarimt_product_rules\".\"tax_percent\" >= 0 and \"core_ebarimt_product_rules\".\"tax_percent\" <= 100)"
         },
         "core_ebarimt_product_rules_tax_type_check": {
           "name": "core_ebarimt_product_rules_tax_type_check",
@@ -17555,6 +17555,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "rules": {
+          "name": "rules",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "updated_by": {
           "name": "updated_by",

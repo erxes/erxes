@@ -70,6 +70,12 @@ export const ebarimtSettings = pgTable(
     cityTaxPercent: doublePrecision().default(0).notNull(),
     /** The product classification code sent on every line. */
     classificationCode: text().default('').notNull(),
+    /**
+     * Unread: migration 0185 moved these into `core_ebarimt_product_rules`. It stays one release
+     * because the API before it still selects it while the new schema applies (expand, then
+     * contract, deploy/README.md); the next migration drops it.
+     */
+    rules: jsonb().$type<unknown[]>().default([]).notNull(),
     updatedBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -126,7 +132,7 @@ export const ebarimtProductRules = pgTable(
     check('core_ebarimt_product_rules_kind_check', inList(table.kind, EBARIMT_RULE_KINDS)),
     check(
       'core_ebarimt_product_rules_tax_check',
-      sql`(${table.kind} = 'vat' and ${table.taxType} is not null and ${table.taxPercent} is null) or (${table.kind} = 'ctax' and ${table.taxType} is null and ${table.taxCode} is null and ${table.taxPercent} >= 0 and ${table.taxPercent} <= 100)`,
+      sql`(${table.kind} = 'vat' and ${table.taxType} is not null and ${table.taxPercent} is null) or (${table.kind} = 'ctax' and ${table.taxType} is null and ${table.taxCode} is null and ${table.taxPercent} is not null and ${table.taxPercent} >= 0 and ${table.taxPercent} <= 100)`,
     ),
     check(
       'core_ebarimt_product_rules_tax_type_check',

@@ -1075,6 +1075,7 @@
         "return": "Return"
       },
       "records": "receipts",
+      "all-receipts": "All receipts",
       "by-day": "Group by day",
       "day-total": "{{count}} receipts · {{amount}} · VAT {{vat}} · city tax {{ctax}}",
       "day-total-failed": "Could not count the day"

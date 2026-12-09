@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { taxOfLine } from '@erxes/core-contract';
 import { type PAYMENT_METHODS, RECORDED_PAYMENT_METHODS } from '@erxes/core-db/enums';
 import type { InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
@@ -172,10 +173,17 @@ interface Item {
   cityTax: number;
 }
 
+const productOf = (input: BuildInput, line: InvoiceLine) =>
+  (line.productId && input.catalog.products.get(line.productId)) || null;
+
+/** The line's exception to its config's tax, by the product rules, else the plugin's `tax`. */
+const taxOf = (input: BuildInput, line: InvoiceLine) =>
+  lineTaxOf(input.settings, input.catalog.rules, line, productOf(input, line)?.categoryPath ?? []);
+
 const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
-  const product = (line.productId && input.catalog.products.get(line.productId)) || null;
+  const product = productOf(input, line);
   const { settings } = input;
-  const tax = lineTaxOf(settings, input.catalog.rules, line, product?.categoryPath ?? []);
+  const tax = taxOf(input, line);
   // The same as a plugin's accounting posting reads from the taxInfo it keeps.
   const { vatPercent, ctaxPercent } = taxOfLine(baseTaxOf(settings), tax);
   // Prices include the taxes: each tax is its share of the price, left unrounded.
@@ -238,7 +246,9 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
  * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
  */
 export const buildReceipt = (input: BuildInput) => {
-  const items = combineGroups(input.lines, input.catalog.groups)
+  const items = combineGroups(input.lines, input.catalog.groups, (main, sub) =>
+    isDeepStrictEqual(taxOf(input, main), taxOf(input, sub)),
+  )
     .filter((line) => line.amount > 0)
     .map((line) => itemOf(input, line))
     .filter((item) => item.taxType !== 'NOT_SEND');
