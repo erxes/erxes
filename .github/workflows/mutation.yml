@@ -26,6 +26,14 @@ on:
         description: The one branch whose runs open and close issues; the default branch if empty.
         type: string
         default: ''
+      runs-on:
+        description: The runner every job runs on, as JSON (a label or a list of labels), for a repository with its own runners.
+        type: string
+        default: '"ubuntu-latest"'
+      database-url:
+        description: A Postgres superuser URL the tests use, on a runner that has one; empty starts a postgres:18 service.
+        type: string
+        default: ''
 
 env:
   VP_GIT_HOOKS: '0'
@@ -35,7 +43,7 @@ env:
 jobs:
   plan:
     name: Plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -77,7 +85,7 @@ jobs:
     name: Mutate (${{ matrix.shard }})
     needs: plan
     if: needs.plan.outputs.count != '0'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 60 || inputs.timeout-minutes }}
     permissions:
       contents: read
@@ -89,7 +97,8 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     services:
       postgres:
-        image: postgres:18
+        # Empty when the runner brings its own database: no service starts.
+        image: ${{ inputs.database-url == '' && 'postgres:18' || '' }}
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci-only-password
@@ -98,7 +107,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATA_TEST_URL: postgres://ci:ci-only-password@127.0.0.1:5432/postgres
+      DATA_TEST_URL: ${{ inputs.database-url || 'postgres://ci:ci-only-password@127.0.0.1:5432/postgres' }}
       MUTATE_FILES: ${{ matrix.mutate }}
     steps:
       - uses: actions/checkout@v7
@@ -153,7 +162,7 @@ jobs:
     name: Report
     needs: [plan, mutate]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 10
     permissions:
       contents: read

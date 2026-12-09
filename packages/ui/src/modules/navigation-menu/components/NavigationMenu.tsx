@@ -55,7 +55,8 @@ export const NavigationMenuLinkItem = ({
             className={cn('text-accent-foreground', isActive && 'text-primary-text')}
           />
         )}
-        {label || <span className="min-w-0 flex-1 truncate capitalize">{name}</span>}
+        {/* Only the first letter: `capitalize` upper-cased every word ("Coffee Machines"). */}
+        {label || <span className="min-w-0 flex-1 truncate first-letter:uppercase">{name}</span>}
         {children}
       </Sidebar.MenuButton>
       {action}

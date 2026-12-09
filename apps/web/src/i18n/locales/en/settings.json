@@ -1834,6 +1834,8 @@
     "signs-in": "Signs in"
   },
   "exchange-rates": {
+    "no-other-currencies": "Rates are between your main currency and another one. Add the currencies you trade in under Other currencies first.",
+    "open-general": "Open General settings",
     "exchange-rates-label": "Exchange Rates",
     "add-exchange-rate": "Add Exchange Rate",
     "edit-exchange-rate": "Edit Exchange Rate",
