@@ -5,7 +5,8 @@ export type AssistantMessage = Extract<TranscriptMessage, { role: 'assistant' }>
 
 type TextRow = Extract<TranscriptRow, { kind: 'text' }>;
 
-const ASK = /^\s*[\w-]+\s*=\s*Ask\(/m;
+const ASK =
+  /^\s*[\w-]+\s*=\s*(Ask|ChoicePicker|TextField|FileDrop|CheckBox|DateTimeInput|MemberPicker|RecordPicker)\(/m;
 
 const PLAN = /^\s*[\w-]+\s*=\s*Plan\(/m;
 

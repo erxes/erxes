@@ -10,6 +10,7 @@ import {
 } from '@erxes/assistant-catalog';
 import { Card, cn, Separator, Tabs } from 'erxes-ui';
 import { Markdown } from '../../Markdown';
+import { useUiHost } from '../host';
 import { Children, Weighted, weighted } from './children';
 import { textOf } from './values';
 
@@ -85,13 +86,21 @@ export const List = createComponentImplementation(ListApi, ({ props, buildChild 
   </div>
 ));
 
-export const SurfaceCard = createComponentImplementation(CardApi, ({ props, buildChild }) => (
-  <Weighted weight={props.weight}>
-    <Card className="min-w-0">
-      <div className="p-3">{buildChild(props.child)}</div>
-    </Card>
-  </Weighted>
-));
+export const SurfaceCard = createComponentImplementation(CardApi, ({ props, buildChild }) => {
+  const { stage } = useUiHost();
+
+  return (
+    <Weighted weight={props.weight}>
+      {stage ? (
+        <div className="flex min-w-0 flex-col gap-10">{buildChild(props.child)}</div>
+      ) : (
+        <Card className="min-w-0">
+          <div className="p-3">{buildChild(props.child)}</div>
+        </Card>
+      )}
+    </Weighted>
+  );
+});
 
 export const SurfaceTabs = createComponentImplementation(TabsApi, ({ props, buildChild }) => {
   const [first] = props.tabs;
