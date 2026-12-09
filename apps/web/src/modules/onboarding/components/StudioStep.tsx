@@ -4,16 +4,14 @@ import { useAtom, useSetAtom } from 'jotai';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Attachments, useAttachments } from '~/modules/assistant/useAttachments';
-import { useConversation, useRunEnded } from '~/modules/assistant/useConversation';
+import { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
-import { useImported, useRefreshImported } from '../setup/imported';
 import { SetupRail } from '../setup/SetupRail';
 import { SetupStage } from '../setup/SetupStage';
 import { onboardingThreadState, useOnboardingScope } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
 import { InviteCard } from './InviteCard';
-import { LookupFailed } from './LookupFailed';
 
 const WELCOME_PAGE = { path: '/welcome' };
 
@@ -45,22 +43,13 @@ export const StudioStep = ({ finish }: { finish: Finish }) => {
   );
 };
 
-const Done = ({
-  finish,
-  customers,
-  onResume,
-}: {
-  finish: Finish;
-  customers: ReturnType<typeof useImported>['lookup'];
-  onResume: () => void;
-}) => {
+const Done = ({ finish, onResume }: { finish: Finish; onResume: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const entering = finish.isPending && finish.variables.via === 'enter';
 
   return (
     <div className="mt-10 flex flex-col gap-3">
       <InviteCard />
-      <LookupFailed queries={[customers]} />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Button
           size="lg"
@@ -93,9 +82,6 @@ const Studio = ({
   const [threadId, setThreadId] = useAtom(onboardingThreadState(scope));
   const view = useConversation({ key: 'onboarding', threadId }, setThreadId, true, WELCOME_PAGE);
   const running = view.busy || (threadId !== null && view.watch.isPending);
-  const since = view.thread.data?.createdAt ?? null;
-  const imported = useImported(running, since);
-  const refresh = useRefreshImported();
   const autoStarted = useRef(false);
   const idle = threadId === null && !view.busy && view.sendError === null;
   const [plan, setPlan] = useState<HTMLElement | null>(null);
@@ -110,8 +96,6 @@ const Studio = ({
     autoStarted.current = true;
     start();
   }, [idle]);
-
-  useRunEnded(running, () => void refresh());
 
   const resume = () => {
     if (!running) view.send(asMessage(t('ask-continue')));
@@ -130,13 +114,7 @@ const Studio = ({
             plan={plan}
             onResume={resume}
             onReset={onReset}
-            done={
-              <Done
-                finish={finish}
-                customers={imported.lookup}
-                onResume={resume}
-              />
-            }
+            done={<Done finish={finish} onResume={resume} />}
           />
         </div>
       </main>

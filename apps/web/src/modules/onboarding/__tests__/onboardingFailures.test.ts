@@ -36,8 +36,6 @@ const inviteChips = () =>
 
 const emailInput = () => document.querySelector('input[inputmode="email"]');
 
-const lookupAlert = () => document.querySelector('[role="alert"]')?.textContent;
-
 describe('when a lookup fails', () => {
   it('shows the plan error with a retry instead of the password form', async () => {
     state.failing.add('/core/v1/plan');
@@ -83,22 +81,6 @@ describe('when a lookup fails', () => {
 
     await vi.waitFor(() => expect(button('Continue')).toBeDefined());
     expect(nameInput()?.value).toBe('Ada Lovelace');
-  });
-
-  it('shows a failed customer lookup with a retry on the ready screen', async () => {
-    state.providers = [AI];
-    state.failing.add('/core/v1/customers');
-    await render();
-    await enterSetup();
-
-    await vi.waitFor(() => expect(lookupAlert()).toContain('INTERNAL_SERVER_ERROR'), {
-      timeout: 10_000,
-    });
-
-    state.failing.clear();
-    await click('Try again');
-
-    await vi.waitFor(() => expect(lookupAlert()).toBeUndefined());
   });
 });
 

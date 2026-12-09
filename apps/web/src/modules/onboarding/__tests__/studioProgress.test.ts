@@ -1,7 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { orpc } from '@erxes/core-contract/client';
 import {
   AI,
   button,
@@ -10,7 +8,6 @@ import {
   enterSetup,
   holdWatch,
   planSteps,
-  queryClient,
   remember,
   render,
   reset,
@@ -66,21 +63,6 @@ describe('the AI setup progress', () => {
 
     await vi.waitFor(() => expect(text()).toContain('Acme is ready'));
     expect(button('Enter workspace')).toBeDefined();
-  });
-
-  it('shows a failed customer refresh with a retry', async () => {
-    await resumeSaved();
-    await vi.waitFor(() => expect(button('Enter workspace')).toBeDefined(), { timeout: 10_000 });
-
-    state.failing.add('/core/v1/customers');
-    await act(() => queryClient.refetchQueries({ queryKey: orpc.customers.list.key() }));
-
-    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
-
-    state.failing.clear();
-    await click('Try again');
-
-    await vi.waitFor(() => expect(button('Try again')).toBeUndefined());
   });
 });
 

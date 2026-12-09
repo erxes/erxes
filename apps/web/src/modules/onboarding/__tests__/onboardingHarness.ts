@@ -11,9 +11,7 @@ import { i18n, i18nReady } from '~/i18n';
 import { MainOnboarding } from '../MainOnboarding';
 import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
 import { click } from './onboardingActions';
-import { earlier, type Made, OPENAI, threadRow } from './onboardingFixtures';
-
-export { earlier, made } from './onboardingFixtures';
+import { OPENAI, threadRow } from './onboardingFixtures';
 
 export {
   attach,
@@ -35,13 +33,8 @@ const fresh = () => ({
   providersGate: null as Promise<void> | null,
   planGate: null as Promise<void> | null,
   aiKeyRefused: false,
-  memories: [] as Made[],
-  orgSkills: [] as Made[],
-  tags: [] as Made[],
-  customers: [earlier('c1')],
   runFailure: null as { reason: string; detail: string } | null,
   entries: [] as unknown[],
-  connections: [] as { id: string; key: string; status: string; createdAt: string }[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
   sendFailures: 0,
@@ -58,8 +51,6 @@ export const state = fresh();
 
 export const AI = { provider: 'erxes', label: 'erxes AI' };
 
-const listCustomers = () => ({ data: state.customers, totalCount: state.customers.length });
-
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
   '/core/v1/auth/me': () => ({
@@ -69,18 +60,7 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
     hasPassword: false,
   }),
   '/core/v1/assistant/providers': () => ({ data: state.providers, locked: false }),
-  '/core/v1/assistant/memories': () => ({ data: state.memories, enabled: true }),
-  '/core/v1/assistant/skills': () => ({
-    personal: [],
-    org: state.orgSkills,
-    builtIn: [],
-    plugin: [],
-    canManageOrg: true,
-  }),
-  '/core/v1/tags': () => ({ data: state.tags }),
-  '/core/v1/integrations/connections': () => ({ data: state.connections }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
-  '/core/v1/customers': listCustomers,
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
 };
