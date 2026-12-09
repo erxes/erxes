@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Session } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { hasAiProvider } from '~/modules/assistant/providers';
@@ -19,26 +20,37 @@ const useProfileSave = () => {
   const { user } = useSession();
   const client = useQueryClient();
 
-  const options = orpc.users.update.mutationOptions({
-    onSuccess: (updated) =>
-      client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-        current?.user.id === updated.id
-          ? {
-              ...current,
-              user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
-            }
-          : current,
-      ),
-    onError: (error) =>
-      toast({
-        title: t('profile-failed'),
-        description: messageOf(error),
-        variant: 'destructive',
-      }),
-  });
+  const writeUser = (id: string, change: (current: Session['user']) => Session['user']) =>
+    client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+      current?.user.id === id ? { ...current, user: change(current.user) } : current,
+    );
 
-  const update = useMutation(options);
-  const avatar = useMutation(options);
+  const onError = (error: unknown) =>
+    toast({
+      title: t('profile-failed'),
+      description: messageOf(error),
+      variant: 'destructive',
+    });
+
+  const update = useMutation(
+    orpc.users.update.mutationOptions({
+      onSuccess: (updated) =>
+        writeUser(updated.id, (current) => ({
+          ...updated,
+          avatarUrl: current.avatarUrl,
+          onboardedAt: current.onboardedAt ?? updated.onboardedAt,
+        })),
+      onError,
+    }),
+  );
+
+  const avatar = useMutation(
+    orpc.users.update.mutationOptions({
+      onSuccess: (updated) =>
+        writeUser(updated.id, (current) => ({ ...current, avatarUrl: updated.avatarUrl })),
+      onError,
+    }),
+  );
 
   const save = (name: string, then: () => void) => {
     const changes = profileChanges(user, name);

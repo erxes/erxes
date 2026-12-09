@@ -1,65 +1,93 @@
 import { IconCamera, IconUser, IconX } from '@tabler/icons-react';
-import { Avatar, type AvatarProps, cn, readImage, useUpload } from 'erxes-ui';
-import { type ReactNode, useRef, useState } from 'react';
+import { Avatar, type AvatarProps, cn, readImage, toast, useUpload } from 'erxes-ui';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { initials } from './UserAvatar';
 
 const isStoredAddress = (url: string) => url !== '' && !/^(data|blob):/.test(url);
 
-const firstImage = (files: FileList | null) => {
-  const image = Array.from(files ?? []).find((file) => file.type.startsWith('image/'));
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp|avif|bmp|svg|heic|heif)$/i;
 
-  if (!image) return null;
+const isImage = (file: File) =>
+  file.type ? file.type.startsWith('image/') : IMAGE_NAME.test(file.name);
 
+const listOf = (file: File) => {
   const list = new DataTransfer();
 
-  list.items.add(image);
+  list.items.add(file);
 
   return list.files;
 };
 
-type Pending = { preview?: string; url?: string };
+type Pending = { preview: string; url?: string };
 
 type SaveAvatar = (url: string | null) => unknown;
 
 const usePictureUpload = (src: string | null | undefined, onSave: SaveAvatar) => {
+  const { t } = useTranslation('common', { keyPrefix: 'avatar' });
   const { isLoading, upload } = useUpload();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [saving, setSaving] = useState(false);
+  const busy = isLoading || saving;
+  const preview = pending?.preview;
+
+  useEffect(() => {
+    if (!preview) return;
+
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const persist = (url: string | null) => {
+    setSaving(true);
+
+    return Promise.resolve(onSave(url))
+      .then(
+        () => true,
+        () => false,
+      )
+      .finally(() => setSaving(false));
+  };
 
   const start = (files: FileList | null) => {
-    const image = firstImage(files);
+    if (busy || !files?.length) return;
 
-    if (!image || isLoading) return;
+    const image = Array.from(files).find(isImage);
 
-    setPending({});
+    if (!image) {
+      toast({ title: t('not-image', 'Pick an image file'), variant: 'destructive' });
+
+      return;
+    }
+
+    setPending({ preview: URL.createObjectURL(image) });
     upload({
-      files: image,
-      afterRead: ({ result }) => {
-        if (typeof result === 'string') {
-          setPending((current) => current && { ...current, preview: result });
-        }
-      },
+      files: listOf(image),
+      afterError: () => setPending(null),
       afterUpload: ({ response }) => {
-        if (!isStoredAddress(response)) return;
+        if (!isStoredAddress(response)) return setPending(null);
 
-        setPending((current) => ({ ...current, url: response }));
-        Promise.resolve(onSave(response)).catch(() => setPending(null));
+        setPending((current) => current && { ...current, url: response });
+        void persist(response).then((saved) => saved || setPending(null));
       },
     });
   };
 
   const remove = () => {
     setPending(null);
-    onSave(null);
+    void persist(null);
   };
 
   const settle = () => {
     if (pending?.url !== undefined && pending.url === src) setPending(null);
   };
 
-  const preview = pending && (isLoading || pending.url) ? pending.preview : undefined;
-
-  return { uploading: isLoading, preview, start, remove, settle };
+  return {
+    busy,
+    preview: pending && (busy || pending.url) ? preview : undefined,
+    start,
+    remove,
+    settle,
+  };
 };
 
 const Picture = ({
@@ -96,13 +124,13 @@ const RemoveBadge = ({ label, onRemove }: { label: string; onRemove: () => void 
 
 const PickButton = ({
   label,
-  uploading,
+  busy,
   dragging,
   onPick,
   children,
 }: {
   label: string;
-  uploading: boolean;
+  busy: boolean;
   dragging: boolean;
   onPick: () => void;
   children: ReactNode;
@@ -111,8 +139,8 @@ const PickButton = ({
     type="button"
     aria-label={label}
     title={label}
-    aria-busy={uploading}
-    disabled={uploading}
+    aria-busy={busy}
+    disabled={busy}
     onClick={onPick}
     className={cn(
       'group relative block size-full cursor-pointer rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-progress',
@@ -120,7 +148,7 @@ const PickButton = ({
     )}
   >
     {children}
-    {!uploading && (
+    {!busy && (
       <span
         aria-hidden
         className={cn(
@@ -147,14 +175,14 @@ const AvatarPicker = ({ src, name, onSave, size, className }: AvatarEditorProps)
   const { t } = useTranslation('common', { keyPrefix: 'avatar' });
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const { uploading, preview, start, remove, settle } = usePictureUpload(src, onSave);
+  const { busy, preview, start, remove, settle } = usePictureUpload(src, onSave);
 
   return (
     <div
       className={cn('group/picker relative size-7 flex-none', className)}
       onDragOver={(event) => {
         event.preventDefault();
-        setDragging(!uploading);
+        setDragging(!busy);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={(event) => {
@@ -165,7 +193,7 @@ const AvatarPicker = ({ src, name, onSave, size, className }: AvatarEditorProps)
     >
       <PickButton
         label={t('change', 'Change picture')}
-        uploading={uploading}
+        busy={busy}
         dragging={dragging}
         onPick={() => inputRef.current?.click()}
       >
@@ -173,13 +201,13 @@ const AvatarPicker = ({ src, name, onSave, size, className }: AvatarEditorProps)
           <Picture src={src} name={name} preview={preview} onLoad={settle} />
         </Avatar>
       </PickButton>
-      {uploading && (
+      {busy && (
         <span
           aria-hidden
           className="pointer-events-none absolute -inset-1 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
         />
       )}
-      {src && !uploading && <RemoveBadge label={t('remove', 'Remove picture')} onRemove={remove} />}
+      {src && !busy && <RemoveBadge label={t('remove', 'Remove picture')} onRemove={remove} />}
       <input
         ref={inputRef}
         type="file"

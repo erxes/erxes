@@ -837,6 +837,7 @@
   "empty-list-hint": "Add one, or change the filters and search.",
   "avatar": {
     "change": "Change picture",
+    "not-image": "Pick an image file",
     "remove": "Remove picture"
   },
   "query-state": {
