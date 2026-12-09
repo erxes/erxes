@@ -1,3 +1,4 @@
+import { taxOfLine } from '@erxes/core-contract';
 import { type PAYMENT_METHODS, RECORDED_PAYMENT_METHODS } from '@erxes/core-db/enums';
 import type { InvoiceLine, MethodShare, ebarimtSettings } from '@erxes/core-db';
 import {
@@ -50,14 +51,14 @@ export interface ProductInfo {
   shortName: string | null;
   barcode: string | null;
   unit: string;
-  /** The product's category and every category above it. */
+  /** The product's category, then each one above it up to the root. */
   categoryPath: string[];
 }
 
 /** The lines' products, and the organisation's rules and groups for them. */
 interface Catalog {
   products: Map<string, ProductInfo>;
-  /** The product rules of the receipt's config, oldest first. */
+  /** The product rules of the receipt's config: its own and every config's. */
   rules: ProductRule[];
   /** The active product groups of the lines' products, in order. */
   groups: ProductGroup[];
@@ -175,22 +176,18 @@ const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
   const product = (line.productId && input.catalog.products.get(line.productId)) || null;
   const { settings } = input;
   const tax = lineTaxOf(settings, input.catalog.rules, line, product?.categoryPath ?? []);
-  const taxType = tax?.taxType ?? 'VAT_ABLE';
-  const taxCode = tax?.taxCode ?? null;
-  const taxed = taxType === 'VAT_ABLE';
-  const base = baseTaxOf(settings);
-  const vatPercent = taxed ? base.vatPercent : 0;
-  const cityTaxPercent = taxed ? (tax?.ctaxPercent ?? base.ctaxPercent) : 0;
+  // The same as a plugin's accounting posting reads from the taxInfo it keeps.
+  const { vatPercent, ctaxPercent } = taxOfLine(baseTaxOf(settings), tax);
   // Prices include the taxes: each tax is its share of the price, left unrounded.
-  const whole = 100 + vatPercent + cityTaxPercent;
+  const whole = 100 + vatPercent + ctaxPercent;
 
   return {
     line,
     product,
-    taxType,
-    taxCode,
+    taxType: tax?.taxType ?? 'VAT_ABLE',
+    taxCode: tax?.taxCode ?? null,
     vat: (line.amount * vatPercent) / whole,
-    cityTax: (line.amount * cityTaxPercent) / whole,
+    cityTax: (line.amount * ctaxPercent) / whole,
   };
 };
 

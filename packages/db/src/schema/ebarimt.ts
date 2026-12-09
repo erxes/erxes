@@ -97,9 +97,10 @@ const noIds = sql`'{}'::text[]`;
 /**
  * Taxes some products otherwise than their config: a `vat` rule sets their tax type and the tax
  * office's code (VAT-free, 0%, left off), a `ctax` rule their city tax percent. A rule covers the
- * products it lists and those in its categories (and below them), less the excluded ones, on the
- * receipts of its configs (`settingsIds`; empty: every config). The oldest matching rule of each
- * kind wins.
+ * products it lists and those in its categories (and below them), on the receipts of its configs
+ * (`settingsIds`; empty: every config). Of each kind, the rule closest to a product wins: one
+ * naming it, else its category's, else the nearest category above. No two rules of a kind name
+ * the same product or category for one config (products.service.ts refuses them).
  */
 export const ebarimtProductRules = pgTable(
   'ebarimt_product_rules',
@@ -110,8 +111,6 @@ export const ebarimtProductRules = pgTable(
     kind: text({ enum: EBARIMT_RULE_KINDS }).notNull(),
     productIds: text().array().default(noIds).notNull(),
     categoryIds: text().array().default(noIds).notNull(),
-    excludeProductIds: text().array().default(noIds).notNull(),
-    excludeCategoryIds: text().array().default(noIds).notNull(),
     settingsIds: text().array().default(noIds).notNull(),
     /** `vat`: how the lines are taxed, and the tax office's code for a VAT-free or 0% product. */
     taxType: text({ enum: EBARIMT_TAX_TYPES }),

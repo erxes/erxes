@@ -14,6 +14,7 @@
     "../db/src/bankEnums.ts",
     "../db/src/automationEnums.ts",
     "../db/src/integrationEnums.ts",
+    "../db/src/ebarimtEnums.ts",
     "../db/src/automationDefinition.ts"
   ]
 }

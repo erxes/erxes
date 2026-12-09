@@ -1,0 +1,189 @@
+import { taxOfLine } from '@erxes/core-contract';
+import { describe, expect, it } from 'vite-plus/test';
+import { useTestDatabase } from './db';
+import { saveEbarimt, usePosApi } from './posApi';
+import { useTwoOrgs } from './support';
+
+describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
+  const { settings } = usePosApi();
+
+  const category = (name: string, parentId?: string) =>
+    t.owner().productCategories.create({ name, parentId });
+
+  const goods = (name: string, categoryId?: string) =>
+    t.owner().products.create({ kind: 'goods', name, categoryId });
+
+  it('refuse a second rule of a kind on a product or category for one config', async () => {
+    await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
+    await saveEbarimt(t.owner(), settings());
+
+    const drinks = await category('Drinks');
+    const tea = await goods('Tea', drinks.id);
+
+    const airport = await t.owner().ebarimt.createConfig({
+      ...settings(),
+      name: 'Airport',
+      merchantTin: '12345678901',
+    });
+
+    const drinksRule = await t.owner().ebarimt.createProductRule({
+      title: 'Drinks',
+      kind: 'vat',
+      categoryIds: [drinks.id],
+      taxType: 'VAT_FREE',
+    });
+
+    // Another kind on the same category, or a rule on a product in it, is no overlap.
+    await t.owner().ebarimt.createProductRule({
+      title: 'Drinks city tax',
+      kind: 'ctax',
+      categoryIds: [drinks.id],
+      taxPercent: 1,
+    });
+
+    const teaRule = await t.owner().ebarimt.createProductRule({
+      title: 'Tea',
+      kind: 'vat',
+      productIds: [tea.id],
+      taxType: 'VAT_ABLE',
+    });
+
+    // A rule for every config shares each config with one for the airport's.
+    await expect(
+      t.owner().ebarimt.createProductRule({
+        title: 'Airport drinks',
+        kind: 'vat',
+        categoryIds: [drinks.id],
+        settingsIds: [airport.id],
+        taxType: 'VAT_ZERO',
+      }),
+    ).rejects.toMatchObject({
+      code: 'TAKEN',
+      data: { field: 'categoryIds', id: drinksRule.id, values: [drinks.id] },
+    });
+    await expect(
+      t.owner().ebarimt.updateProductRule({
+        id: drinksRule.id,
+        rule: {
+          title: 'Drinks',
+          kind: 'vat',
+          productIds: [tea.id],
+          categoryIds: [drinks.id],
+          taxType: 'VAT_FREE',
+        },
+      }),
+    ).rejects.toMatchObject({
+      code: 'TAKEN',
+      data: { field: 'productIds', id: teaRule.id, values: [tea.id] },
+    });
+
+    // A rule changed in place doesn't overlap itself.
+    await expect(
+      t.owner().ebarimt.updateProductRule({
+        id: drinksRule.id,
+        rule: { title: 'Soft drinks', kind: 'vat', categoryIds: [drinks.id], taxType: 'VAT_ZERO' },
+      }),
+    ).resolves.toMatchObject({ title: 'Soft drinks', taxType: 'VAT_ZERO' });
+  });
+
+  it('tax a product by its own rule, else its category’s, else the nearest one above', async () => {
+    const food = await category('Food');
+    const dairy = await category('Dairy', food.id);
+    const cheese = await category('Cheese', dairy.id);
+    const alcohol = await category('Alcohol');
+
+    const apple = await goods('Apple', food.id);
+    const milk = await goods('Milk', dairy.id);
+    const brie = await goods('Brie', cheese.id);
+    const beer = await goods('Beer', alcohol.id);
+    const kvass = await goods('Kvass', alcohol.id);
+    const salt = await goods('Salt');
+
+    await t.owner().ebarimt.createProductRule({
+      title: 'Food',
+      kind: 'vat',
+      categoryIds: [food.id],
+      taxType: 'VAT_FREE',
+      taxCode: '301',
+    });
+    await t.owner().ebarimt.createProductRule({
+      title: 'Cheese',
+      kind: 'vat',
+      categoryIds: [cheese.id],
+      taxType: 'VAT_ZERO',
+      taxCode: '501',
+    });
+    await t.owner().ebarimt.createProductRule({
+      title: 'Alcohol',
+      kind: 'ctax',
+      categoryIds: [alcohol.id],
+      taxPercent: 2,
+    });
+    // A 0 % city tax on one product excepts it from its category's.
+    await t.owner().ebarimt.createProductRule({
+      title: 'Kvass',
+      kind: 'ctax',
+      productIds: [kvass.id],
+      taxPercent: 0,
+    });
+
+    const lines = [apple, milk, brie, beer, kvass, salt].map((product) => ({
+      productId: product.id,
+    }));
+
+    expect((await t.hr().ebarimt.taxInfo({ lines })).lines).toEqual([
+      { taxType: 'VAT_FREE', taxCode: '301', ctaxPercent: null },
+      // Dairy has no rule of its own: the nearest one above, Food's.
+      { taxType: 'VAT_FREE', taxCode: '301', ctaxPercent: null },
+      { taxType: 'VAT_ZERO', taxCode: '501', ctaxPercent: null },
+      { taxType: null, taxCode: null, ctaxPercent: 2 },
+      null,
+      null,
+    ]);
+  });
+
+  it('tax a line as its sale, or as its own exception says', () => {
+    const sale = {
+      ebarimtId: 'config',
+      hasVat: true,
+      vatPercent: 10,
+      hasCtax: false,
+      ctaxPercent: 0,
+    };
+
+    expect(taxOfLine(sale, null)).toEqual({
+      hasVat: true,
+      vatPercent: 10,
+      hasCtax: false,
+      ctaxPercent: 0,
+    });
+    expect(taxOfLine(sale, { taxType: null, taxCode: null, ctaxPercent: 2 })).toEqual({
+      hasVat: true,
+      vatPercent: 10,
+      hasCtax: true,
+      ctaxPercent: 2,
+    });
+    expect(taxOfLine(sale, { taxType: 'VAT_FREE', taxCode: '301', ctaxPercent: null })).toEqual({
+      hasVat: false,
+      vatPercent: 0,
+      hasCtax: false,
+      ctaxPercent: 0,
+    });
+    // VAT at 0 % is VAT; a config's city tax covers every line still taxed.
+    expect(taxOfLine({ ...sale, vatPercent: 0, hasCtax: true, ctaxPercent: 1 }, null)).toEqual({
+      hasVat: true,
+      vatPercent: 0,
+      hasCtax: true,
+      ctaxPercent: 1,
+    });
+    expect(
+      taxOfLine(
+        { ...sale, hasVat: false, vatPercent: 0 },
+        { taxType: 'NOT_SEND', taxCode: null, ctaxPercent: null },
+      ),
+    ).toEqual({ hasVat: false, vatPercent: 0, hasCtax: false, ctaxPercent: 0 });
+  });
+});

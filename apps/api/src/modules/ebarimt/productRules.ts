@@ -14,14 +14,7 @@ export type TaxType = (typeof EBARIMT_TAX_TYPES)[number];
 /** What a rule decides by: the products it covers and the tax it sets. */
 export type ProductRule = Pick<
   typeof ebarimtProductRules.$inferSelect,
-  | 'kind'
-  | 'productIds'
-  | 'categoryIds'
-  | 'excludeProductIds'
-  | 'excludeCategoryIds'
-  | 'taxType'
-  | 'taxCode'
-  | 'taxPercent'
+  'kind' | 'productIds' | 'categoryIds' | 'taxType' | 'taxCode' | 'taxPercent'
 >;
 
 export type ProductGroup = Pick<
@@ -84,22 +77,49 @@ export const combineGroups = (lines: InvoiceLine[], groups: ProductGroup[]) => {
   return rest.flatMap(({ line, pairs }) => [...pairs, ...(line.quantity > EPSILON ? [line] : [])]);
 };
 
-const overlaps = (a: string[], b: string[]) => a.some((value) => b.includes(value));
+/**
+ * How close the rule is to the product: 0 when it lists the product, 1 for the product's own
+ * category, 2 for its parent and so on; null when it doesn't cover it. `categoryPath` runs from
+ * the product's category up to the root.
+ */
+const distanceOf = (rule: ProductRule, productId: string, categoryPath: string[]) => {
+  if (rule.productIds.includes(productId)) return 0;
 
-/** The rule covers the product: listed or in a listed category (or below), and not excluded. */
-const covers = (rule: ProductRule, productId: string, categoryPath: string[]) =>
-  (rule.productIds.includes(productId) || overlaps(rule.categoryIds, categoryPath)) &&
-  !(rule.excludeProductIds.includes(productId) || overlaps(rule.excludeCategoryIds, categoryPath));
+  const index = categoryPath.findIndex((id) => rule.categoryIds.includes(id));
 
-/** The oldest `vat` and `ctax` rules that cover the product. */
-const rulesFor = (rules: ProductRule[], productId: string | null, categoryPath: string[]) => {
-  const matching = productId ? rules.filter((rule) => covers(rule, productId, categoryPath)) : [];
-
-  return {
-    vat: matching.find((rule) => rule.kind === 'vat'),
-    cityTax: matching.find((rule) => rule.kind === 'ctax'),
-  };
+  return index === -1 ? null : index + 1;
 };
+
+/**
+ * The rule of `kind` closest to the product: a rule naming the product beats its category's, a
+ * category's beats its parent's. Saving refuses two rules of a kind on the same product or
+ * category for one config, so the closest is one rule; rules moved from the configs' old lists
+ * may still tie, and the oldest (first in `rules`) wins, as it did there.
+ */
+const closestRule = (
+  rules: ProductRule[],
+  kind: ProductRule['kind'],
+  productId: string,
+  categoryPath: string[],
+) => {
+  let closest: { rule: ProductRule; distance: number } | undefined;
+
+  for (const rule of rules) {
+    const distance = rule.kind === kind ? distanceOf(rule, productId, categoryPath) : null;
+
+    if (distance !== null && (!closest || distance < closest.distance)) {
+      closest = { rule, distance };
+    }
+  }
+
+  return closest?.rule;
+};
+
+/** The `vat` and `ctax` rules that tax the product. */
+const rulesFor = (rules: ProductRule[], productId: string | null, categoryPath: string[]) => ({
+  vat: productId ? closestRule(rules, 'vat', productId, categoryPath) : undefined,
+  cityTax: productId ? closestRule(rules, 'ctax', productId, categoryPath) : undefined,
+});
 
 type Settings = Pick<
   typeof ebarimtSettings.$inferSelect,

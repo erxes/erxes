@@ -53,7 +53,7 @@ const RuleDialog = ({
           title={rule ? t('edit', 'Edit product rule') : t('new', 'New product rule')}
           description={t(
             'dialog-description',
-            'Products it lists, and those in its categories and below them, except the ones left out.',
+            'Products it lists, and those in its categories and below them.',
           )}
         />
         <RuleFields configs={configs} draft={draft} onChange={setDraft} />
@@ -83,7 +83,7 @@ const useTaxText = () => {
           .join(' · ');
 };
 
-/** What a rule covers, what it leaves out and the configs it is for. */
+/** What a rule covers and the configs it is for. */
 const useCoverText = (configs: EbarimtSettings[]) => {
   const { t } = useTranslation('settings', { keyPrefix: KEY_PREFIX });
 
@@ -91,8 +91,6 @@ const useCoverText = (configs: EbarimtSettings[]) => {
     const names = configs
       .filter((config) => rule.settingsIds.includes(config.id))
       .map((config) => config.name);
-
-    const excluded = rule.excludeProductIds.length + rule.excludeCategoryIds.length;
 
     return [
       t('product-count', {
@@ -105,7 +103,6 @@ const useCoverText = (configs: EbarimtSettings[]) => {
         defaultValue_one: '{{count}} category',
         defaultValue_other: '{{count}} categories',
       }),
-      ...(excluded ? [t('excluded-count', '{{count}} left out', { count: excluded })] : []),
       names.length ? names.join(', ') : t('every-config', 'Every config'),
     ].join(' · ');
   };

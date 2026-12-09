@@ -82,7 +82,7 @@ describe('eBarimt product rules and groups', { timeout: 240_000 }, () => {
     expect((await t.owner().ebarimt.productRules()).data).toEqual([]);
   });
 
-  it('tax products by rule, in its categories and below, less the excluded, with a city tax of their own', async () => {
+  it('tax products by the closest rule, in its categories and below, with a city tax of their own', async () => {
     const food = await t.owner().productCategories.create({ name: 'Food' });
     const bakery = await t.owner().productCategories.create({ name: 'Bakery', parentId: food.id });
     // A category's rule covers the products in the categories below it.
@@ -94,9 +94,15 @@ describe('eBarimt product rules and groups', { timeout: 240_000 }, () => {
       title: 'Food',
       kind: 'vat',
       categoryIds: [food.id],
-      excludeProductIds: [cake.id],
       taxType: 'VAT_FREE',
       taxCode: '301',
+    });
+    // The cake's own rule is closer than its category's: it keeps VAT.
+    await t.owner().ebarimt.createProductRule({
+      title: 'Cake',
+      kind: 'vat',
+      productIds: [cake.id],
+      taxType: 'VAT_ABLE',
     });
     await t.owner().ebarimt.createProductRule({
       title: 'Alcohol',

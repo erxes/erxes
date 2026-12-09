@@ -11,12 +11,14 @@ import {
   ebarimtSettings,
   newId,
   products,
+  requestOrgId,
 } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
-import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, arrayOverlaps, eq, getTableColumns, inArray, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { fail, notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
+import { lockKeys } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { productSearch } from '~/modules/products/productList';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -28,7 +30,7 @@ type RuleInput = EbarimtProductRuleValues;
 
 type GroupInput = Inputs['createProductGroup'];
 
-/** The rules, oldest first: the order they match in. */
+/** The rules, oldest first. */
 export const listProductRules = async (client: Db) => ({ data: await rulesOf(client) });
 
 const mainProduct = alias(products, 'main_product');
@@ -85,6 +87,62 @@ const checkConfigs = async (client: Db, ids: string[]) => {
   }
 };
 
+/** The rules of `rule`'s kind whose configs share one with it: empty is every config. */
+const sameScope = (rule: RuleInput) =>
+  and(
+    eq(ebarimtProductRules.kind, rule.kind),
+    rule.settingsIds.length
+      ? or(
+          sql`cardinality(${ebarimtProductRules.settingsIds}) = 0`,
+          arrayOverlaps(ebarimtProductRules.settingsIds, rule.settingsIds),
+        )
+      : undefined,
+  );
+
+/**
+ * 409 TAKEN when another rule of the kind names one of the rule's products or categories for one
+ * of its configs, so the rule closest to a product is always one. Saves wait for each other.
+ */
+const checkOverlap = async (client: Db, rule: RuleInput, id?: string) => {
+  await lockKeys(client, [`ebarimt-product-rules:${requestOrgId()}`]);
+
+  const [taken] = await client
+    .select({
+      id: ebarimtProductRules.id,
+      title: ebarimtProductRules.title,
+      productIds: ebarimtProductRules.productIds,
+      categoryIds: ebarimtProductRules.categoryIds,
+    })
+    .from(ebarimtProductRules)
+    .where(
+      and(
+        sameScope(rule),
+        id ? ne(ebarimtProductRules.id, id) : undefined,
+        or(
+          rule.productIds.length
+            ? arrayOverlaps(ebarimtProductRules.productIds, rule.productIds)
+            : undefined,
+          rule.categoryIds.length
+            ? arrayOverlaps(ebarimtProductRules.categoryIds, rule.categoryIds)
+            : undefined,
+        ),
+      ),
+    )
+    .limit(1);
+
+  if (!taken) return;
+
+  const sharedProducts = rule.productIds.filter((each) => taken.productIds.includes(each));
+
+  throw fail('TAKEN', `The rule “${taken.title}” already covers some of these`, {
+    field: sharedProducts.length ? 'productIds' : 'categoryIds',
+    id: taken.id,
+    values: sharedProducts.length
+      ? sharedProducts
+      : rule.categoryIds.filter((each) => taken.categoryIds.includes(each)),
+  });
+};
+
 /** The rule's columns: a `vat` rule keeps no percent, a `ctax` rule no tax type or code. */
 const ruleColumns = (rule: RuleInput) => {
   const { kind, title } = rule;
@@ -94,8 +152,6 @@ const ruleColumns = (rule: RuleInput) => {
     kind,
     productIds: rule.productIds,
     categoryIds: rule.categoryIds,
-    excludeProductIds: rule.excludeProductIds,
-    excludeCategoryIds: rule.excludeCategoryIds,
     settingsIds: rule.settingsIds,
     updatedBy: caller('user').userId,
   };
@@ -116,6 +172,7 @@ const auditRule = (client: Db, action: string, row: typeof ebarimtProductRules.$
 
 export const createProductRule = async (client: Db, input: RuleInput) => {
   await checkConfigs(client, input.settingsIds);
+  await checkOverlap(client, input);
 
   const row = oneRow(
     await client
@@ -131,6 +188,7 @@ export const createProductRule = async (client: Db, input: RuleInput) => {
 
 export const updateProductRule = async (client: Db, id: string, input: RuleInput) => {
   await checkConfigs(client, input.settingsIds);
+  await checkOverlap(client, input, id);
 
   const [row] = await client
     .update(ebarimtProductRules)

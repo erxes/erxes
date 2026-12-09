@@ -18,8 +18,6 @@ CREATE TABLE "core_ebarimt_product_rules" (
 	"kind" text NOT NULL,
 	"product_ids" text[] DEFAULT '{}'::text[] NOT NULL,
 	"category_ids" text[] DEFAULT '{}'::text[] NOT NULL,
-	"exclude_product_ids" text[] DEFAULT '{}'::text[] NOT NULL,
-	"exclude_category_ids" text[] DEFAULT '{}'::text[] NOT NULL,
 	"settings_ids" text[] DEFAULT '{}'::text[] NOT NULL,
 	"tax_type" text,
 	"tax_code" text,

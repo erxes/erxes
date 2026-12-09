@@ -98,14 +98,14 @@ export const productInfo = async (tx: Db, ids: string[]) => {
 
   const ancestors = categoryIds.length
     ? await tx.execute<{ id: string; path: string[] }>(sql`
-        with recursive up(id, category_id) as (
-          select id, id from ${productCategories} where ${inArray(productCategories.id, categoryIds)}
+        with recursive up(id, category_id, depth) as (
+          select id, id, 0 from ${productCategories} where ${inArray(productCategories.id, categoryIds)}
           union all
-          select up.id, c.parent_id from up
+          select up.id, c.parent_id, up.depth + 1 from up
           join ${productCategories} c on c.id = up.category_id
           where c.parent_id is not null
         )
-        select id, array_agg(category_id) as path from up group by id
+        select id, array_agg(category_id order by depth) as path from up group by id
       `)
     : { rows: [] };
 
@@ -126,8 +126,8 @@ export const productInfo = async (tx: Db, ids: string[]) => {
 };
 
 /**
- * The product rules config `settingsId` taxes by (its own and every config's), oldest first: the
- * order they match in. Without a config, every rule.
+ * The product rules config `settingsId` taxes by (its own and every config's), oldest first: a
+ * tie between equally close rules goes to the oldest. Without a config, every rule.
  */
 export const rulesOf = (tx: Db, settingsId?: string) =>
   tx

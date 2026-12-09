@@ -16843,20 +16843,6 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "exclude_product_ids": {
-          "name": "exclude_product_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
-        "exclude_category_ids": {
-          "name": "exclude_category_ids",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "settings_ids": {
           "name": "settings_ids",
           "type": "text[]",

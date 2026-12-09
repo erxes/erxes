@@ -311,7 +311,7 @@ export {
   type EbarimtProductRuleValues,
 } from './ebarimtProducts';
 
-export { EbarimtLineTaxInfo, EbarimtTaxInfo } from './ebarimtTaxInfo';
+export { EbarimtLineTaxInfo, EbarimtTaxInfo, taxOfLine } from './ebarimtTaxInfo';
 
 export {
   EbarimtReceiptDay,

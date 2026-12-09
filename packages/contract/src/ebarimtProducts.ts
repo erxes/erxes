@@ -9,14 +9,13 @@ import { EbarimtTaxType } from './values';
 const ids = (max: number) => z.array(Id).max(max);
 
 /**
- * A product rule: the products it covers (listed, or in a listed category or one below it, less
- * the excluded ones), on the receipts of `settingsIds` (empty: every config), and the tax it sets.
+ * A product rule: the products it covers (listed, or in a listed category or one below it), on
+ * the receipts of `settingsIds` (empty: every config), and the tax it sets. A rule naming a product
+ * beats its category's, a category's beats its parent's: an exception is a rule of its own.
  */
 export const EbarimtProductRule = createSelectSchema(ebarimtProductRules, {
   productIds: z.array(z.string()),
   categoryIds: z.array(z.string()),
-  excludeProductIds: z.array(z.string()),
-  excludeCategoryIds: z.array(z.string()),
   settingsIds: z.array(z.string()),
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -27,8 +26,6 @@ export const EbarimtProductRule = createSelectSchema(ebarimtProductRules, {
   kind: true,
   productIds: true,
   categoryIds: true,
-  excludeProductIds: true,
-  excludeCategoryIds: true,
   settingsIds: true,
   taxType: true,
   taxCode: true,
@@ -43,8 +40,6 @@ const covers = {
   title: z.string().trim().min(1).max(100),
   productIds: ids(500).default([]),
   categoryIds: ids(100).default([]),
-  excludeProductIds: ids(500).default([]),
-  excludeCategoryIds: ids(100).default([]),
   settingsIds: ids(50).default([]),
 };
 
@@ -137,7 +132,8 @@ export const ebarimtProductsContract = {
       method: 'GET',
       path: '/ebarimt/product-rules',
       summary: 'List eBarimt product rules',
-      description: 'The rules, oldest first: the oldest matching rule of each kind taxes a line',
+      description:
+        'The rules, oldest first. Of each kind, the rule closest to a line’s product taxes it: one naming the product, else its category’s, else the nearest category above',
     })
     .output(listOf(EbarimtProductRule)),
   createProductRule: base
@@ -147,7 +143,7 @@ export const ebarimtProductsContract = {
       successStatus: 201,
       summary: 'Add an eBarimt product rule',
       description:
-        'Tax some products otherwise: a `vat` rule sets their tax type and code, a `ctax` rule their city tax. 400 INVALID_REFERENCE for an unknown config',
+        'Tax some products otherwise: a `vat` rule sets their tax type and code, a `ctax` rule their city tax. To except a product from its category’s rule, give the product a rule of its own. 409 TAKEN when a rule of the same kind already names one of the products or categories for one of the configs (`field`, the rule as `id`, the ids as `values`); 400 INVALID_REFERENCE for an unknown config',
     })
     .input(EbarimtProductRuleInput)
     .output(EbarimtProductRule),
@@ -156,7 +152,7 @@ export const ebarimtProductsContract = {
       method: 'PUT',
       path: '/ebarimt/product-rules/{id}',
       summary: 'Change an eBarimt product rule',
-      description: 'Replace a rule with the one given. 404 NOT_FOUND',
+      description: 'Replace a rule with the one given. 404 NOT_FOUND, 409 TAKEN as when adding one',
     })
     .input(z.object({ id: Id, rule: EbarimtProductRuleInput }))
     .output(EbarimtProductRule),

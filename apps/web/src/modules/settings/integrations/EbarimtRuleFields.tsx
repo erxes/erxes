@@ -25,8 +25,6 @@ export interface Draft {
   kind: EbarimtProductRule['kind'];
   productIds: string[];
   categoryIds: string[];
-  excludeProductIds: string[];
-  excludeCategoryIds: string[];
   settingsIds: string[];
   taxType: EbarimtTaxType;
   taxCode: string;
@@ -38,8 +36,6 @@ export const draftOf = (rule: EbarimtProductRule | null): Draft => ({
   kind: rule?.kind ?? 'vat',
   productIds: rule?.productIds ?? [],
   categoryIds: rule?.categoryIds ?? [],
-  excludeProductIds: rule?.excludeProductIds ?? [],
-  excludeCategoryIds: rule?.excludeCategoryIds ?? [],
   settingsIds: rule?.settingsIds ?? [],
   taxType: rule?.taxType ?? 'VAT_FREE',
   taxCode: rule?.taxCode ?? '',
@@ -72,42 +68,39 @@ const Field = ({
   </div>
 );
 
-/** The products and categories a rule covers, or leaves out. */
-const CoverFields = ({
-  draft,
-  onChange,
-  exclude,
-}: {
-  draft: Draft;
-  onChange: (draft: Draft) => void;
-  exclude?: boolean;
-}) => {
+/**
+ * The products and categories a rule covers. A product's own rule beats its category's, so an
+ * exception is a rule of its own.
+ */
+const CoverFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: KEY_PREFIX });
-  const products = exclude ? 'excludeProductIds' : 'productIds';
-  const categories = exclude ? 'excludeCategoryIds' : 'categoryIds';
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={exclude ? t('exclude-products', 'Except products') : t('products', 'Products')}>
-        <SelectProduct.Field
-          products={productQueries}
-          mode="multiple"
-          value={draft[products]}
-          onValueChange={(value) => onChange({ ...draft, [products]: pickedIds(value) })}
-        />
-      </Field>
-      <Field
-        label={
-          exclude ? t('exclude-categories', 'Except categories') : t('categories', 'Categories')
-        }
-      >
-        <SelectCategory.Field
-          products={productQueries}
-          mode="multiple"
-          value={draft[categories]}
-          onValueChange={(value) => onChange({ ...draft, [categories]: pickedIds(value) })}
-        />
-      </Field>
+    <div className="space-y-1.5">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t('products', 'Products')}>
+          <SelectProduct.Field
+            products={productQueries}
+            mode="multiple"
+            value={draft.productIds}
+            onValueChange={(value) => onChange({ ...draft, productIds: pickedIds(value) })}
+          />
+        </Field>
+        <Field label={t('categories', 'Categories')}>
+          <SelectCategory.Field
+            products={productQueries}
+            mode="multiple"
+            value={draft.categoryIds}
+            onValueChange={(value) => onChange({ ...draft, categoryIds: pickedIds(value) })}
+          />
+        </Field>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'closest-hint',
+          'Categories cover the ones below them. A product’s own rule beats its category’s, and a category’s beats its parent’s: to except a product, give it a rule of its own.',
+        )}
+      </p>
     </div>
   );
 };
@@ -250,7 +243,6 @@ export const RuleFields = ({
         </Field>
       </div>
       <CoverFields draft={draft} onChange={onChange} />
-      <CoverFields draft={draft} onChange={onChange} exclude />
       <TaxFields draft={draft} onChange={onChange} />
       <ConfigFields configs={configs} draft={draft} onChange={onChange} />
     </div>

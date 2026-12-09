@@ -43,6 +43,10 @@ A sale is taxed by its config's base; a line keeps only how it differs.
 - **Left off.** Any line a `vat` rule (or the line's `tax: 'outside'`) makes `NOT_SEND` goes off
   the receipt and carries neither tax.
 - `VAT_FREE`, `VAT_ZERO` and `NOT_SEND` lines carry no city tax.
+- **Which rule.** Of each kind, the rule closest to the product decides: one naming the product,
+  else its category's, else the nearest category above. Two rules of a kind can't name the same
+  product or category for one config (409 `TAKEN`), so an exception is a rule of its own: a
+  product rule `VAT_ABLE` inside a VAT-free category, a 0 % `ctax` rule inside a taxed one.
 - Product groups only shape the receipt (a main product and its sub product on one line). They
   never change a sale's lines, its stock or what accounting posts.
 
@@ -66,10 +70,8 @@ an untyped object.
 
 Accounting needs only each line's flags; the detail stays on the plugin's order. A sale goes to
 the accounting plugin's postings (its `upsert`, documented in its postings README) with each
-line's `hasVat` and `hasCtax` read from the stored `taxInfo`:
-
-- `hasVat`: the order has VAT and the line is no exception (`taxType` empty).
-- `hasCtax`: the order has city tax and the line's `taxType` is empty, or the order has none and
-  the line has its own `ctaxPercent`.
+line's `hasVat` and `hasCtax` from `taxOfLine(order.taxInfo, line.taxInfo)`
+(`@erxes/core-contract`), the function core's receipts tax lines by. Never work them out again
+in the plugin: the receipt and the posting then can't differ.
 
 The rule in Settings › Postings names the VAT and city tax rows, their accounts and rates.

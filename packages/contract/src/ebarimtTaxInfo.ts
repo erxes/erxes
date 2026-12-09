@@ -34,6 +34,23 @@ export const EbarimtLineTaxInfo = z.object({
 
 export type EbarimtLineTaxInfo = z.infer<typeof EbarimtLineTaxInfo>;
 
+/**
+ * How one line is taxed, from its sale's `taxInfo` and its own exception (null: taxed as the
+ * sale). Core's receipts tax lines by it, and a plugin sends its `hasVat` and `hasCtax` to
+ * accounting, so the receipt and the posting can't differ. A line with a `taxType` (VAT-free, 0 %,
+ * left off) carries neither tax; VAT at 0 % is still VAT (`hasVat`, `vatPercent` 0).
+ */
+export const taxOfLine = (order: EbarimtTaxInfo, line: EbarimtLineTaxInfo | null) => {
+  const taxed = !line?.taxType;
+
+  return {
+    hasVat: taxed && order.hasVat,
+    vatPercent: taxed ? order.vatPercent : 0,
+    hasCtax: taxed && (order.hasCtax || line?.ctaxPercent != null),
+    ctaxPercent: taxed ? (line?.ctaxPercent ?? order.ctaxPercent) : 0,
+  };
+};
+
 const { EBARIMT_NOT_SET_UP } = ERRORS;
 
 /**
