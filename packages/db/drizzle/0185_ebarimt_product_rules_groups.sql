@@ -66,10 +66,13 @@ ALTER TABLE "core_ebarimt_settings" ADD COLUMN "has_city_tax" boolean DEFAULT fa
 GRANT SELECT, INSERT, UPDATE, DELETE ON core_ebarimt_product_rules, core_ebarimt_product_groups TO erxes_core_system;
 --> statement-breakpoint
 -- Every organisation's rows, so as erxes_core_system, which row security lets through (a
--- superuser needs no role). A login that can't become it fails here instead of copying nothing.
+-- superuser or a login with BYPASSRLS needs no role). Any other login would read no rows and copy
+-- nothing, so the migration stops instead.
 DO $$ BEGIN
   IF pg_has_role(current_user, 'erxes_core_system', 'SET') THEN
     SET LOCAL ROLE erxes_core_system;
+  ELSIF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION 'migration 0185 copies every organisation''s eBarimt rules: run it as a login that may SET ROLE erxes_core_system, or bypasses row level security';
   END IF;
 
   -- Each config's rules become product rules of that config, in their order.

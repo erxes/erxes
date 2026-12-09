@@ -213,6 +213,39 @@ describe('eBarimt product rules: the closest decides', { timeout: 240_000 }, () 
     ]);
   });
 
+  it('drop a removed config from its rules, and the rules that were only its', async () => {
+    const config = (name: string, merchantTin: string) =>
+      t.owner().ebarimt.createConfig({ ...settings(), name, merchantTin });
+
+    const kiosk = await config('Kiosk', '12345678911');
+    const cafe = await config('Cafe', '12345678912');
+    const [water, juice] = [await goods('Kiosk water'), await goods('Cafe juice')];
+
+    const only = await t.owner().ebarimt.createProductRule({
+      title: 'Kiosk water',
+      kind: 'vat',
+      productIds: [water.id],
+      settingsIds: [kiosk.id],
+      taxType: 'VAT_ZERO',
+    });
+
+    const shared = await t.owner().ebarimt.createProductRule({
+      title: 'Juice',
+      kind: 'vat',
+      productIds: [juice.id],
+      settingsIds: [kiosk.id, cafe.id],
+      taxType: 'VAT_ZERO',
+    });
+
+    await t.owner().ebarimt.removeConfig({ id: kiosk.id });
+
+    const { data } = await t.owner().ebarimt.productRules();
+
+    // The kiosk's own rule goes rather than turning into every config's; the shared one stays the cafe's.
+    expect(data.find((rule) => rule.id === only.id)).toBeUndefined();
+    expect(data.find((rule) => rule.id === shared.id)).toMatchObject({ settingsIds: [cafe.id] });
+  });
+
   it('tax a line as its sale, or as its own exception says', () => {
     const sale = {
       ebarimtId: 'config',

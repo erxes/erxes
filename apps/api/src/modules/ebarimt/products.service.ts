@@ -143,6 +143,20 @@ const checkOverlap = async (client: Db, rule: RuleInput, id?: string) => {
   });
 };
 
+/**
+ * A removed config leaves its rules: one that was only its goes (it can't become every config's),
+ * the others lose it, so no rule names a config that is gone.
+ */
+export const forgetConfig = async (client: Db, settingsId: string) => {
+  await client
+    .delete(ebarimtProductRules)
+    .where(sql`${ebarimtProductRules.settingsIds} = array[${settingsId}]::text[]`);
+  await client
+    .update(ebarimtProductRules)
+    .set({ settingsIds: sql`array_remove(${ebarimtProductRules.settingsIds}, ${settingsId})` })
+    .where(arrayOverlaps(ebarimtProductRules.settingsIds, [settingsId]));
+};
+
 /** The rule's columns: a `vat` rule keeps no percent, a `ctax` rule no tax type or code. */
 const ruleColumns = (rule: RuleInput) => {
   const { kind, title } = rule;
