@@ -45,8 +45,9 @@
  *   const pay = `order:${order.id}:pay:${attempt}`;   // a new attempt after a reversal: attempt + 1
  *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `${pay}:points` });
  *   await core.forOrg(orgId).payments.createInvoice({ ...sale, pointsAmount, dedupeKey: pay });  // sale: the input above
- *   // Only on core.payment.cancelled or core.payment.expired for that invoice, or a refused call:
- *   await core.forOrg(orgId).loyalty.reverse({ reverses: `${pay}:points`, dedupeKey: `${pay}:back` });
+ *   // Later, in the events handler (or at once when core refused the createInvoice call):
+ *   if (event.type === 'core.payment.cancelled' || event.type === 'core.payment.expired')
+ *     await core.forOrg(orgId).loyalty.reverse({ reverses: `${pay}:points`, dedupeKey: `${pay}:back` });
  *
  * In tests, `loyaltyDouble()` from `@erxes/plugin-sdk/testing` stands in for core's loyalty.
  *
