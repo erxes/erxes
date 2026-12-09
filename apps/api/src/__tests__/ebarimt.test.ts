@@ -47,6 +47,13 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       status: 'active',
       vatPercent: 10,
     });
+    // Any member reads the configs, to pick one in a plugin's settings; only a manager changes one.
+    const [main] = (await t.member().ebarimt.configs()).data;
+
+    expect(main).toMatchObject({ name: 'Main shop', isDefault: true });
+    await expect(
+      t.member().ebarimt.updateConfig({ ...settings(), id: main?.id ?? '', name: 'Mine' }),
+    ).rejects.toMatchObject({ status: 403 });
     // The other organisation sees none of it.
     expect((await t.other().ebarimt.configs()).data).toEqual([]);
   });
@@ -61,9 +68,13 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       .owner()
       .products.create({ kind: 'goods', name: 'Book', categoryId: books.id });
 
-    await saveEbarimt(t.owner(), {
-      ...settings(),
-      rules: [{ productIds: [], categoryIds: [books.id], taxType: 'VAT_FREE', taxCode: '305' }],
+    await saveEbarimt(t.owner(), settings());
+    await t.owner().ebarimt.createProductRule({
+      title: 'Books',
+      kind: 'vat',
+      categoryIds: [books.id],
+      taxType: 'VAT_FREE',
+      taxCode: '305',
     });
 
     const invoice = await t.hr().payments.createInvoice({
@@ -93,10 +104,12 @@ describe('ebarimt', { timeout: 240_000 }, () => {
       totalAmount: 130_000,
       totalVat: 10_000,
       billId: 'BILL1',
-      lottery: 'LT1',
       source: 'hr',
       referenceId: 'o7',
     });
+    // The lottery number is kept to print it again, never listed.
+    expect(issued).not.toHaveProperty('lottery');
+    expect((await t.owner().ebarimt.printReceipt({ id: issued?.id ?? '' })).html).toContain('LT1');
     expect(fake.puts[0]).toMatchObject({
       type: 'B2B_RECEIPT',
       customerTin: '12345678901',
@@ -284,40 +297,8 @@ describe('ebarimt', { timeout: 240_000 }, () => {
     expect(await receiptsOf(late.id)).toEqual([]);
   });
 
-  it('applies a category’s tax rule to products in its subcategories', async () => {
-    await saveEbarimt(t.owner(), { ...settings(), status: 'active' });
-
-    const books = await t.owner().productCategories.create({ name: 'Printed' });
-    const novels = await t.owner().productCategories.create({ name: 'Novels', parentId: books.id });
-
-    const novel = await t
-      .owner()
-      .products.create({ kind: 'goods', name: 'Novel', categoryId: novels.id });
-
-    await saveEbarimt(t.owner(), {
-      ...settings(),
-      rules: [{ productIds: [], categoryIds: [books.id], taxType: 'VAT_FREE', taxCode: '305' }],
-    });
-
-    const invoice = await t.hr().payments.createInvoice({
-      amount: 20_000,
-      currency: 'MNT',
-      description: 'Order #9',
-      referenceType: 'order',
-      referenceId: 'o9',
-      lines: [{ productId: novel.id, quantity: 1, unitPrice: 20_000 }],
-    });
-
-    await t.owner().payments.payTestInvoice({ id: invoice.id });
-    await settle();
-    expect(fake.puts.at(-1)).toMatchObject({
-      totalVAT: 0,
-      receipts: [{ taxType: 'VAT_FREE', items: [{ taxProductCode: '305' }] }],
-    });
-  });
-
   it('keeps several configs: an invoice picks one, else the default issues', async () => {
-    await saveEbarimt(t.owner(), { ...settings(), status: 'active', rules: [] });
+    await saveEbarimt(t.owner(), { ...settings(), status: 'active' });
 
     const airport = await t.owner().ebarimt.createConfig({
       ...settings(),

@@ -1321,8 +1321,15 @@
     {
       "idx": 188,
       "version": "7",
-      "when": 1796783629172,
-      "tag": "0188_loyalty",
+      "when": 1796783648421,
+      "tag": "0188_ebarimt_product_rules_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796786050531,
+      "tag": "0189_loyalty",
       "breakpoints": true
     }
   ]

@@ -8,7 +8,7 @@ import { MethodShare } from './paymentMethods';
 import { DedupeKey } from './platform';
 
 // What the payment procedures take: an invoice's fields, a payment recorded as taken outside a
-// gateway, a refund. `./payments` gives them out too, as it always has.
+// gateway. `./payments` gives them out too, as it always has.
 
 /** The caller's own data on an invoice (order lines, room number): at most 8 KB of JSON, returned in events. */
 export const InvoiceMetadata = z
@@ -23,6 +23,8 @@ export const InvoiceFields = z.object({
   /** The caller's record it is for: `order` and its id. */
   referenceType: z.string().trim().min(1).max(60),
   referenceId: z.string().trim().min(1).max(100),
+  /** The record's number people know it by (an order's `#0012`); its eBarimt receipts are found by it. */
+  referenceNumber: z.string().trim().min(1).max(60).optional(),
   dedupeKey: DedupeKey.optional(),
   metadata: InvoiceMetadata.optional(),
   lines: z.array(InvoiceLineInput).max(100).optional(),
@@ -38,7 +40,7 @@ export const InvoiceFields = z.object({
 });
 
 /** Money in minor units that loyalty points paid: the caller spent them first (`loyalty.spend`). */
-const PointsAmount = z.int().min(1);
+export const PointsAmount = z.int().min(1);
 
 /** An invoice at a gateway; loyalty points may have paid a part of it. */
 export const InvoiceRequest = InvoiceFields.extend({
@@ -66,28 +68,6 @@ export const InvoiceRequest = InvoiceFields.extend({
 );
 
 export type InvoiceRequest = z.infer<typeof InvoiceRequest>;
-
-/** Money back for a paid invoice: all the money that is left unless `amount`. */
-export const RefundRequest = z
-  .object({
-    id: Id,
-    /** Money to send back; 0 when only points go back. */
-    amount: z.int().min(0).optional(),
-    /**
-     * The money worth of the points it gives back; the caller reverses them with
-     * `loyalty.reverse` once the refund succeeded.
-     */
-    pointsAmount: PointsAmount.optional(),
-    reason: z.string().trim().min(1).max(255),
-    manual: z.boolean().default(false),
-    dedupeKey: DedupeKey.optional(),
-  })
-  .refine((refund) => refund.amount !== 0 || refund.pointsAmount !== undefined, {
-    message: 'more than 0, unless pointsAmount gives points back alone',
-    path: ['amount'],
-  });
-
-export type RefundRequest = z.infer<typeof RefundRequest>;
 
 /**
  * Points pay a part, or all of it with method `points`, the one case that method is for; then

@@ -3556,16 +3556,6 @@
         }
       }
     },
-    "receipts": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/ebarimt/receipts"
-        }
-      }
-    },
     "sync": {
       "~orpc": {
         "errorMap": {},
@@ -3613,6 +3603,26 @@
         "route": {
           "method": "GET",
           "path": "/ebarimt/companies/{no}"
+        }
+      }
+    },
+    "receipts": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/receipts"
+        }
+      }
+    },
+    "receiptDays": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/receipts/days"
         }
       }
     },
@@ -3683,6 +3693,96 @@
         "route": {
           "method": "POST",
           "path": "/ebarimt/receipts/{id}/email"
+        }
+      }
+    },
+    "productRules": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/product-rules"
+        }
+      }
+    },
+    "createProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/product-rules"
+        }
+      }
+    },
+    "updateProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/product-rules/{id}"
+        }
+      }
+    },
+    "removeProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/product-rules/{id}"
+        }
+      }
+    },
+    "productGroups": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/product-groups"
+        }
+      }
+    },
+    "createProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/product-groups"
+        }
+      }
+    },
+    "updateProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/product-groups/{id}"
+        }
+      }
+    },
+    "removeProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/product-groups/{id}"
+        }
+      }
+    },
+    "taxInfo": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/tax-info"
         }
       }
     }

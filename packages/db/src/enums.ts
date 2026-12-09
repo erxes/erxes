@@ -76,13 +76,14 @@ export const PRODUCT_STATUSES = ['active', 'archived'] as const;
 /** What global search finds in core: people (customers and leads), companies, products, team members, branches and departments. */
 export const SEARCH_RECORD_TYPES = ['customer', 'company', 'product', 'member', 'unit'] as const;
 
-/** Lists views belong to: customers, leads (people), companies, company leads, products. */
+/** Lists views belong to: customers, leads (people), companies, company leads, products, eBarimt receipts. */
 export const VIEW_RECORD_TYPES = [
   'customer',
   'lead',
   'company',
   'company_lead',
   'product',
+  'ebarimt_receipt',
 ] as const;
 
 /**

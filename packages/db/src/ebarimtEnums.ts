@@ -1,10 +1,13 @@
-/** eBarimt's lists (Mongolia's tax receipts), kept with `./enums` (which re-exports them). */
+/** eBarimt (Mongolia's tax receipts) lists, kept with `./enums` (which re-exports them). */
 
 /** Whether paid invoices get receipts: `active`, or `disabled` with the settings kept. */
 export const EBARIMT_STATUSES = ['active', 'disabled'] as const;
 
 /** How PosAPI taxes a line: with VAT, VAT-free, 0% VAT, or left off the receipt. */
 export const EBARIMT_TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'] as const;
+
+/** A product rule sets the lines' VAT (`vat`: tax type and code) or their city tax (`ctax`: percent). */
+export const EBARIMT_RULE_KINDS = ['vat', 'ctax'] as const;
 
 /** `put` issues (or replaces) a receipt; `return` cancels one. */
 export const EBARIMT_RECEIPT_KINDS = ['put', 'return'] as const;

@@ -147,4 +147,5 @@ export const LIST_PATHS = {
   lead: paths.contacts.leads,
   company_lead: paths.contacts.companyLeads,
   product: paths.products.list,
+  ebarimt_receipt: paths.settings.integrationTab('ebarimt', 'activity'),
 } satisfies Record<ViewRecordType, string>;

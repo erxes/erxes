@@ -100,6 +100,11 @@ export const CORE_PERMISSIONS = [
     label: 'Set up, turn on or off and remove integrations (eBarimt)',
   },
   {
+    action: 'ebarimt.view',
+    group: 'Integrations',
+    label: 'See eBarimt receipts: the activity, found by day, config, bill and buyer',
+  },
+  {
     action: 'payments.manage',
     group: 'Payments',
     label: 'Connect payment gateways and see invoices',
@@ -184,18 +189,3 @@ export const CORE_PERMISSIONS = [
   label: string;
   ownerOnly?: boolean;
 }[];
-
-export type CorePermission = (typeof CORE_PERMISSIONS)[number]['action'];
-
-/**
- * The first word of core's actions (`team`, `payments`, …): no plugin is named one, since a
- * plugin's permissions start with its name and would read as core's.
- */
-export const CORE_PERMISSION_AREAS: ReadonlySet<string> = new Set(
-  CORE_PERMISSIONS.map(({ action }) => action.slice(0, action.indexOf('.'))),
-);
-
-/** Owner-only core actions: never granted to another role. */
-export const OWNER_ONLY_PERMISSIONS: readonly string[] = CORE_PERMISSIONS.filter(
-  (permission) => 'ownerOnly' in permission && permission.ownerOnly,
-).map((permission) => permission.action);

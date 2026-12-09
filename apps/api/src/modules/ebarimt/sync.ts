@@ -90,7 +90,7 @@ const planFor = async (read: Read) => {
   const built = buildReceipt({
     lines: linesFor(invoice, kept.amount),
     settings,
-    products: read.products,
+    catalog: read.catalog,
     buyer,
     paidAt: invoice.paidAt ?? invoice.createdAt,
     inactiveId: active?.billId ?? null,

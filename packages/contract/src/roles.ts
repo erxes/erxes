@@ -5,16 +5,25 @@ import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { listOf } from './common';
+import { CORE_PERMISSIONS } from './corePermissions';
 import { RoleKey } from './values';
 
-// The permission catalog lives in ./permissions, which imports no table; this module keeps
-// giving it to those who import it from `@erxes/core-contract/roles`.
-export {
-  CORE_PERMISSION_AREAS,
-  CORE_PERMISSIONS,
-  type CorePermission,
-  OWNER_ONLY_PERMISSIONS,
-} from './permissions';
+export { CORE_PERMISSIONS } from './corePermissions';
+
+export type CorePermission = (typeof CORE_PERMISSIONS)[number]['action'];
+
+/**
+ * The first word of core's actions (`team`, `payments`, …): no plugin is named one, since a
+ * plugin's permissions start with its name and would read as core's.
+ */
+export const CORE_PERMISSION_AREAS: ReadonlySet<string> = new Set(
+  CORE_PERMISSIONS.map(({ action }) => action.slice(0, action.indexOf('.'))),
+);
+
+/** Owner-only core actions: never granted to another role. */
+export const OWNER_ONLY_PERMISSIONS: readonly string[] = CORE_PERMISSIONS.filter(
+  (permission) => 'ownerOnly' in permission && permission.ownerOnly,
+).map((permission) => permission.action);
 
 /** `contacts.delete`, `hr.leave.approve`, or `*` (everything grantable). */
 export const PermissionAction = z

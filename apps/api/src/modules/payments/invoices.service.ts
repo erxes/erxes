@@ -52,6 +52,7 @@ interface InvoiceInput {
   description: string;
   referenceType: string;
   referenceId: string;
+  referenceNumber?: string;
   expiresInMinutes: number;
   dedupeKey?: string;
   metadata?: Record<string, unknown>;
@@ -132,6 +133,7 @@ export const createInvoice = async (input: InvoiceInput) => {
         source: sourceOf(caller()),
         referenceType: input.referenceType,
         referenceId: input.referenceId,
+        referenceNumber: input.referenceNumber ?? null,
         amount: input.amount,
         pointsAmount,
         currency,

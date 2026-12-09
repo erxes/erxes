@@ -1,5 +1,5 @@
 import { GATEWAY_REFUND_KINDS } from '@erxes/core-db/enums';
-import { organizations, paymentInvoices, paymentRefunds } from '@erxes/core-db/schema';
+import { organizations, paymentInvoices } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import { createSelectSchema } from 'drizzle-zod';
@@ -8,19 +8,16 @@ import { InvoiceStatus } from './values';
 import { CursorQuery, cursorPageOf, Id, isoDate, listOf } from './common';
 import { InvoiceLine } from './invoiceLines';
 import { IntegrationConnection } from './integrations';
-import { InvoiceRequest, RecordedPayment, RefundRequest } from './paymentInputs';
+import { InvoiceRequest, RecordedPayment } from './paymentInputs';
 import { MethodShare } from './paymentMethods';
 import { PayerInstructions } from './paymentPayer';
+import { Refund, RefundRequest } from './paymentRefunds';
+
+export { Refund, RefundRequest } from './paymentRefunds';
 
 // The inputs live in ./paymentInputs; this module keeps giving them to those who import them
 // from `@erxes/core-contract/payments`.
-export {
-  InvoiceFields,
-  InvoiceMetadata,
-  InvoiceRequest,
-  RecordedPayment,
-  RefundRequest,
-} from './paymentInputs';
+export { InvoiceFields, InvoiceMetadata, InvoiceRequest, RecordedPayment } from './paymentInputs';
 
 const int = () => z.int();
 
@@ -67,6 +64,7 @@ export const Invoice = createSelectSchema(paymentInvoices, {
     /** The caller's record it is for (`order` and its id). */
     referenceType: true,
     referenceId: true,
+    referenceNumber: true,
     status: true,
     metadata: true,
     lines: true,
@@ -96,35 +94,6 @@ export const Invoice = createSelectSchema(paymentInvoices, {
   });
 
 export type Invoice = z.infer<typeof Invoice>;
-
-export const Refund = createSelectSchema(paymentRefunds, {
-  id: Id,
-  invoiceId: Id,
-  amount: int,
-  pointsAmount: int,
-  createdAt: isoDate,
-}).pick({
-  id: true,
-  invoiceId: true,
-  /** Money sent back; 0 when only points went back. */
-  amount: true,
-  /**
-   * The money worth of the points it gives back, which the caller reverses with `loyalty.reverse`
-   * once the refund succeeded; null: none.
-   */
-  pointsAmount: true,
-  reason: true,
-  /** `gateway`: sent through it; `manual`: the organisation paid it back itself and recorded it. */
-  method: true,
-  status: true,
-  error: true,
-  /** Who asked: a team member (`requestedBy` = user id), a plugin (its name) or `system`. */
-  requestedByType: true,
-  requestedBy: true,
-  createdAt: true,
-});
-
-export type Refund = z.infer<typeof Refund>;
 
 export const PaymentSettings = createSelectSchema(organizations, {
   defaultGatewayId: () => Id.nullable(),

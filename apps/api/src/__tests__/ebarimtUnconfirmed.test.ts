@@ -321,12 +321,13 @@ describe('unconfirmed ebarimt receipts', { timeout: 240_000 }, () => {
     await expect(
       t.owner().ebarimt.markIssued({ ...bill, billDate: '2026-12-06 10:16:00' }),
     ).rejects.toMatchObject({ status: 409, code: 'RECEIPT_NOT_UNCONFIRMED' });
-    expect((await receiptsOf(invoice.id))[0]).toMatchObject({
-      status: 'success',
-      billId: PORTAL_BILL,
-      lottery: 'AB 12345678',
-      error: null,
-    });
+    const [entered] = await receiptsOf(invoice.id);
+
+    expect(entered).toMatchObject({ status: 'success', billId: PORTAL_BILL, error: null });
+    // Its lottery number prints, and is listed nowhere.
+    expect((await t.owner().ebarimt.printReceipt({ id: entered?.id ?? '' })).html).toContain(
+      'AB 12345678',
+    );
 
     await runAll();
     expect(fake.puts).toHaveLength(before.puts);

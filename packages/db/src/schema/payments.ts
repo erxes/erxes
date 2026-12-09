@@ -90,6 +90,8 @@ export const paymentInvoices = pgTable(
     /** The plugin's own record (`order`, `abc123`). */
     referenceType: text().notNull(),
     referenceId: text().notNull(),
+    /** The plugin's number for its record (an order's `#0012`), shown and searched with its receipts. */
+    referenceNumber: text(),
     /** In the currency's smallest unit (₮1,500.00 → 150000). */
     amount: bigint({ mode: 'number' }).notNull(),
     /** ISO 4217; the gateway must take it. */
@@ -130,6 +132,7 @@ export const paymentInvoices = pgTable(
       table.referenceType,
       table.referenceId,
     ),
+    index('core_payment_invoices_number_idx').on(table.orgId, table.referenceNumber),
     index('core_payment_invoices_pending_idx')
       .on(table.expiresAt)
       .where(sql`${table.status} = 'pending'`),

@@ -1,8 +1,9 @@
 import type { FilterField } from '@erxes/core-contract';
 import type { StoredPluginRelation } from '@erxes/core-db';
 import type { RELATION_MEASURES } from '@erxes/core-db/enums';
-import type { FilterColumn } from '@erxes/plugin-sdk/filter';
-import type { SQL } from 'drizzle-orm';
+import { type FilterColumn, textArray } from '@erxes/plugin-sdk/filter';
+import { type AnyColumn, type SQL, sql } from 'drizzle-orm';
+import type { PgTable } from 'drizzle-orm/pg-core';
 
 export type FieldType = FilterField['type'];
 
@@ -46,3 +47,16 @@ export const field = (
   group: 'fields',
   ...extra,
 });
+
+/**
+ * A column that stores one of fixed values (a state, a source), lower-case unless `casing` says:
+ * "is" compares the value as stored instead of lower(column), so the column's index applies.
+ */
+export const storedValues = (names: string[], casing = (name: string) => name.toLowerCase()) =>
+  textArray(names.map(casing));
+
+/** Rules name records (a lead stage, a config): the ids of those named so, in any case. */
+export const idsNamed =
+  (table: PgTable, id: AnyColumn, name: AnyColumn) =>
+  (names: string[]): SQL =>
+    sql`array(select ${id} from ${table} where lower(${name}) = any(${storedValues(names)}))`;

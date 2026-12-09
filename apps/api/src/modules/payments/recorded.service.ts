@@ -68,6 +68,7 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       source: sourceOf(caller()),
       referenceType: input.referenceType,
       referenceId: input.referenceId,
+      referenceNumber: input.referenceNumber ?? null,
       amount: input.amount,
       currency,
       description: input.description,

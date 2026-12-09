@@ -120,6 +120,8 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
     companyName: 'E2E Shop',
     merchantTin: '37900846788',
     districtCode: '3505',
+    hasVat: true,
+    hasCityTax: false,
   });
 
   const tile = page.getByRole('link', { name: /eBarimt/ });
@@ -150,8 +152,8 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
   await expect(tile.getByText('Needs attention')).toBeVisible();
   await tile.click();
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await page.getByRole('button', { name: 'Failed' }).click();
 
+  // The newest receipt, so the list shows it without a filter.
   const failed = page.getByRole('listitem').filter({ hasText: `order ${ref}` });
 
   await expect(failed.getByRole('button', { name: 'Send again' })).toBeVisible();

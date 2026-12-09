@@ -99,6 +99,7 @@ const INVOICE = {
   ebarimtId: null,
   methodSplit: null,
   pointsAmount: null,
+  referenceNumber: null,
 } satisfies Invoice;
 
 /** A sale loyalty points paid MNT 500.00 of; the gateway took the rest. */
@@ -142,7 +143,6 @@ const RECEIPT = {
   totalCityTax: 0,
   billId: null,
   billDate: null,
-  lottery: null,
   qrData: null,
   error: 'PosAPI is unreachable',
   inactiveAt: null,
@@ -151,6 +151,7 @@ const RECEIPT = {
   source: 'core',
   referenceType: 'order',
   referenceId: 'R1',
+  referenceNumber: null,
   currency: 'MNT',
   recorded: false,
 } satisfies EbarimtReceipt;

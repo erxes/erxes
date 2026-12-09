@@ -98,6 +98,12 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'A company with this name already exists',
   },
   core_tags_org_type_name_key: { field: 'name', message: 'A tag with this name already exists' },
+  core_ebarimt_product_groups_main_key: {
+    field: 'mainProductId',
+    message: 'This product is the main product of another group',
+  },
+  core_ebarimt_product_groups_main_fkey: { field: 'mainProductId', message: 'No such product' },
+  core_ebarimt_product_groups_sub_fkey: { field: 'subProductId', message: 'No such product' },
   core_email_templates_org_name_key: {
     field: 'name',
     message: 'A template with this name already exists',
