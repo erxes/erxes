@@ -197,6 +197,11 @@ export const loyaltyBalances = pgTable(
     tier: text(),
     /** When the owner last earned, spent, had points reversed or adjusted. */
     lastActivityAt: timestamptz(),
+    /**
+     * The daily job's last run that checked this balance: it looks again only when an earn came
+     * due or left a tier window since. Null: check at the next run (a merge, a reversed spend).
+     */
+    dailyCheckedAt: timestamptz(),
   },
   (table) => [
     primaryKey({

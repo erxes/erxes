@@ -117,6 +117,9 @@ export const tierScenarios: LoyaltyScenario[] = [
       await driver.advance({ months: 4 });
       await sales.loyalty.earn({ ...owner, points: 120, dedupeKey: 'e2' });
       expectMatch((await balanceIn(sales, owner)).tier, 'gold', 'both count');
+      // A run with nothing out of the window yet changes nothing, and misses nothing later.
+      await driver.daily();
+      expectMatch((await balanceIn(sales, owner)).tier, 'gold', 'none fell off');
       await driver.advance({ months: 2, days: 1 });
       await driver.daily();
       expectMatch(

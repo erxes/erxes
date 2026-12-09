@@ -138,11 +138,19 @@ export const writeEntry = async (tx: Db, write: Write) => {
   const earnedLifetime = row.earnedLifetime + earned;
 
   const tier = earned ? await tierNow(tx, program, { ...row, earnedLifetime }, now) : row.tier;
+  // Points a reversed spend gives back may be past their date: the daily run checks again.
+  const givesBack = entry.kind === 'reverse' && points > 0;
 
   const saved = oneRow(
     await tx
       .update(loyaltyBalances)
-      .set({ balance, earnedLifetime, tier, lastActivityAt: now })
+      .set({
+        balance,
+        earnedLifetime,
+        tier,
+        lastActivityAt: now,
+        ...(givesBack && { dailyCheckedAt: null }),
+      })
       .where(balanceOf(program.id, owner))
       .returning(),
   );

@@ -7,6 +7,7 @@ CREATE TABLE "core_loyalty_balances" (
 	"earned_lifetime" bigint DEFAULT 0 NOT NULL,
 	"tier" text,
 	"last_activity_at" timestamp with time zone,
+	"daily_checked_at" timestamp with time zone,
 	CONSTRAINT "core_loyalty_balances_pkey" PRIMARY KEY("org_id","owner_type","owner_id","program_id"),
 	CONSTRAINT "core_loyalty_balances_owner_type_check" CHECK ("core_loyalty_balances"."owner_type" IN ('customer', 'company')),
 	CONSTRAINT "core_loyalty_balances_earned_check" CHECK ("core_loyalty_balances"."earned_lifetime" >= 0)

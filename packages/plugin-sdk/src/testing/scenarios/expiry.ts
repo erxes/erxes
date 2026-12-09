@@ -86,6 +86,30 @@ export const expiryScenarios: LoyaltyScenario[] = [
     },
   },
   {
+    name: 'a spend reversed after its points’ date gives them back expired at the next run',
+    run: async (driver) => {
+      const { owner, sales } = await club(driver, { expiryMonths: 1 });
+
+      await sales.loyalty.earn({ ...owner, points: 100, dedupeKey: 'e1' });
+      await sales.loyalty.spend({ ...owner, points: 60, dedupeKey: 'order:1:points' });
+      await driver.advance({ months: 1, days: 1 });
+      await driver.daily();
+      expectMatch(await expiries(sales, owner), [-40], 'what was not spent');
+
+      // The order is cancelled after the points' date: they come back already due.
+      const back = await sales.loyalty.reverse({
+        reverses: 'order:1:points',
+        dedupeKey: 'order:1:cancel',
+      });
+
+      expectMatch(back.balance, { balance: 60, nextExpiry: { points: 60 } }, 'given back');
+      await driver.advance({ days: 1 });
+      await driver.daily();
+      expectMatch(await expiries(sales, owner), [-60, -40], 'given back, expired');
+      expectMatch((await balanceIn(sales, owner)).balance, 0, 'balance');
+    },
+  },
+  {
     name: 'reversing an earn takes back what of it was spent or is left, never what expired',
     run: async (driver) => {
       const { owner, sales } = await club(driver, { expiryMonths: 1 });

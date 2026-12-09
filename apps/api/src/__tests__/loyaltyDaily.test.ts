@@ -125,7 +125,19 @@ describe('the daily loyalty job', { timeout: 300_000 }, () => {
     const big = await programme(t.ids.org, { expiryMonths: 1 });
 
     await expiredEarns(t.ids.org, big.id, 1_205, 10);
-    await runDaily(new Date());
+
+    const ran = new Date();
+
+    await runDaily(ran);
+
+    // The next day's run finds nothing new for them, and leaves them as the first marked them.
+    await runDaily(new Date(ran.getTime() + DAY));
+    expect(
+      await countOf(
+        loyaltyBalances,
+        and(eq(loyaltyBalances.programId, big.id), eq(loyaltyBalances.dailyCheckedAt, ran)),
+      ),
+    ).toBe(1_205);
 
     expect(
       await countOf(

@@ -27,25 +27,34 @@ const log = logger.child({ component: 'loyalty' });
 type RowKey = Pick<BalanceRow, 'programId' | 'ownerType' | 'ownerId'>;
 
 /**
- * The next `BATCH` balances after `after` the run looks at, locked in the key's order: those of
- * programmes with a tier window, and those with points left and an earn due.
+ * The next `BATCH` balances after `after` the run looks at, locked in the key's order: those
+ * where, since the run that last checked them (`dailyCheckedAt`), an earn came due while points
+ * are left, or an earn left the programme's tier window. The rest have nothing new.
  */
 const dueBalances = (tx: Db, now: Date, after: RowKey | null) => {
   const balances = loyaltyBalances;
   const entries = loyaltyEntries;
+  const checked = sql`coalesce(${balances.dailyCheckedAt}, '-infinity'::timestamptz)`;
+
+  // An earn's tier window ends at its time plus the window's months (`monthsLater`, in UTC).
+  const windowEnd = sql`((${entries.createdAt} at time zone 'UTC') + make_interval(months => ${loyaltyPrograms.tierWindowMonths})) at time zone 'UTC'`;
+
+  const earnsOfBalance = and(
+    eq(entries.programId, balances.programId),
+    eq(entries.ownerType, balances.ownerType),
+    eq(entries.ownerId, balances.ownerId),
+    eq(entries.kind, 'earn'),
+  );
 
   const earnDue = tx
     .select({ id: entries.id })
     .from(entries)
-    .where(
-      and(
-        eq(entries.programId, balances.programId),
-        eq(entries.ownerType, balances.ownerType),
-        eq(entries.ownerId, balances.ownerId),
-        eq(entries.kind, 'earn'),
-        lte(entries.expiresAt, now),
-      ),
-    );
+    .where(and(earnsOfBalance, lte(entries.expiresAt, now), gt(entries.expiresAt, checked)));
+
+  const earnLeftWindow = tx
+    .select({ id: entries.id })
+    .from(entries)
+    .where(and(earnsOfBalance, sql`${windowEnd} <= ${now}`, sql`${windowEnd} > ${checked}`));
 
   return tx
     .select(getTableColumns(balances))
@@ -57,7 +66,7 @@ const dueBalances = (tx: Db, now: Date, after: RowKey | null) => {
           ? sql`(${balances.ownerType}, ${balances.ownerId}, ${balances.programId}) > (${after.ownerType}, ${after.ownerId}, ${after.programId})`
           : undefined,
         or(
-          isNotNull(loyaltyPrograms.tierWindowMonths),
+          and(isNotNull(loyaltyPrograms.tierWindowMonths), exists(earnLeftWindow)),
           and(gt(balances.balance, 0), exists(earnDue)),
         ),
       ),
@@ -65,6 +74,23 @@ const dueBalances = (tx: Db, now: Date, after: RowKey | null) => {
     .orderBy(asc(balances.ownerType), asc(balances.ownerId), asc(balances.programId))
     .limit(BATCH)
     .for('update', { of: balances });
+};
+
+/**
+ * Marks these balances checked at `now`: everything due by then is expired. A balance always
+ * holds at least what is due less debits, so nothing due stays behind for a later run.
+ */
+const markChecked = async (tx: Db, rows: RowKey[], now: Date) => {
+  if (!rows.length) return;
+
+  const keys = rows.map((row) => sql`(${row.programId}, ${row.ownerType}, ${row.ownerId})`);
+
+  await tx
+    .update(loyaltyBalances)
+    .set({ dailyCheckedAt: now })
+    .where(
+      sql`(${loyaltyBalances.programId}, ${loyaltyBalances.ownerType}, ${loyaltyBalances.ownerId}) in (${sql.join(keys, sql`, `)})`,
+    );
 };
 
 /**
@@ -128,6 +154,7 @@ const dailyBatch = async (tx: Db, now: Date, after: RowKey | null) => {
     tx,
     changes.map((change) => change.saved),
   );
+  await markChecked(tx, rows, now);
   await publishChanged(
     tx,
     changes.map(({ row, saved }) => ({

@@ -61,6 +61,8 @@ const addUp = async (tx: Db, program: ProgramRow, from: BalanceRow, to: BalanceR
         earnedLifetime,
         tier,
         lastActivityAt: later(to.lastActivityAt, from.lastActivityAt),
+        // The merged owner's earns may have come due before the kept one was last checked.
+        dailyCheckedAt: null,
       })
       .where(balanceOf(program.id, to))
       .returning(),
