@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSetAtom } from 'jotai';
 import { useNavigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
+import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import {
   onboardingStepState,
@@ -29,7 +30,7 @@ export const useFinishOnboarding = () => {
       setThread(null);
       client.setQueryData(orpc.auth.me.queryKey(), session);
       void client.invalidateQueries();
-      void navigate(paths.home, { replace: true });
+      void navigate(paths.home, { replace: true, state: LANDING });
     },
   });
 };

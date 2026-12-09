@@ -7,6 +7,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { AvatarEditor } from '~/components/AvatarEditor';
 import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
+import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
 import { FINISH_ONBOARDING_KEY, type useFinishOnboarding } from '../useFinishOnboarding';
@@ -121,6 +122,7 @@ const NameField = ({
 
 const Actions = ({ hasAi, busy }: { hasAi: boolean | undefined; busy: boolean }) => {
   const { t } = useTranslation(ONBOARDING_NS);
+  const { owner } = useOnboardingFlow();
 
   if (hasAi === undefined) {
     return (
@@ -132,7 +134,7 @@ const Actions = ({ hasAi, busy }: { hasAi: boolean | undefined; busy: boolean })
 
   return (
     <>
-      {!hasAi && <InviteCard />}
+      {!hasAi && owner && <InviteCard />}
       <Button type="submit" size="lg" disabled={busy}>
         {busy && <Spinner size="sm" />}
         {hasAi ? t('continue') : t('open-workspace')}
@@ -156,6 +158,7 @@ export const EssentialsStep = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
+  const { owner } = useOnboardingFlow();
   const client = useQueryClient();
   const profile = useProfileSave();
   const [tried, setTried] = useState(false);
@@ -209,7 +212,7 @@ export const EssentialsStep = ({
         <ThemePicker />
         <Actions hasAi={hasAi} busy={busy} />
       </form>
-      {hasAi === false && <ConnectAiCard />}
+      {hasAi === false && owner && <ConnectAiCard />}
     </Appear>
   );
 };

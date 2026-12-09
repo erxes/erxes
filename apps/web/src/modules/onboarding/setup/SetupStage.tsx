@@ -14,6 +14,7 @@ import type { UiStage } from '~/modules/assistant/ui/host';
 import type { Attachments } from '~/modules/assistant/useAttachments';
 import type { useConversation } from '~/modules/assistant/useConversation';
 import { useSession } from '~/modules/auth/session';
+import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import {
   type AssistantMessage,
@@ -70,12 +71,13 @@ const Working = ({ reply }: { reply: AssistantMessage | null }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { t: tAssistant } = useTranslation('assistant');
   const { organization } = useSession();
+  const { working } = useOnboardingFlow();
   const activity = reply?.rows.filter(isActivity) ?? [];
 
   return (
     <div aria-busy className="flex flex-col gap-4">
       <h2 className="text-2xl leading-tight font-semibold tracking-tight">
-        {t('setting-up', { organization: organization.name })}
+        {t(working, { organization: organization.name })}
       </h2>
       <p className="text-sm text-muted-foreground">
         <ThinkingLine label={liveLabel(activity, tAssistant)} step={liveStep(activity)} />
@@ -164,6 +166,7 @@ export const SetupStage = ({
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
+  const { ready } = useOnboardingFlow();
   const blocked = unavailable(view, threadId, onReset, t);
 
   if (blocked) return blocked;
@@ -208,7 +211,7 @@ export const SetupStage = ({
       {!failed && running && !asking && <Working reply={reply} />}
       {!failed && !running && !asking && (
         <h2 className="mb-8 text-2xl leading-tight font-semibold tracking-tight">
-          {t('set-up', { organization: organization.name })}
+          {t(ready, { organization: organization.name })}
         </h2>
       )}
       {!failed && reply && (asking || !running) && (

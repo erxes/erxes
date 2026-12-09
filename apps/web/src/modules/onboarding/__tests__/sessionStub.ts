@@ -2,6 +2,7 @@ export const stubbed = {
   hasPassword: false,
   fullName: null as string | null,
   username: null as string | null,
+  role: 'owner',
 };
 
 export const sessionModule = {
@@ -12,7 +13,7 @@ export const sessionModule = {
       fullName: stubbed.fullName,
       username: stubbed.username,
       avatarUrl: null,
-      role: 'owner',
+      role: stubbed.role,
       onboardedAt: null,
     },
     organization: { id: 'o1', name: 'Acme' },
