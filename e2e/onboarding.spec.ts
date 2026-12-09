@@ -18,7 +18,10 @@ const asNewOwner = async (page: Page) => {
     });
   });
   await page.route('**/core/v1/users/*', async (route) => {
-    const response = await route.fetch({ headers: await route.request().allHeaders() });
+    const response = await route.fetch({
+      headers: { ...(await route.request().allHeaders()), 'sec-fetch-site': 'same-origin' },
+    });
+
     const member = Member.parse(await response.json());
 
     await route.fulfill({ response, json: { ...member, onboardedAt: null } });
