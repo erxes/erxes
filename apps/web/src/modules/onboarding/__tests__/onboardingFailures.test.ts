@@ -7,10 +7,8 @@ import {
   click,
   holdInvites,
   holdProviders,
-  made,
   nameInput,
   enterSetup,
-  readinessRows,
   render,
   reset,
   settle,
@@ -37,6 +35,8 @@ const inviteChips = () =>
   );
 
 const emailInput = () => document.querySelector('input[inputmode="email"]');
+
+const lookupAlert = () => document.querySelector('[role="alert"]')?.textContent;
 
 describe('when a lookup fails', () => {
   it('shows the plan error with a retry instead of the password form', async () => {
@@ -85,22 +85,20 @@ describe('when a lookup fails', () => {
     expect(nameInput()?.value).toBe('Ada Lovelace');
   });
 
-  it('shows a readiness error with a retry instead of a zero count', async () => {
+  it('shows a failed customer lookup with a retry on the ready screen', async () => {
     state.providers = [AI];
-    state.failing.add('/core/v1/assistant/memories');
+    state.failing.add('/core/v1/customers');
     await render();
     await enterSetup();
 
-    await vi.waitFor(() => expect(text()).toContain('Could not load setup progress'), {
+    await vi.waitFor(() => expect(lookupAlert()).toContain('INTERNAL_SERVER_ERROR'), {
       timeout: 10_000,
     });
 
     state.failing.clear();
-    state.memories = [made('m1', 'business_profile')];
     await click('Try again');
 
-    await vi.waitFor(() => expect(text()).not.toContain('Could not load setup progress'));
-    expect(readinessRows()).toEqual(['Profile & theme', 'Business profile saved']);
+    await vi.waitFor(() => expect(lookupAlert()).toBeUndefined());
   });
 });
 

@@ -20,8 +20,9 @@ export {
   button,
   click,
   nameInput,
-  readinessRows,
-  replyInput,
+  pick,
+  planSteps,
+  setupOpened,
   submit,
   text,
   type,
@@ -49,7 +50,6 @@ const fresh = () => ({
   profileGate: null as Promise<void> | null,
   sessionGate: null as Promise<void> | null,
   watchGate: null as Promise<void> | null,
-  onWatch: null as (() => void) | null,
   missingThreads: new Set<string>(),
   calls: [] as { method: string; path: string; body: unknown }[],
 });
@@ -143,13 +143,10 @@ const idleView = () => ({
   },
 });
 
-const watched = () => {
-  state.onWatch?.();
-
-  return new Response(`event: message\ndata: ${JSON.stringify(idleView())}\n\nevent: done\n\n`, {
+const watched = () =>
+  new Response(`event: message\ndata: ${JSON.stringify(idleView())}\n\nevent: done\n\n`, {
     headers: { 'content-type': 'text/event-stream' },
   });
-};
 
 const answer = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');

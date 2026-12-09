@@ -9,8 +9,8 @@ import {
   holdProfile,
   holdProviders,
   nameInput,
-  replyInput,
   render,
+  setupOpened,
   reset,
   setUp,
   state,
@@ -68,7 +68,8 @@ describe('a self-hosted owner with no AI provider', () => {
 
     await click('Continue');
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await setupOpened();
+    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
   });
 
   it('shows a refused key in the card and keeps the plain path', async () => {
@@ -140,7 +141,7 @@ describe('a self-hosted owner with no AI provider', () => {
     await vi.waitFor(() => expect(text()).not.toContain('Connect AI'));
     await release();
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await setupOpened();
     expect(callsTo('/auth/onboarded')).toEqual([]);
   });
 
@@ -166,7 +167,7 @@ describe('a self-hosted owner with no AI provider', () => {
     await click('Open workspace');
     await release();
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await setupOpened();
     expect(callsTo('/auth/onboarded')).toEqual([]);
   });
 

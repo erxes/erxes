@@ -12,8 +12,9 @@ import {
   queryClient,
   remember,
   render,
-  replyInput,
+  planSteps,
   reset,
+  setupOpened,
   settle,
   setUp,
   STARTED,
@@ -64,7 +65,7 @@ describe('while the profile saves', () => {
 
     await release();
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await setupOpened();
     expect(queryClient.getQueryData(orpc.auth.me.queryKey())?.user.onboardedAt).toBe(
       '2026-12-06T00:00:00.000Z',
     );
@@ -86,7 +87,7 @@ describe('while the profile saves', () => {
 
     await vi.waitFor(() => expect(nameInput()?.disabled).toBe(false));
     expect(nameInput()?.value).toBe('Ada Lovelace');
-    expect(replyInput()).toBeNull();
+    expect(planSteps()).toEqual([]);
   });
 });
 
