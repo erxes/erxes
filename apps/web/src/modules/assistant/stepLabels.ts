@@ -205,11 +205,3 @@ export const liveLabel = (rows: ActivityRow[], t: TFunction<'assistant'>) =>
     .toReversed()
     .map((row) => labelOf(row, t))
     .find(Boolean) ?? t('working', 'Working on it…');
-
-export const liveStep = (rows: ActivityRow[]) => {
-  const last = rows.at(-1);
-
-  const step = last?.kind === 'steps' ? last.steps.at(-1) : undefined;
-
-  return step?.status === 'running' ? step : null;
-};

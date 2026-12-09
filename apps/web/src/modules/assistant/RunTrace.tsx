@@ -1,34 +1,14 @@
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { Collapsible } from 'erxes-ui';
 import type { TFunction } from 'i18next';
-import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
-import { clock, LineTrigger, TraceList } from './Steps';
-import { type ActivityRow, domainOf, intentsOf, liveLabel, liveStep } from './stepLabels';
+import { LineTrigger, TraceList } from './Steps';
+import { type ActivityRow, intentsOf, liveLabel } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
 import { ToolIcon, toolKey } from './toolMeta';
 import type { Step } from './transcriptRows';
 
 const STACKED = 4;
-
-const DOMAINS = 5;
-
-const SearchUrls = z.object({ results: z.array(z.object({ url: z.string() })) });
-
-const useNow = (ticking: boolean) => {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!ticking) return undefined;
-
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-
-    return () => clearInterval(timer);
-  }, [ticking]);
-
-  return now;
-};
 
 const spoken = (ms: number, t: TFunction<'assistant'>) => {
   const seconds = Math.max(1, Math.round(ms / 1000));
@@ -48,18 +28,6 @@ const stoppedUnlessLive = (steps: Step[], live: boolean, stopped: string) =>
         step.status === 'running' ? { ...step, status: 'failed' as const, error: stopped } : step,
       );
 
-const domainsOf = (steps: Step[]) => {
-  const urls = steps.flatMap((step) => {
-    if (step.tool === 'readWebPage') return [step.url];
-
-    if (step.tool !== 'webSearch') return [];
-
-    return (SearchUrls.safeParse(step.output).data?.results ?? []).map((result) => result.url);
-  });
-
-  return [...new Set(urls.map(domainOf).filter((domain) => domain !== null))].slice(-DOMAINS);
-};
-
 const usedTools = (steps: Step[]) => {
   const seen = new Map<string, Step>();
 
@@ -70,43 +38,16 @@ const usedTools = (steps: Step[]) => {
   return [...seen.values()].slice(0, STACKED);
 };
 
-const Live = ({
-  rows,
-  steps,
-  elapsed,
-}: {
-  rows: ActivityRow[];
-  steps: Step[];
-  elapsed: number | null;
-}) => {
+const Live = ({ rows }: { rows: ActivityRow[] }) => {
   const { t } = useTranslation('assistant');
-  const domains = domainsOf(steps);
 
   return (
-    <div className="relative flex flex-col gap-1 self-start overflow-hidden rounded-lg border bg-background/80 py-1 pr-2 pl-1 shadow-xs">
-      <LineTrigger className="w-auto">
-        <ThinkingLine label={liveLabel(rows, t)} step={liveStep(rows)} />
-        {elapsed !== null && (
-          <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
-            {clock(elapsed)}
-          </span>
-        )}
-        <Collapsible.TriggerIcon className="size-2.5 shrink-0" />
-      </LineTrigger>
-      {domains.length > 0 && (
-        <ul className="flex flex-wrap gap-1 px-2 pb-1">
-          {domains.map((domain) => (
-            <li
-              key={domain}
-              className="step-reveal max-w-40 truncate rounded-full border bg-muted px-2 text-xs text-muted-foreground"
-            >
-              {domain}
-            </li>
-          ))}
-        </ul>
-      )}
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 progress-sheen" />
-    </div>
+    <Collapsible.Trigger className="group/line flex max-w-full cursor-pointer self-start">
+      <span className="flex min-w-0 items-center gap-1 py-1 text-muted-foreground">
+        <ThinkingLine label={liveLabel(rows, t)} />
+        <Collapsible.TriggerIcon className="size-2.5 shrink-0 opacity-0 group-hover/line:opacity-100 in-data-panel-open:opacity-100" />
+      </span>
+    </Collapsible.Trigger>
   );
 };
 
@@ -173,7 +114,6 @@ export const RunTrace = ({
   endedAt: number | null;
 }) => {
   const { t } = useTranslation('assistant');
-  const now = useNow(live);
   const stopped = t('step.stopped', 'Stopped');
 
   const shown = rows.map((row) =>
@@ -189,16 +129,11 @@ export const RunTrace = ({
 
   if (live ? !rows.length : !listed) return null;
 
-  const end = live ? now : endedAt;
-  const elapsed = startedAt !== null && end !== null ? end - startedAt : null;
+  const elapsed = startedAt !== null && endedAt !== null ? endedAt - startedAt : null;
 
   return (
     <Collapsible className="flex flex-col">
-      {live ? (
-        <Live rows={shown} steps={steps} elapsed={elapsed} />
-      ) : (
-        <Summary steps={steps} elapsed={elapsed} failed={failed} />
-      )}
+      {live ? <Live rows={shown} /> : <Summary steps={steps} elapsed={elapsed} failed={failed} />}
       <Collapsible.Panel>
         <TraceList rows={shown} startedAt={startedAt} />
       </Collapsible.Panel>

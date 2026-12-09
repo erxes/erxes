@@ -7,7 +7,7 @@ import { QueryState } from '~/components/QueryState';
 import { TranscriptFooter } from '~/modules/assistant/Conversation';
 import { Markdown } from '~/modules/assistant/Markdown';
 import { Reply, type ReplyState } from '~/modules/assistant/Reply';
-import { type ActivityRow, liveLabel, liveStep } from '~/modules/assistant/stepLabels';
+import { type ActivityRow, liveLabel } from '~/modules/assistant/stepLabels';
 import { ThinkingLine } from '~/modules/assistant/ThinkingLine';
 import type { TranscriptRow } from '~/modules/assistant/transcriptRows';
 import type { UiStage } from '~/modules/assistant/ui/host';
@@ -80,7 +80,7 @@ const Working = ({ reply }: { reply: AssistantMessage | null }) => {
         {t(working, { organization: organization.name })}
       </h2>
       <p className="text-sm text-muted-foreground">
-        <ThinkingLine label={liveLabel(activity, tAssistant)} step={liveStep(activity)} />
+        <ThinkingLine label={liveLabel(activity, tAssistant)} />
       </p>
     </div>
   );
