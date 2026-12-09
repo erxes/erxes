@@ -37,7 +37,7 @@ const useMemberHeading = (user: User) => {
       <AvatarEditor
         src={user.avatarUrl}
         name={memberName(user)}
-        onSave={(avatarUrl) => edit.mutate({ id: user.id, avatarUrl })}
+        onSave={(avatarUrl) => edit.mutateAsync({ id: user.id, avatarUrl })}
       />
     ),
   };

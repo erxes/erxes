@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Session } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { UserAvatar } from '~/components/UserAvatar';
+import { AvatarEditor } from '~/components/AvatarEditor';
 import { hasAiProvider } from '~/modules/assistant/providers';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
@@ -19,23 +20,35 @@ const useProfileSave = () => {
   const { user } = useSession();
   const client = useQueryClient();
 
+  const writeUser = (id: string, change: (current: Session['user']) => Session['user']) =>
+    client.setQueryData(orpc.auth.me.queryKey(), (current) =>
+      current?.user.id === id ? { ...current, user: change(current.user) } : current,
+    );
+
+  const onError = (error: unknown) =>
+    toast({
+      title: t('profile-failed'),
+      description: messageOf(error),
+      variant: 'destructive',
+    });
+
   const update = useMutation(
     orpc.users.update.mutationOptions({
       onSuccess: (updated) =>
-        client.setQueryData(orpc.auth.me.queryKey(), (current) =>
-          current?.user.id === updated.id
-            ? {
-                ...current,
-                user: { ...updated, onboardedAt: current.user.onboardedAt ?? updated.onboardedAt },
-              }
-            : current,
-        ),
-      onError: (error) =>
-        toast({
-          title: t('profile-failed'),
-          description: messageOf(error),
-          variant: 'destructive',
-        }),
+        writeUser(updated.id, (current) => ({
+          ...updated,
+          avatarUrl: current.avatarUrl,
+          onboardedAt: current.onboardedAt ?? updated.onboardedAt,
+        })),
+      onError,
+    }),
+  );
+
+  const avatar = useMutation(
+    orpc.users.update.mutationOptions({
+      onSuccess: (updated) =>
+        writeUser(updated.id, (current) => ({ ...current, avatarUrl: updated.avatarUrl })),
+      onError,
     }),
   );
 
@@ -46,7 +59,9 @@ const useProfileSave = () => {
     else then();
   };
 
-  return { save, saving: update.isPending };
+  const saveAvatar = (avatarUrl: string | null) => avatar.mutateAsync({ id: user.id, avatarUrl });
+
+  return { save, saveAvatar, saving: update.isPending || avatar.isPending };
 };
 
 const nameErrorKey = (name: string, tried: boolean) =>
@@ -57,11 +72,13 @@ const NameField = ({
   error,
   disabled,
   onChange,
+  onAvatar,
 }: {
   name: string;
   error: string | null;
   disabled: boolean;
   onChange: (name: string) => void;
+  onAvatar: (url: string | null) => Promise<unknown>;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { user } = useSession();
@@ -70,10 +87,10 @@ const NameField = ({
 
   return (
     <div className="flex items-end gap-3">
-      <UserAvatar
-        name={name || (user.email ?? '')}
+      <AvatarEditor
         src={user.avatarUrl}
-        corners="circle"
+        name={name || (user.email ?? '')}
+        onSave={onAvatar}
         size="xl"
         className="size-12 shrink-0"
       />
@@ -187,6 +204,7 @@ export const EssentialsStep = ({
           error={nameError && t(nameError)}
           disabled={busy}
           onChange={onName}
+          onAvatar={profile.saveAvatar}
         />
         <ThemePicker />
         <Actions hasAi={hasAi} busy={busy} />

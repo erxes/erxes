@@ -56,7 +56,7 @@ const useRecordHeading = ({ contentType, contentId }: TRelationEntity) => {
           src={customer.avatarUrl}
           name={title}
           canEdit={canEdit}
-          onSave={(avatarUrl) => customerEdit.mutate({ id: customer.id, avatarUrl })}
+          onSave={(avatarUrl) => customerEdit.mutateAsync({ id: customer.id, avatarUrl })}
         />
       ),
       customer,
@@ -73,7 +73,7 @@ const useRecordHeading = ({ contentType, contentId }: TRelationEntity) => {
           src={company.avatarUrl}
           name={title}
           canEdit={canEdit}
-          onSave={(avatarUrl) => companyEdit.mutate({ id: company.id, avatarUrl })}
+          onSave={(avatarUrl) => companyEdit.mutateAsync({ id: company.id, avatarUrl })}
         />
       ),
       website: company.website,
