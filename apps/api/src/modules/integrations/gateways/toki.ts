@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logger } from '~/logger';
 import {
   Amount,
   basic,
@@ -19,6 +20,8 @@ import {
   type CreateInvoiceInput,
   GatewayError,
 } from '@erxes/plugin-sdk/integrations';
+
+const log = logger.child({ component: 'toki' });
 
 const keys = z
   .object({
@@ -303,7 +306,8 @@ export const toki = defineIntegration({
           if (await miniProgramPaid(payment, stored.tokiOrderId ?? null, amount))
             return { paid: true, paidAmount: amount, paymentId: payment.transRequestId };
         } catch (error) {
-          // Thrown below unless the QR is paid: a payment Toki rejects mustn't hide a paid QR.
+          // Thrown below, or logged when the QR is paid: a payment Toki rejects mustn't hide a
+          // paid QR.
           miniProgramError = error instanceof Error ? error : new GatewayError(String(error));
         }
       }
@@ -312,8 +316,15 @@ export const toki = defineIntegration({
       const transactionId =
         stored.tokiTransactionId ?? (stored.tokiRequestId ? gatewayInvoiceId : null);
 
-      if (qr && transactionId && (await qr.paid(transactionId)))
+      if (qr && transactionId && (await qr.paid(transactionId))) {
+        if (miniProgramError)
+          log.warn(
+            { invoice: stored.tokiOrderId ?? gatewayInvoiceId, err: miniProgramError },
+            'the QR was paid while Toki refused the mini-program payment',
+          );
+
         return { paid: true, paidAmount: amount, paymentId: transactionId };
+      }
 
       if (miniProgramError) throw miniProgramError;
 
