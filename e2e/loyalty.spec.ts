@@ -77,6 +77,10 @@ test('a member sets up a loyalty programme, an automation gives points and the P
   page,
   api,
 }) => {
+  // A long flow (programme, automation run, Points tab, archive) with axe at each step: 27-34 s
+  // on CI, over the default 30 s.
+  test.setTimeout(60_000);
+
   const suffix = unique();
   const name = `Club ${suffix}`;
   const automation = `Welcome points ${suffix}`;
