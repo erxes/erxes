@@ -94,6 +94,38 @@ describe('Toki mini program', () => {
       ).rejects.toThrow(/another order|amount|merchant/);
     }
   });
+
+  it('Toki still finds a paid QR when Toki rejects the mini-program payment', async () => {
+    const state = {
+      tokiOrderId: 'inv1',
+      tokiRequestId: 'req-1',
+      tokiTransactionId: 'qr-1',
+      tokiTransRequestId: 'trq-1',
+      tokiPayerToken: 't',
+    };
+
+    const check = (qrStatus: string) => {
+      const { payments, client } = openGateway(
+        'toki',
+        { merchantId: 'm', username: 'u', password: 'p', sandbox: true },
+        {
+          fetch: fakeGateway([
+            ['/auth/token', { code: 200, data: { accessToken: 'qr-token' } }],
+            ['/transaction-status', { statusCode: 401, message: 'Invalid token provided' }],
+            ['/payment-request/status', { code: 200, data: { status: qrStatus } }],
+          ]).fetch,
+          cacheKey: 'toki-rejected-mini-program',
+        },
+      );
+
+      return payments.check(client, { gatewayInvoiceId: 'req-1', amount: 150_000, state });
+    };
+
+    expect(await check('APPROVED')).toEqual({ paid: true, paidAmount: 150_000, paymentId: 'qr-1' });
+
+    // With the QR unpaid too, the check fails with Toki's reason, as before.
+    await expect(check('PENDING')).rejects.toThrow(/Invalid token provided/);
+  });
 });
 
 /** A ₮1,500 order's invoice. */

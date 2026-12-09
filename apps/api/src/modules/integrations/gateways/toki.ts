@@ -294,12 +294,18 @@ export const toki = defineIntegration({
     callback: miniProgramCallback,
     async check({ qr, miniProgramPaid }, { gatewayInvoiceId, amount, state }) {
       const stored = State.parse(state);
+      let miniProgramError: Error | null = null;
 
       if (stored.tokiTransRequestId && stored.tokiPayerToken) {
         const payment = { transRequestId: stored.tokiTransRequestId, token: stored.tokiPayerToken };
 
-        if (await miniProgramPaid(payment, stored.tokiOrderId ?? null, amount))
-          return { paid: true, paidAmount: amount, paymentId: payment.transRequestId };
+        try {
+          if (await miniProgramPaid(payment, stored.tokiOrderId ?? null, amount))
+            return { paid: true, paidAmount: amount, paymentId: payment.transRequestId };
+        } catch (error) {
+          // Thrown below unless the QR is paid: a payment Toki rejects mustn't hide a paid QR.
+          miniProgramError = error instanceof Error ? error : new GatewayError(String(error));
+        }
       }
 
       // Invoices made before the mini program kept only the transaction id.
@@ -308,6 +314,8 @@ export const toki = defineIntegration({
 
       if (qr && transactionId && (await qr.paid(transactionId)))
         return { paid: true, paidAmount: amount, paymentId: transactionId };
+
+      if (miniProgramError) throw miniProgramError;
 
       return { paid: false, paidAmount: 0, paymentId: null };
     },
