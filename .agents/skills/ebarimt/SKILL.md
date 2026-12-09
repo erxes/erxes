@@ -44,7 +44,8 @@ A sale is taxed by its config's base; a line keeps only how it differs.
   the receipt and carries neither tax.
 - `VAT_FREE`, `VAT_ZERO` and `NOT_SEND` lines carry no city tax.
 - **Which rule.** Of each kind, the rule closest to the product decides: one naming the product,
-  else its category's, else the nearest category above. Two rules of a kind can't name the same
+  else one naming the product it is a variant of (`parentId`), else its category's, else the
+  nearest category above. A rule on a product covers its variants. Two rules of a kind can't name the same
   product or category for one config (409 `TAKEN`), so an exception is a rule of its own: a
   product rule `VAT_ABLE` inside a VAT-free category, a 0 % `ctax` rule inside a taxed one.
 - Product groups only shape the receipt (a main product and its sub product on one line). They

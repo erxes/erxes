@@ -72,8 +72,8 @@ const Field = ({
 );
 
 /**
- * The products and categories a rule covers. A product's own rule beats its category's, so an
- * exception is a rule of its own.
+ * The products and categories a rule covers. A product covers its variants; a variant's own rule
+ * beats its product's, and a product's beats its category's, so an exception is a rule of its own.
  */
 const CoverFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draft) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: KEY_PREFIX });
@@ -101,7 +101,7 @@ const CoverFields = ({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
       <p className="text-xs text-muted-foreground">
         {t(
           'closest-hint',
-          'Categories cover the ones below them. A product’s own rule beats its category’s, and a category’s beats its parent’s: to except a product, give it a rule of its own.',
+          'A product covers its variants and a category the ones below it. A variant’s own rule beats its product’s, a product’s beats its category’s, and a category’s beats its parent’s: to except one, give it a rule of its own.',
         )}
       </p>
     </div>

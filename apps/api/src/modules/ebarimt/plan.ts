@@ -89,6 +89,7 @@ export const productInfo = async (tx: Db, ids: string[]) => {
       shortName: products.shortName,
       barcode: firstBarcode(products.id),
       unit: products.unit,
+      parentId: products.parentId,
       categoryId: products.categoryId,
     })
     .from(products)
@@ -119,6 +120,7 @@ export const productInfo = async (tx: Db, ids: string[]) => {
         shortName: row.shortName,
         barcode: row.barcode,
         unit: row.unit,
+        parentId: row.parentId,
         categoryPath: (row.categoryId && paths.get(row.categoryId)) || [],
       },
     ]),

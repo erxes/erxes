@@ -138,7 +138,7 @@ export const ebarimtProductsContract = {
       path: '/ebarimt/product-rules',
       summary: 'List eBarimt product rules',
       description:
-        'The rules, oldest first. Of each kind, the rule closest to a line’s product taxes it: one naming the product, else its category’s, else the nearest category above',
+        'The rules, oldest first. Of each kind, the rule closest to a line’s product taxes it: one naming the product, else one naming the product it is a variant of, else its category’s, else the nearest category above',
     })
     .output(listOf(EbarimtProductRule)),
   createProductRule: base

@@ -6,7 +6,9 @@ import {
   baseTaxOf,
   combineGroups,
   lineTaxOf,
+  NOWHERE,
   type ProductGroup,
+  type ProductPlace,
   type ProductRule,
   type TaxType,
 } from './productRules';
@@ -45,15 +47,13 @@ export interface Buyer {
   consumerNo: string | null;
 }
 
-/** What the builder reads about a core product. */
-export interface ProductInfo {
+/** What the builder reads about a core product, and where it sits for the product rules. */
+export interface ProductInfo extends ProductPlace {
   code: string | null;
   /** Printed in place of the line's name when set. */
   shortName: string | null;
   barcode: string | null;
   unit: string;
-  /** The product's category, then each one above it up to the root. */
-  categoryPath: string[];
 }
 
 /** The lines' products, and the organisation's rules and groups for them. */
@@ -178,7 +178,7 @@ const productOf = (input: BuildInput, line: InvoiceLine) =>
 
 /** The line's exception to its config's tax, by the product rules, else the plugin's `tax`. */
 const taxOf = (input: BuildInput, line: InvoiceLine) =>
-  lineTaxOf(input.settings, input.catalog.rules, line, productOf(input, line)?.categoryPath ?? []);
+  lineTaxOf(input.settings, input.catalog.rules, line, productOf(input, line) ?? NOWHERE);
 
 const itemOf = (input: BuildInput, line: InvoiceLine): Item => {
   const product = productOf(input, line);
@@ -241,11 +241,6 @@ const sum = (items: Item[], pick: (item: Item) => number) =>
   items.reduce((total, item) => total + pick(item), 0);
 
 /**
- * The receipt PosAPI takes and its totals in the smallest unit; null when
- * every line is left off (NOT_SEND) or nothing is paid. Cash is `CASH`;
- * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
- */
-/**
  * `taxOf` for this receipt's lines, each product and plugin tax worked out once: pairing a
  * group compares many lines, and a line's quantity or amount never changes its tax.
  */
@@ -262,6 +257,11 @@ const taxOfLines = (input: BuildInput) => {
   };
 };
 
+/**
+ * The receipt PosAPI takes and its totals in the smallest unit; null when
+ * every line is left off (NOT_SEND) or nothing is paid. Cash is `CASH`;
+ * a gateway, card terminal or transfer is non-cash (`PAYMENT_CARD`).
+ */
 export const buildReceipt = (input: BuildInput) => {
   const lineTax = taxOfLines(input);
 

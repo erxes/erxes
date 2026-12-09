@@ -105,7 +105,8 @@ const noIds = sql`'{}'::text[]`;
  * office's code (VAT-free, 0%, left off), a `ctax` rule their city tax percent. A rule covers the
  * products it lists and those in its categories (and below them), on the receipts of its configs
  * (`settingsIds`; empty: every config). Of each kind, the rule closest to a product wins: one
- * naming it, else its category's, else the nearest category above. No two rules of a kind name
+ * naming it, else one naming the product it is a variant of, else its category's, else the
+ * nearest category above. No two rules of a kind name
  * the same product or category for one config (products.service.ts refuses them).
  */
 export const ebarimtProductRules = pgTable(

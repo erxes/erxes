@@ -115,35 +115,49 @@ const pairOnce = (
   });
 };
 
+/** Where a product sits: the product a variant belongs to, and its categories nearest first. */
+export interface ProductPlace {
+  /** The product a variant is of (`parentId`); null for a product that is no variant. */
+  parentId: string | null;
+  /** The product's category, then each one above it up to the root. */
+  categoryPath: string[];
+}
+
+/** A line with no product, or one core doesn't know: covered by no product or category rule. */
+export const NOWHERE: ProductPlace = { parentId: null, categoryPath: [] };
+
 /**
- * How close the rule is to the product: 0 when it lists the product, 1 for the product's own
- * category, 2 for its parent and so on; null when it doesn't cover it. `categoryPath` runs from
- * the product's category up to the root.
+ * How close the rule is to the product: 0 when it lists the product, 1 when it lists the product
+ * a variant is of, 2 for the product's own category, 3 for that category's parent and so on;
+ * null when it doesn't cover it.
  */
-const distanceOf = (rule: ProductRule, productId: string, categoryPath: string[]) => {
+const distanceOf = (rule: ProductRule, productId: string, place: ProductPlace) => {
   if (rule.productIds.includes(productId)) return 0;
 
-  const index = categoryPath.findIndex((id) => rule.categoryIds.includes(id));
+  if (place.parentId && rule.productIds.includes(place.parentId)) return 1;
 
-  return index === -1 ? null : index + 1;
+  const index = place.categoryPath.findIndex((id) => rule.categoryIds.includes(id));
+
+  return index === -1 ? null : index + 2;
 };
 
 /**
- * The rule of `kind` closest to the product: a rule naming the product beats its category's, a
- * category's beats its parent's. Saving refuses two rules of a kind on the same product or
- * category for one config, so the closest is one rule; rules moved from the configs' old lists
- * may still tie, and the oldest (first in `rules`) wins, as it did there.
+ * The rule of `kind` closest to the product: a rule naming the product beats one naming the
+ * product it is a variant of, which beats its category's, which beats its parent category's.
+ * Saving refuses two rules of a kind on the same product or category for one config, so the
+ * closest is one rule; rules moved from the configs' old lists may still tie, and the oldest
+ * (first in `rules`) wins, as it did there.
  */
 const closestRule = (
   rules: ProductRule[],
   kind: ProductRule['kind'],
   productId: string,
-  categoryPath: string[],
+  place: ProductPlace,
 ) => {
   let closest: { rule: ProductRule; distance: number } | undefined;
 
   for (const rule of rules) {
-    const distance = rule.kind === kind ? distanceOf(rule, productId, categoryPath) : null;
+    const distance = rule.kind === kind ? distanceOf(rule, productId, place) : null;
 
     if (distance !== null && (!closest || distance < closest.distance)) {
       closest = { rule, distance };
@@ -154,9 +168,9 @@ const closestRule = (
 };
 
 /** The `vat` and `ctax` rules that tax the product. */
-const rulesFor = (rules: ProductRule[], productId: string | null, categoryPath: string[]) => ({
-  vat: productId ? closestRule(rules, 'vat', productId, categoryPath) : undefined,
-  cityTax: productId ? closestRule(rules, 'ctax', productId, categoryPath) : undefined,
+const rulesFor = (rules: ProductRule[], productId: string | null, place: ProductPlace) => ({
+  vat: productId ? closestRule(rules, 'vat', productId, place) : undefined,
+  cityTax: productId ? closestRule(rules, 'ctax', productId, place) : undefined,
 });
 
 type Settings = Pick<
@@ -194,9 +208,9 @@ export const lineTaxOf = (
   settings: Settings,
   rules: ProductRule[],
   line: Pick<InvoiceLine, 'productId' | 'tax'>,
-  categoryPath: string[],
+  place: ProductPlace,
 ): EbarimtLineTaxInfo | null => {
-  const { vat, cityTax } = rulesFor(rules, line.productId, categoryPath);
+  const { vat, cityTax } = rulesFor(rules, line.productId, place);
   const taxType = vat?.taxType ?? (line.tax ? TAX_TYPE_OF[line.tax.category] : 'VAT_ABLE');
   const taxCode = vat ? vat.taxCode : (line.tax?.code ?? null);
   const base = baseTaxOf(settings);

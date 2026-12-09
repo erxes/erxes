@@ -3,7 +3,7 @@ import type { Db } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
 import { fail, notFound } from '~/http/errors';
 import { configOf, productInfo, rulesOf } from './plan';
-import { baseTaxOf, lineTaxOf } from './productRules';
+import { baseTaxOf, lineTaxOf, NOWHERE } from './productRules';
 
 type Input = InferContractRouterInputs<typeof coreContract>['ebarimt']['taxInfo'];
 
@@ -31,7 +31,7 @@ export const taxInfo = async (client: Db, { ebarimtId, lines }: Input) => {
         settings,
         rules,
         { productId: line.productId ?? null, tax: line.tax },
-        (line.productId && products.get(line.productId)?.categoryPath) || [],
+        (line.productId && products.get(line.productId)) || NOWHERE,
       ),
     ),
   };
