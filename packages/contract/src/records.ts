@@ -92,6 +92,14 @@ export const AssistantPagePath = z
   .max(200)
   .regex(/^\/(?!\/)[\w\-./~%]*$/, 'a path inside the app, such as /contacts/customers');
 
+export const ASSISTANT_PAGE_FIELDS_MAX = 40;
+
+export const ASSISTANT_PAGE_CONTROLS_MAX = 40;
+
+export const AssistantPageFieldName = z.string().min(1).max(128);
+
+export const AssistantPageLabel = z.string().trim().min(1).max(100);
+
 export const AssistantPage = z.object({
   path: AssistantPagePath,
   record: z
@@ -102,6 +110,11 @@ export const AssistantPage = z.object({
       ref: ReferenceHandle.optional(),
     })
     .optional(),
+  fields: z
+    .array(z.object({ name: AssistantPageFieldName, label: AssistantPageLabel.optional() }))
+    .max(ASSISTANT_PAGE_FIELDS_MAX)
+    .optional(),
+  controls: z.array(AssistantPageLabel).max(ASSISTANT_PAGE_CONTROLS_MAX).optional(),
 });
 
 export type AssistantPage = z.infer<typeof AssistantPage>;

@@ -41,8 +41,8 @@ describe('an invited member with AI connected', () => {
 
     await enterSetup();
 
-    expect(callsTo('/assistant/send')).toEqual([
-      expect.objectContaining({
+    expect(callsTo('/assistant/send')).toMatchObject([
+      {
         purpose: 'member-welcome',
         message: {
           parts: [
@@ -50,7 +50,7 @@ describe('an invited member with AI connected', () => {
             { type: 'data-page', data: { path: '/welcome' } },
           ],
         },
-      }),
+      },
     ]);
   });
 

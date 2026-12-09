@@ -56,6 +56,10 @@ export const ASSISTANT_TEXT_TYPES = [
 
 export const ASSISTANT_ARTIFACT_FORMATS = ['html', 'csv', 'markdown'] as const;
 
+export const ASSISTANT_PAGE_ACTION_KINDS = ['open', 'point', 'fill', 'tour'] as const;
+
+export const ASSISTANT_TOUR_ADVANCES = ['next', 'click'] as const;
+
 export const ASSISTANT_PROGRAM_FAILURES = ['TIMEOUT', 'OUT_OF_MEMORY', 'PROGRAM_ERROR'] as const;
 
 export const ASSISTANT_AVATAR_BODIES = [

@@ -2,11 +2,19 @@ import {
   ASSISTANT_ARTIFACT_FORMATS,
   ASSISTANT_DOCUMENT_TYPES,
   ASSISTANT_IMAGE_TYPES,
+  ASSISTANT_PAGE_ACTION_KINDS,
   ASSISTANT_TEXT_TYPES,
+  ASSISTANT_TOUR_ADVANCES,
 } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { Id } from './common';
-import { AssistantMentions, AssistantPage, AssistantPagePath } from './records';
+import {
+  AssistantMentions,
+  AssistantPage,
+  AssistantPageFieldName,
+  AssistantPageLabel,
+  AssistantPagePath,
+} from './records';
 
 export const ASSISTANT_FILES_MAX = 5;
 
@@ -139,3 +147,49 @@ export const AssistantArtifact = z.object({
 });
 
 export type AssistantArtifact = z.infer<typeof AssistantArtifact>;
+
+const ASSISTANT_FILL_MAX = 30;
+
+const ASSISTANT_TOUR_STEPS_MAX = 8;
+
+const FillValue = z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()]);
+
+const PageNote = z.string().trim().min(1).max(200);
+
+const hasTarget = (target: { row?: string; label?: string }) => Boolean(target.row ?? target.label);
+
+export const AssistantTourStep = z
+  .object({
+    path: AssistantPagePath.optional(),
+    row: Id.optional(),
+    label: AssistantPageLabel.optional(),
+    title: z.string().trim().min(1).max(100),
+    note: PageNote.optional(),
+    advance: z.enum(ASSISTANT_TOUR_ADVANCES).optional(),
+  })
+  .refine(hasTarget, 'a step needs a row or label');
+
+export type AssistantTourStep = z.infer<typeof AssistantTourStep>;
+
+export const AssistantPageAction = z
+  .object({
+    kind: z.enum(ASSISTANT_PAGE_ACTION_KINDS),
+    title: z.string().trim().min(1).max(100),
+    path: AssistantPagePath,
+    row: Id.optional(),
+    label: AssistantPageLabel.optional(),
+    values: z
+      .record(AssistantPageFieldName, FillValue)
+      .refine((values) => Object.keys(values).length <= ASSISTANT_FILL_MAX, 'too many fields')
+      .optional(),
+    note: PageNote.optional(),
+    steps: z.array(AssistantTourStep).min(1).max(ASSISTANT_TOUR_STEPS_MAX).optional(),
+  })
+  .refine((action) => action.kind !== 'point' || hasTarget(action), 'point needs a row or label')
+  .refine(
+    (action) => action.kind !== 'fill' || Object.keys(action.values ?? {}).length > 0,
+    'fill needs values',
+  )
+  .refine((action) => action.kind !== 'tour' || Boolean(action.steps?.length), 'tour needs steps');
+
+export type AssistantPageAction = z.infer<typeof AssistantPageAction>;

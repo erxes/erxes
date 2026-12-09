@@ -113,7 +113,7 @@ describe('with an AI provider', () => {
   it('starts the agent once from /welcome and lands on the ready screen', async () => {
     await readyToEnter();
 
-    expect(callsTo('/assistant/send')).toEqual([expect.objectContaining(STARTED)]);
+    expect(callsTo('/assistant/send')).toMatchObject([STARTED]);
     expect(button('Enter workspace')).toBeDefined();
     expect(button('Keep setting up')).toBeDefined();
   });

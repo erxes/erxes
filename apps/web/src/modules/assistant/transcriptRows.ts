@@ -1,4 +1,5 @@
-import { AssistantArtifact, type AssistantMessagePart } from '@erxes/core-contract';
+import type { AssistantMessagePart } from '@erxes/core-contract';
+import { type CardRow, cardRowOf } from './cardRows';
 import { z } from 'zod';
 import { memberSide } from './memberSide';
 import { failureOf, RunFailure } from './runFailure';
@@ -106,7 +107,7 @@ export type TranscriptRow =
   | { kind: 'text'; key: string; text: string; streaming: boolean }
   | { kind: 'thinking'; key: string; text: string; streaming: boolean; at: number | null }
   | { kind: 'steps'; key: string; steps: Step[] }
-  | { kind: 'artifact'; key: string; artifact: AssistantArtifact };
+  | CardRow;
 
 /** A message on the member's side: theirs, or one a plugin posted there (`postedBy`). */
 export type TranscriptMessage =
@@ -190,13 +191,7 @@ const rowOfCall = (
 ): TranscriptRow | Step => {
   const step = stepOf(call, results.get(call.id), calledAt);
 
-  if (call.name === 'createArtifact') {
-    const artifact = AssistantArtifact.safeParse(step.output).data;
-
-    if (artifact) return { kind: 'artifact', key: call.id, artifact };
-  }
-
-  return step;
+  return cardRowOf(call.name, call.id, step.output) ?? step;
 };
 
 const rowOf = (

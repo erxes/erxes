@@ -5,6 +5,7 @@ import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
 import { assistantOpenState } from './assistantState';
+import { PageActionHost } from './PageActionHost';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
@@ -17,10 +18,13 @@ export const AssistantHost = () => {
 
   if (open && !loaded) setLoaded(true);
 
-  if (!allowed || !loaded) return null;
+  if (!allowed) return null;
+
+  if (!loaded) return <PageActionHost />;
 
   return (
     <CrashBoundary scope="page">
+      <PageActionHost />
       <Suspense
         fallback={
           open && (
