@@ -1,6 +1,6 @@
 import { IconCamera, IconUser, IconX } from '@tabler/icons-react';
 import { Avatar, type AvatarProps, cn, readImage, toast, useUpload } from 'erxes-ui';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { initials } from './UserAvatar';
 
@@ -103,9 +103,7 @@ const Picture = ({
 }) => (
   <>
     <Avatar.Image src={readImage(src)} onLoad={onLoad} />
-    <Avatar.Fallback aria-hidden>
-      {name ? initials(name) : <IconUser className="size-4" />}
-    </Avatar.Fallback>
+    <Avatar.Fallback>{name ? initials(name) : <IconUser className="size-4" />}</Avatar.Fallback>
     {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
   </>
 );
@@ -127,13 +125,11 @@ const PickButton = ({
   busy,
   dragging,
   onPick,
-  children,
 }: {
   label: string;
   busy: boolean;
   dragging: boolean;
   onPick: () => void;
-  children: ReactNode;
 }) => (
   <button
     type="button"
@@ -143,16 +139,15 @@ const PickButton = ({
     disabled={busy}
     onClick={onPick}
     className={cn(
-      'group relative block size-full cursor-pointer rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-progress',
+      'group absolute inset-0 flex cursor-pointer items-center justify-center rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-progress',
       dragging && 'outline-2 outline-primary',
     )}
   >
-    {children}
     {!busy && (
       <span
         aria-hidden
         className={cn(
-          'absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
+          'flex size-full items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
           dragging && 'opacity-100',
         )}
       >
@@ -191,16 +186,15 @@ const AvatarPicker = ({ src, name, onSave, size, className }: AvatarEditorProps)
         start(event.dataTransfer.files);
       }}
     >
+      <Avatar size={size} className="size-full">
+        <Picture src={src} name={name} preview={preview} onLoad={settle} />
+      </Avatar>
       <PickButton
         label={t('change', 'Change picture')}
         busy={busy}
         dragging={dragging}
         onPick={() => inputRef.current?.click()}
-      >
-        <Avatar size={size} className="size-full">
-          <Picture src={src} name={name} preview={preview} onLoad={settle} />
-        </Avatar>
-      </PickButton>
+      />
       {busy && (
         <span
           aria-hidden
