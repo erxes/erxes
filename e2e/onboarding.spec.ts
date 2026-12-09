@@ -9,13 +9,19 @@ const Member = z.looseObject({});
 const Session = z.looseObject({ user: Member });
 
 const asNewOwner = async (page: Page) => {
+  let onboarded = false;
+
+  await page.route('**/core/v1/auth/onboarded', async (route) => {
+    onboarded = true;
+    await route.continue();
+  });
   await page.route('**/core/v1/auth/me', async (route) => {
     const response = await route.fetch();
     const session = Session.parse(await response.json());
 
     await route.fulfill({
       response,
-      json: { ...session, user: { ...session.user, onboardedAt: null } },
+      json: onboarded ? session : { ...session, user: { ...session.user, onboardedAt: null } },
     });
   });
   await page.route('**/core/v1/users/*', async (route) => {
