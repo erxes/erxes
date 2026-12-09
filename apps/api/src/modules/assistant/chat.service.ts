@@ -38,10 +38,13 @@ const StoredParts = z.array(z.json());
 
 type Thread = typeof assistantThreads.$inferSelect;
 
-const createThread = async (client: Db, { plugin, agentKey, instance }: AssistantSendRequest) => {
+const createThread = async (
+  client: Db,
+  { plugin, agentKey, instance, purpose }: AssistantSendRequest,
+) => {
   const userId = caller('user').userId;
 
-  if (!plugin || !agentKey || !instance) return openThread(client, { userId });
+  if (!plugin || !agentKey || !instance) return openThread(client, { userId, purpose });
 
   await declaredAgent(client, plugin, agentKey);
 

@@ -234,14 +234,19 @@ const appForbidden = (member: Member, name: string) => {
       });
 };
 
-export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_LIMIT) => {
+export const searchApi = async (
+  scope: ToolScope,
+  query: string,
+  limit = SEARCH_LIMIT,
+  kind: CallKind = 'any',
+) => {
   const tokens = tokensOf(query);
   const member = await scope.caller();
 
   if (!member) return { procedures: [] };
 
   const found = (await entriesOf(scope))
-    .filter((entry) => !withheld(scope, entry))
+    .filter((entry) => !withheld(scope, entry) && (kind === 'any' || !entry.changes))
     .map((procedure) => ({
       procedure,
       allowed: mayCall(member, procedure),
