@@ -45,12 +45,14 @@ const Stepper = ({ step }: { step: OnboardingStep }) => {
 export const OnboardingShell = ({
   step,
   name,
+  goal,
   finish,
   busy,
   children,
 }: {
   step: OnboardingStep;
   name: string;
+  goal: string | null;
   finish: Finish;
   busy: boolean;
   children: ReactNode;
@@ -60,7 +62,7 @@ export const OnboardingShell = ({
 
   return (
     <SplitFrame
-      aside={<WorkspacePreview name={name} onTeam={step === 'last'} />}
+      aside={<WorkspacePreview name={name} goal={goal} onTeam={step === 'last'} />}
       header={
         <>
           <Stepper step={step} />

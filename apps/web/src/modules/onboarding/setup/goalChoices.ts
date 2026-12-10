@@ -30,17 +30,22 @@ const CORE_GOALS = [
     key: 'import',
     icon: IconFileImport,
     path: paths.contacts.customers,
-    needs: 'contacts.import',
+    needs: ['contacts.view', 'contacts.import'],
   },
-  { key: 'leads', icon: IconTargetArrow, path: paths.contacts.leads, needs: 'contacts.view' },
-  { key: 'products', icon: IconPackage, path: paths.products.list, needs: 'products.manage' },
+  { key: 'leads', icon: IconTargetArrow, path: paths.contacts.leads, needs: ['contacts.view'] },
+  { key: 'products', icon: IconPackage, path: paths.products.list, needs: ['products.manage'] },
   {
     key: 'broadcast',
     icon: IconSpeakerphone,
     path: paths.broadcasts.list,
-    needs: 'broadcasts.manage',
+    needs: ['broadcasts.manage'],
   },
-  { key: 'automation', icon: IconBolt, path: paths.automations.list, needs: 'automations.manage' },
+  {
+    key: 'automation',
+    icon: IconBolt,
+    path: paths.automations.list,
+    needs: ['automations.manage'],
+  },
 ] as const;
 
 const usePluginGoals = (): Goal[] =>
@@ -69,7 +74,7 @@ const useGoals = () => {
   const suggested = matching ?? whoGoal;
   const pluginGoals = suggested ? [suggested, ...declared] : declared;
 
-  const coreGoals: Goal[] = CORE_GOALS.filter(({ needs }) => can(needs)).map(
+  const coreGoals: Goal[] = CORE_GOALS.filter(({ needs }) => needs.every(can)).map(
     ({ key, icon, path }) => ({
       key,
       icon,
@@ -93,13 +98,13 @@ const useGoals = () => {
   };
 };
 
-export const useGoalChoice = () => {
+export const useGoalChoice = (tapped: string | null = null) => {
   const { options, suggested } = useGoals();
-  const [chosen, choose] = useAtom(onboardingGoalState(useOnboardingScope()));
+  const [confirmed, confirm] = useAtom(onboardingGoalState(useOnboardingScope()));
   const goalOf = (key: string | null | undefined) => options.find((goal) => goal.key === key);
-  const saved = goalOf(chosen);
+  const saved = goalOf(confirmed);
 
-  return { options, saved, picked: saved ?? goalOf(suggested), choose };
+  return { options, saved, picked: goalOf(tapped) ?? saved ?? goalOf(suggested), confirm };
 };
 
 export const isConcrete = (goal: Goal | undefined): goal is Goal =>

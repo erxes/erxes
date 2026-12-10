@@ -38,7 +38,7 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
   const options = useWhoOptions();
   const { loading } = usePlugins();
   const [stored, setPicked] = useAtom(onboardingWhoState(useOnboardingScope()));
-  const save = useSaveAnswer();
+  const save = useSaveAnswer(who.memory);
 
   const picked = {
     ...stored,
@@ -50,7 +50,7 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
   const send = () => {
     if (!answered(picked) || save.isPending) return;
 
-    save.mutate({ key: who.memory, content: described(picked, options) }, { onSuccess: onNext });
+    save.mutate(described(picked, options), { onSuccess: onNext });
   };
 
   if (loading) return <Spinner />;

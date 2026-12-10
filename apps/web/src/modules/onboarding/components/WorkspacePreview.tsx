@@ -22,9 +22,9 @@ const ROWS = ['w-2/5', 'w-3/5', 'w-1/2'];
 
 const TEAMMATES = ['bg-primary/60', 'bg-info/60', 'bg-success/60'];
 
-const usePreviewApps = () => {
+const usePreviewApps = (goal: string | null) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const { picked } = useGoalChoice();
+  const { picked } = useGoalChoice(goal);
   const navApps = useNavApps();
   const home: Option = { key: 'home', label: t('home'), icon: IconHome };
 
@@ -160,10 +160,18 @@ const Assistant = () => (
   </span>
 );
 
-export const WorkspacePreview = ({ name, onTeam = false }: { name?: string; onTeam?: boolean }) => {
+export const WorkspacePreview = ({
+  name,
+  goal = null,
+  onTeam = false,
+}: {
+  name?: string;
+  goal?: string | null;
+  onTeam?: boolean;
+}) => {
   const { user } = useSession();
   const can = useCan();
-  const { rail, open, title } = usePreviewApps();
+  const { rail, open, title } = usePreviewApps(goal);
   const shown = name?.trim() || startingName(user) || (user.email ?? '');
 
   return (

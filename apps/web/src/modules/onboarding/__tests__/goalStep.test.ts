@@ -8,6 +8,7 @@ import {
   checked,
   click,
   heading,
+  holdMemory,
   landed,
   newChat,
   panelText,
@@ -74,6 +75,18 @@ describe('the goals offered', () => {
     expect(offered()).toEqual(['Look around first']);
   });
 
+  it.each(['contacts.view', 'contacts.import'])(
+    'leaves out Import customers without %s',
+    async (missing) => {
+      stubbed.role = 'member';
+      stubbed.denied = [missing];
+      await atGoal();
+
+      expect(offered()).not.toContain('Import customers');
+      expect(offered()).toContain('Add products');
+    },
+  );
+
   it.each([
     ['Import customers', '/contacts/customers'],
     ['Track leads', '/contacts/leads'],
@@ -131,8 +144,8 @@ describe('the goal picked', () => {
 
   it('stays picked over a reload and is forgotten once onboarding is finished', async () => {
     await atGoal();
-    await pick('Add products');
-    await vi.waitFor(() => expect(checked('Add products')).toBe(true));
+    await answer('Add products');
+    await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
     unmount();
     await atGoal();
     expect(checked('Add products')).toBe(true);
@@ -142,6 +155,68 @@ describe('the goal picked', () => {
     unmount();
     await atGoal();
     expect(checked('Add products')).toBe(false);
+  });
+});
+
+describe('a goal tapped without Continue', () => {
+  it('shows in the preview, while Skip keeps the goal that was saved', async () => {
+    state.providers = [AI];
+    await atGoal();
+    await answer('Import customers');
+    await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
+    await click('Back');
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    await pick('Add products');
+    await vi.waitFor(() => expect(checked('Add products')).toBe(true));
+    expect(document.querySelector('aside')?.textContent).toContain('Add products');
+
+    await click('Skip to workspace');
+    await waitForGreeting();
+
+    expect(landed()).toBe('/contacts/customers');
+    expect(starters()[0]).toBe('Import customers');
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'first_goal', content: 'Import customers' },
+    ]);
+  });
+
+  it('is not where Skip lands when no goal was saved', async () => {
+    await atGoal();
+    await pick('Add products');
+    await vi.waitFor(() => expect(checked('Add products')).toBe(true));
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/'));
+  });
+
+  it('is not where Skip lands when it failed to save', async () => {
+    state.failing.add('/core/v1/assistant/memories');
+    await atGoal();
+    await answer('Add products');
+    await vi.waitFor(() => expect(text()).toContain('Could not save your answer'));
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/'));
+  });
+});
+
+describe('while the goal saves', () => {
+  it('holds Skip until the goal is saved, even after Back', async () => {
+    const release = holdMemory();
+
+    await atGoal();
+    await answer('Add products');
+    await vi.waitFor(() => expect(button('Skip to workspace')?.disabled).toBe(true));
+    await click('Back');
+    await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
+    expect(button('Skip to workspace')?.disabled).toBe(true);
+
+    await release();
+    await vi.waitFor(() => expect(button('Skip to workspace')?.disabled).toBe(false));
+    expect(heading()).toBe('What kind of business is Acme?');
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/products'));
   });
 });
 

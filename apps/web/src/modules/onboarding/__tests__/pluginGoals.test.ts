@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { MemoryInput } from '@erxes/core-contract/agentMemory';
+import { i18n } from '~/i18n';
 import {
   answer,
+  callsTo,
   cards,
   checked,
   click,
@@ -71,6 +74,37 @@ describe('the goal question with plugins', () => {
     await render();
     await toGoal('Hotel');
     expect(checked('Take a booking')).toBe(true);
+  });
+
+  it('saves a role and a goal whose translations are too long to remember whole', async () => {
+    const role = 'Guest relations '.repeat(60).trim();
+    const goal = 'Welcome every guest '.repeat(60).trim();
+
+    install('hotel', {
+      onboarding: {
+        roles: [{ key: 'guests', label: 'Guest relations' }],
+        goals: [{ key: 'welcome', label: 'Welcome every guest' }],
+      },
+    });
+    i18n.addResourceBundle('en', 'hotel', {
+      'Guest relations': role,
+      'Welcome every guest': goal,
+    });
+
+    try {
+      await render();
+      await toGoal(role);
+      await answer(goal);
+      await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
+    } finally {
+      i18n.removeResourceBundle('en', 'hotel');
+    }
+
+    const saved = callsTo('/assistant/memories').map((call) => MemoryInput.parse(call));
+
+    expect(saved.map(({ key }) => key)).toEqual(['member_profile', 'first_goal']);
+    expect(role.startsWith(saved[0]?.content ?? 'nothing')).toBe(true);
+    expect(goal.startsWith(saved[1]?.content ?? 'nothing')).toBe(true);
   });
 
   it('leaves out the goals of a plugin the member has no permission in', async () => {

@@ -31,6 +31,7 @@ import {
   useOnboardingScope,
 } from './state/onboardingState';
 import { useFinishOnboarding } from './useFinishOnboarding';
+import { saveAnswerKey } from './useSaveAnswer';
 
 const useWelcomeHotkeyScope = () => {
   const { setHotkeyScopeAndMemorizePreviousScope, goBackToPreviousHotkeyScope } =
@@ -53,12 +54,16 @@ const Step = ({
   step,
   name,
   onName,
+  goal,
+  onGoal,
   finish,
   move,
 }: {
   step: OnboardingStep;
   name: string;
   onName: (name: string) => void;
+  goal: string | null;
+  onGoal: (goal: string) => void;
   finish: ReturnType<typeof useFinishOnboarding>;
   move: (offset: 1 | -1) => void;
 }) => {
@@ -74,7 +79,9 @@ const Step = ({
 
   if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
 
-  if (step === 'goal') return <GoalStep onNext={next} onBack={back} />;
+  if (step === 'goal') {
+    return <GoalStep goal={goal} onGoal={onGoal} onNext={next} onBack={back} />;
+  }
 
   return owner ? (
     <TeamStep finish={finish} onBack={back} />
@@ -88,6 +95,7 @@ const GuidedOnboarding = () => {
 
   const { user } = useSession();
   const [name, setName] = useState(() => startingName(user));
+  const [goal, setGoal] = useState<string | null>(null);
   const { registry } = usePlugins();
   const { steps } = useOnboardingFlow();
   const plan = usePlan();
@@ -96,6 +104,7 @@ const GuidedOnboarding = () => {
   const index = steps.indexOf(step);
   const finish = useFinishOnboarding();
   const savingProfile = useIsMutating({ mutationKey: orpc.users.update.mutationKey() }) > 0;
+  const savingGoal = useIsMutating({ mutationKey: saveAnswerKey('first_goal') }) > 0;
 
   const move = (offset: 1 | -1) => {
     if (finish.isPending || finish.isSuccess) return;
@@ -104,9 +113,23 @@ const GuidedOnboarding = () => {
   };
 
   return (
-    <OnboardingShell step={step} name={name} finish={finish} busy={savingProfile}>
+    <OnboardingShell
+      step={step}
+      name={name}
+      goal={goal}
+      finish={finish}
+      busy={savingProfile || savingGoal}
+    >
       <LookupFailed queries={[plan, registry]} />
-      <Step step={step} name={name} onName={setName} finish={finish} move={move} />
+      <Step
+        step={step}
+        name={name}
+        onName={setName}
+        goal={goal}
+        onGoal={setGoal}
+        finish={finish}
+        move={move}
+      />
     </OnboardingShell>
   );
 };

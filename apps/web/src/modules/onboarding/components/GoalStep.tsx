@@ -9,20 +9,37 @@ import { useSaveAnswer } from '../useSaveAnswer';
 import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 
-export const GoalStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => void }) => {
+export const GoalStep = ({
+  goal,
+  onGoal,
+  onNext,
+  onBack,
+}: {
+  goal: string | null;
+  onGoal: (goal: string) => void;
+  onNext: () => void;
+  onBack: () => void;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const { options, picked, choose } = useGoalChoice();
+  const { options, picked, confirm } = useGoalChoice(goal);
   const { loading } = usePlugins();
   const canChat = useCan()('assistant.chat');
-  const save = useSaveAnswer();
+  const save = useSaveAnswer('first_goal');
 
   const send = () => {
     if (!picked || save.isPending) return;
 
-    choose(picked.key);
+    if (!canChat) {
+      confirm(picked.key);
+      onNext();
 
-    if (canChat) save.mutate({ key: 'first_goal', content: picked.label }, { onSuccess: onNext });
-    else onNext();
+      return;
+    }
+
+    void save.mutateAsync(picked.label, { onSuccess: onNext }).then(
+      () => confirm(picked.key),
+      () => undefined,
+    );
   };
 
   if (loading) return <Spinner />;
@@ -41,7 +58,7 @@ export const GoalStep = ({ onNext, onBack }: { onNext: () => void; onBack: () =>
         selected={picked ? [picked.key] : []}
         disabled={save.isPending}
         arrowsPick={false}
-        onPick={choose}
+        onPick={onGoal}
         onConfirm={send}
       />
     </Question>
