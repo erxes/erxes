@@ -1,6 +1,6 @@
 import { API_KEY_AREA_INFO, type Agent, type ApiKey } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconAlertTriangle, IconRestore } from '@tabler/icons-react';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Alert, Button, Spinner, useConfirm, useToast } from 'erxes-ui';
 import { useState } from 'react';
@@ -9,7 +9,6 @@ import { useSession } from '~/modules/auth/session';
 import { AccessSection } from '../developer/keys/KeyAccess';
 import { areasOf, draftOf, fitLimits, type KeyDraft, keyRules } from '../developer/keys/keyDraft';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { TEMPLATES, templateAccess } from './agentTemplates';
 import { missesContacts, withContacts } from './teamAccess';
 
 /** What a draft lets anyone do who chats with the agent: core areas, and plugins' changes. */
@@ -38,7 +37,7 @@ const exposure = (draft: KeyDraft, plugins: KeyPlugin[]) => [
   }),
 ];
 
-type Saved = Pick<Agent, 'id' | 'template' | 'portalId' | 'inTeam'> & { plugins: string[] };
+type Saved = Pick<Agent, 'id' | 'portalId' | 'inTeam'> & { plugins: string[] };
 
 /** Only the key's maker changes its rules. */
 const TheirKey = ({ apiKey }: { apiKey: ApiKey }) => {
@@ -154,11 +153,9 @@ export const AgentAccess = ({
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { user } = useSession();
   const giver = useGiver();
-  const { plugins } = useKeyPlugins();
   const [draft, setDraft] = useState(() => draftOf(apiKey, giver));
   const { openingOf, opensOf, save, pending } = useSaveAccess(agent, apiKey, onSaved);
   const mine = apiKey.userId === user.id;
-  const template = TEMPLATES.find(({ id }) => id !== null && id === agent.template);
   const opened = openingOf(draft);
   const withRead = withContacts(draft, giver);
   const blind = agent.inTeam && missesContacts(draft);
@@ -166,14 +163,6 @@ export const AgentAccess = ({
   const turnOn = () => {
     setDraft(withRead);
     save(withRead);
-  };
-
-  const reset = () => {
-    if (!template) return;
-
-    const plugin = plugins.find(({ name }) => name === template.plugin);
-
-    setDraft(fitLimits({ ...draft, preset: 'custom', ...templateAccess(template, plugin) }));
   };
 
   return (
@@ -190,15 +179,7 @@ export const AgentAccess = ({
         </Alert>
       )}
       {mine && (
-        <div className="flex justify-between gap-2">
-          {template ? (
-            <Button variant="ghost" onClick={reset}>
-              <IconRestore />
-              {t('access-reset', 'Reset to template access')}
-            </Button>
-          ) : (
-            <span />
-          )}
+        <div className="flex justify-end">
           <Button disabled={pending} onClick={() => save(draft)}>
             {pending && <Spinner size="sm" />}
             {t('save', 'Save')}
