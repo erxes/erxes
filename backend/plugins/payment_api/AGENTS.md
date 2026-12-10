@@ -234,15 +234,23 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   transaction amount. Neither reply says which order a payment was for (a real
   Toki-app payment's production reply has only `status`, `transNumber`, `fee`,
   `merchantId` and `amount`); the binding below is what stops reuse.
-- One Toki payment settles one transaction. `settleMiniProgramPayment` is the
-  only place it happens: after Toki confirms and before the transaction is
-  marked paid, it claims `toki_mp_claim_<transRequestId>` and, in production,
-  `toki_mp_claim_number_<transNumber>` (`SET NX`, 365 days; Toki answers for
-  a payment by its transRequestId, transactionID or transNumber, so a reply
-  without `transNumber` is not settled), rejects ids already saved
-  on another transaction, and saves `response.tokiTransRequestId` and
-  `response.tokiTransNumber`. The callback and status polling both go
-  through it; a rejected or still-pending payment claims nothing.
+- One Toki payment settles one transaction, Toki-app or QR. Toki answers for
+  a payment by several ids (a Toki-app payment's transRequestId or
+  transactionID, a QR's requestId, any payment's transNumber), so a paid QR
+  could otherwise be sent again as a Toki-app payment for another order.
+  `claimTokiPayment` runs after Toki confirms and before the transaction is
+  marked paid, from `settleMiniProgramPayment` (Toki-app) and `settleQr`: it
+  claims `toki_mp_claim_<id>` for each id and, in production,
+  `toki_mp_claim_number_<transNumber>` (`SET NX`, 365 days; a Toki-app reply
+  without `transNumber` is not settled), and rejects ids saved on another
+  Toki transaction (`response.tokiTransRequestId`, its QR's
+  `response.requestId` or `response.transactionId`, or
+  `response.tokiTransNumber`). The paid transaction then saves
+  `response.tokiTransNumber` (and, for Toki-app payments,
+  `response.tokiTransRequestId`). A QR's transNumber is saved only from now
+  on, so a QR paid earlier is refused by its requestId or transactionId, not
+  by its transNumber. The callback and status polling both go through it; a
+  rejected or still-pending payment claims nothing.
 - What a Toki callback brought (`transRequestId`, and on staging the
   customer token, which production does not keep) stays in Redis for 7 days,
   never in

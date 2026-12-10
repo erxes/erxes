@@ -174,21 +174,24 @@ const rememberMiniProgramPayment = async (
 };
 
 // How long a claimed Toki payment stays locked in Redis; the paid transaction
-// keeps the id permanently (response.tokiTransRequestId) after that.
+// keeps its ids after that (response.tokiTransRequestId or its QR's requestId
+// and transactionId, and response.tokiTransNumber).
 const CLAIM_TTL = 365 * 24 * 60 * 60;
 
-// One Toki payment may settle only one erxes transaction. Toki's status check
-// does not say which order a payment was for, so without this the same paid
-// payment could be replayed against other orders. Toki answers for one payment
-// by its transRequestId, transactionID or transNumber, so the transNumber from
-// Toki's reply is claimed too (always in production; staging has none).
-const claimMiniProgramPayment = async (
+// One Toki payment, Toki-app or QR, may settle only one erxes transaction.
+// Toki's status check does not say which order a payment was for, and it
+// answers for one payment by several ids (a Toki-app payment's transRequestId
+// or transactionID, a QR's requestId, any payment's transNumber), so without
+// this a paid payment could be sent again, by any of its ids, as a Toki-app
+// payment for another order. The transNumber from Toki's reply is claimed too
+// (always in production; staging has none).
+const claimTokiPayment = async (
   models: IModels,
   transactionId: string,
-  transRequestId: string,
+  ids: string[],
   transNumber?: string,
 ) => {
-  const claimKeys = [`toki_mp_claim_${transRequestId}`];
+  const claimKeys = ids.map((id) => `toki_mp_claim_${id}`);
   if (transNumber) {
     claimKeys.push(`toki_mp_claim_number_${transNumber}`);
   }
@@ -200,10 +203,15 @@ const claimMiniProgramPayment = async (
     }),
   );
 
+  // Also another order's own QR: it outlives the Redis claim, and covers QR
+  // payments settled before QR payments were claimed
   const settledElsewhere = await models.Transactions.findOne({
     _id: { $ne: transactionId },
+    paymentKind: PAYMENTS.toki.kind,
     $or: [
-      { 'response.tokiTransRequestId': transRequestId },
+      { 'response.tokiTransRequestId': { $in: ids } },
+      { 'response.requestId': { $in: ids } },
+      { 'response.transactionId': { $in: ids } },
       ...(transNumber ? [{ 'response.tokiTransNumber': transNumber }] : []),
     ],
   });
@@ -226,10 +234,10 @@ const settleMiniProgramPayment = async (
   payment: MiniProgramPayment,
   transNumber?: string,
 ) => {
-  await claimMiniProgramPayment(
+  await claimTokiPayment(
     models,
     transactionId,
-    payment.transRequestId,
+    [payment.transRequestId],
     transNumber,
   );
 
@@ -811,20 +819,53 @@ export class TokiAPI extends BaseAPI {
   }
 
   private async checkQr(requestId: string) {
-    const { status } = await this.paymentStatus(requestId);
+    const data = await this.paymentStatus(requestId);
+    const transNumber = asText(data.transNumber);
 
-    if (isTokiPaid(status)) {
-      return PAYMENT_STATUS.PAID;
+    if (isTokiPaid(data.status)) {
+      return { status: PAYMENT_STATUS.PAID, transNumber };
     }
 
-    switch (status) {
+    switch (data.status) {
       case 'CANCELLED':
-        return PAYMENT_STATUS.CANCELLED;
+        return { status: PAYMENT_STATUS.CANCELLED };
       case 'EXPIRED':
-        return PAYMENT_STATUS.EXPIRED;
+        return { status: PAYMENT_STATUS.EXPIRED };
       default:
-        return PAYMENT_STATUS.PENDING;
+        return { status: PAYMENT_STATUS.PENDING };
     }
+  }
+
+  // A paid QR is claimed for its order like a Toki-app payment, so its ids
+  // can't be sent again as a Toki-app payment for another order
+  private async settleQr(
+    transaction: ITransactionDocument,
+    requestId: string,
+    transNumber?: string,
+  ) {
+    if (!this.models) {
+      console.warn('[TOKI][CHECK] No models; cannot settle', transaction._id);
+      return PAYMENT_STATUS.PENDING;
+    }
+
+    const transactionId = String(transaction._id);
+    const qrTransactionId = asText(transaction.response?.transactionId);
+
+    await claimTokiPayment(
+      this.models,
+      transactionId,
+      qrTransactionId ? [requestId, qrTransactionId] : [requestId],
+      transNumber,
+    );
+
+    if (transNumber) {
+      await this.models.Transactions.updateOne(
+        { _id: transactionId },
+        { $set: { 'response.tokiTransNumber': transNumber } },
+      );
+    }
+
+    return PAYMENT_STATUS.PAID;
   }
 
   private async check(transaction: ITransactionDocument) {
@@ -866,14 +907,18 @@ export class TokiAPI extends BaseAPI {
         }
       }
 
-      const requestId = transaction.response?.requestId;
+      const requestId = asText(transaction.response?.requestId);
       if (requestId && this.hasQrCredentials) {
-        const qrStatus = await this.checkQr(requestId);
+        const qr = await this.checkQr(requestId);
+
+        if (qr.status === PAYMENT_STATUS.PAID) {
+          return this.settleQr(transaction, requestId, qr.transNumber);
+        }
 
         // While a Toki-app payment is unconfirmed, only a paid QR decides;
         // an expired QR must not end the re-checks
-        if (qrStatus === PAYMENT_STATUS.PAID || !miniProgram) {
-          return qrStatus;
+        if (!miniProgram) {
+          return qr.status;
         }
       }
 

@@ -137,6 +137,7 @@ const setup = (config = KEYS, response = {}) => {
     amount: 102000,
     status: 'pending',
     paymentId: 'P1',
+    paymentKind: 'toki',
     response: {},
   });
   const docs = { TX1: { ...order('TX1'), response }, TX2: order('TX2') };
@@ -311,6 +312,45 @@ test('one Toki payment pays one order, whichever of its ids is sent', async () =
     /already used for another order/,
     'the saved transNumber still refuses it once Redis has lost the claim',
   );
+  assert.equal(docs.TX2.status, 'pending');
+});
+
+test("a paid QR can't be sent again as a Toki-app payment for another order", async () => {
+  const { docs, models, toki } = setup(KEYS, {
+    requestId: 'RQ1',
+    transactionId: 'QT1',
+  });
+  // Toki answers for the QR payment by its requestId, transactionId or transNumber
+  statuses = {
+    RQ1: completed('NQ'),
+    QT1: completed('NQ'),
+    NQ: completed('NQ'),
+  };
+
+  assert.equal(await toki.checkInvoice(docs.TX1), 'paid');
+  assert.equal(docs.TX1.response.tokiTransNumber, 'NQ');
+  // Claimed in Redis too, which is what holds when both come at once
+  for (const key of ['RQ1', 'QT1', 'number_NQ']) {
+    assert.equal(store.get(`toki_mp_claim_${key}`), 'TX1');
+  }
+
+  for (const id of ['RQ1', 'QT1', 'NQ']) {
+    await assert.rejects(
+      tokiCallbackHandler(models, callback(id, 'TX2')),
+      /already used for another order/,
+    );
+  }
+
+  // Also with the claims gone from Redis, and for a QR paid before QR
+  // payments were claimed (no saved transNumber): by its QR ids
+  store.clear();
+  delete docs.TX1.response.tokiTransNumber;
+  for (const id of ['RQ1', 'QT1']) {
+    await assert.rejects(
+      tokiCallbackHandler(models, callback(id, 'TX2')),
+      /already used for another order/,
+    );
+  }
   assert.equal(docs.TX2.status, 'pending');
 });
 
