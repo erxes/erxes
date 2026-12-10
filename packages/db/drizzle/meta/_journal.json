@@ -1352,13 +1352,6 @@
       "when": 1796884941897,
       "tag": "0192_company_registration_number",
       "breakpoints": true
-    },
-    {
-      "idx": 193,
-      "version": "7",
-      "when": 1796936328623,
-      "tag": "0193_drop_assistant_thread_purpose",
-      "breakpoints": true
     }
   ]
 }
