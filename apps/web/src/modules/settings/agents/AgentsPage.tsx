@@ -1,6 +1,6 @@
 import type { Agent } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconPlus, IconRobot } from '@tabler/icons-react';
+import { IconMessageChatbot, IconPlus, IconRobot, IconUsersGroup } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AppBreadcrumb,
@@ -16,14 +16,9 @@ import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { AGENT_MODES, type AgentMode, MODE_ICONS, modeOf, useModeLabel } from './AgentFields';
-import { TEMPLATES } from './agentTemplates';
-
-const newAgentOf = (mode: AgentMode) => `${paths.settings.agentNew}?mode=${mode}`;
 
 const NoAgents = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const label = useModeLabel();
   const can = useCan();
 
   return (
@@ -36,23 +31,10 @@ const NoAgents = () => {
       </Empty.Header>
       {can('assistant.manage') && (
         <Empty.Content>
-          <div className="flex justify-center gap-2">
-            {AGENT_MODES.map((mode) => {
-              const Icon = MODE_ICONS[mode];
-
-              return (
-                <Button
-                  key={mode}
-                  variant={mode === 'team' ? 'default' : 'outline'}
-                  nativeButton={false}
-                  render={<Link to={newAgentOf(mode)} />}
-                >
-                  <Icon />
-                  {label(mode)}
-                </Button>
-              );
-            })}
-          </div>
+          <Button nativeButton={false} render={<Link to={paths.settings.agentNew} />}>
+            <IconPlus />
+            {t('add', 'New AI employee')}
+          </Button>
         </Empty.Content>
       )}
     </Empty>
@@ -60,11 +42,8 @@ const NoAgents = () => {
 };
 
 const AgentRow = ({ agent }: { agent: Agent }) => {
-  const label = useModeLabel();
-  const mode = modeOf(agent);
-  const template = TEMPLATES.find((candidate) => candidate.id && candidate.id === agent.template);
-  const Icon = template?.icon ?? MODE_ICONS[mode];
-  const details = [template?.title, agent.model].filter(Boolean).join(' · ');
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const Icon = agent.inTeam ? IconUsersGroup : IconMessageChatbot;
 
   return (
     <Link
@@ -76,14 +55,16 @@ const AgentRow = ({ agent }: { agent: Agent }) => {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{agent.name}</span>
-        {details && <span className="block truncate text-sm text-muted-foreground">{details}</span>}
+        {agent.model && (
+          <span className="block truncate text-sm text-muted-foreground">{agent.model}</span>
+        )}
       </span>
-      <Badge variant={mode === 'team' ? 'info' : 'secondary'}>{label(mode)}</Badge>
+      {!agent.inTeam && <Badge variant="secondary">{t('mode-customers', 'Customer agent')}</Badge>}
     </Link>
   );
 };
 
-/** Settings › AI employees: the organisation's AI employees and customer agents. */
+/** Settings › AI employees: the organisation's AI employees, and the customer agents it made before. */
 export const AgentsPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const can = useCan();

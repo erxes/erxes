@@ -5,7 +5,6 @@ import { IconRobot, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AppBreadcrumb,
-  Alert,
   Button,
   PageContainer,
   PageHeader,
@@ -24,11 +23,10 @@ import { paths } from '~/lib/paths';
 import { providerName, useAssistantProviders, useOffered } from '~/modules/assistant/providers';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
-import { AgentFields, ModeSwitch, modeOf, withMode } from './AgentFields';
+import { AgentFields, modeOf } from './AgentFields';
 import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
 import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
-import { TEMPLATES } from './agentTemplates';
 import { NoProvider } from './NoProvider';
 import { TryAgent } from './TryAgent';
 import { useFailed } from './useFailed';
@@ -79,25 +77,6 @@ const RunsOn = ({ agent }: { agent: SavedAgent }) => {
         );
       }}
     </QueryState>
-  );
-};
-
-/** A shop, hotel or tour agent without a portal can only talk: it can't sell. */
-const NoPortal = ({ agent }: { agent: SavedAgent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const sells = TEMPLATES.some(({ id, customers }) => customers && id === agent.template);
-
-  if (!sells || agent.inTeam || agent.portalId) return null;
-
-  return (
-    <Alert variant="destructive">
-      <Alert.Title>
-        {t('no-portal', "No portal: it can't take orders or bookings or see a customer's own")}
-      </Alert.Title>
-      <Alert.Description>
-        {t('no-portal-text', 'Pick the portal of its shop, hotel or tours under Customers.')}
-      </Alert.Description>
-    </Alert>
   );
 };
 
@@ -159,8 +138,6 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
 
   return (
     <div className="space-y-4">
-      <ModeSwitch mode={modeOf(draft)} onChange={(mode) => setDraft(withMode(draft, mode))} />
-      <NoPortal agent={agent} />
       <RunsOn agent={agent} />
       <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
       <div className="flex justify-between gap-2">
