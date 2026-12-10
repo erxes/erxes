@@ -126,7 +126,7 @@ test('a new owner who enters the workspace lands on their goal, which the assist
   await expect(title(page, 'Invite your team')).toBeVisible();
   await page.getByRole('button', { name: 'Enter workspace' }).click();
 
-  await expect(page).toHaveURL(/\/contacts\/settings\/import-export$/);
+  await expect(page).toHaveURL(/\/contacts\/customers$/);
 
   const panel = welcomePanel(page);
 

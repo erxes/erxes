@@ -75,7 +75,7 @@ describe('the goals offered', () => {
   });
 
   it.each([
-    ['Import customers', '/contacts/settings/import-export'],
+    ['Import customers', '/contacts/customers'],
     ['Track leads', '/contacts/leads'],
     ['Add products', '/products'],
     ['Message customers', '/broadcasts'],
@@ -97,7 +97,7 @@ describe('the goals offered', () => {
     await answer('Import customers');
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(landed()).toBe('/contacts/settings/import-export'));
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/customers'));
     expect(callsTo('/assistant/memories')).toEqual([]);
   });
 });

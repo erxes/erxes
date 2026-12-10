@@ -29,7 +29,7 @@ const CORE_GOALS = [
   {
     key: 'import',
     icon: IconFileImport,
-    path: paths.contacts.importExport,
+    path: paths.contacts.customers,
     needs: 'contacts.import',
   },
   { key: 'leads', icon: IconTargetArrow, path: paths.contacts.leads, needs: 'contacts.view' },
