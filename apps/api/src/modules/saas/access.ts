@@ -58,3 +58,14 @@ export const planOfPlugin = (row: EntitlementRow | null | undefined, code: strin
         bundles: row?.bundles ?? [],
       }
     : { saas: false, tier: 'pro' as const, bundles: [] };
+
+/**
+ * `planOfPlugin` as tokens carry it. Plugins verify tokens with the SDK they were built with, and
+ * one from before Starter refuses a tier it doesn't know: Starter is signed as `free` with
+ * `starter: true`, which newer SDKs read as Starter.
+ */
+export const planClaimsOf = (row: EntitlementRow | null | undefined, code: string) => {
+  const plan = planOfPlugin(row, code);
+
+  return plan.tier === 'starter' ? { ...plan, tier: 'free' as const, starter: true } : plan;
+};

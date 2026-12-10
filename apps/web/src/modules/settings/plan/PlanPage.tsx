@@ -19,7 +19,7 @@ import { usePlan } from '~/modules/saas/usePlan';
 
 type Row = SubscriptionInfo['plugins'][number];
 
-const TIER = { free: 'secondary', plus: 'info', pro: 'success' } as const;
+const TIER = { free: 'secondary', starter: 'secondary', plus: 'info', pro: 'success' } as const;
 
 const ACCESS = {
   full: 'success',
@@ -92,7 +92,7 @@ const SaasPlan = ({ plan }: { plan: SubscriptionInfo }) => {
       <p className="text-sm text-muted-foreground">
         {t(
           'intro',
-          'Plugins are bought on erxes.io, one subscription for the workspace: each plugin at Free, Plus or Pro, alone or in a bundle.',
+          'Plugins are bought on erxes.io, one subscription for the workspace: each plugin at Starter, Plus or Pro, alone or in a bundle.',
         )}
       </p>
       {plan.organizationStatus !== 'active' && (

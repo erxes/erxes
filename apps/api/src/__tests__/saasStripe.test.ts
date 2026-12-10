@@ -1,6 +1,7 @@
 import { users } from '@erxes/core-db';
 import { verifyPluginSession } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
+import { decodeJwt } from 'jose';
 import { describe, expect, it } from 'vite-plus/test';
 import { signJwt } from '~/lib/signing';
 import { adminDb, useTestDatabase } from './db';
@@ -193,6 +194,71 @@ describe('SaaS: what a Stripe customer grants', { timeout: 300_000 }, () => {
         { code: 'sales', tier: 'pro', status: 'active' },
       ],
       bundles: [TEN],
+    });
+  });
+
+  it("tells new.erxes.io's Starter from erxes.io's Free, and takes the higher of the two", async () => {
+    saas.setStripe({
+      metadata: { free_plugins: 'content,hr,pms', plugin_tiers: 'hr:starter,pms:starter' },
+      subscriptions: [
+        {
+          status: 'active',
+          items: {
+            data: [
+              pluginItem('agent', 'free'),
+              pluginItem('content', 'starter', 1, undefined, 'xos_plugin'),
+              pluginItem('pms', 'plus', 1, undefined, 'xos_plugin'),
+              pluginItem('sales', 'starter', 1, undefined, 'xos_plugin'),
+            ],
+          },
+        },
+      ],
+    });
+
+    expect((await refresh()).body).toMatchObject({
+      plugins: [
+        { code: 'agent', tier: 'free', status: 'active' },
+        { code: 'content', tier: 'starter', status: 'active' },
+        { code: 'hr', tier: 'starter', status: 'active' },
+        { code: 'pms', tier: 'plus', status: 'active' },
+        { code: 'sales', tier: 'starter', status: 'active' },
+      ],
+    });
+    expect(await hrPlan()).toMatchObject({ tier: 'starter', access: 'full' });
+  });
+
+  it('signs Starter so a plugin built before it still reads a tier it knows', async () => {
+    const [owner] = await adminDb()
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, 'owner@stripe.mn'));
+
+    const { token } = await server
+      .client({ user: owner?.id ?? '', org: ORG_ID })
+      .plugins.session({ name: 'hr' });
+
+    expect(decodeJwt(token)).toMatchObject({ tier: 'free', starter: true });
+
+    const coreUrl = server.url('');
+
+    expect(await verifyPluginSession(token, { coreUrl, plugin: 'hr' })).toMatchObject({
+      tier: 'starter',
+      access: 'full',
+    });
+
+    // A core from before Starter signs no `starter`: its Free stays Free.
+    const free = {
+      org: ORG_ID,
+      role: 'member',
+      permissions: [],
+      tier: 'free',
+      access: 'full',
+      saas: true,
+      bundles: [],
+    };
+
+    expect(await verifyPluginSession(await sign(free), { coreUrl, plugin: 'hr' })).toMatchObject({
+      tier: 'free',
     });
   });
 

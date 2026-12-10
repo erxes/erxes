@@ -172,7 +172,7 @@
     "manage": "Manage on erxes.io",
     "self-hosted": "No plan: this installation is self-hosted",
     "self-hosted-description": "Every plugin and feature is available.",
-    "intro": "Plugins are bought on erxes.io, one subscription for the workspace: each plugin at Free, Plus or Pro, alone or in a bundle.",
+    "intro": "Plugins are bought on erxes.io, one subscription for the workspace: each plugin at Starter, Plus or Pro, alone or in a bundle.",
     "disabled": "This workspace is disabled on erxes.io ({{status}}).",
     "plugins": "Plugins",
     "no-plugins": "No plugins yet: add them on erxes.io.",
@@ -183,6 +183,7 @@
     "see-plan": "See your plan",
     "tier": {
       "free": "Free",
+      "starter": "Starter",
       "plus": "Plus",
       "pro": "Pro"
     },

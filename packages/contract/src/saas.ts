@@ -9,7 +9,10 @@ import { COMMON_ERRORS, ERRORS } from './errors';
 import { z } from 'zod';
 import { OrganizationRegion } from './organizations';
 
-/** erxes.io's plugin tiers: Free is never billed; Plus and Pro have their own monthly prices. */
+/**
+ * The plugin tiers, lowest first. erxes.io's lowest is Free, never billed; new.erxes.io has no Free
+ * and bills Starter instead. Both sell Plus and Pro.
+ */
 export const PluginTier = z.enum(PLUGIN_TIERS);
 
 export type PluginTier = z.infer<typeof PluginTier>;

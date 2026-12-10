@@ -331,7 +331,7 @@ export const SUPPRESSION_REASONS = ['unsubscribed', 'bounced', 'complained', 'ma
 export const CUSTOMER_CODE_PURPOSES = ['sign_up', 'sign_in', 'add_login'] as const;
 
 export const ORGANIZATION_STATUSES = ['active', 'suspended', 'inactive'] as const;
-export const PLUGIN_TIERS = ['free', 'plus', 'pro'] as const;
+export const PLUGIN_TIERS = ['free', 'starter', 'plus', 'pro'] as const;
 export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
 
 /**
