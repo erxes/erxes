@@ -5,6 +5,7 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
+import { CONTACTS_TOUR } from './assistantTourSteps';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
@@ -272,6 +273,11 @@ const automationPlan = ({ calls }: Turn): Reply => {
   };
 };
 
+const showContacts = ({ calls }: Turn): Reply =>
+  calls.includes('showOnPage')
+    ? { text: 'Follow the highlights.' }
+    : { tool: 'showOnPage', input: CONTACTS_TOUR };
+
 const NAMED = /^Add a customer named (.+)$/;
 
 export const script = (request: ChatRequest): Reply => {
@@ -300,6 +306,8 @@ export const script = (request: ChatRequest): Reply => {
     return {
       text: 'Orders so far.\n\n<a2ui>\nsurface("gauge")\nroot = Gauge("Orders", 312)\n</a2ui>',
     };
+
+  if (turn.asked.startsWith('Show me around contacts')) return showContacts(turn);
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);
 
