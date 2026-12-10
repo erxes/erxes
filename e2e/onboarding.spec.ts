@@ -73,6 +73,13 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
     await expect(page.getByRole('list', { name: 'Step 2 of 4' })).toBeVisible();
     await expectAccessibleInBothThemes(page);
     await page.getByRole('radio', { name: /^Store/ }).click();
+    await expect(page.getByRole('radio', { name: /^Store/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
+    await expectAccessibleInBothThemes(page);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
     await expect(title(page, 'Where should erxes open first?')).toBeVisible();
     await expectAccessibleInBothThemes(page);
@@ -83,6 +90,7 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
     );
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('radio', { name: /^Contacts/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
     await expect(title(page, 'Invite your team')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Step 4 of 4' })).toBeVisible();
@@ -137,6 +145,7 @@ test('a new owner picks the business a plugin brings', async ({ page, api }) => 
     await expect(page.getByRole('radio').first()).toHaveText('HotelRooms and guests');
     await expectAccessibleInBothThemes(page);
     await page.getByRole('radio', { name: /^Hotel/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
     await expect(title(page, 'Where should erxes open first?')).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Hotel' })).toHaveAttribute(
@@ -161,7 +170,9 @@ test('a new owner who enters the workspace is greeted by the assistant', async (
   try {
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('radio', { name: /^Store/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('radio', { name: /^Contacts/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(title(page, 'Invite your team')).toBeVisible();
     await page.getByRole('button', { name: 'Enter workspace' }).click();
 

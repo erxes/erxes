@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   AI,
+  answer,
   button,
   callsTo,
   checked,
@@ -15,6 +16,7 @@ import {
   holdProviders,
   nameInput,
   pick,
+  pressEnterOn,
   remember,
   render,
   reset,
@@ -24,6 +26,7 @@ import {
   setUp,
   state,
   stepLabel,
+  stepNames,
   submit,
   text,
   toStart,
@@ -41,7 +44,7 @@ afterEach(unmount);
 
 const toTeam = async (who = 'Store') => {
   await toStart(who);
-  await pick('Contacts');
+  await answer('Contacts');
   await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
 };
 
@@ -55,6 +58,7 @@ describe('a SaaS owner arriving without a password', () => {
     expect(nameInput()?.value).toBe('owner');
     expect(document.querySelectorAll('[aria-pressed]')).toHaveLength(3);
     expect(stepLabel()).toBe('Step 1 of 4');
+    expect(stepNames()).toEqual(['Profile', 'Business', 'Start', 'Team']);
     expect(button('Skip to workspace')).toBeDefined();
     expect(button('Back')).toBeUndefined();
   });
@@ -79,7 +83,7 @@ describe('a self-hosted member without a password', () => {
 });
 
 describe('the owner’s four screens', () => {
-  it('saves each answer as it is picked and enters the workspace', async () => {
+  it('saves each answer on Continue and enters the workspace', async () => {
     await render();
     await click('Continue');
 
@@ -88,10 +92,21 @@ describe('the owner’s four screens', () => {
     expect(callsTo('/users/u1')).toEqual([{ fullName: 'owner', username: 'owner' }]);
 
     await pick('Store');
+    await settle();
+    expect(checked('Store')).toBe(true);
+    expect(heading()).toBe('What kind of business is Acme?');
+    expect(callsTo('/assistant/memories')).toEqual([]);
+
+    await click('Continue');
     await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
     expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Store' }]);
 
     await pick('Contacts');
+    await settle();
+    expect(checked('Contacts')).toBe(true);
+    expect(callsTo('/auth/appearance')).toEqual([]);
+
+    await click('Continue');
     await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
     expect(callsTo('/auth/appearance')).toEqual([{ startPage: 'contacts' }]);
     expect(stepLabel()).toBe('Step 4 of 4');
@@ -129,10 +144,36 @@ describe('the owner’s four screens', () => {
     ]);
   });
 
+  it('changes the pick as often as wanted and saves only the last one', async () => {
+    await render();
+    await click('Continue');
+    await pick('Store');
+    await answer('Services');
+
+    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'business_profile', content: 'Services' },
+    ]);
+  });
+
+  it('moves on with Enter on the picked card, and not from a card that is not picked', async () => {
+    await render();
+    await click('Continue');
+    await pick('Store');
+    await pressEnterOn('Services');
+    await settle();
+    expect(heading()).toBe('What kind of business is Acme?');
+
+    await pressEnterOn('Store');
+
+    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Store' }]);
+  });
+
   it('opens on Home when Home is picked', async () => {
     await render();
     await toStart();
-    await pick('Home');
+    await answer('Home');
 
     await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
     expect(callsTo('/auth/appearance')).toEqual([{ startPage: null }]);
@@ -158,7 +199,7 @@ describe('the owner’s four screens', () => {
     state.failing.add('/core/v1/assistant/memories');
     await render();
     await click('Continue');
-    await pick('Store');
+    await answer('Store');
 
     await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
     await vi.waitFor(() => expect(button('Continue')?.disabled).toBe(false));

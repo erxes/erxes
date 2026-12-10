@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   AI,
+  answer,
   button,
   callsTo,
   checked,
@@ -19,6 +20,7 @@ import {
   setUp,
   state,
   stepLabel,
+  stepNames,
   text,
   unmount,
   writesTo,
@@ -47,14 +49,15 @@ describe('an invited member who may chat with the assistant', () => {
 
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
     expect(stepLabel()).toBe('Step 1 of 4');
+    expect(stepNames()).toEqual(['Profile', 'Role', 'Start', 'Updates']);
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('What is your role?'));
-    await pick('Sales');
+    await answer('Sales');
     await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
     expect(callsTo('/assistant/memories')).toEqual([{ key: 'member_profile', content: 'Sales' }]);
 
-    await pick('Contacts');
+    await answer('Contacts');
     await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
     expect(callsTo('/auth/appearance')).toEqual([{ startPage: 'contacts' }]);
     expect(text()).not.toContain('Invite teammates');
@@ -107,6 +110,7 @@ describe('an invited member without the assistant', () => {
     await render();
 
     await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 3'));
+    expect(stepNames()).toEqual(['Profile', 'Start', 'Updates']);
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
@@ -116,7 +120,7 @@ describe('an invited member without the assistant', () => {
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
     await click('Continue');
 
-    await pick('Contacts');
+    await answer('Contacts');
     await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
     expect(stepLabel()).toBe('Step 3 of 3');
 

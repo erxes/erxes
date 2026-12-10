@@ -35,6 +35,21 @@ export const pick = async (name: string) => {
   });
 };
 
+export const answer = async (name: string) => {
+  await pick(name);
+  await vi.waitFor(() => expect(checked(name)).toBe(true));
+  await click('Continue');
+};
+
+export const pressEnterOn = async (name: string) => {
+  await act(async () => {
+    option(name)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+};
+
+export const stepNames = () =>
+  [...document.querySelectorAll('header ol li')].map((step) => step.textContent);
+
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
 

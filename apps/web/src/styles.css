@@ -10,6 +10,10 @@
   --grid-template-columns-lead-funnel: minmax(90px, 1fr) 2fr 2fr 64px;
   /* The leads report's cohort tables: name, new leads, customers, rate. */
   --grid-template-columns-lead-cohort: minmax(90px, 1fr) 2fr 70px 56px;
+  --grid-template-columns-welcome: minmax(280px, 32%) minmax(0, 1fr);
+  --grid-template-columns-welcome-header: 1fr auto 1fr;
+  --width-welcome-steps: clamp(18rem, 37cqw, 24rem);
+  --width-tile-half: calc(50% - 0.375rem);
 }
 
 /* The automation canvas's world: a dot every 18px at --zoom, lined up with the flow, and half a
@@ -34,6 +38,28 @@
   background-image: radial-gradient(#f0f1fe, #f7f8fa);
   @variant dark {
     background-image: radial-gradient(#0d0d0d, #161616);
+  }
+}
+
+@utility welcome-backdrop {
+  background-color: var(--color-background);
+  background-image:
+    linear-gradient(to top in oklab, var(--color-background) 10%, transparent 46%),
+    radial-gradient(90% 55% at 0% 0% in oklab, oklch(0.38 0.2 268), transparent),
+    radial-gradient(80% 45% at 100% 0% in oklab, oklch(0.76 0.13 250), transparent),
+    radial-gradient(110% 40% at 100% 64% in oklab, oklch(0.82 0.11 305), transparent),
+    radial-gradient(150% 75% at 30% 30% in oklab, oklch(0.52 0.25 273) 30%, transparent);
+  @variant dark {
+    background-image:
+      linear-gradient(to top in oklab, var(--color-background) 10%, transparent 52%),
+      radial-gradient(
+        100% 55% at 0% 0% in oklab,
+        color-mix(in oklab, var(--color-primary) 55%, black),
+        transparent
+      ),
+      radial-gradient(80% 45% at 100% 0% in oklab, oklch(0.3 0.09 262), transparent),
+      radial-gradient(110% 40% at 100% 62% in oklab, oklch(0.3 0.09 305), transparent),
+      radial-gradient(150% 80% at 30% 30% in oklab, oklch(0.22 0.08 277) 35%, transparent);
   }
 }
 

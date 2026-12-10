@@ -1,6 +1,6 @@
-import { IconArrowRight, IconPencil } from '@tabler/icons-react';
+import { IconPencil } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Spinner, toast } from 'erxes-ui';
+import { Input, Spinner, toast } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
@@ -9,10 +9,11 @@ import { useSession } from '~/modules/auth/session';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
-import { answered, described, OTHER, type Picked } from '../setup/basicsChoices';
+import { answered, described, OTHER } from '../setup/basicsChoices';
 import { pluginCardsFirst, usePluginCards } from '../setup/pluginChoices';
 import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
 import { Question } from './Question';
+import { SaveButton } from './SaveButton';
 
 export const useWhoOptions = (): OptionCard<string>[] => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -29,17 +30,6 @@ export const useWhoOptions = (): OptionCard<string>[] => {
     ...pluginCardsFirst(usePluginCards(who.slot), coreCards),
     { key: OTHER, label: t('basics-other'), icon: IconPencil },
   ];
-};
-
-export const SaveButton = ({ saving, disabled }: { saving: boolean; disabled?: boolean }) => {
-  const { t } = useTranslation(ONBOARDING_NS);
-
-  return (
-    <Button type="submit" size="lg" disabled={saving || disabled}>
-      {saving ? <Spinner size="sm" /> : <IconArrowRight />}
-      {t('continue')}
-    </Button>
-  );
 };
 
 const useSaveFailed = () => {
@@ -66,10 +56,10 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
 
   const writing = picked.keys.includes(OTHER);
 
-  const send = (answer: Picked) => {
-    if (!answered(answer) || save.isPending) return;
+  const send = () => {
+    if (!answered(picked) || save.isPending) return;
 
-    save.mutate({ key: who.memory, content: described(answer, options) }, { onSuccess: onNext });
+    save.mutate({ key: who.memory, content: described(picked, options) }, { onSuccess: onNext });
   };
 
   if (loading) return <Spinner />;
@@ -78,22 +68,18 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
     <Question
       title={t(who.title, { organization: organization.name })}
       onBack={onBack}
-      onSubmit={() => send(picked)}
+      onSubmit={send}
       actions={<SaveButton saving={save.isPending} disabled={!answered(picked)} />}
     >
       <OptionCards
+        look="row"
         label={t(who.title, { organization: organization.name })}
         options={options}
         selected={picked.keys}
         disabled={save.isPending}
         arrowsPick={false}
-        onPick={(key) => {
-          const next = { ...picked, keys: [key] };
-
-          setPicked(next);
-
-          if (key !== OTHER) send(next);
-        }}
+        onPick={(key) => setPicked({ ...picked, keys: [key] })}
+        onConfirm={send}
       />
       {writing && (
         <Input

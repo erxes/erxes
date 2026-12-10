@@ -24,7 +24,7 @@ export const ThemePicker = () => {
             type="button"
             aria-pressed={theme === value}
             onClick={() => setTheme(value)}
-            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+            className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
           >
             <Icon className="size-4" />
             {t(`theme-${value}`)}

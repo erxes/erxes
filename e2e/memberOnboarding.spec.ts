@@ -65,10 +65,12 @@ test('an invited member picks their role, start page and updates, one screen at 
   await expect(title(page, 'What is your role?')).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await page.getByRole('radio', { name: /^Sales/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should erxes open first?')).toBeVisible();
   await expectAccessibleInBothThemes(page);
   await page.getByRole('radio', { name: /^Contacts/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
   await expect(page.getByText('Invite teammates')).toBeHidden();
@@ -144,6 +146,7 @@ test('an invited member picks one of their plugins and erxes offers to open on i
   ]);
   await expectAccessibleInBothThemes(page);
   await page.getByRole('radio', { name: 'Frontline' }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should erxes open first?')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Frontline' })).toHaveAttribute(
@@ -183,6 +186,7 @@ test('a member who may not chat with the assistant gets three screens, without t
   await expect(title(page, 'Where should erxes open first?')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Step 2 of 3' })).toBeVisible();
   await page.getByRole('radio', { name: /^Home/ }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
   await expectAccessibleInBothThemes(page);

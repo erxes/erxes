@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { orpc } from '@erxes/core-contract/client';
 import {
+  answer,
   button,
   callsTo,
   click,
@@ -11,7 +12,6 @@ import {
   holdMemory,
   holdProfile,
   nameInput,
-  pick,
   queryClient,
   render,
   reset,
@@ -95,7 +95,7 @@ describe('an answer still saving when Skip finishes', () => {
 
     await render();
     await click('Continue');
-    await pick('Store');
+    await answer('Store');
     await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
 
     await click('Skip to workspace');

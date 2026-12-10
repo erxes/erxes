@@ -10,7 +10,7 @@ import { HOME, useStartOptions } from '../setup/basicsChoices';
 import { usePluginCards } from '../setup/pluginChoices';
 import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
 import { Question } from './Question';
-import { SaveButton } from './WhoStep';
+import { SaveButton } from './SaveButton';
 
 export const useStartLabel = () => {
   const { t } = useTranslation(ONBOARDING_NS);
@@ -50,11 +50,10 @@ export const StartStep = ({
 
   const picked = tapped ?? offered ?? HOME;
 
-  const save = (key: string) => {
+  const save = () => {
     if (saving) return;
 
-    onTap(key);
-    setAppearance({ startPage: key === HOME ? null : key }, onNext);
+    setAppearance({ startPage: picked === HOME ? null : picked }, onNext);
   };
 
   if (loading) return <Spinner />;
@@ -63,16 +62,18 @@ export const StartStep = ({
     <Question
       title={t('basics-start')}
       onBack={onBack}
-      onSubmit={() => save(picked)}
+      onSubmit={save}
       actions={<SaveButton saving={saving} />}
     >
       <OptionCards
+        look="tile"
         label={t('basics-start')}
         options={options}
         selected={[picked]}
         disabled={saving}
         arrowsPick={false}
-        onPick={save}
+        onPick={onTap}
+        onConfirm={save}
       />
     </Question>
   );

@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Form, Input, Spinner, useToast } from 'erxes-ui';
+import { Form, Input, useToast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { ONBOARDING_NS } from '../i18n';
 import { Appear, EASE_OUT_QUAD } from './Appear';
+import { SaveButton } from './SaveButton';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,200}$/;
 
@@ -85,14 +86,11 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
   };
 
   return (
-    <Appear
-      y={50}
-      duration={600}
-      easing={EASE_OUT_QUAD}
-      className="grid gap-5 shadow-sm px-5 pt-7 pb-10 rounded-2xl bg-background h-fit max-sm:mx-2 sm:min-w-md"
-    >
+    <Appear y={50} duration={600} easing={EASE_OUT_QUAD} className="grid gap-5">
       <Appear y={20} duration={500} delay={200} className="flex flex-col gap-2 text-center mb-2">
-        <h2 className="text-2xl font-semibold text-foreground">{t('password-title')}</h2>
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
+          {t('password-title')}
+        </h1>
         <p className="text-sm text-muted-foreground">
           {t('password-description', { host: window.location.host })}
         </p>
@@ -106,15 +104,9 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
           >
             <PasswordField name="password" label={t('password')} hint={t('password-hint')} />
             <PasswordField name="confirm" label={t('confirm-password')} />
-            <Button
-              type="submit"
-              className="w-full cursor-pointer"
-              size="lg"
-              disabled={save.isPending}
-            >
-              {save.isPending && <Spinner size="sm" />}
-              {t('continue')}
-            </Button>
+            <div className="mt-5 flex justify-center">
+              <SaveButton saving={save.isPending} />
+            </div>
           </form>
         </Form>
       </Appear>

@@ -1,5 +1,5 @@
-import { IconArrowLeft } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { IconChevronLeft } from '@tabler/icons-react';
+import { Button, cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ONBOARDING_NS } from '../i18n';
@@ -29,12 +29,14 @@ const Body = ({
 
 export const Question = ({
   title,
+  narrow = false,
   onBack,
   onSubmit,
   actions,
   children,
 }: {
   title: string;
+  narrow?: boolean;
   onBack?: (() => void) | undefined;
   onSubmit?: (() => void) | undefined;
   actions: ReactNode;
@@ -45,18 +47,20 @@ export const Question = ({
   return (
     <Appear y={16} duration={400} easing={EASE_OUT_QUAD} className="m-auto w-full max-w-2xl">
       <Body onSubmit={onSubmit}>
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
+        <h1 className="text-center text-2xl leading-tight font-semibold tracking-tight text-balance">
           {title}
         </h1>
-        <div className="@container flex flex-col gap-4">{children}</div>
-        <footer className="flex flex-wrap items-center gap-3">
+        <div className={cn('@container flex w-full flex-col gap-4', narrow && 'mx-auto max-w-md')}>
+          {children}
+        </div>
+        <footer className="flex flex-wrap items-center justify-center gap-3">
           {onBack && (
-            <Button type="button" size="lg" variant="ghost" onClick={onBack}>
-              <IconArrowLeft />
+            <Button type="button" size="pill" variant="outline" onClick={onBack}>
+              <IconChevronLeft />
               {t('back')}
             </Button>
           )}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-3">{actions}</div>
+          {actions}
         </footer>
       </Body>
     </Appear>

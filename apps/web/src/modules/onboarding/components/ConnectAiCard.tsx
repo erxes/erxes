@@ -76,8 +76,8 @@ export const ConnectAiCard = () => {
   if (!integration) return null;
 
   return (
-    <details className="group rounded-xl border bg-background">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
+    <details className="group rounded-2xl border bg-background">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
         <IconSparkles className="size-4 text-muted-foreground" />
         <span>{t('ai-connect')}</span>
         <IconTip label={t('ai-connect-tip')}>
@@ -92,9 +92,9 @@ export const ConnectAiCard = () => {
         </IconTip>
         <IconChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
       </summary>
-      <div className="flex flex-col gap-3 px-3 pb-3">
+      <div className="flex flex-col gap-3 px-4 pb-4">
         <OptionCards
-          compact
+          look="chip"
           label={t('ai-connect')}
           options={providers.map((item) => ({ key: item.key, label: text(item).name }))}
           selected={[integration.key]}

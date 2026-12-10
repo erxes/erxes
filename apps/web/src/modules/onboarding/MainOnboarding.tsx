@@ -17,6 +17,7 @@ import { TeamStep, UpdatesStep } from './components/LastStep';
 import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
+import { SplitFrame } from './components/SplitFrame';
 import { StartStep } from './components/StartStep';
 import { WhoStep } from './components/WhoStep';
 import { useOnboardingFlow } from './flow';
@@ -40,8 +41,10 @@ const useWelcomeHotkeyScope = () => {
   }, [setHotkeyScopeAndMemorizePreviousScope, goBackToPreviousHotkeyScope]);
 };
 
-const Centered = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-screen w-full items-center justify-center px-6">{children}</div>
+const Alone = ({ children }: { children: ReactNode }) => (
+  <SplitFrame>
+    <main className="m-auto w-full max-w-md px-4 py-6">{children}</main>
+  </SplitFrame>
 );
 
 const Step = ({
@@ -94,7 +97,7 @@ const GuidedOnboarding = () => {
   };
 
   return (
-    <OnboardingShell step={index + 1} steps={steps.length} finish={finish} busy={savingProfile}>
+    <OnboardingShell step={step} finish={finish} busy={savingProfile}>
       <LookupFailed queries={[plan]} />
       <Step step={step} finish={finish} move={move} />
     </OnboardingShell>
@@ -112,20 +115,18 @@ export const MainOnboarding = () => {
 
   if (!hasPassword && !plan.data) {
     return (
-      <Centered>
+      <Alone>
         <QueryState query={plan}>{() => null}</QueryState>
-      </Centered>
+      </Alone>
     );
   }
 
   if (!hasPassword && plan.data?.saas !== true) {
     return (
-      <Centered>
-        <div className="w-full max-w-md">
-          <LookupFailed queries={[plan]} />
-          <PasswordSection onContinue={() => undefined} />
-        </div>
-      </Centered>
+      <Alone>
+        <LookupFailed queries={[plan]} />
+        <PasswordSection onContinue={() => undefined} />
+      </Alone>
     );
   }
 

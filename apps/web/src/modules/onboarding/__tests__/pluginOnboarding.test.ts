@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
+  answer,
   callsTo,
   checked,
   click,
   heading,
-  pick,
   remember,
   render,
   reset,
@@ -82,7 +82,7 @@ describe('the role question with only core', () => {
 
     expect(cards()).toEqual(CORE_ROLES);
 
-    await pick('Sales');
+    await answer('Sales');
     await onQuestion(START);
     expect(checked('Home')).toBe(true);
   });
@@ -121,7 +121,7 @@ describe('the role question with plugins', () => {
   it('saves the plugin picked as the role and offers its app to open first', async () => {
     stubbed.permissions = ['sales.deals.view', 'frontline.inbox.view'];
     await toWho();
-    await pick('Frontline');
+    await answer('Frontline');
 
     await onQuestion(START);
     expect(callsTo('/assistant/memories')).toEqual([
@@ -138,9 +138,9 @@ describe('the role question with plugins', () => {
   it('keeps Home when the member chose it over their plugin’s app', async () => {
     stubbed.permissions = ['frontline.inbox.view'];
     await toWho();
-    await pick('Frontline');
+    await answer('Frontline');
     await onQuestion(START);
-    await pick('Home');
+    await answer('Home');
     await onQuestion(UPDATES);
 
     await click('Back');
@@ -154,7 +154,7 @@ describe('the role question with plugins', () => {
     stubbed.permissions = ['frontline.inbox.view'];
     stubbed.startPage = 'contacts';
     await toWho();
-    await pick('Frontline');
+    await answer('Frontline');
 
     await onQuestion(START);
     expect(checked('Contacts')).toBe(true);
@@ -204,7 +204,7 @@ describe('the role question with plugins', () => {
       'Sales: Leads',
     ]);
 
-    await pick('Housekeeping');
+    await answer('Housekeeping');
     await onQuestion(START);
     expect(checked('Hotel')).toBe(true);
   });
@@ -225,15 +225,15 @@ describe('the business question with plugins', () => {
 
     expect(cards()).toEqual([
       'Hotel: Rooms and guests',
-      'Store: Shop with walk-ins',
-      'Services: Agency, studio, clinic',
-      'Café or restaurant: Food and drinks',
-      'Online shop: Sells on the web',
+      'Store: Retail shop, branches',
+      'Services: Clinic, salon, training, agency',
+      'Café or restaurant: Food, coffee, delivery',
+      'Online shop: Web, Facebook, Instagram',
       'B2B: Sells to companies',
       'Other',
     ]);
 
-    await pick('Hotel');
+    await answer('Hotel');
     await onQuestion(START);
     expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Hotel' }]);
     expect(checked('Hotel')).toBe(true);
@@ -257,7 +257,7 @@ describe('the business question with plugins', () => {
     });
     await toWho(BUSINESS);
 
-    expect(cards().slice(0, 2)).toEqual(['Hotel', 'Store: Shop with walk-ins']);
+    expect(cards().slice(0, 2)).toEqual(['Hotel', 'Store: Retail shop, branches']);
   });
 });
 

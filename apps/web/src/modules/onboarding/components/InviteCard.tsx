@@ -164,13 +164,13 @@ export const InviteCard = () => {
   };
 
   return (
-    <details open className="group rounded-xl border bg-background">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium">
+    <details open className="group rounded-2xl border bg-background">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
         <IconUserPlus className="size-4 text-muted-foreground" />
         <span className="flex-1">{t('invite-title')}</span>
         <IconChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" />
       </summary>
-      <div className="flex flex-col gap-2 px-3 pb-3">
+      <div className="flex flex-col gap-2 px-4 pb-4">
         <Input
           inputMode="email"
           autoComplete="off"

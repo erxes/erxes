@@ -1,6 +1,6 @@
 import { IconCheck } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
-import { type ComponentType, type KeyboardEvent, useRef } from 'react';
+import { type ComponentType, type KeyboardEvent, type ReactNode, useRef } from 'react';
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -11,41 +11,145 @@ export type OptionCard<K extends string> = {
   icon?: Icon;
 };
 
+type Look = 'card' | 'chip' | 'row' | 'tile';
+
+interface FaceProps {
+  name: string;
+  hint: string | undefined;
+  icon: Icon | undefined;
+  multiple: boolean;
+}
+
 const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-const CARD =
-  'group flex w-full gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent data-on:border-primary data-on:ring-1 data-on:ring-primary';
+const TILES_A_ROW = 4;
 
-const CHIP =
-  'rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent data-on:border-primary data-on:bg-primary/10 data-on:text-primary-text';
+const CardText = ({
+  name,
+  hint,
+  className,
+}: Pick<FaceProps, 'name' | 'hint'> & { className?: string }) => (
+  <span className={cn('flex min-w-0 flex-1 flex-col', className)}>
+    <span className="text-sm font-medium">{name}</span>
+    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+  </span>
+);
+
+const CardFace = ({ name, hint, icon: OptionIcon, multiple }: FaceProps) => (
+  <>
+    {OptionIcon && (
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+        <OptionIcon className="size-4" />
+      </span>
+    )}
+    <CardText name={name} hint={hint} />
+    {multiple && (
+      <span className="flex size-4 shrink-0 items-center justify-center rounded border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
+        <IconCheck className="size-3" stroke={3} />
+      </span>
+    )}
+  </>
+);
+
+const ChipFace = ({ name, icon: OptionIcon }: FaceProps) => (
+  <>
+    {OptionIcon && <OptionIcon className="size-4" />}
+    {name}
+  </>
+);
+
+const RowFace = ({ name, hint, icon: OptionIcon }: FaceProps) => (
+  <>
+    {OptionIcon && (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors group-data-on:bg-primary/15 group-data-on:text-primary-text">
+        <OptionIcon className="size-5" />
+      </span>
+    )}
+    <CardText name={name} hint={hint} className="gap-1" />
+    <span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-transparent transition-colors dark:border-muted-foreground/40 group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
+      <IconCheck className="size-3" stroke={3} />
+    </span>
+  </>
+);
+
+const TileFace = ({ name, icon: OptionIcon }: FaceProps) => (
+  <>
+    {OptionIcon && (
+      <OptionIcon className="size-7 shrink-0 text-muted-foreground transition-colors group-data-on:text-primary-text" />
+    )}
+    <span className="max-w-full text-sm leading-snug font-medium text-balance group-data-on:text-primary-text">
+      {name}
+    </span>
+  </>
+);
+
+const LOOKS: Record<
+  Look,
+  { group: string; option: string; Face: (props: FaceProps) => ReactNode }
+> = {
+  card: {
+    group: 'grid w-full grid-cols-1 gap-2 @sm:grid-cols-2',
+    option:
+      'flex w-full gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent data-on:border-primary data-on:ring-1 data-on:ring-primary',
+    Face: CardFace,
+  },
+  chip: {
+    group: 'flex flex-wrap gap-2',
+    option:
+      'rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent data-on:border-primary data-on:bg-primary/10 data-on:text-primary-text',
+    Face: ChipFace,
+  },
+  row: {
+    group: 'grid w-full grid-cols-1 gap-3 @sm:grid-cols-2',
+    option:
+      'flex w-full items-center gap-3 rounded-2xl border bg-background px-4 py-3.5 text-left transition-colors hover:border-primary-text/50 hover:bg-accent/50 data-on:border-primary-text data-on:bg-primary/6',
+    Face: RowFace,
+  },
+  tile: {
+    group: 'mx-auto flex w-full flex-wrap justify-center gap-3',
+    option:
+      'flex min-h-28 w-tile-half flex-col items-center justify-center gap-2.5 rounded-2xl border bg-background px-3 py-4 text-center transition-all hover:border-primary-text/50 hover:bg-accent/50 data-on:border-primary-text data-on:bg-primary/6 data-on:shadow-sm sm:min-h-32 sm:w-36',
+    Face: TileFace,
+  },
+};
 
 export const OptionCards = <K extends string>({
   label,
   options,
   selected,
+  look = 'card',
   multiple = false,
-  compact = false,
   disabled = false,
   arrowsPick = true,
   onPick,
+  onConfirm,
 }: {
   label: string;
   options: OptionCard<K>[];
   selected: readonly K[];
+  look?: Look;
   multiple?: boolean;
-  compact?: boolean;
   disabled?: boolean;
   arrowsPick?: boolean;
   onPick: (key: K) => void;
+  onConfirm?: () => void;
 }) => {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const { group, option: optionClass, Face } = LOOKS[look];
 
   const current = Math.max(
     0,
     options.findIndex((option) => selected.includes(option.key)),
   );
 
-  const onArrow = (index: number) => (event: KeyboardEvent) => {
+  const onKey = (index: number, on: boolean) => (event: KeyboardEvent) => {
+    if (event.key === 'Enter' && on && onConfirm && !event.repeat) {
+      event.preventDefault();
+      onConfirm();
+
+      return;
+    }
+
     const step = ARROWS[event.key];
     const next = step === undefined ? undefined : (index + step + options.length) % options.length;
     const option = next === undefined ? undefined : options[next];
@@ -63,9 +167,9 @@ export const OptionCards = <K extends string>({
     <div
       role={multiple ? 'group' : 'radiogroup'}
       aria-label={label}
-      className={compact ? 'flex flex-wrap gap-2' : 'grid w-full grid-cols-1 gap-2 @sm:grid-cols-2'}
+      className={cn(group, look === 'tile' && options.length % TILES_A_ROW === 1 && 'max-w-lg')}
     >
-      {options.map(({ key, label: name, hint, icon: OptionIcon }, index) => {
+      {options.map(({ key, label: name, hint, icon }, index) => {
         const on = selected.includes(key);
 
         return (
@@ -81,54 +185,17 @@ export const OptionCards = <K extends string>({
             data-on={on || undefined}
             disabled={disabled}
             onClick={() => onPick(key)}
-            onKeyDown={multiple ? undefined : onArrow(index)}
-            className={compact ? CHIP : cn(CARD, hint ? 'items-start' : 'items-center')}
+            onKeyDown={multiple ? undefined : onKey(index, on)}
+            className={cn(
+              'group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              optionClass,
+              look === 'card' && (hint ? 'items-start' : 'items-center'),
+            )}
           >
-            <CardFace
-              name={name}
-              hint={hint}
-              icon={OptionIcon}
-              compact={compact}
-              multiple={multiple}
-            />
+            <Face name={name} hint={hint} icon={icon} multiple={multiple} />
           </button>
         );
       })}
     </div>
   );
 };
-
-const CardFace = ({
-  name,
-  hint,
-  icon: OptionIcon,
-  compact,
-  multiple,
-}: {
-  name: string;
-  hint: string | undefined;
-  icon: Icon | undefined;
-  compact: boolean;
-  multiple: boolean;
-}) => (
-  <>
-    {OptionIcon && (
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
-        <OptionIcon className="size-4" />
-      </span>
-    )}
-    {compact ? (
-      name
-    ) : (
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-medium">{name}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </span>
-    )}
-    {!compact && multiple && (
-      <span className="flex size-4 shrink-0 items-center justify-center rounded border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
-        <IconCheck className="size-3" stroke={3} />
-      </span>
-    )}
-  </>
-);

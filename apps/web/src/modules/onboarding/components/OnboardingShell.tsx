@@ -3,23 +3,39 @@ import { Button, Spinner } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
-import { Logo } from '~/modules/auth/components/Logo';
+import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
+import type { OnboardingStep } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
+import { SplitFrame } from './SplitFrame';
 
 type Finish = ReturnType<typeof useFinishOnboarding>;
 
-const StepDots = ({ step, steps }: { step: number; steps: number }) => {
+const Stepper = ({ step }: { step: OnboardingStep }) => {
   const { t } = useTranslation(ONBOARDING_NS);
+  const { steps, labels } = useOnboardingFlow();
+  const current = steps.indexOf(step);
 
   return (
-    <ol aria-label={t('steps', { step, count: steps })} className="flex items-center gap-2">
-      {Array.from({ length: steps }, (_, index) => index + 1).map((dot) => (
+    <ol
+      aria-label={t('steps', { step: current + 1, count: steps.length })}
+      className="col-span-2 row-start-2 mx-auto flex w-full max-w-96 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:w-welcome-steps"
+    >
+      {steps.map((key, index) => (
         <li
-          key={dot}
-          aria-current={dot === step ? 'step' : undefined}
-          className="size-2 rounded-full bg-muted-foreground/30 transition-all aria-[current=step]:w-5 aria-[current=step]:bg-primary"
-        />
+          key={key}
+          aria-current={index === current ? 'step' : undefined}
+          data-done={index < current || undefined}
+          data-current={index === current || undefined}
+          className="group/step relative flex min-w-0 flex-1 flex-col items-center gap-2 before:absolute before:top-2.25 before:right-1/2 before:-left-1/2 before:mx-5 before:h-0.5 before:rounded-full before:bg-muted-foreground/25 first:before:hidden data-current:before:bg-primary-text data-done:before:bg-primary-text"
+        >
+          <span className="flex size-5 items-center justify-center rounded-full border-2 border-muted-foreground/25 bg-background group-data-current/step:border-primary-text group-data-current/step:ring-4 group-data-current/step:ring-primary/15 group-data-done/step:border-primary-text group-data-done/step:bg-primary-text">
+            <span className="size-1.5 rounded-full bg-muted-foreground/25 group-data-current/step:bg-primary-text group-data-done/step:bg-background" />
+          </span>
+          <span className="text-xs whitespace-nowrap text-muted-foreground group-data-current/step:font-semibold group-data-current/step:text-foreground group-data-done/step:text-foreground">
+            {t(labels[key])}
+          </span>
+        </li>
       ))}
     </ol>
   );
@@ -27,13 +43,11 @@ const StepDots = ({ step, steps }: { step: number; steps: number }) => {
 
 export const OnboardingShell = ({
   step,
-  steps,
   finish,
   busy,
   children,
 }: {
-  step: number;
-  steps: number;
+  step: OnboardingStep;
   finish: Finish;
   busy: boolean;
   children: ReactNode;
@@ -42,31 +56,30 @@ export const OnboardingShell = ({
   const skipping = finish.isPending && finish.variables.via === 'skip';
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background">
-      <header className="grid grid-cols-3 items-center gap-2 border-b px-4 py-3 sm:px-6">
-        <Logo className="h-6 text-foreground" />
-        <div className="flex justify-center">
-          <StepDots step={step} steps={steps} />
-        </div>
-        <div className="flex justify-end">
+    <SplitFrame
+      header={
+        <>
+          <Stepper step={step} />
           <Button
             variant="ghost"
             size="sm"
             tone="muted"
+            className="col-start-2 row-start-1 justify-self-end @3xl:col-start-3"
             disabled={finish.isPending || busy}
             onClick={() => finish.mutate({ via: 'skip' })}
           >
-            {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
             {t('skip')}
+            {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
           </Button>
-        </div>
-      </header>
+        </>
+      }
+    >
       {finish.error && (
         <p role="alert" className="px-6 pt-3 text-center text-sm text-destructive-text">
           {messageOf(finish.error)}
         </p>
       )}
       <main className="flex min-h-0 flex-1 flex-col px-4 py-6 sm:px-6 sm:py-10">{children}</main>
-    </div>
+    </SplitFrame>
   );
 };

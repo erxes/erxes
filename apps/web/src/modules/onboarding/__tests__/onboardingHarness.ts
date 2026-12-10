@@ -21,19 +21,22 @@ import {
   onboardingStepState,
   onboardingWhoState,
 } from '../state/onboardingState';
-import { click, heading, pick } from './onboardingActions';
+import { answer, click, heading } from './onboardingActions';
 import { OPENAI } from './onboardingFixtures';
 import { pluginAnswers } from './onboardingPlugins';
 import { stubbed } from './sessionStub';
 
 export {
+  answer,
   button,
   checked,
   click,
   heading,
   nameInput,
   pick,
+  pressEnterOn,
   stepLabel,
+  stepNames,
   submit,
   text,
   type,
@@ -140,7 +143,7 @@ const invited = async (body: unknown) => {
     : Response.json({ id: email }, { status: 201 });
 };
 
-const answer = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
+const respond = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
@@ -180,7 +183,7 @@ const handleFetch = async (request: Request) => {
 
   if (pathname === '/core/v1/assistant/memories') await state.memoryGate;
 
-  return answer(request.method, pathname, body, searchParams);
+  return respond(request.method, pathname, body, searchParams);
 };
 
 export const callsTo = (path: string) =>
@@ -193,7 +196,7 @@ export const writesTo = (path: string) =>
 
 export const toStart = async (who = 'Store') => {
   await click('Continue');
-  await pick(who);
+  await answer(who);
   await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
 };
 

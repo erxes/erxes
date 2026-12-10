@@ -28,12 +28,12 @@ const EnterWorkspace = ({ finish, disabled }: { finish: Finish; disabled?: boole
   return (
     <Button
       type="button"
-      size="lg"
+      size="pill"
       disabled={finish.isPending || disabled}
       onClick={() => finish.mutate({ via: 'enter' })}
     >
-      {entering ? <Spinner size="sm" /> : <IconArrowRight />}
       {t('enter-workspace')}
+      {entering ? <Spinner size="sm" /> : <IconArrowRight />}
     </Button>
   );
 };
@@ -62,8 +62,9 @@ const SetUpWithAi = ({ finish }: { finish: Finish }) => {
   return (
     <Button
       type="button"
-      size="lg"
-      variant="ghost"
+      size="pill"
+      variant="outline"
+      tone="primary"
       disabled={finish.isPending}
       onClick={() =>
         void finish.mutateAsync({ via: 'ai' }).then(
@@ -86,6 +87,7 @@ export const TeamStep = ({ finish, onBack }: { finish: Finish; onBack: () => voi
   return (
     <Question
       title={t('team-title')}
+      narrow
       onBack={onBack}
       actions={
         <>
@@ -118,6 +120,7 @@ export const UpdatesStep = ({ finish, onBack }: { finish: Finish; onBack: () => 
     >
       <LookupFailed queries={[{ isError: error !== null, error, refetch }]} />
       <OptionCards
+        look="row"
         label={t('basics-updates')}
         options={[
           {

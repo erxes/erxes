@@ -1,6 +1,5 @@
-import { IconArrowRight } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Label, Spinner, toast } from 'erxes-ui';
+import { Input, Label, toast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Session } from '@erxes/core-contract';
@@ -10,6 +9,7 @@ import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
 import { Question } from './Question';
+import { SaveButton } from './SaveButton';
 import { ThemePicker } from './ThemePicker';
 
 const useProfileSave = () => {
@@ -141,12 +141,8 @@ export const EssentialsStep = ({
 
         profile.save(name, onContinue);
       }}
-      actions={
-        <Button type="submit" size="lg" disabled={profile.saving}>
-          {profile.saving ? <Spinner size="sm" /> : <IconArrowRight />}
-          {t('continue')}
-        </Button>
-      }
+      narrow
+      actions={<SaveButton saving={profile.saving} />}
     >
       <div className="flex w-full flex-col gap-5">
         <NameField
