@@ -2,17 +2,29 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   AI,
+  answer,
   button,
   callsTo,
+  checked,
   click,
-  enterSetup,
-  nameInput,
+  heading,
+  assistantPanel,
+  composerFocused,
+  home,
+  starters,
+  pick,
+  remember,
   render,
   reset,
+  settle,
   setUp,
   state,
+  stepLabel,
+  stepNames,
   text,
   unmount,
+  waitForGreeting,
+  writesTo,
 } from './onboardingHarness';
 import { stubbed } from './sessionStub';
 
@@ -27,64 +39,107 @@ beforeEach(() => {
 
 afterEach(() => {
   stubbed.role = 'owner';
+  stubbed.denied = [];
   unmount();
 });
 
-describe('an invited member with AI connected', () => {
-  it('fills in Essentials, then starts their own personal setup', async () => {
+describe('an invited member who may chat with the assistant', () => {
+  it('answers their role, start page and updates, then enters the workspace', async () => {
     state.providers = [AI];
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Welcome to Acme'));
-    expect(nameInput()).not.toBeNull();
+    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    expect(stepLabel()).toBe('Step 1 of 4');
+    expect(stepNames()).toEqual(['Profile', 'Role', 'Start', 'Updates']);
+    await click('Continue');
+
+    await vi.waitFor(() => expect(heading()).toBe('What is your role?'));
+    await answer('Sales');
+    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    expect(callsTo('/assistant/memories')).toEqual([{ key: 'member_profile', content: 'Sales' }]);
+
+    await answer('Contacts');
+    await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
+    expect(callsTo('/auth/appearance')).toEqual([{ startPage: 'contacts' }]);
     expect(text()).not.toContain('Invite teammates');
+    expect(text()).not.toContain('Connect AI');
+    expect(button('Set up with AI')).toBeUndefined();
+    await vi.waitFor(() => expect(checked('Inbox and email')).toBe(true));
 
-    await enterSetup('Sales');
-
-    expect(callsTo('/assistant/send')).toMatchObject([
-      {
-        purpose: 'member-welcome',
-        message: {
-          parts: [
-            {
-              type: 'text',
-              text: 'Start my personal setup in Acme. My role: Sales. Focus first: Contacts.',
-            },
-            { type: 'data-page', data: { path: '/welcome' } },
-          ],
-        },
-      },
-    ]);
-  });
-
-  it('ends on a ready screen that enters the workspace', async () => {
-    state.providers = [AI];
-    await render();
-    await enterSetup('Sales');
-
-    await vi.waitFor(() => expect(text()).toContain('You’re all set'), { timeout: 10_000 });
-    expect(text()).not.toContain('Invite teammates');
-    expect(button('Keep setting up')).toBeUndefined();
+    await pick('Inbox only');
+    await vi.waitFor(() => expect(writesTo('/notifications/settings')).toEqual([{ email: false }]));
+    expect(checked('Inbox only')).toBe(true);
+    expect(callsTo('/auth/onboarded')).toEqual([]);
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 6000 });
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    await waitForGreeting();
+    expect(starters()).toEqual([
+      'Where should I start?',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+    await vi.waitFor(() => expect(composerFocused()).toBe(true));
+  });
+
+  it('keeps the saved choice when an updates change fails', async () => {
+    state.failing.add('/core/v1/notifications/settings');
+    remember('o1:u1', 'last');
+    await render();
+
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+
+    state.failing.clear();
+    await click('Try again');
+    await vi.waitFor(() => expect(checked('Inbox and email')).toBe(true));
+
+    state.failing.add('/core/v1/notifications/settings');
+    await pick('Inbox only');
+
+    await vi.waitFor(() => expect(checked('Inbox and email')).toBe(true));
+    expect(state.emailUpdates).toBe(true);
   });
 });
 
-describe('an invited member without AI', () => {
-  it('opens the workspace straight from Essentials', async () => {
+describe('an invited member without the assistant', () => {
+  it('skips the role question in three steps and never saves a memory', async () => {
+    stubbed.denied = ['assistant.chat'];
+    state.providers = [AI];
     await render();
 
-    await vi.waitFor(() => expect(button('Open workspace')).toBeDefined());
-    expect(text()).not.toContain('Invite teammates');
-    expect(text()).not.toContain('Connect AI');
+    await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 3'));
+    expect(stepNames()).toEqual(['Profile', 'Start', 'Updates']);
+    await click('Continue');
 
-    await click('Open workspace');
+    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    expect(stepLabel()).toBe('Step 2 of 3');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'), { timeout: 6000 });
-    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
-    expect(callsTo('/assistant/send')).toEqual([]);
+    await click('Back');
+    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    await click('Continue');
+
+    await answer('Contacts');
+    await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
+    expect(stepLabel()).toBe('Step 3 of 3');
+
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(home()).toBe('Home'));
+    expect(callsTo('/assistant/memories')).toEqual([]);
+    await settle();
+    expect(assistantPanel()).toBeNull();
+    expect(callsTo('/assistant/providers')).toEqual([]);
+  });
+
+  it('starts from the profile when the saved screen is the role question', async () => {
+    stubbed.denied = ['assistant.chat'];
+    remember('o1:u1', 'who');
+    await render();
+
+    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    expect(text()).not.toContain('What is your role?');
   });
 });

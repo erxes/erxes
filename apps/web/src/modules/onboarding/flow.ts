@@ -1,43 +1,77 @@
-import type { AssistantThreadPurpose } from '@erxes/core-contract';
 import { useCan, useSession } from '~/modules/auth/session';
 import { BUSINESS_KINDS, ROLES } from './setup/basicsChoices';
+import type { PluginCardSlot } from './setup/pluginChoices';
+import type { OnboardingStep } from './state/onboardingState';
+
+type StepLabel =
+  | 'step-profile'
+  | 'step-kind'
+  | 'step-role'
+  | 'step-start'
+  | 'step-team'
+  | 'step-updates';
 
 interface OnboardingFlow {
   owner: boolean;
-  purpose: AssistantThreadPurpose | undefined;
-  start: 'ask-start' | 'ask-start-member';
-  who: { title: 'basics-kind' | 'basics-role'; choices: typeof BUSINESS_KINDS };
-  focus: 'basics-focus' | 'basics-member-focus';
-  working: 'setting-up' | 'member-setting-up';
-  ready: 'set-up' | 'member-set-up';
+  steps: readonly OnboardingStep[];
+  labels: Record<OnboardingStep, StepLabel>;
+  who: {
+    title: 'basics-kind' | 'basics-role';
+    choices: typeof BUSINESS_KINDS;
+    memory: 'business_profile' | 'member_profile';
+    slot: PluginCardSlot;
+  };
 }
 
 const OWNER_FLOW: OnboardingFlow = {
   owner: true,
-  purpose: undefined,
-  start: 'ask-start',
-  who: { title: 'basics-kind', choices: BUSINESS_KINDS },
-  focus: 'basics-focus',
-  working: 'setting-up',
-  ready: 'set-up',
+  steps: ['profile', 'who', 'start', 'last'],
+  labels: {
+    profile: 'step-profile',
+    who: 'step-kind',
+    start: 'step-start',
+    last: 'step-team',
+  },
+  who: {
+    title: 'basics-kind',
+    choices: BUSINESS_KINDS,
+    memory: 'business_profile',
+    slot: 'businessKinds',
+  },
+};
+
+const MEMBER_WHO: OnboardingFlow['who'] = {
+  title: 'basics-role',
+  choices: ROLES,
+  memory: 'member_profile',
+  slot: 'roles',
+};
+
+const MEMBER_LABELS: OnboardingFlow['labels'] = {
+  profile: 'step-profile',
+  who: 'step-role',
+  start: 'step-start',
+  last: 'step-updates',
 };
 
 const MEMBER_FLOW: OnboardingFlow = {
   owner: false,
-  purpose: 'member-welcome',
-  start: 'ask-start-member',
-  who: { title: 'basics-role', choices: ROLES },
-  focus: 'basics-member-focus',
-  working: 'member-setting-up',
-  ready: 'member-set-up',
+  steps: ['profile', 'who', 'start', 'last'],
+  labels: MEMBER_LABELS,
+  who: MEMBER_WHO,
 };
 
-export const useOnboardingFlow = () =>
-  useSession().user.role === 'owner' ? OWNER_FLOW : MEMBER_FLOW;
+const MEMBER_WITHOUT_CHAT_FLOW: OnboardingFlow = {
+  owner: false,
+  steps: ['profile', 'start', 'last'],
+  labels: MEMBER_LABELS,
+  who: MEMBER_WHO,
+};
 
-export const useCanTalkToAi = () => {
-  const { owner } = useOnboardingFlow();
+export const useOnboardingFlow = () => {
   const can = useCan();
 
-  return owner || can('assistant.chat');
+  if (useSession().user.role === 'owner') return OWNER_FLOW;
+
+  return can('assistant.chat') ? MEMBER_FLOW : MEMBER_WITHOUT_CHAT_FLOW;
 };

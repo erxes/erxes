@@ -107,5 +107,6 @@ export const usePlugins = () => {
       })),
     ),
     loading: registry.isPending || loaded.pending,
+    registry,
   };
 };

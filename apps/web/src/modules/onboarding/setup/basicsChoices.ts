@@ -5,6 +5,7 @@ import {
   IconBuildingStore,
   IconChartLine,
   IconHeadset,
+  IconHome,
   IconShoppingCart,
   IconSpeakerphone,
   IconToolsKitchen2,
@@ -12,6 +13,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import type { OptionCard } from '~/components/OptionCards';
+import { useMemberAppearance } from '~/modules/appearance/useAppearance';
 import { useNavApps } from '~/modules/navigation/apps';
 
 export const OTHER = 'other';
@@ -44,22 +46,20 @@ export const ROLES: Choice[] = [
   { key: 'management', icon: IconUsersGroup },
 ];
 
-const NOT_A_FOCUS = new Set(['reports', 'objects']);
+const NOT_A_START = new Set(['reports', 'objects']);
 
-export const useFocusOptions = (): OptionCard<string>[] =>
-  useNavApps()
-    .filter((app) => !NOT_A_FOCUS.has(app.id))
-    .map((app) => ({ key: app.id, label: app.label, icon: app.icon }));
+export const HOME = '/';
 
-export const toggled = (picked: Picked, key: string, multiple: boolean): Picked => {
-  if (!multiple) return { ...picked, keys: [key] };
+export const useStartOptions = (homeLabel: string): OptionCard<string>[] => {
+  const { startPage } = useMemberAppearance();
+  const apps = useNavApps();
 
-  return {
-    ...picked,
-    keys: picked.keys.includes(key)
-      ? picked.keys.filter((value) => value !== key)
-      : [...picked.keys, key],
-  };
+  return [
+    { key: HOME, label: homeLabel, icon: IconHome },
+    ...apps
+      .filter((app) => !NOT_A_START.has(app.id) || app.path === startPage)
+      .map((app) => ({ key: app.path, label: app.label, icon: app.icon })),
+  ];
 };
 
 export const answered = (picked: Picked) =>
@@ -68,6 +68,8 @@ export const answered = (picked: Picked) =>
 
 export const described = (picked: Picked, options: readonly OptionCard<string>[]) =>
   [
-    ...picked.keys.flatMap((key) => options.find((option) => option.key === key)?.label ?? []),
+    ...picked.keys
+      .filter((key) => key !== OTHER)
+      .flatMap((key) => options.find((option) => option.key === key)?.label ?? []),
     ...(picked.keys.includes(OTHER) && picked.other.trim() ? [picked.other.trim()] : []),
   ].join(', ');

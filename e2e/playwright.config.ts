@@ -6,11 +6,11 @@ import { OWNER_STATE } from './fixtures';
 const { CI, E2E_BASE_URL } = process.env;
 
 /**
- * Specs that change an organisation-wide setting (eBarimt) run in the light project only and
- * check the dark theme themselves (`expectAccessibleInBothThemes`): two runs at once would undo
- * each other's settings.
+ * Specs that change a setting every run shares (eBarimt, who owns the organisation) run in
+ * the light project only and check the dark theme themselves (`expectAccessibleInBothThemes`):
+ * two runs at once would undo each other's settings.
  */
-const ORG_WIDE = ['ebarimt.spec.ts'];
+const ORG_WIDE = ['ebarimt.spec.ts', 'onboarding.spec.ts'];
 
 /**
  * Daily flows in Chromium against a running stack on a fresh database. The setup

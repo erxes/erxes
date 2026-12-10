@@ -1,86 +1,32 @@
 import { type PopoverContentProps, type ProviderProps, Tour } from '@reactour/tour';
-import { IconPointer, IconX } from '@tabler/icons-react';
-import { Button, IconTip, useToast } from 'erxes-ui';
-import {
-  type CSSProperties,
-  type SetStateAction,
-  useEffect,
-  useEffectEvent,
-  useState,
-} from 'react';
-import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from 'erxes-ui';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { TargetRings } from './FillRings';
-import { isPath, targetName, targetOf, type TourStep } from './pageMap';
+import { isPath, isPressable, targetName, type TourStep } from './pageMap';
+import { type Box, useBoxes } from './targetBoxes';
+import { TourCard, type TourState } from './TourCard';
+import { CARD_GAP, CARD_WIDTH, placeCard, type Placement, type Size } from './tourPlacement';
+import {
+  useCardSize,
+  useClickToAdvance,
+  useStepTarget,
+  useTourFocus,
+  useTourKeys,
+  useTuckedPanel,
+  useViewport,
+} from './useTour';
 
 export interface TourRun {
   key: string;
+  rowKey: string;
   steps: TourStep[];
 }
 
-const WAIT_MS = 5000;
+type Drawn = Record<string, string | number>;
 
-const POLL_MS = 200;
-
-interface StepControl {
-  step: TourStep;
-  index: number;
-  total: number;
-  next: () => void;
-  back: () => void;
-  end: () => void;
-}
-
-const StepCard = ({ step, index, total, next, back, end }: StepControl) => {
-  const { t } = useTranslation('assistant');
-  const last = index === total - 1;
-  const closeLabel = t('tour.close', 'End tour');
-
-  return (
-    <div className="w-80 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg">
-      <div className="flex items-start justify-between gap-2">
-        <p className="pt-1 text-sm font-medium">{step.title}</p>
-        <IconTip label={closeLabel}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={closeLabel}
-            onClick={end}
-          >
-            <IconX className="size-4" />
-          </Button>
-        </IconTip>
-      </div>
-      {step.note && <p className="text-sm text-muted-foreground">{step.note}</p>}
-      {(total > 1 || step.advance === 'next') && (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {total > 1 ? `${index + 1} / ${total}` : ''}
-          </span>
-          <div className="flex items-center gap-1.5">
-            {index > 0 && (
-              <Button type="button" variant="ghost" size="sm" onClick={back}>
-                {t('tour.back', 'Back')}
-              </Button>
-            )}
-            {step.advance === 'next' ? (
-              <Button type="button" size="sm" onClick={next}>
-                {last ? t('tour.done', 'Done') : t('tour.next', 'Next')}
-              </Button>
-            ) : (
-              <IconPointer
-                aria-label={t('tour.press', 'Press it to go on')}
-                className="size-4 animate-pulse text-primary"
-              />
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
+const SPOT = 4;
 
 const StepContent = ({ steps, currentStep }: PopoverContentProps) => {
   const content = steps[currentStep]?.content;
@@ -88,133 +34,178 @@ const StepContent = ({ steps, currentStep }: PopoverContentProps) => {
   return typeof content === 'function' ? null : content;
 };
 
-const STYLES: ProviderProps['styles'] = {
+const sheetPlace = (box: Box | undefined, view: Size): CSSProperties => {
+  const atTop = box !== undefined && box.top + box.height / 2 > view.height / 2;
+
+  return {
+    left: 12,
+    right: 12,
+    top: atTop ? 'max(12px, env(safe-area-inset-top))' : 'auto',
+    bottom: atTop ? 'auto' : 'max(12px, env(safe-area-inset-bottom))',
+  };
+};
+
+const cardPlace = (placement: Placement | null): CSSProperties => ({
+  width: CARD_WIDTH,
+  transform: placement
+    ? `translate(${placement.x}px, ${placement.y}px)`
+    : 'translate(calc(50vw - 50%), calc(50vh - 50%))',
+});
+
+const spotlight = ({ top, left, width, height }: Box) => ({
+  x: left - SPOT,
+  y: top - SPOT,
+  width: width + SPOT * 2,
+  height: height + SPOT * 2,
+});
+
+const holeOf = (box: Box) => {
+  const { x, y, width, height } = spotlight(box);
+  const right = x + width;
+  const bottom = y + height;
+
+  return `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x}px ${y}px, ${right}px ${y}px, ${right}px ${bottom}px, ${x}px ${bottom}px, ${x}px ${y}px)`;
+};
+
+const stylesOf = (box: Box | undefined, place: CSSProperties): ProviderProps['styles'] => ({
   popover: (base: CSSProperties) => ({
     ...base,
     padding: 0,
     background: 'transparent',
     boxShadow: 'none',
     maxWidth: 'none',
-    zIndex: 61,
+    transform: 'none',
+    zIndex: 62,
+    ...place,
   }),
+  maskArea: (base: Drawn) =>
+    box ? { ...base, ...spotlight(box), rx: 6 } : { ...base, display: 'none' },
+  clickArea: (base: Drawn) => ({ ...base, clipPath: box ? holeOf(box) : 'none' }),
+});
+
+const stateOf = (
+  step: TourStep,
+  total: number,
+  { element, missing }: { element: Element | null; missing: boolean },
+): TourState => {
+  if (!element) return missing ? 'missing' : 'waiting';
+
+  return step.advance === 'click' && (total > 1 || isPressable(element)) ? 'click' : 'next';
 };
 
-/** Waits for the step's target on its page; ends the tour when it does not come. */
-const useStepTarget = (step: TourStep | undefined, onMissing: (name: string) => void) => {
-  const { pathname } = useLocation();
-  const [element, setElement] = useState<Element | null>(null);
-  const missing = useEffectEvent(onMissing);
+const useSpot = (step: TourStep, element: Element | null) => {
+  const targets = useMemo(
+    () => (element ? [{ name: targetName(step), element }] : []),
+    [step, element],
+  );
 
-  useEffect(() => {
-    if (!step || !isPath(step.path, pathname)) return undefined;
+  const [box] = useBoxes(targets);
 
-    const started = Date.now();
-
-    const timer = window.setInterval(() => {
-      const found = targetOf(step) ?? null;
-
-      setElement((current) => (current === found ? current : found));
-
-      if (!found && Date.now() - started > WAIT_MS) {
-        window.clearInterval(timer);
-        missing(targetName(step));
-      }
-    }, POLL_MS);
-
-    return () => window.clearInterval(timer);
-  }, [step, pathname]);
-
-  return step && isPath(step.path, pathname) ? element : null;
+  return element ? box : undefined;
 };
 
-/** Moves on when the member presses the target of a step that waits for it. */
-const useClickToAdvance = (element: Element | null, waits: boolean, onPress: () => void) => {
-  const press = useEffectEvent(onPress);
+interface StageProps {
+  step: TourStep;
+  index: number;
+  total: number;
+  go: (index: number, travel?: boolean) => void;
+  end: (finished: boolean) => void;
+}
 
-  useEffect(() => {
-    if (!element || !waits) return undefined;
+const TourStage = ({ step, index, total, go, end }: StageProps) => {
+  const target = useStepTarget(step);
+  const { element } = target;
+  const state = stateOf(step, total, target);
+  const box = useSpot(step, element);
+  const wide = useMediaQuery('(min-width: 640px)');
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const view = useViewport();
+  const { card, size } = useCardSize({ width: CARD_WIDTH, height: 140 });
+  const button = useRef<HTMLButtonElement>(null);
 
-    const pressed = () => press();
+  const next = () => go(index + 1);
+  const back = index > 0 ? () => go(index - 1) : undefined;
+  const leave = () => end(total === 1 && element !== null);
 
-    element.addEventListener('click', pressed);
+  useClickToAdvance(element, step.advance === 'click', (pressed) =>
+    go(index + 1, pressed.closest('a[href]') === null),
+  );
+  useTourKeys({ next: state === 'next' ? next : undefined, back, end: leave });
+  useTuckedPanel(element, box);
+  useTourFocus(element, step, button);
 
-    return () => element.removeEventListener('click', pressed);
-  }, [element, waits]);
-};
+  const placement = wide && box ? placeCard(box, size, view) : null;
 
-const StepRing = ({ name, element }: { name: string; element: Element }) => {
-  const [targets, setTargets] = useState(() => [{ name, element }]);
+  const content = (
+    <TourCard
+      step={step}
+      index={index}
+      total={total}
+      state={state}
+      arrow={placement?.arrow ?? null}
+      card={card}
+      button={button}
+      next={next}
+      back={back}
+      end={leave}
+    />
+  );
 
-  if (targets[0]?.element !== element) setTargets([{ name, element }]);
-
-  return <TargetRings targets={targets} />;
+  return createPortal(
+    <>
+      {box && (
+        <TargetRings
+          boxes={[box]}
+          pulse={state === 'click'}
+          badge={total > 1 ? index + 1 : undefined}
+        />
+      )}
+      <Tour
+        steps={[{ selector: element ?? '[data-tour-waiting]', content }]}
+        isOpen
+        setIsOpen={leave}
+        currentStep={0}
+        setCurrentStep={() => undefined}
+        disabledActions={false}
+        setDisabledActions={() => undefined}
+        onClickMask={() => total === 1 && leave()}
+        ContentComponent={StepContent}
+        styles={stylesOf(box, wide ? cardPlace(placement) : sheetPlace(box, view))}
+        maskClassName="!z-60 !opacity-55 dark:!opacity-75"
+        padding={{ mask: SPOT, popover: CARD_GAP }}
+        disableKeyboardNavigation
+        disableFocusLock
+        scrollSmooth={!still}
+      />
+    </>,
+    document.body,
+  );
 };
 
 /** A step-by-step tour the assistant asked for, across pages, drawn with reactour. */
-export const GuidedTour = ({ run, onEnd }: { run: TourRun; onEnd: () => void }) => {
-  const { t } = useTranslation('assistant');
-  const { toast } = useToast();
+export const GuidedTour = ({
+  run,
+  onEnd,
+}: {
+  run: TourRun;
+  onEnd: (finished: boolean) => void;
+}) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [index, setIndex] = useState(0);
   const step = run.steps[index];
 
-  const go = (next: number) => {
+  const go = (next: number, travel = true) => {
     const target = run.steps[next];
 
-    if (!target) return onEnd();
+    if (!target) return onEnd(true);
 
     setIndex(next);
 
-    if (!isPath(target.path, pathname)) void navigate(target.path);
+    if (travel && !isPath(target.path, pathname)) void navigate(target.path);
   };
 
-  const element = useStepTarget(step, (name) => {
-    toast({
-      variant: 'destructive',
-      title: t('page-action.missing', 'Not on this page: {{names}}', { names: name }),
-    });
-    onEnd();
-  });
-
-  useClickToAdvance(element, step?.advance === 'click', () => go(index + 1));
-
-  if (!step || !element) return null;
-
-  const setIsOpen = (open: SetStateAction<boolean>) => {
-    if (!(typeof open === 'function' ? open(true) : open)) onEnd();
-  };
-
-  const card = (
-    <StepCard
-      step={step}
-      index={index}
-      total={run.steps.length}
-      next={() => go(index + 1)}
-      back={() => go(index - 1)}
-      end={onEnd}
-    />
-  );
-
-  return (
-    <>
-      <StepRing name={targetName(step)} element={element} />
-      <Tour
-        steps={[{ selector: element, content: card }]}
-        isOpen
-        setIsOpen={setIsOpen}
-        currentStep={0}
-        setCurrentStep={() => undefined}
-        disabledActions={false}
-        setDisabledActions={() => undefined}
-        ContentComponent={StepContent}
-        styles={STYLES}
-        maskClassName="!z-60 !opacity-30"
-        padding={{ mask: 6, popover: 12 }}
-        disableKeyboardNavigation={['left', 'right']}
-        disableFocusLock
-        scrollSmooth
-      />
-    </>
-  );
+  return step ? (
+    <TourStage step={step} index={index} total={run.steps.length} go={go} end={onEnd} />
+  ) : null;
 };

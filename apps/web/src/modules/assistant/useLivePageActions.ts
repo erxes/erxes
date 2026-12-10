@@ -42,7 +42,7 @@ export const useLivePageActions = (threadId: string | null) => {
     const newest = fresh.at(-1);
 
     if (newest && newest.action.kind !== 'open' && isOnPath(newest.action, pathname)) {
-      requestPageAction({ key: newest.key, action: newest.action });
+      requestPageAction({ key: newest.key, rowKey: newest.key, action: newest.action });
     }
   });
 

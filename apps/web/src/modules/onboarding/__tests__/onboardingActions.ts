@@ -13,17 +13,10 @@ export const click = async (name: string) => {
 
 export const text = () => document.body.textContent ?? '';
 
-export const planSteps = () =>
-  [...document.querySelectorAll('aside ol[aria-label="Plan"]')].map((plan) =>
-    [...plan.querySelectorAll('li')].map((step) =>
-      step.getAttribute('aria-current') ? `${step.textContent} ←` : step.textContent,
-    ),
-  );
+export const heading = () => document.querySelector('h1')?.textContent;
 
-export const setupOpened = () =>
-  vi.waitFor(() => expect(planSteps()).toContainEqual(['Basics ←', 'Your plan']), {
-    timeout: 10_000,
-  });
+export const stepLabel = () =>
+  document.querySelector('header ol')?.getAttribute('aria-label') ?? null;
 
 const option = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="checkbox"]')].find(
@@ -32,6 +25,8 @@ const option = (name: string) =>
       element.querySelector('.font-medium')?.textContent === name,
   );
 
+export const checked = (name: string) => option(name)?.getAttribute('aria-checked') === 'true';
+
 export const pick = async (name: string) => {
   await vi.waitFor(() => expect(option(name)?.disabled).toBe(false), { timeout: 10_000 });
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
@@ -39,6 +34,21 @@ export const pick = async (name: string) => {
     option(name)?.click();
   });
 };
+
+export const answer = async (name: string) => {
+  await pick(name);
+  await vi.waitFor(() => expect(checked(name)).toBe(true));
+  await click('Continue');
+};
+
+export const pressEnterOn = async (name: string) => {
+  await act(async () => {
+    option(name)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+};
+
+export const stepNames = () =>
+  [...document.querySelectorAll('header ol li')].map((step) => step.textContent);
 
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
@@ -62,16 +72,5 @@ export const type = async (element: Element | null, value: string) => {
 export const submit = async (element: Element | null) => {
   await act(async () => {
     element?.closest('form')?.requestSubmit();
-  });
-};
-
-export const attach = async (...files: File[]) => {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
-
-  if (!input) throw new Error('no file input');
-
-  Object.defineProperty(input, 'files', { value: files, configurable: true });
-  await act(async () => {
-    input.dispatchEvent(new Event('change', { bubbles: true }));
   });
 };

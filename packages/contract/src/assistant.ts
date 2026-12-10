@@ -21,12 +21,7 @@ import { AssistantThinkingLevel } from './values';
 
 export * from './assistantProvider';
 
-export {
-  AssistantMessagePart,
-  AssistantModelId,
-  AssistantSendRequest,
-  AssistantThreadPurpose,
-} from './assistantSend';
+export { AssistantMessagePart, AssistantModelId, AssistantSendRequest } from './assistantSend';
 
 export const AssistantModel = z.object({
   id: z.string(),
@@ -189,7 +184,7 @@ export const assistantContract = {
       path: '/assistant/send',
       summary: 'Send a message to the assistant',
       description:
-        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. purpose, only without a threadId or plugin, starts a conversation the assistant runs under that purpose's rules: member-welcome is a new member's personal setup, which reads the workspace and changes only the member's own settings. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
+        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
     })
     .input(AssistantSendRequest)
     .output(z.object({ threadId: Id })),

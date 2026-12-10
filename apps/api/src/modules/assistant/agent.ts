@@ -31,7 +31,6 @@ import { createArtifact } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
-import { memberSettingsTools } from './tools/memberSettings';
 import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
 
@@ -41,7 +40,6 @@ const threadOf = async ({ orgId, key }: AgentScope) => {
       .select({
         userId: assistantThreads.userId,
         actsAs: assistantThreads.actsAs,
-        purpose: assistantThreads.purpose,
         workId: assistantWorks.id,
         worker: assistantWorks.answeredBy,
       })
@@ -118,12 +116,6 @@ interface Kit {
   lastDenial: () => Denial | undefined;
 }
 
-const memberWelcomeTools = ({ scope, tools, mindTools }: Kit) => [
-  ...apiTools({ ...tools, kind: 'read' }),
-  ...memberSettingsTools({ orgId: scope.orgId, caller: tools.caller, plugins: tools.plugins }),
-  ...mindTools,
-];
-
 const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => [
   ...apiTools({ ...tools, keepsLongResults: true }),
   readFileTool(tools),
@@ -151,11 +143,10 @@ export const assistantAgent: Agent = {
   name: ASSISTANT_AGENT,
   setup: async (scope) => {
     const { thread, member } = await threadCaller(scope);
-    const welcome = thread.purpose === 'member-welcome';
 
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
-        const codeMode = !welcome && (await getSettings(tx)).codeMode;
+        const codeMode = (await getSettings(tx)).codeMode;
         const plugins = await installedPlugins(tx);
         const pluginsLine = installedPluginsLine(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
@@ -165,7 +156,7 @@ export const assistantAgent: Agent = {
           : { source: 'assistant', userId: thread.userId };
 
         const connected = await connectedProviders(tx, { usedBy });
-        const mcpLine = welcome ? null : await connectedMcpLine(tx);
+        const mcpLine = await connectedMcpLine(tx);
 
         const mind = await assistantMind(tx, {
           orgId: scope.orgId,
@@ -175,7 +166,7 @@ export const assistantAgent: Agent = {
           canManageOrg: async () => {
             const live = await callerOf(scope.orgId, await threadOf(scope));
 
-            return !welcome && live !== null && canManageOrgSkills(live);
+            return live !== null && canManageOrgSkills(live);
           },
         });
 
@@ -186,7 +177,7 @@ export const assistantAgent: Agent = {
           orgId: scope.orgId,
           unattended: true,
           plugins,
-          ...(welcome ? {} : { apps: true as const }),
+          apps: true,
           references: referencesIn(scope.orgId, scope.key),
           refused: (denial) => {
             lastDenial = denial;
@@ -204,15 +195,13 @@ export const assistantAgent: Agent = {
           lastDenial: () => lastDenial,
         };
 
-        const purpose = thread.purpose;
-
         const extension = defineExtension({
           name: 'assistant',
-          tools: welcome ? memberWelcomeTools(kit) : assistantTools(kit),
+          tools: assistantTools(kit),
           sections: [
             section(
               'erxes',
-              () => instructionsFor({ now: new Date(), codeMode, mcpLine, pluginsLine, purpose }),
+              () => instructionsFor({ now: new Date(), codeMode, mcpLine, pluginsLine }),
               { tag: false },
             ),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),

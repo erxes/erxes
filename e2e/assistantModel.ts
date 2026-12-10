@@ -5,7 +5,7 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
-import { onboardingReply } from './onboardingModel';
+import { CONTACTS_TOUR } from './assistantTourSteps';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
@@ -273,6 +273,11 @@ const automationPlan = ({ calls }: Turn): Reply => {
   };
 };
 
+const showContacts = ({ calls }: Turn): Reply =>
+  calls.includes('showOnPage')
+    ? { text: 'Follow the highlights.' }
+    : { tool: 'showOnPage', input: CONTACTS_TOUR };
+
 const NAMED = /^Add a customer named (.+)$/;
 
 export const script = (request: ChatRequest): Reply => {
@@ -285,9 +290,10 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
 
-  const onboarding = onboardingReply(turn);
-
-  if (onboarding) return onboarding;
+  if (turn.asked.startsWith('Set up E2E Org with me'))
+    return turn.calls.includes('loadSkill')
+      ? { text: 'Let’s set up E2E Org, one step at a time.' }
+      : { tool: 'loadSkill', input: { name: 'workspace-setup' } };
 
   if (turn.seen.includes('"event":"sales_by_channel"'))
     return { text: 'Web brought ₮71.2M, stores ₮47.7M.' };
@@ -300,6 +306,8 @@ export const script = (request: ChatRequest): Reply => {
     return {
       text: 'Orders so far.\n\n<a2ui>\nsurface("gauge")\nroot = Gauge("Orders", 312)\n</a2ui>',
     };
+
+  if (turn.asked.startsWith('Show me around contacts')) return showContacts(turn);
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);
 

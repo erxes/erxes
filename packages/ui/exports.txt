@@ -75,9 +75,11 @@ type TListDisplayOption
 type TListFilterField
 type TListFilterProps
 type TListViews
+type TOnboardingCard
 type TPanelRecordType
 type TPluginIntegration
 type TPluginListType
+type TPluginOnboarding
 type TPluginReport
 type TPluginReportProps
 type TPluginSettingsPage
