@@ -889,7 +889,8 @@
       "website": "Вэбсайт",
       "industry": "Салбар",
       "size": "Хэмжээ",
-      "businessType": "Бизнесийн төрөл"
+      "businessType": "Бизнесийн төрөл",
+      "registrationNumber": "Регистрийн дугаар"
     },
     "react": "Хариу үйлдэл",
     "earlier-versions": "Өмнөх хувилбарууд",

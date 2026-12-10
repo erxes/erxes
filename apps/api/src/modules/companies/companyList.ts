@@ -44,6 +44,7 @@ const searchFor = (search: string) =>
       ilike(companies.website, pattern),
       ilike(companies.industry, pattern),
       ilike(companies.code, pattern),
+      ilike(companies.registrationNumber, pattern),
     ),
   );
 

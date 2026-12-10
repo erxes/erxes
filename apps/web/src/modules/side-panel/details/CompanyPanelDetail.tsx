@@ -3,6 +3,7 @@ import {
   IconBriefcase,
   IconBuildingFactory,
   IconHash,
+  IconId,
   IconUsers,
   IconWorld,
 } from '@tabler/icons-react';
@@ -37,10 +38,11 @@ import { ContactPanelTags } from './ContactPanelTags';
 
 const SCOPE = 'side-panel-company';
 
-type TTextCode = 'code' | 'website' | 'businessType' | 'industry';
+type TTextCode = 'code' | 'registrationNumber' | 'website' | 'businessType' | 'industry';
 
 const TEXT_FIELD_ICONS: Record<TTextCode, typeof IconHash> = {
   code: IconHash,
+  registrationNumber: IconId,
   website: IconWorld,
   businessType: IconBriefcase,
   industry: IconBuildingFactory,
@@ -125,6 +127,11 @@ const CompanyFields = ({ company }: { company: Company }) => {
           onChange={(ownerId) => edit.mutate({ id: company.id, ownerId })}
         />
         <CompanyTextRow company={company} code="code" label={t('field.code', 'Code')} />
+        <CompanyTextRow
+          company={company}
+          code="registrationNumber"
+          label={t('field.registrationNumber', 'Register number')}
+        />
         <LeadStageField recordType="company" record={company} />
         <CompanyTextRow company={company} code="website" label={t('field.website', 'Website')} />
       </PanelSection>

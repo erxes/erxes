@@ -53,6 +53,7 @@ export const CORE_NATIVE_FIELDS: Readonly<Record<string, readonly Native[]>> = {
     native('industry', 'Industry', 'text'),
     native('size', 'Employees', 'number'),
     native('businessType', 'Business type', 'text'),
+    native('registrationNumber', 'Register number', 'text'),
     ...contact,
   ],
   'core.product': [

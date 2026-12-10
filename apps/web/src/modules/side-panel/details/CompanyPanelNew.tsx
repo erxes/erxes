@@ -5,6 +5,7 @@ import {
   IconBuilding,
   IconBuildingFactory,
   IconHash,
+  IconId,
   IconMail,
   IconPhone,
   IconUser,
@@ -64,6 +65,7 @@ const companySchema = (t: Translate, description: ContactDescription) =>
       .trim()
       .min(1, t('form.company-name-required', 'Enter the company name')),
     code: z.string().optional(),
+    registrationNumber: z.string().optional(),
     ownerId: z.string().optional(),
     primaryEmail: z
       .email(t('form.email-invalid', 'Enter an email like name@example.com'))
@@ -83,11 +85,18 @@ const companySchema = (t: Translate, description: ContactDescription) =>
 
 type TCompanyForm = z.infer<ReturnType<typeof companySchema>>;
 
-type TCompanyTextField = 'primaryName' | 'code' | 'primaryEmail' | 'primaryPhone' | 'website';
+type TCompanyTextField =
+  | 'primaryName'
+  | 'code'
+  | 'registrationNumber'
+  | 'primaryEmail'
+  | 'primaryPhone'
+  | 'website';
 
 const TEXT_FIELD_ICONS: Record<TCompanyTextField, Icon> = {
   primaryName: IconBuilding,
   code: IconHash,
+  registrationNumber: IconId,
   primaryEmail: IconMail,
   primaryPhone: IconPhone,
   website: IconWorld,
@@ -211,6 +220,7 @@ const useCompanySave = (
         state: state || 'customer',
         ...(state === 'lead' && leadStageId ? { leadStageId } : {}),
         code: orNull(values.code),
+        registrationNumber: orNull(values.registrationNumber),
         ownerId: values.ownerId || null,
         primaryEmail: orNull(values.primaryEmail),
         primaryPhone: orNull(values.primaryPhone),
@@ -276,6 +286,7 @@ export const CompanyPanelNew = () => {
       <ContactAvatarRow label={t('field.picture', 'Picture')} />
       <TextRow name="primaryName" label={t('field.primaryName', 'Name')} required />
       <TextRow name="code" label={t('field.code', 'Code')} />
+      <TextRow name="registrationNumber" label={t('field.registrationNumber', 'Register number')} />
       <PanelFormRow icon={IconUser} label={t('customer', 'Customer')}>
         <ContactRelationInput
           kind="customer"

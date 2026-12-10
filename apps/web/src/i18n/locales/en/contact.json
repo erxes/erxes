@@ -123,6 +123,7 @@
     "field": {
       "primaryName": "Name",
       "code": "Code",
+      "registrationNumber": "Register number",
       "email": "Email",
       "phone": "Phone",
       "website": "Website",

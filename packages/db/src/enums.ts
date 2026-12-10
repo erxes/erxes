@@ -55,6 +55,7 @@ export const COMPANY_MERGE_FIELDS = [
   'size',
   'businessType',
   'code',
+  'registrationNumber',
   'description',
   'ownerId',
 ] as const;

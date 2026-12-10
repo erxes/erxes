@@ -20,6 +20,7 @@ const COMPANY_FIELDS: FieldSpec[] = [
   field('size', 'Employees', 'number', sql`${companies.size}`),
   field('businessType', 'Business type', 'text', sql`${companies.businessType}`),
   field('code', 'Code', 'text', sql`${companies.code}`),
+  field('registrationNumber', 'Register number', 'text', sql`${companies.registrationNumber}`),
   // Every name and phone, the primary one first: "is" means it has that one.
   field('names', 'Any name', 'text', sql`${companies.names}`, { array: true }),
   field('phones', 'Any phone', 'text', sql`${companies.phones}`, { array: true }),

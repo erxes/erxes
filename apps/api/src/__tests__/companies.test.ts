@@ -32,6 +32,38 @@ describe('companies and merge', () => {
       });
     });
 
+    it('keeps the register number: shown, searched, filtered and kept by a merge', async () => {
+      const created = await t
+        .member()
+        .companies.create({ primaryName: 'Registered Co', registrationNumber: ' 5550123 ' });
+
+      await t.member().companies.create({ primaryName: 'Unregistered Co' });
+      expect(created.registrationNumber).toBe('5550123');
+
+      const filter = JSON.stringify({
+        match: 'all',
+        rules: [{ path: 'subject.registrationNumber', op: 'eq', value: '5550123' }],
+      });
+
+      expect(idsOf(await t.member().companies.list({ search: '55501' }))).toEqual([created.id]);
+      expect(idsOf(await t.member().companies.list({ filter }))).toEqual([created.id]);
+
+      const keep = await t.owner().companies.create({ primaryName: 'Registered Holding' });
+
+      const merge = { ids: [keep.id, created.id], keepId: keep.id };
+
+      expect((await t.owner().companies.merge(merge)).registrationNumber).toBe('5550123');
+      expect(
+        await t.owner().companies.update({ id: keep.id, registrationNumber: '6660123' }),
+      ).toMatchObject({ registrationNumber: '6660123' });
+
+      const audit = await t.owner().audit.list({ targetId: keep.id, action: 'company.updated' });
+
+      expect(audit.data[0]?.changes).toMatchObject({
+        registrationNumber: ['5550123', '6660123'],
+      });
+    });
+
     it('links customers and companies both ways', async () => {
       const company = await t.owner().companies.create({ primaryName: 'Steppe Foods' });
       const customer = await t.owner().customers.create({ firstName: 'Linked' });

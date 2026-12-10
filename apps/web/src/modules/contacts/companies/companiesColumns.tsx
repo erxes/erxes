@@ -4,6 +4,7 @@ import {
   IconBriefcase,
   IconBuilding,
   IconBuildingFactory,
+  IconId,
   IconLabelFilled,
   IconMail,
   IconNumber,
@@ -162,6 +163,13 @@ const createCompanyColumns = (t: (key: string) => string): RecordTableColumnDef<
     size: 200,
   },
   textColumn('code', IconNumber, t('field.code') || 'Code', 150, (company) => company.code ?? ''),
+  textColumn(
+    'registrationNumber',
+    IconId,
+    t('field.registrationNumber'),
+    150,
+    (company) => company.registrationNumber ?? '',
+  ),
   textColumn(
     'industry',
     IconBuildingFactory,

@@ -76,6 +76,7 @@ const ACME = {
   industry: null,
   size: null,
   businessType: null,
+  registrationNumber: null,
 } satisfies CompanyWithValues;
 
 /** Tiers set by members and plugins; points last a year. */

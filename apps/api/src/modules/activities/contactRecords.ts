@@ -45,6 +45,7 @@ const COMPANY_FIELDS = [
   'size',
   'businessType',
   'code',
+  'registrationNumber',
   'description',
   'ownerId',
 ];
