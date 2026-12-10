@@ -22,6 +22,7 @@ import {
   onboardingWhoState,
 } from '../state/onboardingState';
 import { answer, click, heading } from './onboardingActions';
+import { loadAssistant } from './onboardingAssistant';
 import { OPENAI } from './onboardingFixtures';
 import { pluginAnswers } from './onboardingPlugins';
 import { stubbed } from './sessionStub';
@@ -41,6 +42,14 @@ export {
   text,
   type,
 } from './onboardingActions';
+
+export {
+  assistantPanel,
+  composerFocused,
+  panelText,
+  starters,
+  waitForGreeting,
+} from './onboardingAssistant';
 
 const fresh = () => ({
   saas: true,
@@ -241,19 +250,6 @@ export const sentToAssistant = () =>
 
 export const home = () => document.querySelector('main')?.textContent;
 
-export const assistantPanel = () => {
-  const panel = document.getElementById('assistant-panel');
-
-  return panel && !panel.hidden ? panel : null;
-};
-
-export const composerFocused = () => document.activeElement?.tagName === 'TEXTAREA';
-
-export const starters = () =>
-  [...(assistantPanel()?.querySelectorAll('ul[aria-label="Suggestions"] button') ?? [])].map(
-    (each) => each.textContent,
-  );
-
 export const phoneWidth = () => {
   const real = window.matchMedia.bind(window);
 
@@ -348,6 +344,7 @@ export const setUp = async () => {
   vi.stubGlobal('fetch', handleFetch);
   await i18nReady;
   await i18n.changeLanguage('en');
+  await loadAssistant();
 };
 
 export const reset = () => {

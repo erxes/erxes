@@ -23,6 +23,7 @@ import {
   stepNames,
   text,
   unmount,
+  waitForGreeting,
   writesTo,
 } from './onboardingHarness';
 import { stubbed } from './sessionStub';
@@ -74,7 +75,7 @@ describe('an invited member who may chat with the assistant', () => {
 
     await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
-    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    await waitForGreeting();
     expect(starters()).toEqual([
       'Where should I start?',
       'What can you do?',

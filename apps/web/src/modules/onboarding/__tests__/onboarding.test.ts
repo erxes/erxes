@@ -15,6 +15,7 @@ import {
   starters,
   holdProviders,
   nameInput,
+  panelText,
   pick,
   pressEnterOn,
   remember,
@@ -32,6 +33,7 @@ import {
   toStart,
   type,
   unmount,
+  waitForGreeting,
 } from './onboardingHarness';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
@@ -231,7 +233,7 @@ describe('the last screen', () => {
     await toTeam();
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    await waitForGreeting();
     expect(home()).toBe('Home');
     expect(starters()).toEqual([
       'Set up Acme with me',
@@ -247,7 +249,7 @@ describe('the last screen', () => {
     await render();
     await click('Skip to workspace');
 
-    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    await waitForGreeting();
     expect(starters()).toHaveLength(4);
   });
 
@@ -257,7 +259,7 @@ describe('the last screen', () => {
     await render();
     await click('Skip to workspace');
 
-    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    await waitForGreeting();
     await settle();
     expect(composerFocused()).toBe(false);
   });
@@ -287,7 +289,7 @@ describe('the last screen', () => {
         'Set up Acme with me. Business: Store. erxes opens on: Contacts.',
       ]),
     );
-    expect(assistantPanel()?.textContent).not.toContain('Ask me anything');
+    expect(panelText()).not.toContain('Ask me anything');
   });
 
   it('shows a failed provider lookup with a retry and still enters the workspace', async () => {
