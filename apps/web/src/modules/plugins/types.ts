@@ -10,6 +10,7 @@ import type {
   TRelationTab,
 } from 'erxes-ui';
 import type { ComponentType } from 'react';
+import type { parseOnboarding } from './pluginOnboarding';
 
 /** What a plugin UI exposes as `./config` (`CONFIG`). */
 interface PluginConfig {
@@ -44,6 +45,7 @@ export interface LoadedPluginConfig extends PluginConfig {
   reports: TPluginReport[];
   /** The well-formed ones of its agents' looks in core's assistant chat. */
   assistantAgents: TAssistantAgent[];
+  onboarding: ReturnType<typeof parseOnboarding>;
 }
 
 export interface LoadedPlugin {

@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { type OptionCard, OptionCards } from '~/components/OptionCards';
 import { useSession } from '~/modules/auth/session';
+import { usePlugins } from '~/modules/plugins/usePlugins';
 import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { answered, described, OTHER, type Picked } from '../setup/basicsChoices';
+import { pluginCardsFirst, usePluginCards } from '../setup/pluginChoices';
 import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
 import { Question } from './Question';
 
@@ -16,13 +18,15 @@ export const useWhoOptions = (): OptionCard<string>[] => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { who } = useOnboardingFlow();
 
+  const coreCards = who.choices.map(({ key, icon }) => ({
+    key,
+    icon,
+    label: t(`basics-${key}`),
+    hint: t(`basics-${key}-hint`),
+  }));
+
   return [
-    ...who.choices.map(({ key, icon }) => ({
-      key,
-      icon,
-      label: t(`basics-${key}`),
-      hint: t(`basics-${key}-hint`),
-    })),
+    ...pluginCardsFirst(usePluginCards(who.slot), coreCards),
     { key: OTHER, label: t('basics-other'), icon: IconPencil },
   ];
 };
@@ -50,9 +54,16 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
   const { organization } = useSession();
   const { who } = useOnboardingFlow();
   const options = useWhoOptions();
-  const [picked, setPicked] = useAtom(onboardingWhoState(useOnboardingScope()));
+  const { loading } = usePlugins();
+  const [stored, setPicked] = useAtom(onboardingWhoState(useOnboardingScope()));
   const onError = useSaveFailed();
   const save = useMutation(orpc.assistant.saveMemory.mutationOptions({ onError }));
+
+  const picked = {
+    ...stored,
+    keys: stored.keys.filter((key) => options.some((option) => option.key === key)),
+  };
+
   const writing = picked.keys.includes(OTHER);
 
   const send = (answer: Picked) => {
@@ -60,6 +71,8 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
 
     save.mutate({ key: who.memory, content: described(answer, options) }, { onSuccess: onNext });
   };
+
+  if (loading) return <Spinner />;
 
   return (
     <Question

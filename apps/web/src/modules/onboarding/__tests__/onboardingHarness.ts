@@ -23,6 +23,7 @@ import {
 } from '../state/onboardingState';
 import { click, heading, pick } from './onboardingActions';
 import { OPENAI } from './onboardingFixtures';
+import { pluginAnswers } from './onboardingPlugins';
 import { stubbed } from './sessionStub';
 
 export {
@@ -62,6 +63,7 @@ export const AI = { provider: 'erxes', label: 'erxes AI' };
 
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
+  '/core/v1/plugins': () => pluginAnswers(),
   '/core/v1/auth/me': () => ({
     user: { id: 'u1', email: 'owner@acme.test', role: 'owner', onboardedAt: state.onboardedAt },
     organization: { id: 'o1', name: 'Acme' },

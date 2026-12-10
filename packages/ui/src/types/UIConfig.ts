@@ -382,11 +382,32 @@ export type TAssistantAgent = {
   Card?: React.ComponentType<TAssistantAgentCardProps>;
 };
 
+/** A plugin's card on a question of a new member's onboarding. */
+export type TOnboardingCard = {
+  /** Unique within its list, at most 40 characters, e.g. `front-desk`. */
+  key: string;
+  /** Its English text, which is also the answer core saves. */
+  label: string;
+  hint?: string;
+  icon?: React.ElementType;
+};
+
+/**
+ * The cards a plugin puts first on core's onboarding questions.
+ * Picking one offers the plugin's first app as the page erxes opens on.
+ */
+export type TPluginOnboarding = {
+  /** At most two, for members who hold one of the plugin's permissions; none: its apps. */
+  roles?: TOnboardingCard[];
+  /** At most one, for owners. */
+  businessKinds?: TOnboardingCard[];
+};
+
 /**
  * A plugin UI's `CONFIG`, exported from its `./config` remote.
  * web reads `name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
  * `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`,
- * `assistantAgents` and `floatingWidget`; its first module renders under `/<path>/*`. The other
+ * `assistantAgents`, `onboarding` and `floatingWidget`; its first module renders under `/<path>/*`. The other
  * fields come from erxes 3.x and web ignores them.
  */
 export type IUIConfig = {
@@ -417,6 +438,8 @@ export type IUIConfig = {
   floatingWidget?: React.ComponentType;
   /** Its agents' look in core's assistant chat, for members who may use the plugin. */
   assistantAgents?: TAssistantAgent[];
+  /** Its cards on core's onboarding questions: the member's role, the owner's kind of business. */
+  onboarding?: TPluginOnboarding;
   i18n?: boolean;
   i18nNamespace?: string;
   /**

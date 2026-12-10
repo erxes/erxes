@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { Spinner } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { OptionCards } from '~/components/OptionCards';
 import { useAppearance } from '~/modules/appearance/useAppearance';
+import { usePlugins } from '~/modules/plugins/usePlugins';
+import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { HOME, useStartOptions } from '../setup/basicsChoices';
+import { usePluginCards } from '../setup/pluginChoices';
+import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
 import { Question } from './Question';
 import { SaveButton } from './WhoStep';
 
@@ -15,21 +20,44 @@ export const useStartLabel = () => {
   return (options.find((option) => option.key === appearance.startPage) ?? options[0])?.label;
 };
 
-export const StartStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => void }) => {
+const useWhoApp = () => {
+  const { who } = useOnboardingFlow();
+  const { keys } = useAtomValue(onboardingWhoState(useOnboardingScope()));
+
+  return usePluginCards(who.slot).find(({ key }) => keys.includes(key))?.path;
+};
+
+export const StartStep = ({
+  tapped,
+  onTap,
+  onNext,
+  onBack,
+}: {
+  tapped: string | null;
+  onTap: (key: string) => void;
+  onNext: () => void;
+  onBack: () => void;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const options = useStartOptions(t('start-home'));
   const { appearance, saving, setAppearance } = useAppearance();
+  const { loading } = usePlugins();
+  const whoApp = useWhoApp();
 
-  const [tapped, setTapped] = useState<string | null>(null);
-  const saved = options.some((option) => option.key === appearance.startPage);
-  const picked = tapped ?? (saved ? (appearance.startPage ?? HOME) : HOME);
+  const offered = [appearance.startPage, whoApp].find((path) =>
+    options.some((option) => option.key === path),
+  );
+
+  const picked = tapped ?? offered ?? HOME;
 
   const save = (key: string) => {
     if (saving) return;
 
-    setTapped(key);
+    onTap(key);
     setAppearance({ startPage: key === HOME ? null : key }, onNext);
   };
+
+  if (loading) return <Spinner />;
 
   return (
     <Question

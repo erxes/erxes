@@ -84,6 +84,7 @@ const FULL = {
   ],
   reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
   assistantAgents: [{ key: 'concierge', icon: slot, Card: slot }],
+  onboarding: { roles: [], businessKinds: [{ key: 'hotel', label: 'Hotel', icon: slot }] },
   floatingWidget: slot,
 };
 

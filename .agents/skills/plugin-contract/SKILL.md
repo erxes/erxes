@@ -175,7 +175,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
      `CONFIG` (`name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `onboarding`, `floatingWidget`), and its first module
      renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
      apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
      its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
@@ -254,7 +254,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`apps/web/src/modules/assistant/chatAgent.ts`). The starter's helper is the example: an
      item's "Ask helper" opens it and its card shows the item
      (`packages/create-erxes/templates/base/ui/src/modules/helper/Helper.tsx`). The `key`, the
-     props and the path are the contract. web validates these and `dashboardWidgets` when it
+     props and the path are the contract. `onboarding` (`TPluginOnboarding`: `roles`, at most two,
+     and `businessKinds`, at most one, each `{ key, label, hint?, icon? }`) puts the plugin's cards
+     first on the onboarding question: `roles` for members who hold one of its permissions (its
+     apps when it names none), `businessKinds` for the owner. The label is the answer core saves,
+     and the plugin's first app becomes the offered start page
+     (`apps/web/src/modules/onboarding/setup/pluginChoices.ts`). web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the

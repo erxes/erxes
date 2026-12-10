@@ -9,6 +9,8 @@ import { QueryState } from '~/components/QueryState';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
+import { usePluginTranslations } from '~/modules/plugins/pluginText';
+import { usePlugins } from '~/modules/plugins/usePlugins';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
 import { TeamStep, UpdatesStep } from './components/LastStep';
@@ -54,6 +56,7 @@ const Step = ({
   const { user } = useSession();
   const { owner } = useOnboardingFlow();
   const [name, setName] = useState(() => startingName(user));
+  const [start, setStart] = useState<string | null>(null);
   const next = () => move(1);
   const back = () => move(-1);
 
@@ -61,7 +64,9 @@ const Step = ({
 
   if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
 
-  if (step === 'start') return <StartStep onNext={next} onBack={back} />;
+  if (step === 'start') {
+    return <StartStep tapped={start} onTap={setStart} onNext={next} onBack={back} />;
+  }
 
   return owner ? (
     <TeamStep finish={finish} onBack={back} />
@@ -71,6 +76,9 @@ const Step = ({
 };
 
 const GuidedOnboarding = () => {
+  usePlugins();
+  usePluginTranslations();
+
   const { steps } = useOnboardingFlow();
   const plan = usePlan();
   const [stored, setStep] = useAtom(onboardingStepState(useOnboardingScope()));

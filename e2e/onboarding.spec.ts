@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { connectFakeModel } from './assistantPanel';
 import type { coreClient } from './fixtures';
 import { expect, expectAccessibleInBothThemes, test } from './fixtures';
+import { showInstalled } from './installedPlugins';
 
 const Member = z.looseObject({});
 
@@ -106,6 +107,45 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
     await expect(api.assistant.memories()).resolves.toMatchObject({
       data: expect.arrayContaining([
         expect.objectContaining({ key: 'business_profile', content: 'Store' }),
+      ]),
+    });
+  } finally {
+    await forgetAnswers(api);
+  }
+});
+
+test('a new owner picks the business a plugin brings', async ({ page, api }) => {
+  await forgetAnswers(api);
+  await asNewOwner(page);
+  await showInstalled(page, [
+    {
+      config: {
+        name: 'hotel',
+        path: 'hotel',
+        onboarding: {
+          businessKinds: [{ key: 'hotel', label: 'Hotel', hint: 'Rooms and guests' }],
+        },
+      },
+      icon: 'M3 21h18M5 21v-14l8 -4v18M19 21v-10l-6 -4M9 9v.01M9 12v.01M9 15v.01',
+    },
+  ]);
+  await page.goto('/welcome');
+
+  try {
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
+    await expect(page.getByRole('radio').first()).toHaveText('HotelRooms and guests');
+    await expectAccessibleInBothThemes(page);
+    await page.getByRole('radio', { name: /^Hotel/ }).click();
+
+    await expect(title(page, 'Where should erxes open first?')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Hotel' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(api.assistant.memories()).resolves.toMatchObject({
+      data: expect.arrayContaining([
+        expect.objectContaining({ key: 'business_profile', content: 'Hotel' }),
       ]),
     });
   } finally {
