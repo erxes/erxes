@@ -1,4 +1,5 @@
 import { IconCheck } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { type ComponentType, type KeyboardEvent, useRef } from 'react';
 
 type Icon = ComponentType<{ className?: string }>;
@@ -13,7 +14,7 @@ export type OptionCard<K extends string> = {
 const ARROWS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 const CARD =
-  'group flex w-full items-start gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent data-on:border-primary data-on:ring-1 data-on:ring-primary';
+  'group flex w-full gap-3 rounded-xl border bg-background p-3 text-left transition-colors hover:border-primary/50 hover:bg-accent data-on:border-primary data-on:ring-1 data-on:ring-primary';
 
 const CHIP =
   'rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent data-on:border-primary data-on:bg-primary/10 data-on:text-primary-text';
@@ -81,7 +82,7 @@ export const OptionCards = <K extends string>({
             disabled={disabled}
             onClick={() => onPick(key)}
             onKeyDown={multiple ? undefined : onArrow(index)}
-            className={compact ? CHIP : CARD}
+            className={compact ? CHIP : cn(CARD, hint ? 'items-start' : 'items-center')}
           >
             <CardFace
               name={name}
