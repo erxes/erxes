@@ -144,7 +144,13 @@ describe("a plugin agent's knowledge", () => {
 
     const elsewhere = t.hr(t.ids.otherOrg).agents;
 
-    await expect(elsewhere.skills({ id })).rejects.toMatchObject({ status: 404 });
-    await expect(elsewhere.memories({ id })).rejects.toMatchObject({ status: 404 });
+    await expect(elsewhere.skills({ id })).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    await expect(elsewhere.memories({ id })).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
   });
 });

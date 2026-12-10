@@ -137,6 +137,7 @@ export const queueInstallJobs = async (
   plugin: string,
   jobs: ManifestJob[],
   installations: { orgId: string; updatedAt: Date }[],
+  ahead = 0,
 ) => {
   if (!jobs.length || !installations.length) return;
 
@@ -147,7 +148,7 @@ export const queueInstallJobs = async (
         data: { orgId, payload: { plugin, name: job.name, payload: {} } },
         // As core_plugin_job keys one: a job per plugin, organisation, name and change.
         singletonKey: `${plugin}:${orgId}:${job.name}:install:${updatedAt.toISOString()}`,
-        startAfter: `${Math.floor(at / BACKFILLS_A_MINUTE)} minutes`,
+        startAfter: `${Math.floor((ahead + at) / BACKFILLS_A_MINUTE)} minutes`,
         priority: -1,
         ...(job.retry && {
           retryLimit: job.retry.attempts - 1,

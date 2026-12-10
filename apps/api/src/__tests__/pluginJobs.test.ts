@@ -250,7 +250,20 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
       select id, 'hr', granted_scopes from made, core_plugin_installations
       where org_id = ${t.ids.org} and plugin = 'hr'
     `);
-    await register([...JOBS, { name: 'pace.backfill', onInstall: true }]);
+    await adminDb().execute(sql`
+      update core_plugin_installations set granted_scopes = '{audit:write}'
+    `);
+    await adminDb().execute(sql`
+      update core_plugin_installations set granted_scopes = '{}'
+      where org_id in (select 'pace-' || n from generate_series(1, 30) n)
+    `);
+    await t.client(await t.pluginToken()).plugins.registerManifest({
+      title: 'HR',
+      version: '2',
+      api: { url: api.url },
+      scopes: ['audit:write'],
+      jobs: [...JOBS, { name: 'pace.backfill', onInstall: true }],
+    });
 
     const { rows } = await adminDb().execute<{
       minute: number;

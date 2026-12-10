@@ -86,6 +86,7 @@ const queueVersionJobs = async (
     plugin,
     added,
     installed.filter((row) => !granted.has(row.orgId)),
+    approved.length,
   );
 };
 
