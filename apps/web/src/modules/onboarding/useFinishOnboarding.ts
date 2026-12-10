@@ -7,12 +7,14 @@ import { useNavigate } from 'react-router-dom';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
-import { welcomeChatAction } from '~/modules/assistant/assistantState';
+import { type WelcomeLead, welcomeChatAction } from '~/modules/assistant/assistantState';
 import { hasAiProvider } from '~/modules/assistant/providers';
 import { useCan } from '~/modules/auth/session';
 import { ONBOARDING_NS } from './i18n';
+import { isConcrete, useGoalChoice } from './setup/goalChoices';
 import {
-  onboardingStartState,
+  onboardingGoalState,
+  onboardingLandingState,
   onboardingStepState,
   onboardingWhoState,
   useOnboardingScope,
@@ -29,13 +31,15 @@ export const useFinishOnboarding = () => {
   const scope = useOnboardingScope();
   const setStep = useSetAtom(onboardingStepState(scope));
   const setWho = useSetAtom(onboardingWhoState(scope));
-  const setStart = useSetAtom(onboardingStartState(scope));
+  const setGoal = useSetAtom(onboardingGoalState(scope));
+  const setLanding = useSetAtom(onboardingLandingState);
+  const { saved: goal } = useGoalChoice();
   const welcome = useSetAtom(welcomeChatAction);
   const canChat = useCan()('assistant.chat');
 
-  const greet = async () => {
+  const greet = async (lead: WelcomeLead | null) => {
     try {
-      if (hasAiProvider(await orpc.assistant.providers.call())) welcome();
+      if (hasAiProvider(await orpc.assistant.providers.call())) welcome(lead);
     } catch (error) {
       toast({
         title: t('greet-failed'),
@@ -45,18 +49,25 @@ export const useFinishOnboarding = () => {
     }
   };
 
+  const lead = isConcrete(goal)
+    ? { label: goal.label, ask: t('goal-ask', { goal: goal.label }) }
+    : null;
+
   return useMutation({
     mutationKey: FINISH_ONBOARDING_KEY,
     mutationFn: (_: Finish) => orpc.auth.onboarded.call(),
     onSuccess: (session, { via }) => {
+      const landing = goal?.path ?? paths.home;
+
       setStep(RESET);
       setWho(RESET);
-      setStart(RESET);
+      setGoal(RESET);
+      setLanding(landing);
       client.setQueryData(orpc.auth.me.queryKey(), session);
       void client.invalidateQueries();
-      void navigate(paths.home, { replace: true, state: LANDING });
+      void navigate(landing, { replace: true, state: LANDING });
 
-      if (via !== 'ai' && canChat) void greet();
+      if (via !== 'ai' && canChat) void greet(lead);
     },
   });
 };

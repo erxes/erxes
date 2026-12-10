@@ -1,24 +1,23 @@
 import { useIsMutating } from '@tanstack/react-query';
 import { usePreviousHotkeyScope } from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
 import { QueryState } from '~/components/QueryState';
 import { LANDING } from '~/lib/landing';
-import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { usePluginTranslations } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
+import { GoalStep } from './components/GoalStep';
 import { TeamStep, UpdatesStep } from './components/LastStep';
 import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
 import { PasswordSection } from './components/PasswordSection';
 import { SplitFrame } from './components/SplitFrame';
-import { StartStep } from './components/StartStep';
 import { WhoStep } from './components/WhoStep';
 import { WorkspacePreview } from './components/WorkspacePreview';
 import { useOnboardingFlow } from './flow';
@@ -26,6 +25,7 @@ import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
 import {
   type OnboardingStep,
+  onboardingLandingState,
   onboardingStepState,
   useOnboardingScope,
 } from './state/onboardingState';
@@ -69,7 +69,7 @@ const Step = ({
 
   if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
 
-  if (step === 'start') return <StartStep onNext={next} onBack={back} />;
+  if (step === 'goal') return <GoalStep onNext={next} onBack={back} />;
 
   return owner ? (
     <TeamStep finish={finish} onBack={back} />
@@ -108,12 +108,13 @@ const GuidedOnboarding = () => {
 
 export const MainOnboarding = () => {
   const needsOnboarding = useNeedsOnboarding();
+  const landing = useAtomValue(onboardingLandingState);
   const { user, hasPassword } = useSession();
   const plan = usePlan();
 
   useWelcomeHotkeyScope();
 
-  if (!needsOnboarding) return <Navigate to={paths.home} replace state={LANDING} />;
+  if (!needsOnboarding) return <Navigate to={landing} replace state={LANDING} />;
 
   if (!hasPassword && !plan.data) {
     return (

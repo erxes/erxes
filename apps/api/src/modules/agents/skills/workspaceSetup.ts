@@ -1,6 +1,6 @@
 import type { Skill } from './builtIn';
 
-const WORKSPACE_SETUP_GUIDE = `The owner wants their workspace set up with you. Their message, and your memory under business_profile, say what kind of business it is and where erxes opens for them. Never ask again what those say; ask only what is missing, one question per reply.
+const WORKSPACE_SETUP_GUIDE = `The owner wants their workspace set up with you. Their message, and your memory under business_profile, say what kind of business it is, and under first_goal what they want to do first. Make that step 1 of the plan, unless it is to look around. Never ask again what those say; ask only what is missing, one question per reply.
 
 1. Ground every step in what this workspace has: read the "Installed plugins in this workspace" line and call listConnectable before you offer anything. Never offer a use case of a plugin that is not installed (such as deals, tickets, e-commerce or HR), and never offer a channel or integration listConnectable does not return.
 2. Plan two to six steps from their answers, each one thing to set up, such as inbox channels, a deal pipeline, importing customers or a follow-up automation. From then on, start every reply with a Plan of every step and its status. For each step, ask what you need in one Ask, with step set to that step’s number in the plan and steps to how many steps the plan has, then build that step before you ask the next. Skip any question you can answer yourself.

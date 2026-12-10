@@ -3,7 +3,7 @@ import { type ComponentType, isValidElement } from 'react';
 import { z } from 'zod';
 import { validEntries } from './validEntries';
 
-const MOST = { roles: 2, businessKinds: 1 };
+const MOST = { roles: 2, businessKinds: 1, goals: 2 };
 
 const drawable = (value: unknown) =>
   typeof value === 'function' ||
@@ -16,7 +16,9 @@ const Card = z.object({
   icon: z.custom<ComponentType<{ className?: string }>>(drawable).optional(),
 }) satisfies z.ZodType<TOnboardingCard>;
 
-const Onboarding = z.object({ roles: z.unknown(), businessKinds: z.unknown() }).partial();
+const Onboarding = z
+  .object({ roles: z.unknown(), businessKinds: z.unknown(), goals: z.unknown() })
+  .partial();
 
 export const parseOnboarding = (remote: string, value: unknown) => {
   const parsed = Onboarding.optional().safeParse(value);
@@ -26,5 +28,9 @@ export const parseOnboarding = (remote: string, value: unknown) => {
   const cards = (slot: keyof typeof MOST) =>
     validEntries(remote, `onboarding.${slot}`, parsed.data?.[slot], Card).slice(0, MOST[slot]);
 
-  return { roles: cards('roles'), businessKinds: cards('businessKinds') };
+  return {
+    roles: cards('roles'),
+    businessKinds: cards('businessKinds'),
+    goals: cards('goals'),
+  };
 };

@@ -1,9 +1,7 @@
 import { IconPencil } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
-import { Input, Spinner, toast } from 'erxes-ui';
+import { Input, Spinner } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { messageOf, orpc } from '@erxes/core-contract/client';
 import { type OptionCard, OptionCards } from '~/components/OptionCards';
 import { useSession } from '~/modules/auth/session';
 import { usePlugins } from '~/modules/plugins/usePlugins';
@@ -12,6 +10,7 @@ import { ONBOARDING_NS } from '../i18n';
 import { answered, described, OTHER } from '../setup/basicsChoices';
 import { pluginCardsFirst, usePluginCards } from '../setup/pluginChoices';
 import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
+import { useSaveAnswer } from '../useSaveAnswer';
 import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 
@@ -19,7 +18,7 @@ export const useWhoOptions = (): OptionCard<string>[] => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { who } = useOnboardingFlow();
 
-  const coreCards = who.choices.map(({ key, icon }) => ({
+  const coreCards: OptionCard<string>[] = who.choices.map(({ key, icon }) => ({
     key,
     icon,
     label: t(`basics-${key}`),
@@ -32,13 +31,6 @@ export const useWhoOptions = (): OptionCard<string>[] => {
   ];
 };
 
-const useSaveFailed = () => {
-  const { t } = useTranslation(ONBOARDING_NS);
-
-  return (error: unknown) =>
-    toast({ title: t('save-failed'), description: messageOf(error), variant: 'destructive' });
-};
-
 export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
@@ -46,8 +38,7 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
   const options = useWhoOptions();
   const { loading } = usePlugins();
   const [stored, setPicked] = useAtom(onboardingWhoState(useOnboardingScope()));
-  const onError = useSaveFailed();
-  const save = useMutation(orpc.assistant.saveMemory.mutationOptions({ onError }));
+  const save = useSaveAnswer();
 
   const picked = {
     ...stored,

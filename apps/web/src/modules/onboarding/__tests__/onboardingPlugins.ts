@@ -8,7 +8,7 @@ export const install = (name: string, config: Record<string, unknown>) => {
   remotes.set(name, () => Promise.resolve({ name, path: name, ...config }));
 };
 
-export const installSlow = (name: string) => {
+export const installSlow = (name: string, extra: Record<string, unknown> = {}) => {
   const waiting: ((config: unknown) => void)[] = [];
 
   const config = new Promise<unknown>((resolve) => {
@@ -19,7 +19,7 @@ export const installSlow = (name: string) => {
 
   return () =>
     act(async () => {
-      for (const arrive of waiting) arrive({ name, path: name });
+      for (const arrive of waiting) arrive({ name, path: name, ...extra });
     });
 };
 

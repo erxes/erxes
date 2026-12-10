@@ -8,6 +8,7 @@ import { AvatarEditor } from '~/components/AvatarEditor';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
+import { LanguagePicker } from './LanguagePicker';
 import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 import { ThemePicker } from './ThemePicker';
@@ -145,6 +146,7 @@ export const EssentialsStep = ({
       actions={<SaveButton saving={profile.saving} />}
     >
       <div className="flex w-full flex-col gap-5">
+        <LanguagePicker />
         <NameField
           name={name}
           error={nameError && t(nameError)}

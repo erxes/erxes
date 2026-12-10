@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { expect, vi } from 'vite-plus/test';
 
 export const loadAssistant = () => import('~/modules/assistant/AssistantPanel');
@@ -20,6 +21,11 @@ export const waitForGreeting = () =>
   vi.waitFor(() => expect(panelText()).toContain('Ask me anything'), { timeout: 3000 });
 
 export const composerFocused = () => document.activeElement?.tagName === 'TEXTAREA';
+
+export const newChat = () =>
+  act(async () => {
+    assistantPanel()?.querySelector<HTMLButtonElement>('button[aria-label="New chat"]')?.click();
+  });
 
 export const starters = () =>
   [...(assistantPanel()?.querySelectorAll('ul[aria-label="Suggestions"] button') ?? [])].map(

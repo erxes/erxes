@@ -1,9 +1,11 @@
 import { storedFamily } from 'erxes-ui';
+import { atom } from 'jotai';
 import { z } from 'zod';
+import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { NOTHING_PICKED } from '../setup/basicsChoices';
 
-const ONBOARDING_STEPS = ['profile', 'who', 'start', 'last'] as const;
+const ONBOARDING_STEPS = ['profile', 'who', 'goal', 'last'] as const;
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
@@ -19,11 +21,13 @@ export const onboardingWhoState = storedFamily({
   initial: NOTHING_PICKED,
 });
 
-export const onboardingStartState = storedFamily({
-  key: 'erxes:onboarding:start',
-  schema: z.string().max(100).nullable(),
+export const onboardingGoalState = storedFamily({
+  key: 'erxes:onboarding:goal',
+  schema: z.string().max(120).nullable(),
   initial: null,
 });
+
+export const onboardingLandingState = atom<string>(paths.home);
 
 export const useOnboardingScope = () => {
   const { user, organization } = useSession();

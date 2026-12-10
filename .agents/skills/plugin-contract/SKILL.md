@@ -255,11 +255,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      item's "Ask helper" opens it and its card shows the item
      (`packages/create-erxes/templates/base/ui/src/modules/helper/Helper.tsx`). The `key`, the
      props and the path are the contract. `onboarding` (`TPluginOnboarding`: `roles`, at most two,
-     and `businessKinds`, at most one, each `{ key, label, hint?, icon? }`) puts the plugin's cards
-     first on the onboarding question: `roles` for members who hold one of its permissions (its
-     apps when it names none), `businessKinds` for the owner. The label is the answer core saves,
-     and the plugin's first app becomes the offered start page
-     (`apps/web/src/modules/onboarding/setup/pluginChoices.ts`). web validates these and `dashboardWidgets` when it
+     `businessKinds`, at most one, and `goals`, at most two, each `{ key, label, hint?, icon? }`)
+     puts the plugin's cards first on the onboarding questions: `roles` for members who hold one of
+     its permissions (its apps when it names none), `businessKinds` for the owner, `goals` for both. The label is the answer core saves. A goal opens the plugin's first app, and a role or
+     business of the plugin preselects it
+     (`apps/web/src/modules/onboarding/setup/goalChoices.ts`). web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the

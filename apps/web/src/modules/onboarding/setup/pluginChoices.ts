@@ -8,9 +8,9 @@ import { usePlugins } from '~/modules/plugins/usePlugins';
 
 export type PluginCardSlot = keyof LoadedPluginConfig['onboarding'];
 
-type PluginCard = OptionCard<string> & { path: string | undefined };
+type PluginCard = OptionCard<string> & { remote: string; path: string | undefined };
 
-const MOST_CARDS = 6;
+export const MOST_CARDS = 6;
 
 const MOST_APPS = 2;
 
@@ -19,16 +19,20 @@ const belongsTo = (remote: string) => (app: NavApp) =>
 
 export const usePluginCards = (slot: PluginCardSlot): PluginCard[] => {
   const { plugins } = usePlugins();
-  const { permissions } = useSession();
+  const { user, permissions } = useSession();
   const apps = useNavApps();
   const text = usePluginText();
 
   return plugins.flatMap(({ remote, plugin, config }): PluginCard[] => {
     const own = apps.filter(belongsTo(remote));
-    const mayUse = permissions.some((action) => action.startsWith(`${plugin ?? config.name}.`));
+
+    const mayUse =
+      user.role === 'owner' ||
+      permissions.some((action) => action.startsWith(`${plugin ?? config.name}.`));
+
     const declared = config.onboarding[slot];
 
-    if (slot === 'roles' && !mayUse) return [];
+    if (slot !== 'businessKinds' && !mayUse) return [];
 
     if (declared.length > 0) {
       return declared.map(({ key, label, hint, icon }) => ({
@@ -36,12 +40,15 @@ export const usePluginCards = (slot: PluginCardSlot): PluginCard[] => {
         label: text(config.name, label),
         ...(hint && { hint: text(config.name, hint) }),
         icon: icon ?? config.icon ?? own[0]?.icon ?? IconApps,
+        remote,
         path: own[0]?.path,
       }));
     }
 
     return slot === 'roles'
-      ? own.slice(0, MOST_APPS).map(({ id, label, icon, path }) => ({ key: id, label, icon, path }))
+      ? own
+          .slice(0, MOST_APPS)
+          .map(({ id, label, icon, path }) => ({ key: id, label, icon, remote, path }))
       : [];
   });
 };
@@ -49,9 +56,10 @@ export const usePluginCards = (slot: PluginCardSlot): PluginCard[] => {
 const sameLabel = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
-export const pluginCardsFirst = (
-  pluginCards: OptionCard<string>[],
-  coreCards: OptionCard<string>[],
+export const pluginCardsFirst = <C extends OptionCard<string>>(
+  pluginCards: C[],
+  coreCards: C[],
+  most = MOST_CARDS,
 ) =>
   [...pluginCards, ...coreCards]
     .filter(
@@ -59,4 +67,4 @@ export const pluginCardsFirst = (
         all.findIndex(({ key, label }) => key === card.key || sameLabel(label, card.label)) ===
         index,
     )
-    .slice(0, MOST_CARDS);
+    .slice(0, most);

@@ -4,9 +4,12 @@ import {
   answer,
   button,
   callsTo,
+  cards,
   checked,
   click,
+  CORE_GOALS,
   heading,
+  landed,
   pick,
   remember,
   render,
@@ -43,7 +46,7 @@ afterEach(() => {
 
 const ROLE = 'What is your role?';
 const BUSINESS = 'What kind of business is Acme?';
-const START = 'Where should erxes open first?';
+const GOAL = 'What do you want to do first?';
 const UPDATES = 'Where should updates reach you?';
 
 const CORE_ROLES = [
@@ -54,11 +57,6 @@ const CORE_ROLES = [
   'Management: Team and reports',
   'Other',
 ];
-
-const cards = () =>
-  [...document.querySelectorAll('[role="radio"]')].map((card) =>
-    [...card.querySelectorAll('.font-medium, .text-xs')].map((part) => part.textContent).join(': '),
-  );
 
 const toWho = async (title = ROLE) => {
   await render();
@@ -90,8 +88,8 @@ describe('the role question with only core', () => {
     expect(cards()).toEqual(CORE_ROLES);
 
     await answer('Sales');
-    await onQuestion(START);
-    expect(checked('Home')).toBe(true);
+    await onQuestion(GOAL);
+    expect(cards()).toEqual(CORE_GOALS);
   });
 
   it('lists the plugins again on Try again, keeping core’s roles meanwhile', async () => {
@@ -140,35 +138,43 @@ describe('the role question with plugins', () => {
     ]);
   });
 
-  it('saves the plugin picked as the role and offers its app to open first', async () => {
+  it('saves the plugin picked as the role and suggests its app as the first goal', async () => {
     stubbed.permissions = ['sales.deals.view', 'frontline.inbox.view'];
     await toWho();
     await answer('Frontline');
 
-    await onQuestion(START);
+    await onQuestion(GOAL);
     expect(callsTo('/assistant/memories')).toEqual([
       { key: 'member_profile', content: 'Frontline' },
     ]);
+    expect(cards()).toEqual([
+      'Frontline',
+      'Import customers: From Excel or CSV',
+      'Track leads: From first contact to sale',
+      'Add products: Names, prices, categories',
+      'Message customers: Email or SMS to many',
+      'Look around first: Set up later',
+    ]);
     expect(checked('Frontline')).toBe(true);
-    expect(checked('Home')).toBe(false);
 
     await click('Continue');
     await onQuestion(UPDATES);
-    expect(callsTo('/auth/appearance')).toEqual([{ startPage: 'frontline' }]);
+    await click('Enter workspace');
+    await vi.waitFor(() => expect(landed()).toBe('/frontline'));
   });
 
-  it('keeps Home when the member chose it over their plugin’s app', async () => {
+  it('keeps the goal the member chose over their plugin’s', async () => {
     stubbed.permissions = ['frontline.inbox.view'];
     await toWho();
     await answer('Frontline');
-    await onQuestion(START);
-    await answer('Home');
+    await onQuestion(GOAL);
+    await answer('Look around first');
     await onQuestion(UPDATES);
 
     await click('Back');
 
-    await onQuestion(START);
-    expect(checked('Home')).toBe(true);
+    await onQuestion(GOAL);
+    expect(checked('Look around first')).toBe(true);
     expect(checked('Frontline')).toBe(false);
 
     await click('Continue');
@@ -177,8 +183,8 @@ describe('the role question with plugins', () => {
     await onQuestion(UPDATES);
     await click('Back');
 
-    await onQuestion(START);
-    expect(checked('Home')).toBe(true);
+    await onQuestion(GOAL);
+    expect(checked('Look around first')).toBe(true);
     expect(checked('Frontline')).toBe(false);
   });
 
@@ -194,16 +200,6 @@ describe('the role question with plugins', () => {
 
     await onQuestion(ROLE);
     expect(checked('Front desk')).toBe(true);
-  });
-
-  it('keeps a start page saved before over the picked plugin’s app', async () => {
-    stubbed.permissions = ['frontline.inbox.view'];
-    stubbed.startPage = 'contacts';
-    await toWho();
-    await answer('Frontline');
-
-    await onQuestion(START);
-    expect(checked('Contacts')).toBe(true);
   });
 
   it('leaves out a plugin the member has no permission in', async () => {
@@ -251,7 +247,7 @@ describe('the role question with plugins', () => {
     ]);
 
     await answer('Housekeeping');
-    await onQuestion(START);
+    await onQuestion(GOAL);
     expect(checked('Hotel')).toBe(true);
   });
 });
@@ -280,7 +276,7 @@ describe('the business question with plugins', () => {
     ]);
 
     await answer('Hotel');
-    await onQuestion(START);
+    await onQuestion(GOAL);
     expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Hotel' }]);
     expect(checked('Hotel')).toBe(true);
   });
@@ -324,17 +320,20 @@ describe('while a plugin is still loading', () => {
     expect(cards().slice(0, 2)).toEqual(['Frontline', 'Sales: Leads']);
   });
 
-  it('waits on the start question, then draws every card at once', async () => {
-    const arrive = installSlow('frontline');
+  it('waits on the goal question, then draws every card at once', async () => {
+    const arrive = installSlow('frontline', {
+      onboarding: { goals: [{ key: 'reply', label: 'Answer customers' }] },
+    });
 
-    remember('o1:u1', 'start');
+    stubbed.permissions = ['frontline.inbox.view'];
+    remember('o1:u1', 'goal');
     await render();
     await settle();
     expect(cards()).toEqual([]);
 
     await arrive();
 
-    await onQuestion(START);
-    expect(cards()).toContain('Frontline');
+    await onQuestion(GOAL);
+    expect(cards()[0]).toBe('Answer customers');
   });
 });

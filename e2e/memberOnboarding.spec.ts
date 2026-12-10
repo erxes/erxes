@@ -24,11 +24,13 @@ const grant = (page: Page, permissions: string[]) =>
 
 test.beforeEach(connectFakeModel);
 
-test('an invited member picks their role, start page and updates, one screen at a time', async ({
+test('an invited member picks their role, first goal and updates, one screen at a time', async ({
   browser,
   api,
   baseURL,
 }) => {
+  test.setTimeout(60_000);
+
   const page = await signInAsNewMember(browser, api);
 
   await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
@@ -41,9 +43,9 @@ test('an invited member picks their role, start page and updates, one screen at 
   await page.getByRole('radio', { name: /^Sales/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-  await expect(title(page, 'Where should erxes open first?')).toBeVisible();
+  await expect(title(page, 'What do you want to do first?')).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('radio', { name: /^Contacts/ }).click();
+  await page.getByRole('radio', { name: /^Track leads/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
@@ -60,13 +62,13 @@ test('an invited member picks their role, start page and updates, one screen at 
   await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Enter workspace' }).click();
-  await expect(page).toHaveURL(/\/contacts\/customers$/);
+  await expect(page).toHaveURL(/\/contacts\/leads$/);
 
   const panel = assistant(page);
 
   await expect(panel.getByRole('heading', { name: 'Ask me anything' })).toBeVisible();
   await expect(panel.getByRole('list', { name: 'Suggestions' }).getByRole('button')).toHaveText([
-    'Where should I start?',
+    'Track leads',
     'What can you do?',
     'Show me around',
     'Who is on our team?',
@@ -78,17 +80,20 @@ test('an invited member picks their role, start page and updates, one screen at 
 
   await expect(own.auth.me()).resolves.toMatchObject({
     user: { onboardedAt: expect.any(String), fullName: 'Mia Member' },
-    appearance: { startPage: 'contacts' },
+    appearance: { startPage: null },
   });
   await expect(own.notifications.settings()).resolves.toMatchObject({ email: false });
   await expect(own.assistant.memories()).resolves.toMatchObject({
-    data: [expect.objectContaining({ key: 'member_profile', content: 'Sales' })],
+    data: expect.arrayContaining([
+      expect.objectContaining({ key: 'member_profile', content: 'Sales' }),
+      expect.objectContaining({ key: 'first_goal', content: 'Track leads' }),
+    ]),
   });
 
   await page.context().close();
 });
 
-test('an invited member picks one of their plugins and erxes offers to open on it', async ({
+test('an invited member picks one of their plugins and erxes suggests it as the first goal', async ({
   browser,
   api,
   baseURL,
@@ -122,7 +127,7 @@ test('an invited member picks one of their plugins and erxes offers to open on i
   await page.getByRole('radio', { name: 'Frontline' }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-  await expect(title(page, 'Where should erxes open first?')).toBeVisible();
+  await expect(title(page, 'What do you want to do first?')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Frontline' })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -133,9 +138,11 @@ test('an invited member picks one of their plugins and erxes offers to open on i
 
   const own = coreClient(page.request, baseURL);
 
-  await expect(own.auth.me()).resolves.toMatchObject({ appearance: { startPage: 'frontline' } });
   await expect(own.assistant.memories()).resolves.toMatchObject({
-    data: [expect.objectContaining({ key: 'member_profile', content: 'Frontline' })],
+    data: expect.arrayContaining([
+      expect.objectContaining({ key: 'member_profile', content: 'Frontline' }),
+      expect.objectContaining({ key: 'first_goal', content: 'Frontline' }),
+    ]),
   });
 
   await page.context().close();
@@ -157,15 +164,16 @@ test('a member who may not chat with the assistant gets three screens, without t
   await expect(page.getByRole('list', { name: 'Step 1 of 3' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
-  await expect(title(page, 'Where should erxes open first?')).toBeVisible();
+  await expect(title(page, 'What do you want to do first?')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Step 2 of 3' })).toBeVisible();
-  await page.getByRole('radio', { name: /^Home/ }).click();
+  await expect(page.getByRole('radio', { name: /^Look around first/ })).toBeVisible();
+  await page.getByRole('radio', { name: /^Track leads/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Enter workspace' }).click();
-  await expect(page).not.toHaveURL(/\/welcome$/);
+  await expect(page).toHaveURL(/\/contacts\/leads$/);
   await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toBeHidden();
   await expect(assistant(page)).toBeHidden();
 

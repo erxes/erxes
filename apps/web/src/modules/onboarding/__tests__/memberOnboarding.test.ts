@@ -10,7 +10,7 @@ import {
   heading,
   assistantPanel,
   composerFocused,
-  home,
+  landed,
   starters,
   pick,
   remember,
@@ -44,23 +44,26 @@ afterEach(() => {
 });
 
 describe('an invited member who may chat with the assistant', () => {
-  it('answers their role, start page and updates, then enters the workspace', async () => {
+  it('answers their role, first goal and updates, then enters the workspace', async () => {
     state.providers = [AI];
     await render();
 
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
     expect(stepLabel()).toBe('Step 1 of 4');
-    expect(stepNames()).toEqual(['Profile', 'Role', 'Start', 'Updates']);
+    expect(stepNames()).toEqual(['Profile', 'Role', 'Goal', 'Updates']);
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('What is your role?'));
     await answer('Sales');
-    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
     expect(callsTo('/assistant/memories')).toEqual([{ key: 'member_profile', content: 'Sales' }]);
 
-    await answer('Contacts');
+    await answer('Track leads');
     await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
-    expect(callsTo('/auth/appearance')).toEqual([{ startPage: 'contacts' }]);
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'member_profile', content: 'Sales' },
+      { key: 'first_goal', content: 'Track leads' },
+    ]);
     expect(text()).not.toContain('Invite teammates');
     expect(text()).not.toContain('Connect AI');
     expect(button('Set up with AI')).toBeUndefined();
@@ -73,11 +76,12 @@ describe('an invited member who may chat with the assistant', () => {
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(home()).toBe('Home'));
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    expect(callsTo('/auth/appearance')).toEqual([]);
     await waitForGreeting();
     expect(starters()).toEqual([
-      'Where should I start?',
+      'Track leads',
       'What can you do?',
       'Show me around',
       'Who is on our team?',
@@ -111,23 +115,23 @@ describe('an invited member without the assistant', () => {
     await render();
 
     await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 3'));
-    expect(stepNames()).toEqual(['Profile', 'Start', 'Updates']);
+    expect(stepNames()).toEqual(['Profile', 'Goal', 'Updates']);
     await click('Continue');
 
-    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
     expect(stepLabel()).toBe('Step 2 of 3');
 
     await click('Back');
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
     await click('Continue');
 
-    await answer('Contacts');
+    await answer('Track leads');
     await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
     expect(stepLabel()).toBe('Step 3 of 3');
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(home()).toBe('Home'));
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
     expect(callsTo('/assistant/memories')).toEqual([]);
     await settle();
     expect(assistantPanel()).toBeNull();

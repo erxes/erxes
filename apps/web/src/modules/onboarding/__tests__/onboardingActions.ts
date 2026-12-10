@@ -74,3 +74,8 @@ export const submit = async (element: Element | null) => {
     element?.closest('form')?.requestSubmit();
   });
 };
+
+export const cards = () =>
+  [...document.querySelectorAll('[role="radio"]')].map((card) =>
+    [...card.querySelectorAll('.font-medium, .text-xs')].map((part) => part.textContent).join(': '),
+  );
