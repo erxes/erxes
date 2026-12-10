@@ -1,3 +1,4 @@
+import { newId } from '@erxes/core-db';
 import { SignJWT } from 'jose';
 import { once } from 'node:events';
 import { createServer, type Server, type ServerResponse } from 'node:http';
@@ -14,6 +15,7 @@ export const handoff = (email: string) =>
   new SignJWT({ user: { email } })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setIssuedAt()
+    .setJti(newId())
     .setExpirationTime('5m')
     .sign(new TextEncoder().encode(HANDOFF_SECRET));
 
@@ -26,6 +28,12 @@ export interface WorkspaceBody {
   owner?: { email: string };
   status?: string;
   stripeCustomerId?: string;
+}
+
+interface OwnerBody {
+  email: string;
+  fullName?: string;
+  previousEmail?: string;
 }
 
 /** A subscription item as Stripe lists it: the price's product is its id. */
@@ -149,7 +157,7 @@ export const useSaas = (server: ReturnType<typeof useTestServer>) => {
   const fromErxesIo = async (
     method: string,
     path: string,
-    body?: WorkspaceBody,
+    body?: WorkspaceBody | OwnerBody,
     token = PLATFORM_TOKEN,
   ) => {
     const response = await fetch(server.url(`/core/v1/saas${path}`), {
