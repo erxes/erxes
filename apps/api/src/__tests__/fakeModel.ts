@@ -1,9 +1,9 @@
 import { once } from 'node:events';
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { AssistantProvider } from '@erxes/core-contract';
+import type { AssistantProvider, coreContract } from '@erxes/core-contract';
+import type { ContractRouterClient } from '@orpc/contract';
 import { z } from 'zod';
-import type { CoreClient } from './support';
 
 const ChatRequest = z.looseObject({
   model: z.string(),
@@ -174,7 +174,7 @@ const jsonReply = (res: ServerResponse, reply: Answer) => {
 };
 
 export const connectProvider = (
-  client: CoreClient,
+  client: ContractRouterClient<typeof coreContract>,
   apiKey: string,
   provider: AssistantProvider = 'kimi',
   name = `${provider} (tests)`,
