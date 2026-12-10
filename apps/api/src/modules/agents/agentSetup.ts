@@ -29,9 +29,9 @@ import { KNOWLEDGE_GUIDE, knowledgeTool } from './knowledgeTool';
 import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
 import type { AgentToolCall } from './tool';
 
-const API_GUIDE = `Use searchApi to find what you can do and callApi to do it. Never make up prices, stock, dates or order details: read them from the API or your instructions. Money from the API is in its currency's smallest unit, as erxes keeps it: divide by 100 before you show it, so 150000 MNT is ₮1,500 and 134000 USD is $1,340. To show a product, a picture or a payment link, call show with what they gave you. When a call is refused or fails and no other call does the job, don't try it again: call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
-
 const OFFER_A_PERSON = `When you can't tell what the customer means, ask one short question. When you don't know the answer, say so plainly, tell them what you do know, and ask if they'd like a person to help. Never call handOff just because you don't know something, aren't sure of it or need it confirmed. Call it only when the customer asks for a person or says yes to one, or when your instructions above say to hand over in that case, with the reason for the team and one short line telling the customer, in their language, that a person will reply. Never ask a question in the turn you call it.`;
+
+const API_GUIDE = `Use searchApi to find what you can do and callApi to do it. Never make up prices, stock, dates or order details: read them from the API or your instructions. Money from the API is in its currency's smallest unit, as erxes keeps it: divide by 100 before you show it, so 150000 MNT is ₮1,500 and 134000 USD is $1,340. To show a product, a picture or a payment link, call show with what they gave you. When a call is refused or fails and no other call does the job, don't try it again: call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply. ${OFFER_A_PERSON}`;
 
 const INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you know. Never make up prices, dates or details they don't give. ${OFFER_A_PERSON}`;
 
