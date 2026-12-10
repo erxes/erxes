@@ -26,7 +26,7 @@ export const SplitFrame = ({
           !header && 'lg:hidden',
         )}
       >
-        <Logo className="col-start-1 row-start-1 h-6 text-foreground lg:hidden" />
+        <Logo className="col-start-1 row-start-1 h-6 w-auto text-foreground lg:hidden" />
         {header}
       </header>
       {children}
