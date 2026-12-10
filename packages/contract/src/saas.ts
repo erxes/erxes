@@ -22,6 +22,11 @@ export type PluginAccess = z.infer<typeof PluginAccess>;
 
 export const OrganizationStatus = z.enum(ORGANIZATION_STATUSES);
 
+const SaasOwner = z.object({
+  email: z.string().trim().check(z.email()).max(254),
+  fullName: z.string().trim().max(200).optional(),
+});
+
 /**
  * erxes.io → core: create (or rename, or enable/disable) an organisation's
  * workspace. `PUT /core/v1/saas/organizations/{id}` with
@@ -34,12 +39,7 @@ export const SaasWorkspace = z.object({
     name: z.string().trim().min(1).max(100),
   }),
   /** The owner, when the workspace is new here (signs in through erxes.io's hand-off). */
-  owner: z
-    .object({
-      email: z.string().trim().check(z.email()).max(254),
-      fullName: z.string().trim().max(200).optional(),
-    })
-    .optional(),
+  owner: SaasOwner.optional(),
   status: OrganizationStatus.optional(),
   /** The organisation's Stripe customer, where core reads its plugins and bundles. */
   stripeCustomerId: z
@@ -51,6 +51,12 @@ export const SaasWorkspace = z.object({
 });
 
 export type SaasWorkspace = z.infer<typeof SaasWorkspace>;
+
+export const SaasOwnerChange = SaasOwner.extend({
+  previousEmail: SaasOwner.shape.email.optional(),
+});
+
+export type SaasOwnerChange = z.infer<typeof SaasOwnerChange>;
 
 export const SubscriptionInfo = z.object({
   /** False on self-hosted installations: every plugin, no tiers. */

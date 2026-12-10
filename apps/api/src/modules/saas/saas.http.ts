@@ -1,4 +1,4 @@
-import { SaasWorkspace } from '@erxes/core-contract';
+import { SaasOwnerChange, SaasWorkspace } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import express, { Router, type Request, type Response } from 'express';
 import { config } from '~/config';
@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { refreshEntitlements } from './entitlements';
 import { redeemHandoff } from './handoff';
+import { setWorkspaceOwner } from './owner';
 import { applyWorkspace, platformAuthorized, workspaceUsage } from './workspace';
 
 /**
@@ -51,6 +52,16 @@ saasRouter.put('/organizations/:id', express.json({ limit: '64kb' }), async (req
   const result = await applyWorkspace(req.params.id, parsed.data);
 
   res.status(result.created ? 201 : 200).json(result);
+});
+
+saasRouter.put('/organizations/:id/owner', express.json({ limit: '64kb' }), async (req, res) => {
+  requirePlatform(req);
+
+  const parsed = SaasOwnerChange.safeParse(req.body);
+
+  if (!parsed.success) throw invalidInput(parsed.error);
+
+  res.json(await setWorkspaceOwner(req.params.id, parsed.data));
 });
 
 saasRouter.post('/organizations/:id/refresh', async (req, res) => {
