@@ -273,6 +273,7 @@ describe('the last screen', () => {
     await vi.waitFor(() => expect(callsTo('/assistant/providers').length).toBeGreaterThan(1));
     await settle();
     expect(assistantPanel()).toBeNull();
+    expect(text()).not.toContain('Could not open the assistant');
   });
 
   it('enters the workspace with the assistant asked to set it up when AI is connected', async () => {
@@ -301,8 +302,7 @@ describe('the last screen', () => {
     await click('Enter workspace');
 
     await vi.waitFor(() => expect(home()).toBe('Home'));
-    await vi.waitFor(() => expect(callsTo('/assistant/providers').length).toBeGreaterThan(1));
-    await settle();
+    await vi.waitFor(() => expect(text()).toContain('Could not open the assistant'));
     expect(assistantPanel()).toBeNull();
   });
 });

@@ -386,10 +386,10 @@ export type TAssistantAgent = {
 export type TOnboardingCard = {
   /** Unique within its list, at most 40 characters, e.g. `front-desk`. */
   key: string;
-  /** Its English text, which is also the answer core saves. */
+  /** Its English text; core shows the plugin's translation when it has one, and saves what it shows. */
   label: string;
   hint?: string;
-  icon?: React.ElementType;
+  icon?: React.ComponentType<{ className?: string }>;
 };
 
 /**

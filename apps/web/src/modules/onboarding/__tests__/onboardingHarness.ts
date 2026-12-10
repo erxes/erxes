@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'erxes-ui';
 import { createStore, Provider } from 'jotai';
 import { RESET } from 'jotai/utils';
 import { act, createElement, type ReactElement } from 'react';
@@ -18,6 +19,7 @@ import {
 import { MainOnboarding } from '../MainOnboarding';
 import {
   type OnboardingStep,
+  onboardingStartState,
   onboardingStepState,
   onboardingWhoState,
 } from '../state/onboardingState';
@@ -227,6 +229,7 @@ const forget = () => {
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingWhoState(scope), RESET);
+    store.set(onboardingStartState(scope), RESET);
   }
 
   store.set(assistantOpenState, RESET);
@@ -266,6 +269,7 @@ const loadPage = () => {
   for (const scope of SCOPES) {
     onboardingStepState.remove(scope);
     onboardingWhoState.remove(scope);
+    onboardingStartState.remove(scope);
   }
 };
 
@@ -301,6 +305,7 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
                   createElement(Route, { path: '/welcome', element: page }),
                   createElement(Route, { path: '/', element: createElement(Home) }),
                 ),
+                createElement(Toaster),
               ),
             ),
           ),

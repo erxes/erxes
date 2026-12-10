@@ -15,8 +15,14 @@ export const onboardingStepState = storedFamily({
 
 export const onboardingWhoState = storedFamily({
   key: 'erxes:onboarding:who',
-  schema: z.object({ keys: z.array(z.string().max(80)).max(1), other: z.string().max(120) }),
+  schema: z.object({ keys: z.array(z.string().max(120)).max(1), other: z.string().max(120) }),
   initial: NOTHING_PICKED,
+});
+
+export const onboardingStartState = storedFamily({
+  key: 'erxes:onboarding:start',
+  schema: z.string().max(100).nullable(),
+  initial: null,
 });
 
 export const useOnboardingScope = () => {

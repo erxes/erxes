@@ -2,10 +2,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   answer,
+  button,
   callsTo,
   checked,
   click,
   heading,
+  pick,
   remember,
   render,
   reset,
@@ -64,6 +66,11 @@ const toWho = async (title = ROLE) => {
   await vi.waitFor(() => expect(heading()).toBe(title));
 };
 
+const reload = async () => {
+  unmount();
+  await render();
+};
+
 const onQuestion = (title: string) => vi.waitFor(() => expect(heading()).toBe(title));
 
 const quietly = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -85,6 +92,21 @@ describe('the role question with only core', () => {
     await answer('Sales');
     await onQuestion(START);
     expect(checked('Home')).toBe(true);
+  });
+
+  it('lists the plugins again on Try again, keeping core’s roles meanwhile', async () => {
+    quietly();
+    install('frontline', {});
+    stubbed.permissions = ['frontline.inbox.view'];
+    state.failing.add('/core/v1/plugins');
+    await toWho();
+    expect(cards()).toEqual(CORE_ROLES);
+
+    state.failing.clear();
+    await click('Try again');
+
+    await vi.waitFor(() => expect(cards().slice(0, 2)).toEqual(['Frontline', 'Sales: Leads']));
+    expect(button('Try again')).toBeUndefined();
   });
 
   it('leaves out a plugin whose UI doesn’t load', async () => {
@@ -148,6 +170,30 @@ describe('the role question with plugins', () => {
     await onQuestion(START);
     expect(checked('Home')).toBe(true);
     expect(checked('Frontline')).toBe(false);
+
+    await click('Continue');
+    await onQuestion(UPDATES);
+    await reload();
+    await onQuestion(UPDATES);
+    await click('Back');
+
+    await onQuestion(START);
+    expect(checked('Home')).toBe(true);
+    expect(checked('Frontline')).toBe(false);
+  });
+
+  it('keeps a pick with the longest plugin and card names over a reload', async () => {
+    const name = 'p'.repeat(57);
+
+    install(name, { onboarding: { roles: [{ key: 'k'.repeat(40), label: 'Front desk' }] } });
+    stubbed.permissions = [`${name}.rooms.view`];
+    await toWho();
+    await pick('Front desk');
+    await vi.waitFor(() => expect(checked('Front desk')).toBe(true));
+    await reload();
+
+    await onQuestion(ROLE);
+    expect(checked('Front desk')).toBe(true);
   });
 
   it('keeps a start page saved before over the picked plugin’s app', async () => {

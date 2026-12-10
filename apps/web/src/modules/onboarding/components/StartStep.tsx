@@ -1,5 +1,5 @@
 import { Spinner } from 'erxes-ui';
-import { useAtomValue } from 'jotai';
+import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { OptionCards } from '~/components/OptionCards';
 import { useAppearance } from '~/modules/appearance/useAppearance';
@@ -8,7 +8,11 @@ import { useOnboardingFlow } from '../flow';
 import { ONBOARDING_NS } from '../i18n';
 import { HOME, useStartOptions } from '../setup/basicsChoices';
 import { usePluginCards } from '../setup/pluginChoices';
-import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
+import {
+  onboardingStartState,
+  onboardingWhoState,
+  useOnboardingScope,
+} from '../state/onboardingState';
 import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 
@@ -27,28 +31,18 @@ const useWhoApp = () => {
   return usePluginCards(who.slot).find(({ key }) => keys.includes(key))?.path;
 };
 
-export const StartStep = ({
-  tapped,
-  onTap,
-  onNext,
-  onBack,
-}: {
-  tapped: string | null;
-  onTap: (key: string) => void;
-  onNext: () => void;
-  onBack: () => void;
-}) => {
+export const StartStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => void }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const options = useStartOptions(t('start-home'));
   const { appearance, saving, setAppearance } = useAppearance();
   const { loading } = usePlugins();
   const whoApp = useWhoApp();
+  const [chosen, setChosen] = useAtom(onboardingStartState(useOnboardingScope()));
 
-  const offered = [appearance.startPage, whoApp].find((path) =>
-    options.some((option) => option.key === path),
-  );
-
-  const picked = tapped ?? offered ?? HOME;
+  const picked =
+    [chosen, appearance.startPage, whoApp].find((path) =>
+      options.some((option) => option.key === path),
+    ) ?? HOME;
 
   const save = () => {
     if (saving) return;
@@ -72,7 +66,7 @@ export const StartStep = ({
         selected={[picked]}
         disabled={saving}
         arrowsPick={false}
-        onPick={onTap}
+        onPick={setChosen}
         onConfirm={save}
       />
     </Question>
