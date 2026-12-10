@@ -79,6 +79,17 @@ describe("a file's text", () => {
     expect(read.text).toContain('Баталгаа 12 сар.');
   });
 
+  it('gives the start of a JSON file too long to give whole, and says so', async () => {
+    const read = await reading(
+      'numbers.json',
+      'application/json',
+      Buffer.from(JSON.stringify(Array.from({ length: 1_100_000 }, () => 1))),
+    );
+
+    expect(read.truncated).toBe(true);
+    expect(read.text).toHaveLength(2_000_000);
+  });
+
   it('says why a file has no text to give', async () => {
     await expect(reading('photo.png', 'image/png', Buffer.from('x'))).rejects.toMatchObject({
       status: 400,

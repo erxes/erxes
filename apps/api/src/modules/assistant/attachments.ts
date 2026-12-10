@@ -162,6 +162,7 @@ const contentOf = async (
   file: AssistantAttachment,
   bytes: Buffer,
   maxChars = ASSISTANT_TEXT_MAX,
+  outline = true,
 ): Promise<FileContent> => {
   if (AssistantImageType.safeParse(file.contentType).success) {
     const mediaType = imageTypeOf(bytes);
@@ -186,7 +187,7 @@ const contentOf = async (
 
   return {
     kind: 'text',
-    ...plainText(bytes, maxChars, file.contentType === 'application/json'),
+    ...plainText(bytes, maxChars, outline && file.contentType === 'application/json'),
     scanned: false,
   };
 };
@@ -195,10 +196,11 @@ export const readOne = async (
   file: AssistantAttachment,
   bytes: Promise<{ body: Buffer }>,
   maxChars?: number,
+  outline?: boolean,
 ): Promise<FileContent> => {
   const { body } = await withTimeout(bytes, READ_TIMEOUT_MS, 'Reading the file took too long');
 
-  return contentOf(file, body, maxChars);
+  return contentOf(file, body, maxChars, outline);
 };
 
 const reasonOf = (error: unknown) => {

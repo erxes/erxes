@@ -11,7 +11,7 @@ import { deliverToPlugin } from '~/modules/plugins/pluginDelivery';
 
 const TIMEOUT_MS = 10_000;
 
-const KNOWLEDGE_MAX_BYTES = 128_000;
+const KNOWLEDGE_MAX_BYTES = 200_000;
 
 const log = logger.child({ component: 'agents' });
 

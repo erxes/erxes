@@ -50,7 +50,7 @@ const readText = async (orgId: string, file: AssistantAttachment) => {
   );
 
   try {
-    const content = await readOne(file, bytes, TEXT_MAX);
+    const content = await readOne(file, bytes, TEXT_MAX, false);
 
     if (content.kind === 'image' || content.scanned) {
       throw new DocumentTextError('The PDF has no text in it: its pages are probably scanned');

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { closeAgents } from '~/modules/agents/host';
@@ -51,13 +51,16 @@ describe("a plugin agent's knowledge", () => {
     await connectProvider(t.owner(), KEY);
   });
 
+  beforeEach(() => {
+    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, knowledge: true });
+  });
+
   afterAll(async () => {
     await closeAgents();
     await Promise.all([model.close(), hr.close()]);
   });
 
   it('answers from what the plugin finds for that agent', async () => {
-    hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, knowledge: true });
     hr.answers.agentKnowledge = () => ({ data: [REFUNDS] });
     searchThen('refund');
 
