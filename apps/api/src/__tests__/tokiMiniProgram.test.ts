@@ -7,11 +7,30 @@ import { fakeGateway, tugrugInvoice as invoice, urlOf } from './fakeGateway';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
-/** Toki's mini program saying a payment completed, with what else it names. */
+/** Toki's sandbox mini program saying a payment completed, with what else it names. */
 const completed = (data: Record<string, unknown>) =>
   fakeGateway([
     ['/transaction-status', { statusCode: 200, data: { status: 'COMPLETED', ...data } }],
   ]);
+
+/** Toki's third-party API: its login, and each payment's status by the id it is asked with. */
+const thirdParty = (statuses: Record<string, Record<string, unknown>>) =>
+  fakeGateway([
+    ['/auth/token', { code: 200, data: { accessToken: 'login-token' } }],
+    ...Object.entries(statuses).map(([id, data]): [string, unknown] => [
+      `/payment-request/status?requestId=${id}`,
+      { code: 200, data },
+    ]),
+  ]);
+
+/** What Toki answers for a real Toki-app payment, as it would for this ₮1,500 one. */
+const paid = {
+  status: 'COMPLETED',
+  transNumber: '173878246',
+  fee: 75,
+  merchantId: 'm',
+  amount: 1500,
+};
 
 describe('Toki mini program', () => {
   it('Toki without QR credentials gives only the mini program, settled from its callback', async () => {
@@ -79,13 +98,13 @@ describe('Toki mini program', () => {
     expect(gateway.calls).toHaveLength(1);
   });
 
-  it('Toki refuses a completed mini-program payment Toki says was for another order or amount', async () => {
+  it('Toki refuses a completed sandbox payment Toki says was for another order or amount', async () => {
     const state = { tokiOrderId: 'inv1', tokiTransRequestId: 'trq-1', tokiPayerToken: 't' };
 
     for (const data of [{ orderId: 'inv2' }, { amount: 99 }, { merchantId: 'other' }]) {
       const { payments, client } = openGateway(
         'toki',
-        { merchantId: 'm' },
+        { merchantId: 'm', sandbox: true },
         { fetch: completed(data).fetch, cacheKey: 'toki-mini-mismatch' },
       );
 
@@ -126,6 +145,105 @@ describe('Toki mini program', () => {
     // With the QR unpaid too, the check fails with Toki's reason, as before.
     await expect(check('PENDING')).rejects.toThrow(/Invalid token provided/);
   });
+
+  it('Toki in production needs the username and password, which confirm every payment', () => {
+    for (const keys of [{ merchantId: 'm' }, { merchantId: 'm', username: 'u' }])
+      expect(() => openGateway('toki', keys)).toThrow(/username and password/);
+
+    expect(() => openGateway('toki', { merchantId: 'm', sandbox: true })).not.toThrow();
+  });
+
+  it('Toki in production asks its third-party API, with its login, whether a Toki-app payment was paid', async () => {
+    const gateway = thirdParty({
+      'trq-1': paid,
+      'txn-1': paid,
+      'trq-approved': { ...paid, status: 'APPROVED' },
+      'trq-pending': { status: 'PENDING' },
+      'trq-other-shop': { ...paid, merchantId: 'other' },
+      'trq-other-amount': { ...paid, amount: 99 },
+      'trq-no-number': { ...paid, transNumber: null },
+    });
+
+    const { payments, client } = openGateway(
+      'toki',
+      { merchantId: 'm', username: 'u', password: 'p' },
+      { fetch: gateway.fetch, cacheKey: 'toki-production-mini' },
+    );
+
+    // A callback without the payer token, which production doesn't use, still brings the payment.
+    expect(
+      payments.callback?.(
+        { orderID: 'inv1', transRequestId: 'trq-1', amount: 1500 },
+        { invoiceId: 'inv1', amount: 150_000 },
+      ),
+    ).toEqual({ tokiTransRequestId: 'trq-1' });
+
+    const check = (tokiTransRequestId: string) =>
+      payments.check(client, {
+        gatewayInvoiceId: 'inv1',
+        amount: 150_000,
+        state: { tokiOrderId: 'inv1', tokiTransRequestId },
+      });
+
+    // Settled by Toki's transNumber, whichever of the payment's ids came in: core settles a
+    // payment id once, so one payment pays one invoice.
+    expect(await check('trq-1')).toEqual({
+      paid: true,
+      paidAmount: 150_000,
+      paymentId: '173878246',
+    });
+    expect(await check('txn-1')).toEqual({
+      paid: true,
+      paidAmount: 150_000,
+      paymentId: '173878246',
+    });
+    expect(await check('trq-approved')).toMatchObject({ paid: true });
+    expect(await check('trq-pending')).toMatchObject({ paid: false });
+
+    const asked = gateway.calls.find((call) => call.url.includes('requestId=trq-1'));
+
+    expect(asked?.method).toBe('GET');
+    expect(asked?.url).toContain(
+      'https://ms-api.toki.mn/third-party-service/v1/payment-request/status',
+    );
+    expect(asked?.auth).toBe('Bearer login-token');
+    expect(gateway.calls.some((call) => call.url.includes('/jump/'))).toBe(false);
+
+    await expect(check('trq-other-shop')).rejects.toThrow(/merchant/);
+    await expect(check('trq-other-amount')).rejects.toThrow(/amount/);
+    await expect(check('trq-no-number')).rejects.toThrow(/transNumber/);
+  });
+
+  it('Toki settles a paid QR by its transNumber, the payment id its ids also get as a Toki-app payment', async () => {
+    const qrPayment = { ...paid, status: 'APPROVED', transNumber: 'N9' };
+
+    const { payments, client } = openGateway(
+      'toki',
+      { merchantId: 'm', username: 'u', password: 'p' },
+      {
+        fetch: thirdParty({ 'qr-1': qrPayment, 'req-1': qrPayment }).fetch,
+        cacheKey: 'toki-qr-number',
+      },
+    );
+
+    expect(
+      await payments.check(client, {
+        gatewayInvoiceId: 'req-1',
+        amount: 150_000,
+        state: { tokiOrderId: 'inv1', tokiRequestId: 'req-1', tokiTransactionId: 'qr-1' },
+      }),
+    ).toEqual({ paid: true, paidAmount: 150_000, paymentId: 'N9' });
+
+    // The QR's id sent as another invoice's Toki-app payment: the same payment id, which core
+    // settles only once.
+    expect(
+      await payments.check(client, {
+        gatewayInvoiceId: 'inv2',
+        amount: 150_000,
+        state: { tokiOrderId: 'inv2', tokiTransRequestId: 'req-1' },
+      }),
+    ).toEqual({ paid: true, paidAmount: 150_000, paymentId: 'N9' });
+  });
 });
 
 /** A ₮1,500 order's invoice. */
@@ -145,12 +263,12 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
   /** Whether a payment by the payer token `later` has completed at Toki yet. */
   let laterDone = false;
 
-  /** Toki's mini program: a payment completes once its payer token is `good` (or `later`, once `laterDone`). */
+  /** Toki's sandbox mini program: a payment completes once its payer token is `good` (or `later`, once `laterDone`). */
   beforeAll(() => {
     const realFetch = globalThis.fetch;
 
     vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
-      if (!urlOf(input).startsWith('https://apps.toki.mn/')) return realFetch(input, init);
+      if (!urlOf(input).startsWith('https://staging-apps.toki.mn/')) return realFetch(input, init);
 
       const payer = new Headers(init?.headers).get('authorization');
       const done = payer === 'bearer good' || (payer === 'bearer later' && laterDone);
@@ -180,7 +298,11 @@ describe('Toki mini program through core', { timeout: 120_000 }, () => {
     });
 
   it('gives the shop page what Toki’s buy() takes, and settles the invoice from Toki’s callback once', async () => {
-    await t.owner().integrations.connect({ name: 'Toki', key: 'toki', keys: { merchantId: 'm' } });
+    await t.owner().integrations.connect({
+      name: 'Toki',
+      key: 'toki',
+      keys: { merchantId: 'm', sandbox: true },
+    });
 
     const first = await t.hr().payments.createInvoice(order('t1'));
 
