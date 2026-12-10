@@ -76,33 +76,34 @@ export const ConnectAiCard = () => {
   if (!integration) return null;
 
   return (
-    <details className="group rounded-2xl border bg-background">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-        <IconSparkles className="size-4 text-muted-foreground" />
-        <span>{t('ai-connect')}</span>
-        <IconTip label={t('ai-connect-tip')}>
-          <button
-            type="button"
-            aria-label={t('ai-connect-tip')}
-            onClick={(event) => event.preventDefault()}
-            className="rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <IconInfoCircle className="size-4" />
-          </button>
-        </IconTip>
-        <IconChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
-      </summary>
-      <div className="flex flex-col gap-3 px-4 pb-4">
-        <OptionCards
-          look="chip"
-          label={t('ai-connect')}
-          options={providers.map((item) => ({ key: item.key, label: text(item).name }))}
-          selected={[integration.key]}
-          disabled={connecting}
-          onPick={setPicked}
-        />
-        <ProviderKeys key={integration.key} integration={integration} />
-      </div>
-    </details>
+    <div className="relative">
+      <details className="group rounded-2xl border bg-background">
+        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+          <IconSparkles className="size-4 text-muted-foreground" />
+          <span>{t('ai-connect')}</span>
+          <IconChevronRight className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-90" />
+        </summary>
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <OptionCards
+            look="chip"
+            label={t('ai-connect')}
+            options={providers.map((item) => ({ key: item.key, label: text(item).name }))}
+            selected={[integration.key]}
+            disabled={connecting}
+            onPick={setPicked}
+          />
+          <ProviderKeys key={integration.key} integration={integration} />
+        </div>
+      </details>
+      <IconTip label={t('ai-connect-tip')}>
+        <button
+          type="button"
+          aria-label={t('ai-connect-tip')}
+          className="absolute top-3 right-10 rounded-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <IconInfoCircle className="size-4" />
+        </button>
+      </IconTip>
+    </div>
   );
 };

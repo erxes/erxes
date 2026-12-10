@@ -196,3 +196,28 @@ test('a new owner who enters the workspace is greeted by the assistant', async (
     await forgetAnswers(api);
   }
 });
+
+test('a new owner without AI opens Connect AI on the last screen', async ({ page, api }) => {
+  await forgetAnswers(api);
+  await asNewOwner(page);
+  await page.route('**/core/v1/assistant/providers', (route) =>
+    route.fulfill({ json: { data: [], locked: false } }),
+  );
+  await page.goto('/welcome');
+
+  try {
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('radio', { name: /^Store/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('radio', { name: /^Contacts/ }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
+    await expect(title(page, 'Invite your team')).toBeVisible();
+    await page.getByText('Connect AI', { exact: true }).click();
+    await expect(page.getByRole('radiogroup', { name: 'Connect AI' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Set up with AI' })).toBeHidden();
+    await expectAccessibleInBothThemes(page);
+  } finally {
+    await forgetAnswers(api);
+  }
+});
