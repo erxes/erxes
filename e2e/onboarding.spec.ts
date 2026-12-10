@@ -47,6 +47,10 @@ const forgetAnswers = async (api: ReturnType<typeof coreClient>) => {
 
 const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
 
+const welcomePanel = (page: Page) => page.getByRole('complementary', { name: 'Assistant' });
+
+test.describe.configure({ mode: 'default' });
+
 test.beforeEach(connectFakeModel);
 
 test('a new owner answers four screens, then hands setup to the assistant', async ({
@@ -104,6 +108,39 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
         expect.objectContaining({ key: 'business_profile', content: 'Store' }),
       ]),
     });
+  } finally {
+    await forgetAnswers(api);
+  }
+});
+
+test('a new owner who enters the workspace is greeted by the assistant', async ({ page, api }) => {
+  await forgetAnswers(api);
+  await asNewOwner(page);
+  await page.goto('/welcome');
+
+  try {
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByRole('radio', { name: /^Store/ }).click();
+    await page.getByRole('radio', { name: /^Contacts/ }).click();
+    await expect(title(page, 'Invite your team')).toBeVisible();
+    await page.getByRole('button', { name: 'Enter workspace' }).click();
+
+    await expect(page).toHaveURL(/\/contacts\/customers$/);
+
+    const panel = welcomePanel(page);
+
+    await expect(panel.getByRole('heading', { name: 'Ask me anything' })).toBeVisible();
+    await expect(panel.getByRole('list', { name: 'Suggestions' }).getByRole('button')).toHaveText([
+      'Set up E2E Org with me',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+    await expect(panel.getByRole('textbox', { name: 'Message' })).toBeFocused();
+    await expectAccessibleInBothThemes(page);
+
+    await page.reload();
+    await expect(panel.getByRole('heading', { name: 'How can I help?' })).toBeVisible();
   } finally {
     await forgetAnswers(api);
   }

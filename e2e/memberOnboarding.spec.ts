@@ -1,4 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
+import { connectFakeModel } from './assistantPanel';
 import { coreClient, expect, expectAccessibleInBothThemes, test, unique } from './fixtures';
 
 const PASSWORD = `Mm-${unique()}${unique()}-1`;
@@ -29,6 +30,10 @@ const signInAsNewMember = async (
 };
 
 const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
+
+const assistant = (page: Page) => page.getByRole('complementary', { name: 'Assistant' });
+
+test.beforeEach(connectFakeModel);
 
 test('an invited member picks their role, start page and updates, one screen at a time', async ({
   browser,
@@ -65,6 +70,18 @@ test('an invited member picks their role, start page and updates, one screen at 
 
   await page.getByRole('button', { name: 'Enter workspace' }).click();
   await expect(page).toHaveURL(/\/contacts\/customers$/);
+
+  const panel = assistant(page);
+
+  await expect(panel.getByRole('heading', { name: 'Ask me anything' })).toBeVisible();
+  await expect(panel.getByRole('list', { name: 'Suggestions' }).getByRole('button')).toHaveText([
+    'Where should I start?',
+    'What can you do?',
+    'Show me around',
+    'Who is on our team?',
+  ]);
+  await expect(panel.getByRole('textbox', { name: 'Message' })).toBeFocused();
+  await expectAccessibleInBothThemes(page);
 
   const own = coreClient(page.request, baseURL);
 
@@ -104,6 +121,8 @@ test('a member who may not chat with the assistant gets three screens, without t
   await expectAccessibleInBothThemes(page);
   await page.getByRole('button', { name: 'Enter workspace' }).click();
   await expect(page).not.toHaveURL(/\/welcome$/);
+  await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toBeHidden();
+  await expect(assistant(page)).toBeHidden();
 
   const own = coreClient(page.request, baseURL);
 
