@@ -31,6 +31,7 @@ const generateFilterQuery = (params: IParam) => {
 
 // Shop credentials that stay server-side: the client portal token used by
 // cpPayments is sent from the portal's browser, so treat its answers as public
+// (tokiApiKey is no longer used, but may still be saved in a config)
 const CLIENT_PORTAL_HIDDEN_CONFIG = ['tokiApiKey', 'tokiPassword'];
 
 const withoutHiddenConfig = <T extends { config?: Record<string, unknown> }>(

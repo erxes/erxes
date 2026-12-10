@@ -71,33 +71,39 @@
   - Mini program: the shop page runs inside the Toki app and calls Toki's
     `buy()` bridge (`JSReceiver.buyfromShoppy` / `webkit.messageHandlers.buyfromShoppy`)
     with the `miniProgram` data `createInvoice` returns. Toki POSTs
-    `{ orderID, transRequestId, token, amount, ... }` to `/pl:payment/callback/toki`,
-    and erxes confirms it with
-    `ms-api.toki.mn/third-party-service/v1/shoppy/transaction-status`, sending
-    the customer's `token` as `Authorization: Bearer` and the shop's `api-key`
-    (`tokiApiKey`, the same key as the client portal's Toki login). The doc's
-    `apps.toki.mn/jump` host with the fixed `im_api_key: shoppy123` answers
-    "Invalid token provided" in production. `tokiEnvironment: 'staging'`
+    `{ orderID, transRequestId, token, amount, ... }` to `/pl:payment/callback/toki`.
+    In production erxes confirms it the way Toki's engineer gave it: GET
+    `ms-api.toki.mn/third-party-service/v1/payment-request/status?requestId=<transRequestId>`
+    with the QR login's token (the callback's `transactionID` works as
+    `requestId` too). Paid only when `status` is `APPROVED`, `merchantId` is
+    the configured merchant and `amount` is the transaction amount: the reply
+    names the merchant that created the payment, and Toki answers for other
+    merchants' payments too. The doc's `apps.toki.mn/jump` host with the fixed
+    `im_api_key: shoppy123` answers "Invalid token provided" in production, and
+    `third-party-service/v1/shoppy/*` does not exist. `tokiEnvironment: 'staging'`
     still uses the doc's staging host, `staging-apps.toki.mn/jump`, with that
-    key and Toki's test merchant.
+    key, the customer's `token` and Toki's test merchant.
     What the callback brought is kept in Redis before Toki is asked, so the
     invoice re-check jobs can still confirm it when Toki can't right away.
     Only the latest unconfirmed callback is kept, and it never replaces a
     confirmed payment. One order binds one Toki payment
     (`response.tokiTransRequestId`, set conditionally): a second one is
-    refused and logged for a refund. In production the mini program needs
-    the API key: `validateTokiConfig` requires it when there is no QR, and
-    without it `createInvoice` leaves out `miniProgram` (and fails when there
-    is no QR either), so nobody pays a payment that can't be confirmed.
-  - Merchant QR: only when both QR username and password are set. Logs in to
-    `ms-api.toki.mn/third-party-service` (GET `auth/token`, Basic auth) and
-    creates the QR with `payment-request/merchant-qr`. A QR failure is returned
+    refused and logged for a refund.
+  - Merchant QR: logs in to `ms-api.toki.mn/third-party-service` (GET
+    `auth/token`, Basic auth) and creates the QR with
+    `payment-request/merchant-qr`. A QR failure is returned
     as `qrError` next to the still-valid `miniProgram` data. `check()` asks
     about the QR even when a mini-program callback is stored; while that
     callback is unconfirmed, only a paid QR changes the status, so an expired
     QR doesn't stop the re-checks.
-  - `cpPayments` (client portal) leaves `tokiApiKey` and `tokiPassword` out of
-    `config`: the portal's token comes from its browser.
+  - Production needs the username and password, since both flows are
+    confirmed through that login: `validateTokiConfig` requires them, and
+    without them `createInvoice` fails, so nobody pays a payment that can't be
+    confirmed. On staging they are optional (both or neither), and without
+    them there is no QR.
+  - `cpPayments` (client portal) leaves `tokiPassword` (and `tokiApiKey`, no
+    longer used but maybe still saved) out of `config`: the portal's token
+    comes from its browser.
     The widget's `TokiForm` uses the bridge when the Toki app injected it,
     otherwise shows the QR, otherwise tells the customer to open the shop in Toki.
 
@@ -218,18 +224,24 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   then marks the key `done` for 30 days. If `add` fails it deletes only its
   own lease; a crashed request's lease simply expires. Both the callback
   route and the Golomt notification use it, because providers retry.
-- A Toki mini-program payment is paid only after Toki's `transaction-status`
-  says `COMPLETED`. The callback `amount` is required and must equal the
-  transaction amount, and any order, amount or merchant in Toki's reply must
-  match. Toki's documented reply carries only `status`, so it cannot prove
-  which order a payment was for; the binding below is what stops reuse.
-- One Toki `transRequestId` settles one transaction. `settleMiniProgramPayment`
-  is the only place it happens: after Toki confirms and before the
-  transaction is marked paid, it claims `toki_mp_claim_<transRequestId>`
-  (`SET NX`, 365 days), rejects ids already saved on another transaction, and
-  saves `response.tokiTransRequestId`. The callback and status polling both
-  go through it; a rejected or still-pending payment claims nothing.
-- The Toki customer token stays in Redis for 7 days, never in
+- A Toki mini-program payment is paid only after Toki confirms it: in
+  production `payment-request/status` says `APPROVED` with the configured
+  merchant and the transaction amount; on staging `transaction-status` says
+  `COMPLETED`, and any order, amount or merchant in that reply must match.
+  The callback `amount` is required and must equal the transaction amount.
+  Neither reply is known to say which order a payment was for (what the
+  production reply's `traceOrderId` holds is unconfirmed, so it is not used);
+  the binding below is what stops reuse.
+- One Toki payment settles one transaction. `settleMiniProgramPayment` is the
+  only place it happens: after Toki confirms and before the transaction is
+  marked paid, it claims `toki_mp_claim_<transRequestId>` and, when Toki's
+  reply has it, `toki_mp_claim_number_<transNumber>` (`SET NX`, 365 days;
+  Toki answers for a payment by more than one id), rejects ids already saved
+  on another transaction, and saves `response.tokiTransRequestId` and
+  `response.tokiTransNumber`. The callback and status polling both go
+  through it; a rejected or still-pending payment claims nothing.
+- What a Toki callback brought (`transRequestId`, and the customer token,
+  used only on staging) stays in Redis for 7 days, never in
   `transaction.response`, which GraphQL can read: `toki_mp_<transactionId>`
   once confirmed, `toki_mp_unverified_<transactionId>` for the latest
   unconfirmed callback. A newer unconfirmed callback replaces the older one;
