@@ -31,8 +31,9 @@ const PluginJob = z.object({
   /** A cron schedule in UTC (`0 3 * * *`): one job per organisation each time it comes due. */
   cron: z.string().trim().min(1).max(100).optional(),
   /**
-   * Also runs once for an organisation when it installs the plugin or approves the scopes a newer
-   * version asks for: a backfill of what the plugin could not do before.
+   * Also runs once for an organisation when it installs the plugin, approves the scopes a newer
+   * version asks for, or has the plugin when a version first declares the job: a backfill of what
+   * the plugin could not do before. A release to many starts 50 organisations a minute.
    */
   onInstall: z.boolean().optional(),
   /** Default: 8 attempts, 30 s, 6 hours. */

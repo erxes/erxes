@@ -24,7 +24,7 @@ import { licenseWarnings } from '~/modules/license/license';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { checkManifest } from './manifestChecks';
 import { manifestWarnings } from './manifestWarnings';
-import { queueInstallJobs, schedulePluginJobs } from './pluginJobs';
+import { installJobs, queueInstallJobs, schedulePluginJobs } from './pluginJobs';
 import { requestedScopes } from './requestedScopes';
 
 type PluginRow = typeof plugins.$inferSelect;
@@ -38,14 +38,14 @@ const SECRET_OVERLAP_HOURS = 24;
 /**
  * With auto-install the deployment decides the plugins, and on SaaS the plan does, so a newer
  * version's scopes are granted where it is installed, as an owner approving them on
- * Settings › Plugins would; its `onInstall` jobs run for what it could not do before.
+ * Settings › Plugins would. Returns the installations it granted them.
  */
 const approveNewScopes = async (tx: Db, plugin: string, manifest: PluginManifest) => {
-  if (!config.plugins.autoInstall && !config.saas.enabled) return;
+  if (!config.plugins.autoInstall && !config.saas.enabled) return [];
 
   const scopes = requestedScopes({ manifest });
 
-  const approved = await tx
+  return tx
     .update(pluginInstallations)
     .set({ grantedScopes: scopes, updatedAt: sql`now()` })
     .where(
@@ -56,9 +56,36 @@ const approveNewScopes = async (tx: Db, plugin: string, manifest: PluginManifest
       ),
     )
     .returning({ orgId: pluginInstallations.orgId, updatedAt: pluginInstallations.updatedAt });
+};
 
-  await inOrder(approved, (row) =>
-    queueInstallJobs(tx, row.orgId, plugin, manifest.jobs, row.updatedAt),
+const queueVersionJobs = async (
+  tx: Db,
+  plugin: string,
+  before: StoredPluginManifest | null | undefined,
+  manifest: PluginManifest,
+) => {
+  const jobs = installJobs(manifest);
+  const approved = await approveNewScopes(tx, plugin, manifest);
+
+  await queueInstallJobs(tx, plugin, jobs, approved);
+
+  const had = new Set(installJobs(before).map((job) => job.name));
+  const added = jobs.filter((job) => !had.has(job.name));
+
+  if (!added.length) return;
+
+  const granted = new Set(approved.map((row) => row.orgId));
+
+  const installed = await tx
+    .select({ orgId: pluginInstallations.orgId, updatedAt: pluginInstallations.updatedAt })
+    .from(pluginInstallations)
+    .where(and(eq(pluginInstallations.plugin, plugin), eq(pluginInstallations.status, 'active')));
+
+  await queueInstallJobs(
+    tx,
+    plugin,
+    added,
+    installed.filter((row) => !granted.has(row.orgId)),
   );
 };
 
@@ -83,10 +110,13 @@ const installAll = async (
     updatedAt: pluginInstallations.updatedAt,
   });
 
-  const jobsOf = new Map(rows.map((row) => [row.name, row.manifest?.jobs]));
-
-  await inOrder(made, (row) =>
-    queueInstallJobs(tx, row.orgId, row.plugin, jobsOf.get(row.plugin), row.updatedAt),
+  await inOrder(rows, (row) =>
+    queueInstallJobs(
+      tx,
+      row.name,
+      installJobs(row.manifest),
+      made.filter(({ plugin }) => plugin === row.name),
+    ),
   );
 };
 
@@ -279,7 +309,7 @@ export const registerManifest = async (manifest: PluginManifest) => {
       .set({ manifest: manifest satisfies StoredPluginManifest, updatedAt: sql`now()` })
       .where(eq(plugins.name, plugin));
     await schedulePluginJobs(tx, plugin, manifest.jobs);
-    await approveNewScopes(tx, plugin, manifest);
+    await queueVersionJobs(tx, plugin, before?.manifest, manifest);
     // Every organisation that has it gets the manifest's fields, and what its sets newly give.
     await syncPluginDataFields(tx, plugin, manifest.fields);
     await grantDefaultPermissions(

@@ -179,11 +179,21 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
   });
 
   it('runs an onInstall job once when an organisation installs the plugin or approves new scopes', async () => {
-    await register([...JOBS, { name: 'facts.backfill', onInstall: true }]);
     api.jobs.length = 0;
 
     const backfills = () =>
       api.jobs.filter((job) => job.name === 'facts.backfill').map((job) => job.orgId);
+
+    // A version that first declares the job runs it where the plugin is installed, and only then.
+    await register([...JOBS, { name: 'facts.backfill', onInstall: true }]);
+    await settle();
+    expect(backfills()).toEqual([t.ids.org]);
+
+    await register([...JOBS, { name: 'facts.backfill', onInstall: true }]);
+    await settle();
+    expect(backfills()).toEqual([t.ids.org]);
+
+    api.jobs.length = 0;
 
     await t.other().plugins.install({ name: 'hr' });
     await settle();
@@ -227,6 +237,43 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
     await t.client({ user: owner.id, org: organization.id }).plugins.uninstall({ name: 'hr' });
     await settle();
     api.jobs.length = 0;
+  });
+
+  it('starts a backfill in 50 organisations a minute, after every other job', async () => {
+    await adminDb().execute(sql`
+      with made as (
+        insert into core_organizations (id, subdomain, name)
+        select 'pace-' || n, 'pace-' || n, 'Pace ' || n from generate_series(1, 120) n
+        returning id
+      )
+      insert into core_plugin_installations (org_id, plugin, granted_scopes)
+      select id, 'hr', granted_scopes from made, core_plugin_installations
+      where org_id = ${t.ids.org} and plugin = 'hr'
+    `);
+    await register([...JOBS, { name: 'pace.backfill', onInstall: true }]);
+
+    const { rows } = await adminDb().execute<{
+      minute: number;
+      started: number;
+      first: number;
+    }>(sql`
+      select round(extract(epoch from start_after - created_on) / 60)::int as minute,
+        count(*)::int as started, max(priority)::int as first
+      from core_queue.job where data->'payload'->>'name' = 'pace.backfill'
+      group by 1 order by 1
+    `);
+
+    expect(rows).toEqual([
+      { minute: 0, started: 50, first: -1 },
+      { minute: 1, started: 50, first: -1 },
+      { minute: 2, started: 21, first: -1 },
+    ]);
+
+    await adminDb().execute(
+      sql`delete from core_queue.job where data->'payload'->>'name' = 'pace.backfill'`,
+    );
+    await adminDb().execute(sql`delete from core_organizations where id like 'pace-%'`);
+    await register(JOBS);
   });
 
   it('schedules a cron job and fans each occurrence out to every organisation with the plugin', async () => {

@@ -147,7 +147,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      quietly with `dataValues.setPluginValues` (scope `fields:write`), and members filter
      (`subject.data.<code>`, unless `filterable: false`), sort and save views by them while the
      plugin is installed there with `fields:write`; a job with `onInstall`
-     runs once when an organisation installs the plugin or approves its scopes; a plugin's
+     runs once when an organisation installs the plugin or approves its scopes, and where it is
+     installed when a version first declares the job, 50 organisations a minute; a plugin's
      filter fields come with `group: 'plugin'` and its title in `groupLabel`. With `views:read`
      a plugin lists the shared views (`views.list`) and asks which records one matches now
      (`views.matches`). The field shape, the codes `PLUGIN_FIELD` and `VIEW_NOT_SHARED`, and
