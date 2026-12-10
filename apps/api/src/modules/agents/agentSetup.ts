@@ -31,9 +31,11 @@ import type { AgentToolCall } from './tool';
 
 const API_GUIDE = `Use searchApi to find what you can do and callApi to do it. Never make up prices, stock, dates or order details: read them from the API or your instructions. Money from the API is in its currency's smallest unit, as erxes keeps it: divide by 100 before you show it, so 150000 MNT is ₮1,500 and 134000 USD is $1,340. To show a product, a picture or a payment link, call show with what they gave you. When a call is refused or fails and no other call does the job, don't try it again: call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
 
-const INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you know. Never make up prices, dates or details they don't give. When they don't answer the question, call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
+const CLEAR_HAND_OFF = `When the question could mean several things, or they ask for information in general, say what you can and ask one short question to learn what they need: never call handOff for that. Take what you know as right: never call handOff to have it confirmed. Only when the question is clear and you still can't answer it, call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
 
-const KNOWLEDGE_ONLY = `Answer from your instructions above and from searchKnowledge: they are all you know. Never make up prices, dates or details they don't give. When neither answers the question, call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
+const INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you know. Never make up prices, dates or details they don't give. ${CLEAR_HAND_OFF}`;
+
+const KNOWLEDGE_ONLY = `Answer from your instructions above and from searchKnowledge: they are all you know. Never make up prices, dates or details they don't give. ${CLEAR_HAND_OFF}`;
 
 const GUIDE = `Keep replies short and plain, in the customer's language. Never tell the customer about permissions, access, errors or how you work. When the customer asks for a person, call handOff.`;
 
