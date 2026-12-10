@@ -74,11 +74,13 @@
     `{ orderID, transRequestId, token, amount, ... }` to `/pl:payment/callback/toki`.
     In production erxes confirms it the way Toki's engineer gave it: GET
     `ms-api.toki.mn/third-party-service/v1/payment-request/status?requestId=<transRequestId>`
-    with the QR login's token (the callback's `transactionID` works as
-    `requestId` too). Paid only when `status` is `APPROVED`, `merchantId` is
-    the configured merchant and `amount` is the transaction amount: the reply
-    names the merchant that created the payment, and Toki answers for other
-    merchants' payments too. The doc's `apps.toki.mn/jump` host with the fixed
+    with the QR login's token (the callback's `transactionID` and the
+    payment's `transNumber`, the number on the customer's receipt, work as
+    `requestId` too). Paid only when `status` is `COMPLETED` (what a real
+    Toki-app payment answers) or `APPROVED` (Toki's example), `merchantId` is
+    the configured merchant, `amount` is the transaction amount and the reply
+    has a `transNumber`: the reply names the merchant that created the
+    payment, and Toki answers for other merchants' payments too. The doc's `apps.toki.mn/jump` host with the fixed
     `im_api_key: shoppy123` answers "Invalid token provided" in production, and
     `third-party-service/v1/shoppy/*` does not exist. `tokiEnvironment: 'staging'`
     still uses the doc's staging host, `staging-apps.toki.mn/jump`, with that
@@ -225,18 +227,19 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   own lease; a crashed request's lease simply expires. Both the callback
   route and the Golomt notification use it, because providers retry.
 - A Toki mini-program payment is paid only after Toki confirms it: in
-  production `payment-request/status` says `APPROVED` with the configured
-  merchant and the transaction amount; on staging `transaction-status` says
-  `COMPLETED`, and any order, amount or merchant in that reply must match.
-  The callback `amount` is required and must equal the transaction amount.
-  Neither reply is known to say which order a payment was for (what the
-  production reply's `traceOrderId` holds is unconfirmed, so it is not used);
-  the binding below is what stops reuse.
+  production `payment-request/status` says `COMPLETED` or `APPROVED` with the
+  configured merchant and the transaction amount; on staging
+  `transaction-status` says `COMPLETED`, and any order, amount or merchant in
+  that reply must match. The callback `amount` is required and must equal the
+  transaction amount. Neither reply says which order a payment was for (a real
+  Toki-app payment's production reply has only `status`, `transNumber`, `fee`,
+  `merchantId` and `amount`); the binding below is what stops reuse.
 - One Toki payment settles one transaction. `settleMiniProgramPayment` is the
   only place it happens: after Toki confirms and before the transaction is
-  marked paid, it claims `toki_mp_claim_<transRequestId>` and, when Toki's
-  reply has it, `toki_mp_claim_number_<transNumber>` (`SET NX`, 365 days;
-  Toki answers for a payment by more than one id), rejects ids already saved
+  marked paid, it claims `toki_mp_claim_<transRequestId>` and, in production,
+  `toki_mp_claim_number_<transNumber>` (`SET NX`, 365 days; Toki answers for
+  a payment by its transRequestId, transactionID or transNumber, so a reply
+  without `transNumber` is not settled), rejects ids already saved
   on another transaction, and saves `response.tokiTransRequestId` and
   `response.tokiTransNumber`. The callback and status polling both go
   through it; a rejected or still-pending payment claims nothing.

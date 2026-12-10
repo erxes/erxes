@@ -58,7 +58,8 @@ type TokiReply<T> = {
 
 type TokiTokenData = { accessToken?: unknown };
 type TokiQrData = { requestId?: unknown; transactionId?: unknown };
-// payment-request/status also names traceOrderId and fees
+// A real Toki-app payment's payment-request/status reply has only status,
+// transNumber, fee, merchantId and amount: nothing names the order
 type TokiPaymentStatusData = {
   status?: unknown;
   merchantId?: unknown;
@@ -106,6 +107,11 @@ const asAmount = (value: unknown): number | undefined => {
 };
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// Paid in payment-request/status: COMPLETED is what a real Toki-app payment
+// answers, APPROVED is in Toki's example reply
+const isTokiPaid = (status: unknown) =>
+  status === 'COMPLETED' || status === 'APPROVED';
 
 // Parses a provider reply; null when the body is not JSON
 const readReply = async <T>(response: {
@@ -172,10 +178,10 @@ const rememberMiniProgramPayment = async (
 const CLAIM_TTL = 365 * 24 * 60 * 60;
 
 // One Toki payment may settle only one erxes transaction. Toki's status check
-// does not say which order a payment was for, so without this the same
-// approved payment could be replayed against other orders. Toki also answers
-// for more than one id of the same payment (transRequestId or transactionID),
-// so its transNumber is claimed too when Toki's reply has it.
+// does not say which order a payment was for, so without this the same paid
+// payment could be replayed against other orders. Toki answers for one payment
+// by its transRequestId, transactionID or transNumber, so the transNumber from
+// Toki's reply is claimed too (always in production; staging has none).
 const claimMiniProgramPayment = async (
   models: IModels,
   transactionId: string,
@@ -348,8 +354,8 @@ const miniProgramCallback = async (
   // callback, and claims nothing.
   await rememberMiniProgramPayment(transactionId, supplied, false);
 
-  // Source of truth: Toki must approve the payment for this merchant and
-  // amount (on staging: COMPLETED, see checkMiniProgramPayment)
+  // Source of truth: Toki must say the payment is paid, for this merchant and
+  // amount (see checkMiniProgramPayment)
   const { status, transNumber } = await new TokiAPI(
     payment.config,
     undefined,
@@ -671,8 +677,8 @@ export class TokiAPI extends BaseAPI {
   }
 
   // Toki's third-party payment-request status with the login token, for a QR's
-  // requestId or a mini-program payment's transRequestId (Toki says the
-  // callback's transactionID works too)
+  // requestId or a mini-program payment's transRequestId (the callback's
+  // transactionID and the payment's transNumber work too)
   private async paymentStatus(requestId: string) {
     const response = await this.request({
       method: 'GET',
@@ -693,9 +699,9 @@ export class TokiAPI extends BaseAPI {
     return res.data || {};
   }
 
-  // Paid only when Toki approves it for this merchant and amount. The reply
-  // names the merchant that created the payment, which for a mini-program
-  // payment is the merchant passed to buy().
+  // Paid only when Toki says it is paid for this merchant and amount. The
+  // reply names the merchant that created the payment, which for a
+  // mini-program payment is the merchant passed to buy().
   async checkMiniProgramPayment(
     transaction: ITransactionDocument,
     { transRequestId, token }: MiniProgramPayment,
@@ -712,7 +718,7 @@ export class TokiAPI extends BaseAPI {
 
     const data = await this.paymentStatus(transRequestId);
 
-    if (data.status !== 'APPROVED') {
+    if (!isTokiPaid(data.status)) {
       return { status: PAYMENT_STATUS.PENDING };
     }
 
@@ -724,10 +730,14 @@ export class TokiAPI extends BaseAPI {
       throw new Error('Toki payment amount does not match');
     }
 
-    return {
-      status: PAYMENT_STATUS.PAID,
-      transNumber: asText(data.transNumber),
-    };
+    // Claimed so the payment's other ids can't settle another order
+    const transNumber = asText(data.transNumber);
+
+    if (!transNumber) {
+      throw new Error('Toki payment status has no transNumber');
+    }
+
+    return { status: PAYMENT_STATUS.PAID, transNumber };
   }
 
   // Staging: the mini-program doc's check, with the payer's token
@@ -801,9 +811,13 @@ export class TokiAPI extends BaseAPI {
   }
 
   private async checkQr(requestId: string) {
-    switch ((await this.paymentStatus(requestId)).status) {
-      case 'APPROVED':
-        return PAYMENT_STATUS.PAID;
+    const { status } = await this.paymentStatus(requestId);
+
+    if (isTokiPaid(status)) {
+      return PAYMENT_STATUS.PAID;
+    }
+
+    switch (status) {
       case 'CANCELLED':
         return PAYMENT_STATUS.CANCELLED;
       case 'EXPIRED':

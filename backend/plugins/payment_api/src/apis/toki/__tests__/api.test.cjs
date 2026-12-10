@@ -165,12 +165,14 @@ const setup = (config = KEYS, response = {}) => {
   };
 };
 
-// Toki's reply for an approved payment of M1's 102000 order
-const approved = (transNumber) => ({
-  status: 'APPROVED',
+// Toki's reply for a paid Toki-app payment of M1's 102000 order, shaped like
+// a real one: { status, transNumber, fee, merchantId, amount }
+const completed = (transNumber) => ({
+  status: 'COMPLETED',
+  transNumber,
+  fee: 3145,
   merchantId: 'M1',
   amount: 102000,
-  transNumber,
 });
 const COMPLETED = {
   status: 200,
@@ -187,7 +189,7 @@ const askedAbout = () =>
 test('production asks payment-request/status with the login token', async () => {
   const { doc } = setup();
   const toki = new TokiAPI({ ...KEYS, tokiUsername: ' u ' });
-  statuses = { 'TR 1': approved('N1') };
+  statuses = { 'TR 1': completed('N1') };
 
   assert.deepEqual(
     await toki.checkMiniProgramPayment(doc, { transRequestId: 'TR 1' }),
@@ -213,11 +215,15 @@ test('production replies: pending, other merchant or amount, errors', async () =
 
   statuses = { TR1: { status: 'PENDING' } };
   assert.equal(await ask(), 'pending');
-  statuses = { TR1: { ...approved('N1'), merchantId: 'OTHER' } };
+  statuses = { TR1: { ...completed('N1'), status: 'APPROVED' } };
+  assert.equal(await ask(), 'paid');
+  statuses = { TR1: { ...completed('N1'), transNumber: undefined } };
+  await assert.rejects(ask(), /no transNumber/);
+  statuses = { TR1: { ...completed('N1'), merchantId: 'OTHER' } };
   await assert.rejects(ask(), /merchant does not match/);
-  statuses = { TR1: { ...approved('N1'), amount: 5 } };
+  statuses = { TR1: { ...completed('N1'), amount: 5 } };
   await assert.rejects(ask(), /amount does not match/);
-  statuses = { TR1: { ...approved('N1'), amount: '102000' } };
+  statuses = { TR1: { ...completed('N1'), amount: '102000' } };
   assert.equal(await ask(), 'paid');
   statuses = {};
   await assert.rejects(ask(), /Not found/);
@@ -267,7 +273,7 @@ test('a bad callback first does not block the real one', async () => {
     /HTTP 503/,
   );
 
-  statuses = { REAL: approved('N1'), LATER: approved('N2') };
+  statuses = { REAL: completed('N1'), LATER: completed('N2') };
   assert.equal(await toki.checkInvoice(doc), 'paid');
   assert.equal(askedAbout(), 'REAL');
   assert.equal(doc.response.tokiTransRequestId, 'REAL');
@@ -281,7 +287,7 @@ test('a bad callback first does not block the real one', async () => {
 test('one Toki payment pays one order, whichever of its ids is sent', async () => {
   const { docs, models } = setup();
   // Toki answers for a payment by its transRequestId or its transactionID
-  statuses = { REQ: approved('N1'), TXN: approved('N1') };
+  statuses = { REQ: completed('N1'), TXN: completed('N1') };
 
   const results = await Promise.allSettled([
     tokiCallbackHandler(models, callback('REQ')),
@@ -311,9 +317,9 @@ test('one Toki payment pays one order, whichever of its ids is sent', async () =
 test('two payments for one order: one is recorded, the other refused and logged', async () => {
   const { doc, models } = setup();
   statuses = {
-    PAY_A: approved('NA'),
-    PAY_B: approved('NB'),
-    PAY_C: approved('NC'),
+    PAY_A: completed('NA'),
+    PAY_B: completed('NB'),
+    PAY_C: completed('NC'),
   };
 
   const results = await Promise.allSettled([
@@ -407,7 +413,7 @@ test('createInvoice: production needs the login, staging works without it', asyn
 test('an order paid by QR refuses a Toki-app payment and logs it', async () => {
   const { doc, models, toki } = setup();
   doc.status = 'paid';
-  statuses = { APP: approved('N1') };
+  statuses = { APP: completed('N1') };
 
   await tokiCallbackHandler(models, callback('APP'));
   assert.ok(
@@ -459,13 +465,14 @@ test('a stored callback does not hide the QR', async () => {
   };
 
   assert.equal(await run(null, 'APPROVED'), 'paid');
+  assert.equal(await run(null, 'COMPLETED'), 'paid');
   assert.equal(
     await run({ status: 'PENDING' }, 'EXPIRED'),
     'pending',
     'an expired QR must not end the re-checks',
   );
   await assert.rejects(run(null, 'PENDING'), /Not found/);
-  assert.equal(await run(approved('N1'), 'EXPIRED'), 'paid');
+  assert.equal(await run(completed('N1'), 'EXPIRED'), 'paid');
   assert.equal(await run(null, 'EXPIRED', false), 'expired');
 });
 
