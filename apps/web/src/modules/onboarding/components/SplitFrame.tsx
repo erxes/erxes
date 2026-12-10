@@ -2,10 +2,22 @@ import { cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Logo } from '~/modules/auth/components/Logo';
 
-export const SplitFrame = ({ header, children }: { header?: ReactNode; children: ReactNode }) => (
+export const SplitFrame = ({
+  aside,
+  header,
+  children,
+}: {
+  aside?: ReactNode;
+  header?: ReactNode;
+  children: ReactNode;
+}) => (
   <div className="grid min-h-dvh w-full bg-background lg:grid-cols-welcome">
-    <aside aria-hidden className="welcome-backdrop sticky top-0 hidden h-dvh lg:block">
-      <Logo className="absolute bottom-8 left-8 h-6 text-foreground" />
+    <aside
+      aria-hidden
+      className="welcome-backdrop sticky top-0 hidden h-dvh flex-col justify-between p-8 lg:flex xl:p-10"
+    >
+      <div className="my-auto flex w-full items-center justify-center">{aside}</div>
+      <Logo className="h-6 w-auto shrink-0 self-start text-foreground" />
     </aside>
     <div className="@container flex min-w-0 flex-col">
       <header

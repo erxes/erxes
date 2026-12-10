@@ -8,6 +8,7 @@ import { ONBOARDING_NS } from '../i18n';
 import type { OnboardingStep } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
 import { SplitFrame } from './SplitFrame';
+import { WorkspacePreview } from './WorkspacePreview';
 
 type Finish = ReturnType<typeof useFinishOnboarding>;
 
@@ -43,11 +44,13 @@ const Stepper = ({ step }: { step: OnboardingStep }) => {
 
 export const OnboardingShell = ({
   step,
+  name,
   finish,
   busy,
   children,
 }: {
   step: OnboardingStep;
+  name: string;
   finish: Finish;
   busy: boolean;
   children: ReactNode;
@@ -57,6 +60,7 @@ export const OnboardingShell = ({
 
   return (
     <SplitFrame
+      aside={<WorkspacePreview name={name} onTeam={step === 'last'} />}
       header={
         <>
           <Stepper step={step} />

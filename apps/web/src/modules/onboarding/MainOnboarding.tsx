@@ -20,6 +20,7 @@ import { PasswordSection } from './components/PasswordSection';
 import { SplitFrame } from './components/SplitFrame';
 import { StartStep } from './components/StartStep';
 import { WhoStep } from './components/WhoStep';
+import { WorkspacePreview } from './components/WorkspacePreview';
 import { useOnboardingFlow } from './flow';
 import { useNeedsOnboarding } from './OnboardingGuard';
 import { startingName } from './profile';
@@ -42,27 +43,29 @@ const useWelcomeHotkeyScope = () => {
 };
 
 const Alone = ({ children }: { children: ReactNode }) => (
-  <SplitFrame>
+  <SplitFrame aside={<WorkspacePreview />}>
     <main className="m-auto w-full max-w-md px-4 py-6">{children}</main>
   </SplitFrame>
 );
 
 const Step = ({
   step,
+  name,
+  onName,
   finish,
   move,
 }: {
   step: OnboardingStep;
+  name: string;
+  onName: (name: string) => void;
   finish: ReturnType<typeof useFinishOnboarding>;
   move: (offset: 1 | -1) => void;
 }) => {
-  const { user } = useSession();
   const { owner } = useOnboardingFlow();
-  const [name, setName] = useState(() => startingName(user));
   const next = () => move(1);
   const back = () => move(-1);
 
-  if (step === 'profile') return <EssentialsStep name={name} onName={setName} onContinue={next} />;
+  if (step === 'profile') return <EssentialsStep name={name} onName={onName} onContinue={next} />;
 
   if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
 
@@ -78,6 +81,8 @@ const Step = ({
 const GuidedOnboarding = () => {
   usePluginTranslations();
 
+  const { user } = useSession();
+  const [name, setName] = useState(() => startingName(user));
   const { registry } = usePlugins();
   const { steps } = useOnboardingFlow();
   const plan = usePlan();
@@ -94,9 +99,9 @@ const GuidedOnboarding = () => {
   };
 
   return (
-    <OnboardingShell step={step} finish={finish} busy={savingProfile}>
+    <OnboardingShell step={step} name={name} finish={finish} busy={savingProfile}>
       <LookupFailed queries={[plan, registry]} />
-      <Step step={step} finish={finish} move={move} />
+      <Step step={step} name={name} onName={setName} finish={finish} move={move} />
     </OnboardingShell>
   );
 };
