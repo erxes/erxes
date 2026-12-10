@@ -18,6 +18,17 @@ const WAIT_MS = 5000;
 
 const POLL_MS = 200;
 
+const onResize = (changed: () => void) => {
+  window.addEventListener('resize', changed);
+
+  return () => window.removeEventListener('resize', changed);
+};
+
+export const useViewport = (): Size => ({
+  width: useSyncExternalStore(onResize, () => window.innerWidth),
+  height: useSyncExternalStore(onResize, () => window.innerHeight),
+});
+
 const poll = (check: () => void) => {
   const timer = window.setInterval(check, POLL_MS);
 

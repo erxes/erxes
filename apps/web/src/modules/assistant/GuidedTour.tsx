@@ -7,7 +7,7 @@ import { TargetRings } from './FillRings';
 import { isPath, isPressable, targetName, type TourStep } from './pageMap';
 import { type Box, useBoxes } from './targetBoxes';
 import { TourCard, type TourState } from './TourCard';
-import { CARD_GAP, CARD_WIDTH, placeCard, type Placement } from './tourPlacement';
+import { CARD_GAP, CARD_WIDTH, placeCard, type Placement, type Size } from './tourPlacement';
 import {
   useCardSize,
   useClickToAdvance,
@@ -15,6 +15,7 @@ import {
   useTourFocus,
   useTourKeys,
   useTuckedPanel,
+  useViewport,
 } from './useTour';
 
 export interface TourRun {
@@ -33,10 +34,8 @@ const StepContent = ({ steps, currentStep }: PopoverContentProps) => {
   return typeof content === 'function' ? null : content;
 };
 
-const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
-
-const sheetPlace = (box: Box | undefined): CSSProperties => {
-  const atTop = box !== undefined && box.top + box.height / 2 > window.innerHeight / 2;
+const sheetPlace = (box: Box | undefined, view: Size): CSSProperties => {
+  const atTop = box !== undefined && box.top + box.height / 2 > view.height / 2;
 
   return {
     left: 12,
@@ -120,12 +119,13 @@ const TourStage = ({ step, index, total, go, end }: StageProps) => {
   const box = useSpot(step, element);
   const wide = useMediaQuery('(min-width: 640px)');
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const view = useViewport();
   const { card, size } = useCardSize({ width: CARD_WIDTH, height: 140 });
   const button = useRef<HTMLButtonElement>(null);
 
   const next = () => go(index + 1);
   const back = index > 0 ? () => go(index - 1) : undefined;
-  const leave = () => end(total === 1);
+  const leave = () => end(total === 1 && element !== null);
 
   useClickToAdvance(element, step.advance === 'click', (pressed) =>
     go(index + 1, pressed.closest('a[href]') === null),
@@ -134,7 +134,7 @@ const TourStage = ({ step, index, total, go, end }: StageProps) => {
   useTuckedPanel(element, box);
   useTourFocus(element, step, button);
 
-  const placement = wide && box ? placeCard(box, size, viewport()) : null;
+  const placement = wide && box ? placeCard(box, size, view) : null;
 
   const content = (
     <TourCard
@@ -170,7 +170,7 @@ const TourStage = ({ step, index, total, go, end }: StageProps) => {
         setDisabledActions={() => undefined}
         onClickMask={() => total === 1 && leave()}
         ContentComponent={StepContent}
-        styles={stylesOf(box, wide ? cardPlace(placement) : sheetPlace(box))}
+        styles={stylesOf(box, wide ? cardPlace(placement) : sheetPlace(box, view))}
         maskClassName="!z-60 !opacity-55 dark:!opacity-75"
         padding={{ mask: SPOT, popover: CARD_GAP }}
         disableKeyboardNavigation

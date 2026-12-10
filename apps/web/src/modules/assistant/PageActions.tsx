@@ -56,10 +56,9 @@ const usePendingFill = (onFilled: (filled: Filled) => void) => {
 
       targets[0]?.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
-      if (!targets.length) return;
+      setPageActionStatus(rowKey, targets.length && !missing.length ? 'done' : 'idle');
 
-      setPageActionStatus(rowKey, 'done');
-      filled({ key, targets });
+      if (targets.length) filled({ key, targets });
     }, POLL_MS);
 
     return () => window.clearInterval(timer);

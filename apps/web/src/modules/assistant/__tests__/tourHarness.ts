@@ -1,5 +1,6 @@
 import type { AssistantPageAction } from '@erxes/core-contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'erxes-ui';
 import { createStore, Provider } from 'jotai';
 import { RESET } from 'jotai/utils';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
@@ -13,6 +14,7 @@ import { paths } from '~/lib/paths';
 import { AssistantHost } from '../AssistantHost';
 import { assistantOpenState } from '../assistantState';
 import { PageActionCard } from '../PageActionCard';
+import { CustomerForm } from './CustomerForm';
 
 const listeners = new Set<() => void>();
 
@@ -39,6 +41,7 @@ const Customers = () =>
     createElement('h1', null, 'Customers'),
     createElement('button', { type: 'button' }, 'Filter'),
     createElement(Link, { to: paths.contacts.companies }, 'Companies'),
+    createElement(CustomerForm),
   );
 
 const Companies = () => {
@@ -161,6 +164,7 @@ export const show = async (
       createElement(PageActionCard, { action, rowKey: crypto.randomUUID() }),
     ),
     createElement(AssistantHost, { key: 'assistant' }),
+    createElement(Toaster, { key: 'toasts' }),
   ];
 
   await act(async () => {
@@ -206,9 +210,24 @@ export const guideText = () => guide()?.textContent ?? null;
 export const sheetEnd = () =>
   guide()?.closest<HTMLElement>('.reactour__popover')?.style.top === 'auto' ? 'bottom' : 'top';
 
+export const cardX = () =>
+  Number(
+    /translate\((?<x>\d+)px/u.exec(
+      guide()?.closest<HTMLElement>('.reactour__popover')?.style.transform ?? '',
+    )?.groups?.x,
+  );
+
+export const resizeTo = async (width: number, height: number) => {
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width);
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(height);
+  await act(async () => window.dispatchEvent(new Event('resize')));
+};
+
 export const chat = () => document.querySelector<HTMLElement>('aside[aria-label="Chat"]');
 
 export const chatButton = () => chat()?.querySelector('button') ?? null;
+
+export const ticked = () => chatButton()?.querySelector('svg') !== null;
 
 export const path = () => document.querySelector('output')?.textContent;
 

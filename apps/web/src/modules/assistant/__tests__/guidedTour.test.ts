@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
   chat,
   chatButton,
+  cardX,
   guide,
   guideText,
   panelShown,
@@ -12,11 +13,13 @@ import {
   pressInGuide,
   pressKey,
   pressOnPage,
+  resizeTo,
   setCompaniesReady,
   setUp,
   sheetEnd,
   show,
   start,
+  ticked,
   unmount,
   wait,
 } from './tourHarness';
@@ -181,6 +184,43 @@ describe('a point at one thing', () => {
     await pressDim();
 
     expect(guide()).toBeNull();
+  });
+});
+
+describe('a point the member leaves', () => {
+  it.each([
+    ['while it still looks for its target', 300],
+    ['once its target is known to be missing', 5500],
+  ])('is not ticked %s', async (_, ms) => {
+    await show(point('Not here'));
+    await start();
+    await wait(ms);
+    await pressKey('Escape');
+
+    expect(guide()).toBeNull();
+    expect(ticked()).toBe(false);
+  });
+
+  it('is ticked after its target was shown', async () => {
+    await show(point('Customers'));
+    await start();
+    await pressKey('Escape');
+
+    expect(guide()).toBeNull();
+    expect(ticked()).toBe(true);
+  });
+});
+
+describe('a window resized during a tour', () => {
+  it('moves the card to fit, though its target stayed where it was', async () => {
+    await resizeTo(1400, 800);
+    await show(point('Filter'));
+    await start();
+    expect(cardX()).toBe(760);
+
+    await resizeTo(1000, 800);
+
+    expect(cardX()).toBe(668);
   });
 });
 
