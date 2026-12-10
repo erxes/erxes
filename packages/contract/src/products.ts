@@ -127,7 +127,7 @@ const ProductFields = createUpdateSchema(products, {
   variantOptions: () => VariantOptions,
   description: (value) => value.trim().max(10_000),
   unit: (unit) => unit.trim().min(1).max(20),
-  price: () => z.int().min(0).max(1_000_000_000_00),
+  price: () => z.int().min(0).max(100_000_000_000_00),
   currency: () => Currency,
   imageIds: () => z.array(Id).max(20),
   weightGrams: size,

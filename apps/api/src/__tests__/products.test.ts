@@ -167,6 +167,12 @@ describe('products', { timeout: 120_000 }, () => {
       ]);
   });
 
+  it('takes a price above a billion', async () => {
+    const apartment = { ...phone, name: 'Apartment', code: 'APT-1', price: 1_521_720_000_00 };
+
+    expect((await t.owner().products.create(apartment)).price).toBe(1_521_720_000_00);
+  });
+
   it('lets plugins share products: each lists its own and uses others by choice', async () => {
     const delivery = await t.hr().products.create({
       kind: 'service',
