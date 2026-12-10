@@ -121,7 +121,7 @@ describe("a plugin agent's knowledge", () => {
     expect(offered()).not.toContain('searchKnowledge');
   });
 
-  it('lists the agents people made to a plugin that may run agents, of its organisation only', async () => {
+  it('shows a plugin that may run agents those people made and what they were taught, of its organisation only', async () => {
     const made = await t
       .owner()
       .agents.create({ name: 'Front desk', instructions: 'Greet people.', access: { areas: {} } });
@@ -130,5 +130,27 @@ describe("a plugin agent's knowledge", () => {
       { id: made.id, name: 'Front desk', instructions: 'Greet people.', inTeam: false },
     ]);
     expect((await t.hr(t.ids.otherOrg).agents.list()).data).toEqual([]);
+
+    const { id } = made;
+    const tone = { name: 'tone', description: 'How to speak', instructions: 'Be warm.' };
+
+    await t.owner().agents.saveSkill({ id, ...tone });
+    await t.owner().agents.saveMemory({ id, content: 'The shop opens at ten.' });
+
+    expect((await t.hr().agents.skills({ id })).own).toMatchObject([tone]);
+    expect((await t.hr().agents.memories({ id })).data).toMatchObject([
+      { content: 'The shop opens at ten.', customerId: null },
+    ]);
+
+    const elsewhere = t.hr(t.ids.otherOrg).agents;
+
+    await expect(elsewhere.skills({ id })).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
+    await expect(elsewhere.memories({ id })).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+    });
   });
 });

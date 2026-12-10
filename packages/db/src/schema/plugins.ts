@@ -103,7 +103,8 @@ export interface StoredPluginManifest {
   subscriptions?: string[];
   /**
    * Its jobs, POSTed to `<api.url>/jobs/<name>`; `cron` (UTC) runs one per organisation,
-   * `onInstall` one when an organisation installs the plugin or approves its new scopes.
+   * `onInstall` one when an organisation installs the plugin or approves its new scopes, or has
+   * the plugin when a version first declares the job.
    */
   jobs?: {
     name: string;
