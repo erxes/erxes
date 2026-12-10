@@ -7,6 +7,7 @@ import {
   callsTo,
   click,
   heading,
+  home,
   holdMemory,
   holdProfile,
   nameInput,
@@ -98,7 +99,7 @@ describe('an answer still saving when Skip finishes', () => {
     await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
 
     await click('Skip to workspace');
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     await release();
     await settle();
 

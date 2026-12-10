@@ -7,10 +7,15 @@ import {
   checked,
   click,
   heading,
+  assistantPanel,
+  composerFocused,
+  home,
+  starters,
   pick,
   remember,
   render,
   reset,
+  settle,
   setUp,
   state,
   stepLabel,
@@ -64,8 +69,16 @@ describe('an invited member who may chat with the assistant', () => {
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    expect(starters()).toEqual([
+      'Where should I start?',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+    await vi.waitFor(() => expect(composerFocused()).toBe(true));
   });
 
   it('keeps the saved choice when an updates change fails', async () => {
@@ -90,6 +103,7 @@ describe('an invited member who may chat with the assistant', () => {
 describe('an invited member without the assistant', () => {
   it('skips the role question in three steps and never saves a memory', async () => {
     stubbed.denied = ['assistant.chat'];
+    state.providers = [AI];
     await render();
 
     await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 3'));
@@ -108,8 +122,11 @@ describe('an invited member without the assistant', () => {
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(callsTo('/assistant/memories')).toEqual([]);
+    await settle();
+    expect(assistantPanel()).toBeNull();
+    expect(callsTo('/assistant/providers')).toEqual([]);
   });
 
   it('starts from the profile when the saved screen is the role question', async () => {

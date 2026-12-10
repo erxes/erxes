@@ -5,6 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { orpc } from '@erxes/core-contract/client';
 import { LANDING } from '~/lib/landing';
 import { paths } from '~/lib/paths';
+import { welcomeChatAction } from '~/modules/assistant/assistantState';
+import { hasAiProvider } from '~/modules/assistant/providers';
+import { useCan } from '~/modules/auth/session';
 import {
   onboardingStepState,
   onboardingWhoState,
@@ -21,16 +24,28 @@ export const useFinishOnboarding = () => {
   const scope = useOnboardingScope();
   const setStep = useSetAtom(onboardingStepState(scope));
   const setWho = useSetAtom(onboardingWhoState(scope));
+  const welcome = useSetAtom(welcomeChatAction);
+  const canChat = useCan()('assistant.chat');
+
+  const greet = async () => {
+    const listed = await client
+      .query(orpc.assistant.providers.queryOptions())
+      .catch(() => undefined);
+
+    if (hasAiProvider(listed)) welcome();
+  };
 
   return useMutation({
     mutationKey: FINISH_ONBOARDING_KEY,
     mutationFn: (_: Finish) => orpc.auth.onboarded.call(),
-    onSuccess: (session) => {
+    onSuccess: (session, { via }) => {
       setStep(RESET);
       setWho(RESET);
       client.setQueryData(orpc.auth.me.queryKey(), session);
       void client.invalidateQueries();
       void navigate(paths.home, { replace: true, state: LANDING });
+
+      if (via !== 'ai' && canChat) void greet();
     },
   });
 };

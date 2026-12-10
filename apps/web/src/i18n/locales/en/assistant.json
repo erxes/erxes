@@ -59,6 +59,9 @@
     "tip-mention": "mention a record",
     "tip-ask": "ask from anywhere"
   },
+  "welcome": {
+    "title": "Ask me anything"
+  },
   "suggestion": {
     "new-customers": "Which customers were added this week?",
     "top-companies": "List our five most recent companies",
@@ -70,7 +73,12 @@
     "company-tags": "Which tags does this company have?",
     "member-summary": "Summarize this team member",
     "product-summary": "Summarize this product",
-    "automation-explain": "Explain what this automation does"
+    "automation-explain": "Explain what this automation does",
+    "set-up": "Set up {{organization}} with me",
+    "set-up-ask": "Set up {{organization}} with me.",
+    "where-start": "Where should I start?",
+    "what-can-you-do": "What can you do?",
+    "show-around": "Show me around"
   },
   "untitled": "Untitled conversation",
   "history": "Conversations",

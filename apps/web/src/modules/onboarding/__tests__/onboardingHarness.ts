@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createStore, Provider, useAtomValue } from 'jotai';
+import { createStore, Provider } from 'jotai';
 import { RESET } from 'jotai/utils';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -9,7 +9,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
-import { assistantAskState } from '~/modules/assistant/assistantState';
+import { AssistantHost } from '~/modules/assistant/AssistantHost';
+import {
+  assistantActiveTabState,
+  assistantOpenState,
+  assistantTabsState,
+} from '~/modules/assistant/assistantState';
 import { MainOnboarding } from '../MainOnboarding';
 import {
   type OnboardingStep,
@@ -66,6 +71,13 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/assistant/providers': () => ({ data: state.providers, locked: false }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
+  '/core/v1/assistant/models': () => ({
+    data: state.providers.map(({ provider }) => ({
+      provider,
+      error: null,
+      models: [{ id: 'model-a', family: 'a', name: 'Model A', recommended: true, thinking: null }],
+    })),
+  }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
   '/core/v1/notifications/settings': () => notificationSettings(),
 };
@@ -202,15 +214,48 @@ const forget = () => {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingWhoState(scope), RESET);
   }
+
+  store.set(assistantOpenState, RESET);
+  store.set(assistantTabsState, RESET);
+  store.set(assistantActiveTabState, RESET);
 };
 
-const Home = () => {
-  const asked = useAtomValue(assistantAskState);
+const Home = () =>
+  createElement('div', null, createElement('main', null, 'Home'), createElement(AssistantHost));
 
-  return createElement('main', { 'data-asked': asked ?? '' }, 'Home');
+const Sent = z.object({
+  message: z.object({
+    parts: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+  }),
+});
+
+export const sentToAssistant = () =>
+  writesTo('/assistant/send').map(
+    (body) => Sent.parse(body).message.parts.find((part) => part.type === 'text')?.text,
+  );
+
+export const home = () => document.querySelector('main')?.textContent;
+
+export const assistantPanel = () => {
+  const panel = document.getElementById('assistant-panel');
+
+  return panel && !panel.hidden ? panel : null;
 };
 
-export const askedAssistant = () => document.querySelector('main')?.dataset['asked'];
+export const composerFocused = () => document.activeElement?.tagName === 'TEXTAREA';
+
+export const starters = () =>
+  [...(assistantPanel()?.querySelectorAll('ul[aria-label="Suggestions"] button') ?? [])].map(
+    (each) => each.textContent,
+  );
+
+export const phoneWidth = () => {
+  const real = window.matchMedia.bind(window);
+
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    real(query.replace('min-width', 'max-width')),
+  );
+};
 
 let root: Root | undefined;
 

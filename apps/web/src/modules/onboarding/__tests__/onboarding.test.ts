@@ -2,12 +2,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   AI,
-  askedAssistant,
   button,
   callsTo,
   checked,
   click,
   heading,
+  assistantPanel,
+  composerFocused,
+  home,
+  phoneWidth,
+  starters,
   holdProviders,
   nameInput,
   pick,
@@ -15,6 +19,7 @@ import {
   render,
   reset,
   savedStep,
+  sentToAssistant,
   settle,
   setUp,
   state,
@@ -93,7 +98,7 @@ describe('the owner’s four screens', () => {
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
   });
 
@@ -179,18 +184,69 @@ describe('the last screen', () => {
     expect(button('Enter workspace')?.disabled).toBe(false);
   });
 
+  it('opens the assistant to greet an owner who enters with AI connected', async () => {
+    state.providers = [AI];
+    await render();
+    await toTeam();
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    expect(home()).toBe('Home');
+    expect(starters()).toEqual([
+      'Set up Acme with me',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+    await vi.waitFor(() => expect(composerFocused()).toBe(true));
+  });
+
+  it('opens the same greeting from Skip to workspace', async () => {
+    state.providers = [AI];
+    await render();
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    expect(starters()).toHaveLength(4);
+  });
+
+  it('opens the greeting on a phone without raising the keyboard', async () => {
+    phoneWidth();
+    state.providers = [AI];
+    await render();
+    await click('Skip to workspace');
+
+    await vi.waitFor(() => expect(assistantPanel()?.textContent).toContain('Ask me anything'));
+    await settle();
+    expect(composerFocused()).toBe(false);
+  });
+
+  it('keeps the assistant closed when no AI is connected', async () => {
+    await render();
+    await toTeam();
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(home()).toBe('Home'));
+    await vi.waitFor(() => expect(callsTo('/assistant/providers').length).toBeGreaterThan(1));
+    await settle();
+    expect(assistantPanel()).toBeNull();
+  });
+
   it('enters the workspace with the assistant asked to set it up when AI is connected', async () => {
     state.providers = [AI];
     await render();
     await toTeam();
     await click('Set up with AI');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(text()).not.toContain('Connect AI');
     expect(callsTo('/auth/onboarded')).toEqual([undefined]);
-    expect(askedAssistant()).toBe(
-      'Set up Acme with me. Business: Store. erxes opens on: Contacts.',
+    await vi.waitFor(() =>
+      expect(sentToAssistant()).toEqual([
+        'Set up Acme with me. Business: Store. erxes opens on: Contacts.',
+      ]),
     );
+    expect(assistantPanel()?.textContent).not.toContain('Ask me anything');
   });
 
   it('shows a failed provider lookup with a retry and still enters the workspace', async () => {
@@ -201,7 +257,10 @@ describe('the last screen', () => {
     await vi.waitFor(() => expect(button('Try again')).toBeDefined());
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
+    await vi.waitFor(() => expect(callsTo('/assistant/providers').length).toBeGreaterThan(1));
+    await settle();
+    expect(assistantPanel()).toBeNull();
   });
 });
 
@@ -226,7 +285,7 @@ describe('saved onboarding progress', () => {
     await render();
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(text()).toBe('Home'));
+    await vi.waitFor(() => expect(home()).toBe('Home'));
     expect(savedStep('o1:u1')).toBe('profile');
   });
 });

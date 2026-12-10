@@ -70,8 +70,12 @@ export const assistantPickedModelState = stored({
 
 export const blankTab = (): AssistantTab => ({ key: crypto.randomUUID(), threadId: null });
 
+export const assistantWelcomeTabState = atom<string | null>(null);
+
 /** Makes a blank chat with the assistant the active tab: the open one, or a new one. */
 export const newChatAction = atom(null, (get, set) => {
+  set(assistantWelcomeTabState, null);
+
   const tabs = get(assistantTabsState);
   const blank = tabs.find((tab) => tab.threadId === null && !tab.agent);
 
@@ -153,3 +157,17 @@ export const takeComposerFocus = () => {
 
   return wanted;
 };
+
+const wide = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(min-width: 768px)').matches;
+
+export const welcomeChatAction = atom(null, (get, set) => {
+  set(newChatAction);
+  set(assistantWelcomeTabState, get(assistantActiveTabState));
+
+  if (wide()) wantComposerFocus();
+
+  set(assistantOpenState, true);
+});
