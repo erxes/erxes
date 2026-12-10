@@ -10,24 +10,25 @@ import {
 } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import type { Changes } from '~/lib/changes';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 
 const withEmail = (email: string) => eq(sql`lower(${users.email})`, email.toLowerCase());
 
-const auditRole = (
+const audit = (
   tx: Transaction,
+  action: 'user.role_changed' | 'user.enabled',
   user: { id: string; email: string | null },
-  before: string | null,
-  after: string,
+  changes: Changes,
 ) =>
   recordAudit(tx, {
-    action: 'user.role_changed',
+    action,
     targetType: 'user',
     targetId: user.id,
     targetLabel: user.email,
-    changes: { role: [before, after] },
+    changes,
     metadata: { method: 'erxes_io' },
   });
 
@@ -56,7 +57,7 @@ const addOwner = async (tx: Transaction, input: SaasOwnerChange) => {
       .returning({ id: users.id, email: users.email }),
   );
 
-  await auditRole(tx, owner, null, 'owner');
+  await audit(tx, 'user.role_changed', owner, { role: [null, 'owner'] });
 };
 
 const promoteToOwner = async (tx: Transaction, input: SaasOwnerChange) => {
@@ -78,7 +79,11 @@ const promoteToOwner = async (tx: Transaction, input: SaasOwnerChange) => {
     })
     .where(eq(users.id, member.id));
 
-  if (member.role !== 'owner') await auditRole(tx, member, member.role, 'owner');
+  if (member.role !== 'owner')
+    await audit(tx, 'user.role_changed', member, { role: [member.role, 'owner'] });
+
+  if (member.status === 'disabled')
+    await audit(tx, 'user.enabled', member, { status: ['disabled', 'active'] });
 };
 
 const demotePrevious = async (tx: Transaction, { email, previousEmail }: SaasOwnerChange) => {
@@ -90,7 +95,7 @@ const demotePrevious = async (tx: Transaction, { email, previousEmail }: SaasOwn
     .where(and(withEmail(previousEmail), eq(users.role, 'owner'), eq(users.isSupport, false)))
     .returning({ id: users.id, email: users.email });
 
-  if (previous) await auditRole(tx, previous, 'owner', 'admin');
+  if (previous) await audit(tx, 'user.role_changed', previous, { role: ['owner', 'admin'] });
 };
 
 export const setWorkspaceOwner = (orgId: string, input: SaasOwnerChange) =>

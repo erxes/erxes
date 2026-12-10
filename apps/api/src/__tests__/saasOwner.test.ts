@@ -80,6 +80,10 @@ describe('SaaS: erxes.io changes a workspace’s owner', { timeout: 300_000 }, (
     expect((await fromErxesIo('PUT', OWNER_PATH, change)).status).toBe(200);
     expect(await roleOf('old@cloud.mn')).toBe('owner');
     expect(await roleOf('new@cloud.mn')).toBe('admin');
+
+    const enabled = await api.audit.list({ action: 'user.enabled', targetId: old?.id });
+
+    expect(enabled.data).toMatchObject([{ changes: { status: ['disabled', 'active'] } }]);
   });
 
   it('refuses an unknown or deleted workspace and a bad email', async () => {
