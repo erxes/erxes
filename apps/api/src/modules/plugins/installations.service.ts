@@ -20,7 +20,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { licenseAccess, stricter } from '~/modules/license/license';
-import { accessOf, planOfPlugin } from '~/modules/saas/access';
+import { accessOf, planClaimsOf } from '~/modules/saas/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/saas/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
 import { installedPlugin } from './installedPlugin';
@@ -229,7 +229,7 @@ export const pluginSession = async (name: string) => {
       org: orgId,
       role: me.role,
       permissions,
-      ...planOfPlugin(plan, name),
+      ...planClaimsOf(plan, name),
       access,
       support: me.support === true,
       ...(me.onBehalfOf && me.apiKeyId ? { agentKey: me.apiKeyId } : {}),

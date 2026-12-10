@@ -184,10 +184,11 @@
  *
  * Files that need no token at all (product images) go under `/public`.
  *
- * Tiers on SaaS (erxes.io: free / plus / pro; self-hosted: pro, full):
+ * Tiers on SaaS (erxes.io: free / plus / pro; new.erxes.io: starter / plus / pro; self-hosted: pro, full):
  *
  *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'hr' });
- *   if (member.tier === 'free' && employees >= 20) throw new Error('Upgrade to Plus for more employees');
+ *   const lowest = member.tier === 'free' || member.tier === 'starter';
+ *   if (lowest && employees >= 20) throw new Error('Upgrade to Plus for more employees');
  *   if (!member.canChange()) throw new Error('HR is read-only: buy it again on erxes.io');
  *   // member.bundles: the bundle codes live on Stripe, one per bundle bought (self-hosted: [])
  *   // server-side jobs: await core.forOrg(orgId).saas.pluginPlan() → { saas, tier, access, bundles }
