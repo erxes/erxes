@@ -238,6 +238,11 @@
  *     const answer: PluginAgentSetupAnswer = { instructions: await instructionsOf(asked.orgId, asked.instance) };
  *     res.json(answer);                  // also provider, model, keyId, web, audience, portalId, customerId
  *   });
+ *   // With `knowledge: true` in the setup, the agent searches the plugin's own articles:
+ *   app.post('/api/agents/:key/knowledge', express.text({ type: '*\/*' }), async (req, res) => {
+ *     const asked = await verifyCoreAgentKnowledge(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     res.json({ data: await passagesFor(asked.orgId, asked.instance, asked.query) });   // [{ title, text, url }]
+ *   });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
  *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
  *   // In a member's assistant chat: the setup request's userId and permissions are theirs; answer
@@ -324,6 +329,8 @@
  * `agentKeyId` as `p_agent_key_id`), `core_record_audit()` and
  * `core_live_signal()` inside their own transactions.
  */
+
+export * from './agents';
 
 export * from './client';
 

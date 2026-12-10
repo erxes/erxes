@@ -25,6 +25,7 @@ import { agentPortalToken } from '~/modules/portals/portalKeys';
 import type { Agent, AgentScope, UsedBy } from './agent';
 import { type AgentOwner, agentMind } from './agentMind';
 import { runEntries, showTool, shownBlocks } from './blocks';
+import { KNOWLEDGE_GUIDE, knowledgeTool } from './knowledgeTool';
 import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
 import type { AgentToolCall } from './tool';
 
@@ -32,17 +33,31 @@ const API_GUIDE = `Use searchApi to find what you can do and callApi to do it. N
 
 const INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you know. Never make up prices, dates or details they don't give. When they don't answer the question, call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
 
+const KNOWLEDGE_ONLY = `Answer from your instructions above and from searchKnowledge: they are all you know. Never make up prices, dates or details they don't give. When neither answers the question, call handOff with the reason for the team and one short line telling the customer, in their language, that a person will reply.`;
+
 const GUIDE = `Keep replies short and plain, in the customer's language. Never tell the customer about permissions, access, errors or how you work. When the customer asks for a person, call handOff.`;
 
 const TEAM_API_GUIDE = `Use searchApi to find what you can do and callApi to do it. Never make up records, numbers, dates or ids: read them from the API or your instructions. Money from the API is in its currency's smallest unit, as erxes keeps it: divide by 100 before you show it, so 150000 MNT is ₮1,500. When a call is refused, don't try it again: tell the member which permission it needs and who lacks it, as the refusal says, so they can ask an owner. When nothing you can call does the job, call handOff with the reason.`;
 
 const TEAM_INSTRUCTIONS_ONLY = `Answer from your instructions above: they are all you know. Never make up records, numbers or dates they don't give. When they don't answer the question, say so plainly.`;
 
+const TEAM_KNOWLEDGE_ONLY = `Answer from your instructions above and from searchKnowledge: they are all you know. Never make up records, numbers or dates they don't give. When neither answers the question, say so plainly.`;
+
 const TEAM_GUIDE = `You talk with a member of the team, in their language. Keep replies short and plain. You may name records, fields and permissions as erxes calls them.`;
 
 const GUIDES = {
-  customer: { api: API_GUIDE, instructionsOnly: INSTRUCTIONS_ONLY, guide: GUIDE },
-  team: { api: TEAM_API_GUIDE, instructionsOnly: TEAM_INSTRUCTIONS_ONLY, guide: TEAM_GUIDE },
+  customer: {
+    api: API_GUIDE,
+    knowledgeOnly: KNOWLEDGE_ONLY,
+    instructionsOnly: INSTRUCTIONS_ONLY,
+    guide: GUIDE,
+  },
+  team: {
+    api: TEAM_API_GUIDE,
+    knowledgeOnly: TEAM_KNOWLEDGE_ONLY,
+    instructionsOnly: TEAM_INSTRUCTIONS_ONLY,
+    guide: TEAM_GUIDE,
+  },
 };
 
 /** Read each turn, so a booking agent turns "next Friday" into a date. */
@@ -175,6 +190,7 @@ export type AgentDefinition = Pick<
   customerId: string | null;
   audience: PluginAgentAudience;
   member?: (call: AgentToolCall) => Promise<string | null>;
+  searchKnowledge?: (query: string) => Promise<unknown>;
   finished?: (end: AgentRunEnd) => Promise<unknown>;
 };
 
@@ -228,10 +244,12 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     : [];
 
   const guides = GUIDES[definition.audience];
+  const { finished, searchKnowledge } = definition;
 
   const instructions = [
     definition.instructions,
-    callsApi ? guides.api : guides.instructionsOnly,
+    guides[callsApi ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
+    ...(searchKnowledge ? [KNOWLEDGE_GUIDE] : []),
     guides.guide,
     todayLine(new Date()),
     ...(portal && !customerId ? [GUEST_GUIDE] : []),
@@ -248,11 +266,16 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     audience: definition.audience,
   });
 
-  const { finished } = definition;
-
   const extension = defineExtension({
     name: 'made-agent',
-    tools: [...tools, ...(definition.web ? webTools : []), ...mind.tools, showTool, handOffTool],
+    tools: [
+      ...tools,
+      ...(searchKnowledge ? [knowledgeTool(searchKnowledge)] : []),
+      ...(definition.web ? webTools : []),
+      ...mind.tools,
+      showTool,
+      handOffTool,
+    ],
     sections: [section('agent', () => instructions.join('\n\n'), { tag: false }), ...mind.sections],
     hooks: [
       failureGuard,

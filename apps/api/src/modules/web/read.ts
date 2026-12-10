@@ -3,7 +3,7 @@ import { ASSISTANT_TEXT_MAX, AssistantDocumentType } from '@erxes/core-contract'
 import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { publicLinkUrl } from '~/lib/outbound';
 import { DOCUMENT_FORMATS } from '~/modules/assistant/attachments';
-import { documentText } from '~/modules/assistant/documentText';
+import { documentText, NO_TEXT } from '~/modules/assistant/documentText';
 import { getPage, type Page } from './getPage';
 
 const ACCEPT =
@@ -81,7 +81,7 @@ const contentOf = async (page: Page) => {
       ASSISTANT_TEXT_MAX,
     );
 
-    return { title: '', text: read.text, ...NO_META };
+    return { title: '', text: read.scanned ? NO_TEXT : read.text, ...NO_META };
   }
 
   throw new UnreadablePage(`A ${page.mimeType || 'file'} page can't be read as text`);

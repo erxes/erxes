@@ -48,7 +48,9 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `verifyCoreAgentSetup` and answers `PluginAgentSetupAnswer` (instructions, and optionally
   provider, model, `keyId`, `web`, `audience`, `portalId`, `customerId`). `keyId` is a key a
   member made for the plugin (`apiKeys.create` with `plugin`); without one the agent answers from
-  its instructions. `audience: 'team'` is for an agent members talk with, like the helper.
+  its instructions. `knowledge: true` lets it search the plugin's own articles: answer
+  `/api/agents/<key>/knowledge`, checked with `verifyCoreAgentKnowledge`, with the passages that
+  `instance` may tell. `audience: 'team'` is for an agent members talk with, like the helper.
   Run it with `core.forOrg(orgId).agents.pluginAsk(...)` (waits for the answer)
   or `pluginSubmit` (the answer comes to `/api/events` as `core.plugin_agent.finished`),
   outside `context.tx`: build that procedure on `callsCore(action)`. Pass the asking member as

@@ -68,7 +68,8 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * organisation's default. `keyId`: an API key made for this plugin (`apiKeys.create` with
  * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
  * `portalId` gives it the portal's guest routes, and `customerId` that customer's own; a `team`
- * agent takes neither.
+ * agent takes neither. `knowledge` gives it `searchKnowledge`, which the plugin answers at
+ * `<api.url>/agents/<key>/knowledge` (`PluginAgentKnowledgeRequest`).
  */
 export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
   .extend({
@@ -80,6 +81,7 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
     portalId: AgentSettings.shape.portalId.default(null),
     customerId: Id.nullable().default(null),
     audience: PluginAgentAudience.default('customer'),
+    knowledge: z.boolean().default(false),
   })
   .refine((setup) => setup.customerId === null || setup.portalId !== null, {
     message: 'a customer goes with a portal',
@@ -91,6 +93,36 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
   });
 
 export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
+
+/** What an agent may search its plugin's knowledge for: a few words. */
+export const PluginAgentQuery = z.string().trim().min(1).max(200);
+
+/**
+ * What core POSTs to `<api.url>/agents/<key>/knowledge` when an agent whose setup said
+ * `knowledge` searches. The plugin answers `PluginAgentKnowledge` within 10 s, with only what
+ * this `instance` may tell: whoever the agent talks with can read it all.
+ */
+export const PluginAgentKnowledgeRequest = PluginAgentConversation.extend({
+  orgId: Id,
+  query: PluginAgentQuery,
+});
+
+export type PluginAgentKnowledgeRequest = z.infer<typeof PluginAgentKnowledgeRequest>;
+
+/** Up to five passages that fit the query, the best first; `url` is where the customer reads on. */
+export const PluginAgentKnowledge = z.object({
+  data: z
+    .array(
+      z.object({
+        title: z.string().max(300),
+        text: z.string().max(4000),
+        url: z.string().max(2000).nullable().default(null),
+      }),
+    )
+    .max(5),
+});
+
+export type PluginAgentKnowledge = z.infer<typeof PluginAgentKnowledge>;
 
 /** The conversation a plugin agent's run event is about; only `plugin` receives it. */
 const PluginAgentRunEvent = PluginAgentConversation.extend({ plugin: PluginName });

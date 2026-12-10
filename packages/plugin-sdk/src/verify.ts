@@ -1,8 +1,6 @@
 import {
   CoreEvent,
   PluginAccess,
-  type PluginAgentSetup,
-  PluginAgentSetupRequest,
   PluginJobDelivery,
   PluginTier,
   PluginTransferRequest,
@@ -435,41 +433,6 @@ export const verifyCoreJob = async (
     throw new Error('the job does not match the token');
 
   return job;
-};
-
-const AgentClaims = z.object({ sha: z.string(), agent: z.string(), org: z.string() });
-
-/** What a plugin answers core's agent setup request with (`PluginAgentSetup`, defaults left out). */
-export type PluginAgentSetupAnswer = z.input<typeof PluginAgentSetup>;
-
-/**
- * Verifies core's request for one conversation's setup of an agent the manifest's `agents`
- * declares (`POST <api.url>/agents/<key>/setup`) and returns it: the token is core's, for this
- * plugin, unexpired, and signs this exact body (pass the raw body text). Throws if anything is off.
- * Answer 200 with a `PluginAgentSetupAnswer` for `orgId`, `instance` and `conversation` within
- * 10 seconds, or 403 to refuse the conversation (a member who may not use `instance`: they get
- * `AGENT_REFUSED`); anything else fails the run. Core asks again whenever a server opens the
- * conversation.
- */
-export const verifyCoreAgentSetup = async (
-  authorization: string | undefined | null,
-  rawBody: string,
-  options: VerifyOptions,
-): Promise<PluginAgentSetupRequest> => {
-  const token = bearerOf(authorization);
-
-  if (!token) throw new Error('no core token');
-
-  const claims = await verifyCoreToken(token, options, 'erxes-core-agent+jwt', AgentClaims);
-
-  if (claims.sha !== (await bodyDigest(rawBody)))
-    throw new Error('the body does not match the token');
-
-  const request = PluginAgentSetupRequest.parse(JSON.parse(rawBody));
-
-  if (request.orgId !== claims.org) throw new Error('the request does not match the token');
-
-  return request;
 };
 
 const AccessClaims = z.object({ sha: z.string(), access: z.string(), org: z.string() });

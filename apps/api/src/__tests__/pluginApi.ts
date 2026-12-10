@@ -1,12 +1,15 @@
 import {
+  type PluginAgentKnowledgeRequest,
   type PluginAgentSetupRequest,
   type PluginJobDelivery,
   type PluginTransferRequest,
   type RecordAccessCheck,
 } from '@erxes/core-contract';
 import {
+  type PluginAgentKnowledgeAnswer,
   type PluginAgentSetupAnswer,
   type PublicCall,
+  verifyCoreAgentKnowledge,
   verifyCoreAgentSetup,
   verifyCoreAccessCheck,
   verifyCoreEvent,
@@ -24,14 +27,19 @@ interface Answer {
   body?: string;
 }
 
+const agentAnswer = (
+  answer: PluginAgentSetupAnswer | PluginAgentKnowledgeAnswer | number,
+): Answer =>
+  typeof answer === 'number' ? { status: answer } : { status: 200, body: JSON.stringify(answer) };
+
 /**
  * A plugin's API that verifies each delivery like a plugin would and records
  * it: events at `/events`, jobs at `/jobs/<name>`, record access checks at
  * `/timelines/access`, transfer requests at `/transfer/<kind>`, public calls at `/public/*`,
- * agent setups at `/agents/<key>/setup`. A job answers with the next status in `jobAnswers`,
+ * agent setups at `/agents/<key>/setup`, agents' searches at `/agents/<key>/knowledge`. A job answers with the next status in `jobAnswers`,
  * then 204; a check allows the records in `readable`; a transfer request gets what
- * `answers.transfer` returns, an agent setup what `answers.agentSetup` returns (a number is
- * the status alone). `subjects` names each event's customer or company.
+ * `answers.transfer` returns, an agent setup what `answers.agentSetup` returns and a search what
+ * `answers.agentKnowledge` does (a number is the status alone). `subjects` names each event's customer or company.
  */
 export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const received: { type: string; payload: Record<string, unknown> }[] = [];
@@ -45,13 +53,16 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
   const transfers: (PluginTransferRequest & { path: string; idempotencyKey: unknown })[] = [];
 
   const agentSetups: (PluginAgentSetupRequest & { path: string })[] = [];
+  const agentSearches: PluginAgentKnowledgeRequest[] = [];
 
   const answers: {
     transfer: (request: PluginTransferRequest) => unknown;
     agentSetup: (request: PluginAgentSetupRequest) => PluginAgentSetupAnswer | number;
+    agentKnowledge: (request: PluginAgentKnowledgeRequest) => PluginAgentKnowledgeAnswer | number;
   } = {
     transfer: () => ({}),
     agentSetup: () => ({ instructions: 'You help.' }),
+    agentKnowledge: () => ({ data: [] }),
   };
 
   const publicCalls: (PublicCall & {
@@ -117,6 +128,17 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
         return { status: 200, body: JSON.stringify(answers.transfer(request)) };
       }
 
+      if (/^\/agents\/[^/]+\/knowledge$/.test(path)) {
+        const request = await verifyCoreAgentKnowledge(headers.authorization, raw, {
+          coreUrl,
+          plugin,
+        });
+
+        agentSearches.push(request);
+
+        return agentAnswer(answers.agentKnowledge(request));
+      }
+
       if (path.startsWith('/agents/')) {
         const request = await verifyCoreAgentSetup(headers.authorization, raw, {
           coreUrl,
@@ -125,11 +147,7 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
 
         agentSetups.push({ ...request, path });
 
-        const answer = answers.agentSetup(request);
-
-        return typeof answer === 'number'
-          ? { status: answer }
-          : { status: 200, body: JSON.stringify(answer) };
+        return agentAnswer(answers.agentSetup(request));
       }
 
       if (path.startsWith('/jobs/')) {
@@ -191,7 +209,8 @@ export const pluginApi = async (coreUrl: string, plugin = 'hr') => {
     publicCalls,
     transfers,
     agentSetups,
-    /** Set `answers.transfer` and `answers.agentSetup` to answer those requests. */
+    agentSearches,
+    /** Set `answers.transfer`, `answers.agentSetup` and `answers.agentKnowledge` to answer those requests. */
     answers,
     close: () => {
       server.closeAllConnections();
