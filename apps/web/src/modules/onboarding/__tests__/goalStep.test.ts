@@ -75,17 +75,21 @@ describe('the goals offered', () => {
     expect(offered()).toEqual(['Look around first']);
   });
 
-  it.each(['contacts.view', 'contacts.import'])(
-    'leaves out Import customers without %s',
-    async (missing) => {
-      stubbed.role = 'member';
-      stubbed.denied = [missing];
-      await atGoal();
+  it.each([
+    ['Import customers', 'contacts.view'],
+    ['Import customers', 'contacts.import'],
+    ['Message customers', 'broadcasts.view'],
+    ['Message customers', 'broadcasts.manage'],
+    ['Automate routine work', 'automations.view'],
+    ['Automate routine work', 'automations.manage'],
+  ])('leaves out %s without %s', async (goal, missing) => {
+    stubbed.role = 'member';
+    stubbed.denied = [missing];
+    await atGoal();
 
-      expect(offered()).not.toContain('Import customers');
-      expect(offered()).toContain('Add products');
-    },
-  );
+    expect(offered()).not.toContain(goal);
+    expect(offered()).toContain('Add products');
+  });
 
   it.each([
     ['Import customers', '/contacts/customers'],

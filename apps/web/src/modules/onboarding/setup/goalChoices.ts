@@ -38,13 +38,13 @@ const CORE_GOALS = [
     key: 'broadcast',
     icon: IconSpeakerphone,
     path: paths.broadcasts.list,
-    needs: ['broadcasts.manage'],
+    needs: ['broadcasts.view', 'broadcasts.manage'],
   },
   {
     key: 'automation',
     icon: IconBolt,
     path: paths.automations.list,
-    needs: ['automations.manage'],
+    needs: ['automations.view', 'automations.manage'],
   },
 ] as const;
 
