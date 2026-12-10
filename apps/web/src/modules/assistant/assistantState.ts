@@ -35,6 +35,8 @@ export const assistantOpenState = stored({
   initial: false,
 });
 
+export const assistantTuckedState = atom(false);
+
 export const assistantWidthState = stored({
   key: 'erxes:assistant:width',
   schema: z.number(),

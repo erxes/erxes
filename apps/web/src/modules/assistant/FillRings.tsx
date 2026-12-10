@@ -1,40 +1,9 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { cn } from 'erxes-ui';
+import { useEffect, useEffectEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useHotkeys } from 'react-hotkeys-hook';
 import type { Target } from './pageMap';
-
-interface Box {
-  name: string;
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
-
-const boxOf = ({ name, element }: Target): Box => {
-  const { top, left, width, height } = element.getBoundingClientRect();
-
-  return { name, top, left, width, height };
-};
-
-const useBoxes = (targets: Target[]) => {
-  const [boxes, setBoxes] = useState<Box[]>(() => targets.map(boxOf));
-
-  useEffect(() => {
-    let frame = 0;
-
-    const track = () => {
-      setBoxes(targets.map(boxOf));
-      frame = requestAnimationFrame(track);
-    };
-
-    frame = requestAnimationFrame(track);
-
-    return () => cancelAnimationFrame(frame);
-  }, [targets]);
-
-  return boxes;
-};
+import { type Box, useBoxes } from './targetBoxes';
 
 const useDismiss = (onDone: () => void) => {
   const done = useEffectEvent(onDone);
@@ -50,32 +19,58 @@ const useDismiss = (onDone: () => void) => {
   }, []);
 };
 
-/** Rings the targets, following them as the page scrolls. */
-export const TargetRings = ({ targets }: { targets: Target[] }) => {
-  const boxes = useBoxes(targets);
+const Badge = ({ box, children }: { box: Box; children: number }) => (
+  <span
+    style={{
+      '--badge-top': `${Math.max(2, box.top - 14)}px`,
+      '--badge-left': `${Math.max(2, box.left - 14)}px`,
+    }}
+    className="fixed top-(--badge-top) left-(--badge-left) flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground ring-2 ring-background"
+  >
+    {children}
+  </span>
+);
 
-  return createPortal(
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-62">
+export const TargetRings = ({
+  boxes,
+  fill = false,
+  pulse = false,
+  badge,
+}: {
+  boxes: Box[];
+  fill?: boolean;
+  pulse?: boolean;
+  badge?: number;
+}) =>
+  createPortal(
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-61">
       {boxes.map((box) => (
-        <div
-          key={box.name}
-          style={{
-            '--pick-top': `${box.top - 4}px`,
-            '--pick-left': `${box.left - 4}px`,
-            '--pick-width': `${box.width + 8}px`,
-            '--pick-height': `${box.height + 8}px`,
-          }}
-          className="fixed top-(--pick-top) left-(--pick-left) h-(--pick-height) w-(--pick-width) animate-in rounded-md border-2 border-primary bg-primary/10 fade-in"
-        />
+        <div key={box.name}>
+          <div
+            style={{
+              '--pick-top': `${box.top - 4}px`,
+              '--pick-left': `${box.left - 4}px`,
+              '--pick-width': `${box.width + 8}px`,
+              '--pick-height': `${box.height + 8}px`,
+            }}
+            className={cn(
+              'fixed top-(--pick-top) left-(--pick-left) h-(--pick-height) w-(--pick-width) rounded-md border-2 border-primary-text',
+              fill && 'animate-in bg-primary/10 fade-in',
+              pulse && 'target-pulse',
+            )}
+          />
+          {badge !== undefined && <Badge box={box}>{badge}</Badge>}
+        </div>
       ))}
     </div>,
     document.body,
   );
-};
 
 /** Rings the fields the assistant filled, until the member presses anywhere. */
 export const FillRings = ({ targets, onDone }: { targets: Target[]; onDone: () => void }) => {
+  const boxes = useBoxes(targets);
+
   useDismiss(onDone);
 
-  return <TargetRings targets={targets} />;
+  return <TargetRings boxes={boxes} fill />;
 };

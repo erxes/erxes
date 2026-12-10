@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { FillRings } from './FillRings';
 import { GuidedTour, type TourRun } from './GuidedTour';
-import { requestPageAction, usePendingPageAction } from './pageActionQueue';
+import {
+  dropRunningStatus,
+  requestPageAction,
+  setPageActionStatus,
+  takePageAction,
+  usePendingPageAction,
+} from './pageActionQueue';
 import { canFill, fillPage, isOnPath, stepsOf, type Target } from './pageMap';
 
 const WAIT_MS = 5000;
@@ -34,7 +40,7 @@ const usePendingFill = (onFilled: (filled: Filled) => void) => {
   useEffect(() => {
     if (pending?.action.kind !== 'fill' || !isOnPath(pending.action, pathname)) return undefined;
 
-    const { key, action } = pending;
+    const { key, rowKey, action } = pending;
     const values = action.values ?? {};
     const started = Date.now();
 
@@ -50,7 +56,10 @@ const usePendingFill = (onFilled: (filled: Filled) => void) => {
 
       targets[0]?.element.scrollIntoView({ block: 'center', behavior: 'smooth' });
 
-      if (targets.length) filled({ key, targets });
+      if (!targets.length) return;
+
+      setPageActionStatus(rowKey, 'done');
+      filled({ key, targets });
     }, POLL_MS);
 
     return () => window.clearInterval(timer);
@@ -64,7 +73,7 @@ const usePendingTour = () => {
   const kind = pending?.action.kind;
 
   return pending && (kind === 'point' || kind === 'tour') && isOnPath(pending.action, pathname)
-    ? { key: pending.key, steps: stepsOf(pending.action) }
+    ? { key: pending.key, rowKey: pending.rowKey, steps: stepsOf(pending.action) }
     : null;
 };
 
@@ -82,12 +91,28 @@ export const PageActions = () => {
     setTour(started);
   }
 
+  useEffect(() => {
+    if (!tour) return undefined;
+
+    takePageAction(tour.key);
+    setPageActionStatus(tour.rowKey, 'running');
+
+    return () => dropRunningStatus(tour.rowKey);
+  }, [tour]);
+
+  const endTour = ({ rowKey }: TourRun, finished: boolean) => {
+    setPageActionStatus(rowKey, finished ? 'done' : 'idle');
+    setTour(null);
+  };
+
   return (
     <>
       {filled && (
         <FillRings key={filled.key} targets={filled.targets} onDone={() => setFilled(null)} />
       )}
-      {tour && <GuidedTour key={tour.key} run={tour} onEnd={() => setTour(null)} />}
+      {tour && (
+        <GuidedTour key={tour.key} run={tour} onEnd={(finished) => endTour(tour, finished)} />
+      )}
     </>
   );
 };

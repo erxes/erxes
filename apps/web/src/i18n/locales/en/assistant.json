@@ -372,6 +372,32 @@
       "sleepy": "Sleepy"
     }
   },
+  "tour": {
+    "label": "Guide",
+    "close": "End tour",
+    "progress": "Step {{index}} of {{total}}",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "got-it": "Got it",
+    "click-it": "Click it",
+    "waiting": "Finding it…",
+    "missing": "{{name}} isn’t on this page",
+    "end": "End"
+  },
+  "page-action": {
+    "open": "Open",
+    "show": "Show",
+    "fill": "Fill",
+    "start": "Start",
+    "running": "Running",
+    "replay": "Replay",
+    "missing": "Not on this page: {{names}}",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "fields_one": "{{count}} field · {{path}}",
+    "fields_other": "{{count}} fields · {{path}}"
+  },
   "search": {
     "ask": "Ask the assistant: “{{question}}”"
   },

@@ -133,6 +133,47 @@
   }
 }
 
+@utility on-ink {
+  --color-background: var(--foreground);
+  --color-foreground: var(--background);
+  --color-muted-foreground: color-mix(in oklab, var(--background) 74%, var(--foreground));
+  --color-accent-foreground: var(--background);
+  --color-accent: color-mix(in oklab, var(--background) 18%, var(--foreground));
+  --color-border: color-mix(in oklab, var(--background) 28%, var(--foreground));
+  --color-ring: var(--background);
+}
+
+@utility target-pulse {
+  animation: target-pulse 1.5s var(--ease-out-quad) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility pointer-tap {
+  animation: pointer-tap 1.5s var(--ease-out-quad) infinite;
+}
+
+@keyframes pointer-tap {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate(2px, 2px) scale(0.82);
+  }
+}
+
+@keyframes target-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary-text) 75%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
 @utility action-enter {
   animation: action-enter 320ms var(--ease-out-quint) both;
   @media (prefers-reduced-motion: reduce) {

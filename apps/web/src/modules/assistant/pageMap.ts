@@ -9,12 +9,23 @@ import { mountedForms } from 'erxes-ui';
 
 const PANEL = '#assistant-panel';
 
+export const TOUR_CARD_ID = 'guided-tour';
+
+const OURS = `${PANEL}, #${TOUR_CARD_ID}`;
+
+const PRESSABLE =
+  'button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"]';
+
+const FOCUSABLE = '[tabindex]:not([tabindex^="-"])';
+
+const FULL_SCREEN_PANEL = '(max-width: 767px)';
+
 const LABEL_MAX = 100;
 
 const CONTROLS = 'button, a[href], [role="tab"], [role="menuitem"], h1, h2, h3';
 
 const onPage = (element: Element) =>
-  element.isConnected && !element.closest(PANEL) && element.getClientRects().length > 0;
+  element.isConnected && !element.closest(OURS) && element.getClientRects().length > 0;
 
 const labelText = (text: string | null | undefined) =>
   text?.split('\n')[0]?.replaceAll(/\s+/g, ' ').trim().slice(0, LABEL_MAX) ?? '';
@@ -116,6 +127,24 @@ export const targetOf = ({ row, label }: PageTarget) => {
   }
 
   return label ? byLabel(label) : undefined;
+};
+
+export const isPressable = (element: Element) =>
+  element.closest(PRESSABLE) !== null || element.matches(FOCUSABLE);
+
+export const underPanel = (element: Element | null) => {
+  const panel = document.querySelector(PANEL);
+
+  if (!panel?.getClientRects().length) return false;
+
+  if (window.matchMedia(FULL_SCREEN_PANEL).matches) return true;
+
+  if (!element) return false;
+
+  const over = panel.getBoundingClientRect();
+  const { top, right, bottom, left } = element.getBoundingClientRect();
+
+  return over.left < right && left < over.right && over.top < bottom && top < over.bottom;
 };
 
 export type Values = NonNullable<AssistantPageAction['values']>;
