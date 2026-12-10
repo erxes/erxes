@@ -5,14 +5,14 @@ import { paths } from '~/lib/paths';
 import { useSession } from '~/modules/auth/session';
 import { NOTHING_PICKED } from '../setup/basicsChoices';
 
-const ONBOARDING_STEPS = ['profile', 'who', 'goal', 'last'] as const;
+const ONBOARDING_STEPS = ['language', 'profile', 'who', 'goal', 'last'] as const;
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export const onboardingStepState = storedFamily({
   key: 'erxes:onboarding:step',
   schema: z.enum(ONBOARDING_STEPS),
-  initial: 'profile',
+  initial: 'language',
 });
 
 export const onboardingWhoState = storedFamily({

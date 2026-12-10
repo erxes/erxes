@@ -22,6 +22,7 @@ import {
   stepLabel,
   stepNames,
   text,
+  toProfile,
   unmount,
   waitForGreeting,
   writesTo,
@@ -48,9 +49,10 @@ describe('an invited member who may chat with the assistant', () => {
     state.providers = [AI];
     await render();
 
-    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
-    expect(stepLabel()).toBe('Step 1 of 4');
-    expect(stepNames()).toEqual(['Profile', 'Role', 'Goal', 'Updates']);
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    expect(stepLabel()).toBe('Step 1 of 5');
+    expect(stepNames()).toEqual(['Language', 'Profile', 'Role', 'Goal', 'Updates']);
+    await toProfile();
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('What is your role?'));
@@ -109,17 +111,18 @@ describe('an invited member who may chat with the assistant', () => {
 });
 
 describe('an invited member without the assistant', () => {
-  it('skips the role question in three steps and never saves a memory', async () => {
+  it('skips the role question in four steps and never saves a memory', async () => {
     stubbed.denied = ['assistant.chat'];
     state.providers = [AI];
     await render();
 
-    await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 3'));
-    expect(stepNames()).toEqual(['Profile', 'Goal', 'Updates']);
+    await vi.waitFor(() => expect(stepLabel()).toBe('Step 1 of 4'));
+    expect(stepNames()).toEqual(['Language', 'Profile', 'Goal', 'Updates']);
+    await toProfile();
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
-    expect(stepLabel()).toBe('Step 2 of 3');
+    expect(stepLabel()).toBe('Step 3 of 4');
 
     await click('Back');
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
@@ -127,7 +130,7 @@ describe('an invited member without the assistant', () => {
 
     await answer('Track leads');
     await vi.waitFor(() => expect(heading()).toBe('Where should updates reach you?'));
-    expect(stepLabel()).toBe('Step 3 of 3');
+    expect(stepLabel()).toBe('Step 4 of 4');
 
     await click('Enter workspace');
 

@@ -4,6 +4,7 @@ export const ONBOARDING_NS = 'core-onboarding';
 
 const en = {
   steps: 'Step {{step}} of {{count}}',
+  'step-language': 'Language',
   'step-profile': 'Profile',
   'step-kind': 'Business',
   'step-role': 'Role',
@@ -13,6 +14,7 @@ const en = {
   back: 'Back',
   'save-failed': 'Could not save your answer',
   'greet-failed': 'Could not open the assistant',
+  'basics-language': 'Choose your language',
   'basics-goal': 'What do you want to do first?',
   'goal-import': 'Import customers',
   'goal-import-hint': 'From Excel or CSV',
@@ -42,7 +44,6 @@ const en = {
   'welcome-title': 'Welcome to {{organization}}',
   'your-name': 'Your name',
   'name-required': 'Enter your name',
-  language: 'Language',
   theme: 'Theme',
   'theme-light': 'Light',
   'theme-dark': 'Dark',
@@ -99,6 +100,7 @@ const en = {
 
 const mn: typeof en = {
   steps: '{{count}}-с {{step}}-р алхам',
+  'step-language': 'Хэл',
   'step-profile': 'Профайл',
   'step-kind': 'Бизнес',
   'step-role': 'Үүрэг',
@@ -108,6 +110,7 @@ const mn: typeof en = {
   back: 'Буцах',
   'save-failed': 'Хариултыг хадгалж чадсангүй',
   'greet-failed': 'Туслахыг нээж чадсангүй',
+  'basics-language': 'Хэлээ сонгоно уу',
   'basics-goal': 'Юунаас эхлэх вэ?',
   'goal-import': 'Харилцагчаа оруулах',
   'goal-import-hint': 'Excel, CSV файлаас',
@@ -137,7 +140,6 @@ const mn: typeof en = {
   'welcome-title': '{{organization}}-д тавтай морил',
   'your-name': 'Таны нэр',
   'name-required': 'Нэрээ оруулна уу',
-  language: 'Хэл',
   theme: 'Загвар',
   'theme-light': 'Цайвар',
   'theme-dark': 'Бараан',

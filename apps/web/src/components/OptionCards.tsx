@@ -9,6 +9,7 @@ export type OptionCard<K extends string> = {
   label: string;
   hint?: string;
   icon?: Icon;
+  lang?: string;
 };
 
 type Look = 'card' | 'chip' | 'row' | 'tile';
@@ -169,7 +170,7 @@ export const OptionCards = <K extends string>({
       aria-label={label}
       className={cn(group, look === 'tile' && options.length % TILES_A_ROW === 1 && 'max-w-lg')}
     >
-      {options.map(({ key, label: name, hint, icon }, index) => {
+      {options.map(({ key, label: name, hint, icon, lang }, index) => {
         const on = selected.includes(key);
 
         return (
@@ -179,6 +180,7 @@ export const OptionCards = <K extends string>({
               buttons.current[index] = element;
             }}
             type="button"
+            lang={lang}
             role={multiple ? 'checkbox' : 'radio'}
             aria-checked={on}
             tabIndex={multiple || index === current ? 0 : -1}

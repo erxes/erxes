@@ -3,14 +3,13 @@ import { connectFakeModel } from './assistantPanel';
 import { coreClient, expect, expectAccessibleInBothThemes, test as base } from './fixtures';
 import { showInstalled } from './installedPlugins';
 import { signInAsNewOwner } from './newMember';
-
-const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
+import { title, toProfile } from './onboardingSteps';
 
 const test = base.extend<{ owner: Page }>({
   owner: async ({ browser, api }, use) => {
     const page = await signInAsNewOwner(browser, api);
 
-    await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
+    await expect(title(page, 'Choose your language')).toBeVisible();
     await use(page);
     await page.context().close();
   },
@@ -22,21 +21,30 @@ test.describe.configure({ mode: 'default', timeout: 60_000 });
 
 test.beforeEach(connectFakeModel);
 
-test('a new owner answers four screens, then hands setup to the assistant', async ({
+test('a new owner answers five screens, then hands setup to the assistant', async ({
   owner: page,
   baseURL,
 }) => {
-  await expect(page.getByRole('list', { name: 'Step 1 of 4' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(page.getByRole('list', { name: 'Step 1 of 5' })).toHaveText(
+    'LanguageProfileBusinessGoalTeam',
+  );
+  await expect(page.getByRole('radio', { name: 'English' })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
+  await expect(page.getByRole('button', { name: 'Back' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Skip to workspace' })).toBeVisible();
   await expectAccessibleInBothThemes(page);
+  await toProfile(page);
+
+  await expect(page.getByRole('list', { name: 'Step 2 of 5' })).toBeVisible();
+  await expectAccessibleInBothThemes(page);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Step 2 of 4' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 3 of 5' })).toBeVisible();
   await page.getByRole('radio', { name: /^Store/ }).click();
   await expect(page.getByRole('radio', { name: /^Store/ })).toHaveAttribute('aria-checked', 'true');
   await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
@@ -52,7 +60,7 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Invite your team')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Step 4 of 4' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 5 of 5' })).toBeVisible();
   await expect(page.getByText('Connect AI')).toBeHidden();
   await expectAccessibleInBothThemes(page);
 
@@ -96,6 +104,7 @@ test('a new owner picks the business a plugin brings', async ({ owner: page, bas
     },
   ]);
   await page.reload();
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
   await expect(page.getByRole('radio').first()).toHaveText('HotelRooms and guests');
@@ -118,6 +127,7 @@ test('a new owner picks the business a plugin brings', async ({ owner: page, bas
 test('a new owner who enters the workspace lands on their goal, which the assistant leads with', async ({
   owner: page,
 }) => {
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('radio', { name: /^Store/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -146,19 +156,23 @@ test('a new owner who enters the workspace lands on their goal, which the assist
 });
 
 test('a new owner picks Mongolian and onboards in it', async ({ owner: page }) => {
-  await page.getByRole('textbox', { name: 'Your name' }).fill('Номин');
-  await page.getByRole('button', { name: 'Монгол' }).click();
+  await page.getByRole('radio', { name: 'Монгол' }).click();
 
-  await expect(title(page, 'E2E Org-д тавтай морил')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Таны нэр' })).toHaveValue('Номин');
+  await expect(title(page, 'Хэлээ сонгоно уу')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Монгол' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('html')).toHaveAttribute('lang', 'mn');
-  await expect(page.getByRole('list', { name: '4-с 1-р алхам' })).toHaveText(
-    'ПрофайлБизнесЗорилгоБаг',
+  await expect(page.getByRole('list', { name: '5-с 1-р алхам' })).toHaveText(
+    'ХэлПрофайлБизнесЗорилгоБаг',
   );
   await expectAccessibleInBothThemes(page);
 
   await page.reload();
+  await expect(title(page, 'Хэлээ сонгоно уу')).toBeVisible();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+
   await expect(title(page, 'E2E Org-д тавтай морил')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Таны нэр' }).fill('Номин');
+  await expectAccessibleInBothThemes(page);
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
 
   await page.getByRole('radio', { name: /^Үйлчилгээ/ }).click();
@@ -186,6 +200,7 @@ test('a new owner without AI opens Connect AI on the last screen', async ({ owne
   await page.route('**/core/v1/assistant/providers', (route) =>
     route.fulfill({ json: { data: [], locked: false } }),
   );
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('radio', { name: /^Store/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

@@ -5,16 +5,24 @@ import { createStore } from 'jotai';
 import { z } from 'zod';
 import { i18n } from '~/i18n';
 import {
+  button,
   callsTo,
+  cards,
+  checked,
   click,
   heading,
   nameInput,
   pick,
+  pressEnterOn,
   render,
   reset,
+  settle,
   setUp,
   stepNames,
+  submit,
   text,
+  toProfile,
+  type,
   unmount,
 } from './onboardingHarness';
 
@@ -29,60 +37,92 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const picked = () =>
-  [...document.querySelectorAll('fieldset button[lang]')].map((language) => [
-    language.textContent,
-    language.getAttribute('lang'),
-    language.getAttribute('aria-pressed'),
-  ]);
-
 const keptLanguage = () =>
   createStore().get(stored({ key: 'erxes:ui:language', schema: z.string(), initial: '' }));
 
 const preview = () => document.querySelector('aside')?.textContent;
 
-describe('the language on the first screen', () => {
-  it('is offered in its own name, the current one pressed', async () => {
+const toMongolian = async () => {
+  await pick('Монгол');
+  await vi.waitFor(() => expect(heading()).toBe('Хэлээ сонгоно уу'));
+};
+
+describe('the language screen', () => {
+  it('offers each language in its own name, the current one picked', async () => {
     await render();
 
-    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
-    expect(picked()).toEqual([
-      ['English', 'en', 'true'],
-      ['Монгол', 'mn', 'false'],
-    ]);
-    expect(document.querySelector('main legend')?.textContent).toBe('Language');
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    expect(cards()).toEqual(['English', 'Монгол']);
+    expect(
+      [...document.querySelectorAll('[role="radio"]')].map((card) => card.getAttribute('lang')),
+    ).toEqual(['en', 'mn']);
+    expect(checked('English')).toBe(true);
+    expect(checked('Монгол')).toBe(false);
+    expect(button('Back')).toBeUndefined();
   });
 
   it('turns the whole screen to Mongolian at once and is kept in the browser', async () => {
     await render();
-    await click('Монгол');
+    await toMongolian();
 
-    await vi.waitFor(() => expect(heading()).toBe('Acme-д тавтай морил'));
-    expect(picked()).toEqual([
-      ['English', 'en', 'false'],
-      ['Монгол', 'mn', 'true'],
-    ]);
-    expect(stepNames()).toEqual(['Профайл', 'Бизнес', 'Зорилго', 'Баг']);
+    expect(checked('English')).toBe(false);
+    expect(checked('Монгол')).toBe(true);
+    expect(stepNames()).toEqual(['Хэл', 'Профайл', 'Бизнес', 'Зорилго', 'Баг']);
     expect(preview()).toContain('Нүүр');
+    expect(button('Үргэлжлүүлэх')).toBeDefined();
+    expect(button('Ажлын орчин руу шууд орох')).toBeDefined();
     expect(document.documentElement.lang).toBe('mn');
     expect(keptLanguage()).toBe('mn');
   });
 
-  it('keeps the name typed so far, and goes back to English', async () => {
+  it('goes back to English as easily', async () => {
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
-    await click('Монгол');
-    await vi.waitFor(() => expect(heading()).toBe('Acme-д тавтай морил'));
-    expect(nameInput()?.value).toBe('owner');
-    await click('English');
+    await toMongolian();
+    await pick('English');
+
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    expect(keptLanguage()).toBe('en');
+  });
+
+  it('moves on with Enter on the picked card, and not from a card that is not picked', async () => {
+    await render();
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    await pressEnterOn('Монгол');
+    await settle();
+    expect(heading()).toBe('Choose your language');
+
+    await pressEnterOn('English');
+    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+  });
+
+  it('moves on when the form is submitted', async () => {
+    await render();
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    await submit(document.querySelector('[role="radio"]'));
 
     await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
-    expect(keptLanguage()).toBe('en');
+  });
+
+  it('is reached from the profile with Back, keeping the name typed so far', async () => {
+    await render();
+    await toProfile();
+    await type(nameInput(), 'Nomin Bat');
+    await click('Back');
+
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    await toMongolian();
+    await click('Үргэлжлүүлэх');
+
+    await vi.waitFor(() => expect(heading()).toBe('Acme-д тавтай морил'));
+    expect(nameInput()?.value).toBe('Nomin Bat');
+    expect(callsTo('/users/u1')).toEqual([]);
   });
 
   it('stays through the rest of onboarding', async () => {
     await render();
-    await click('Монгол');
+    await toMongolian();
+    await click('Үргэлжлүүлэх');
+    await vi.waitFor(() => expect(heading()).toBe('Acme-д тавтай морил'));
     await click('Үргэлжлүүлэх');
     await vi.waitFor(() => expect(heading()).toBe('Acme ямар бизнес вэ?'));
     await pick('Үйлчилгээ');

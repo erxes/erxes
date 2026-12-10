@@ -13,6 +13,7 @@ import { usePlugins } from '~/modules/plugins/usePlugins';
 import { usePlan } from '~/modules/saas/usePlan';
 import { EssentialsStep } from './components/EssentialsStep';
 import { GoalStep } from './components/GoalStep';
+import { LanguageStep } from './components/LanguageStep';
 import { TeamStep, UpdatesStep } from './components/LastStep';
 import { LookupFailed } from './components/LookupFailed';
 import { OnboardingShell } from './components/OnboardingShell';
@@ -65,7 +66,11 @@ const Step = ({
   const next = () => move(1);
   const back = () => move(-1);
 
-  if (step === 'profile') return <EssentialsStep name={name} onName={onName} onContinue={next} />;
+  if (step === 'language') return <LanguageStep onContinue={next} />;
+
+  if (step === 'profile') {
+    return <EssentialsStep name={name} onName={onName} onContinue={next} onBack={back} />;
+  }
 
   if (step === 'who') return <WhoStep onNext={next} onBack={back} />;
 

@@ -20,6 +20,7 @@ import {
   setUp,
   state,
   text,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -35,8 +36,7 @@ afterEach(unmount);
 describe('the profile name', () => {
   it('asks for a name instead of moving on with a blank one', async () => {
     await render();
-
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), '   ');
     await click('Continue');
     await settle();
@@ -55,6 +55,7 @@ describe('while the profile saves', () => {
 
     await render();
     await act(() => queryClient.query(orpc.auth.me.queryOptions()));
+    await toProfile();
     await click('Continue');
 
     await vi.waitFor(() => expect(callsTo('/users/u1')).toHaveLength(1));
@@ -75,7 +76,7 @@ describe('while the profile saves', () => {
     const release = holdProfile();
 
     await render();
-    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    await toProfile();
     await type(nameInput(), 'Ada Lovelace');
     await click('Continue');
 
@@ -94,6 +95,7 @@ describe('an answer still saving when Skip finishes', () => {
     const release = holdMemory();
 
     await render();
+    await toProfile();
     await click('Continue');
     await answer('Store');
     await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
@@ -103,6 +105,6 @@ describe('an answer still saving when Skip finishes', () => {
     await release();
     await settle();
 
-    expect(savedStep('o1:u1')).toBe('profile');
+    expect(savedStep('o1:u1')).toBe('language');
   });
 });

@@ -31,6 +31,7 @@ import {
   submit,
   text,
   toGoal,
+  toProfile,
   type,
   unmount,
   waitForGreeting,
@@ -51,18 +52,22 @@ const toTeam = async (who = 'Store') => {
 };
 
 describe('a SaaS owner arriving without a password', () => {
-  it('lands on the profile screen: one name field, the language, the theme and four steps', async () => {
+  it('picks the language first, then fills a profile of one name field and the theme', async () => {
     await render();
 
-    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    expect(nameInput()).toBeNull();
+    expect(stepLabel()).toBe('Step 1 of 5');
+    expect(stepNames()).toEqual(['Language', 'Profile', 'Business', 'Goal', 'Team']);
+    expect(button('Skip to workspace')).toBeDefined();
+    expect(button('Back')).toBeUndefined();
+
+    await toProfile();
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expect(text()).not.toContain('Username');
     expect(nameInput()?.value).toBe('owner');
-    expect(document.querySelectorAll('[aria-pressed]')).toHaveLength(5);
-    expect(stepLabel()).toBe('Step 1 of 4');
-    expect(stepNames()).toEqual(['Profile', 'Business', 'Goal', 'Team']);
-    expect(button('Skip to workspace')).toBeDefined();
-    expect(button('Back')).toBeUndefined();
+    expect(document.querySelectorAll('[aria-pressed]')).toHaveLength(3);
+    expect(stepLabel()).toBe('Step 2 of 5');
   });
 
   it('finishes onboarding at once from Skip to workspace', async () => {
@@ -84,13 +89,14 @@ describe('a self-hosted member without a password', () => {
   });
 });
 
-describe('the owner’s four screens', () => {
+describe('the owner’s five screens', () => {
   it('saves each answer on Continue and enters the workspace', async () => {
     await render();
+    await toProfile();
     await click('Continue');
 
     await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
-    expect(stepLabel()).toBe('Step 2 of 4');
+    expect(stepLabel()).toBe('Step 3 of 5');
     expect(callsTo('/users/u1')).toEqual([{ fullName: 'owner', username: 'owner' }]);
 
     await pick('Store');
@@ -114,7 +120,7 @@ describe('the owner’s four screens', () => {
       { key: 'business_profile', content: 'Store' },
       { key: 'first_goal', content: 'Track leads' },
     ]);
-    expect(stepLabel()).toBe('Step 4 of 4');
+    expect(stepLabel()).toBe('Step 5 of 5');
 
     await click('Enter workspace');
 
@@ -126,7 +132,7 @@ describe('the owner’s four screens', () => {
   it('moves on from the profile with Enter, without waiting for the AI providers', async () => {
     holdProviders();
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await submit(nameInput());
 
     await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
@@ -135,6 +141,7 @@ describe('the owner’s four screens', () => {
 
   it('saves a business written under Other once it is typed', async () => {
     await render();
+    await toProfile();
     await click('Continue');
     await pick('Other');
 
@@ -152,6 +159,7 @@ describe('the owner’s four screens', () => {
 
   it('changes the pick as often as wanted and saves only the last one', async () => {
     await render();
+    await toProfile();
     await click('Continue');
     await pick('Store');
     await answer('Services');
@@ -164,6 +172,7 @@ describe('the owner’s four screens', () => {
 
   it('moves on with Enter on the picked card, and not from a card that is not picked', async () => {
     await render();
+    await toProfile();
     await click('Continue');
     await pick('Store');
     await pressEnterOn('Services');
@@ -178,9 +187,11 @@ describe('the owner’s four screens', () => {
 
   it('goes Back with the earlier answers still picked', async () => {
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), 'Ada Lovelace');
-    await toGoal('Services');
+    await click('Continue');
+    await answer('Services');
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
     await click('Back');
 
     await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
@@ -195,6 +206,7 @@ describe('the owner’s four screens', () => {
   it('stays on a question whose answer failed to save, and saves it on a retry', async () => {
     state.failing.add('/core/v1/assistant/memories');
     await render();
+    await toProfile();
     await click('Continue');
     await answer('Store');
 
@@ -314,14 +326,14 @@ describe('saved onboarding progress', () => {
     await render();
 
     await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
-    expect(stepLabel()).toBe('Step 3 of 4');
+    expect(stepLabel()).toBe('Step 4 of 5');
   });
 
   it('belongs to one member of one organisation', async () => {
     remember('o1:u2', 'last');
     await render();
 
-    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
   });
 
   it('starts over once onboarding is finished', async () => {
@@ -330,6 +342,6 @@ describe('saved onboarding progress', () => {
     await click('Enter workspace');
 
     await vi.waitFor(() => expect(landed()).toBe('/'));
-    expect(savedStep('o1:u1')).toBe('profile');
+    expect(savedStep('o1:u1')).toBe('language');
   });
 });

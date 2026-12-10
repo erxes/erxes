@@ -4,8 +4,7 @@ import { connectFakeModel } from './assistantPanel';
 import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 import { showInstalled } from './installedPlugins';
 import { signInAsNewMember } from './newMember';
-
-const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
+import { title, toProfile } from './onboardingSteps';
 
 const assistant = (page: Page) => page.getByRole('complementary', { name: 'Assistant' });
 
@@ -33,8 +32,12 @@ test('an invited member picks their role, first goal and updates, one screen at 
 
   const page = await signInAsNewMember(browser, api);
 
-  await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Step 1 of 4' })).toBeVisible();
+  await expect(title(page, 'Choose your language')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 1 of 5' })).toHaveText(
+    'LanguageProfileRoleGoalUpdates',
+  );
+  await expectAccessible(page);
+  await toProfile(page);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
@@ -93,6 +96,34 @@ test('an invited member picks their role, first goal and updates, one screen at 
   await page.context().close();
 });
 
+test('an invited member reads all five Mongolian steps on a phone', async ({ browser, api }) => {
+  const page = await signInAsNewMember(browser, api);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('radio', { name: 'Монгол' }).click();
+
+  const steps = page.getByRole('list', { name: '5-с 1-р алхам' }).getByRole('listitem');
+
+  await expect(steps).toHaveText(['Хэл', 'Профайл', 'Үүрэг', 'Зорилго', 'Мэдэгдэл']);
+
+  const names = await steps.locator('span:last-child:not(:empty)').evaluateAll((labels) =>
+    labels.map((label) => {
+      const { left, right } = label.getBoundingClientRect();
+
+      return { left, right };
+    }),
+  );
+
+  for (const [index, { left, right }] of names.entries()) {
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThan(names[index + 1]?.left ?? 390);
+  }
+
+  expect(names).toHaveLength(5);
+  await expectAccessible(page);
+  await page.context().close();
+});
+
 test('an invited member picks one of their plugins and erxes suggests it as the first goal', async ({
   browser,
   api,
@@ -100,7 +131,7 @@ test('an invited member picks one of their plugins and erxes suggests it as the 
 }) => {
   const page = await signInAsNewMember(browser, api);
 
-  await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
+  await expect(title(page, 'Choose your language')).toBeVisible();
   await showInstalled(page, [
     { config: { name: 'sales', path: 'sales' }, icon: 'M3 17l6 -6l4 4l8 -8M14 7l7 0l0 7' },
     {
@@ -111,6 +142,7 @@ test('an invited member picks one of their plugins and erxes suggests it as the 
   ]);
   await grant(page, ['sales.deals.view', 'frontline.inbox.view']);
   await page.reload();
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'What is your role?')).toBeVisible();
@@ -148,7 +180,7 @@ test('an invited member picks one of their plugins and erxes suggests it as the 
   await page.context().close();
 });
 
-test('a member who may not chat with the assistant gets three screens, without the role question', async ({
+test('a member who may not chat with the assistant gets four screens, without the role question', async ({
   browser,
   api,
   baseURL,
@@ -160,12 +192,14 @@ test('a member who may not chat with the assistant gets three screens, without t
 
   const page = await signInAsNewMember(browser, api, role.key);
 
-  await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Step 1 of 3' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 1 of 4' })).toHaveText(
+    'LanguageProfileGoalUpdates',
+  );
+  await toProfile(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'What do you want to do first?')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Step 2 of 3' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Step 3 of 4' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^Look around first/ })).toBeVisible();
   await page.getByRole('radio', { name: /^Track leads/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

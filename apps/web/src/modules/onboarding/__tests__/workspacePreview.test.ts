@@ -9,6 +9,7 @@ import {
   render,
   reset,
   setUp,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -26,7 +27,7 @@ const preview = () => document.querySelector('aside');
 describe('the workspace preview beside the questions', () => {
   it('shows the name as it is typed, and the starting name once it is cleared', async () => {
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), 'Nomin Bat');
     expect(preview()?.textContent).toContain('Nomin Bat');
 
@@ -38,6 +39,7 @@ describe('the workspace preview beside the questions', () => {
     await render();
     expect(preview()?.textContent).toContain('Home');
 
+    await toProfile();
     await click('Continue');
     await answer('Store');
     await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));

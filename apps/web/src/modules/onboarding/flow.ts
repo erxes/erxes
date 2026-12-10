@@ -4,6 +4,7 @@ import type { PluginCardSlot } from './setup/pluginChoices';
 import type { OnboardingStep } from './state/onboardingState';
 
 type StepLabel =
+  | 'step-language'
   | 'step-profile'
   | 'step-kind'
   | 'step-role'
@@ -25,8 +26,9 @@ interface OnboardingFlow {
 
 const OWNER_FLOW: OnboardingFlow = {
   owner: true,
-  steps: ['profile', 'who', 'goal', 'last'],
+  steps: ['language', 'profile', 'who', 'goal', 'last'],
   labels: {
+    language: 'step-language',
     profile: 'step-profile',
     who: 'step-kind',
     goal: 'step-goal',
@@ -48,6 +50,7 @@ const MEMBER_WHO: OnboardingFlow['who'] = {
 };
 
 const MEMBER_LABELS: OnboardingFlow['labels'] = {
+  language: 'step-language',
   profile: 'step-profile',
   who: 'step-role',
   goal: 'step-goal',
@@ -56,14 +59,14 @@ const MEMBER_LABELS: OnboardingFlow['labels'] = {
 
 const MEMBER_FLOW: OnboardingFlow = {
   owner: false,
-  steps: ['profile', 'who', 'goal', 'last'],
+  steps: ['language', 'profile', 'who', 'goal', 'last'],
   labels: MEMBER_LABELS,
   who: MEMBER_WHO,
 };
 
 const MEMBER_WITHOUT_CHAT_FLOW: OnboardingFlow = {
   owner: false,
-  steps: ['profile', 'goal', 'last'],
+  steps: ['language', 'profile', 'goal', 'last'],
   labels: MEMBER_LABELS,
   who: MEMBER_WHO,
 };

@@ -17,6 +17,7 @@ import {
   settle,
   setUp,
   state,
+  toProfile,
   unmount,
 } from './onboardingHarness';
 import { install, installBroken, installSlow, uninstallAll } from './onboardingPlugins';
@@ -60,6 +61,7 @@ const CORE_ROLES = [
 
 const toWho = async (title = ROLE) => {
   await render();
+  await toProfile();
   await click('Continue');
   await vi.waitFor(() => expect(heading()).toBe(title));
 };
@@ -309,6 +311,7 @@ describe('while a plugin is still loading', () => {
 
     stubbed.permissions = ['frontline.inbox.view'];
     await render();
+    await toProfile();
     await click('Continue');
     await vi.waitFor(() => expect(callsTo('/users/u1')).toHaveLength(1));
     await settle();

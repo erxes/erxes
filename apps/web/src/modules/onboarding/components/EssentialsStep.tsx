@@ -8,7 +8,6 @@ import { AvatarEditor } from '~/components/AvatarEditor';
 import { useSession } from '~/modules/auth/session';
 import { ONBOARDING_NS } from '../i18n';
 import { profileChanges } from '../profile';
-import { LanguagePicker } from './LanguagePicker';
 import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 import { ThemePicker } from './ThemePicker';
@@ -121,10 +120,12 @@ export const EssentialsStep = ({
   name,
   onName,
   onContinue,
+  onBack,
 }: {
   name: string;
   onName: (name: string) => void;
   onContinue: () => void;
+  onBack: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
@@ -135,6 +136,7 @@ export const EssentialsStep = ({
   return (
     <Question
       title={t('welcome-title', { organization: organization.name })}
+      onBack={onBack}
       onSubmit={() => {
         setTried(true);
 
@@ -146,7 +148,6 @@ export const EssentialsStep = ({
       actions={<SaveButton saving={profile.saving} />}
     >
       <div className="flex w-full flex-col gap-5">
-        <LanguagePicker />
         <NameField
           name={name}
           error={nameError && t(nameError)}

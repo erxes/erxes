@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { expect, vi } from 'vite-plus/test';
+import { vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
@@ -23,7 +23,6 @@ import {
   onboardingStepState,
   onboardingWhoState,
 } from '../state/onboardingState';
-import { answer, click, heading } from './onboardingActions';
 import { loadAssistant } from './onboardingAssistant';
 import { OPENAI } from './onboardingFixtures';
 import { pluginAnswers } from './onboardingPlugins';
@@ -44,6 +43,8 @@ export {
   stepNames,
   submit,
   text,
+  toGoal,
+  toProfile,
   type,
 } from './onboardingActions';
 
@@ -200,12 +201,6 @@ export const writesTo = (path: string) =>
   state.calls
     .filter((call) => call.path === `/core/v1${path}` && call.method !== 'GET')
     .map((call) => call.body);
-
-export const toGoal = async (who = 'Store') => {
-  await click('Continue');
-  await answer(who);
-  await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
-};
 
 const SCOPES = ['o1:u1', 'o1:u2'];
 
