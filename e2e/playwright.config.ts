@@ -6,7 +6,7 @@ import { OWNER_STATE } from './fixtures';
 const { CI, E2E_BASE_URL } = process.env;
 
 /**
- * Specs that change a setting every run shares (eBarimt, the owner's onboarding answers) run in
+ * Specs that change a setting every run shares (eBarimt, who owns the organisation) run in
  * the light project only and check the dark theme themselves (`expectAccessibleInBothThemes`):
  * two runs at once would undo each other's settings.
  */

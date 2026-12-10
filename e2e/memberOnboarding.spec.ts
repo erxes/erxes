@@ -1,35 +1,9 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { z } from 'zod';
 import { connectFakeModel } from './assistantPanel';
 import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 import { showInstalled } from './installedPlugins';
-
-const PASSWORD = `Mm-${unique()}${unique()}-1`;
-
-const signInAsNewMember = async (
-  browser: Browser,
-  api: ReturnType<typeof coreClient>,
-  role?: string,
-) => {
-  const email = `member-${unique()}@e2e.test`;
-
-  await api.users.invite({
-    email,
-    password: PASSWORD,
-    fullName: 'Mia Member',
-    ...(role ? { role } : {}),
-  });
-
-  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-  const page = await context.newPage();
-
-  await page.goto('/');
-  await page.getByRole('textbox', { name: 'Email' }).fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-
-  return page;
-};
+import { signInAsNewMember } from './newMember';
 
 const title = (page: Page, name: string) => page.getByRole('heading', { name, level: 1 });
 
