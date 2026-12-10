@@ -38,7 +38,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and `conversation`. Core POSTs `PluginAgentSetupRequest` to `/agents/<key>/setup` (checked by
      `verifyCoreAgentSetup`) whenever a server opens a conversation and expects `PluginAgentSetup`
      within 10 s; its `keyId` must be a key made with `apiKeys.create`'s `plugin` for that plugin
-     (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
+     (403 `KEY_NOT_ALLOWED`). Its `knowledge` gives the agent `searchKnowledge`: core POSTs
+     `PluginAgentKnowledgeRequest` to `/agents/<key>/knowledge` (`verifyCoreAgentKnowledge`) and
+     expects `PluginAgentKnowledge` within 10 s; a failure only tells the agent it could not look.
+     Its `audience` (`PluginAgentAudience`) is `customer` by default, or
      `team` for an agent members talk with, which names permissions and records and serves no
      portal. A message's `forUserId` names an active member the run acts for: each call does only
      what both the key and that member may, a refusal's `lacking` says which of them lacks it (also

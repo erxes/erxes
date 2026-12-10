@@ -183,7 +183,7 @@ importers:
         version: 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/experimental-pino':
         specifier: 1.16.2
-        version: 1.16.2(@opentelemetry/api@1.10.0)(pino@10.4.0)(ws@8.23.1)
+        version: 1.16.2(@opentelemetry/api@1.10.0)(pino@10.4.0)
       '@orpc/openapi':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.1)
@@ -12006,7 +12006,7 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  '@orpc/experimental-pino@1.16.2(@opentelemetry/api@1.10.0)(pino@10.4.0)(ws@8.23.1)':
+  '@orpc/experimental-pino@1.16.2(@opentelemetry/api@1.10.0)(pino@10.4.0)':
     dependencies:
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/server': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.1)

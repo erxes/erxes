@@ -1,6 +1,6 @@
 {
   "name": "@erxes/plugin-sdk",
-  "version": "0.1.0-v2.61",
+  "version": "0.1.0-v2.62",
   "private": false,
   "description": "For erxes plugin servers: a typed core client with automatic plugin tokens, verification of members' plugin session tokens and of core's deliveries, plugin jobs, and the tools to write integrations",
   "license": "AGPL-3.0-only",
@@ -16,6 +16,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./agents": "./src/agents.ts",
     "./client": "./src/client.ts",
     "./coreToken": "./src/coreToken.ts",
     "./filter": "./src/filter.ts",
@@ -33,6 +34,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.js",
+      "./agents": "./dist/agents.js",
       "./client": "./dist/client.js",
       "./coreToken": "./dist/coreToken.js",
       "./filter": "./dist/filter.js",

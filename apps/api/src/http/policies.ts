@@ -33,7 +33,7 @@ export const ACCESS = {
   'activities.importNote': { plugin: 'activities:write' },
 
   // Members pick agents (frontline's bot); admins make them. A plugin sends to any agent.
-  'agents.list': needs('assistant.chat'),
+  'agents.list': { member: 'assistant.chat', plugin: 'agents:run' },
   'agents.get': needs('assistant.chat'),
   'agents.create': needs('assistant.manage'),
   'agents.update': needs('assistant.manage'),
@@ -160,6 +160,7 @@ export const ACCESS = {
   'files.createUpload': { member: 'any', plugin: 'files:write' },
   'files.complete': { member: 'any', plugin: 'files:write' },
   'files.get': { member: 'any', plugin: 'files:read' },
+  'files.text': { plugin: 'files:read' },
   'files.list': { member: 'any', plugin: 'files:read' },
   'files.remove': { member: 'any', plugin: 'files:write' },
   'files.settings': needs('settings.manage'),

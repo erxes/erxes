@@ -2978,6 +2978,16 @@
         }
       }
     },
+    "text": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/files/{id}/text"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},

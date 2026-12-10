@@ -182,6 +182,9 @@ export const ERRORS = {
   // Files.
   FILE_TOO_LARGE: { status: 400, data: z.object({ maxSizeMb: z.number() }) },
   FILE_TYPE_NOT_ALLOWED: { status: 400, data: z.object({ allowedTypes: z.array(z.string()) }) },
+  FILE_NOT_TEXT: { status: 400 },
+  FILE_UNREADABLE: { status: 400 },
+  FILE_BUSY: { status: 429 },
   UPLOAD_INCOMPLETE: { status: 409 },
   UPLOAD_CHANGED: { status: 409 },
   // The organisation's own bucket: not offered here (erxes.io, or the server's configuration sets
