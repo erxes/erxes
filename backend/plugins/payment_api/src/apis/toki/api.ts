@@ -12,16 +12,17 @@ import { PAYMENTS, PAYMENT_STATUS } from '~/constants';
  * 1. Mini program: the shop page runs inside the Toki app and calls Toki's
  *    `buy()` bridge with the data returned by createInvoice(). Toki then POSTs
  *    { orderID, transRequestId, token, amount, ... } to our callback.
- *    Needs the merchant id, and in production the shop's Toki API key to
- *    confirm the payment with Toki.
  * 2. QR (merchant QR): erxes creates a QR through Toki's third-party API.
- *    Needs a username and password, so it is only used when both are set.
+ *
+ * In production both are confirmed through Toki's third-party API, so the
+ * username and password are required. On staging the mini program uses the
+ * doc's staging host, and QR is only used when both are set.
  *
  * The widget picks the flow: Toki bridge present -> mini program, else QR.
  */
 
 // Static key from Toki's mini-program doc, for its staging host only:
-// production rejects it ("Invalid token provided") and wants the shop's API key
+// production answers "Invalid token provided" to it
 const MINI_PROGRAM_API_KEY = 'shoppy123';
 // Toki's fixed merchant id for its staging environment
 const STAGING_MERCHANT_ID = '61adea785b8283f5752485b3';
@@ -57,7 +58,15 @@ type TokiReply<T> = {
 
 type TokiTokenData = { accessToken?: unknown };
 type TokiQrData = { requestId?: unknown; transactionId?: unknown };
-type TokiQrStatusData = { status?: unknown };
+// A real Toki-app payment's payment-request/status reply has only status,
+// transNumber, fee, merchantId and amount: nothing names the order
+type TokiPaymentStatusData = {
+  status?: unknown;
+  merchantId?: unknown;
+  amount?: unknown;
+  transNumber?: unknown;
+};
+// Staging only: the mini-program doc's reply
 type TokiMiniProgramStatusData = {
   status?: unknown;
   orderId?: unknown;
@@ -75,10 +84,9 @@ export type TokiMiniProgramData = {
   callbackUrl: string;
 };
 
-// Saved as transaction.response and read by the payment widget. No
-// miniProgram when it can't be confirmed (production without the API key).
+// Saved as transaction.response and read by the payment widget
 export type TokiInvoiceResult = {
-  miniProgram?: TokiMiniProgramData;
+  miniProgram: TokiMiniProgramData;
   requestId?: string;
   transactionId?: string;
   qrData?: string;
@@ -100,6 +108,11 @@ const asAmount = (value: unknown): number | undefined => {
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+// Paid in payment-request/status: COMPLETED is what a real Toki-app payment
+// answers, APPROVED is in Toki's example reply
+const isTokiPaid = (status: unknown) =>
+  status === 'COMPLETED' || status === 'APPROVED';
+
 // Parses a provider reply; null when the body is not JSON
 const readReply = async <T>(response: {
   json: () => Promise<unknown>;
@@ -108,14 +121,20 @@ const readReply = async <T>(response: {
   return body && typeof body === 'object' ? (body as TokiReply<T>) : null;
 };
 
-// The customer's token is kept in Redis, not in transaction.response,
-// because transaction.response is readable through GraphQL. The confirmed
-// payment and the latest unconfirmed callback are kept under separate keys.
+// The callback's payment id (and on staging the customer's token) is kept in
+// Redis, not in transaction.response, because transaction.response is
+// readable through GraphQL. The confirmed payment and the latest unconfirmed
+// callback are kept under separate keys.
 const miniProgramKey = (transactionId: string) => `toki_mp_${transactionId}`;
 const unverifiedKey = (transactionId: string) =>
   `toki_mp_unverified_${transactionId}`;
 
-type MiniProgramPayment = { transRequestId: string; token: string };
+// The token is used only on staging; production checks with the login
+type MiniProgramPayment = { transRequestId: string; token?: string };
+
+// Toki's answer about a mini-program payment. transNumber (production) is
+// Toki's number for the payment, claimed with its transRequestId.
+type MiniProgramCheck = { status: string; transNumber?: string };
 
 // What check() asks Toki about: the confirmed payment, else the latest callback
 const getMiniProgramPayment = async (
@@ -132,9 +151,8 @@ const getMiniProgramPayment = async (
 
     const { transRequestId, token } = parsed as Record<string, unknown>;
     const id = asText(transRequestId);
-    const tok = asText(token);
 
-    return id && tok ? { transRequestId: id, token: tok } : null;
+    return id ? { transRequestId: id, token: asText(token) } : null;
   } catch {
     return null;
   }
@@ -159,25 +177,41 @@ const rememberMiniProgramPayment = async (
 // keeps the id permanently (response.tokiTransRequestId) after that.
 const CLAIM_TTL = 365 * 24 * 60 * 60;
 
-// One Toki payment (transRequestId) may settle only one erxes transaction.
-// Toki's status check does not say which order a payment was for, so without
-// this the same completed payment could be replayed against other orders.
+// One Toki payment may settle only one erxes transaction. Toki's status check
+// does not say which order a payment was for, so without this the same paid
+// payment could be replayed against other orders. Toki answers for one payment
+// by its transRequestId, transactionID or transNumber, so the transNumber from
+// Toki's reply is claimed too (always in production; staging has none).
 const claimMiniProgramPayment = async (
   models: IModels,
   transactionId: string,
   transRequestId: string,
+  transNumber?: string,
 ) => {
-  const claimKey = `toki_mp_claim_${transRequestId}`;
+  const claimKeys = [`toki_mp_claim_${transRequestId}`];
+  if (transNumber) {
+    claimKeys.push(`toki_mp_claim_number_${transNumber}`);
+  }
 
-  await redis.set(claimKey, transactionId, 'EX', CLAIM_TTL, 'NX');
-  const owner = await redis.get(claimKey);
+  const owners = await Promise.all(
+    claimKeys.map(async (claimKey) => {
+      await redis.set(claimKey, transactionId, 'EX', CLAIM_TTL, 'NX');
+      return redis.get(claimKey);
+    }),
+  );
 
   const settledElsewhere = await models.Transactions.findOne({
     _id: { $ne: transactionId },
-    'response.tokiTransRequestId': transRequestId,
+    $or: [
+      { 'response.tokiTransRequestId': transRequestId },
+      ...(transNumber ? [{ 'response.tokiTransNumber': transNumber }] : []),
+    ],
   });
 
-  if ((owner && owner !== transactionId) || settledElsewhere) {
+  if (
+    owners.some((owner) => owner && owner !== transactionId) ||
+    settledElsewhere
+  ) {
     throw new Error('This Toki payment was already used for another order');
   }
 };
@@ -190,18 +224,35 @@ const settleMiniProgramPayment = async (
   models: IModels,
   transactionId: string,
   payment: MiniProgramPayment,
+  transNumber?: string,
 ) => {
-  await claimMiniProgramPayment(models, transactionId, payment.transRequestId);
+  await claimMiniProgramPayment(
+    models,
+    transactionId,
+    payment.transRequestId,
+    transNumber,
+  );
 
-  // One order takes one Toki payment. Conditional, so when two different
-  // payments for the same order settle at once, only one is recorded and the
-  // other is refused and logged instead of overwriting it.
+  // One order takes one Toki payment. Conditional, so when two payments for
+  // the same order settle at once, or a QR payment marked it paid meanwhile,
+  // only one is accepted and the other is refused and logged for a refund.
   const bound = await models.Transactions.updateOne(
     {
       _id: transactionId,
-      'response.tokiTransRequestId': { $in: [null, payment.transRequestId] },
+      $or: [
+        { 'response.tokiTransRequestId': payment.transRequestId },
+        {
+          'response.tokiTransRequestId': null,
+          status: { $ne: PAYMENT_STATUS.PAID },
+        },
+      ],
     },
-    { $set: { 'response.tokiTransRequestId': payment.transRequestId } },
+    {
+      $set: {
+        'response.tokiTransRequestId': payment.transRequestId,
+        ...(transNumber ? { 'response.tokiTransNumber': transNumber } : {}),
+      },
+    },
   );
 
   if (!bound.matchedCount) {
@@ -267,10 +318,10 @@ const miniProgramCallback = async (
   const { transaction, payment } = await getTokiTransaction(models, orderID);
 
   if (transaction.status === PAYMENT_STATUS.PAID) {
-    // A different Toki payment for a paid order: logged, so a double payment
-    // can be found and refunded (not verified with Toki)
+    // A different Toki payment for a paid order (also one paid by QR): logged,
+    // so a double payment can be found and refunded (not verified with Toki)
     const paidWith = transaction.response?.tokiTransRequestId;
-    if (transRequestId && paidWith && transRequestId !== paidWith) {
+    if (transRequestId && transRequestId !== paidWith) {
       console.warn('[TOKI][CALLBACK] Another Toki payment for a paid order', {
         transactionId: String(transaction._id),
         transRequestId,
@@ -285,11 +336,16 @@ const miniProgramCallback = async (
     throw new Error('Amount mismatch');
   }
 
-  if (!transRequestId || !token) {
-    throw new Error('transRequestId and token are required');
+  if (!transRequestId) {
+    throw new Error('transRequestId is required');
   }
 
-  const supplied: MiniProgramPayment = { transRequestId, token };
+  // The customer's token is needed only for the staging check, so production
+  // does not keep it
+  const supplied: MiniProgramPayment =
+    payment.config?.tokiEnvironment === 'staging'
+      ? { transRequestId, token }
+      : { transRequestId };
 
   const transactionId = String(transaction._id);
 
@@ -298,9 +354,9 @@ const miniProgramCallback = async (
   // callback, and claims nothing.
   await rememberMiniProgramPayment(transactionId, supplied, false);
 
-  // Source of truth: Toki must say the payment is COMPLETED. If Toki's reply
-  // names an order, amount or merchant, they must match this transaction.
-  const status = await new TokiAPI(
+  // Source of truth: Toki must say the payment is paid, for this merchant and
+  // amount (see checkMiniProgramPayment)
+  const { status, transNumber } = await new TokiAPI(
     payment.config,
     undefined,
     models,
@@ -311,7 +367,7 @@ const miniProgramCallback = async (
   }
 
   // Rejects a Toki payment that was already used for another order
-  await settleMiniProgramPayment(models, transactionId, supplied);
+  await settleMiniProgramPayment(models, transactionId, supplied, transNumber);
 
   return markPaid(models, transaction);
 };
@@ -388,14 +444,13 @@ export const tokiCallbackHandler = async (
 
 /**
  * Settings rules shared by add (`authorize`) and edit (`paymentEdit`):
- * a merchant ID is required unless the environment is staging, the QR
- * username and password are set together or not at all, and a production
- * setup without QR (mini program only) needs the API key.
+ * production needs the merchant ID, username and password, since Toki
+ * confirms every payment through its login; on staging all are optional, but
+ * the username and password go together.
  */
 export const validateTokiConfig = (config: {
   tokiMerchantId?: unknown;
   tokiEnvironment?: unknown;
-  tokiApiKey?: unknown;
   tokiUsername?: unknown;
   tokiPassword?: unknown;
 }) => {
@@ -405,19 +460,16 @@ export const validateTokiConfig = (config: {
     throw new Error('Merchant ID is required');
   }
 
-  const hasQr = !!asText(config.tokiUsername);
+  const username = !!asText(config.tokiUsername);
+  const password = !!asText(config.tokiPassword);
 
-  if (hasQr !== !!asText(config.tokiPassword)) {
-    throw new Error(
-      'Fill in both username and password for Toki QR, or leave both empty',
-    );
+  if (!staging && !(username && password)) {
+    throw new Error('Toki username and password are required');
   }
 
-  // Mini program only: in production Toki confirms its payments only with the
-  // shop's API key. Not required with QR, since a QR-only shop may have none.
-  if (!staging && !hasQr && !asText(config.tokiApiKey)) {
+  if (username !== password) {
     throw new Error(
-      'API key is required for the Toki mini program (Client Portal → Toki → API key)',
+      'Fill in both the Toki username and password, or leave both empty',
     );
   }
 };
@@ -425,10 +477,7 @@ export const validateTokiConfig = (config: {
 export interface ITokiConfig {
   tokiMerchantId: string;
   tokiEnvironment?: 'production' | 'staging';
-  // Mini program in production: the shop's API key from Toki, the same one the
-  // client portal's Toki login uses
-  tokiApiKey?: string;
-  // QR only; leave both empty to use the mini program only
+  // Toki's third-party login: QR, and the mini-program check in production
   tokiUsername?: string;
   tokiPassword?: string;
 }
@@ -436,7 +485,6 @@ export interface ITokiConfig {
 export class TokiAPI extends BaseAPI {
   private readonly merchantId: string;
   private readonly environment: 'production' | 'staging';
-  private readonly apiKey?: string;
   private readonly username?: string;
   private readonly password?: string;
   private readonly domain?: string;
@@ -457,7 +505,6 @@ export class TokiAPI extends BaseAPI {
       config.tokiMerchantId ||
       (this.environment === 'staging' ? STAGING_MERCHANT_ID : '');
     // Trimmed: a pasted value with a stray space makes Toki reject the login
-    this.apiKey = asText(config.tokiApiKey);
     this.username = asText(config.tokiUsername);
     this.password = asText(config.tokiPassword);
     this.domain = domain;
@@ -486,10 +533,12 @@ export class TokiAPI extends BaseAPI {
     return { success: true, message: 'Authorized' };
   }
 
-  // QR flow only: logs in to Toki's third-party API
+  // Logs in to Toki's third-party API (QR, and mini-program checks in production)
   async getHeaders() {
     if (!this.hasQrCredentials) {
-      throw new Error('Toki QR username and password are not configured');
+      throw new Error(
+        'Toki username and password are not set in the Toki payment settings',
+      );
     }
 
     const cacheKey = `toki_token_${this.merchantId}_${this.username}`;
@@ -542,32 +591,27 @@ export class TokiAPI extends BaseAPI {
     };
   }
 
-  // In production Toki confirms mini-program payments only with the shop's
-  // API key, so without it the mini program is not offered at all
-  private get canConfirmMiniProgram() {
-    return this.environment === 'staging' || !!this.apiKey;
-  }
-
   async createInvoice(transaction: ITransactionDocument) {
     const transactionId = String(transaction._id);
     const description = transaction.description || 'Payment';
 
-    if (!this.canConfirmMiniProgram && !this.hasQrCredentials) {
-      throw new Error('Toki API key is not set in the Toki payment settings');
+    // In production nothing can be confirmed without the login
+    if (this.environment !== 'staging' && !this.hasQrCredentials) {
+      throw new Error(
+        'Toki username and password are not set in the Toki payment settings',
+      );
     }
 
-    const result: TokiInvoiceResult = {};
-
-    if (this.canConfirmMiniProgram) {
-      // What the shop page passes to Toki's buy() inside the Toki app
-      result.miniProgram = {
+    // What the shop page passes to Toki's buy() inside the Toki app
+    const result: TokiInvoiceResult = {
+      miniProgram: {
         merchantId: this.merchantId,
         amount: transaction.amount,
         orderId: transactionId,
         description,
         callbackUrl: this.callbackUrl,
-      };
-    }
+      },
+    };
 
     if (!this.hasQrCredentials) {
       return result;
@@ -632,52 +676,95 @@ export class TokiAPI extends BaseAPI {
     };
   }
 
-  // Where to ask Toki about a mini-program payment. Production uses Toki's shop
-  // API the way the client portal's Toki login does: the payer's token and the
-  // shop's API key. Staging keeps the doc's host and static key.
-  private miniProgramStatusRequest(token: string): {
-    url: string;
-    headers: Record<string, string>;
-  } {
+  // Toki's third-party payment-request status with the login token, for a QR's
+  // requestId or a mini-program payment's transRequestId (the callback's
+  // transactionID and the payment's transNumber work too)
+  private async paymentStatus(requestId: string) {
+    const response = await this.request({
+      method: 'GET',
+      path: `${PAYMENTS.toki.actions.checkInvoice}/status`,
+      params: { requestId },
+      headers: await this.getHeaders(),
+    });
+
+    const res = await readReply<TokiPaymentStatusData>(response);
+
+    if (!res || res.error || res.code !== 200) {
+      throw new Error(
+        res?.error?.message ||
+          `Failed to check Toki payment status (HTTP ${response.status})`,
+      );
+    }
+
+    return res.data || {};
+  }
+
+  // Paid only when Toki says it is paid for this merchant and amount. The
+  // reply names the merchant that created the payment, which for a
+  // mini-program payment is the merchant passed to buy().
+  async checkMiniProgramPayment(
+    transaction: ITransactionDocument,
+    { transRequestId, token }: MiniProgramPayment,
+  ): Promise<MiniProgramCheck> {
     if (this.environment === 'staging') {
       return {
-        url: `${PAYMENTS.toki.miniProgramStagingUrl}/jump/v1/shoppy/transaction-status`,
+        status: await this.checkStagingMiniProgram(
+          transaction,
+          transRequestId,
+          token,
+        ),
+      };
+    }
+
+    const data = await this.paymentStatus(transRequestId);
+
+    if (!isTokiPaid(data.status)) {
+      return { status: PAYMENT_STATUS.PENDING };
+    }
+
+    if (asText(data.merchantId) !== this.merchantId) {
+      throw new Error('Toki payment merchant does not match');
+    }
+
+    if (asAmount(data.amount) !== Number(transaction.amount)) {
+      throw new Error('Toki payment amount does not match');
+    }
+
+    // Claimed so the payment's other ids can't settle another order
+    const transNumber = asText(data.transNumber);
+
+    if (!transNumber) {
+      throw new Error('Toki payment status has no transNumber');
+    }
+
+    return { status: PAYMENT_STATUS.PAID, transNumber };
+  }
+
+  // Staging: the mini-program doc's check, with the payer's token
+  private async checkStagingMiniProgram(
+    transaction: ITransactionDocument,
+    transRequestId: string,
+    token?: string,
+  ) {
+    if (!token) {
+      throw new Error('The Toki callback has no token');
+    }
+
+    const url = `${PAYMENTS.toki.miniProgramStagingUrl}/jump/v1/shoppy/transaction-status`;
+
+    const response = await fetch(
+      `${url}?transRequestId=${encodeURIComponent(transRequestId)}`,
+      {
+        method: 'GET',
         headers: {
           'Content-Type': 'application/json',
           authorization: `bearer ${token}`,
           im_api_key: MINI_PROGRAM_API_KEY,
         },
-      };
-    }
-
-    if (!this.apiKey) {
-      throw new Error('Toki API key is not set in the Toki payment settings');
-    }
-
-    return {
-      url: `${PAYMENTS.toki.apiUrl}/${PAYMENTS.toki.actions.miniProgramStatus}`,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        'api-key': this.apiKey,
       },
-    };
-  }
-
-  // Paid only when Toki confirms COMPLETED for this order id and amount
-  async checkMiniProgramPayment(
-    transaction: ITransactionDocument,
-    { transRequestId, token }: MiniProgramPayment,
-  ) {
-    const { url, headers } = this.miniProgramStatusRequest(token);
-
-    const response = await fetch(
-      `${url}?transRequestId=${encodeURIComponent(transRequestId)}`,
-      { method: 'GET', headers },
     );
 
     const res = await readReply<TokiMiniProgramStatusData>(response);
-    // The shop API answers with statusCode, the third-party API with code
     const code = res?.statusCode ?? res?.code;
 
     if (!response.ok || !res || (code !== undefined && code !== 200)) {
@@ -689,15 +776,6 @@ export class TokiAPI extends BaseAPI {
     }
 
     const data: TokiMiniProgramStatusData = res.data || {};
-
-    // Field names only, no values: shows whether Toki's reply names the order
-    // and amount, so they can be made required once Toki is known to send them
-    console.log('[TOKI][MP] transaction-status reply', {
-      transactionId: String(transaction._id),
-      status: data.status,
-      fields: Object.keys(res),
-      dataFields: Object.keys(data),
-    });
 
     if (data.status !== 'COMPLETED') {
       return PAYMENT_STATUS.PENDING;
@@ -733,25 +811,13 @@ export class TokiAPI extends BaseAPI {
   }
 
   private async checkQr(requestId: string) {
-    const response = await this.request({
-      method: 'GET',
-      path: `${PAYMENTS.toki.actions.checkInvoice}/status`,
-      params: { requestId },
-      headers: await this.getHeaders(),
-    });
+    const { status } = await this.paymentStatus(requestId);
 
-    const res = await readReply<TokiQrStatusData>(response);
-
-    if (!res || res.error || res.code !== 200) {
-      throw new Error(
-        res?.error?.message ||
-          `Failed to check Toki QR status (HTTP ${response.status})`,
-      );
+    if (isTokiPaid(status)) {
+      return PAYMENT_STATUS.PAID;
     }
 
-    switch (res.data?.status) {
-      case 'APPROVED':
-        return PAYMENT_STATUS.PAID;
+    switch (status) {
       case 'CANCELLED':
         return PAYMENT_STATUS.CANCELLED;
       case 'EXPIRED':
@@ -770,7 +836,7 @@ export class TokiAPI extends BaseAPI {
 
       if (miniProgram) {
         try {
-          const status = await this.checkMiniProgramPayment(
+          const { status, transNumber } = await this.checkMiniProgramPayment(
             transaction,
             miniProgram,
           );
@@ -789,6 +855,7 @@ export class TokiAPI extends BaseAPI {
               this.models,
               transactionId,
               miniProgram,
+              transNumber,
             );
 
             return PAYMENT_STATUS.PAID;

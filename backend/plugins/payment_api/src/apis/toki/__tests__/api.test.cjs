@@ -12,9 +12,11 @@ const SRC = path.resolve(__dirname, '../../..');
 
 const store = new Map();
 const fetched = [];
+const requests = [];
 const logs = [];
 let tokiReply;
-let qrStatus = 'PENDING';
+// What Toki's payment-request/status answers, by requestId
+let statuses = {};
 
 const reply = (status, body) => ({
   status,
@@ -47,15 +49,22 @@ const fakes = {
   '~/apis/qpayQuickqr/api': { QPayQuickQrAPI: class {} },
   '~/apis/base': {
     BaseAPI: class {
-      async request({ path: p }) {
-        if (p.includes('auth/token')) {
+      async request(req) {
+        requests.push(req);
+        if (req.path.includes('auth/token')) {
           return reply(200, { code: 200, data: { accessToken: 'AT' } });
         }
-        if (p.includes('merchant-qr')) {
+        if (req.path.includes('merchant-qr')) {
           return reply(200, { code: 200, data: { requestId: 'RQ1' } });
         }
-        if (p.endsWith('/status')) {
-          return reply(200, { code: 200, data: { status: qrStatus } });
+        if (req.path.endsWith('/status')) {
+          const found = statuses[req.params.requestId];
+          if (!found) {
+            return reply(404, { code: 404, error: { message: 'Not found' } });
+          }
+          return found.http
+            ? reply(found.http, null)
+            : reply(200, { code: 200, data: found });
         }
         return reply(500, null);
       }
@@ -103,7 +112,9 @@ const setPath = (doc, p, v) => {
 };
 const matches = (doc, filter) =>
   Object.entries(filter).every(([k, cond]) => {
+    if (k === '$or') return cond.some((f) => matches(doc, f));
     const value = getPath(doc, k);
+    if (cond === null) return value == null;
     if (cond && typeof cond === 'object' && '$in' in cond) {
       return cond.$in.some((x) => (x === null ? value == null : x === value));
     }
@@ -113,85 +124,125 @@ const matches = (doc, filter) =>
     return value === cond;
   });
 
-const KEYS = { tokiMerchantId: 'M1', tokiApiKey: 'KEY' };
-const WITH_QR = { ...KEYS, tokiUsername: 'u', tokiPassword: 'p' };
+const KEYS = { tokiMerchantId: 'M1', tokiUsername: 'u', tokiPassword: 'p' };
 
 const setup = (config = KEYS, response = {}) => {
   store.clear();
   logs.length = 0;
-  const doc = {
-    _id: 'TX1',
+  fetched.length = 0;
+  requests.length = 0;
+  statuses = {};
+  const order = (_id) => ({
+    _id,
     amount: 102000,
     status: 'pending',
     paymentId: 'P1',
-    response,
-  };
+    response: {},
+  });
+  const docs = { TX1: { ...order('TX1'), response }, TX2: order('TX2') };
+  const find = (f) => Object.values(docs).find((d) => matches(d, f));
   const models = {
     Transactions: {
-      getTransaction: async () => structuredClone(doc),
-      findOne: async (f) => (matches(doc, f) ? doc : null),
+      getTransaction: async ({ _id }) => {
+        if (!docs[_id]) throw new Error('Transaction not found');
+        return structuredClone(docs[_id]);
+      },
+      findOne: async (f) => find(f) ?? null,
       updateOne: async (f, u) => {
-        if (!matches(doc, f)) return { matchedCount: 0, modifiedCount: 0 };
+        const doc = find(f);
+        if (!doc) return { matchedCount: 0, modifiedCount: 0 };
         for (const [k, v] of Object.entries(u.$set || {})) setPath(doc, k, v);
         return { matchedCount: 1, modifiedCount: 1 };
       },
     },
     PaymentMethods: { getPayment: async () => ({ kind: 'toki', config }) },
   };
-  return { doc, models, toki: new TokiAPI(config, undefined, models) };
+  return {
+    doc: docs.TX1,
+    docs,
+    models,
+    toki: new TokiAPI(config, undefined, models),
+  };
 };
 
+// Toki's reply for a paid Toki-app payment of M1's 102000 order, shaped like
+// a real one: { status, transNumber, fee, merchantId, amount }
+const completed = (transNumber) => ({
+  status: 'COMPLETED',
+  transNumber,
+  fee: 3145,
+  merchantId: 'M1',
+  amount: 102000,
+});
 const COMPLETED = {
   status: 200,
   body: { statusCode: 200, data: { status: 'COMPLETED' } },
 };
-const PENDING = {
-  status: 200,
-  body: { statusCode: 200, data: { status: 'PENDING' } },
-};
-const REJECTED = {
-  status: 401,
-  body: { statusCode: 401, message: 'Invalid token provided' },
-};
-const callback = (transRequestId, token = 'TOK') => ({
-  orderID: 'TX1',
+const callback = (transRequestId, orderID = 'TX1') => ({
+  orderID,
   transRequestId,
-  token,
   amount: 102000,
 });
 const askedAbout = () =>
-  new URL(fetched.at(-1).url).searchParams.get('transRequestId');
+  requests.filter((r) => r.path.endsWith('/status')).at(-1).params.requestId;
 
-test('production asks the shop API with the customer token and the API key', async () => {
+test('production asks payment-request/status with the login token', async () => {
   const { doc } = setup();
-  const toki = new TokiAPI({ tokiMerchantId: 'M1', tokiApiKey: ' KEY ' });
-  tokiReply = COMPLETED;
+  const toki = new TokiAPI({ ...KEYS, tokiUsername: ' u ' });
+  statuses = { 'TR 1': completed('N1') };
 
-  assert.equal(
-    await toki.checkMiniProgramPayment(doc, {
-      transRequestId: 'TR 1',
-      token: 'TOK',
-    }),
-    'paid',
+  assert.deepEqual(
+    await toki.checkMiniProgramPayment(doc, { transRequestId: 'TR 1' }),
+    { status: 'paid', transNumber: 'N1' },
   );
 
-  const { url, init } = fetched.at(-1);
+  const [login, status] = requests.slice(-2);
   assert.equal(
-    url,
-    'https://ms-api.toki.mn/third-party-service/v1/shoppy/transaction-status?transRequestId=TR%201',
+    login.headers.Authorization,
+    `Basic ${Buffer.from('u:p').toString('base64')}`,
   );
-  assert.equal(init.headers.Authorization, 'Bearer TOK');
-  assert.equal(init.headers['api-key'], 'KEY');
+  assert.equal(status.method, 'GET');
+  assert.equal(status.path, 'third-party-service/v1/payment-request/status');
+  assert.deepEqual(status.params, { requestId: 'TR 1' });
+  assert.equal(status.headers.Authorization, 'Bearer AT');
+  assert.equal(fetched.length, 0);
 });
 
-test('staging keeps the doc host and static key', async () => {
-  const { doc } = setup();
-  tokiReply = COMPLETED;
+test('production replies: pending, other merchant or amount, errors', async () => {
+  const { doc, toki } = setup();
+  const ask = async () =>
+    (await toki.checkMiniProgramPayment(doc, { transRequestId: 'TR1' })).status;
 
-  await new TokiAPI({ tokiEnvironment: 'staging' }).checkMiniProgramPayment(
-    doc,
-    { transRequestId: 'TR1', token: 'TOK' },
+  statuses = { TR1: { status: 'PENDING' } };
+  assert.equal(await ask(), 'pending');
+  statuses = { TR1: { ...completed('N1'), status: 'APPROVED' } };
+  assert.equal(await ask(), 'paid');
+  statuses = { TR1: { ...completed('N1'), transNumber: undefined } };
+  await assert.rejects(ask(), /no transNumber/);
+  statuses = { TR1: { ...completed('N1'), merchantId: 'OTHER' } };
+  await assert.rejects(ask(), /merchant does not match/);
+  statuses = { TR1: { ...completed('N1'), amount: 5 } };
+  await assert.rejects(ask(), /amount does not match/);
+  statuses = { TR1: { ...completed('N1'), amount: '102000' } };
+  assert.equal(await ask(), 'paid');
+  statuses = {};
+  await assert.rejects(ask(), /Not found/);
+  await assert.rejects(
+    new TokiAPI({ tokiMerchantId: 'M1' }).checkMiniProgramPayment(doc, {
+      transRequestId: 'TR1',
+    }),
+    /username and password are not set/,
   );
+});
+
+test('staging keeps the doc host, static key and customer token', async () => {
+  const { doc } = setup();
+  const staging = new TokiAPI({ tokiEnvironment: 'staging' });
+  const ask = (token) =>
+    staging.checkMiniProgramPayment(doc, { transRequestId: 'TR1', token });
+
+  tokiReply = COMPLETED;
+  assert.deepEqual(await ask('TOK'), { status: 'paid' });
 
   const { url, init } = fetched.at(-1);
   assert.equal(
@@ -199,84 +250,81 @@ test('staging keeps the doc host and static key', async () => {
     'https://staging-apps.toki.mn/jump/v1/shoppy/transaction-status?transRequestId=TR1',
   );
   assert.equal(init.headers.im_api_key, 'shoppy123');
-});
+  assert.equal(init.headers.authorization, 'bearer TOK');
 
-test('Toki replies: pending, rejected, other amount or order', async () => {
-  const { doc, toki } = setup();
-  const ask = () =>
-    toki.checkMiniProgramPayment(doc, { transRequestId: 'TR1', token: 'TOK' });
-
-  tokiReply = PENDING;
-  assert.equal(await ask(), 'pending');
-  tokiReply = REJECTED;
-  await assert.rejects(ask(), /Invalid token provided/);
-  tokiReply = {
-    status: 200,
-    body: { code: 200, data: { status: 'COMPLETED', amount: 5 } },
-  };
-  await assert.rejects(ask(), /amount does not match/);
   tokiReply = {
     status: 200,
     body: { code: 200, data: { status: 'COMPLETED', orderId: 'OTHER' } },
   };
-  await assert.rejects(ask(), /another order/);
-  await assert.rejects(
-    new TokiAPI({ tokiMerchantId: 'M1' }).checkMiniProgramPayment(doc, {
-      transRequestId: 'TR1',
-      token: 'TOK',
-    }),
-    /API key is not set/,
-  );
-});
-
-test('the reply shape is logged without the token', async () => {
-  const { doc, toki } = setup();
-  tokiReply = {
-    status: 200,
-    body: { statusCode: 200, data: { status: 'COMPLETED', amount: 102000 } },
-  };
-
-  await toki.checkMiniProgramPayment(doc, {
-    transRequestId: 'TR1',
-    token: 'SECRET',
-  });
-
-  const line = logs.find((l) => l[1] === '[TOKI][MP] transaction-status reply');
-  assert.deepEqual(line[2].dataFields, ['status', 'amount']);
-  assert.ok(!JSON.stringify(logs).includes('SECRET'));
+  await assert.rejects(ask('TOK'), /another order/);
+  await assert.rejects(ask(undefined), /no token/);
 });
 
 test('a bad callback first does not block the real one', async () => {
   const { doc, models, toki } = setup();
 
-  tokiReply = REJECTED;
   await assert.rejects(
-    tokiCallbackHandler(models, callback('FORGED', 'BAD')),
-    /Invalid token/,
+    tokiCallbackHandler(models, callback('FORGED')),
+    /Not found/,
   );
-  tokiReply = { status: 503, body: null };
+  statuses = { REAL: { http: 503 } };
   await assert.rejects(
     tokiCallbackHandler(models, callback('REAL')),
     /HTTP 503/,
   );
 
-  tokiReply = COMPLETED;
+  statuses = { REAL: completed('N1'), LATER: completed('N2') };
   assert.equal(await toki.checkInvoice(doc), 'paid');
   assert.equal(askedAbout(), 'REAL');
   assert.equal(doc.response.tokiTransRequestId, 'REAL');
+  assert.equal(doc.response.tokiTransNumber, 'N1');
 
   await tokiCallbackHandler(models, callback('LATER')).catch(() => {});
   await toki.checkInvoice(doc);
   assert.equal(askedAbout(), 'REAL', 'a confirmed payment is never replaced');
 });
 
-test('two payments for one order: one is recorded, the other refused and logged', async () => {
-  const { doc, models } = setup();
-  tokiReply = COMPLETED;
+test('one Toki payment pays one order, whichever of its ids is sent', async () => {
+  const { docs, models } = setup();
+  // Toki answers for a payment by its transRequestId or its transactionID
+  statuses = { REQ: completed('N1'), TXN: completed('N1') };
 
   const results = await Promise.allSettled([
-    tokiCallbackHandler(models, callback('PAY_A', 'TA')),
-    tokiCallbackHandler(models, callback('PAY_B', 'TB')),
+    tokiCallbackHandler(models, callback('REQ')),
+    tokiCallbackHandler(models, callback('TXN', 'TX2')),
+  ]);
+  assert.deepEqual(
+    results.map((r) => r.status),
+    ['fulfilled', 'rejected'],
+  );
+  assert.match(results[1].reason.message, /already used for another order/);
+  assert.equal(docs.TX1.status, 'paid');
+
+  await assert.rejects(
+    tokiCallbackHandler(models, callback('REQ', 'TX2')),
+    /already used for another order/,
+  );
+
+  store.clear();
+  await assert.rejects(
+    tokiCallbackHandler(models, callback('TXN', 'TX2')),
+    /already used for another order/,
+    'the saved transNumber still refuses it once Redis has lost the claim',
+  );
+  assert.equal(docs.TX2.status, 'pending');
+});
+
+test('two payments for one order: one is recorded, the other refused and logged', async () => {
+  const { doc, models } = setup();
+  statuses = {
+    PAY_A: completed('NA'),
+    PAY_B: completed('NB'),
+    PAY_C: completed('NC'),
+  };
+
+  const results = await Promise.allSettled([
+    tokiCallbackHandler(models, callback('PAY_A')),
+    tokiCallbackHandler(models, callback('PAY_B')),
   ]);
 
   assert.deepEqual(results.map((r) => r.status).sort(), [
@@ -291,100 +339,149 @@ test('two payments for one order: one is recorded, the other refused and logged'
   assert.equal(doc.response.tokiTransRequestId, 'PAY_A');
 
   logs.length = 0;
-  await tokiCallbackHandler(models, callback('PAY_C', 'TC'));
+  await tokiCallbackHandler(models, callback('PAY_C'));
   assert.equal(doc.response.tokiTransRequestId, 'PAY_A');
   assert.ok(
     logs.some((l) => l[0] === 'warn' && l[2]?.transRequestId === 'PAY_C'),
   );
 
   logs.length = 0;
-  await tokiCallbackHandler(models, callback('PAY_A', 'TA'));
+  await tokiCallbackHandler(models, callback('PAY_A'));
   assert.ok(
     !logs.some((l) => l[0] === 'warn'),
     'a retried callback is not a second payment',
   );
 });
 
-test('settings: production without QR needs the API key', async () => {
+test('settings: production needs the username and password', async () => {
   assert.throws(
     () => validateTokiConfig({ tokiMerchantId: 'M1' }),
-    /API key is required/,
+    /username and password are required/,
   );
   assert.throws(
-    () => validateTokiConfig({ tokiMerchantId: 'M1', tokiApiKey: ' ' }),
-    /API key is required/,
+    () => validateTokiConfig({ ...KEYS, tokiPassword: ' ' }),
+    /username and password are required/,
+  );
+  assert.throws(
+    () => validateTokiConfig({ tokiUsername: 'u', tokiPassword: 'p' }),
+    /Merchant ID is required/,
   );
   validateTokiConfig(KEYS);
-  validateTokiConfig({
-    tokiMerchantId: 'M1',
-    tokiUsername: 'u',
-    tokiPassword: 'p',
-  });
   validateTokiConfig({ tokiEnvironment: 'staging' });
   assert.throws(
-    () => validateTokiConfig({ ...KEYS, tokiUsername: 'u' }),
-    /both username and password/,
+    () => validateTokiConfig({ tokiEnvironment: 'staging', tokiUsername: 'u' }),
+    /both the Toki username and password/,
   );
   await assert.rejects(
     new TokiAPI({ tokiMerchantId: 'M1' }).authorize(),
-    /API key is required/,
+    /username and password are required/,
   );
+  assert.equal((await new TokiAPI(KEYS).authorize()).message, 'Authorized');
 });
 
-test('createInvoice offers the mini program only when it can be confirmed', async () => {
+test('createInvoice: production needs the login, staging works without it', async () => {
   const { doc } = setup();
   const invoice = (config) =>
     new TokiAPI(config, 'https://x/gateway').createInvoice(doc);
 
-  const both = await invoice(WITH_QR);
-  assert.ok(both.miniProgram && both.qrData);
-  assert.equal(
-    both.miniProgram.callbackUrl,
-    'https://x/gateway/pl:payment/callback/toki',
+  const miniProgram = (merchantId) => ({
+    merchantId,
+    amount: 102000,
+    orderId: 'TX1',
+    description: 'Payment',
+    callbackUrl: 'https://x/gateway/pl:payment/callback/toki',
+  });
+
+  const production = await invoice(KEYS);
+  assert.deepEqual(production.miniProgram, miniProgram('M1'));
+  assert.equal(production.requestId, 'RQ1');
+  assert.equal(production.qrData, 'data:RQ1');
+
+  await assert.rejects(
+    invoice({ tokiMerchantId: 'M1' }),
+    /username and password are not set/,
   );
 
-  const qrOnly = await invoice({
-    tokiMerchantId: 'M1',
-    tokiUsername: 'u',
-    tokiPassword: 'p',
-  });
-  assert.ok(!qrOnly.miniProgram && qrOnly.qrData);
+  const staging = await invoice({ tokiEnvironment: 'staging' });
+  assert.deepEqual(
+    staging.miniProgram,
+    miniProgram('61adea785b8283f5752485b3'),
+  );
+  assert.equal(staging.qrData, undefined);
+});
 
-  await assert.rejects(invoice({ tokiMerchantId: 'M1' }), /API key is not set/);
-  assert.ok((await invoice({ tokiEnvironment: 'staging' })).miniProgram);
+test('an order paid by QR refuses a Toki-app payment and logs it', async () => {
+  const { doc, models, toki } = setup();
+  doc.status = 'paid';
+  statuses = { APP: completed('N1') };
+
+  await tokiCallbackHandler(models, callback('APP'));
+  assert.ok(
+    logs.some((l) => l[0] === 'warn' && l[2]?.transRequestId === 'APP'),
+  );
+
+  // The same while that callback was being checked: refused, not accepted too
+  store.set(
+    'toki_mp_unverified_TX1',
+    JSON.stringify({ transRequestId: 'APP' }),
+  );
+  await assert.rejects(
+    toki.checkInvoice(doc),
+    /already paid with another Toki payment/,
+  );
+  assert.equal(doc.response.tokiTransRequestId, undefined);
+});
+
+test('the customer token is kept only for the staging check', async () => {
+  const withToken = { ...callback('TR1'), token: 'SECRET' };
+
+  const production = setup();
+  statuses = { TR1: { status: 'PENDING' } };
+  await tokiCallbackHandler(production.models, withToken);
+  assert.ok(store.has('toki_mp_unverified_TX1'));
+  assert.ok(!JSON.stringify([...store.values()]).includes('SECRET'));
+
+  const staging = setup({ tokiEnvironment: 'staging' });
+  tokiReply = {
+    status: 200,
+    body: { statusCode: 200, data: { status: 'PENDING' } },
+  };
+  await tokiCallbackHandler(staging.models, withToken);
+  assert.match(store.get('toki_mp_unverified_TX1'), /SECRET/);
 });
 
 test('a stored callback does not hide the QR', async () => {
-  const run = async (callbackReply, qr, withCallback = true) => {
-    const { doc, toki } = setup(WITH_QR, { requestId: 'RQ1' });
+  const run = async (callbackStatus, qr, withCallback = true) => {
+    const { doc, toki } = setup(KEYS, { requestId: 'RQ1' });
     if (withCallback) {
       store.set(
         'toki_mp_unverified_TX1',
-        JSON.stringify({ transRequestId: 'CB', token: 'T' }),
+        JSON.stringify({ transRequestId: 'CB' }),
       );
     }
-    tokiReply = callbackReply;
-    qrStatus = qr;
+    statuses = { RQ1: { status: qr } };
+    if (callbackStatus) statuses.CB = callbackStatus;
     return toki.checkInvoice(doc);
   };
 
-  assert.equal(await run(REJECTED, 'APPROVED'), 'paid');
+  assert.equal(await run(null, 'APPROVED'), 'paid');
+  assert.equal(await run(null, 'COMPLETED'), 'paid');
   assert.equal(
-    await run(PENDING, 'EXPIRED'),
+    await run({ status: 'PENDING' }, 'EXPIRED'),
     'pending',
     'an expired QR must not end the re-checks',
   );
-  await assert.rejects(run(REJECTED, 'PENDING'), /Invalid token provided/);
-  assert.equal(await run(COMPLETED, 'EXPIRED'), 'paid');
-  assert.equal(await run(REJECTED, 'EXPIRED', false), 'expired');
+  await assert.rejects(run(null, 'PENDING'), /Not found/);
+  assert.equal(await run(completed('N1'), 'EXPIRED'), 'paid');
+  assert.equal(await run(null, 'EXPIRED', false), 'expired');
 });
 
-test('cpPayments hides the Toki API key and QR password', async () => {
+test('cpPayments hides the Toki password and an old API key', async () => {
   const queries = load(
     path.join(SRC, 'modules/payment/graphql/resolvers/queries/payments.ts'),
   ).default;
   const stored = [
-    { _id: 'P1', kind: 'toki', config: { ...WITH_QR } },
+    { _id: 'P1', kind: 'toki', config: { ...KEYS, tokiApiKey: 'OLD' } },
     { _id: 'P2', kind: 'qpay', config: { merchant: 'X' } },
     { _id: 'P3', kind: 'golomt' },
   ];
@@ -403,5 +500,5 @@ test('cpPayments hides the Toki API key and QR password', async () => {
   assert.equal(portal[2].config, undefined);
 
   const admin = await queries.payments({}, {}, { models });
-  assert.equal(admin[0].config.tokiApiKey, 'KEY');
+  assert.equal(admin[0].config.tokiPassword, 'p');
 });
