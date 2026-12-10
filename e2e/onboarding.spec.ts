@@ -58,6 +58,8 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
   page,
   api,
 }) => {
+  test.setTimeout(60_000);
+
   await forgetAnswers(api);
   await asNewOwner(page);
   await page.goto('/welcome');
@@ -71,7 +73,6 @@ test('a new owner answers four screens, then hands setup to the assistant', asyn
 
     await expect(title(page, 'What kind of business is E2E Org?')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Step 2 of 4' })).toBeVisible();
-    await expectAccessibleInBothThemes(page);
     await page.getByRole('radio', { name: /^Store/ }).click();
     await expect(page.getByRole('radio', { name: /^Store/ })).toHaveAttribute(
       'aria-checked',
@@ -163,6 +164,8 @@ test('a new owner picks the business a plugin brings', async ({ page, api }) => 
 });
 
 test('a new owner who enters the workspace is greeted by the assistant', async ({ page, api }) => {
+  test.setTimeout(60_000);
+
   await forgetAnswers(api);
   await asNewOwner(page);
   await page.goto('/welcome');

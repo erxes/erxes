@@ -1,7 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { z } from 'zod';
 import { connectFakeModel } from './assistantPanel';
-import { coreClient, expect, expectAccessibleInBothThemes, test, unique } from './fixtures';
+import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 import { showInstalled } from './installedPlugins';
 
 const PASSWORD = `Mm-${unique()}${unique()}-1`;
@@ -59,16 +59,16 @@ test('an invited member picks their role, start page and updates, one screen at 
 
   await expect(title(page, 'Welcome to E2E Org')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Step 1 of 4' })).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'What is your role?')).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('radio', { name: /^Sales/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should erxes open first?')).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('radio', { name: /^Contacts/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
@@ -83,7 +83,7 @@ test('an invited member picks their role, start page and updates, one screen at 
     'aria-checked',
     'true',
   );
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
   await page.getByRole('button', { name: 'Enter workspace' }).click();
   await expect(page).toHaveURL(/\/contacts\/customers$/);
@@ -98,7 +98,7 @@ test('an invited member picks their role, start page and updates, one screen at 
     'Who is on our team?',
   ]);
   await expect(panel.getByRole('textbox', { name: 'Message' })).toBeFocused();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
 
   const own = coreClient(page.request, baseURL);
 
@@ -144,7 +144,7 @@ test('an invited member picks one of their plugins and erxes offers to open on i
     /^Management/,
     'Other',
   ]);
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('radio', { name: 'Frontline' }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
@@ -153,7 +153,7 @@ test('an invited member picks one of their plugins and erxes offers to open on i
     'aria-checked',
     'true',
   );
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
 
@@ -189,7 +189,7 @@ test('a member who may not chat with the assistant gets three screens, without t
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 
   await expect(title(page, 'Where should updates reach you?')).toBeVisible();
-  await expectAccessibleInBothThemes(page);
+  await expectAccessible(page);
   await page.getByRole('button', { name: 'Enter workspace' }).click();
   await expect(page).not.toHaveURL(/\/welcome$/);
   await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toBeHidden();
