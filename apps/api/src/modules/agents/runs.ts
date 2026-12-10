@@ -55,7 +55,7 @@ const HandOffInput = z.object({
 export const handOffTool = agentTool({
   name: HAND_OFF,
   description:
-    'Give the conversation to a person on the team: when a call is refused or fails and no other call does the job, when the customer asks for a person, or when you cannot help. It ends your turn, and message is all the customer reads from you.',
+    'Give the conversation to a person on the team: when a call is refused or fails and no other call does the job, when the customer asks for a person, or when your instructions say to. It ends your turn, and message is all the customer reads from you.',
   input: HandOffInput,
   execute: () => ({ handedOff: true }),
   terminate: true,
