@@ -51,7 +51,9 @@
   return changes are recorded in POS-local audit logs.
 - Syncs and exposes `isShowRemainder` independently from stock validation.
 - Product `remainder` totals use the requested branch when supplied, otherwise the POS's own `branchId`, always scoped to its configured department. Product `remainders` details include every department in the union of the POS's own branch and `allowBranchIds`, regardless of online mode; each detail includes branch and department ids, code/title labels from Core, `remainder`, `soonIn`, and `soonOut`.
-- Authenticates POS users against POS client context.
+- Authenticates POS users against POS client context. POS user tokens are
+  signed and verified with `getJwtTokenSecret()` from `erxes-api-shared/utils`,
+  which refuses the development fallback in production.
 - Serves POS client config, order, cover, user, and daily report GraphQL operations.
 - Stores order and order-item change logs inside POS client data and exposes
   them only to POS admins. Order edits and order/item status changes capture
