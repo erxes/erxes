@@ -114,6 +114,7 @@ const matches = (doc, filter) =>
   Object.entries(filter).every(([k, cond]) => {
     if (k === '$or') return cond.some((f) => matches(doc, f));
     const value = getPath(doc, k);
+    if (cond === null) return value == null;
     if (cond && typeof cond === 'object' && '$in' in cond) {
       return cond.$in.some((x) => (x === null ? value == null : x === value));
     }
@@ -198,6 +199,7 @@ test('production asks payment-request/status with the login token', async () => 
     login.headers.Authorization,
     `Basic ${Buffer.from('u:p').toString('base64')}`,
   );
+  assert.equal(status.method, 'GET');
   assert.equal(status.path, 'third-party-service/v1/payment-request/status');
   assert.deepEqual(status.params, { requestId: 'TR 1' });
   assert.equal(status.headers.Authorization, 'Bearer AT');
@@ -376,13 +378,18 @@ test('createInvoice: production needs the login, staging works without it', asyn
   const invoice = (config) =>
     new TokiAPI(config, 'https://x/gateway').createInvoice(doc);
 
+  const miniProgram = (merchantId) => ({
+    merchantId,
+    amount: 102000,
+    orderId: 'TX1',
+    description: 'Payment',
+    callbackUrl: 'https://x/gateway/pl:payment/callback/toki',
+  });
+
   const production = await invoice(KEYS);
-  assert.ok(production.miniProgram && production.qrData);
-  assert.equal(production.miniProgram.merchantId, 'M1');
-  assert.equal(
-    production.miniProgram.callbackUrl,
-    'https://x/gateway/pl:payment/callback/toki',
-  );
+  assert.deepEqual(production.miniProgram, miniProgram('M1'));
+  assert.equal(production.requestId, 'RQ1');
+  assert.equal(production.qrData, 'data:RQ1');
 
   await assert.rejects(
     invoice({ tokiMerchantId: 'M1' }),
@@ -390,7 +397,51 @@ test('createInvoice: production needs the login, staging works without it', asyn
   );
 
   const staging = await invoice({ tokiEnvironment: 'staging' });
-  assert.ok(staging.miniProgram && !staging.qrData);
+  assert.deepEqual(
+    staging.miniProgram,
+    miniProgram('61adea785b8283f5752485b3'),
+  );
+  assert.equal(staging.qrData, undefined);
+});
+
+test('an order paid by QR refuses a Toki-app payment and logs it', async () => {
+  const { doc, models, toki } = setup();
+  doc.status = 'paid';
+  statuses = { APP: approved('N1') };
+
+  await tokiCallbackHandler(models, callback('APP'));
+  assert.ok(
+    logs.some((l) => l[0] === 'warn' && l[2]?.transRequestId === 'APP'),
+  );
+
+  // The same while that callback was being checked: refused, not accepted too
+  store.set(
+    'toki_mp_unverified_TX1',
+    JSON.stringify({ transRequestId: 'APP' }),
+  );
+  await assert.rejects(
+    toki.checkInvoice(doc),
+    /already paid with another Toki payment/,
+  );
+  assert.equal(doc.response.tokiTransRequestId, undefined);
+});
+
+test('the customer token is kept only for the staging check', async () => {
+  const withToken = { ...callback('TR1'), token: 'SECRET' };
+
+  const production = setup();
+  statuses = { TR1: { status: 'PENDING' } };
+  await tokiCallbackHandler(production.models, withToken);
+  assert.ok(store.has('toki_mp_unverified_TX1'));
+  assert.ok(!JSON.stringify([...store.values()]).includes('SECRET'));
+
+  const staging = setup({ tokiEnvironment: 'staging' });
+  tokiReply = {
+    status: 200,
+    body: { statusCode: 200, data: { status: 'PENDING' } },
+  };
+  await tokiCallbackHandler(staging.models, withToken);
+  assert.match(store.get('toki_mp_unverified_TX1'), /SECRET/);
 });
 
 test('a stored callback does not hide the QR', async () => {

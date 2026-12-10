@@ -87,8 +87,8 @@
     invoice re-check jobs can still confirm it when Toki can't right away.
     Only the latest unconfirmed callback is kept, and it never replaces a
     confirmed payment. One order binds one Toki payment
-    (`response.tokiTransRequestId`, set conditionally): a second one is
-    refused and logged for a refund.
+    (`response.tokiTransRequestId`, set conditionally): a second one, or one
+    for an order a QR payment already paid, is refused and logged for a refund.
   - Merchant QR: logs in to `ms-api.toki.mn/third-party-service` (GET
     `auth/token`, Basic auth) and creates the QR with
     `payment-request/merchant-qr`. A QR failure is returned
@@ -240,8 +240,9 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   on another transaction, and saves `response.tokiTransRequestId` and
   `response.tokiTransNumber`. The callback and status polling both go
   through it; a rejected or still-pending payment claims nothing.
-- What a Toki callback brought (`transRequestId`, and the customer token,
-  used only on staging) stays in Redis for 7 days, never in
+- What a Toki callback brought (`transRequestId`, and on staging the
+  customer token, which production does not keep) stays in Redis for 7 days,
+  never in
   `transaction.response`, which GraphQL can read: `toki_mp_<transactionId>`
   once confirmed, `toki_mp_unverified_<transactionId>` for the latest
   unconfirmed callback. A newer unconfirmed callback replaces the older one;

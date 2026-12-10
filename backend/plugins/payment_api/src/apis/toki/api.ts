@@ -115,9 +115,10 @@ const readReply = async <T>(response: {
   return body && typeof body === 'object' ? (body as TokiReply<T>) : null;
 };
 
-// The customer's token is kept in Redis, not in transaction.response,
-// because transaction.response is readable through GraphQL. The confirmed
-// payment and the latest unconfirmed callback are kept under separate keys.
+// The callback's payment id (and on staging the customer's token) is kept in
+// Redis, not in transaction.response, because transaction.response is
+// readable through GraphQL. The confirmed payment and the latest unconfirmed
+// callback are kept under separate keys.
 const miniProgramKey = (transactionId: string) => `toki_mp_${transactionId}`;
 const unverifiedKey = (transactionId: string) =>
   `toki_mp_unverified_${transactionId}`;
@@ -226,13 +227,19 @@ const settleMiniProgramPayment = async (
     transNumber,
   );
 
-  // One order takes one Toki payment. Conditional, so when two different
-  // payments for the same order settle at once, only one is recorded and the
-  // other is refused and logged instead of overwriting it.
+  // One order takes one Toki payment. Conditional, so when two payments for
+  // the same order settle at once, or a QR payment marked it paid meanwhile,
+  // only one is accepted and the other is refused and logged for a refund.
   const bound = await models.Transactions.updateOne(
     {
       _id: transactionId,
-      'response.tokiTransRequestId': { $in: [null, payment.transRequestId] },
+      $or: [
+        { 'response.tokiTransRequestId': payment.transRequestId },
+        {
+          'response.tokiTransRequestId': null,
+          status: { $ne: PAYMENT_STATUS.PAID },
+        },
+      ],
     },
     {
       $set: {
@@ -305,10 +312,10 @@ const miniProgramCallback = async (
   const { transaction, payment } = await getTokiTransaction(models, orderID);
 
   if (transaction.status === PAYMENT_STATUS.PAID) {
-    // A different Toki payment for a paid order: logged, so a double payment
-    // can be found and refunded (not verified with Toki)
+    // A different Toki payment for a paid order (also one paid by QR): logged,
+    // so a double payment can be found and refunded (not verified with Toki)
     const paidWith = transaction.response?.tokiTransRequestId;
-    if (transRequestId && paidWith && transRequestId !== paidWith) {
+    if (transRequestId && transRequestId !== paidWith) {
       console.warn('[TOKI][CALLBACK] Another Toki payment for a paid order', {
         transactionId: String(transaction._id),
         transRequestId,
@@ -327,7 +334,12 @@ const miniProgramCallback = async (
     throw new Error('transRequestId is required');
   }
 
-  const supplied: MiniProgramPayment = { transRequestId, token };
+  // The customer's token is needed only for the staging check, so production
+  // does not keep it
+  const supplied: MiniProgramPayment =
+    payment.config?.tokiEnvironment === 'staging'
+      ? { transRequestId, token }
+      : { transRequestId };
 
   const transactionId = String(transaction._id);
 
