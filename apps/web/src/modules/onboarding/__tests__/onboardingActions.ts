@@ -74,3 +74,21 @@ export const submit = async (element: Element | null) => {
     element?.closest('form')?.requestSubmit();
   });
 };
+
+export const cards = () =>
+  [...document.querySelectorAll('[role="radio"]')].map((card) =>
+    [...card.querySelectorAll('.font-medium, .text-xs')].map((part) => part.textContent).join(': '),
+  );
+
+export const toProfile = async () => {
+  await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+  await click('Continue');
+  await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+};
+
+export const toGoal = async (who = 'Store') => {
+  await toProfile();
+  await click('Continue');
+  await answer(who);
+  await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+};

@@ -17,3 +17,12 @@ export const OPENAI = {
   status: { state: 'not-set-up', count: 0 },
   actions: [],
 };
+
+export const CORE_GOALS = [
+  'Import customers: From Excel or CSV',
+  'Track leads: From first contact to sale',
+  'Add products: Names, prices, categories',
+  'Message customers: Email or SMS to many',
+  'Automate routine work: Follow-ups that send themselves',
+  'Look around first: Set up later',
+];

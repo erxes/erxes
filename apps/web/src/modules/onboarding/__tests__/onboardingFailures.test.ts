@@ -13,6 +13,7 @@ import {
   setUp,
   state,
   text,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -44,7 +45,7 @@ describe('when the plan lookup fails', () => {
     state.failing.clear();
     await click('Try again');
 
-    await vi.waitFor(() => expect(text()).toContain('Welcome to Acme'));
+    await vi.waitFor(() => expect(text()).toContain('Choose your language'));
   });
 });
 
@@ -53,7 +54,7 @@ describe('the profile screen', () => {
     const long = `Mary Jane ${'a'.repeat(100)}`;
 
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), long);
     await click('Continue');
 
@@ -66,7 +67,8 @@ describe('the profile screen', () => {
 
     try {
       await render();
-      await vi.waitFor(() => expect(nameInput()?.value).toBe('Ada Byron Lovelace'));
+      await toProfile();
+      expect(nameInput()?.value).toBe('Ada Byron Lovelace');
       await click('Continue');
 
       await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));

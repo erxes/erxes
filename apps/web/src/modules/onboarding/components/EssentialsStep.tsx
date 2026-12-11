@@ -120,10 +120,12 @@ export const EssentialsStep = ({
   name,
   onName,
   onContinue,
+  onBack,
 }: {
   name: string;
   onName: (name: string) => void;
   onContinue: () => void;
+  onBack: () => void;
 }) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
@@ -134,6 +136,7 @@ export const EssentialsStep = ({
   return (
     <Question
       title={t('welcome-title', { organization: organization.name })}
+      onBack={onBack}
       onSubmit={() => {
         setTried(true);
 

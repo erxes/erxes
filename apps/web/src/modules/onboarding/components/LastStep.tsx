@@ -1,23 +1,25 @@
 import { IconArrowRight, IconMail, IconMessage, IconSparkles } from '@tabler/icons-react';
 import { Button, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OptionCards } from '~/components/OptionCards';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { hasAiProvider, useAssistantProviders } from '~/modules/assistant/providers';
 import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
 import { useSession } from '~/modules/auth/session';
 import { useNotificationSettings } from '~/modules/notifications/useNotifications';
 import { ONBOARDING_NS } from '../i18n';
 import { described } from '../setup/basicsChoices';
+import { isConcrete, useGoalChoice } from '../setup/goalChoices';
 import { onboardingWhoState, useOnboardingScope } from '../state/onboardingState';
 import type { useFinishOnboarding } from '../useFinishOnboarding';
-import { ConnectAiCard } from './ConnectAiCard';
 import { InviteCard } from './InviteCard';
 import { LookupFailed } from './LookupFailed';
 import { Question } from './Question';
-import { useStartLabel } from './StartStep';
 import { useWhoOptions } from './WhoStep';
+
+const ConnectAiCard = lazyNamed(() => import('./ConnectAiCard'), 'ConnectAiCard');
 
 type Finish = ReturnType<typeof useFinishOnboarding>;
 
@@ -42,12 +44,12 @@ const useSetupAsk = () => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { organization } = useSession();
   const who = described(useAtomValue(onboardingWhoState(useOnboardingScope())), useWhoOptions());
-  const start = useStartLabel();
+  const { saved: goal } = useGoalChoice();
 
   return [
     t('ai-setup-ask', { organization: organization.name }),
     ...(who ? [t('ai-setup-ask-who', { who })] : []),
-    ...(start ? [t('ai-setup-ask-start', { start })] : []),
+    ...(isConcrete(goal) ? [t('ai-setup-ask-goal', { goal: goal.label })] : []),
   ].join(' ');
 };
 
@@ -98,7 +100,11 @@ export const TeamStep = ({ finish, onBack }: { finish: Finish; onBack: () => voi
     >
       <LookupFailed queries={[providers]} />
       <InviteCard />
-      {providers.isSuccess && !hasAi && <ConnectAiCard />}
+      {providers.isSuccess && !hasAi && (
+        <Suspense fallback={<Spinner />}>
+          <ConnectAiCard />
+        </Suspense>
+      )}
     </Question>
   );
 };

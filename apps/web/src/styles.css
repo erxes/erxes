@@ -12,7 +12,7 @@
   --grid-template-columns-lead-cohort: minmax(90px, 1fr) 2fr 70px 56px;
   --grid-template-columns-welcome: minmax(280px, 32%) minmax(0, 1fr);
   --grid-template-columns-welcome-header: 1fr auto 1fr;
-  --width-welcome-steps: clamp(18rem, 37cqw, 24rem);
+  --width-welcome-steps: clamp(20rem, 37cqw, 24rem);
   --width-tile-half: calc(50% - 0.375rem);
 }
 

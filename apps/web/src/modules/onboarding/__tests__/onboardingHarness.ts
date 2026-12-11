@@ -6,8 +6,8 @@ import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { expect, vi } from 'vite-plus/test';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
@@ -19,19 +19,20 @@ import {
 import { MainOnboarding } from '../MainOnboarding';
 import {
   type OnboardingStep,
-  onboardingStartState,
+  onboardingGoalState,
   onboardingStepState,
   onboardingWhoState,
 } from '../state/onboardingState';
-import { answer, click, heading } from './onboardingActions';
 import { loadAssistant } from './onboardingAssistant';
 import { OPENAI } from './onboardingFixtures';
 import { pluginAnswers } from './onboardingPlugins';
-import { stubbed } from './sessionStub';
+
+export { CORE_GOALS } from './onboardingFixtures';
 
 export {
   answer,
   button,
+  cards,
   checked,
   click,
   heading,
@@ -42,12 +43,15 @@ export {
   stepNames,
   submit,
   text,
+  toGoal,
+  toProfile,
   type,
 } from './onboardingActions';
 
 export {
   assistantPanel,
   composerFocused,
+  newChat,
   panelText,
   starters,
   waitForGreeting,
@@ -121,17 +125,10 @@ const notificationSettings = () => ({ groups: [], email: state.emailUpdates, bro
 
 const Change = z.object({ email: z.boolean().optional() });
 
-const StartPage = z.object({ startPage: z.string().nullable() });
-
 const WRITES: Record<string, (body: unknown) => unknown> = {
   '/core/v1/auth/onboarded': () => ({ ok: true }),
   '/core/v1/users/u1': () => ({ id: 'u1', fullName: 'owner', onboardedAt: null }),
   '/core/v1/assistant/memories': () => ({ id: 'memory-1' }),
-  '/core/v1/auth/appearance': (body) => {
-    stubbed.startPage = StartPage.parse(body).startPage;
-
-    return body;
-  },
   '/core/v1/notifications/settings': (body) => {
     state.emailUpdates = Change.parse(body).email ?? state.emailUpdates;
 
@@ -205,12 +202,6 @@ export const writesTo = (path: string) =>
     .filter((call) => call.path === `/core/v1${path}` && call.method !== 'GET')
     .map((call) => call.body);
 
-export const toStart = async (who = 'Store') => {
-  await click('Continue');
-  await answer(who);
-  await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
-};
-
 const SCOPES = ['o1:u1', 'o1:u2'];
 
 export const remember = (scope: string, step: OnboardingStep) => {
@@ -229,7 +220,7 @@ const forget = () => {
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
     store.set(onboardingWhoState(scope), RESET);
-    store.set(onboardingStartState(scope), RESET);
+    store.set(onboardingGoalState(scope), RESET);
   }
 
   store.set(assistantOpenState, RESET);
@@ -237,8 +228,13 @@ const forget = () => {
   store.set(assistantActiveTabState, RESET);
 };
 
-const Home = () =>
-  createElement('div', null, createElement('main', null, 'Home'), createElement(AssistantHost));
+const Landed = () =>
+  createElement(
+    'div',
+    null,
+    createElement('main', null, useLocation().pathname),
+    createElement(AssistantHost),
+  );
 
 const Sent = z.object({
   message: z.object({
@@ -251,7 +247,7 @@ export const sentToAssistant = () =>
     (body) => Sent.parse(body).message.parts.find((part) => part.type === 'text')?.text,
   );
 
-export const home = () => document.querySelector('main')?.textContent;
+export const landed = () => document.querySelector('main')?.textContent;
 
 export const phoneWidth = () => {
   const real = window.matchMedia.bind(window);
@@ -269,7 +265,7 @@ const loadPage = () => {
   for (const scope of SCOPES) {
     onboardingStepState.remove(scope);
     onboardingWhoState.remove(scope);
-    onboardingStartState.remove(scope);
+    onboardingGoalState.remove(scope);
   }
 };
 
@@ -303,7 +299,7 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
                   Routes,
                   null,
                   createElement(Route, { path: '/welcome', element: page }),
-                  createElement(Route, { path: '/', element: createElement(Home) }),
+                  createElement(Route, { path: '*', element: createElement(Landed) }),
                 ),
                 createElement(Toaster),
               ),
@@ -354,7 +350,6 @@ export const setUp = async () => {
 
 export const reset = () => {
   forget();
-  stubbed.startPage = null;
   Object.assign(state, fresh());
 };
 

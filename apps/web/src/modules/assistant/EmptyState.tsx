@@ -14,9 +14,11 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 import { buttonVariants, cn } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { DetourLink } from '~/modules/navigation/returnTrip';
 import { AssistantAvatar } from './AssistantAvatar';
+import { assistantWelcomeLeadState } from './assistantState';
 import { useManagedAi } from './providers';
 import { paths } from '~/lib/paths';
 import { useCan, useSession } from '~/modules/auth/session';
@@ -46,6 +48,7 @@ interface Starter {
 const useStarters = (firstRun: boolean, record: AssistantRecordType | null): Starter[] => {
   const { t } = useTranslation('assistant');
   const { user, organization } = useSession();
+  const welcomeLead = useAtomValue(assistantWelcomeLeadState);
 
   const plain = ([key, text, icon]: Suggestion): Starter => {
     const label = t(key, text);
@@ -70,7 +73,13 @@ const useStarters = (firstRun: boolean, record: AssistantRecordType | null): Sta
         }
       : plain(['suggestion.where-start', 'Where should I start?', IconListCheck]);
 
-  return [lead, ...FIRST_RUN.map(plain)];
+  const goal = welcomeLead && {
+    key: 'suggestion.first-goal',
+    icon: IconSparkles,
+    ...welcomeLead,
+  };
+
+  return [goal ?? lead, ...FIRST_RUN.map(plain)];
 };
 
 const ABOUT_RECORD: Record<AssistantRecordType, Suggestion[]> = {

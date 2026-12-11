@@ -1,4 +1,5 @@
 import type { AgentMemory } from '@erxes/core-contract/agentMemory';
+import { MEMORY_CONTENT_MAX } from '@erxes/core-contract/memoryLimits';
 import { IconBrain } from '@tabler/icons-react';
 import { Dialog, Input, Label, Textarea } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
@@ -47,7 +48,7 @@ const MemoryForm = ({
           <Textarea
             id={factId}
             rows={3}
-            maxLength={500}
+            maxLength={MEMORY_CONTENT_MAX}
             value={content}
             placeholder={t('fact-placeholder', 'Always quote prices in MNT')}
             onChange={(event) => setContent(event.target.value)}

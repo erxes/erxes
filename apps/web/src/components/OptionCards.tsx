@@ -9,6 +9,7 @@ export type OptionCard<K extends string> = {
   label: string;
   hint?: string;
   icon?: Icon;
+  lang?: string;
 };
 
 type Look = 'card' | 'chip' | 'row' | 'tile';
@@ -102,7 +103,7 @@ const LOOKS: Record<
   row: {
     group: 'grid w-full grid-cols-1 gap-3 @sm:grid-cols-2',
     option:
-      'flex w-full items-center gap-3 rounded-2xl border bg-background px-4 py-3.5 text-left transition-colors hover:border-primary-text/50 hover:bg-accent/50 data-on:border-primary-text data-on:bg-primary/6',
+      'flex w-full items-center gap-2.5 rounded-2xl border bg-background p-3.5 text-left transition-colors hover:border-primary-text/50 hover:bg-accent/50 data-on:border-primary-text data-on:bg-primary/6',
     Face: RowFace,
   },
   tile: {
@@ -169,7 +170,7 @@ export const OptionCards = <K extends string>({
       aria-label={label}
       className={cn(group, look === 'tile' && options.length % TILES_A_ROW === 1 && 'max-w-lg')}
     >
-      {options.map(({ key, label: name, hint, icon }, index) => {
+      {options.map(({ key, label: name, hint, icon, lang }, index) => {
         const on = selected.includes(key);
 
         return (
@@ -179,6 +180,7 @@ export const OptionCards = <K extends string>({
               buttons.current[index] = element;
             }}
             type="button"
+            lang={lang}
             role={multiple ? 'checkbox' : 'radio'}
             aria-checked={on}
             tabIndex={multiple || index === current ? 0 : -1}

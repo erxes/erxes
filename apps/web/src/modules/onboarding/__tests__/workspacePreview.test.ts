@@ -9,6 +9,7 @@ import {
   render,
   reset,
   setUp,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -26,7 +27,7 @@ const preview = () => document.querySelector('aside');
 describe('the workspace preview beside the questions', () => {
   it('shows the name as it is typed, and the starting name once it is cleared', async () => {
     await render();
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), 'Nomin Bat');
     expect(preview()?.textContent).toContain('Nomin Bat');
 
@@ -34,18 +35,23 @@ describe('the workspace preview beside the questions', () => {
     expect(preview()?.textContent).toContain('owner');
   });
 
-  it('shows the business and opens on the app as they are picked', async () => {
+  it('shows the business and the first goal as they are picked', async () => {
     await render();
     expect(preview()?.textContent).toContain('Home');
 
+    await toProfile();
     await click('Continue');
     await answer('Store');
-    await vi.waitFor(() => expect(heading()).toBe('Where should erxes open first?'));
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
     expect(preview()?.textContent).toContain('Store');
 
-    await pick('Contacts');
-    await vi.waitFor(() => expect(preview()?.textContent).toContain('Contacts'));
+    await pick('Track leads');
+    await vi.waitFor(() => expect(preview()?.textContent).toContain('Track leads'));
     expect(preview()?.textContent).not.toContain('Home');
+
+    await pick('Look around first');
+    await vi.waitFor(() => expect(preview()?.textContent).toContain('Home'));
+    expect(preview()?.textContent).not.toContain('Track leads');
   });
 
   it('holds nothing a keyboard can reach', async () => {

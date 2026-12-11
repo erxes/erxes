@@ -394,13 +394,18 @@ export type TOnboardingCard = {
 
 /**
  * The cards a plugin puts first on core's onboarding questions.
- * Picking one offers the plugin's first app as the page erxes opens on.
+ * Picking one offers the plugin's goal, else its first app, as what to do first.
  */
 export type TPluginOnboarding = {
   /** At most two, for members who hold one of the plugin's permissions; none: its apps. */
   roles?: TOnboardingCard[];
   /** At most one, for owners. */
   businessKinds?: TOnboardingCard[];
+  /**
+   * What to do first in the plugin: at most two, for owners and members who hold one of its
+   * permissions. Each opens the plugin's first app.
+   */
+  goals?: TOnboardingCard[];
 };
 
 /**
@@ -438,7 +443,7 @@ export type IUIConfig = {
   floatingWidget?: React.ComponentType;
   /** Its agents' look in core's assistant chat, for members who may use the plugin. */
   assistantAgents?: TAssistantAgent[];
-  /** Its cards on core's onboarding questions: the member's role, the owner's kind of business. */
+  /** Its cards on core's onboarding questions: the member's role, the owner's kind of business, what to do first. */
   onboarding?: TPluginOnboarding;
   i18n?: boolean;
   i18nNamespace?: string;

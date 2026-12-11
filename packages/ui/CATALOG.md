@@ -305,7 +305,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TOnboardingCard { key, label, hint, icon }` A plugin's card on a question of a new member's onboarding.
 - `type TPanelRecordType { contentType, title, newTitle, icon, detailPath, … }` A record type a plugin shows in core's side panel.
 - `type TPluginIntegration { key, icon, tabs }` The icon and tabs of a plugin integration in Settings › Integrations.
-- `type TPluginOnboarding { roles, businessKinds }` The cards a plugin puts first on core's onboarding questions.
+- `type TPluginOnboarding { roles, businessKinds, goals }` The cards a plugin puts first on core's onboarding questions.
 - `type TPluginReport { name, title, icon, permission, component }` A plugin's report in core's Reports app, at `/reports/<plugin>/<name>`.
 - `type TPluginReportProps { crumbs }` What a plugin report is given: the trail to it, for its breadcrumb.
 - `type TPluginSettingsPage { path, label, icon }` A plugin's settings page; core's settings link the first one.

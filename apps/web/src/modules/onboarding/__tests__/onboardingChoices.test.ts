@@ -1,6 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { nameInput, remember, render, reset, setUp, type, unmount } from './onboardingHarness';
+import {
+  nameInput,
+  remember,
+  render,
+  reset,
+  setUp,
+  toProfile,
+  type,
+  unmount,
+} from './onboardingHarness';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
@@ -30,7 +39,8 @@ describe('inviting by email', () => {
 describe('the name field', () => {
   it('tells assistive technology that a name is required', async () => {
     await render();
+    await toProfile();
 
-    await vi.waitFor(() => expect(nameInput()?.getAttribute('aria-required')).toBe('true'));
+    expect(nameInput()?.getAttribute('aria-required')).toBe('true');
   });
 });

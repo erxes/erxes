@@ -5,7 +5,6 @@ import {
   IconBuildingStore,
   IconChartLine,
   IconHeadset,
-  IconHome,
   IconShoppingCart,
   IconSpeakerphone,
   IconToolsKitchen2,
@@ -13,8 +12,6 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import type { OptionCard } from '~/components/OptionCards';
-import { useMemberAppearance } from '~/modules/appearance/useAppearance';
-import { useNavApps } from '~/modules/navigation/apps';
 
 export const OTHER = 'other';
 
@@ -45,22 +42,6 @@ export const ROLES: Choice[] = [
   { key: 'operations', icon: IconTruck },
   { key: 'management', icon: IconUsersGroup },
 ];
-
-const NOT_A_START = new Set(['reports', 'objects']);
-
-export const HOME = '/';
-
-export const useStartOptions = (homeLabel: string): OptionCard<string>[] => {
-  const { startPage } = useMemberAppearance();
-  const apps = useNavApps();
-
-  return [
-    { key: HOME, label: homeLabel, icon: IconHome },
-    ...apps
-      .filter((app) => !NOT_A_START.has(app.id) || app.path === startPage)
-      .map((app) => ({ key: app.path, label: app.label, icon: app.icon })),
-  ];
-};
 
 export const answered = (picked: Picked) =>
   picked.keys.some((key) => key !== OTHER) ||
