@@ -45,6 +45,8 @@ const room = {
   },
 };
 
+const card = { key: 'hotel', label: 'Hotel', icon: slot };
+
 const FULL = {
   name: 'pms',
   path: 'pms',
@@ -84,6 +86,7 @@ const FULL = {
   ],
   reports: [{ name: 'occupancy', title: 'Occupancy', icon: slot, component: slot }],
   assistantAgents: [{ key: 'concierge', icon: slot, Card: slot }],
+  onboarding: { roles: [], businessKinds: [card], goals: [card] },
   floatingWidget: slot,
 };
 

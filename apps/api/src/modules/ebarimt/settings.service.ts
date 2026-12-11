@@ -17,6 +17,7 @@ import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { configOf, listConfigs } from './plan';
 import { findCompany, posApiInfo } from './posapi';
+import { forgetConfig } from './products.service';
 
 type ConfigInput = InferContractRouterInputs<typeof coreContract>['ebarimt']['createConfig'];
 
@@ -53,7 +54,6 @@ const audit = (client: Db, action: string, row: ConfigRow) =>
       isDefault: row.isDefault,
       merchantTin: row.merchantTin,
       posNo: row.posNo,
-      rules: row.rules.length,
     },
   });
 
@@ -131,6 +131,7 @@ export const removeConfig = async (client: Db, id: string) => {
   if (used) throw fail('EBARIMT_CONFIG_IN_USE', 'It has sent receipts: turn it off instead');
 
   await client.delete(ebarimtSettings).where(eq(ebarimtSettings.id, id));
+  await forgetConfig(client, id);
 
   if (before.isDefault) {
     const [next] = await client

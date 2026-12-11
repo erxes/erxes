@@ -73,6 +73,7 @@ const useCompanyFields = (): MergeField<Company, CompanyMergeField>[] => {
     { key: 'size', label: t('field.size') },
     { key: 'businessType', label: t('field.businessType') },
     { key: 'code', label: t('field.code') },
+    { key: 'registrationNumber', label: t('field.registrationNumber') },
     { key: 'description', label: t('field.description') },
     { key: 'ownerId', label: t('owner'), show: (row) => <Owner id={row.ownerId} /> },
   ];

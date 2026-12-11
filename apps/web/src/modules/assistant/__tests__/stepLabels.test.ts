@@ -1,7 +1,7 @@
 import { createInstance } from 'i18next';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import assistant from '~/i18n/locales/en/assistant.json';
-import { liveStep, stepLabel, stepNote } from '../stepLabels';
+import { stepLabel, stepNote } from '../stepLabels';
 import type { Step } from '../transcriptRows';
 
 const STATUSES = ['running', 'done', 'failed'] as const;
@@ -21,10 +21,6 @@ const step = (status: Step['status'], fields: Partial<Step> = {}): Step => ({
   at: null,
   ...fields,
 });
-
-const liveRows = (status: Step['status']) => [
-  { kind: 'steps' as const, key: 'r1', steps: [step(status, { tool: 'webSearch' })] },
-];
 
 describe('step labels', () => {
   const i18n = createInstance();
@@ -134,11 +130,5 @@ describe('step labels', () => {
       ),
     ).toBe('Sum the week');
     expect(stepNote(step('done', { tool: 'webSearch', input: { content: 'x' } }))).toBeNull();
-  });
-
-  it('shows only a running step in the live bar', () => {
-    expect(liveStep(liveRows('running'))).toMatchObject({ tool: 'webSearch', status: 'running' });
-    expect(liveStep(liveRows('done'))).toBeNull();
-    expect(liveStep(liveRows('failed'))).toBeNull();
   });
 });

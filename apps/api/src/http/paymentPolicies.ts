@@ -30,13 +30,16 @@ export const PAYMENT_ACCESS = {
   'payments.settings': needs('payments.manage'),
   'payments.saveSettings': needs('payments.manage'),
   'payments.payTestInvoice': needs('payments.manage'),
-  // A plugin lists the configs so its settings can pick one as an invoice's `ebarimtId`.
-  'ebarimt.configs': { member: 'integrations.manage', plugin: 'payments:read' },
+  // Any member or plugin lists the configs, so a plugin's settings pick one as its `ebarimtId`:
+  // a merchant's name and tax number are on every receipt. Changing them takes integrations.manage.
+  'ebarimt.configs': { member: 'any', plugin: 'payments:read' },
   'ebarimt.createConfig': needs('integrations.manage'),
   'ebarimt.updateConfig': needs('integrations.manage'),
   'ebarimt.removeConfig': needs('integrations.manage'),
   'ebarimt.testConnection': needs('integrations.manage'),
-  'ebarimt.receipts': { member: 'payments.manage', plugin: 'payments:read' },
+  // Seeing receipts is its own permission; sending one again stays payments.manage.
+  'ebarimt.receipts': { member: 'ebarimt.view', plugin: 'payments:read' },
+  'ebarimt.receiptDays': { member: 'ebarimt.view', plugin: 'payments:read' },
   // A plugin that sends its own receipts (`taxReceipts: 'own'`) records them in core's register.
   'ebarimt.recordReceipt': { plugin: 'payments:write' },
   'ebarimt.sync': { member: 'payments.manage', plugin: 'payments:write' },
@@ -50,4 +53,16 @@ export const PAYMENT_ACCESS = {
   'ebarimt.previewPrint': needs('integrations.manage'),
   'ebarimt.printReceipt': { member: 'payments.manage', plugin: 'payments:read' },
   'ebarimt.emailReceipt': { member: 'payments.manage', plugin: 'payments:write' },
+  'ebarimt.productRules': needs('integrations.manage'),
+  'ebarimt.createProductRule': needs('integrations.manage'),
+  'ebarimt.updateProductRule': needs('integrations.manage'),
+  'ebarimt.removeProductRule': needs('integrations.manage'),
+  // A plugin that sends its own receipts (`taxReceipts: 'own'`) puts the groups' lines together
+  // as core's receipts do, so it reads them; changing them stays integrations.manage.
+  'ebarimt.productGroups': { member: 'integrations.manage', plugin: 'payments:read' },
+  'ebarimt.createProductGroup': needs('integrations.manage'),
+  'ebarimt.updateProductGroup': needs('integrations.manage'),
+  'ebarimt.removeProductGroup': needs('integrations.manage'),
+  // A plugin taxes its sale's lines as it makes the sale, and keeps the answer.
+  'ebarimt.taxInfo': { member: 'any', plugin: 'payments:read' },
 } as const;

@@ -5,14 +5,19 @@ import { type coreClient, expect } from './fixtures';
 const FAKE_MODEL_HINT =
   'Start the stack with ASSISTANT_KIMI_URL=http://127.0.0.1:3510/v1 so the API talks to the fake model';
 
-export const connectFakeModel = async ({ api }: { api: ReturnType<typeof coreClient> }) => {
-  const providers = (await api.assistant.providers()).data;
+const kimiConnected = async (api: ReturnType<typeof coreClient>) =>
+  (await api.assistant.providers()).data.some((entry) => entry.provider === 'kimi');
 
-  if (!providers.some((entry) => entry.provider === 'kimi')) {
-    await expect(
-      api.integrations.connect({ key: 'kimi', name: 'Kimi', keys: { apiKey: MODEL_KEY } }),
-      FAKE_MODEL_HINT,
-    ).resolves.toMatchObject({ key: 'kimi' });
+export const connectFakeModel = async ({ api }: { api: ReturnType<typeof coreClient> }) => {
+  if (!(await kimiConnected(api))) {
+    const connected = await api.integrations
+      .connect({ key: 'kimi', name: 'Kimi', keys: { apiKey: MODEL_KEY } })
+      .then(
+        () => true,
+        () => kimiConnected(api),
+      );
+
+    expect(connected, FAKE_MODEL_HINT).toBe(true);
   }
 
   const { data } = await api.assistant.models();

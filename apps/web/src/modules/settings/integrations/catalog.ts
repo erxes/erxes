@@ -70,7 +70,12 @@ export const joinedTab = (joined: Pick<Listed, 'slug'>, tab: string) =>
 export const useMayOpenIntegrations = () => {
   const can = useCan();
 
-  return can('integrations.manage') || can('payments.manage') || can('assistant.manage');
+  return (
+    can('integrations.manage') ||
+    can('payments.manage') ||
+    can('assistant.manage') ||
+    can('ebarimt.view')
+  );
 };
 
 export const useIntegrations = () => {

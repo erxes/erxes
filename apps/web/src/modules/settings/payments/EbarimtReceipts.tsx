@@ -13,6 +13,7 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { useCan } from '~/modules/auth/session';
 import { MarkIssued } from './MarkIssuedDialog';
 
 const STATUS_BADGE = {
@@ -78,7 +79,7 @@ const SendUnconfirmed = ({ id }: { id: string }) => {
 };
 
 /** Why an unconfirmed receipt waits, and what to do about it. */
-const Unconfirmed = ({ id }: { id: string }) => {
+const Unconfirmed = ({ id, canSend }: { id: string; canSend: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
 
   return (
@@ -89,10 +90,12 @@ const Unconfirmed = ({ id }: { id: string }) => {
           'PosAPI may have issued this receipt without confirming it, so nothing more is sent for this sale. Check the eBarimt portal: if it shows the bill, record it as already issued; if not, send it again.',
         )}
       </p>
-      <span className="ml-auto flex shrink-0 gap-2">
-        <MarkIssued id={id} />
-        <SendUnconfirmed id={id} />
-      </span>
+      {canSend && (
+        <span className="ml-auto flex shrink-0 gap-2">
+          <MarkIssued id={id} />
+          <SendUnconfirmed id={id} />
+        </span>
+      )}
     </div>
   );
 };
@@ -111,6 +114,8 @@ export const ReceiptRow = ({
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments.ebarimt' });
   const money = useMoney();
+  // Seeing receipts (ebarimt.view) doesn't send them; payments.manage does.
+  const canSend = useCan()('payments.manage');
   const what = receipt.kind === 'return' ? t('returned', 'Return') : t('issued', 'Receipt');
 
   return (
@@ -124,7 +129,8 @@ export const ReceiptRow = ({
         </span>
         {withInvoice && (
           <span className="truncate text-xs text-muted-foreground">
-            {receipt.source} · {receipt.referenceType} {receipt.referenceId}
+            {receipt.source} · {receipt.referenceType}{' '}
+            {receipt.referenceNumber ?? receipt.referenceId}
           </span>
         )}
         <span className="truncate text-muted-foreground">
@@ -138,15 +144,15 @@ export const ReceiptRow = ({
       </div>
       {receipt.status === 'success' && receipt.kind === 'put' && (
         <p className="text-xs text-muted-foreground">
-          {t('bill', 'Bill {{billId}} · lottery {{lottery}}', {
-            billId: receipt.billId ?? '—',
-            lottery: receipt.lottery ?? '—',
-          })}
+          {t('bill', 'Bill {{billId}}', { billId: receipt.billId ?? '—' })}
         </p>
       )}
-      {receipt.status === 'unconfirmed' && !receipt.inactiveAt && <Unconfirmed id={receipt.id} />}
+      {receipt.status === 'unconfirmed' && !receipt.inactiveAt && (
+        <Unconfirmed id={receipt.id} canSend={canSend} />
+      )}
       {receipt.error && <p className="text-xs text-destructive-text">{receipt.error}</p>}
       {withInvoice &&
+        canSend &&
         receipt.status === 'failed' &&
         !receipt.recorded &&
         receipt.invoiceId !== null && <SendAgain invoiceId={receipt.invoiceId} />}

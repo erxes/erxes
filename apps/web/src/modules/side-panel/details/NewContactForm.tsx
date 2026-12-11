@@ -8,7 +8,7 @@ import {
   useFormContext,
   type UseFormReturn,
 } from 'react-hook-form';
-import { AvatarUploadField } from '~/components/AvatarEditor';
+import { AvatarEditor } from '~/components/AvatarEditor';
 import { DESCRIPTION_MAX } from '@erxes/core-contract';
 import { z } from 'zod';
 import { memberQueries, messageOf } from '@erxes/core-contract/client';
@@ -91,9 +91,7 @@ export const ContactAvatarRow = ({ label }: { label: string }) => {
       <Form.Field
         control={control}
         name="avatarUrl"
-        render={({ field }) => (
-          <AvatarUploadField value={field.value ?? null} onChange={field.onChange} />
-        )}
+        render={({ field }) => <AvatarEditor src={field.value} onSave={field.onChange} />}
       />
     </PanelFormRow>
   );

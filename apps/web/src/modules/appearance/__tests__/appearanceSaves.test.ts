@@ -19,6 +19,7 @@ const DEFAULTS: Appearance = {
   navPosition: 'start',
   frameColor: 'indigo',
   animate: true,
+  startPage: null,
 };
 
 /** The account on the server, and the requests waiting for the test to answer them. */

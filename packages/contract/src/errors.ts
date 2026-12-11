@@ -182,6 +182,9 @@ export const ERRORS = {
   // Files.
   FILE_TOO_LARGE: { status: 400, data: z.object({ maxSizeMb: z.number() }) },
   FILE_TYPE_NOT_ALLOWED: { status: 400, data: z.object({ allowedTypes: z.array(z.string()) }) },
+  FILE_NOT_TEXT: { status: 400 },
+  FILE_UNREADABLE: { status: 400 },
+  FILE_BUSY: { status: 429 },
   UPLOAD_INCOMPLETE: { status: 409 },
   UPLOAD_CHANGED: { status: 409 },
   // The organisation's own bucket: not offered here (erxes.io, or the server's configuration sets
@@ -208,6 +211,17 @@ export const ERRORS = {
   SPLIT_MISMATCH: { status: 400 },
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
+
+  // Loyalty: a spend or a negative adjustment above what the owner may spend (`available`), a
+  // reversal above what is left of its entry (`left`), a dedupe key sent again with another
+  // request, a plugin the programme doesn't name, an archived programme, and setTier where the
+  // tiers follow thresholds.
+  INSUFFICIENT_POINTS: { status: 409, data: z.object({ available: z.int() }) },
+  REVERSE_EXCEEDS: { status: 409, data: z.object({ left: z.int() }) },
+  DEDUPE_MISMATCH: { status: 409 },
+  SOURCE_NOT_ALLOWED: { status: 403 },
+  PROGRAM_ARCHIVED: { status: 409 },
+  TIER_BY_THRESHOLD: { status: 409 },
 
   // Broadcasts: the action doesn't fit where the broadcast stands (`status`), it lacks what
   // sending needs (`missing`), it names a placeholder that doesn't exist, or nobody can get it.
@@ -244,6 +258,10 @@ export const ERRORS = {
 
   // erxes.io: workspaces and sign-in links (saas.http.ts).
   OWNER_REQUIRED: { status: 400 },
+  /** The workspace was deleted: restore it before changing it. */
+  WORKSPACE_DELETED: { status: 409 },
+  /** Its purge has started (or is due): it can no longer be restored. */
+  RESTORE_TOO_LATE: { status: 409 },
   TOKEN_USED: { status: 400 },
   NOT_A_MEMBER: { status: 403 },
 

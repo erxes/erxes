@@ -38,7 +38,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      and `conversation`. Core POSTs `PluginAgentSetupRequest` to `/agents/<key>/setup` (checked by
      `verifyCoreAgentSetup`) whenever a server opens a conversation and expects `PluginAgentSetup`
      within 10 s; its `keyId` must be a key made with `apiKeys.create`'s `plugin` for that plugin
-     (403 `KEY_NOT_ALLOWED`). Its `audience` (`PluginAgentAudience`) is `customer` by default, or
+     (403 `KEY_NOT_ALLOWED`). Its `knowledge` gives the agent `searchKnowledge`: core POSTs
+     `PluginAgentKnowledgeRequest` to `/agents/<key>/knowledge` (`verifyCoreAgentKnowledge`) and
+     expects `PluginAgentKnowledge` within 10 s; a failure only tells the agent it could not look.
+     Its `audience` (`PluginAgentAudience`) is `customer` by default, or
      `team` for an agent members talk with, which names permissions and records and serves no
      portal. A message's `forUserId` names an active member the run acts for: each call does only
      what both the key and that member may, a refusal's `lacking` says which of them lacks it (also
@@ -144,7 +147,8 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      quietly with `dataValues.setPluginValues` (scope `fields:write`), and members filter
      (`subject.data.<code>`, unless `filterable: false`), sort and save views by them while the
      plugin is installed there with `fields:write`; a job with `onInstall`
-     runs once when an organisation installs the plugin or approves its scopes; a plugin's
+     runs once when an organisation installs the plugin or approves its scopes, and where it is
+     installed when a version first declares the job, 50 organisations a minute; a plugin's
      filter fields come with `group: 'plugin'` and its title in `groupLabel`. With `views:read`
      a plugin lists the shared views (`views.list`) and asks which records one matches now
      (`views.matches`). The field shape, the codes `PLUGIN_FIELD` and `VIEW_NOT_SHARED`, and
@@ -171,7 +175,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
    - Module Federation: `SHARED` in `packages/ui/src/federation.ts` lists the singletons the host
      provides, and plugins declare them with `import: false`. A plugin's `./config` exports
      `CONFIG` (`name`, `path`, `icon`, `page`, `modules`, `checkAccess`, `recordSections`, `recordTypes`,
-     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `floatingWidget`), and its first module
+     `relationTabs`, `recordExtensions`, `settings`, `integrations`, `dashboardWidgets`, `assistantAgents`, `onboarding`, `floatingWidget`), and its first module
      renders under `/<path>/*`. `page: false` is a plugin with no page of its own: no app tab,
      apps-menu entry or route (`pluginApps` in `apps/web/src/modules/plugins/pluginConfig.ts`),
      its `recordTypes` and `settings` left out, its other parts drawn as usual; left out, it keeps
@@ -250,7 +254,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`apps/web/src/modules/assistant/chatAgent.ts`). The starter's helper is the example: an
      item's "Ask helper" opens it and its card shows the item
      (`packages/create-erxes/templates/base/ui/src/modules/helper/Helper.tsx`). The `key`, the
-     props and the path are the contract. web validates these and `dashboardWidgets` when it
+     props and the path are the contract. `onboarding` (`TPluginOnboarding`: `roles`, at most two,
+     `businessKinds`, at most one, and `goals`, at most two, each `{ key, label, hint?, icon? }`)
+     puts the plugin's cards first on the onboarding questions: `roles` for members who hold one of
+     its permissions (its apps when it names none), `businessKinds` for the owner, `goals` for both. The label is the answer core saves. A goal opens the plugin's first app, and a role or
+     business of the plugin preselects it
+     (`apps/web/src/modules/onboarding/setup/goalChoices.ts`). web validates these and `dashboardWidgets` when it
      loads the config (`apps/web/src/modules/plugins/pluginConfig.ts`), as it does `integrations`, and drops a malformed
      entry. Core shows the config's words (the app's name, `title`s and `label`s) through
      `usePluginText` (`apps/web/src/modules/plugins/pluginText.ts`): the i18n namespace is the

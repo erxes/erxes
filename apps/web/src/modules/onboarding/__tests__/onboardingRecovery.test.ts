@@ -3,22 +3,24 @@ import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { orpc } from '@erxes/core-contract/client';
 import {
-  AI,
+  answer,
   button,
   callsTo,
   click,
+  heading,
+  landed,
+  holdMemory,
   holdProfile,
   nameInput,
   queryClient,
-  remember,
   render,
-  replyInput,
   reset,
+  savedStep,
   settle,
   setUp,
-  STARTED,
   state,
   text,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -31,30 +33,29 @@ beforeEach(reset);
 
 afterEach(unmount);
 
-describe('Essentials name', () => {
+describe('the profile name', () => {
   it('asks for a name instead of moving on with a blank one', async () => {
     await render();
-
-    await vi.waitFor(() => expect(nameInput()).not.toBeNull());
+    await toProfile();
     await type(nameInput(), '   ');
-    await click('Open workspace');
+    await click('Continue');
     await settle();
 
     expect(text()).toContain('Enter your name');
     expect(nameInput()?.getAttribute('aria-invalid')).toBe('true');
     expect(callsTo('/users/u1')).toEqual([]);
-    expect(callsTo('/auth/onboarded')).toEqual([]);
+    expect(heading()).toBe('Welcome to Acme');
   });
 });
 
 describe('while the profile saves', () => {
   it('keeps Skip disabled and a late save does not undo a finished onboarding', async () => {
-    state.providers = [AI];
     state.onboardedAt = '2026-12-06T00:00:00.000Z';
     const release = holdProfile();
 
     await render();
     await act(() => queryClient.query(orpc.auth.me.queryOptions()));
+    await toProfile();
     await click('Continue');
 
     await vi.waitFor(() => expect(callsTo('/users/u1')).toHaveLength(1));
@@ -64,19 +65,18 @@ describe('while the profile saves', () => {
 
     await release();
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
     expect(queryClient.getQueryData(orpc.auth.me.queryKey())?.user.onboardedAt).toBe(
       '2026-12-06T00:00:00.000Z',
     );
   });
 
   it('locks the name until the save answers, then lets a failed save be corrected', async () => {
-    state.providers = [AI];
     state.failing.add('/core/v1/users/u1');
     const release = holdProfile();
 
     await render();
-    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    await toProfile();
     await type(nameInput(), 'Ada Lovelace');
     await click('Continue');
 
@@ -86,25 +86,25 @@ describe('while the profile saves', () => {
 
     await vi.waitFor(() => expect(nameInput()?.disabled).toBe(false));
     expect(nameInput()?.value).toBe('Ada Lovelace');
-    expect(replyInput()).toBeNull();
+    expect(heading()).toBe('Welcome to Acme');
   });
 });
 
-describe('a saved setup chat that was deleted', () => {
-  it('offers a fresh chat that starts without the old thread', async () => {
-    state.providers = [AI];
-    state.missingThreads.add('gone');
-    remember('o1:u1', 2, 'gone');
+describe('an answer still saving when Skip finishes', () => {
+  it('does not move the saved screen after onboarding is done', async () => {
+    const release = holdMemory();
+
     await render();
+    await toProfile();
+    await click('Continue');
+    await answer('Store');
+    await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
 
-    await vi.waitFor(() => expect(text()).toContain('This setup was deleted'), {
-      timeout: 10_000,
-    });
+    await click('Skip to workspace');
+    await vi.waitFor(() => expect(landed()).toBe('/'));
+    await release();
+    await settle();
 
-    await click('Start setup again');
-
-    await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1));
-    expect(callsTo('/assistant/send')[0]).not.toHaveProperty('threadId');
-    expect(callsTo('/assistant/send')[0]).toMatchObject(STARTED);
+    expect(savedStep('o1:u1')).toBe('language');
   });
 });

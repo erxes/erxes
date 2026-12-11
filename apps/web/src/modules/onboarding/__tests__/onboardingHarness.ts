@@ -1,31 +1,61 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'erxes-ui';
 import { createStore, Provider } from 'jotai';
 import { RESET } from 'jotai/utils';
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { expect, vi } from 'vite-plus/test';
+import { NuqsAdapter } from 'nuqs/adapters/react-router/v7';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { i18n, i18nReady } from '~/i18n';
+import { AssistantHost } from '~/modules/assistant/AssistantHost';
+import {
+  assistantActiveTabState,
+  assistantOpenState,
+  assistantTabsState,
+} from '~/modules/assistant/assistantState';
 import { MainOnboarding } from '../MainOnboarding';
-import { onboardingStepState, onboardingThreadState } from '../state/onboardingState';
-import { click } from './onboardingActions';
-import { earlier, type Made, OPENAI, threadRow } from './onboardingFixtures';
+import {
+  type OnboardingStep,
+  onboardingGoalState,
+  onboardingStepState,
+  onboardingWhoState,
+} from '../state/onboardingState';
+import { loadAssistant } from './onboardingAssistant';
+import { OPENAI } from './onboardingFixtures';
+import { pluginAnswers } from './onboardingPlugins';
 
-export { earlier, made } from './onboardingFixtures';
+export { CORE_GOALS } from './onboardingFixtures';
 
 export {
-  attach,
+  answer,
   button,
+  cards,
+  checked,
   click,
+  heading,
   nameInput,
-  readinessRows,
-  replyInput,
+  pick,
+  pressEnterOn,
+  stepLabel,
+  stepNames,
   submit,
   text,
+  toGoal,
+  toProfile,
   type,
 } from './onboardingActions';
+
+export {
+  assistantPanel,
+  composerFocused,
+  newChat,
+  panelText,
+  starters,
+  waitForGreeting,
+} from './onboardingAssistant';
 
 const fresh = () => ({
   saas: true,
@@ -34,23 +64,14 @@ const fresh = () => ({
   providersGate: null as Promise<void> | null,
   planGate: null as Promise<void> | null,
   aiKeyRefused: false,
-  memories: [] as Made[],
-  orgSkills: [] as Made[],
-  tags: [] as Made[],
-  customers: [earlier('c1')],
-  runFailure: null as { reason: string; detail: string } | null,
-  entries: [] as unknown[],
-  connections: [] as { id: string; key: string; status: string; createdAt: string }[],
   failing: new Set<string>(),
   onboardedAt: null as string | null,
-  sendFailures: 0,
+  emailUpdates: true,
   inviteRefused: new Set<string>(),
   inviteGate: null as Promise<void> | null,
   profileGate: null as Promise<void> | null,
   sessionGate: null as Promise<void> | null,
-  watchGate: null as Promise<void> | null,
-  onWatch: null as (() => void) | null,
-  missingThreads: new Set<string>(),
+  memoryGate: null as Promise<void> | null,
   calls: [] as { method: string; path: string; body: unknown }[],
 });
 
@@ -58,10 +79,9 @@ export const state = fresh();
 
 export const AI = { provider: 'erxes', label: 'erxes AI' };
 
-const listCustomers = () => ({ data: state.customers, totalCount: state.customers.length });
-
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),
+  '/core/v1/plugins': () => pluginAnswers(),
   '/core/v1/auth/me': () => ({
     user: { id: 'u1', email: 'owner@acme.test', role: 'owner', onboardedAt: state.onboardedAt },
     organization: { id: 'o1', name: 'Acme' },
@@ -69,20 +89,17 @@ const GETS: Record<string, (query: URLSearchParams) => unknown> = {
     hasPassword: false,
   }),
   '/core/v1/assistant/providers': () => ({ data: state.providers, locked: false }),
-  '/core/v1/assistant/memories': () => ({ data: state.memories, enabled: true }),
-  '/core/v1/assistant/skills': () => ({
-    personal: [],
-    org: state.orgSkills,
-    builtIn: [],
-    plugin: [],
-    canManageOrg: true,
-  }),
-  '/core/v1/tags': () => ({ data: state.tags }),
-  '/core/v1/integrations/connections': () => ({ data: state.connections }),
   '/core/v1/integrations': () => ({ data: [OPENAI] }),
-  '/core/v1/customers': listCustomers,
   '/core/v1/assistant/settings': () => ({ defaultProvider: null, defaultModel: null }),
+  '/core/v1/assistant/models': () => ({
+    data: state.providers.map(({ provider }) => ({
+      provider,
+      error: null,
+      models: [{ id: 'model-a', family: 'a', name: 'Model A', recommended: true, thinking: null }],
+    })),
+  }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+  '/core/v1/notifications/settings': () => notificationSettings(),
 };
 
 const connectAi = () => {
@@ -104,10 +121,19 @@ const connectAi = () => {
   );
 };
 
-const POSTS: Record<string, () => unknown> = {
+const notificationSettings = () => ({ groups: [], email: state.emailUpdates, browser: false });
+
+const Change = z.object({ email: z.boolean().optional() });
+
+const WRITES: Record<string, (body: unknown) => unknown> = {
   '/core/v1/auth/onboarded': () => ({ ok: true }),
-  '/core/v1/assistant/send': () => ({ threadId: 'thread-1' }),
   '/core/v1/users/u1': () => ({ id: 'u1', fullName: 'owner', onboardedAt: null }),
+  '/core/v1/assistant/memories': () => ({ id: 'memory-1' }),
+  '/core/v1/notifications/settings': (body) => {
+    state.emailUpdates = Change.parse(body).email ?? state.emailUpdates;
+
+    return notificationSettings();
+  },
 };
 
 const Invite = z.object({ email: z.string() });
@@ -125,47 +151,8 @@ const invited = async (body: unknown) => {
     : Response.json({ id: email }, { status: 201 });
 };
 
-const refusedSend = () => {
-  if (state.sendFailures === 0) return null;
-
-  state.sendFailures -= 1;
-
-  return failure(502, 'AGENT_RUN_FAILED');
-};
-
-const threadOf = (pathname: string) =>
-  /^\/core\/v1\/assistant\/threads\/([^/]+)/.exec(pathname)?.[1];
-
-const idleView = () => ({
-  value: {
-    entries: state.entries,
-    docs: state.runFailure ? { 'pi.live': { runFailure: state.runFailure } } : {},
-  },
-});
-
-const watched = () => {
-  state.onWatch?.();
-
-  return new Response(`event: message\ndata: ${JSON.stringify(idleView())}\n\nevent: done\n\n`, {
-    headers: { 'content-type': 'text/event-stream' },
-  });
-};
-
-const answer = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
+const respond = (method: string, pathname: string, body: unknown, query: URLSearchParams) => {
   if (state.failing.has(pathname)) return failure(500, 'INTERNAL_SERVER_ERROR');
-
-  const thread = threadOf(pathname);
-
-  if (thread && state.missingThreads.has(thread)) {
-    return Response.json(
-      { defined: true, code: 'NOT_FOUND', status: 404, message: 'Thread not found' },
-      { status: 404 },
-    );
-  }
-
-  if (thread && pathname.endsWith('/watch')) return watched();
-
-  if (thread && method === 'GET') return Response.json(threadRow(thread));
 
   if (pathname === '/core/v1/assistant/providers' && state.providersHang) {
     return new Promise<Response>(() => undefined);
@@ -176,15 +163,15 @@ const answer = (method: string, pathname: string, body: unknown, query: URLSearc
   if (method === 'POST' && pathname === '/core/v1/integrations/openai/connections')
     return connectAi();
 
-  if (pathname === '/core/v1/assistant/send') {
-    const refused = refusedSend();
+  if (method === 'GET') {
+    const known = GETS[pathname];
 
-    if (refused) return refused;
+    return Response.json(known ? known(query) : { data: [] });
   }
 
-  const known = (method === 'GET' ? GETS : POSTS)[pathname];
+  const write = WRITES[pathname];
 
-  return Response.json(known ? known(query) : { data: [] });
+  return Response.json(write ? write(body) : { data: [] });
 };
 
 const handleFetch = async (request: Request) => {
@@ -202,35 +189,29 @@ const handleFetch = async (request: Request) => {
 
   if (pathname === '/core/v1/auth/me') await state.sessionGate;
 
-  if (pathname.endsWith('/watch')) await state.watchGate;
+  if (pathname === '/core/v1/assistant/memories') await state.memoryGate;
 
-  return answer(request.method, pathname, body, searchParams);
+  return respond(request.method, pathname, body, searchParams);
 };
 
 export const callsTo = (path: string) =>
   state.calls.filter((call) => call.path === `/core/v1${path}`).map((call) => call.body);
 
-export const STARTED = {
-  message: {
-    parts: [
-      { type: 'text', text: 'Start setting up Acme.' },
-      { type: 'data-page', data: { path: '/welcome' } },
-    ],
-  },
-};
-
-export const enterSetup = async () => {
-  await click('Continue');
-  await vi.waitFor(() => expect(callsTo('/assistant/send')).toHaveLength(1), { timeout: 10_000 });
-};
+export const writesTo = (path: string) =>
+  state.calls
+    .filter((call) => call.path === `/core/v1${path}` && call.method !== 'GET')
+    .map((call) => call.body);
 
 const SCOPES = ['o1:u1', 'o1:u2'];
 
-export const remember = (scope: string, step: 1 | 2, thread: string | null = null) => {
-  const store = createStore();
+export const remember = (scope: string, step: OnboardingStep) => {
+  createStore().set(onboardingStepState(scope), step);
+};
 
-  store.set(onboardingStepState(scope), step);
-  store.set(onboardingThreadState(scope), thread);
+export const savedStep = (scope: string) => {
+  onboardingStepState.remove(scope);
+
+  return createStore().get(onboardingStepState(scope));
 };
 
 const forget = () => {
@@ -238,8 +219,42 @@ const forget = () => {
 
   for (const scope of SCOPES) {
     store.set(onboardingStepState(scope), RESET);
-    store.set(onboardingThreadState(scope), RESET);
+    store.set(onboardingWhoState(scope), RESET);
+    store.set(onboardingGoalState(scope), RESET);
   }
+
+  store.set(assistantOpenState, RESET);
+  store.set(assistantTabsState, RESET);
+  store.set(assistantActiveTabState, RESET);
+};
+
+const Landed = () =>
+  createElement(
+    'div',
+    null,
+    createElement('main', null, useLocation().pathname),
+    createElement(AssistantHost),
+  );
+
+const Sent = z.object({
+  message: z.object({
+    parts: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+  }),
+});
+
+export const sentToAssistant = () =>
+  writesTo('/assistant/send').map(
+    (body) => Sent.parse(body).message.parts.find((part) => part.type === 'text')?.text,
+  );
+
+export const landed = () => document.querySelector('main')?.textContent;
+
+export const phoneWidth = () => {
+  const real = window.matchMedia.bind(window);
+
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    real(query.replace('min-width', 'max-width')),
+  );
 };
 
 let root: Root | undefined;
@@ -249,7 +264,8 @@ export let queryClient = new QueryClient();
 const loadPage = () => {
   for (const scope of SCOPES) {
     onboardingStepState.remove(scope);
-    onboardingThreadState.remove(scope);
+    onboardingWhoState.remove(scope);
+    onboardingGoalState.remove(scope);
   }
 };
 
@@ -277,10 +293,15 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
               MemoryRouter,
               { initialEntries: ['/welcome'] },
               createElement(
-                Routes,
+                NuqsAdapter,
                 null,
-                createElement(Route, { path: '/welcome', element: page }),
-                createElement(Route, { path: '/', element: createElement('main', null, 'Home') }),
+                createElement(
+                  Routes,
+                  null,
+                  createElement(Route, { path: '/welcome', element: page }),
+                  createElement(Route, { path: '*', element: createElement(Landed) }),
+                ),
+                createElement(Toaster),
               ),
             ),
           ),
@@ -293,7 +314,7 @@ export const render = async (page: ReactElement = createElement(MainOnboarding))
 export const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
 const hold = (
-  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'watchGate' | 'planGate',
+  gate: 'inviteGate' | 'profileGate' | 'providersGate' | 'sessionGate' | 'memoryGate' | 'planGate',
 ) => {
   const waiting: (() => void)[] = [];
 
@@ -315,7 +336,7 @@ export const holdProviders = () => hold('providersGate');
 
 export const holdSession = () => hold('sessionGate');
 
-export const holdWatch = () => hold('watchGate');
+export const holdMemory = () => hold('memoryGate');
 
 export const holdPlan = () => hold('planGate');
 
@@ -324,6 +345,7 @@ export const setUp = async () => {
   vi.stubGlobal('fetch', handleFetch);
   await i18nReady;
   await i18n.changeLanguage('en');
+  await loadAssistant();
 };
 
 export const reset = () => {

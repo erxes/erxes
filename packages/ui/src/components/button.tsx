@@ -61,6 +61,7 @@ const variants = cva(
         icon: 'size-7 p-0',
         'icon-lg': 'size-8 p-0 rounded-lg',
         round: 'size-8 p-0 rounded-full before:rounded-full after:rounded-full',
+        pill: 'h-10 px-5 font-semibold rounded-full before:rounded-full after:rounded-t-full',
         /** No padding or corners: the button is its content, such as an image. */
         flush: 'h-auto p-0 rounded-none',
         /** An entry in a list whose text wraps over lines: at least 2.25rem high, regular weight. */

@@ -1,17 +1,12 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { orpc } from '@erxes/core-contract/client';
 import {
-  AI,
-  button,
-  queryClient,
-  click,
   nameInput,
+  remember,
   render,
   reset,
   setUp,
-  state,
+  toProfile,
   type,
   unmount,
 } from './onboardingHarness';
@@ -28,6 +23,7 @@ const emailInput = () => document.querySelector<HTMLInputElement>('input[inputmo
 
 describe('inviting by email', () => {
   it('keeps a pasted address that is not valid in the field to fix, with its error read out', async () => {
+    remember('o1:u1', 'last');
     await render();
     await vi.waitFor(() => expect(emailInput()).not.toBeNull());
 
@@ -40,29 +36,11 @@ describe('inviting by email', () => {
   });
 });
 
-describe('a lookup that fails after it loaded', () => {
-  it('shows the failure with a retry and keeps the screen', async () => {
-    state.providers = [AI];
-    await render();
-    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
-
-    state.failing.add('/core/v1/assistant/providers');
-    await act(() => queryClient.refetchQueries({ queryKey: orpc.assistant.providers.key() }));
-
-    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
-    expect(button('Continue')).toBeDefined();
-
-    state.failing.clear();
-    await click('Try again');
-
-    await vi.waitFor(() => expect(button('Try again')).toBeUndefined());
-  });
-});
-
 describe('the name field', () => {
   it('tells assistive technology that a name is required', async () => {
     await render();
+    await toProfile();
 
-    await vi.waitFor(() => expect(nameInput()?.getAttribute('aria-required')).toBe('true'));
+    expect(nameInput()?.getAttribute('aria-required')).toBe('true');
   });
 });

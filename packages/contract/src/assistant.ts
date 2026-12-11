@@ -16,14 +16,12 @@ import {
   AssistantProvider,
   BuiltinAssistantProvider,
 } from './assistantProvider';
-import { AgentConversationKey, AssistantThinkingLevel, IntegrationKey, PluginName } from './values';
+import { AssistantModelId, AssistantSendRequest } from './assistantSend';
+import { AssistantThinkingLevel } from './values';
 
 export * from './assistantProvider';
 
-export const AssistantModelId = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/, 'a model id such as gpt-6-luna');
+export { AssistantMessagePart, AssistantModelId, AssistantSendRequest } from './assistantSend';
 
 export const AssistantModel = z.object({
   id: z.string(),
@@ -46,10 +44,6 @@ export const AssistantProviderModels = z.object({
 });
 
 export type AssistantProviderModels = z.infer<typeof AssistantProviderModels>;
-
-export const AssistantMessagePart = z.looseObject({ type: z.string() });
-
-export type AssistantMessagePart = z.infer<typeof AssistantMessagePart>;
 
 export const AssistantSettings = createSelectSchema(assistantSettings).pick({
   codeMode: true,
@@ -81,26 +75,6 @@ export const AssistantAppearance = createSelectSchema(assistantAppearances).pick
 });
 
 export type AssistantAppearance = z.infer<typeof AssistantAppearance>;
-
-export const AssistantSendRequest = z
-  .object({
-    threadId: Id.optional(),
-    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
-    provider: AssistantProvider.optional(),
-    model: AssistantModelId.optional(),
-    thinkingLevel: AssistantThinkingLevel.optional(),
-    plugin: PluginName.optional(),
-    agentKey: IntegrationKey.optional(),
-    instance: AgentConversationKey.optional(),
-  })
-  .refine(
-    ({ threadId, ...agent }) =>
-      [agent.plugin, agent.agentKey, agent.instance].filter(Boolean).length ===
-      (threadId || !agent.plugin ? 0 : 3),
-    { message: 'plugin, agentKey and instance go together, without a threadId', path: ['plugin'] },
-  );
-
-export type AssistantSendRequest = z.infer<typeof AssistantSendRequest>;
 
 /** A conversation as the panel follows it: the whole view, then the changes of each commit. */
 export type AssistantWatchEvent = { value: ConversationView } | { ops: readonly Op[] };

@@ -32,6 +32,8 @@ const TOO_LARGE = 'The document is too large or complex to read';
 
 const UNREADABLE = 'The document could not be read; attach a valid, unprotected file';
 
+export const NO_TEXT = '(No text found: the PDF is probably scanned images.)';
+
 const LIMIT_CODES = new Set([
   'ZIP_SIZE_LIMIT_EXCEEDED',
   'ZIP_ENTRY_COUNT_LIMIT_EXCEEDED',
@@ -91,8 +93,5 @@ export const documentText = async (bytes: Buffer, format: DocumentFormat, maxCha
 
   if (!result.ok) throw new DocumentTextError(messageFor(result.code));
 
-  return {
-    text: result.scanned ? '(No text found: the PDF is probably scanned images.)' : result.text,
-    truncated: result.truncated,
-  };
+  return result;
 };

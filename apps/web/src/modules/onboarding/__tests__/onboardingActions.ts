@@ -13,13 +13,42 @@ export const click = async (name: string) => {
 
 export const text = () => document.body.textContent ?? '';
 
-export const readinessRows = () =>
-  [...document.querySelectorAll('li[data-done]')].map((row) =>
-    [...row.children]
-      .filter((child) => !child.classList.contains('sr-only'))
-      .map((child) => child.textContent)
-      .join(''),
+export const heading = () => document.querySelector('h1')?.textContent;
+
+export const stepLabel = () =>
+  document.querySelector('header ol')?.getAttribute('aria-label') ?? null;
+
+const option = (name: string) =>
+  [...document.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="checkbox"]')].find(
+    (element) =>
+      element.textContent?.trim() === name ||
+      element.querySelector('.font-medium')?.textContent === name,
   );
+
+export const checked = (name: string) => option(name)?.getAttribute('aria-checked') === 'true';
+
+export const pick = async (name: string) => {
+  await vi.waitFor(() => expect(option(name)?.disabled).toBe(false), { timeout: 10_000 });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  await act(async () => {
+    option(name)?.click();
+  });
+};
+
+export const answer = async (name: string) => {
+  await pick(name);
+  await vi.waitFor(() => expect(checked(name)).toBe(true));
+  await click('Continue');
+};
+
+export const pressEnterOn = async (name: string) => {
+  await act(async () => {
+    option(name)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+};
+
+export const stepNames = () =>
+  [...document.querySelectorAll('header ol li')].map((step) => step.textContent);
 
 export const nameInput = () =>
   document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
@@ -46,16 +75,20 @@ export const submit = async (element: Element | null) => {
   });
 };
 
-export const replyInput = () =>
-  document.querySelector<HTMLInputElement>('input[placeholder="Add a note or drop files…"]');
+export const cards = () =>
+  [...document.querySelectorAll('[role="radio"]')].map((card) =>
+    [...card.querySelectorAll('.font-medium, .text-xs')].map((part) => part.textContent).join(': '),
+  );
 
-export const attach = async (...files: File[]) => {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+export const toProfile = async () => {
+  await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+  await click('Continue');
+  await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+};
 
-  if (!input) throw new Error('no file input');
-
-  Object.defineProperty(input, 'files', { value: files, configurable: true });
-  await act(async () => {
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+export const toGoal = async (who = 'Store') => {
+  await toProfile();
+  await click('Continue');
+  await answer(who);
+  await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
 };

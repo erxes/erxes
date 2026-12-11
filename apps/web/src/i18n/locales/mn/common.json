@@ -144,6 +144,7 @@
     "api-keys": "API түлхүүр",
     "mcp": "MCP сервер",
     "payments": "Төлбөр",
+    "loyalty-programs": "Лоялти хөтөлбөрүүд",
     "recycle-bin": "Хогийн сав",
     "plan": "Багц",
     "license": "Лиценз",
@@ -611,6 +612,7 @@
     "detail": "Дэлгэрэнгүй",
     "activity": "Үйл ажиллагаа",
     "fields": "Талбарууд",
+    "points": "Оноо",
     "untitled": "Нэргүй",
     "extension-not-saved": "{{title}} хадгалагдсангүй",
     "chat": {
@@ -887,7 +889,8 @@
       "website": "Вэбсайт",
       "industry": "Салбар",
       "size": "Хэмжээ",
-      "businessType": "Бизнесийн төрөл"
+      "businessType": "Бизнесийн төрөл",
+      "registrationNumber": "Регистрийн дугаар"
     },
     "react": "Хариу үйлдэл",
     "earlier-versions": "Өмнөх хувилбарууд",
@@ -939,8 +942,8 @@
   "empty-list-hint": "Шинээр нэмэх эсвэл шүүлтүүр, хайлтаа өөрчилнө үү.",
   "avatar": {
     "change": "Зураг солих",
-    "title": "Зураг",
-    "remove": "Устгах"
+    "not-image": "Зургийн файл сонгоно уу",
+    "remove": "Зураг устгах"
   },
   "query-state": {
     "retry": "Дахин оролдох"

@@ -14,7 +14,7 @@ import { config } from '~/config';
  *   bundle (`bundle_code`);
  * - the plugins it has without an item (free plans, always-free plugins,
  *   gifts) are in the customer's `free_plugins` metadata, their tiers in its
- *   `plugin_tiers` (Free when not named).
+ *   `plugin_tiers` (Free when not named: new.erxes.io has no Free and names Starter).
  * A gifted bundle is not on Stripe: erxes.io gifts its plugins, so they are in
  * `free_plugins`, and its code is nowhere.
  */

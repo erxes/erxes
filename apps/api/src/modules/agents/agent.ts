@@ -72,12 +72,19 @@ const assistantParts = (entries: readonly (EntryRecord | undefined)[]) =>
     .flatMap((entry) => entry?.model ?? [])
     .flatMap((message) => (message.role === 'assistant' ? message.content : []));
 
-/** What the model said in an answer entry, its text parts joined. */
-export const answerText = (entry: EntryRecord | undefined) =>
-  assistantParts([entry])
-    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+const isCommentary = ({ textSignature }: { textSignature?: string }) =>
+  textSignature?.includes('"phase":"commentary"') ?? false;
+
+/** What the model said in an answer entry, without the drafts OpenAI marks as commentary. */
+export const answerText = (entry: EntryRecord | undefined) => {
+  const said = assistantParts([entry]).flatMap((part) => (part.type === 'text' ? [part] : []));
+  const final = said.filter((part) => !isCommentary(part));
+
+  return (final.length ? final : said)
+    .map(({ text }) => text)
     .join('\n')
     .trim();
+};
 
 /** The tool calls the model made in these entries, in order. */
 export const toolCallsOf = (entries: readonly EntryRecord[]) =>

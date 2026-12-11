@@ -1,3 +1,5 @@
+import { newId } from '@erxes/core-db';
+import { SignJWT } from 'jose';
 import { once } from 'node:events';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll } from 'vite-plus/test';
@@ -6,7 +8,17 @@ import { config } from '~/config';
 import type { useTestServer } from './support';
 
 const PLATFORM_TOKEN = 'erxes-io-platform-token-0123456789abcdefghij';
-export const HANDOFF_SECRET = 'erxes-io-jwt-token-secret-0123456789';
+const HANDOFF_SECRET = 'erxes-io-jwt-token-secret-0123456789';
+
+/** Exactly erxes.io's `workspaceUrl` token: HS256 `{ user: { email } }`, 5 minutes. */
+export const handoff = (email: string) =>
+  new SignJWT({ user: { email } })
+    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setIssuedAt()
+    .setJti(newId())
+    .setExpirationTime('5m')
+    .sign(new TextEncoder().encode(HANDOFF_SECRET));
+
 export const STRIPE_KEY = 'rk_test_core_reads_customers';
 export const CUSTOMER = 'cus_Cloud01';
 
@@ -16,6 +28,12 @@ export interface WorkspaceBody {
   owner?: { email: string };
   status?: string;
   stripeCustomerId?: string;
+}
+
+interface OwnerBody {
+  email: string;
+  fullName?: string;
+  previousEmail?: string;
 }
 
 /** A subscription item as Stripe lists it: the price's product is its id. */
@@ -139,7 +157,7 @@ export const useSaas = (server: ReturnType<typeof useTestServer>) => {
   const fromErxesIo = async (
     method: string,
     path: string,
-    body?: WorkspaceBody,
+    body?: WorkspaceBody | OwnerBody,
     token = PLATFORM_TOKEN,
   ) => {
     const response = await fetch(server.url(`/core/v1/saas${path}`), {

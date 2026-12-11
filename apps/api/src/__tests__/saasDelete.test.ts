@@ -2,16 +2,18 @@ import { auditLogs, files, organizations, paymentInvoices, users, withOrg } from
 import { eq, sql, type SQL } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
 import { localPath } from '~/modules/files/storage';
 import { adminDb, useTestDatabase } from './db';
 import { setUpHr } from './hrPlugin';
-import { useSaas } from './saasSupport';
-import { settle } from './settle';
+import { handoff, useSaas } from './saasSupport';
+import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
 
 /** The workspace erxes.io makes at the deleted one's address. */
 const NEW_ACME = 'newAcme000000001';
 
+const DAY = 24 * 3600 * 1000;
 const rows = async (query: SQL) => (await adminDb().execute(query)).rows.length;
 
 /** What is left of an organisation, read as the owner (no row level security). */
@@ -94,21 +96,91 @@ describe('SaaS: erxes.io deletes a workspace', { timeout: 300_000 }, () => {
     expect((await leftOf(t.ids.org)).organization).toBe(1);
   });
 
-  it('locks everyone out and frees its address at once, then deletes the workspace, its plugin data and its files', async () => {
+  it('locks everyone out at once and keeps everything for 30 days', async () => {
     const answer = await fromErxesIo('DELETE', `/organizations/${t.ids.org}`);
 
-    expect(answer).toEqual({ status: 202, body: { organizationStatus: 'deleting' } });
+    const { deletedAt, purgeAt } = z
+      .object({
+        organizationStatus: z.literal('deleting'),
+        deletedAt: z.iso.datetime({ offset: true }),
+        purgeAt: z.iso.datetime({ offset: true }),
+      })
+      .parse(answer.body);
+
+    expect(answer.status).toBe(202);
+    expect(Date.parse(purgeAt) - Date.parse(deletedAt)).toBe(30 * DAY);
     await expect(t.owner().customers.list({})).rejects.toMatchObject({
       code: 'ORGANIZATION_DISABLED',
     });
+    // erxes.io can't open it again by changing it; only a restore can.
+    expect(
+      await fromErxesIo('PUT', `/organizations/${t.ids.org}`, {
+        organization: { subdomain: 'acme', name: 'Acme' },
+        status: 'active',
+      }),
+    ).toMatchObject({ status: 409, body: { code: 'WORKSPACE_DELETED' } });
+    expect((await fromErxesIo('GET', `/organizations/${t.ids.org}`)).body).toMatchObject({
+      deletedAt,
+      purgeAt,
+    });
 
-    // erxes.io may make a workspace at the same address before the deletion finishes.
+    // Its job waits for the window; run early, it still removes nothing.
+    await makeDue();
+    await settle();
+
+    expect(await leftOf(t.ids.org)).toMatchObject({ organization: 1, employees: 1, invoices: 1 });
+    expect(existsSync(localPath(fileKey))).toBe(true);
+  });
+
+  it('opens again as it was when erxes.io restores it within the window', async () => {
+    expect(await fromErxesIo('POST', `/organizations/${t.ids.org}/restore`)).toEqual({
+      status: 200,
+      body: { organizationStatus: 'active' },
+    });
+    expect((await t.owner().customers.list({})).data).toBeInstanceOf(Array);
+    expect((await fromErxesIo('GET', `/organizations/${t.ids.org}`)).body).toMatchObject({
+      organizationStatus: 'active',
+      deletedAt: null,
+      purgeAt: null,
+    });
+    // Restoring twice changes nothing.
+    expect((await fromErxesIo('POST', `/organizations/${t.ids.org}/restore`)).status).toBe(200);
+  });
+
+  it('with now=true, removes it at once: no restore, and its address goes to a new workspace', async () => {
+    const answer = await fromErxesIo('DELETE', `/organizations/${t.ids.org}?now=true`);
+
+    expect(answer.status).toBe(202);
+    expect(await fromErxesIo('POST', `/organizations/${t.ids.org}/restore`)).toMatchObject({
+      status: 409,
+      body: { code: 'RESTORE_TOO_LATE' },
+    });
+
+    // erxes.io may make a workspace at the same address before the removal finishes.
     const again = await fromErxesIo('PUT', `/organizations/${NEW_ACME}`, {
       organization: { subdomain: 'acme', name: 'Acme again' },
       owner: { email: 'owner@acme.mn' },
     });
 
     expect(again.status).toBe(201);
+
+    // Its address leads to the new workspace, not to the one being deleted.
+    const opened = await fetch(
+      t.url(`/core/v1/saas/login?token=${await handoff('owner@acme.mn')}`),
+      {
+        redirect: 'manual',
+        headers: { 'x-forwarded-host': 'acme.next.erxes.io' },
+      },
+    );
+
+    expect(opened.headers.get('location')).toBe('/');
+
+    const session = opened.headers
+      .getSetCookie()
+      .find((item) => item.startsWith('erxes_session='))
+      ?.split(';')[0];
+
+    expect((await t.browser(session).api.auth.me({})).organization.id).toBe(NEW_ACME);
 
     await settle();
 

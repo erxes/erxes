@@ -1,4 +1,4 @@
-import { SaasWorkspace } from '@erxes/core-contract';
+import { SaasOwnerChange, SaasWorkspace } from '@erxes/core-contract';
 import { withOrg } from '@erxes/core-db';
 import express, { Router, type Request, type Response } from 'express';
 import { config } from '~/config';
@@ -6,9 +6,11 @@ import { fail, invalidInput } from '~/http/errors';
 import { startSession } from '~/http/session';
 import { sessionVersionOf } from '~/modules/auth/account.service';
 import { supportLogin } from '~/modules/supportAccess/supportLogin';
-import { startWorkspaceDeletion } from './deletion';
+import { z } from 'zod';
+import { restoreWorkspace, startWorkspaceDeletion } from './deletion';
 import { refreshEntitlements } from './entitlements';
 import { redeemHandoff } from './handoff';
+import { setWorkspaceOwner } from './owner';
 import { applyWorkspace, platformAuthorized, workspaceUsage } from './workspace';
 
 /**
@@ -17,8 +19,10 @@ import { applyWorkspace, platformAuthorized, workspaceUsage } from './workspace'
  * - `PUT /organizations/:id`: create, rename, enable or disable a workspace, or name its Stripe customer;
  * - `POST /organizations/:id/refresh`: read its plugins from Stripe now (after a purchase);
  * - `GET /organizations/:id`: the workspace and its usage;
- * - `DELETE /organizations/:id`: lock the workspace now and delete it with all its data, plugin
- *   data and files in the background (202; 404 once it is gone).
+ * - `DELETE /organizations/:id`: lock the workspace now; 30 days later it is removed with all its
+ *   data, plugin data and files (`?now=true`: at once). 202 with `deletedAt` and `purgeAt`; 404
+ *   once it is gone;
+ * - `POST /organizations/:id/restore`: undo a deletion before `purgeAt` (409 RESTORE_TOO_LATE after).
  * And the members' sign-in hand-off: `GET /login?token=` (also at erxes.io's
  * `/gateway/pl:core/core-login`), and erxes support's: `GET /support-login?token=`.
  */
@@ -50,6 +54,16 @@ saasRouter.put('/organizations/:id', express.json({ limit: '64kb' }), async (req
   res.status(result.created ? 201 : 200).json(result);
 });
 
+saasRouter.put('/organizations/:id/owner', express.json({ limit: '64kb' }), async (req, res) => {
+  requirePlatform(req);
+
+  const parsed = SaasOwnerChange.safeParse(req.body);
+
+  if (!parsed.success) throw invalidInput(parsed.error);
+
+  res.json(await setWorkspaceOwner(req.params.id, parsed.data));
+});
+
 saasRouter.post('/organizations/:id/refresh', async (req, res) => {
   requirePlatform(req);
 
@@ -71,12 +85,29 @@ saasRouter.get('/organizations/:id', async (req, res) => {
   res.json(await workspaceUsage(req.params.id));
 });
 
+/** `?now=true`: remove it at once, with no restore window. */
+const DeleteQuery = z.object({ now: z.stringbool().default(false) });
+
 saasRouter.delete('/organizations/:id', async (req, res) => {
   requirePlatform(req);
 
-  if (!(await startWorkspaceDeletion(req.params.id))) throw fail('NOT_FOUND', 'No such workspace');
+  const query = DeleteQuery.safeParse(req.query);
 
-  res.status(202).json({ organizationStatus: 'deleting' });
+  if (!query.success) throw invalidInput(query.error);
+
+  const deleted = await startWorkspaceDeletion(req.params.id, query.data);
+
+  if (!deleted) throw fail('NOT_FOUND', 'No such workspace');
+
+  res.status(202).json({ organizationStatus: 'deleting', ...deleted });
+});
+
+saasRouter.post('/organizations/:id/restore', async (req, res) => {
+  requirePlatform(req);
+
+  await restoreWorkspace(req.params.id);
+
+  res.json({ organizationStatus: 'active' });
 });
 
 /** Signs the member in from erxes.io's link, then opens the workspace. A refused link goes back to erxes.io. */

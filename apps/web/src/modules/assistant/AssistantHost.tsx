@@ -4,23 +4,28 @@ import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
-import { assistantOpenState } from './assistantState';
+import { assistantOpenState, assistantTuckedState } from './assistantState';
+import { PageActionHost } from './PageActionHost';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
 
 export const AssistantHost = () => {
   const onPage = useOnAssistantPage();
-  const open = useAtomValue(assistantOpenState) && !onPage;
+  const tucked = useAtomValue(assistantTuckedState);
+  const open = useAtomValue(assistantOpenState) && !onPage && !tucked;
   const allowed = useCan()('assistant.chat');
   const [loaded, setLoaded] = useState(open);
 
   if (open && !loaded) setLoaded(true);
 
-  if (!allowed || !loaded) return null;
+  if (!allowed) return null;
+
+  if (!loaded) return <PageActionHost />;
 
   return (
     <CrashBoundary scope="page">
+      <PageActionHost />
       <Suspense
         fallback={
           open && (

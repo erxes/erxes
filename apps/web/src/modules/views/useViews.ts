@@ -10,9 +10,19 @@ import { isPluginList, listQuery } from './viewLinks';
 /** Amounts stored in the currency's smallest unit, shown and typed in the organisation's currency. */
 const MONEY_PATHS: Partial<Record<ViewRecordType, string[]>> = { product: ['subject.price'] };
 
-/** Whose tags a list's filter picks from. */
+/** What sharing a core list's view with the team takes. */
+const SHARE_PERMISSIONS = {
+  customer: 'contacts.edit',
+  lead: 'contacts.edit',
+  company: 'contacts.edit',
+  company_lead: 'contacts.edit',
+  product: 'products.manage',
+  ebarimt_receipt: 'ebarimt.view',
+} as const satisfies Record<ViewRecordType, string>;
+
+/** Whose tags a list's filter picks from; none for lists without tags. */
 export const subjectOf = (recordType: ViewRecordType) =>
-  recordType === 'product'
+  recordType === 'product' || recordType === 'ebarimt_receipt'
     ? null
     : recordType === 'company' || recordType === 'company_lead'
       ? 'company'
@@ -25,7 +35,7 @@ export const useCanShareViews = (recordType: ViewListType) => {
   // Any member may share a plugin's list: its API decides what the list shows.
   if (isPluginList(recordType)) return true;
 
-  return can(recordType === 'product' ? 'products.manage' : 'contacts.edit');
+  return can(SHARE_PERMISSIONS[recordType]);
 };
 
 /** The advanced filter, the selected view and the search, all kept in the address (shareable, survive reloads). */

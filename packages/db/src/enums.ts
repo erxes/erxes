@@ -55,6 +55,7 @@ export const COMPANY_MERGE_FIELDS = [
   'size',
   'businessType',
   'code',
+  'registrationNumber',
   'description',
   'ownerId',
 ] as const;
@@ -76,13 +77,14 @@ export const PRODUCT_STATUSES = ['active', 'archived'] as const;
 /** What global search finds in core: people (customers and leads), companies, products, team members, branches and departments. */
 export const SEARCH_RECORD_TYPES = ['customer', 'company', 'product', 'member', 'unit'] as const;
 
-/** Lists views belong to: customers, leads (people), companies, company leads, products. */
+/** Lists views belong to: customers, leads (people), companies, company leads, products, eBarimt receipts. */
 export const VIEW_RECORD_TYPES = [
   'customer',
   'lead',
   'company',
   'company_lead',
   'product',
+  'ebarimt_receipt',
 ] as const;
 
 /**
@@ -329,7 +331,7 @@ export const SUPPRESSION_REASONS = ['unsubscribed', 'bounced', 'complained', 'ma
 export const CUSTOMER_CODE_PURPOSES = ['sign_up', 'sign_in', 'add_login'] as const;
 
 export const ORGANIZATION_STATUSES = ['active', 'suspended', 'inactive'] as const;
-export const PLUGIN_TIERS = ['free', 'plus', 'pro'] as const;
+export const PLUGIN_TIERS = ['free', 'starter', 'plus', 'pro'] as const;
 export const PLUGIN_STATUSES = ['active', 'disabled'] as const;
 
 /**
@@ -353,6 +355,9 @@ export const PLUGIN_SCOPES = [
   'files:write',
   'inventories:write',
   'live:write',
+  /** Read loyalty points, and earn, spend, reverse and set tiers, in the programmes that list it. */
+  'loyalty:read',
+  'loyalty:write',
   'notifications:write',
   'payments:read',
   'payments:write',
@@ -460,14 +465,17 @@ export const IMPORT_ROW_ACTIONS = ['create', 'update', 'skip', 'error'] as const
 
 // ─── Payments ───────────────────────────────────────────────────────────────
 
+/** The money a payment taken outside a gateway is recorded with: what a split's shares name. */
+export const MONEY_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+
+/** A recorded payment's method: its money, or `points` when loyalty points pay all of it. */
+export const RECORDED_PAYMENT_METHODS = [...MONEY_PAYMENT_METHODS, 'points'] as const;
+
 /**
  * How an invoice was paid: through its gateway, or recorded as taken outside
- * one (cash, a card terminal, a bank transfer).
+ * one (cash, a card terminal, a bank transfer, or loyalty points alone).
  */
-export const PAYMENT_METHODS = ['gateway', 'cash', 'card', 'transfer'] as const;
-
-/** The methods a payment taken outside a gateway is recorded with. */
-export const RECORDED_PAYMENT_METHODS = ['cash', 'card', 'transfer'] as const;
+export const PAYMENT_METHODS = ['gateway', ...RECORDED_PAYMENT_METHODS] as const;
 
 /** How a gateway refunds: any part, only the whole payment, or not at all. */
 export const GATEWAY_REFUND_KINDS = ['partial', 'full', 'none'] as const;
@@ -480,6 +488,12 @@ export const INVOICE_STATUSES = [
   'expired',
   'failed',
 ] as const;
+
+/**
+ * What a payment the gateway confirms settles: a pending invoice, and one cancelled or expired
+ * while the payer was still paying (a gateway's cancel is best effort).
+ */
+export const SETTLEABLE_STATUSES = ['pending', 'cancelled', 'expired'] as const;
 
 export const REFUND_STATUSES = ['succeeded', 'failed'] as const;
 export const REFUND_METHODS = ['gateway', 'manual'] as const;
@@ -497,52 +511,6 @@ export const TAX_CATEGORIES = ['standard', 'zero', 'exempt', 'outside'] as const
  */
 export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 
-// ─── eBarimt (Mongolia's tax receipts) ──────────────────────────────────────
-
-/** Whether paid invoices get receipts: `active`, or `disabled` with the settings kept. */
-export const EBARIMT_STATUSES = ['active', 'disabled'] as const;
-
-/** How PosAPI taxes a line: with VAT, VAT-free, 0% VAT, or left off the receipt. */
-export const EBARIMT_TAX_TYPES = ['VAT_ABLE', 'VAT_FREE', 'VAT_ZERO', 'NOT_SEND'] as const;
-
-/** `put` issues (or replaces) a receipt; `return` cancels one. */
-export const EBARIMT_RECEIPT_KINDS = ['put', 'return'] as const;
-
-/**
- * `unconfirmed`: a put PosAPI may have issued without answering. It is never sent again on its
- * own, since a second try could bill the sale twice; staff check the eBarimt portal first.
- */
-export const EBARIMT_RECEIPT_STATUSES = ['pending', 'success', 'failed', 'unconfirmed'] as const;
-
-/** A receipt for a person (B2C) or a company (B2B, with its tax number). */
-export const EBARIMT_BUYER_TYPES = ['B2C_RECEIPT', 'B2B_RECEIPT'] as const;
-
-/**
- * The parts of a printed receipt, in their default order: the merchant, the
- * header text, the bill (number and date), the buyer, the lines, the totals,
- * the QR code, the lottery number and the footer text.
- */
-export const EBARIMT_PRINT_BLOCKS = [
-  'merchant',
-  'header',
-  'bill',
-  'buyer',
-  'lines',
-  'totals',
-  'qr',
-  'lottery',
-  'footer',
-] as const;
-
-/** The receipt printer's paper: 58 mm or 80 mm rolls, or A4. */
-export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
-
-/**
- * Where a config looks companies up (`getTinInfo`, `getInfo`) unless set otherwise: Erkhet's
- * bridge to the tax office, which also answers servers outside Mongolia.
- */
-export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
-
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -553,7 +521,11 @@ export * from './automationEnums';
 
 export * from './bankEnums';
 
+export * from './ebarimtEnums';
+
 export * from './integrationEnums';
+
+export * from './loyaltyEnums';
 
 /**
  * A portal's customer key: `secret` for its server, `publishable` for its web and mobile apps

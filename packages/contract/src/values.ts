@@ -126,7 +126,7 @@ export const API_KEY_AREA_INFO = {
     label: 'Payments',
     covers: 'Invoices, payments, refunds and receipts',
     outsideContactLimits: true,
-    read: ['payments.manage'],
+    read: ['payments.manage', 'ebarimt.view'],
     write: ['payments.refund'],
   },
   files: {

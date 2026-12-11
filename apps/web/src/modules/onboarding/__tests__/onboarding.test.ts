@@ -2,23 +2,39 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   AI,
+  answer,
   button,
   callsTo,
+  checked,
   click,
+  heading,
+  assistantPanel,
+  composerFocused,
+  landed,
+  phoneWidth,
+  starters,
+  holdProviders,
   nameInput,
-  earlier,
-  enterSetup,
-  made,
-  readinessRows,
+  panelText,
+  pick,
+  pressEnterOn,
   remember,
   render,
-  replyInput,
   reset,
+  savedStep,
+  sentToAssistant,
+  settle,
   setUp,
-  STARTED,
   state,
+  stepLabel,
+  stepNames,
+  submit,
   text,
+  toGoal,
+  toProfile,
+  type,
   unmount,
+  waitForGreeting,
 } from './onboardingHarness';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
@@ -29,27 +45,36 @@ beforeEach(reset);
 
 afterEach(unmount);
 
+const toTeam = async (who = 'Store') => {
+  await toGoal(who);
+  await answer('Track leads');
+  await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
+};
+
 describe('a SaaS owner arriving without a password', () => {
-  it('lands on Essentials with one name field, no password, avatar URL or username walls', async () => {
+  it('picks the language first, then fills a profile of one name field and the theme', async () => {
     await render();
 
-    await vi.waitFor(() => expect(text()).toContain('Welcome to Acme'));
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
+    expect(nameInput()).toBeNull();
+    expect(stepLabel()).toBe('Step 1 of 5');
+    expect(stepNames()).toEqual(['Language', 'Profile', 'Business', 'Goal', 'Team']);
+    expect(button('Skip to workspace')).toBeDefined();
+    expect(button('Back')).toBeUndefined();
+
+    await toProfile();
     expect(document.querySelector('input[type="password"]')).toBeNull();
-    expect(document.querySelector('input[placeholder="https://"]')).toBeNull();
     expect(text()).not.toContain('Username');
-    expect(text()).not.toContain('Last name');
     expect(nameInput()?.value).toBe('owner');
     expect(document.querySelectorAll('[aria-pressed]')).toHaveLength(3);
-    expect(button('Skip to workspace')).toBeDefined();
+    expect(stepLabel()).toBe('Step 2 of 5');
   });
 
   it('finishes onboarding at once from Skip to workspace', async () => {
     await render();
     await click('Skip to workspace');
 
-    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]), {
-      timeout: 500,
-    });
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
     expect(callsTo('/users/u1')).toEqual([]);
   });
 });
@@ -64,65 +89,259 @@ describe('a self-hosted member without a password', () => {
   });
 });
 
-describe('without an AI provider', () => {
-  it('opens the workspace from Essentials with a one-word name saved without a last name', async () => {
+describe('the owner’s five screens', () => {
+  it('saves each answer on Continue and enters the workspace', async () => {
     await render();
+    await toProfile();
+    await click('Continue');
 
-    await vi.waitFor(() => expect(text()).toContain('Invite teammates'));
-    expect(text()).not.toContain('Setup');
-
-    await click('Open workspace');
-
-    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
+    await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
+    expect(stepLabel()).toBe('Step 3 of 5');
     expect(callsTo('/users/u1')).toEqual([{ fullName: 'owner', username: 'owner' }]);
+
+    await pick('Store');
+    await settle();
+    expect(checked('Store')).toBe(true);
+    expect(heading()).toBe('What kind of business is Acme?');
+    expect(callsTo('/assistant/memories')).toEqual([]);
+
+    await click('Continue');
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Store' }]);
+
+    await pick('Track leads');
+    await settle();
+    expect(checked('Track leads')).toBe(true);
+    expect(callsTo('/assistant/memories')).toHaveLength(1);
+
+    await click('Continue');
+    await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'business_profile', content: 'Store' },
+      { key: 'first_goal', content: 'Track leads' },
+    ]);
+    expect(stepLabel()).toBe('Step 5 of 5');
+
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
+    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    expect(callsTo('/auth/appearance')).toEqual([]);
+  });
+
+  it('moves on from the profile with Enter, without waiting for the AI providers', async () => {
+    holdProviders();
+    await render();
+    await toProfile();
+    await submit(nameInput());
+
+    await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
+    expect(callsTo('/assistant/providers')).toEqual([]);
+  });
+
+  it('saves a business written under Other once it is typed', async () => {
+    await render();
+    await toProfile();
+    await click('Continue');
+    await pick('Other');
+
+    expect(button('Continue')?.disabled).toBe(true);
+    expect(callsTo('/assistant/memories')).toEqual([]);
+
+    await type(document.querySelector('input[placeholder="Write your own"]'), 'Bakery');
+    await click('Continue');
+
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'business_profile', content: 'Bakery' },
+    ]);
+  });
+
+  it('changes the pick as often as wanted and saves only the last one', async () => {
+    await render();
+    await toProfile();
+    await click('Continue');
+    await pick('Store');
+    await answer('Services');
+
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    expect(callsTo('/assistant/memories')).toEqual([
+      { key: 'business_profile', content: 'Services' },
+    ]);
+  });
+
+  it('moves on with Enter on the picked card, and not from a card that is not picked', async () => {
+    await render();
+    await toProfile();
+    await click('Continue');
+    await pick('Store');
+    await pressEnterOn('Services');
+    await settle();
+    expect(heading()).toBe('What kind of business is Acme?');
+
+    await pressEnterOn('Store');
+
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    expect(callsTo('/assistant/memories')).toEqual([{ key: 'business_profile', content: 'Store' }]);
+  });
+
+  it('goes Back with the earlier answers still picked', async () => {
+    await render();
+    await toProfile();
+    await type(nameInput(), 'Ada Lovelace');
+    await click('Continue');
+    await answer('Services');
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    await click('Back');
+
+    await vi.waitFor(() => expect(heading()).toBe('What kind of business is Acme?'));
+    expect(checked('Services')).toBe(true);
+
+    await click('Back');
+
+    await vi.waitFor(() => expect(heading()).toBe('Welcome to Acme'));
+    expect(nameInput()?.value).toBe('Ada Lovelace');
+  });
+
+  it('stays on a question whose answer failed to save, and saves it on a retry', async () => {
+    state.failing.add('/core/v1/assistant/memories');
+    await render();
+    await toProfile();
+    await click('Continue');
+    await answer('Store');
+
+    await vi.waitFor(() => expect(callsTo('/assistant/memories')).toHaveLength(1));
+    await vi.waitFor(() => expect(button('Continue')?.disabled).toBe(false));
+    expect(heading()).toBe('What kind of business is Acme?');
+
+    state.failing.clear();
+    await click('Continue');
+
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+  });
+});
+
+describe('the last screen', () => {
+  it('offers neither Connect AI nor Set up with AI to a SaaS owner without AI', async () => {
+    await render();
+    await toTeam();
+
+    await vi.waitFor(() => expect(callsTo('/assistant/providers')).toHaveLength(1));
+    await settle();
+    expect(text()).toContain('Invite teammates');
+    expect(text()).not.toContain('Connect AI');
+    expect(button('Set up with AI')).toBeUndefined();
+    expect(button('Enter workspace')?.disabled).toBe(false);
+  });
+
+  it('opens the assistant to greet an owner who enters with AI connected', async () => {
+    state.providers = [AI];
+    await render();
+    await toTeam();
+    await click('Enter workspace');
+
+    await waitForGreeting();
+    expect(landed()).toBe('/contacts/leads');
+    expect(starters()).toEqual([
+      'Track leads',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+    await vi.waitFor(() => expect(composerFocused()).toBe(true));
+  });
+
+  it('opens the same greeting from Skip to workspace', async () => {
+    state.providers = [AI];
+    await render();
+    await click('Skip to workspace');
+
+    await waitForGreeting();
+    expect(landed()).toBe('/');
+    expect(starters()).toEqual([
+      'Set up Acme with me',
+      'What can you do?',
+      'Show me around',
+      'Who is on our team?',
+    ]);
+  });
+
+  it('opens the greeting on a phone without raising the keyboard', async () => {
+    phoneWidth();
+    state.providers = [AI];
+    await render();
+    await click('Skip to workspace');
+
+    await waitForGreeting();
+    await settle();
+    expect(composerFocused()).toBe(false);
+  });
+
+  it('keeps the assistant closed when no AI is connected', async () => {
+    await render();
+    await toTeam();
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
+    await vi.waitFor(() => expect(callsTo('/assistant/providers').length).toBeGreaterThan(1));
+    await settle();
+    expect(assistantPanel()).toBeNull();
+    expect(text()).not.toContain('Could not open the assistant');
+  });
+
+  it('enters the workspace with the assistant asked to set it up when AI is connected', async () => {
+    state.providers = [AI];
+    await render();
+    await toTeam();
+    await click('Set up with AI');
+
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
+    expect(text()).not.toContain('Connect AI');
+    expect(callsTo('/auth/onboarded')).toEqual([undefined]);
+    await vi.waitFor(() =>
+      expect(sentToAssistant()).toEqual([
+        'Set up Acme with me. Business: Store. First: Track leads.',
+      ]),
+    );
+    expect(panelText()).not.toContain('Ask me anything');
+  });
+
+  it('shows a failed provider lookup with a retry and still enters the workspace', async () => {
+    state.failing.add('/core/v1/assistant/providers');
+    await render();
+    await toTeam();
+
+    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+    await click('Enter workspace');
+
+    await vi.waitFor(() => expect(landed()).toBe('/contacts/leads'));
+    await vi.waitFor(() => expect(text()).toContain('Could not open the assistant'));
+    expect(assistantPanel()).toBeNull();
   });
 });
 
 describe('saved onboarding progress', () => {
+  it('reopens the screen this member reached', async () => {
+    remember('o1:u1', 'goal');
+    await render();
+
+    await vi.waitFor(() => expect(heading()).toBe('What do you want to do first?'));
+    expect(stepLabel()).toBe('Step 4 of 5');
+  });
+
   it('belongs to one member of one organisation', async () => {
-    state.providers = [AI];
-    remember('o1:u2', 2, 'thread-x');
+    remember('o1:u2', 'last');
     await render();
 
-    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
-    expect(replyInput()).toBeNull();
-
-    await enterSetup();
-
-    expect(callsTo('/assistant/send')[0]).not.toHaveProperty('threadId');
-    expect(state.calls.some((call) => JSON.stringify(call).includes('thread-x'))).toBe(false);
+    await vi.waitFor(() => expect(heading()).toBe('Choose your language'));
   });
 
-  it('resumes the step this member reached', async () => {
-    state.providers = [AI];
-    remember('o1:u1', 2);
+  it('starts over once onboarding is finished', async () => {
+    remember('o1:u1', 'last');
     await render();
+    await click('Enter workspace');
 
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
-  });
-});
-
-describe('with an AI provider', () => {
-  it('starts the agent once from /welcome, and the checklist follows live counts', async () => {
-    state.providers = [AI];
-    state.memories = [made('m1', 'business_profile'), earlier('m2', 'preferred_language')];
-    state.tags = [made('t1'), made('t2'), earlier('t3')];
-    state.orgSkills = [earlier('s1')];
-    await render();
-
-    await vi.waitFor(() => expect(text()).toContain('Setup'));
-    await enterSetup();
-
-    expect(callsTo('/assistant/send')[0]).toMatchObject(STARTED);
-
-    await vi.waitFor(() =>
-      expect(readinessRows()).toEqual([
-        'Profile & theme',
-        'Business profile saved',
-        'Customer tags created2',
-      ]),
-    );
-    expect(text()).toContain('Set up Acme');
-    expect(callsTo('/assistant/send')).toHaveLength(1);
+    await vi.waitFor(() => expect(landed()).toBe('/'));
+    expect(savedStep('o1:u1')).toBe('language');
   });
 });

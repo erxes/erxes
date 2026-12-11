@@ -75,6 +75,35 @@ test('an owner finds eBarimt in the catalog and sets it up', async ({ page, requ
   await sending.click();
   await expect(sending).toBeChecked();
   await expect(off).toBeHidden();
+
+  // What loyalty points paid goes on receipts as a payment, until a discount is chosen.
+  const pointsAs = page.getByRole('group', { name: 'Paid with points' });
+  const discount = pointsAs.getByRole('button', { name: 'As a discount' });
+
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: name })
+    .getByRole('button', { name: new RegExp(name) })
+    .click();
+  await expect(pointsAs.getByRole('button', { name: 'As a payment' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await discount.click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect
+    .poll(
+      async () =>
+        (await api.ebarimt.configs()).data.find((config) => config.name === name)?.pointsAs,
+    )
+    .toBe('discount');
+  await page.reload();
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: name })
+    .getByRole('button', { name: new RegExp(name) })
+    .click();
+  await expect(discount).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('an owner sees a receipt that failed, on Integrations and on its invoice', async ({
@@ -91,6 +120,8 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
     companyName: 'E2E Shop',
     merchantTin: '37900846788',
     districtCode: '3505',
+    hasVat: true,
+    hasCityTax: false,
   });
 
   const tile = page.getByRole('link', { name: /eBarimt/ });
@@ -121,8 +152,8 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
   await expect(tile.getByText('Needs attention')).toBeVisible();
   await tile.click();
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await page.getByRole('button', { name: 'Failed' }).click();
 
+  // The newest receipt, so the list shows it without a filter.
   const failed = page.getByRole('listitem').filter({ hasText: `order ${ref}` });
 
   await expect(failed.getByRole('button', { name: 'Send again' })).toBeVisible();

@@ -49,6 +49,13 @@ const Refunds = ({ invoice }: { invoice: Invoice }) => {
                 {t(`refund-status.${item.status}`, item.status)}
               </Badge>
               <span className="font-medium">{money(item.amount, invoice.currency)}</span>
+              {item.pointsAmount !== null && (
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {t('refund-points', '+ {{amount}} in points', {
+                    amount: money(item.pointsAmount, invoice.currency),
+                  })}
+                </span>
+              )}
               <span className="truncate text-muted-foreground">{item.error ?? item.reason}</span>
               <span className="ml-auto text-xs text-muted-foreground">
                 {item.method === 'manual' ? t('manual', 'manual') : t('via-gateway', 'gateway')} ·{' '}
@@ -216,6 +223,12 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
               '—'
             )}
           </dd>
+          {invoice.pointsAmount !== null && (
+            <>
+              <dt className="text-muted-foreground">{t('points-paid', 'Paid in points')}</dt>
+              <dd>{money(invoice.pointsAmount, invoice.currency)}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">{t('refunded-total', 'Refunded')}</dt>
           <dd>{money(invoice.refundedAmount, invoice.currency)}</dd>
           <dt className="text-muted-foreground">{t('status-label', 'Status')}</dt>
@@ -231,7 +244,7 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
           </pre>
         )}
         <Refunds invoice={invoice} />
-        <EbarimtReceipts invoice={invoice} />
+        {can('ebarimt.view') && <EbarimtReceipts invoice={invoice} />}
         {can('payments.refund') && invoice.refundable.amount > 0 && (
           <RefundForm invoice={invoice} onDone={onClose} />
         )}

@@ -123,6 +123,7 @@
     "field": {
       "primaryName": "Нэр",
       "code": "Код",
+      "registrationNumber": "Регистрийн дугаар",
       "email": "И-мэйл",
       "phone": "Утас",
       "website": "Вэбсайт",

@@ -29,8 +29,9 @@ export interface PluginMember {
   /** `member.can('hr.leave.approve')` */
   can(action: string): boolean;
   /**
-   * The plugin's tier in this organisation on erxes.io (`free`, `plus`,
-   * `pro`): gate paid features with it. Self-hosted: `pro`.
+   * The plugin's tier in this organisation: `free` (erxes.io only), `starter`
+   * (new.erxes.io only), `plus` or `pro`. Gate paid features with it.
+   * Self-hosted: `pro`.
    */
   tier: PluginTier | null;
   /**
@@ -87,15 +88,13 @@ export const DeliveredEvent = z.object({
 
 export type DeliveredEvent = z.infer<typeof DeliveredEvent>;
 
-// A claim of the wrong type or an unknown value fails verification: it never grants access.
-const Tier = PluginTier.nullable();
-
 const member = (claims: {
   sub: string;
   org: string;
   role: string;
   permissions: string[];
   tier: PluginMember['tier'];
+  starter?: boolean;
   access: PluginMember['access'];
   saas: boolean;
   bundles: string[];
@@ -108,7 +107,7 @@ const member = (claims: {
   role: claims.role,
   permissions: claims.permissions,
   can: (action) => claims.role === 'owner' || claims.permissions.includes(action),
-  tier: claims.tier,
+  tier: claims.starter ? 'starter' : claims.tier,
   access: claims.access,
   canChange: () => claims.access === 'full' || claims.access === 'warning',
   saas: claims.saas,
@@ -116,10 +115,15 @@ const member = (claims: {
   support: claims.support ?? false,
 });
 
-/** The plan core signs into session and plugin-call tokens (self-hosted: `pro`, `full`, no bundles). */
+/**
+ * The plan core signs into session and plugin-call tokens (self-hosted: `pro`, `full`, no bundles).
+ * A claim of the wrong type or an unknown value fails verification: it never grants access.
+ */
 const PlanClaims = {
   // Null means no plan.
-  tier: Tier,
+  tier: PluginTier.nullable(),
+  // Core signs Starter as `free` and this: an SDK from before Starter refuses a tier it doesn't know.
+  starter: z.boolean().default(false),
   access: PluginAccess,
   saas: z.boolean(),
   bundles: z.array(z.string()),
@@ -217,7 +221,7 @@ const AccessTokenClaims = z.object({
   permissions: z.array(z.string()),
   // Core doesn't sign these into access tokens, so they read as no plan and
   // no access: ask core (`saas.pluginPlan`) when the plan matters.
-  tier: Tier.default(null),
+  tier: PluginTier.nullable().default(null),
   access: PluginAccess.default('off'),
   saas: z.boolean().default(false),
   bundles: z.array(z.string()).default([]),

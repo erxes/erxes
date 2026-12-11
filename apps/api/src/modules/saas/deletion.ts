@@ -1,6 +1,7 @@
 import { entitlements, files, organizations, withOrg, withSystem } from '@erxes/core-db';
-import { count, ne, sql } from 'drizzle-orm';
+import { and, count, gt, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { fail } from '~/http/errors';
 import { repeatWhile } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
@@ -9,8 +10,13 @@ import { forgetEntitlements } from './entitlements';
 
 const log = logger.child({ component: 'saas' });
 
+/** How long erxes.io may restore a deleted workspace before it is removed for good. */
+const RESTORE_WINDOW = '30 days';
+
 /** 500 files a round: 100 000 files an attempt; a larger workspace finishes on the next one. */
 const FILE_ROUNDS = 200;
+
+const deletionKey = (orgId: string) => `saas.workspace.delete:${orgId}`;
 
 /** Stored files first: their bytes go before the rows that name them. */
 const purgeFiles = async (orgId: string) => {
@@ -29,12 +35,17 @@ const purgeFiles = async (orgId: string) => {
 };
 
 const purgeWorkspace = async (orgId: string) => {
-  const [org] = await withOrg(orgId, (tx) =>
-    tx.select({ id: organizations.id }).from(organizations).limit(1),
+  // Only a workspace still deleted and due: restored, deleted again later, or gone is a no-op.
+  // Restoring needs `purge_at` in the future, so once this matches, nothing can restore it.
+  const [due] = await withOrg(orgId, (tx) =>
+    tx
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(and(isNotNull(organizations.deletedAt), lte(organizations.purgeAt, sql`now()`)))
+      .limit(1),
   );
 
-  // An earlier attempt finished.
-  if (!org) return;
+  if (!due) return;
 
   await purgeFiles(orgId);
 
@@ -54,8 +65,9 @@ const purgeWorkspace = async (orgId: string) => {
 };
 
 /**
- * Deletes a workspace erxes.io deleted: its stored files, its rows in plugin tables, its data
- * extension schema and the organisation, whose cascade takes the rest. Safe to run again.
+ * Deletes a workspace erxes.io deleted, once its restore window ends: its stored files, its rows
+ * in plugin tables, its data extension schema and the organisation, whose cascade takes the
+ * rest. Safe to run again.
  */
 export const workspaceDeletionJob = defineJob({
   queue: 'saas.workspace.delete',
@@ -66,51 +78,89 @@ export const workspaceDeletionJob = defineJob({
 });
 
 /**
- * Where a workspace being deleted moves, so erxes.io can make a new one at its address at once.
- * No real subdomain has a dot.
+ * erxes.io deleted the organisation: nobody gets in from now on, and the job removes it when the
+ * restore window ends, or at once with `now` (asking again with `now` cuts a window short).
+ * Null when there is no such workspace (removed before).
  */
-const DELETED_SUBDOMAIN = sql`${organizations.id} || '.deleted'`;
+export const startWorkspaceDeletion = async (orgId: string, { now }: { now: boolean }) => {
+  const deleted = await withSystem('saas: delete a workspace', async (tx) => {
+    const [org] = await withOrg(orgId, (scoped) =>
+      scoped
+        .update(organizations)
+        .set({
+          deletedAt: sql`coalesce(${organizations.deletedAt}, now())`,
+          purgeAt: now
+            ? sql`now()`
+            : sql`coalesce(${organizations.purgeAt}, now() + ${RESTORE_WINDOW}::interval)`,
+        })
+        .returning({
+          subdomain: organizations.subdomain,
+          deletedAt: organizations.deletedAt,
+          purgeAt: organizations.purgeAt,
+        }),
+    );
 
-/**
- * erxes.io deleted the organisation: nobody gets in from now on, its address is free, and the
- * job deletes the workspace. False when there is no such workspace (deleted before).
- */
-export const startWorkspaceDeletion = async (orgId: string) => {
-  const found = await withSystem('saas: delete a workspace', async (tx) => {
-    const org = await withOrg(orgId, async (scoped) => {
-      const [current] = await scoped
-        .select({ subdomain: organizations.subdomain })
-        .from(organizations)
-        .limit(1);
+    if (!org?.deletedAt || !org.purgeAt) return null;
 
-      if (current) {
-        await scoped
-          .update(organizations)
-          .set({ subdomain: DELETED_SUBDOMAIN, updatedAt: sql`now()` });
-      }
-
-      return current;
-    });
-
-    if (!org) return false;
-
-    log.info({ orgId, subdomain: org.subdomain }, 'workspace deletion started');
+    log.info({ orgId, subdomain: org.subdomain, purgeAt: org.purgeAt }, 'workspace deleted');
 
     await tx
       .insert(entitlements)
       .values({ orgId, orgStatus: 'inactive', fetchedAt: new Date(0) })
       .onConflictDoUpdate({ target: entitlements.orgId, set: { orgStatus: 'inactive' } });
 
-    await workspaceDeletionJob.enqueue(tx, {
+    await workspaceDeletionJob.enqueueAt(tx, {
       orgId,
       payload: {},
-      dedupeKey: `saas.workspace.delete:${orgId}`,
+      dedupeKey: deletionKey(orgId),
+      runAt: org.purgeAt,
     });
 
-    return true;
+    return { deletedAt: org.deletedAt, purgeAt: org.purgeAt };
   });
 
   forgetEntitlements(orgId);
 
-  return found;
+  return deleted;
+};
+
+/**
+ * Undoes a deletion within its restore window: the workspace opens again as it was. Its waiting
+ * job finds nothing to do. RESTORE_TOO_LATE once the window ended, NOT_FOUND once it is gone, and
+ * TAKEN when another workspace has its subdomain now.
+ */
+export const restoreWorkspace = async (orgId: string) => {
+  const state = await withOrg(orgId, async (tx) => {
+    const [org] = await tx
+      .select({ deletedAt: organizations.deletedAt })
+      .from(organizations)
+      .limit(1);
+
+    if (!org) return 'gone';
+
+    // Not deleted: nothing to undo.
+    if (!org.deletedAt) return 'open';
+
+    const [restored] = await tx
+      .update(organizations)
+      .set({ deletedAt: null, purgeAt: null, updatedAt: sql`now()` })
+      .where(gt(organizations.purgeAt, sql`now()`))
+      .returning({ id: organizations.id });
+
+    if (!restored) return 'too late';
+
+    await tx.update(entitlements).set({ orgStatus: 'active' });
+
+    return 'restored';
+  });
+
+  forgetEntitlements(orgId);
+
+  if (state === 'gone') throw fail('NOT_FOUND', 'No such workspace');
+
+  if (state === 'too late') {
+    throw fail('RESTORE_TOO_LATE', 'Its restore window ended: it is being removed');
+  }
+
+  if (state === 'restored') log.info({ orgId }, 'workspace restored');
 };

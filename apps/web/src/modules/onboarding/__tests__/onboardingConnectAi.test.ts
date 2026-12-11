@@ -6,10 +6,7 @@ import {
   callsTo,
   click,
   holdPlan,
-  holdProfile,
-  holdProviders,
-  nameInput,
-  replyInput,
+  remember,
   render,
   reset,
   setUp,
@@ -28,6 +25,7 @@ beforeEach(() => {
   reset();
   state.saas = false;
   stubbed.hasPassword = true;
+  remember('o1:u1', 'last');
 });
 
 afterEach(() => {
@@ -50,28 +48,24 @@ const connect = async (key: string) => {
   await click('Connect');
 };
 
-describe('a self-hosted owner with no AI provider', () => {
-  it('can connect one in step 1 and continue into setup', async () => {
+describe('a self-hosted owner with no AI provider, on the last screen', () => {
+  it('can connect one and then set the workspace up with AI', async () => {
     await render();
 
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));
-    expect(button('Open workspace')).toBeDefined();
+    expect(button('Set up with AI')).toBeUndefined();
 
     await connect('sk-good');
 
-    await vi.waitFor(() => expect(button('Continue')).toBeDefined());
+    await vi.waitFor(() => expect(button('Set up with AI')).toBeDefined());
     expect(JSON.stringify(callsTo('/integrations/openai/connections'))).toContain(
       '"scope":"org","keys":{"apiKey":"sk-good"}',
     );
-    expect(text()).toContain('Setup');
     expect(text()).not.toContain('Connect AI');
-
-    await click('Continue');
-
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
+    expect(callsTo('/auth/onboarded')).toEqual([]);
   });
 
-  it('shows a refused key in the card and keeps the plain path', async () => {
+  it('shows a refused key in the card and keeps Enter workspace', async () => {
     state.aiKeyRefused = true;
     await render();
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));
@@ -82,19 +76,7 @@ describe('a self-hosted owner with no AI provider', () => {
       expect(aiCard()?.querySelector('[role="alert"]')?.textContent).toBe('GATEWAY_REFUSED'),
     );
     expect(apiKey()).not.toBeNull();
-    expect(button('Open workspace')).toBeDefined();
-  });
-
-  it('shows a failed plan lookup with a retry', async () => {
-    state.failing.add('/core/v1/plan');
-    await render();
-
-    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
-
-    state.failing.clear();
-    await click('Try again');
-
-    await vi.waitFor(() => expect(button('Try again')).toBeUndefined());
+    expect(button('Enter workspace')?.disabled).toBe(false);
   });
 
   it('shows a failed provider list with a retry instead of hiding the card', async () => {
@@ -127,28 +109,11 @@ describe('a self-hosted owner with no AI provider', () => {
     );
   });
 
-  it('opens setup, not the workspace, when AI is connected while the name saves', async () => {
-    const release = holdProfile();
-
-    await render();
-    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
-    await type(nameInput(), 'Ada Lovelace');
-    await click('Open workspace');
-    await vi.waitFor(() => expect(callsTo('/users/u1')).toHaveLength(1));
-
-    await connect('sk-good');
-    await vi.waitFor(() => expect(text()).not.toContain('Connect AI'));
-    await release();
-
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
-    expect(callsTo('/auth/onboarded')).toEqual([]);
-  });
-
   it('waits for the plan before offering Connect AI', async () => {
     const release = holdPlan();
 
     await render();
-    await vi.waitFor(() => expect(button('Open workspace')).toBeDefined());
+    await vi.waitFor(() => expect(button('Enter workspace')).toBeDefined());
     expect(text()).not.toContain('Connect AI');
 
     await release();
@@ -156,25 +121,11 @@ describe('a self-hosted owner with no AI provider', () => {
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));
   });
 
-  it('opens setup when Open workspace is clicked before the provider list refreshes', async () => {
+  it('enters the workspace when the card is left alone', async () => {
     await render();
     await vi.waitFor(() => expect(text()).toContain('Connect AI'));
 
-    const release = holdProviders();
-
-    await connect('sk-good');
-    await click('Open workspace');
-    await release();
-
-    await vi.waitFor(() => expect(replyInput()).not.toBeNull(), { timeout: 10_000 });
-    expect(callsTo('/auth/onboarded')).toEqual([]);
-  });
-
-  it('opens the workspace as before when the card is left alone', async () => {
-    await render();
-    await vi.waitFor(() => expect(text()).toContain('Connect AI'));
-
-    await click('Open workspace');
+    await click('Enter workspace');
 
     await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
     expect(callsTo('/integrations/openai/connections')).toEqual([]);

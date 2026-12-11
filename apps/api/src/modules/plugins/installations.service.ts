@@ -20,11 +20,11 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { licenseAccess, stricter } from '~/modules/license/license';
-import { accessOf, planOfPlugin } from '~/modules/saas/access';
+import { accessOf, planClaimsOf } from '~/modules/saas/access';
 import { assertPluginInPlan, entitlementsOf } from '~/modules/saas/entitlements';
 import { textArray } from '@erxes/plugin-sdk/filter';
 import { installedPlugin } from './installedPlugin';
-import { queueInstallJobs } from './pluginJobs';
+import { installJobs, queueInstallJobs } from './pluginJobs';
 import { requestedScopes } from './requestedScopes';
 
 /** Plugin UI tokens: a member's session for one plugin's API. */
@@ -128,7 +128,7 @@ export const installPlugin = async (name: string) => {
       .where(and(eq(users.plugin, name), eq(users.offWithPlugin, true)));
   }
 
-  await queueInstallJobs(tx, installed.orgId, name, row.manifest?.jobs, installed.updatedAt);
+  await queueInstallJobs(tx, name, installJobs(row.manifest), [installed]);
 
   await recordAudit(tx, {
     action: before?.status === 'active' ? 'plugin.scopes_approved' : 'plugin.installed',
@@ -229,7 +229,7 @@ export const pluginSession = async (name: string) => {
       org: orgId,
       role: me.role,
       permissions,
-      ...planOfPlugin(plan, name),
+      ...planClaimsOf(plan, name),
       access,
       support: me.support === true,
       ...(me.onBehalfOf && me.apiKeyId ? { agentKey: me.apiKeyId } : {}),

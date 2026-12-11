@@ -29,6 +29,7 @@ import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { createArtifact } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
+import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
 import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
@@ -52,6 +53,8 @@ const threadOf = async ({ orgId, key }: AgentScope) => {
 
   return thread;
 };
+
+type Thread = Awaited<ReturnType<typeof threadOf>>;
 
 const callerOf = async (
   orgId: string,
@@ -104,6 +107,37 @@ const fixInterface: OnYield = async (answer, api, context) => {
   };
 };
 
+interface Kit {
+  scope: AgentScope;
+  thread: Thread;
+  tools: ToolScope;
+  mindTools: Awaited<ReturnType<typeof assistantMind>>['tools'];
+  codeMode: boolean;
+  lastDenial: () => Denial | undefined;
+}
+
+const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => [
+  ...apiTools({ ...tools, keepsLongResults: true }),
+  readFileTool(tools),
+  ...(thread.workId
+    ? workTools(scope.orgId, thread.workId, {
+        lastDenial,
+        permissions: async () => (await tools.caller())?.permissions ?? [],
+      })
+    : []),
+  createArtifact,
+  ...(thread.actsAs
+    ? []
+    : [
+        listConnectable(scope.orgId, tools.caller),
+        checkMcpServer(scope.orgId, tools.caller),
+        showOnPage,
+      ]),
+  ...webTools,
+  ...mindTools,
+  ...(codeMode ? [runCode(tools)] : []),
+];
+
 /** The in-product assistant: one conversation per thread, acting as the thread's member. */
 export const assistantAgent: Agent = {
   name: ASSISTANT_AGENT,
@@ -112,7 +146,7 @@ export const assistantAgent: Agent = {
 
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
-        const { codeMode } = await getSettings(tx);
+        const codeMode = (await getSettings(tx)).codeMode;
         const plugins = await installedPlugins(tx);
         const pluginsLine = installedPluginsLine(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
@@ -152,32 +186,24 @@ export const assistantAgent: Agent = {
 
         const keys = connected.flatMap(({ key }) => (key ? [key] : []));
 
+        const kit = {
+          scope,
+          thread,
+          tools,
+          mindTools: mind.tools,
+          codeMode,
+          lastDenial: () => lastDenial,
+        };
+
         const extension = defineExtension({
           name: 'assistant',
-          tools: [
-            ...apiTools({ ...tools, keepsLongResults: true }),
-            readFileTool(tools),
-            ...(thread.workId
-              ? workTools(scope.orgId, thread.workId, {
-                  lastDenial: () => lastDenial,
-                  permissions: async () => (await tools.caller())?.permissions ?? [],
-                })
-              : []),
-            createArtifact,
-            ...(thread.actsAs
-              ? []
-              : [
-                  listConnectable(scope.orgId, tools.caller),
-                  checkMcpServer(scope.orgId, tools.caller),
-                ]),
-            ...webTools,
-            ...mind.tools,
-            ...(codeMode ? [runCode(tools)] : []),
-          ],
+          tools: assistantTools(kit),
           sections: [
-            section('erxes', () => instructionsFor(new Date(), codeMode, mcpLine, pluginsLine), {
-              tag: false,
-            }),
+            section(
+              'erxes',
+              () => instructionsFor({ now: new Date(), codeMode, mcpLine, pluginsLine }),
+              { tag: false },
+            ),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
             ...mind.sections,
           ],

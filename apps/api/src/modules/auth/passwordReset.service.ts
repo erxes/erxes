@@ -1,5 +1,6 @@
 import { authTokens, organizations, runAs, users, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
@@ -32,9 +33,7 @@ export const requestPasswordReset = async (input: { email: string; subdomain?: s
           eq(users.canSignIn, true),
           // erxes support has no password: it comes in only through erxes.io's link.
           eq(users.isSupport, false),
-          input.subdomain
-            ? sql`lower(${organizations.subdomain}) = ${input.subdomain.toLowerCase()}`
-            : undefined,
+          input.subdomain ? atSubdomain(input.subdomain) : notDeleted,
         ),
       )
       .limit(10),

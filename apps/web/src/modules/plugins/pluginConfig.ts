@@ -28,7 +28,9 @@ import { IntegrationKey, PluginRecordType } from '@erxes/core-contract';
 import type { UseQueryOptions } from '@tanstack/react-query';
 import type { ComponentType, ElementType } from 'react';
 import { z } from 'zod';
+import { parseOnboarding } from './pluginOnboarding';
 import type { LoadedPluginConfig } from './types';
+import { validEntries } from './validEntries';
 
 const isComponent = (value: unknown) =>
   typeof value === 'function' || (typeof value === 'object' && value !== null);
@@ -83,6 +85,7 @@ const Config = z.object({
   dashboardWidgets: z.unknown().optional(),
   reports: z.unknown().optional(),
   assistantAgents: z.unknown().optional(),
+  onboarding: z.unknown().optional(),
   floatingWidget: z.unknown().optional(),
 });
 
@@ -261,36 +264,10 @@ const recordTypeSchema = (name: string, bases: string[]) =>
       .optional(),
   }) satisfies z.ZodType<TPanelRecordType>;
 
-/** The entries of a list that parse; a broken one is logged and left out. */
-const validEntries = <T>(
-  remote: string,
-  key: string,
-  value: unknown,
-  schema: z.ZodType<T>,
-): T[] => {
-  const list = z.array(z.unknown()).optional().safeParse(value);
-
-  if (!list.success) {
-    console.error(`[plugins] ${remote}: ${key} is not a list`);
-
-    return [];
-  }
-
-  return (list.data ?? []).flatMap((entry, index) => {
-    const parsed = schema.safeParse(entry);
-
-    if (parsed.success) return [parsed.data];
-
-    console.error(`[plugins] ${remote}: ${key}[${index}] is not valid`, parsed.error.issues);
-
-    return [];
-  });
-};
-
 /**
  * A plugin's `CONFIG`, with only its well-formed sections, record types, relation tabs, record
- * extensions, settings pages, integrations, dashboard widgets, reports, assistant agents and
- * floating widget; null when it has no name or path.
+ * extensions, settings pages, integrations, dashboard widgets, reports, assistant agents,
+ * onboarding cards and floating widget; null when it has no name or path.
  */
 export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginConfig | null => {
   const config = Config.safeParse(value);
@@ -307,6 +284,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     dashboardWidgets,
     reports,
     assistantAgents,
+    onboarding,
     floatingWidget,
     ...rest
   } = config.data;
@@ -340,6 +318,7 @@ export const parsePluginConfig = (remote: string, value: unknown): LoadedPluginC
     dashboardWidgets: validEntries(remote, 'dashboardWidgets', dashboardWidgets, DashboardWidget),
     reports: validEntries(remote, 'reports', reports, Report),
     assistantAgents: validEntries(remote, 'assistantAgents', assistantAgents, AssistantAgent),
+    onboarding: parseOnboarding(remote, onboarding),
     floatingWidget: widget.success ? widget.data : undefined,
   };
 };

@@ -49,6 +49,8 @@ export const companies = pgTable(
     size: integer(),
     businessType: text(),
     code: text(),
+    /** Its number in the state register (Mongolia's 7-digit register number). */
+    registrationNumber: text(),
     description: text(),
     ownerId: text(),
     leadStageId: text(),

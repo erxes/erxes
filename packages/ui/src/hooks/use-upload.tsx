@@ -14,6 +14,7 @@ type UploadOptions = {
   files: FileList | null;
   beforeUpload?: () => void;
   afterUpload: (params: { status: 'ok'; response: string; fileInfo: UploadedFileInfo }) => void;
+  afterError?: () => void;
   /** Gets each file as a data URL, for a preview while it uploads. */
   afterRead?: (params: { result: FileReader['result']; fileInfo: UploadedFileInfo }) => void;
 };
@@ -53,7 +54,10 @@ export const useUpload = () => {
   const { toast } = useToast();
   const { t } = useTranslation('ui', { keyPrefix: 'upload' });
 
-  const uploadOne = async (file: File, afterUpload: UploadOptions['afterUpload']) => {
+  const uploadOne = async (
+    file: File,
+    { afterUpload, afterError }: Pick<UploadOptions, 'afterUpload' | 'afterError'>,
+  ) => {
     const fileInfo = fileInfoOf(file);
 
     try {
@@ -68,19 +72,20 @@ export const useUpload = () => {
         description: errorMessage(error, t('failed-reason', 'Upload failed')),
         variant: 'destructive',
       });
+      afterError?.();
     } finally {
       setIsLoading(false);
     }
   };
 
-  const upload = ({ files, beforeUpload, afterUpload, afterRead }: UploadOptions) => {
+  const upload = ({ files, beforeUpload, afterUpload, afterError, afterRead }: UploadOptions) => {
     if (!files?.length) return;
 
     setIsLoading(true);
 
     for (const file of Array.from(files)) {
       beforeUpload?.();
-      void uploadOne(file, afterUpload);
+      void uploadOne(file, { afterUpload, afterError });
 
       if (afterRead) {
         readAsDataUrl(file, (result) => afterRead({ result, fileInfo: fileInfoOf(file) }));

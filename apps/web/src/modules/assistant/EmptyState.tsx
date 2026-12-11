@@ -2,20 +2,26 @@ import type { AssistantRecordType } from '@erxes/core-contract';
 import {
   IconBolt,
   IconBuilding,
+  IconCompass,
   IconFileDescription,
+  IconHelp,
   IconKey,
+  IconListCheck,
+  IconSparkles,
   IconTag,
   IconUserPlus,
   IconUsersGroup,
   type Icon,
 } from '@tabler/icons-react';
 import { buttonVariants, cn } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { DetourLink } from '~/modules/navigation/returnTrip';
 import { AssistantAvatar } from './AssistantAvatar';
+import { assistantWelcomeLeadState } from './assistantState';
 import { useManagedAi } from './providers';
 import { paths } from '~/lib/paths';
-import { useCan } from '~/modules/auth/session';
+import { useCan, useSession } from '~/modules/auth/session';
 
 export type Suggestion = readonly [key: string, text: string, icon: Icon];
 
@@ -25,6 +31,56 @@ export const GENERAL: Suggestion[] = [
   ['suggestion.tag', 'Which tags do we use for customers?', IconTag],
   ['suggestion.team', 'Who is on our team?', IconUsersGroup],
 ];
+
+const FIRST_RUN: Suggestion[] = [
+  ['suggestion.what-can-you-do', 'What can you do?', IconHelp],
+  ['suggestion.show-around', 'Show me around', IconCompass],
+  ['suggestion.team', 'Who is on our team?', IconUsersGroup],
+];
+
+interface Starter {
+  key: string;
+  label: string;
+  ask: string;
+  icon: Icon;
+}
+
+const useStarters = (firstRun: boolean, record: AssistantRecordType | null): Starter[] => {
+  const { t } = useTranslation('assistant');
+  const { user, organization } = useSession();
+  const welcomeLead = useAtomValue(assistantWelcomeLeadState);
+
+  const plain = ([key, text, icon]: Suggestion): Starter => {
+    const label = t(key, text);
+
+    return { key, label, ask: label, icon };
+  };
+
+  if (!firstRun)
+    return [...(record ? ABOUT_RECORD[record] : []), ...GENERAL].slice(0, 4).map(plain);
+
+  const lead: Starter =
+    user.role === 'owner'
+      ? {
+          key: 'suggestion.set-up',
+          label: t('suggestion.set-up', 'Set up {{organization}} with me', {
+            organization: organization.name,
+          }),
+          ask: t('suggestion.set-up-ask', 'Set up {{organization}} with me.', {
+            organization: organization.name,
+          }),
+          icon: IconSparkles,
+        }
+      : plain(['suggestion.where-start', 'Where should I start?', IconListCheck]);
+
+  const goal = welcomeLead && {
+    key: 'suggestion.first-goal',
+    icon: IconSparkles,
+    ...welcomeLead,
+  };
+
+  return [goal ?? lead, ...FIRST_RUN.map(plain)];
+};
 
 const ABOUT_RECORD: Record<AssistantRecordType, Suggestion[]> = {
   customer: [
@@ -99,14 +155,14 @@ export const HaloAvatar = ({ size, winking }: { size: number; winking: boolean }
   );
 };
 
-export const EmptyHero = ({ winking }: { winking: boolean }) => {
+export const EmptyHero = ({ winking, firstRun }: { winking: boolean; firstRun?: boolean }) => {
   const { t } = useTranslation('assistant');
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-3 px-4 pb-6 text-center">
       <HaloAvatar size={60} winking={winking} />
       <h2 className="mt-2 text-xl font-semibold tracking-tight">
-        {t('empty.title', 'How can I help?')}
+        {firstRun ? t('welcome.title', 'Ask me anything') : t('empty.title', 'How can I help?')}
       </h2>
     </div>
   );
@@ -135,17 +191,19 @@ export const StarterCard = ({
 
 export const Suggestions = ({
   noKey,
+  firstRun,
   record,
   onPick,
   onWink,
 }: {
   noKey: boolean;
+  firstRun: boolean;
   record: AssistantRecordType | null;
   onPick: (text: string) => void;
   onWink: (winking: boolean) => void;
 }) => {
   const { t } = useTranslation('assistant');
-  const suggestions = [...(record ? ABOUT_RECORD[record] : []), ...GENERAL].slice(0, 4);
+  const starters = useStarters(firstRun, record);
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-3 pb-6">
@@ -160,13 +218,13 @@ export const Suggestions = ({
           onPointerOver={() => onWink(true)}
           onPointerLeave={() => onWink(false)}
         >
-          {suggestions.map(([key, text, Glyph], index) => (
+          {starters.map(({ key, label, ask, icon }, index) => (
             <li
               key={key}
               className="animate-appear"
               style={{ '--appear-delay': `${index * 60}ms`, '--appear-y': '4px' }}
             >
-              <StarterCard icon={Glyph} label={t(key, text)} onClick={() => onPick(t(key, text))} />
+              <StarterCard icon={icon} label={label} onClick={() => onPick(ask)} />
             </li>
           ))}
         </ul>

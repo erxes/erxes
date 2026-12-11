@@ -5,6 +5,7 @@ import {
   type Reply,
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
+import { CONTACTS_TOUR } from './assistantTourSteps';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
@@ -115,8 +116,9 @@ const WELCOME_FORM = [
   'surface("welcome")',
   '$/form/channel = ["email"]',
   '$/form/mention = ""',
-  'root = Card(Column([channel, mention, send]))',
-  'channel = ChoicePicker("Channel", "mutuallyExclusive", [{label: "Email", value: "email"}, {label: "SMS", value: "sms"}, {label: "Messenger", value: "messenger"}], $/form/channel)',
+  'root = Ask("Where should it go, and what must it say?", fields, send)',
+  'fields = Column([channel, mention])',
+  'channel = ChoicePicker("Channel", "mutuallyExclusive", [{label: "Email", value: "email", icon: "mail", hint: "Newsletter list"}, {label: "SMS", value: "sms", icon: "phone", hint: "Customers with a phone"}, {label: "Messenger", value: "messenger", icon: "message", hint: "Recent chats"}], $/form/channel, "cards")',
   'mention = TextField("Anything the message must mention?", $/form/mention, "A discount code, a link…")',
   'send = Button(Text("Draft message"), "primary", Event("draft_welcome", {channel: $/form/channel, mention: $/form/mention}))',
   '</a2ui>',
@@ -271,6 +273,11 @@ const automationPlan = ({ calls }: Turn): Reply => {
   };
 };
 
+const showContacts = ({ calls }: Turn): Reply =>
+  calls.includes('showOnPage')
+    ? { text: 'Follow the highlights.' }
+    : { tool: 'showOnPage', input: CONTACTS_TOUR };
+
 const NAMED = /^Add a customer named (.+)$/;
 
 export const script = (request: ChatRequest): Reply => {
@@ -283,6 +290,11 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.seen.includes('"event":"draft_welcome"')) return welcomeDraft(turn);
 
+  if (turn.asked.startsWith('Set up E2E Org with me'))
+    return turn.calls.includes('loadSkill')
+      ? { text: 'Let’s set up E2E Org, one step at a time.' }
+      : { tool: 'loadSkill', input: { name: 'workspace-setup' } };
+
   if (turn.seen.includes('"event":"sales_by_channel"'))
     return { text: 'Web brought ₮71.2M, stores ₮47.7M.' };
 
@@ -294,6 +306,8 @@ export const script = (request: ChatRequest): Reply => {
     return {
       text: 'Orders so far.\n\n<a2ui>\nsurface("gauge")\nroot = Gauge("Orders", 312)\n</a2ui>',
     };
+
+  if (turn.asked.startsWith('Show me around contacts')) return showContacts(turn);
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);
 

@@ -1,10 +1,9 @@
 import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconCoins, IconInfoCircle, IconMessageChatbot, IconUsersGroup } from '@tabler/icons-react';
+import { IconCoins, IconInfoCircle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { cn, Form, IconTip, Input, Select, Textarea, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Segmented } from '~/components/Segmented';
 import { QueryState } from '~/components/QueryState';
 import { useOffered } from '~/modules/assistant/providers';
 import { usePlan } from '~/modules/saas/usePlan';
@@ -104,48 +103,10 @@ const PortalSelect = ({
   );
 };
 
-export const AGENT_MODES = ['team', 'customers'] as const;
-
-export type AgentMode = (typeof AGENT_MODES)[number];
+export type AgentMode = 'team' | 'customers';
 
 export const modeOf = (draft: Pick<AgentSettings, 'inTeam'>): AgentMode =>
   draft.inTeam ? 'team' : 'customers';
-
-export const withMode = (draft: AgentSettings, mode: AgentMode): AgentSettings =>
-  mode === 'team' ? { ...draft, inTeam: true, portalId: null } : { ...draft, inTeam: false };
-
-export const MODE_ICONS = { team: IconUsersGroup, customers: IconMessageChatbot };
-
-export const useModeLabel = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-
-  return (mode: AgentMode) =>
-    mode === 'team' ? t('mode-team', 'AI employee') : t('mode-customers', 'Customer agent');
-};
-
-export const ModeSwitch = ({
-  mode,
-  onChange,
-}: {
-  mode: AgentMode;
-  onChange: (mode: AgentMode) => void;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const label = useModeLabel();
-
-  return (
-    <Segmented
-      label={t('mode', 'Kind')}
-      value={mode}
-      onChange={onChange}
-      options={AGENT_MODES.map((value) => ({
-        value,
-        label: label(value),
-        icon: MODE_ICONS[value],
-      }))}
-    />
-  );
-};
 
 export const InfoTip = ({ label }: { label: string }) => (
   <IconTip label={label}>

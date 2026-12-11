@@ -1,10 +1,11 @@
 import type { AssistantRecordType } from '@erxes/core-contract';
 import { Button, cn, Spinner } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
 import { AgentBar, AgentDown, AgentHero, AgentOff, AgentRefused } from './AgentParts';
-import type { AssistantTab } from './assistantState';
+import { type AssistantTab, assistantWelcomeTabState } from './assistantState';
 import { type ChatAgent, ChatAgentContext, useChatAgent } from './chatAgent';
 import { Composer, useFileDrop } from './Composer';
 import { DropOverlay } from './ComposerAttachments';
@@ -165,6 +166,7 @@ const Gone = ({ onPage, onGone }: { onPage: boolean; onGone: () => void }) => {
 
 interface BlankBelow {
   noKey: boolean;
+  firstRun: boolean;
   record: AssistantRecordType | null;
   onWink: (winking: boolean) => void;
   onPick: (text: string) => void;
@@ -193,7 +195,10 @@ const blankParts = ({
     };
   }
 
-  return { hero: <EmptyHero winking={winking} />, after: <Suggestions {...below} /> };
+  return {
+    hero: <EmptyHero winking={winking} firstRun={below.firstRun} />,
+    after: <Suggestions {...below} />,
+  };
 };
 
 /** The whole chat takes dropped files; while files are dragged, report frames let the drop through. */
@@ -227,6 +232,7 @@ export const Conversation = ({
   const { model, transcript } = view;
   const agent = useChatAgent(view.agent);
   const [winking, setWinking] = useState(false);
+  const welcomeTab = useAtomValue(assistantWelcomeTabState);
 
   const { attachments, over, zone } = useChatDrop(
     view.loaded && view.block === null && !agent?.off,
@@ -246,6 +252,7 @@ export const Conversation = ({
     transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
 
   const welcome = empty && !agent && onPage;
+  const firstRun = empty && !agent && !onPage && tab.key === welcomeTab;
 
   const blank = blankParts({
     agent,
@@ -253,6 +260,7 @@ export const Conversation = ({
     winking,
     below: {
       noKey: model.noKey,
+      firstRun,
       record: context.page?.record?.type ?? null,
       onWink: setWinking,
       onPick: (text) =>

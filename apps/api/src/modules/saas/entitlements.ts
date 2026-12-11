@@ -12,6 +12,7 @@ import {
   withSystem,
 } from '@erxes/core-db';
 import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
@@ -19,7 +20,7 @@ import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { syncPluginDataFields } from '~/modules/dataExtensions/pluginFieldSync';
-import { queueInstallJobs } from '~/modules/plugins/pluginJobs';
+import { installJobs, queueInstallJobs } from '~/modules/plugins/pluginJobs';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { grantDefaultPermissions } from '~/modules/roles/defaultGrants';
 import { accessOf, type EntitlementRow, NOT_IN_PLAN } from './access';
@@ -114,15 +115,12 @@ const reconcilePlugins = async (tx: Db, row: EntitlementRow, now = new Date()) =
     : [];
 
   // As an owner installing it: the plugin's `onInstall` jobs run (a copy of core's branches).
-  const jobsOf = new Map(toInstall.map((plugin) => [plugin.name, plugin.manifest?.jobs]));
-
-  await inOrder(made, (installation) =>
+  await inOrder(toInstall, (plugin) =>
     queueInstallJobs(
       tx,
-      installation.orgId,
-      installation.plugin,
-      jobsOf.get(installation.plugin),
-      installation.updatedAt,
+      plugin.name,
+      installJobs(plugin.manifest),
+      made.filter((installation) => installation.plugin === plugin.name),
     ),
   );
 
@@ -342,7 +340,7 @@ export const refreshAllEntitlements = async () => {
   if (!config.saas.enabled) return 0;
 
   const orgs = await withSystem('saas: organisations', (tx) =>
-    tx.select({ id: organizations.id }).from(organizations),
+    tx.select({ id: organizations.id }).from(organizations).where(notDeleted),
   );
 
   let refreshed = 0;

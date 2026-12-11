@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import { AssistantProvider } from './assistantProvider';
+import { Id } from './common';
+import { AgentConversationKey, AssistantThinkingLevel, IntegrationKey, PluginName } from './values';
+
+export const AssistantModelId = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/, 'a model id such as gpt-6-luna');
+
+export const AssistantMessagePart = z.looseObject({ type: z.string() });
+
+export type AssistantMessagePart = z.infer<typeof AssistantMessagePart>;
+
+export const AssistantSendRequest = z
+  .object({
+    threadId: Id.optional(),
+    message: z.object({ parts: z.array(AssistantMessagePart).min(1).max(200) }),
+    provider: AssistantProvider.optional(),
+    model: AssistantModelId.optional(),
+    thinkingLevel: AssistantThinkingLevel.optional(),
+    plugin: PluginName.optional(),
+    agentKey: IntegrationKey.optional(),
+    instance: AgentConversationKey.optional(),
+  })
+  .refine(
+    ({ threadId, ...agent }) =>
+      [agent.plugin, agent.agentKey, agent.instance].filter(Boolean).length ===
+      (threadId || !agent.plugin ? 0 : 3),
+    { message: 'plugin, agentKey and instance go together, without a threadId', path: ['plugin'] },
+  );
+
+export type AssistantSendRequest = z.infer<typeof AssistantSendRequest>;

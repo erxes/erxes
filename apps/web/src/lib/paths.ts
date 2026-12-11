@@ -87,6 +87,9 @@ export const paths = {
     supportAccess: '/settings/support-access',
     recycleBin: '/settings/recycle-bin',
     payments: '/settings/payments',
+    loyaltyPrograms: '/settings/loyalty-programs',
+    loyaltyProgramNew: '/settings/loyalty-programs/new',
+    loyaltyProgramOf: (programId: string) => `/settings/loyalty-programs/${id(programId)}`,
     integrations: '/settings/integrations',
     integration: (key: string) => `/settings/integrations/${id(key)}`,
     integrationTab: (key: string, tab: string) =>
@@ -144,4 +147,5 @@ export const LIST_PATHS = {
   lead: paths.contacts.leads,
   company_lead: paths.contacts.companyLeads,
   product: paths.products.list,
+  ebarimt_receipt: paths.settings.integrationTab('ebarimt', 'activity'),
 } satisfies Record<ViewRecordType, string>;

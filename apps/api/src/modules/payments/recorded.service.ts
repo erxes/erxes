@@ -10,16 +10,19 @@ import { invoiceByDedupeKey } from './invoices.service';
 import { eventPayload, shownInvoice } from './invoiceState';
 import { ebarimtIdOf } from './taxConfig';
 
-/** 400 SPLIT_MISMATCH unless the shares add up, use each method once and `method` has the largest. */
+/**
+ * 400 SPLIT_MISMATCH unless the shares add up to what the methods took (`money`: the payment
+ * less what points paid), use each method once and `method` has the largest.
+ */
 const checkSplit = (
   split: NonNullable<RecordedPayment['split']>,
   method: string,
-  amount: number,
+  money: number,
 ) => {
   const total = split.reduce((sum, share) => sum + share.amount, 0);
 
-  if (total !== amount) {
-    throw fail('SPLIT_MISMATCH', `The split adds up to ${total}, the payment is for ${amount}`);
+  if (total !== money) {
+    throw fail('SPLIT_MISMATCH', `The split adds up to ${total}, the methods took ${money}`);
   }
 
   if (new Set(split.map((share) => share.method)).size !== split.length) {
@@ -37,7 +40,9 @@ const checkSplit = (
  * Records a payment taken outside a gateway (cash, a card terminal, a bank
  * transfer) as an invoice paid in full now. It publishes `core.payment.created`
  * and `core.payment.paid` like a gateway payment, so their subscribers (eBarimt, webhooks,
- * automations, the plugin) treat both alike. Retry-safe with `dedupeKey`.
+ * automations, the plugin) treat both alike. Retry-safe with `dedupeKey`. What loyalty
+ * points the caller spent paid (`pointsAmount`) is kept as a number; points paying all of
+ * it is method `points`.
  */
 export const recordPayment = async (client: Db, input: RecordedPayment) => {
   const existing = input.dedupeKey ? await invoiceByDedupeKey(client, input.dedupeKey) : null;
@@ -45,7 +50,9 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
   // A retry gets what the first call stored, whatever it sends this time.
   if (existing) return existing;
 
-  if (input.split) checkSplit(input.split, input.method, input.amount);
+  const pointsAmount = input.pointsAmount ?? null;
+
+  if (input.split) checkSplit(input.split, input.method, input.amount - (pointsAmount ?? 0));
 
   const currency = input.currency ?? (await getOrganization(client)).currency;
   const ebarimtId = await ebarimtIdOf(client, { ...input, currency });
@@ -57,9 +64,11 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       gatewayId: null,
       method: input.method,
       methodSplit: input.split ?? null,
+      pointsAmount,
       source: sourceOf(caller()),
       referenceType: input.referenceType,
       referenceId: input.referenceId,
+      referenceNumber: input.referenceNumber ?? null,
       amount: input.amount,
       currency,
       description: input.description,
@@ -97,7 +106,7 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       type: 'core.payment.paid',
       entityType: 'payment_invoice',
       entityId: row.id,
-      payload: { ...eventPayload(row), paidAmount: row.amount, gateway: null },
+      payload: { ...eventPayload(row), paidAmount: row.amount, gateway: null, settledFrom: null },
     },
   ]);
   await recordAudit(client, {
@@ -111,6 +120,7 @@ export const recordPayment = async (client: Db, input: RecordedPayment) => {
       method: row.method,
       source: row.source,
       reference: `${row.referenceType}:${row.referenceId}`,
+      ...(row.pointsAmount !== null && { pointsAmount: row.pointsAmount }),
     },
   });
 

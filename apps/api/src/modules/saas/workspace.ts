@@ -36,6 +36,10 @@ const upsertOrganization = async (tx: Transaction, orgId: string, input: SaasWor
 
   const { subdomain, name, country, currency } = input.organization;
 
+  // Enabling it again would let people into a workspace waiting to be removed.
+  if (org?.deletedAt)
+    throw fail('WORKSPACE_DELETED', 'The workspace was deleted: restore it first');
+
   if (!org) {
     if (!input.owner) throw fail('OWNER_REQUIRED', 'A new workspace needs its owner');
 
@@ -119,6 +123,8 @@ export const workspaceUsage = (orgId: string) =>
       subdomain: org.subdomain,
       name: org.name,
       organizationStatus: row?.orgStatus ?? 'active',
+      deletedAt: org.deletedAt?.toISOString() ?? null,
+      purgeAt: org.purgeAt?.toISOString() ?? null,
       checkedAt: row && row.fetchedAt.getTime() > 0 ? row.fetchedAt.toISOString() : null,
       usage: { teamMembers: members },
       plugins: installed,

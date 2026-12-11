@@ -1274,6 +1274,16 @@
         }
       }
     },
+    "workspace": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/workspace"
+        }
+      }
+    },
     "updateAppearance": {
       "~orpc": {
         "errorMap": {},
@@ -2290,6 +2300,16 @@
         }
       }
     },
+    "points": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/portal/me/points"
+        }
+      }
+    },
     "logins": {
       "~orpc": {
         "errorMap": {},
@@ -2958,6 +2978,16 @@
         }
       }
     },
+    "text": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/files/{id}/text"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},
@@ -3129,6 +3159,120 @@
         "route": {
           "method": "POST",
           "path": "/license/refresh"
+        }
+      }
+    }
+  },
+  "loyalty": {
+    "balance": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/balance"
+        }
+      }
+    },
+    "entries": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/entries"
+        }
+      }
+    },
+    "earn": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/earn"
+        }
+      }
+    },
+    "spend": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/spend"
+        }
+      }
+    },
+    "reverse": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/reverse"
+        }
+      }
+    },
+    "adjust": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/adjust"
+        }
+      }
+    },
+    "setTier": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/set-tier"
+        }
+      }
+    }
+  },
+  "loyaltyPrograms": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/loyalty/programs"
+        }
+      }
+    },
+    "create": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/programs"
+        }
+      }
+    },
+    "update": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/loyalty/programs/{id}"
+        }
+      }
+    },
+    "archive": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/loyalty/programs/{id}/archive"
         }
       }
     }
@@ -3432,16 +3576,6 @@
         }
       }
     },
-    "receipts": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/ebarimt/receipts"
-        }
-      }
-    },
     "sync": {
       "~orpc": {
         "errorMap": {},
@@ -3489,6 +3623,26 @@
         "route": {
           "method": "GET",
           "path": "/ebarimt/companies/{no}"
+        }
+      }
+    },
+    "receipts": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/receipts"
+        }
+      }
+    },
+    "receiptDays": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/receipts/days"
         }
       }
     },
@@ -3559,6 +3713,96 @@
         "route": {
           "method": "POST",
           "path": "/ebarimt/receipts/{id}/email"
+        }
+      }
+    },
+    "productRules": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/product-rules"
+        }
+      }
+    },
+    "createProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/product-rules"
+        }
+      }
+    },
+    "updateProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/product-rules/{id}"
+        }
+      }
+    },
+    "removeProductRule": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/product-rules/{id}"
+        }
+      }
+    },
+    "productGroups": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/product-groups"
+        }
+      }
+    },
+    "createProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/product-groups"
+        }
+      }
+    },
+    "updateProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/product-groups/{id}"
+        }
+      }
+    },
+    "removeProductGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/product-groups/{id}"
+        }
+      }
+    },
+    "taxInfo": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/ebarimt/tax-info"
         }
       }
     }

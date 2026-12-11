@@ -123,8 +123,11 @@ const {
   BUCKET_IN_USE,
   BUCKET_NOT_ALLOWED,
   BUCKET_REFUSED,
+  FILE_BUSY,
+  FILE_NOT_TEXT,
   FILE_TOO_LARGE,
   FILE_TYPE_NOT_ALLOWED,
+  FILE_UNREADABLE,
   LIMIT_EXCEEDED,
   MASS_DELETE_STOPPED,
   UPLOAD_CHANGED,
@@ -193,6 +196,17 @@ export const filesContract = {
     })
     .input(z.object({ id: Id }))
     .output(FileInfo.extend({ downloadUrl: z.string().nullable() })),
+  text: base
+    .errors({ FILE_BUSY, FILE_NOT_TEXT, FILE_UNREADABLE })
+    .route({
+      method: 'GET',
+      path: '/files/{id}/text',
+      summary: "Read a file's text",
+      description:
+        'The text of a PDF, Word, Excel, CSV, JSON, Markdown or text file, up to 2,000,000 characters (truncated says there is more). 400 FILE_NOT_TEXT for any other type, 400 FILE_TOO_LARGE, 400 FILE_UNREADABLE with the reason (locked, scanned, damaged), 429 FILE_BUSY while others are read: try again',
+    })
+    .input(z.object({ id: Id }))
+    .output(z.object({ name: z.string(), text: z.string(), truncated: z.boolean() })),
   list: base
     .route({
       method: 'GET',

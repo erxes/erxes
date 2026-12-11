@@ -11,7 +11,7 @@ import {
 import { refusal } from './results';
 import { enterScope } from '@erxes/core-db';
 import { decideKeyCall } from '~/http/access';
-import { fileText } from '~/modules/assistant/attachments';
+import { ownFileText } from '~/modules/assistant/fileText';
 
 export const programLimits = (limits: CodeLimits) =>
   `readFile(id) returns { name, text, truncated } of a file you uploaded or attached: its first 2 million characters, with truncated true when there is more. The program has no network or timers, stops after ${limits.timeMs / 1000} seconds or ${limits.hostCalls} calls, and returns at most ${limits.outputChars} characters.`;
@@ -34,7 +34,7 @@ export const readOwnFile = async (scope: ToolScope, id: string) => {
 
   if (!opensFiles(member)) return refusal('DENIED', "This key's access doesn't open files");
 
-  return enterScope(member, scope.orgId, () => fileText(scope.orgId, id));
+  return enterScope(member, scope.orgId, () => ownFileText(scope.orgId, id));
 };
 
 const callFromProgram = async (

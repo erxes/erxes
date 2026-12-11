@@ -134,6 +134,7 @@
     "api-keys": "API keys",
     "mcp": "MCP server",
     "payments": "Payments",
+    "loyalty-programs": "Loyalty programmes",
     "recycle-bin": "Recycle bin",
     "plan": "Plan",
     "license": "License",
@@ -600,6 +601,7 @@
     "detail": "Detail",
     "activity": "Activity",
     "fields": "Fields",
+    "points": "Points",
     "untitled": "Untitled",
     "extension-not-saved": "{{title}} was not saved",
     "chat": {
@@ -837,8 +839,8 @@
   "empty-list-hint": "Add one, or change the filters and search.",
   "avatar": {
     "change": "Change picture",
-    "title": "Picture",
-    "remove": "Remove"
+    "not-image": "Pick an image file",
+    "remove": "Remove picture"
   },
   "query-state": {
     "retry": "Try again"

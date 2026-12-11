@@ -83,9 +83,13 @@ describe('self-authored skills', () => {
       own: [expect.objectContaining({ name: WEEKLY.name, author: 'agent' })],
       builtIn: [],
     });
-    expect(
-      (await t.owner().agents.skills({ id: (await teamAgent(t.owner(), 'Clerk')).id })).builtIn,
-    ).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'create-report' })]));
+
+    const teamBuiltIn = (
+      await t.owner().agents.skills({ id: (await teamAgent(t.owner(), 'Clerk')).id })
+    ).builtIn.map(({ name }) => name);
+
+    expect(teamBuiltIn).toContain('create-report');
+    expect(teamBuiltIn).not.toContain('workspace-setup');
 
     model.script(() => ({ text: 'Hello' }));
     await t

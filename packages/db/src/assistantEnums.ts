@@ -22,6 +22,8 @@ export const ASSISTANT_THINKING_LEVELS = [
 
 export const ASSISTANT_THINKING_KINDS = ['effort', 'toggle', 'budget', 'fixed', 'none'] as const;
 
+export const ASSISTANT_THREAD_PURPOSES = ['member-welcome'] as const;
+
 export const ASSISTANT_RECORD_TYPES = [
   'customer',
   'company',
@@ -53,6 +55,10 @@ export const ASSISTANT_TEXT_TYPES = [
 ] as const;
 
 export const ASSISTANT_ARTIFACT_FORMATS = ['html', 'csv', 'markdown'] as const;
+
+export const ASSISTANT_PAGE_ACTION_KINDS = ['open', 'point', 'fill', 'tour'] as const;
+
+export const ASSISTANT_TOUR_ADVANCES = ['next', 'click'] as const;
 
 export const ASSISTANT_PROGRAM_FAILURES = ['TIMEOUT', 'OUT_OF_MEMORY', 'PROGRAM_ERROR'] as const;
 

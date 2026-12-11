@@ -4,7 +4,7 @@ import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import { createTanstackQueryUtils, type RouterUtils } from '@orpc/tanstack-query';
 import DataLoader from 'dataloader';
 import type { ERRORS, ErrorCode } from './errors';
-import type { coreContract } from './index';
+import type { coreContract } from './coreContract';
 import { coreRoutes } from './routes';
 import { CORE_API_PREFIX } from './values';
 

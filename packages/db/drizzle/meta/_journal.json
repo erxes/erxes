@@ -1310,6 +1310,48 @@
       "when": 1796781124605,
       "tag": "0186_free_deleted_workspace_subdomains",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1796783083355,
+      "tag": "0187_organization_deleted_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1796783648421,
+      "tag": "0188_ebarimt_product_rules_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1796786016521,
+      "tag": "0189_organization_purge_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1796786181344,
+      "tag": "0190_loyalty",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1796793375962,
+      "tag": "0191_assistant_thread_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1796884941897,
+      "tag": "0192_company_registration_number",
+      "breakpoints": true
     }
   ]
 }

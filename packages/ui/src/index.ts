@@ -59,6 +59,8 @@ export { useFieldControl } from './components/field-control';
 
 export { Form } from './components/form';
 
+export { mountedForms } from './components/form-fill';
+
 export { HoverCard } from './components/hover-card';
 
 export { IconTip } from './components/icon-tip';
@@ -440,8 +442,10 @@ export {
   type TDraftExtensionSave,
   type TIntegrationTab,
   type TIntegrationUI,
+  type TOnboardingCard,
   type TPanelRecordType,
   type TPluginIntegration,
+  type TPluginOnboarding,
   type TPluginReport,
   type TPluginReportProps,
   type TPluginSettingsPage,

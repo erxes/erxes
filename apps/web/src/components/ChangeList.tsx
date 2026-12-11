@@ -31,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
   industry: 'Industry',
   size: 'Size',
   businessType: 'Business type',
+  registrationNumber: 'Register number',
 };
 
 export interface Lookups {

@@ -41,6 +41,9 @@ const COMPANY_COLUMNS: Column[] = [
   column('size', 'Employees', { aliases: ['size', 'employee count', 'ажилчдын тоо'] }),
   column('businessType', 'Business type', { default: false }),
   column('code', 'Code', { default: false, aliases: ['код'] }),
+  column('registrationNumber', 'Register number', {
+    aliases: ['register', 'registration number', 'регистр', 'регистрийн дугаар'],
+  }),
   column('description', 'Description', { default: false, aliases: ['notes', 'тайлбар'] }),
 ];
 

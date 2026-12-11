@@ -4,21 +4,17 @@ import {
   PluginAgentSetup,
   PluginAgentSetupRequest,
 } from '@erxes/core-contract';
-import { apiKeys, currentScope, customers, type Db, newId, portals, withOrg } from '@erxes/core-db';
+import { apiKeys, currentScope, customers, type Db, portals, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { memberOf } from '~/http/auth';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
-import { jsonOf } from '~/modules/apiTools/results';
 import { pluginPermissionsOf } from '~/modules/plugins/installations.service';
-import {
-  activeInstallation,
-  deliverToPlugin,
-  PluginAnswered,
-} from '~/modules/plugins/pluginDelivery';
+import { activeInstallation, PluginAnswered } from '~/modules/plugins/pluginDelivery';
 import { type Agent, pluginAgentName } from './agent';
 import { agentSetup, servedSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
+import { callPluginAgent, pluginKnowledge } from './pluginAgentCall';
 import {
   declaredAgent,
   pluginAgentConversation,
@@ -26,12 +22,8 @@ import {
   threadMember,
 } from './pluginAgentScope';
 
-const CORE_AGENT_TYP = 'erxes-core-agent+jwt';
-
 /** The most a setup answer may hold: instructions run to 12,000 characters. */
 const SETUP_MAX_BYTES = 64_000;
-
-const SETUP_TIMEOUT_MS = 10_000;
 
 const log = logger.child({ component: 'agents' });
 
@@ -48,17 +40,13 @@ const setupFailed = (plugin: string, why: string) => {
 
 /** Asks the plugin what the conversation runs with, outside any transaction. */
 const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRequest) => {
-  const answer = await deliverToPlugin({
+  const answer = await callPluginAgent({
     plugin,
     url,
-    path: `/agents/${request.key}/setup`,
+    key: request.key,
+    ask: 'setup',
     orgId: request.orgId,
-    kind: 'agent',
-    id: newId(),
-    body: JSON.stringify(PluginAgentSetupRequest.parse(request)),
-    typ: CORE_AGENT_TYP,
-    headers: { 'User-Agent': 'erxes-agents/1' },
-    timeoutMs: SETUP_TIMEOUT_MS,
+    body: PluginAgentSetupRequest.parse(request),
     maxBytes: SETUP_MAX_BYTES,
   }).catch((error: unknown) => {
     if (error instanceof PluginAnswered && error.status === 403) {
@@ -68,7 +56,7 @@ const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRe
     throw setupFailed(plugin, error instanceof Error ? error.message : String(error));
   });
 
-  const parsed = PluginAgentSetup.safeParse(jsonOf(answer));
+  const parsed = PluginAgentSetup.safeParse(answer);
 
   if (!parsed.success) {
     const issues = parsed.error.issues.map(
@@ -159,6 +147,9 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
           owner: { ownerKind: 'plugin_agent', ownerId: `${plugin}.${key}` },
           trusted: setup.audience === 'team',
           member: userId ? () => Promise.resolve(userId) : runMember,
+          ...(setup.knowledge
+            ? { searchKnowledge: pluginKnowledge(plugin, url, scope.orgId, conversation) }
+            : {}),
           finished: async ({ answer, blocks, handOff, usage }) => {
             const finished = PluginAgentFinished.parse({ ...to, answer, blocks, usage });
 

@@ -145,4 +145,30 @@ describe('assistant built-in skills', () => {
     expect(first ? systemOf(first) : '').not.toContain('KPI row');
     expect(model.lastToolResult()).toContain('KPI row');
   });
+
+  it('keeps workspace setup a skill the assistant loads when the owner asks, with their onboarding answers', async () => {
+    await t
+      .owner()
+      .assistant.saveMemory({ key: 'business_profile', content: 'Café or restaurant' });
+    await t.owner().assistant.saveMemory({ key: 'first_goal', content: 'Import customers' });
+    model.script(
+      inSteps({ tool: 'loadSkill', input: { name: 'workspace-setup' } }, { text: 'Done.' }),
+    );
+
+    await ask('Set up Acme with me. Business: Café or restaurant. First: Import customers.');
+
+    const first = model.chats().at(-2);
+    const system = first ? systemOf(first) : '';
+
+    expect(system).toContain('workspace-setup');
+    expect(system).toContain('business_profile: Café or restaurant');
+    expect(system).toContain('first_goal: Import customers');
+    expect(system).not.toContain('/welcome');
+    expect(system).not.toContain('listConnectable before you offer anything');
+    expect(model.lastToolResult()).toContain('listConnectable before you offer anything');
+    expect(model.lastToolResult()).toContain('under first_goal');
+    expect((await t.owner().assistant.skills()).builtIn.map(({ name }) => name)).toContain(
+      'workspace-setup',
+    );
+  });
 });

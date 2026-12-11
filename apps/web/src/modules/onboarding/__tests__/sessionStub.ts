@@ -2,6 +2,9 @@ export const stubbed = {
   hasPassword: false,
   fullName: null as string | null,
   username: null as string | null,
+  role: 'owner',
+  denied: [] as string[],
+  permissions: [] as string[],
 };
 
 export const sessionModule = {
@@ -12,13 +15,13 @@ export const sessionModule = {
       fullName: stubbed.fullName,
       username: stubbed.username,
       avatarUrl: null,
-      role: 'owner',
+      role: stubbed.role,
       onboardedAt: null,
     },
     organization: { id: 'o1', name: 'Acme' },
-    permissions: [],
+    permissions: stubbed.permissions,
     hasPassword: stubbed.hasPassword,
   }),
-  useCan: () => () => true,
+  useCan: () => (action: string) => !stubbed.denied.includes(action),
   useSessionQuery: () => ({ refetch: () => Promise.resolve() }),
 };

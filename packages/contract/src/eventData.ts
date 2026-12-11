@@ -1,4 +1,4 @@
-import { LEAD_EVENTS } from '@erxes/core-db/enums';
+import { LEAD_EVENTS, SETTLEABLE_STATUSES } from '@erxes/core-db/enums';
 import { z } from 'zod';
 import { InvoiceLine } from './invoiceLines';
 import { MethodShare } from './paymentMethods';
@@ -36,6 +36,8 @@ const InvoicePayload = z.object({
   referenceId: text('For (record id)'),
   metadata: z.record(z.string(), z.unknown()),
   lines: z.array(InvoiceLine).meta({ title: 'Lines' }),
+  // What loyalty points paid of `amount`, in money (the caller spent them first); null: none.
+  pointsAmount: z.number().nullable().meta({ title: 'Paid with points' }),
 });
 
 export const INVOICE_DATA = { record: 'Invoice', payload: InvoicePayload } as const;
@@ -45,6 +47,11 @@ export const INVOICE_PAID_DATA = {
   payload: InvoicePayload.extend({
     paidAmount: number('Paid amount'),
     gateway: maybeText('Paid through'),
+    // The invoice's status when the payment came: `pending`, or `cancelled` or `expired` when the
+    // payer paid after it ended. By then the caller had given the points back, so `paidAmount` is
+    // the gateway's money alone and `pointsAmount` is null. Null: recorded as paid
+    // (`recordPayment`).
+    settledFrom: z.enum(SETTLEABLE_STATUSES).nullable().meta({ title: 'Paid while' }),
   }),
 } as const;
 
@@ -52,7 +59,10 @@ export const INVOICE_REFUNDED_DATA = {
   record: 'Invoice',
   payload: InvoicePayload.extend({
     refundId: text('Refund'),
+    // The money this refund sent back; what it gave back in points is `refundPointsAmount`, and
+    // `refundedAmount` counts both.
     refundAmount: number('Refunded now'),
+    refundPointsAmount: z.number().nullable().meta({ title: 'Refunded now in points' }),
     refundedAmount: number('Refunded in all'),
     full: z.boolean().meta({ title: 'Refunded in full' }),
     method: text('Refunded through'),

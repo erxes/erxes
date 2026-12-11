@@ -1,21 +1,3 @@
-const SETUP_STARTED = '2026-12-07T00:00:00.000Z';
-
-export type Made = { id: string; key: string; createdAt: string; updatedAt: string };
-
-export const made = (id: string, key = id): Made => ({
-  id,
-  key,
-  createdAt: '2026-12-07T00:01:00.000Z',
-  updatedAt: '2026-12-07T00:01:00.000Z',
-});
-
-export const earlier = (id: string, key = id): Made => ({
-  id,
-  key,
-  createdAt: '2026-12-01T00:00:00.000Z',
-  updatedAt: '2026-12-01T00:00:00.000Z',
-});
-
 export const OPENAI = {
   key: 'openai',
   plugin: null,
@@ -36,14 +18,11 @@ export const OPENAI = {
   actions: [],
 };
 
-export const threadRow = (id: string) => ({
-  id,
-  title: null,
-  actsAs: null,
-  plugin: null,
-  agentKey: null,
-  instance: null,
-  pinned: false,
-  createdAt: SETUP_STARTED,
-  updatedAt: SETUP_STARTED,
-});
+export const CORE_GOALS = [
+  'Import customers: From Excel or CSV',
+  'Track leads: From first contact to sale',
+  'Add products: Names, prices, categories',
+  'Message customers: Email or SMS to many',
+  'Automate routine work: Follow-ups that send themselves',
+  'Look around first: Set up later',
+];

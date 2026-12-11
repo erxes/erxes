@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Appearance, appearanceContract } from './authAppearance';
 import { base } from './authBase';
 import { twoFactorContract } from './authTwoFactor';
+import { workspaceContract } from './authWorkspace';
 import { isoDate } from './common';
 import { ERRORS } from './errors';
 import { NewPassword, PluginName } from './values';
@@ -184,6 +185,7 @@ export const authContract = {
     )
     .output(Session),
   ...twoFactorContract,
+  ...workspaceContract,
   ...appearanceContract,
   signOutEverywhere: base
     .route({

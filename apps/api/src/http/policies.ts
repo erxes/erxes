@@ -4,6 +4,7 @@ import { MESSAGING_ACCESS } from './messagingPolicies';
 import { MEMBER, needs, type Policy, type ProcedurePath, PUBLIC } from './policyRules';
 import { CUSTOMER_ACCESS } from './customerPolicies';
 import { DATA_EXTENSION_ACCESS } from './dataExtensionPolicies';
+import { LOYALTY_ACCESS } from './loyaltyPolicies';
 import { PAYMENT_ACCESS } from './paymentPolicies';
 import { SUPPORT_ACCESS } from './supportPolicies';
 import { INTEGRATION_ACCESS } from './integrationPolicies';
@@ -32,7 +33,7 @@ export const ACCESS = {
   'activities.importNote': { plugin: 'activities:write' },
 
   // Members pick agents (frontline's bot); admins make them. A plugin sends to any agent.
-  'agents.list': needs('assistant.chat'),
+  'agents.list': { member: 'assistant.chat', plugin: 'agents:run' },
   'agents.get': needs('assistant.chat'),
   'agents.create': needs('assistant.manage'),
   'agents.update': needs('assistant.manage'),
@@ -42,11 +43,11 @@ export const ACCESS = {
   // A plugin reads and restarts only the conversations it talks in.
   'agents.runs': { member: 'assistant.manage', plugin: 'installed' },
   'agents.restart': { member: 'assistant.manage', plugin: 'installed' },
-  'agents.memories': needs('assistant.manage'),
+  'agents.memories': { member: 'assistant.manage', plugin: 'agents:run' },
   'agents.saveMemory': needs('assistant.manage'),
   'agents.removeMemory': needs('assistant.manage'),
   'agents.clearMemories': needs('assistant.manage'),
-  'agents.skills': needs('assistant.manage'),
+  'agents.skills': { member: 'assistant.manage', plugin: 'agents:run' },
   'agents.saveSkill': needs('assistant.manage'),
   'agents.removeSkill': needs('assistant.manage'),
   // A plugin runs its own agents, with the owner's approval to spend the AI provider's credit.
@@ -159,6 +160,7 @@ export const ACCESS = {
   'files.createUpload': { member: 'any', plugin: 'files:write' },
   'files.complete': { member: 'any', plugin: 'files:write' },
   'files.get': { member: 'any', plugin: 'files:read' },
+  'files.text': { plugin: 'files:read' },
   'files.list': { member: 'any', plugin: 'files:read' },
   'files.remove': { member: 'any', plugin: 'files:write' },
   'files.settings': needs('settings.manage'),
@@ -275,6 +277,8 @@ export const ACCESS = {
   'automations.cancelRun': needs('automations.manage'),
 
   ...PAYMENT_ACCESS,
+
+  ...LOYALTY_ACCESS,
 
   ...SUPPORT_ACCESS,
 

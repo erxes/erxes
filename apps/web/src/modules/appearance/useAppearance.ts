@@ -14,6 +14,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   navPosition: 'start',
   frameColor: 'indigo',
   animate: true,
+  startPage: null,
 };
 
 /** The member's choices with the defaults filled in, so a session without them still draws. */
@@ -50,5 +51,10 @@ export const useAppearance = () => {
     }),
   );
 
-  return { appearance, setAppearance: (change: Partial<Appearance>) => update.mutate(change) };
+  return {
+    appearance,
+    saving: update.isPending,
+    setAppearance: (change: Partial<Appearance>, then?: () => void) =>
+      update.mutate(change, { onSuccess: () => then?.() }),
+  };
 };

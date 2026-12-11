@@ -75,9 +75,11 @@ type TListDisplayOption
 type TListFilterField
 type TListFilterProps
 type TListViews
+type TOnboardingCard
 type TPanelRecordType
 type TPluginIntegration
 type TPluginListType
+type TPluginOnboarding
 type TPluginReport
 type TPluginReportProps
 type TPluginSettingsPage
@@ -290,6 +292,7 @@ value loadPhoneFormatter
 value localTimeZone
 value meFirst
 value memberName
+value mountedForms
 value oneOf
 value parseDateRangeFromString
 value pluginFetch

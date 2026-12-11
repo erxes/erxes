@@ -246,6 +246,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `InputGroup.{Addon, Input, Textarea}` An input or textarea with an icon or button inside the same box.
 - `<Kbd variant>` A keyboard key, such as a shortcut in a tooltip or menu.
 - `<Label variant htmlFor>` A form control's label, a native `<label>` since Base UI has none.
+- `mountedForms()` The `Form`s mounted now, newest first.
 - `<MultipleSelector>` Picks several options from a list, shown as removable badges.
 - `type MultiSelectOption { value, label }` One option of `MultipleSelector`: its value and the label shown.
 - `Popover.{Trigger, Content, Close}` A floating box anchored to its trigger, for a picker or a few controls.
@@ -301,8 +302,10 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `type TFieldGroupLimit { key, label, options }` One thing a plugin's field groups can be limited to.
 - `type TIntegrationTab { value, label, component }` A tab on an integration's page.
 - `type TIntegrationUI { key, logo, tabs }` An integration package's logo and tabs in Settings › Integrations.
+- `type TOnboardingCard { key, label, hint, icon }` A plugin's card on a question of a new member's onboarding.
 - `type TPanelRecordType { contentType, title, newTitle, icon, detailPath, … }` A record type a plugin shows in core's side panel.
 - `type TPluginIntegration { key, icon, tabs }` The icon and tabs of a plugin integration in Settings › Integrations.
+- `type TPluginOnboarding { roles, businessKinds, goals }` The cards a plugin puts first on core's onboarding questions.
 - `type TPluginReport { name, title, icon, permission, component }` A plugin's report in core's Reports app, at `/reports/<plugin>/<name>`.
 - `type TPluginReportProps { crumbs }` What a plugin report is given: the trail to it, for its breadcrumb.
 - `type TPluginSettingsPage { path, label, icon }` A plugin's settings page; core's settings link the first one.

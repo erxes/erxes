@@ -1,12 +1,26 @@
 import {
   type Db,
+  ebarimtProductGroups,
+  ebarimtProductRules,
   ebarimtReceipts,
   ebarimtSettings,
   paymentInvoices,
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
+import { pointsRefunded } from '~/modules/payments/pointsRefunded';
 import { firstBarcode } from '~/modules/products/productBarcodes';
 import { type ProductInfo } from './build';
 import { ownReceiptPlugins } from './plugins';
@@ -72,12 +86,27 @@ export const anyActive = async (tx: Db) => {
   return Boolean(row);
 };
 
-/** What the invoice still holds: paid less refunded (nothing unless it was paid). */
-export const keptAmount = (invoice: InvoiceRow) =>
-  invoice.status === 'paid' ? (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount : 0;
+/**
+ * What the invoice's receipt is for: what it still holds (paid less refunded, money and points
+ * alike), of which loyalty points pay `points` (what they paid less what refunds gave back as
+ * points). Nothing unless it is paid and gets a receipt: an issued one is returned.
+ */
+const keptOf = (invoice: InvoiceRow & { pointsRefunded: number }) =>
+  invoice.status === 'paid' && invoice.taxReceipt
+    ? {
+        amount: (invoice.paidAmount ?? invoice.amount) - invoice.refundedAmount,
+        points: (invoice.pointsAmount ?? 0) - invoice.pointsRefunded,
+      }
+    : { amount: 0, points: 0 };
+
+/** What the receipt comes to before lines left off it: less the points, when they are a discount. */
+export const receiptAmount = (read: {
+  kept: { amount: number; points: number };
+  settings: Pick<SettingsRow, 'pointsAs'>;
+}) => read.kept.amount - (read.settings.pointsAs === 'discount' ? read.kept.points : 0);
 
 /** The products of the lines: code, short name, barcode, unit and the categories they sit in. */
-const productInfo = async (tx: Db, ids: string[]) => {
+export const productInfo = async (tx: Db, ids: string[]) => {
   if (!ids.length) return new Map<string, ProductInfo>();
 
   const rows = await tx
@@ -87,6 +116,7 @@ const productInfo = async (tx: Db, ids: string[]) => {
       shortName: products.shortName,
       barcode: firstBarcode(products.id),
       unit: products.unit,
+      parentId: products.parentId,
       categoryId: products.categoryId,
     })
     .from(products)
@@ -96,14 +126,14 @@ const productInfo = async (tx: Db, ids: string[]) => {
 
   const ancestors = categoryIds.length
     ? await tx.execute<{ id: string; path: string[] }>(sql`
-        with recursive up(id, category_id) as (
-          select id, id from ${productCategories} where ${inArray(productCategories.id, categoryIds)}
+        with recursive up(id, category_id, depth) as (
+          select id, id, 0 from ${productCategories} where ${inArray(productCategories.id, categoryIds)}
           union all
-          select up.id, c.parent_id from up
+          select up.id, c.parent_id, up.depth + 1 from up
           join ${productCategories} c on c.id = up.category_id
           where c.parent_id is not null
         )
-        select id, array_agg(category_id) as path from up group by id
+        select id, array_agg(category_id order by depth) as path from up group by id
       `)
     : { rows: [] };
 
@@ -117,16 +147,52 @@ const productInfo = async (tx: Db, ids: string[]) => {
         shortName: row.shortName,
         barcode: row.barcode,
         unit: row.unit,
+        parentId: row.parentId,
         categoryPath: (row.categoryId && paths.get(row.categoryId)) || [],
       },
     ]),
   );
 };
 
+/**
+ * The product rules config `settingsId` taxes by (its own and every config's), oldest first: a
+ * tie between equally close rules goes to the oldest. Without a config, every rule.
+ */
+export const rulesOf = (tx: Db, settingsId?: string) =>
+  tx
+    .select()
+    .from(ebarimtProductRules)
+    .where(
+      settingsId
+        ? or(
+            sql`cardinality(${ebarimtProductRules.settingsIds}) = 0`,
+            arrayContains(ebarimtProductRules.settingsIds, [settingsId]),
+          )
+        : undefined,
+    )
+    .orderBy(asc(ebarimtProductRules.createdAt), asc(ebarimtProductRules.id));
+
+/** The active product groups of the invoice's products, in the order they apply. */
+const groupsOf = (tx: Db, productIds: string[]) =>
+  productIds.length
+    ? tx
+        .select()
+        .from(ebarimtProductGroups)
+        .where(
+          and(
+            eq(ebarimtProductGroups.isActive, true),
+            inArray(ebarimtProductGroups.mainProductId, productIds),
+            inArray(ebarimtProductGroups.subProductId, productIds),
+          ),
+        )
+        // The order the list shows them in (sort, then id), so the first listed pairs first.
+        .orderBy(asc(ebarimtProductGroups.sortOrder), asc(ebarimtProductGroups.id))
+    : [];
+
 /** Everything a sync reads before calling out, or null when the invoice needs nothing. */
 export const readForSync = async (tx: Db, invoiceId: string) => {
   const [invoice] = await tx
-    .select()
+    .select({ ...getTableColumns(paymentInvoices), pointsRefunded })
     .from(paymentInvoices)
     .where(eq(paymentInvoices.id, invoiceId))
     .limit(1);
@@ -152,9 +218,14 @@ export const readForSync = async (tx: Db, invoiceId: string) => {
 
   return {
     invoice,
+    kept: keptOf(invoice),
     settings,
     off,
     active,
-    products: await productInfo(tx, ids),
+    catalog: {
+      products: await productInfo(tx, ids),
+      rules: await rulesOf(tx, settings.id),
+      groups: await groupsOf(tx, ids),
+    },
   };
 };

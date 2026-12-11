@@ -18,11 +18,15 @@ export type CoreClient = ContractRouterClient<typeof coreContract>;
 export type CoreInputs = InferContractRouterInputs<typeof coreContract>;
 
 /**
- * Who calls: a bearer token, a member (a token at their current session
- * version on every call, so it outlives password changes), or the `hr` test
- * plugin, which first trades its client secret for a token for `org`.
+ * Who calls: a bearer token, one asked for on every call, a member (a token at their current
+ * session version on every call, so it outlives password changes), or the `hr` test plugin,
+ * which first trades its client secret for a token for `org`.
  */
-export type TestCaller = string | { user: string; org: string } | { plugin: string; org?: string };
+export type TestCaller =
+  | string
+  | (() => Promise<string>)
+  | { user: string; org: string }
+  | { plugin: string; org?: string };
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
@@ -85,6 +89,8 @@ export const useTestServer = (log?: Logger) => {
           if (caller === undefined) return {};
 
           if (typeof caller === 'string') return bearer(caller);
+
+          if (typeof caller === 'function') return bearer(await caller());
 
           if ('user' in caller) return bearer(await currentToken(caller.user, caller.org));
 

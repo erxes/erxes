@@ -31,6 +31,26 @@
  *   });
  *   await core.forOrg(orgId).payments.refund({ id: invoice.id, reason: 'Out of stock' });
  *
+ * Loyalty points (scopes `loyalty:read`, `loyalty:write`; subscribe to `core.loyalty.changed`):
+ * core keeps the ledger of whole points, per programme a member set up to name the plugin; the
+ * plugin decides what earns how much. Paying with points: spend them, then record the payment
+ * (or create the invoice) with `pointsAmount`, their money worth. Reverse the spend only when core
+ * refused that call or the invoice ended (`core.payment.cancelled`, `core.payment.expired`); after
+ * a timeout, call again with the same keys, since the invoice may exist and count the points.
+ * Each payment attempt has its own keys, for the spend, the invoice and the reversal: an old key
+ * answers what it did the first time (a reversed spend, an ended invoice) and does nothing new.
+ *
+ *   const owner = { programId, ownerType: 'customer' as const, ownerId: customerId };
+ *   await core.forOrg(orgId).loyalty.earn({ ...owner, points: 120, dedupeKey: `order:${order.id}:earn` });
+ *   const pay = `order:${order.id}:pay:${attempt}`;   // a new attempt after a reversal: attempt + 1
+ *   await core.forOrg(orgId).loyalty.spend({ ...owner, points, dedupeKey: `${pay}:points` });
+ *   await core.forOrg(orgId).payments.createInvoice({ ...sale, pointsAmount, dedupeKey: pay });  // sale: the input above
+ *   // Later, in the events handler (or at once when core refused the createInvoice call):
+ *   if (event.type === 'core.payment.cancelled' || event.type === 'core.payment.expired')
+ *     await core.forOrg(orgId).loyalty.reverse({ reverses: `${pay}:points`, dedupeKey: `${pay}:back` });
+ *
+ * In tests, `loyaltyDouble()` from `@erxes/plugin-sdk/testing` stands in for core's loyalty.
+ *
  * Products (scopes `products:read`, `products:write`): one catalog per organisation, shared by plugins.
  * Prices are integers in the organisation's currency's smallest unit (`organizations.current()`).
  *
@@ -164,10 +184,11 @@
  *
  * Files that need no token at all (product images) go under `/public`.
  *
- * Tiers on SaaS (erxes.io: free / plus / pro; self-hosted: pro, full):
+ * Tiers on SaaS (erxes.io: free / plus / pro; new.erxes.io: starter / plus / pro; self-hosted: pro, full):
  *
  *   const member = await verifyPluginSession(token, { coreUrl, plugin: 'hr' });
- *   if (member.tier === 'free' && employees >= 20) throw new Error('Upgrade to Plus for more employees');
+ *   const lowest = member.tier === 'free' || member.tier === 'starter';
+ *   if (lowest && employees >= 20) throw new Error('Upgrade to Plus for more employees');
  *   if (!member.canChange()) throw new Error('HR is read-only: buy it again on erxes.io');
  *   // member.bundles: the bundle codes live on Stripe, one per bundle bought (self-hosted: [])
  *   // server-side jobs: await core.forOrg(orgId).saas.pluginPlan() → { saas, tier, access, bundles }
@@ -217,6 +238,11 @@
  *     const asked = await verifyCoreAgentSetup(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
  *     const answer: PluginAgentSetupAnswer = { instructions: await instructionsOf(asked.orgId, asked.instance) };
  *     res.json(answer);                  // also provider, model, keyId, web, audience, portalId, customerId
+ *   });
+ *   // With `knowledge: true` in the setup, the agent searches the plugin's own articles:
+ *   app.post('/api/agents/:key/knowledge', express.text({ type: '*\/*' }), async (req, res) => {
+ *     const asked = await verifyCoreAgentKnowledge(req.headers.authorization, req.body, { coreUrl, plugin: 'frontline' });
+ *     res.json({ data: await passagesFor(asked.orgId, asked.instance, asked.query) });   // [{ title, text, url }]
  *   });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
  *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
@@ -304,6 +330,8 @@
  * `agentKeyId` as `p_agent_key_id`), `core_record_audit()` and
  * `core_live_signal()` inside their own transactions.
  */
+
+export * from './agents';
 
 export * from './client';
 
