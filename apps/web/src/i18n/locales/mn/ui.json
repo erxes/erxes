@@ -139,10 +139,16 @@
     "font-size": "Фонтын хэмжээ",
     "gallery": "Галерей",
     "gallery-hint": "Олон зурагтай галерейн тор оруулах",
+    "gallery-layout": {
+      "carousel": "Гүйдэг зураг",
+      "grid": "Тор",
+      "thumbnails": "Жижиг зурагтай гүйдэг зураг"
+    },
     "gallery-upload-failed": "Эдгээр галерейн зургийг байршуулж чадсангүй",
     "header-column": "Толгой багана",
     "header-row": "Толгой мөр",
     "image": "Зураг",
+    "image-options": "Зургийн сонголтууд",
     "image-preview": "Зургийн урьдчилсан харагдац",
     "image-style": {
       "float-left": "Зүүн талд",
@@ -153,18 +159,24 @@
     },
     "loading-commands": "Командуудыг ачаалж байна…",
     "loading-people": "Хүмүүсийг ачаалж байна…",
+    "move-image-back": "Өмнө нь шилжүүлэх",
+    "move-image-forward": "Дараа нь шилжүүлэх",
+    "next-image": "Дараагийн зураг",
     "no-commands": "Команд олдсонгүй.",
     "no-people": "Хүн олдсонгүй.",
     "no-upload": "Энд зураг байршуулах боломжгүй",
     "placeholder": "Команд харахын тулд “/” гэж бичнэ үү…",
     "preview-image": "Зургийг урьдчилан харах",
+    "previous-image": "Өмнөх зураг",
     "remove-image": "Зураг хасах",
+    "show-image": "{{number}}-р зургийг харуулах",
     "size-number": "Тоо оруулна уу",
     "size-range": "{{min}}-{{max}} хооронд бүхэл тоо оруулна уу",
     "upload-failed": "Файлыг байршуулж чадсангүй",
     "upload-failed-reason": "Байршуулалт амжилтгүй",
     "uploading": "Байршуулж байна…",
-    "video": "Видео"
+    "video": "Видео",
+    "zoom-image": "Томруулах"
   },
   "field": {
     "save": "Хадгалах"

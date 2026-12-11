@@ -5,6 +5,8 @@ import {
   ColorStyleButton,
   CreateLinkButton,
   FileCaptionButton,
+  FileDeleteButton,
+  FileDownloadButton,
   FileReplaceButton,
   FormattingToolbar,
   NestBlockButton,
@@ -15,6 +17,7 @@ import {
 import { FontFamilyButton } from 'erxes-ui/modules/blocks/components/FontFamilyButton';
 import { FontSizeButton } from 'erxes-ui/modules/blocks/components/FontSizeButton';
 import { ImageStyleButton } from 'erxes-ui/modules/blocks/components/ImageStyleButton';
+import { ImageZoomButton } from 'erxes-ui/modules/blocks/components/ImageZoomButton';
 
 import { useToolbarComponents } from 'erxes-ui/modules/blocks/hooks/toolbar/useToolbarComponents';
 
@@ -32,8 +35,11 @@ export const ToolbarContents = () => {
         <FontFamilyButton key={'fontFamilyButton'} />
         <FontSizeButton key={'fontSizeButton'} />
         <ImageStyleButton />
+        <ImageZoomButton />
         <FileCaptionButton key={'fileCaptionButton'} />
         <FileReplaceButton key={'replaceFileButton'} />
+        <FileDownloadButton />
+        <FileDeleteButton />
         <BasicTextStyleButton basicTextStyle={'bold'} key={'boldStyleButton'} />
         <BasicTextStyleButton basicTextStyle={'italic'} key={'italicStyleButton'} />
         <BasicTextStyleButton basicTextStyle={'underline'} key={'underlineStyleButton'} />

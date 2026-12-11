@@ -1,69 +1,44 @@
 import { useResolveUrl } from '@blocknote/react';
 import { useTranslation } from 'react-i18next';
-import { IconLayoutGrid, IconLoader2, IconPhoto, IconPlus, IconX } from '@tabler/icons-react';
+import { IconLayoutGrid, IconLoader2, IconPhoto, IconPlus } from '@tabler/icons-react';
+import { cn } from 'erxes-ui/lib/utils';
 import { Button } from 'erxes-ui/components/button';
 import { Spinner } from 'erxes-ui/components/spinner';
 import { ToggleGroup } from 'erxes-ui/components/toggle-group';
-import type { GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import type { GalleryImage as GalleryImageValue } from 'erxes-ui/modules/blocks/utils/galleryImages';
 
 const COLUMN_OPTIONS = [2, 3, 4] as const;
 
-export const GalleryItem = ({
+/** One image of a gallery, filling its box: cropped to it (`cover`) or shown whole (`contain`). */
+export const GalleryImage = ({
   image,
-  readonly,
-  onRemove,
-  onPreview,
+  fit = 'cover',
 }: {
-  image: GalleryImage;
-  readonly: boolean;
-  onRemove: () => void;
-  onPreview: () => void;
+  image: GalleryImageValue;
+  fit?: 'cover' | 'contain';
 }) => {
-  const { t } = useTranslation('ui', { keyPrefix: 'editor' });
   const { loadingState, downloadUrl } = useResolveUrl(image.url);
-  const src = downloadUrl ?? image.url;
 
+  if (loadingState === 'loading') {
+    return (
+      <div className="flex size-full items-center justify-center">
+        <Spinner size="sm" />
+      </div>
+    );
+  }
+
+  // The press lands on the button around it: the editor leaves a button's events to the
+  // button, but takes an image's and selects the block, which closes the button's menu.
   return (
-    <div className="relative group aspect-square overflow-hidden rounded-md bg-muted">
-      {loadingState === 'loading' ? (
-        <div className="flex h-full w-full items-center justify-center">
-          <Spinner size="sm" />
-        </div>
-      ) : (
-        <Button
-          variant="ghost"
-          size="flush"
-          aria-label={t('preview-image', 'Preview image')}
-          className="h-full w-full"
-          onClick={onPreview}
-        >
-          <img
-            src={src}
-            alt={image.caption ?? ''}
-            className="block size-full object-cover"
-            draggable={false}
-          />
-        </Button>
+    <img
+      src={downloadUrl ?? image.url}
+      alt={image.caption ?? ''}
+      className={cn(
+        'pointer-events-none block size-full',
+        fit === 'cover' ? 'object-cover' : 'object-contain',
       )}
-
-      {!readonly && (
-        <Button
-          variant="overlay"
-          size="icon"
-          aria-label={t('remove-image', 'Remove image')}
-          className="absolute top-1 right-1 size-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [&>svg]:size-3"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onRemove}
-        >
-          <IconX />
-        </Button>
-      )}
-      {image.caption && (
-        <div className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-xs px-1.5 py-0.5 truncate">
-          {image.caption}
-        </div>
-      )}
-    </div>
+      draggable={false}
+    />
   );
 };
 

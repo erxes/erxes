@@ -1,6 +1,7 @@
 // BlockNote's styles and ours for its markup load with the editor's chunk, not with every page.
 import '../editor.css';
 import { BlockEditorEditableContext } from '../hooks/useBlockEditorEditable';
+import { ImageZoomProvider } from '../hooks/useImageZoom';
 import { useState } from 'react';
 import { SuggestionMenuController, TableHandlesController } from '@blocknote/react';
 import {
@@ -109,41 +110,43 @@ export const BlockEditor = ({
       className={cn(blockEditorVariants({ variant }), className)}
     >
       <BlockEditorEditableContext.Provider value={editable}>
-        <BlockNoteView
-          theme={theme === 'system' ? undefined : theme}
-          editor={editor}
-          slashMenu={false}
-          sideMenu={sideMenu}
-          linkToolbar={linkToolbar}
-          onFocus={() => {
-            setFocus(true);
-            onFocus?.();
-          }}
-          onBlur={() => {
-            setFocus(false);
-            onBlur?.();
-          }}
-          editable={editable}
-          onChange={() => {
-            clearMarksAfterDelete();
-            onChange?.();
-          }}
-          comments={false}
-          formattingToolbar={false}
-          tableHandles={false}
-          shadCNComponents={editorUIComponents}
-          style={style}
-        >
-          <SuggestionMenus
+        <ImageZoomProvider>
+          <BlockNoteView
+            theme={theme === 'system' ? undefined : theme}
             editor={editor}
-            additionalSlashMenuItems={additionalSlashMenuItems}
-            mentionItems={mentionItems}
-            onTop={slashMenuOnTop}
-          />
-          {formattingToolbar && <Toolbar />}
-          <TableHandlesController tableHandle={TableHandleWithRemove} />
-          {children}
-        </BlockNoteView>
+            slashMenu={false}
+            sideMenu={sideMenu}
+            linkToolbar={linkToolbar}
+            onFocus={() => {
+              setFocus(true);
+              onFocus?.();
+            }}
+            onBlur={() => {
+              setFocus(false);
+              onBlur?.();
+            }}
+            editable={editable}
+            onChange={() => {
+              clearMarksAfterDelete();
+              onChange?.();
+            }}
+            comments={false}
+            formattingToolbar={false}
+            tableHandles={false}
+            shadCNComponents={editorUIComponents}
+            style={style}
+          >
+            <SuggestionMenus
+              editor={editor}
+              additionalSlashMenuItems={additionalSlashMenuItems}
+              mentionItems={mentionItems}
+              onTop={slashMenuOnTop}
+            />
+            {formattingToolbar && <Toolbar />}
+            <TableHandlesController tableHandle={TableHandleWithRemove} />
+            {children}
+          </BlockNoteView>
+        </ImageZoomProvider>
       </BlockEditorEditableContext.Provider>
     </div>
   );

@@ -139,10 +139,16 @@
     "font-size": "Font size",
     "gallery": "Gallery",
     "gallery-hint": "Insert a multi-image gallery grid",
+    "gallery-layout": {
+      "carousel": "Carousel",
+      "grid": "Grid",
+      "thumbnails": "Carousel with thumbnails"
+    },
     "gallery-upload-failed": "Could not upload these gallery images",
     "header-column": "Header column",
     "header-row": "Header row",
     "image": "Image",
+    "image-options": "Image options",
     "image-preview": "Image preview",
     "image-style": {
       "float-left": "Float Left",
@@ -153,18 +159,24 @@
     },
     "loading-commands": "Loading commands…",
     "loading-people": "Loading people…",
+    "move-image-back": "Move back",
+    "move-image-forward": "Move forward",
+    "next-image": "Next image",
     "no-commands": "No commands found.",
     "no-people": "No one found.",
     "no-upload": "Uploading images is not available here",
     "placeholder": "Type “/” for commands…",
     "preview-image": "Preview image",
+    "previous-image": "Previous image",
     "remove-image": "Remove image",
+    "show-image": "Show image {{number}}",
     "size-number": "Enter a number",
     "size-range": "Enter a whole number from {{min}} to {{max}}",
     "upload-failed": "Could not upload the file",
     "upload-failed-reason": "Upload failed",
     "uploading": "Uploading…",
-    "video": "Video"
+    "video": "Video",
+    "zoom-image": "Zoom"
   },
   "field": {
     "save": "Save"
