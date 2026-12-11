@@ -88,9 +88,9 @@
     What the callback brought is kept in Redis before Toki is asked, so the
     invoice re-check jobs can still confirm it when Toki can't right away.
     Only the latest unconfirmed callback is kept, and it never replaces a
-    confirmed payment. One order binds one Toki payment
-    (`response.tokiTransRequestId`, set conditionally): a second one, or one
-    for an order a QR payment already paid, is refused and logged for a refund.
+    confirmed payment. One order binds one Toki payment, Toki-app or QR
+    (`response.tokiTransRequestId`: its transRequestId or the QR's requestId,
+    set conditionally): a second one is refused and logged for a refund.
   - Merchant QR: logs in to `ms-api.toki.mn/third-party-service` (GET
     `auth/token`, Basic auth) and creates the QR with
     `payment-request/merchant-qr`. A QR failure is returned
@@ -245,12 +245,15 @@ bank code> <sender>`) is cut off first, and the invoice words must appear
   without `transNumber` is not settled), and rejects ids saved on another
   Toki transaction (`response.tokiTransRequestId`, its QR's
   `response.requestId` or `response.transactionId`, or
-  `response.tokiTransNumber`). The paid transaction then saves
-  `response.tokiTransNumber` (and, for Toki-app payments,
-  `response.tokiTransRequestId`). A QR's transNumber is saved only from now
-  on, so a QR paid earlier is refused by its requestId or transactionId, not
-  by its transNumber. The callback and status polling both go through it; a
-  rejected or still-pending payment claims nothing.
+  `response.tokiTransNumber`). A refused attempt releases the claims it made,
+  so it can't keep the payment's own order from settling. `bindTokiPayment`
+  then saves `response.tokiTransRequestId` and `response.tokiTransNumber`.
+  When a Toki-app payment settles an order whose QR was paid too,
+  `claimPaidQrToo` claims the QR's ids for that order and logs it for a
+  refund. A QR's transNumber is saved only from now on, so a QR paid earlier
+  is refused by its requestId or transactionId, not by its transNumber. The
+  callback and status polling both go through it; a rejected or
+  still-pending payment claims nothing.
 - What a Toki callback brought (`transRequestId`, and on staging the
   customer token, which production does not keep) stays in Redis for 7 days,
   never in

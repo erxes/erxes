@@ -41,6 +41,7 @@ const fakes = {
         store.set(k, v);
         return 'OK';
       },
+      del: async (...keys) => keys.filter((k) => store.delete(k)).length,
     },
   },
   'erxes-api-shared/core-types': {},
@@ -352,6 +353,56 @@ test("a paid QR can't be sent again as a Toki-app payment for another order", as
     );
   }
   assert.equal(docs.TX2.status, 'pending');
+});
+
+test("a refused id leaves no claim, so the QR's own order still settles", async () => {
+  const { docs, models, toki } = setup(KEYS, { requestId: 'RQ1' });
+  statuses = { RQ1: completed('NQ') };
+
+  // TX1's QR id sent as TX2's Toki-app payment before TX1 settled
+  await assert.rejects(
+    tokiCallbackHandler(models, callback('RQ1', 'TX2')),
+    /already used for another order/,
+  );
+
+  assert.equal(await toki.checkInvoice(docs.TX1), 'paid');
+  assert.equal(docs.TX1.response.tokiTransRequestId, 'RQ1');
+});
+
+test('an order a QR paid refuses a Toki-app payment, and the other way round', async () => {
+  const qrFirst = setup(KEYS, { requestId: 'RQ1' });
+  statuses = { RQ1: completed('NQ'), APP: completed('NA') };
+
+  assert.equal(await qrFirst.toki.checkInvoice(qrFirst.docs.TX1), 'paid');
+  await assert.rejects(
+    tokiCallbackHandler(qrFirst.models, callback('APP')),
+    /already paid with another Toki payment/,
+  );
+  assert.equal(qrFirst.docs.TX1.response.tokiTransRequestId, 'RQ1');
+
+  // Toki-app first: the QR paid too is claimed for the order and logged for a
+  // refund, so it pays no other order, and the order doesn't take it
+  const appFirst = setup(KEYS, { requestId: 'RQ1' });
+  statuses = {
+    RQ1: completed('NQ'),
+    NQ: completed('NQ'),
+    APP: completed('NA'),
+  };
+
+  await tokiCallbackHandler(appFirst.models, callback('APP'));
+  assert.equal(appFirst.docs.TX1.status, 'paid');
+  assert.ok(logs.some((l) => l[0] === 'error' && /paid twice/.test(l[1])));
+  await assert.rejects(
+    tokiCallbackHandler(appFirst.models, callback('NQ', 'TX2')),
+    /already used for another order/,
+  );
+
+  statuses.APP = { http: 503 };
+  await assert.rejects(
+    appFirst.toki.checkInvoice(appFirst.docs.TX1),
+    /already paid with another Toki payment/,
+  );
+  assert.equal(appFirst.docs.TX1.response.tokiTransRequestId, 'APP');
 });
 
 test('two payments for one order: one is recorded, the other refused and logged', async () => {

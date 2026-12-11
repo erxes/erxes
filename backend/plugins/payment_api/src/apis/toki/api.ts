@@ -196,10 +196,21 @@ const claimTokiPayment = async (
     claimKeys.push(`toki_mp_claim_number_${transNumber}`);
   }
 
-  const owners = await Promise.all(
+  const claims = await Promise.all(
     claimKeys.map(async (claimKey) => {
-      await redis.set(claimKey, transactionId, 'EX', CLAIM_TTL, 'NX');
-      return redis.get(claimKey);
+      const created = await redis.set(
+        claimKey,
+        transactionId,
+        'EX',
+        CLAIM_TTL,
+        'NX',
+      );
+
+      return {
+        claimKey,
+        created: created === 'OK',
+        owner: await redis.get(claimKey),
+      };
     }),
   );
 
@@ -217,10 +228,56 @@ const claimTokiPayment = async (
   });
 
   if (
-    owners.some((owner) => owner && owner !== transactionId) ||
+    claims.some(({ owner }) => owner && owner !== transactionId) ||
     settledElsewhere
   ) {
+    // Releases what this attempt claimed, so a refused id can't keep the
+    // payment's own order from settling
+    await Promise.all(
+      claims
+        .filter(({ created }) => created)
+        .map(({ claimKey }) => redis.del(claimKey)),
+    );
+
     throw new Error('This Toki payment was already used for another order');
+  }
+};
+
+// One order takes one Toki payment, Toki-app or QR (response.tokiTransRequestId
+// holds its transRequestId, or the QR's requestId). Conditional, so when two
+// payments for the same order settle at once, or another one already paid it,
+// only one is accepted and the other is refused and logged for a refund.
+const bindTokiPayment = async (
+  models: IModels,
+  transactionId: string,
+  paymentId: string,
+  transNumber?: string,
+) => {
+  const bound = await models.Transactions.updateOne(
+    {
+      _id: transactionId,
+      $or: [
+        { 'response.tokiTransRequestId': paymentId },
+        {
+          'response.tokiTransRequestId': null,
+          status: { $ne: PAYMENT_STATUS.PAID },
+        },
+      ],
+    },
+    {
+      $set: {
+        'response.tokiTransRequestId': paymentId,
+        ...(transNumber ? { 'response.tokiTransNumber': transNumber } : {}),
+      },
+    },
+  );
+
+  if (!bound.matchedCount) {
+    console.error(
+      '[TOKI][SETTLE] Order already paid with another Toki payment',
+      { transactionId, transRequestId: paymentId },
+    );
+    throw new Error('This order was already paid with another Toki payment');
   }
 };
 
@@ -241,38 +298,12 @@ const settleMiniProgramPayment = async (
     transNumber,
   );
 
-  // One order takes one Toki payment. Conditional, so when two payments for
-  // the same order settle at once, or a QR payment marked it paid meanwhile,
-  // only one is accepted and the other is refused and logged for a refund.
-  const bound = await models.Transactions.updateOne(
-    {
-      _id: transactionId,
-      $or: [
-        { 'response.tokiTransRequestId': payment.transRequestId },
-        {
-          'response.tokiTransRequestId': null,
-          status: { $ne: PAYMENT_STATUS.PAID },
-        },
-      ],
-    },
-    {
-      $set: {
-        'response.tokiTransRequestId': payment.transRequestId,
-        ...(transNumber ? { 'response.tokiTransNumber': transNumber } : {}),
-      },
-    },
+  await bindTokiPayment(
+    models,
+    transactionId,
+    payment.transRequestId,
+    transNumber,
   );
-
-  if (!bound.matchedCount) {
-    console.error(
-      '[TOKI][SETTLE] Order already paid with another Toki payment',
-      {
-        transactionId,
-        transRequestId: payment.transRequestId,
-      },
-    );
-    throw new Error('This order was already paid with another Toki payment');
-  }
 
   await rememberMiniProgramPayment(transactionId, payment, true);
 };
@@ -362,13 +393,14 @@ const miniProgramCallback = async (
   // callback, and claims nothing.
   await rememberMiniProgramPayment(transactionId, supplied, false);
 
+  const api = new TokiAPI(payment.config, undefined, models);
+
   // Source of truth: Toki must say the payment is paid, for this merchant and
   // amount (see checkMiniProgramPayment)
-  const { status, transNumber } = await new TokiAPI(
-    payment.config,
-    undefined,
-    models,
-  ).checkMiniProgramPayment(transaction, supplied);
+  const { status, transNumber } = await api.checkMiniProgramPayment(
+    transaction,
+    supplied,
+  );
 
   if (status !== PAYMENT_STATUS.PAID) {
     return transaction;
@@ -376,6 +408,7 @@ const miniProgramCallback = async (
 
   // Rejects a Toki payment that was already used for another order
   await settleMiniProgramPayment(models, transactionId, supplied, transNumber);
+  await api.claimPaidQrToo(transaction);
 
   return markPaid(models, transaction);
 };
@@ -836,8 +869,16 @@ export class TokiAPI extends BaseAPI {
     }
   }
 
-  // A paid QR is claimed for its order like a Toki-app payment, so its ids
-  // can't be sent again as a Toki-app payment for another order
+  // The ids Toki answers to for this transaction's QR payment
+  private qrIds(transaction: ITransactionDocument, requestId: string) {
+    const qrTransactionId = asText(transaction.response?.transactionId);
+
+    return qrTransactionId ? [requestId, qrTransactionId] : [requestId];
+  }
+
+  // A paid QR is claimed and bound to its order like a Toki-app payment, so
+  // its ids can't be sent again as a Toki-app payment for another order, and
+  // the order takes no second payment
   private async settleQr(
     transaction: ITransactionDocument,
     requestId: string,
@@ -849,23 +890,59 @@ export class TokiAPI extends BaseAPI {
     }
 
     const transactionId = String(transaction._id);
-    const qrTransactionId = asText(transaction.response?.transactionId);
 
     await claimTokiPayment(
       this.models,
       transactionId,
-      qrTransactionId ? [requestId, qrTransactionId] : [requestId],
+      this.qrIds(transaction, requestId),
       transNumber,
     );
 
-    if (transNumber) {
-      await this.models.Transactions.updateOne(
-        { _id: transactionId },
-        { $set: { 'response.tokiTransNumber': transNumber } },
-      );
-    }
+    await bindTokiPayment(this.models, transactionId, requestId, transNumber);
 
     return PAYMENT_STATUS.PAID;
+  }
+
+  // After a Toki-app payment settled the order: if its QR was paid too, the
+  // payer paid twice. The QR's ids are claimed for this order, so they can't
+  // pay another, and it is logged for a refund. Never fails the payment.
+  async claimPaidQrToo(transaction: ITransactionDocument) {
+    const requestId = asText(transaction.response?.requestId);
+
+    if (!requestId || !this.hasQrCredentials || !this.models) {
+      return;
+    }
+
+    const transactionId = String(transaction._id);
+
+    try {
+      const qr = await this.checkQr(requestId);
+
+      if (qr.status !== PAYMENT_STATUS.PAID) {
+        return;
+      }
+
+      await claimTokiPayment(
+        this.models,
+        transactionId,
+        this.qrIds(transaction, requestId),
+        qr.transNumber,
+      );
+
+      console.error(
+        '[TOKI][SETTLE] Order paid twice, in the Toki app and by QR',
+        {
+          transactionId,
+          requestId,
+          transNumber: qr.transNumber,
+        },
+      );
+    } catch (e) {
+      console.error('[TOKI][SETTLE] Could not check the QR of a paid order', {
+        transactionId,
+        error: errorMessage(e),
+      });
+    }
   }
 
   private async check(transaction: ITransactionDocument) {
@@ -898,6 +975,7 @@ export class TokiAPI extends BaseAPI {
               miniProgram,
               transNumber,
             );
+            await this.claimPaidQrToo(transaction);
 
             return PAYMENT_STATUS.PAID;
           }
