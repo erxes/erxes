@@ -33,11 +33,6 @@ const keys = z
   .refine((config) => !config.username === !config.password, {
     message: 'Fill in both the username and password for Toki QR, or neither',
     path: ['password'],
-  })
-  // Production confirms every payment, Toki-app or QR, through this login.
-  .refine((config) => config.sandbox || Boolean(config.username && config.password), {
-    message: 'Toki needs the username and password to confirm payments',
-    path: ['username'],
   });
 
 type TokiConfig = z.output<typeof keys>;
@@ -56,8 +51,9 @@ const RequestAnswer = Answer(
 );
 
 /**
- * A payment's status at Toki. A real Toki-app payment's answer has only these
- * and its fee: nothing names the order it paid.
+ * A payment's status at Toki. A real Toki-app payment's answer has only status,
+ * transNumber, merchantId, amount and its fee; a QR payment request's also
+ * names the order it was made for (traceOrderId, the orderId erxes gave it).
  */
 const StatusAnswer = Answer(
   z.object({
@@ -65,8 +61,11 @@ const StatusAnswer = Answer(
     merchantId: Text.nullish(),
     amount: Amount.nullish(),
     transNumber: Text.nullish(),
+    traceOrderId: Text.nullish(),
   }),
 );
+
+const NO_LOGIN = 'Toki needs the username and password to confirm payments';
 
 /** Paid: COMPLETED is what a real Toki-app payment answers, APPROVED is in Toki's example. */
 const isPaid = (status: string) => status === 'COMPLETED' || status === 'APPROVED';
@@ -211,11 +210,16 @@ const miniProgramCheck = (
     amount: number,
   ): Promise<string | null> => {
     if (!config.sandbox) {
-      if (!api) throw new GatewayError('Toki needs the username and password to confirm payments');
+      if (!api) throw new GatewayError(NO_LOGIN);
 
       const paid = await api.status(payment.transRequestId);
 
       if (!isPaid(paid.status)) return null;
+
+      // Another invoice's QR payment, by any of its ids, even one settled before
+      // payments were settled by transNumber.
+      if (paid.traceOrderId != null && paid.traceOrderId !== orderId)
+        throw new GatewayError('Toki payment belongs to another order');
 
       // The merchant that made the payment: Toki answers for other merchants' payments too.
       if (paid.merchantId !== config.merchantId)
@@ -318,7 +322,11 @@ export const toki = defineIntegration({
   permission: 'payments.manage',
   keys,
   client: tokiClient,
-  async verify({ api }) {
+  async verify({ config, api }) {
+    // Production confirms every payment, Toki-app or QR, through the login. Checked
+    // here, not in the keys, so a connection saved without it can still get it.
+    if (!config.sandbox && !api) throw new GatewayError(NO_LOGIN);
+
     await api?.verify();
   },
   payments: {
@@ -337,12 +345,16 @@ export const toki = defineIntegration({
         },
       };
 
-      if (!api)
+      if (!api) {
+        // Nothing could confirm the payment.
+        if (!config.sandbox) throw new GatewayError(NO_LOGIN);
+
         return {
           gatewayInvoiceId: input.invoiceId,
           payment: { ...NO_INSTRUCTIONS, inApp },
           state: { tokiOrderId: input.invoiceId },
         };
+      }
 
       const request = await api.create(input);
 

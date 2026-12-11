@@ -146,11 +146,20 @@ describe('Toki mini program', () => {
     await expect(check('PENDING')).rejects.toThrow(/Invalid token provided/);
   });
 
-  it('Toki in production needs the username and password, which confirm every payment', () => {
-    for (const keys of [{ merchantId: 'm' }, { merchantId: 'm', username: 'u' }])
-      expect(() => openGateway('toki', keys)).toThrow(/username and password/);
+  it('Toki in production needs the username and password, which confirm every payment', async () => {
+    // A connection saved without them still opens, so they can be added to it.
+    const { payments, client } = openGateway('toki', { merchantId: 'm' });
 
-    expect(() => openGateway('toki', { merchantId: 'm', sandbox: true })).not.toThrow();
+    await expect(gatewayOf('toki').verify(client)).rejects.toThrow(/username and password/);
+    await expect(payments.createInvoice(client, invoice)).rejects.toThrow(/username and password/);
+
+    expect(() => openGateway('toki', { merchantId: 'm', username: 'u' })).toThrow(
+      /username and password/,
+    );
+
+    const sandbox = openGateway('toki', { merchantId: 'm', sandbox: true });
+
+    await expect(gatewayOf('toki').verify(sandbox.client)).resolves.toBeUndefined();
   });
 
   it('Toki in production asks its third-party API, with its login, whether a Toki-app payment was paid', async () => {
@@ -162,6 +171,8 @@ describe('Toki mini program', () => {
       'trq-other-shop': { ...paid, merchantId: 'other' },
       'trq-other-amount': { ...paid, amount: 99 },
       'trq-no-number': { ...paid, transNumber: null },
+      'trq-own-order': { ...paid, traceOrderId: 'inv1' },
+      'trq-other-order': { ...paid, traceOrderId: 'inv2' },
     });
 
     const { payments, client } = openGateway(
@@ -198,6 +209,7 @@ describe('Toki mini program', () => {
       paymentId: '173878246',
     });
     expect(await check('trq-approved')).toMatchObject({ paid: true });
+    expect(await check('trq-own-order')).toMatchObject({ paid: true });
     expect(await check('trq-pending')).toMatchObject({ paid: false });
 
     const asked = gateway.calls.find((call) => call.url.includes('requestId=trq-1'));
@@ -212,10 +224,12 @@ describe('Toki mini program', () => {
     await expect(check('trq-other-shop')).rejects.toThrow(/merchant/);
     await expect(check('trq-other-amount')).rejects.toThrow(/amount/);
     await expect(check('trq-no-number')).rejects.toThrow(/transNumber/);
+    await expect(check('trq-other-order')).rejects.toThrow(/another order/);
   });
 
-  it('Toki settles a paid QR by its transNumber, the payment id its ids also get as a Toki-app payment', async () => {
-    const qrPayment = { ...paid, status: 'APPROVED', transNumber: 'N9' };
+  it("Toki settles a paid QR by its transNumber, and refuses its ids as another invoice's Toki-app payment", async () => {
+    // A QR payment request names the order it was made for.
+    const qrPayment = { ...paid, status: 'APPROVED', transNumber: 'N9', traceOrderId: 'inv1' };
 
     const { payments, client } = openGateway(
       'toki',
@@ -234,15 +248,15 @@ describe('Toki mini program', () => {
       }),
     ).toEqual({ paid: true, paidAmount: 150_000, paymentId: 'N9' });
 
-    // The QR's id sent as another invoice's Toki-app payment: the same payment id, which core
-    // settles only once.
-    expect(
-      await payments.check(client, {
-        gatewayInvoiceId: 'inv2',
-        amount: 150_000,
-        state: { tokiOrderId: 'inv2', tokiTransRequestId: 'req-1' },
-      }),
-    ).toEqual({ paid: true, paidAmount: 150_000, paymentId: 'N9' });
+    // Its ids sent as another invoice's Toki-app payment, however that QR was settled.
+    for (const id of ['req-1', 'qr-1'])
+      await expect(
+        payments.check(client, {
+          gatewayInvoiceId: 'inv2',
+          amount: 150_000,
+          state: { tokiOrderId: 'inv2', tokiTransRequestId: id },
+        }),
+      ).rejects.toThrow(/another order/);
   });
 });
 
