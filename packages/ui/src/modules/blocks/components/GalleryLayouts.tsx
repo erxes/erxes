@@ -42,7 +42,7 @@ const GalleryGrid = ({ images, columns, actions }: GalleryViewProps) => (
           <GalleryImage image={image} />
         </GalleryImageMenu>
         {image.caption && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-black/50 px-1.5 py-0.5 text-xs text-white">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-background/70 px-1.5 py-0.5 text-xs text-foreground">
             {image.caption}
           </div>
         )}
@@ -64,19 +64,21 @@ const Thumbnails = ({
   const { t } = useTranslation('ui', { keyPrefix: 'editor' });
 
   return (
-    <div className="flex gap-2 overflow-x-auto p-0.5">
+    // The strip's padding and the unclipped box leave room for the buttons' focus outline, which
+    // is drawn 4px outside them; the ring marks the shown image, not focus.
+    <div className="flex gap-2 overflow-x-auto p-1">
       {images.map(({ image, key }, index) => (
         <div
           key={key}
           className={cn(
-            'size-14 shrink-0 overflow-hidden rounded-md bg-muted',
+            'size-14 shrink-0 rounded-md bg-muted',
             index === shown ? 'ring-2 ring-primary' : 'opacity-60 hover:opacity-100',
           )}
         >
           <Button
             variant="ghost"
             size="flush"
-            className="size-full"
+            className="size-full overflow-hidden rounded-md"
             aria-label={t('show-image', 'Show image {{number}}', { number: index + 1 })}
             aria-current={index === shown || undefined}
             onMouseDown={(event) => event.preventDefault()}
@@ -102,12 +104,18 @@ const GalleryCarousel = ({
 
   if (!current) return null;
 
-  // The moved image stays the one shown.
+  // The moved image stays the one shown. Removing the last one shows the one before it, and the
+  // carousel keeps it when images are added after.
   const following: GalleryImageActions = {
     ...actions,
     onMove: (index, by) => {
       actions.onMove(index, by);
       carousel.show(index + by);
+    },
+    onRemove: (index) => {
+      actions.onRemove(index);
+
+      if (index === images.length - 1) carousel.show(Math.max(0, index - 1));
     },
   };
 
