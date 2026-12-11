@@ -87,11 +87,19 @@ describe('email templates', () => {
 
     await expect(
       t.member().emailTemplates.create({ name: 'Mine', content: say('Hi') }),
-    ).rejects.toMatchObject({ status: 403, data: { permission: 'broadcasts.manage' } });
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+      data: { permission: 'broadcasts.manage' },
+    });
     await expect(t.member().emailTemplates.update({ id, name: 'Changed' })).rejects.toMatchObject({
       status: 403,
+      code: 'NOT_ALLOWED',
     });
-    await expect(t.member().emailTemplates.remove({ id })).rejects.toMatchObject({ status: 403 });
+    await expect(t.member().emailTemplates.remove({ id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
 
     await as('Contacts', ['contacts.view']);
 

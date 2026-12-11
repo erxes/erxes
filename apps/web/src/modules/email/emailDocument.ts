@@ -6,8 +6,18 @@ export type EmailNode = NonNullable<Broadcast['content']>;
 
 export type EmailField = { id: string; label: string };
 
+type StoredNode = { type: string; text?: string; content?: StoredNode[] };
+
+const StoredNode: z.ZodType<StoredNode> = z.lazy(() =>
+  z.looseObject({
+    type: z.string(),
+    text: z.string().optional(),
+    content: z.array(StoredNode).optional(),
+  }),
+);
+
 export const isEmailDocument = (value: unknown): value is EmailNode =>
-  typeof value === 'object' && value !== null && 'type' in value && value.type === 'doc';
+  StoredNode.safeParse(value).data?.type === 'doc';
 
 export const editorDocument = (document: EmailNode): EmailNode =>
   document.content?.[0]?.type === 'body'

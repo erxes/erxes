@@ -117,9 +117,13 @@ const typedNodes = (text: string, target: TemplateTarget, marks: Marks): EmailNo
 const IN_LINK = /\{\{\s*([A-Za-z]+)\s*(?:\|([^{}]*)|([^{}|]*))\}\}/g;
 const QUOTED = /fallback="((?:[^"\\]|\\.)*)"/;
 
+const escaped = (value: string) => value.replaceAll(/["\\]/g, '\\$&');
+
+const unescaped = (value: string) => value.replaceAll(/\\(.)/g, '$1');
+
 const linkValue = (value: string, target: TemplateTarget) =>
   value.replace(IN_LINK, (_whole, name: string, piped?: string, options?: string) => {
-    const fallback = piped?.trim().replaceAll('"', '') ?? QUOTED.exec(options ?? '')?.[1] ?? '';
+    const fallback = piped?.trim() ?? unescaped(QUOTED.exec(options ?? '')?.[1] ?? '');
     const placeholder = BROADCAST_PLACEHOLDERS.find((item) => item === name);
 
     if (!placeholder) return fallback;
@@ -128,7 +132,7 @@ const linkValue = (value: string, target: TemplateTarget) =>
 
     if (path === null) return target.organization;
 
-    return fallback ? `{{${path} fallback="${fallback}"}}` : `{{${path}}}`;
+    return fallback ? `{{${path} fallback="${escaped(fallback)}"}}` : `{{${path}}}`;
   });
 
 const convertAttrs = (attrs: Record<string, unknown>, target: TemplateTarget) =>

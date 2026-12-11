@@ -89,6 +89,23 @@ describe('a broadcast template in an automation email', () => {
       ),
     );
   });
+
+  it('keeps quotes and backslashes in a link’s fallback', () => {
+    expect(
+      templateDocument(
+        doc(
+          link(String.raw`https://acme.mn/{{code | say "hi" \ there}}`),
+          link(String.raw`https://acme.mn/{{code fallback="a \"b\" \\ c"}}`),
+        ),
+        target,
+      ),
+    ).toEqual(
+      doc(
+        link(String.raw`https://acme.mn/{{subject.code fallback="say \"hi\" \\ there"}}`),
+        link(String.raw`https://acme.mn/{{subject.code fallback="a \"b\" \\ c"}}`),
+      ),
+    );
+  });
 });
 
 describe('an automation email’s message', () => {
@@ -139,6 +156,17 @@ describe('an email step', () => {
   it('needs a message', () => {
     expect(problemsOf(doc())).toEqual(['Fill in message']);
     expect(problemsOf(doc(text('Hello')))).toBeUndefined();
+  });
+
+  it('treats a broken document as a plain value, without crashing', () => {
+    const broken = { type: 'doc', content: 'bad' };
+
+    expect(emailBodyDocument(broken, fields)).toBeNull();
+    expect(emailBodyDocument({ type: 'doc', content: [{ content: [] }] }, fields)).toBeNull();
+    expect(problemsOf(broken)).toBeUndefined();
+    expect(describeStep(step(broken), { actions, events: [], fields }).detail).toContain(
+      '2 fields',
+    );
   });
 
   it('shows what it says on its card', () => {

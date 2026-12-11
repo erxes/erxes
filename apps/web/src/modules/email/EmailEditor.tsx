@@ -70,6 +70,8 @@ const BLOCKS = [
   clearLine,
 ];
 
+const EMPTY = editorDocument({ type: 'doc' });
+
 const toVariable = ({ id, label }: EmailField) => ({ id, label, isDefaultEditable: true });
 
 export type EmailEditorHandle = {
@@ -166,7 +168,7 @@ export const EmailEditor = ({
     <div className="flex min-h-64 flex-col overflow-hidden rounded-md bg-background px-4 py-3 text-sm text-foreground shadow-xs focus-within:shadow-focus *:data-mly-editor-root:grow [&_.ProseMirror]:min-h-48">
       <Editor.Root
         ref={root}
-        content={value ? editorDocument(value) : undefined}
+        content={value ? editorDocument(value) : EMPTY}
         editable={!disabled}
         extensions={extensions}
         immediatelyRender={false}

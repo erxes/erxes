@@ -7,7 +7,7 @@ import { requireMailConnection } from '~/modules/email/mailConnections';
 import { requireReplyTo } from '~/modules/email/replyTos.service';
 import { requireDelivery, requireFromAddress } from '~/modules/email/sender';
 import { notify } from '~/modules/notifications/notifications.service';
-import { documentProblems } from '../emailDocument';
+import { messageProblems } from '../emailDocument';
 import {
   checked,
   type CoreAction,
@@ -158,7 +158,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
 
       return [
         ...new Set([
-          ...documentProblems(input.body),
+          ...messageProblems(input.body),
           ...(ccIssues ?? []).map((issue) => issue.message),
         ]),
       ];
@@ -172,11 +172,11 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         return { sent: 0, held: 0, suppressed: 0, reason: 'no email address' };
 
       const subject = (text(ctx.input.subject) ?? '').slice(0, 200);
-      const body = (text(ctx.input.body) ?? '').slice(0, 20_000);
+      const body = text(ctx.input.body) ?? '';
 
       const content = ctx.html
         ? { template: 'rendered' as const, data: { subject, html: ctx.html, text: body } }
-        : { template: 'message' as const, data: { subject, body } };
+        : { template: 'message' as const, data: { subject, body: body.slice(0, 20_000) } };
 
       const fromName = text(ctx.input.fromName)?.trim() || undefined;
       const fromEmail = text(ctx.input.fromEmail)?.trim().toLowerCase() || undefined;

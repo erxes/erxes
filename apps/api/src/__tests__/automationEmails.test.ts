@@ -86,6 +86,18 @@ describe('automation emails', { timeout: 240_000 }, () => {
     expect(email?.html).not.toContain('href="javascript:');
   });
 
+  it('sends the whole text part of a long rich message', async () => {
+    const long = 'a'.repeat(15_000);
+
+    const { email } = await sendTo('Long', {
+      subject: 'Hi',
+      body: emailDoc(paragraph(long), paragraph(`${long} the end`)),
+    });
+
+    expect(email?.text.length).toBeGreaterThan(30_000);
+    expect(email?.text).toContain('the end');
+  });
+
   it('still sends a plain-text message, with its Cc', async () => {
     const { email } = await sendTo('Plain', {
       subject: 'Hi',
@@ -145,17 +157,21 @@ describe('automation emails', { timeout: 240_000 }, () => {
   });
 
   it('refuses raw HTML and a value with an unknown filter when the automation is turned on', async () => {
-    const refused: EmailNode[] = [
+    const refused: (EmailNode | string)[] = [
       emailDoc({ type: 'htmlCodeBlock', content: [{ type: 'text', text: '<script>' }] }),
       say(field('subject.firstName | friend')),
       say(linkTo('Open', 'javascript:alert(1)')),
       say(),
+      'x'.repeat(20_001),
     ];
 
     for (const body of refused) {
       const { id } = await rejects(body);
 
-      await expect(t.owner().automations.activate({ id })).rejects.toMatchObject({ status: 400 });
+      await expect(t.owner().automations.activate({ id })).rejects.toMatchObject({
+        status: 400,
+        code: 'INVALID_AUTOMATION',
+      });
     }
   });
 });

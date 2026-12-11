@@ -1,5 +1,5 @@
 import type { AutomationDefinition, AutomationStep, DryRunStep } from '@erxes/core-contract';
-import type { ContentType, Db } from '@erxes/core-db';
+import { type ContentType, type Db, savepoint } from '@erxes/core-db';
 import { DECISION_INTEGRATIONS } from '@erxes/integrations/server';
 import { callerCan } from '~/http/access';
 import { invalidInput, notAllowed, notFound } from '~/http/errors';
@@ -49,7 +49,7 @@ const probeAction = async (step: Extract<AutomationStep, { type: 'action' }>, dr
   let problem: string | null = null;
 
   try {
-    ({ input } = await renderActionInput(dry.client, step, dry.context));
+    ({ input } = await savepoint((tx) => renderActionInput(tx, step, dry.context)));
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }

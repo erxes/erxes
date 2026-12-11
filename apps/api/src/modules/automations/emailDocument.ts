@@ -97,7 +97,12 @@ export const placeholdersIn = (document: EmailNode) => {
 
 export const isDocument = (value: unknown) => typeof value === 'object' && value !== null;
 
-export const documentProblems = (value: unknown) => {
+const MESSAGE_MAX = 20_000;
+
+export const messageProblems = (value: unknown) => {
+  if (typeof value === 'string')
+    return value.length > MESSAGE_MAX ? ['the message: at most 20,000 characters'] : [];
+
   if (!isDocument(value)) return [];
 
   const parsed = AutomationEmailDocument.safeParse(value);
