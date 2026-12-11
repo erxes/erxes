@@ -2,16 +2,18 @@ import { IconDeviceFloppy, IconTemplate } from '@tabler/icons-react';
 import { Button, Combobox, Command, EntityPicker, Popover } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { EmailNode } from '../emailDocument';
+import type { EmailNode } from './emailDocument';
 import { useTemplatePicker } from './useTemplatePicker';
 
-/** "Templates" by the message's label: pick one to start from, or keep this message as one. */
+/** "Templates" by the message's label: pick one to start from, or (`canSave`) keep this message as one. */
 export const TemplatePicker = ({
   content,
   onUse,
+  canSave = false,
 }: {
   content: EmailNode | null;
   onUse: (content: EmailNode) => void;
+  canSave?: boolean;
 }) => {
   const { t } = useTranslation('broadcasts', { keyPrefix: 'templates' });
   const picker = useTemplatePicker(content, onUse);
@@ -36,8 +38,13 @@ export const TemplatePicker = ({
           loading={picker.loading}
           error={picker.error}
           onSearchChange={picker.setSearch}
-          searchPlaceholder={t('search', 'Find a template, or name a new one')}
+          searchPlaceholder={
+            canSave
+              ? t('search', 'Find a template, or name a new one')
+              : t('search-list', 'Search templates')
+          }
           renderCreate={(name, clear) =>
+            canSave &&
             name &&
             picker.canSave && (
               <Command.Item

@@ -30,6 +30,9 @@ const isEventValue = (field: StepData) =>
 const isRecordValue = (field: StepData) =>
   field.path.startsWith('subject.') && !field.conditionsOnly;
 
+export const isInsertable = (field: StepData) =>
+  isEventValue(field) || isRecordValue(field) || stepIdOf(field.path) !== undefined;
+
 const useEarlierSteps = (fields: StepData[]): DataSource[] => {
   const { steps, knownActions } = useContext(BuilderContext);
 

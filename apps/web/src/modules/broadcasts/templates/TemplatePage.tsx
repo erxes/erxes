@@ -17,8 +17,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { EmailEditor } from '../EmailEditor';
-import { useRemoveTemplate, useTemplateDraft } from './useEmailTemplates';
+import { useRemoveTemplate, useTemplateDraft } from '~/modules/email/useEmailTemplates';
+import { MessageEditor } from '../MessageEditor';
 
 /** A template's name and message, saved on demand; those who manage broadcasts change it. */
 const TemplateEditor = ({ template }: { template: EmailTemplate }) => {
@@ -74,7 +74,7 @@ const TemplateEditor = ({ template }: { template: EmailTemplate }) => {
             disabled={!canManage}
             onChange={(event) => editor.change({ name: event.target.value })}
           />
-          <EmailEditor
+          <MessageEditor
             label={t('body-email', 'Message')}
             value={editor.draft.content}
             onChange={(content) => editor.change({ content })}

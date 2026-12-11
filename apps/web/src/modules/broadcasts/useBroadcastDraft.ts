@@ -3,8 +3,8 @@ import { isApiError, orpc } from '@erxes/core-contract/client';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useLeaveWarning } from '~/lib/useLeaveWarning';
+import { sameDocument, toEmailDocument } from '~/modules/email/emailDocument';
 import { useBroadcastHandlers } from './broadcastQueries';
-import { sameDocument, toEmailDocument } from './emailDocument';
 
 /** What the editor changes: the audience and the content. */
 export type BroadcastDraft = Pick<

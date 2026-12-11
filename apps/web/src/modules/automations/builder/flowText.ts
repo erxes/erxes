@@ -13,6 +13,7 @@ import { zoneLabel } from '~/lib/timeZones';
 import { pathShare } from './flowModel';
 import { readableTemplate } from './templateText';
 import type { FieldInfo } from './useAutomationFields';
+import { plural, truncate, valueText } from './valueText';
 
 export const DECISION_PROVIDERS: Record<DecisionProvider, string> = {
   typesafe: 'TypeSafe',
@@ -36,9 +37,6 @@ const OPS: Record<string, string> = {
   exists: 'is set',
   not_exists: 'is empty',
 };
-
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
 
 const countRules = (group: ConditionGroup): number =>
   group.rules.reduce((sum, rule) => sum + (isRule(rule) ? 1 : countRules(rule)), 0);
@@ -218,27 +216,6 @@ export const describeTrigger = (
       };
   }
 };
-
-const valueText = (value: unknown, fields: FieldInfo[]): string => {
-  if (Array.isArray(value)) return value.length ? plural(value.length, 'item') : '';
-
-  if (typeof value === 'object' && value !== null) {
-    const count = Object.keys(value).length;
-
-    return count ? plural(count, 'field') : '';
-  }
-
-  if (value === true) return 'yes';
-
-  if (value === false || value === undefined || value === null) return '';
-
-  if (value === 'subject') return 'the record';
-
-  return readableTemplate(textOf(value), fields);
-};
-
-const truncate = (text: string, length = 60) =>
-  text.length > length ? `${text.slice(0, length - 1)}…` : text;
 
 type DescribeContext = {
   actions: ActionInfo[];
