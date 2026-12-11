@@ -1,8 +1,28 @@
+import { load } from 'cheerio';
 import { describe, expect, it } from 'vite-plus/test';
 import { loggedEmails } from '~/modules/email/email';
 import { useTestDatabase } from './db';
 import { settle } from './settle';
+import { startSmtp } from './smtp.fixture';
 import { useTwoOrgs } from './support';
+
+const readMail = (data: string) => {
+  const decoded = data
+    .replaceAll('=\n', '')
+    .replaceAll(/=([0-9A-F]{2})/g, (_, hex: string) =>
+      String.fromCodePoint(Number.parseInt(hex, 16)),
+    );
+
+  const htmlAt = decoded.indexOf('<!doctype html>');
+  const $ = load(decoded.slice(htmlAt));
+
+  return {
+    text: decoded.slice(0, htmlAt),
+    paragraphs: $('p')
+      .toArray()
+      .map((paragraph) => $(paragraph).html()),
+  };
+};
 
 describe('emails for plugins', () => {
   useTestDatabase();
@@ -39,6 +59,38 @@ describe('emails for plugins', () => {
       actorId: 'hr',
       targetLabel: 'Your ticket #42',
     });
+  });
+
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ])('keeps the body’s %s line breaks and paragraphs, with its HTML escaped', async (name, eol) => {
+    const smtp = await startSmtp();
+
+    const connection = await t.owner().integrations.connect({
+      key: 'smtp',
+      name,
+      keys: { host: '127.0.0.1', port: String(smtp.port), secure: false, fromEmail: 'a@acme.mn' },
+    });
+
+    await t.hr().emails.send({
+      to: ['lines@mail.mn'],
+      subject: 'Your order',
+      body: ['Order 42', 'Ships today', 'Arrives <Friday>', '', 'Thank you'].join(eol),
+      connectionId: connection.id,
+    });
+    await settle();
+    smtp.server.close();
+
+    expect(smtp.received).toHaveLength(1);
+
+    const mail = readMail(smtp.received[0]?.data ?? '');
+
+    expect(mail.paragraphs).toEqual([
+      'Order 42<br>Ships today<br>Arrives &lt;Friday&gt;',
+      'Thank you',
+    ]);
+    expect(mail.text).toContain('Order 42\nShips today\nArrives <Friday>\nThank you');
   });
 
   it('is for plugins with emails:write only', async () => {

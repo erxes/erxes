@@ -221,7 +221,7 @@ const contentOf = (email: Exclude<EmailPayload, { template: 'rendered' }>): Emai
       return {
         subject: data.subject ?? fillCodeMessage(emailSubject, values),
         heading: data.code,
-        lines: (data.body ?? fillCodeMessage(emailBody, values)).split(/\n{2,}/),
+        lines: (data.body ?? fillCodeMessage(emailBody, values)).split(/(?:\r?\n){2,}/),
         button: null,
       };
     }
@@ -232,7 +232,7 @@ const contentOf = (email: Exclude<EmailPayload, { template: 'rendered' }>): Emai
       return {
         subject: data.subject,
         heading: data.subject,
-        lines: data.body.split(/\n{2,}/),
+        lines: data.body.split(/(?:\r?\n){2,}/),
         button: data.button ?? null,
       };
     }
@@ -261,7 +261,7 @@ export const renderEmail = (email: EmailPayload) => {
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#111">
 <table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:32px">
 <tr><td><h1 style="font-size:20px;margin:0 0 16px">${escape(content.heading)}</h1>
-${content.lines.map((line) => `<p style="font-size:14px;line-height:1.6;margin:0 0 12px">${escape(line)}</p>`).join('\n')}
+${content.lines.map((line) => `<p style="font-size:14px;line-height:1.6;margin:0 0 12px">${escape(line).replaceAll(/\r?\n/g, '<br>')}</p>`).join('\n')}
 ${
   content.button
     ? `<p style="margin:24px 0"><a href="${escape(content.button.link)}" style="display:inline-block;background:#5629b6;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:14px">${escape(content.button.label)}</a></p>
