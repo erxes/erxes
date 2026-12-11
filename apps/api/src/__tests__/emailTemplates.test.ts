@@ -4,7 +4,7 @@ import { say } from './broadcasts.fixture';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
-/** Messages kept to start emails from (self-hosted). */
+/** Messages kept to start emails from. */
 describe('email templates', () => {
   useTestDatabase();
 
@@ -58,15 +58,54 @@ describe('email templates', () => {
     });
   });
 
-  it('come with self-hosted erxes only', async () => {
+  it('come with SaaS too', async () => {
     config.saas.enabled = true;
 
-    await expect(t.owner().emailTemplates.list({})).rejects.toMatchObject({
-      status: 402,
-      code: 'NOT_IN_PLAN',
-    });
+    const { id } = await t.owner().emailTemplates.create({ name: 'SaaS', content: say('Hi') });
+
+    expect(await t.owner().emailTemplates.get({ id })).toMatchObject({ content: say('Hi') });
+    expect((await t.owner().emailTemplates.list({ search: 'saas' })).data).toMatchObject([
+      { id, name: 'SaaS' },
+    ]);
+  });
+
+  it('are read by a member who edits automations, and changed only by one who edits broadcasts', async () => {
+    const { id } = await t.owner().emailTemplates.create({ name: 'Shared', content: say('Hi') });
+
+    const as = async (name: string, permissions: string[]) => {
+      const { key } = await t.owner().roles.create({ name, permissions });
+
+      await t.owner().users.update({ id: t.ids.member, role: key });
+    };
+
+    await as('Automations', ['automations.view', 'automations.manage']);
+
+    expect((await t.member().emailTemplates.list({ search: 'shared' })).data).toMatchObject([
+      { id },
+    ]);
+    expect(await t.member().emailTemplates.get({ id })).toMatchObject({ content: say('Hi') });
+
     await expect(
-      t.owner().emailTemplates.create({ name: 'SaaS', content: say('Hi') }),
-    ).rejects.toMatchObject({ status: 402, code: 'NOT_IN_PLAN' });
+      t.member().emailTemplates.create({ name: 'Mine', content: say('Hi') }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+      data: { permission: 'broadcasts.manage' },
+    });
+    await expect(t.member().emailTemplates.update({ id, name: 'Changed' })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+    await expect(t.member().emailTemplates.remove({ id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+
+    await as('Contacts', ['contacts.view']);
+
+    await expect(t.member().emailTemplates.list({})).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
   });
 });

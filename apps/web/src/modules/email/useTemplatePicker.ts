@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type EmailNode, hasEmailContent, toEmailDocument } from '../emailDocument';
+import { type EmailNode, hasEmailContent, toEmailDocument } from './emailDocument';
 import { useTemplateHandlers } from './useEmailTemplates';
 
 /**

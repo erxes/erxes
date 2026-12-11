@@ -33,7 +33,8 @@ import {
   subjectRefOf,
 } from './runs';
 import { subjectOf } from './subjects';
-import { armConditions, finalError, renderInput, runStep } from './steps';
+import { renderInput } from './stepInput';
+import { armConditions, finalError, runStep } from './steps';
 
 /** A run that loops through steps (branches can't, but be safe) stops after this many. */
 const MAX_STEPS_PER_RUN = 500;

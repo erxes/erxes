@@ -132,8 +132,8 @@ export const ActionFields = z
   .array(ActionField)
   .max(50)
   .refine(
-    (fields) => fields.every((field) => field.type !== 'connection'),
-    "connection inputs are core's own",
+    (fields) => fields.every((field) => field.type !== 'connection' && field.type !== 'email_body'),
+    "connection and email_body inputs are core's own",
   )
   .refine(
     (fields) =>

@@ -6,7 +6,7 @@ import {
   isContractProcedure,
 } from '@orpc/contract';
 import { eq } from 'drizzle-orm';
-import { can, decideKeyCall } from '~/http/access';
+import { decideKeyCall, lackedPermission } from '~/http/access';
 import { memberOf } from '~/http/auth';
 import { callPermission, keyNeed } from '~/http/keyRules';
 import { ACCESS } from '~/http/policies';
@@ -51,9 +51,9 @@ const decideMemberKey = (member: Member, path: string): KeyDecision => {
 
   if (!rule) return deny('never', 'API keys cannot call this');
 
-  if (rule !== 'any' && !can(member, rule)) {
-    return deny(`permission:${rule}`, `Its maker's role doesn't allow ${rule}`);
-  }
+  const lacked = lackedPermission(member, rule);
+
+  if (lacked) return deny(`permission:${lacked}`, `Its maker's role doesn't allow ${lacked}`);
 
   return {
     allowed: true,

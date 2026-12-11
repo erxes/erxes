@@ -5,13 +5,18 @@ import {
   type DataField,
   isAppEvent,
 } from '@erxes/core-contract';
+import { hasEmailContent, isEmailDocument } from '~/modules/email/emailDocument';
 import type { StartingEvent } from './BuilderContext';
 import { armsOf } from './flowModel';
 import { DECISION_PROVIDERS } from './flowText';
 import type { FieldInfo } from './useAutomationFields';
 
 export const isEmpty = (value: unknown) =>
-  value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (Array.isArray(value) && !value.length) ||
+  (isEmailDocument(value) && !hasEmailContent(value));
 
 /** The action's required inputs the step leaves empty. */
 export const emptyRequired = (input: Record<string, unknown>, action: ActionInfo | undefined) =>

@@ -24,6 +24,7 @@ export interface CallContext {
 /** What an action that changes core's data gets: the step's transaction. */
 export interface ActionContext extends CallContext {
   tx: Db;
+  html?: string | null;
 }
 
 /**

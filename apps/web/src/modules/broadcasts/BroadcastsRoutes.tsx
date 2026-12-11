@@ -12,10 +12,7 @@ const BroadcastPage = lazyNamed(() => import('./BroadcastPage'), 'BroadcastPage'
 // A template opens in the same email editor, loaded with it.
 const TemplatePage = lazyNamed(() => import('./templates/TemplatePage'), 'TemplatePage');
 
-/**
- * The Broadcasts app, mounted at `broadcasts/*`. Templates are self-hosted only: SaaS shows no
- * link to them, and their pages say why when opened anyway (402 NOT_IN_PLAN).
- */
+/** The Broadcasts app, mounted at `broadcasts/*`. */
 export const BroadcastsRoutes = () => {
   const can = useCan();
 

@@ -7,11 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useLeaveWarning } from '~/lib/useLeaveWarning';
-import { usePlan } from '~/modules/saas/usePlan';
-import { type EmailNode, sameDocument, toEmailDocument } from '../emailDocument';
-
-/** Templates come with self-hosted erxes: false on SaaS, and while the plan is still loading. */
-export const useTemplatesOffered = () => usePlan().data?.saas === false;
+import { type EmailNode, sameDocument, toEmailDocument } from './emailDocument';
 
 /** After a template changes: every template query refreshes, and a failure says why. */
 export const useTemplateHandlers = (done?: string) => {

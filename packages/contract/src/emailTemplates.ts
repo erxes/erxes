@@ -40,9 +40,9 @@ const ById = z.object({ id: Id });
 const base = oc.errors(COMMON_ERRORS);
 
 /**
- * Messages saved to start emails from (`broadcasts.view` reads, `broadcasts.manage`
- * writes). Using one copies its document, so a change or a delete never reaches an
- * email made with it. Self-hosted only: on SaaS each answers 402 NOT_IN_PLAN.
+ * Messages saved to start emails from (`broadcasts.view` or `automations.manage` reads,
+ * `broadcasts.manage` writes). Using one copies its document, so a change or a delete never
+ * reaches an email made with it.
  */
 export const emailTemplatesContract = {
   list: base

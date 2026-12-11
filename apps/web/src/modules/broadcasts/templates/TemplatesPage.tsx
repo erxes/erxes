@@ -21,8 +21,8 @@ import { QueryState } from '~/components/QueryState';
 import { forwardPaging } from '~/lib/cursorList';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { useCreateTemplate, useRemoveTemplate } from '~/modules/email/useEmailTemplates';
 import { flattenPages, LoadMore, SearchBar } from '../BroadcastBits';
-import { useCreateTemplate, useRemoveTemplate } from './useEmailTemplates';
 
 /** A template in the list: its name opens it; those who manage broadcasts can delete it. */
 const TemplateRow = ({ row, canManage }: { row: EmailTemplateItem; canManage: boolean }) => {
@@ -119,7 +119,7 @@ const NoTemplates = () => {
   );
 };
 
-/** Messages kept to start emails from (self-hosted): open one to change it. */
+/** Messages kept to start emails from: open one to change it. */
 export const TemplatesPage = () => {
   const { t } = useTranslation('broadcasts');
   const canManage = useCan()('broadcasts.manage');

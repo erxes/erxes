@@ -7,14 +7,13 @@ import { MailConnectionSelect } from '~/components/MailConnectionSelect';
 import { ReplyToSelect } from '~/components/ReplyToSelect';
 import { SenderLabelInput } from '~/components/SenderLabelInput';
 import { useFromAddress } from '~/components/useFromAddress';
+import { TemplatePicker } from '~/modules/email/TemplatePicker';
 import { LabelRow } from './PlaceholderMenu';
-import { TemplatePicker } from './templates/TemplatePicker';
-import { useTemplatesOffered } from './templates/useEmailTemplates';
 import type { BroadcastDraft } from './useBroadcastDraft';
 
 /** The email editor loads the first time an email is opened. */
-const EmailEditor = lazy(async () => ({
-  default: (await import('./EmailEditor')).EmailEditor,
+const MessageEditor = lazy(async () => ({
+  default: (await import('./MessageEditor')).MessageEditor,
 }));
 
 /** A field as text: `{{ firstName }}`, which core fills per customer. */
@@ -200,11 +199,10 @@ const UnknownPlaceholders = ({ names }: { names: string[] }) => {
   );
 };
 
-/** The email's message in the email editor; self-hosted, with its templates by the label. */
+/** The email's message in the email editor, with its templates by the label. */
 const EmailBody = ({ draft, onChange }: SectionProps) => {
   const { t } = useTranslation('broadcasts');
   const label = t('body-email', 'Message');
-  const templates = useTemplatesOffered();
 
   return (
     <div className="space-y-1.5">
@@ -216,14 +214,16 @@ const EmailBody = ({ draft, onChange }: SectionProps) => {
           </>
         }
       >
-        <EmailEditor
+        <MessageEditor
           label={label}
           value={draft.content}
           onChange={(content) => onChange({ content })}
           actions={
-            templates && (
-              <TemplatePicker content={draft.content} onUse={(content) => onChange({ content })} />
-            )
+            <TemplatePicker
+              canSave
+              content={draft.content}
+              onUse={(content) => onChange({ content })}
+            />
           }
         />
       </Suspense>

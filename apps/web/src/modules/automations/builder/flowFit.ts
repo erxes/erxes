@@ -4,6 +4,7 @@ import type {
   AutomationStep,
   ConditionGroup,
 } from '@erxes/core-contract';
+import { emailFieldId } from '~/modules/email/emailDocument';
 import type { Catalog } from '../automationQueries';
 import { startingEventType } from './AppTriggerSettings';
 import { REPLY_ACTION } from './flowChecks';
@@ -91,10 +92,19 @@ const staleIn = (
 const scrubText = (text: string, stale: (path: string) => boolean) =>
   text.replace(PLACEHOLDER, (whole, path: string) => (stale(path.trim()) ? '' : whole));
 
+const isStaleField = (value: unknown, stale: (path: string) => boolean) => {
+  const [path] = emailFieldId(value)?.split('|') ?? [];
+
+  return path !== undefined && stale(path.trim());
+};
+
 const scrubValue = (value: unknown, stale: (path: string) => boolean): unknown => {
   if (typeof value === 'string') return scrubText(value, stale);
 
-  if (Array.isArray(value)) return value.map((item) => scrubValue(item, stale));
+  if (Array.isArray(value))
+    return value
+      .filter((item) => !isStaleField(item, stale))
+      .map((item) => scrubValue(item, stale));
 
   if (value && typeof value === 'object')
     return Object.fromEntries(
@@ -119,6 +129,8 @@ const countIn = (value: unknown, stale: (path: string) => boolean): number => {
       .length;
 
   if (Array.isArray(value)) return totalOf(value.map((item: unknown) => countIn(item, stale)));
+
+  if (isStaleField(value, stale)) return 1;
 
   if (value && typeof value === 'object')
     return totalOf(Object.values(value).map((item: unknown) => countIn(item, stale)));

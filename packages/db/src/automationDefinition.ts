@@ -79,7 +79,7 @@ const Duration = {
  */
 export const ActionInput = z
   .record(z.string().max(60), z.unknown())
-  .refine((value) => JSON.stringify(value).length <= 20_000, 'at most 20 KB');
+  .refine((value) => JSON.stringify(value).length <= 250_000, 'at most 250 KB');
 
 export type AutomationStep =
   | { id: string; type: 'action'; action: string; input: Record<string, unknown>; label?: string }

@@ -149,6 +149,21 @@ const evaluateExpression = (expression: string, context: Record<string, unknown>
   return value;
 };
 
+export const expressionText = (expression: string, context: Record<string, unknown>) => {
+  const found = evaluateExpression(expression, context);
+
+  if (found === undefined || found === null) return '';
+
+  if (typeof found === 'string') return found;
+
+  return typeof found === 'number' || typeof found === 'boolean'
+    ? String(found)
+    : JSON.stringify(found);
+};
+
+export const replaceExpressions = (value: string, fill: (expression: string) => string) =>
+  value.replace(PART, (_match, expression: string) => fill(expression));
+
 /**
  * Fills `{{path | filter}}` placeholders from the run's context. A string that
  * is only one placeholder becomes that value as it is (a number stays a
@@ -161,17 +176,7 @@ export const render = (value: unknown, context: Record<string, unknown>): unknow
 
     if (whole) return evaluateExpression(whole, context) ?? null;
 
-    return value.replace(PART, (_match, expression: string) => {
-      const found = evaluateExpression(expression, context);
-
-      if (found === undefined || found === null) return '';
-
-      if (typeof found === 'string') return found;
-
-      return typeof found === 'number' || typeof found === 'boolean'
-        ? String(found)
-        : JSON.stringify(found);
-    });
+    return replaceExpressions(value, (expression) => expressionText(expression, context));
   }
 
   if (Array.isArray(value)) return value.map((item) => render(item, context));

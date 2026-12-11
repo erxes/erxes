@@ -1,7 +1,70 @@
 import { type Broadcast, EMAIL_MARK_TYPES, EMAIL_NODE_TYPES } from '@erxes/core-contract';
+import { z } from 'zod';
 
 /** A node of the email editor's document, as core stores it. */
 export type EmailNode = NonNullable<Broadcast['content']>;
+
+export type EmailField = { id: string; label: string };
+
+type StoredNode = { type: string; text?: string; content?: StoredNode[] };
+
+const StoredNode: z.ZodType<StoredNode> = z.lazy(() =>
+  z.looseObject({
+    type: z.string(),
+    text: z.string().optional(),
+    content: z.array(StoredNode).optional(),
+  }),
+);
+
+export const isEmailDocument = (value: unknown): value is EmailNode =>
+  StoredNode.safeParse(value).data?.type === 'doc';
+
+export const editorDocument = (document: EmailNode): EmailNode =>
+  document.content?.[0]?.type === 'body'
+    ? document
+    : {
+        ...document,
+        content: [
+          {
+            type: 'body',
+            content: [
+              {
+                type: 'container',
+                content: document.content?.length ? document.content : [{ type: 'paragraph' }],
+              },
+            ],
+          },
+        ],
+      };
+
+const FieldNode = z.object({ type: z.literal('variable'), attrs: z.object({ id: z.string() }) });
+
+export const emailFieldId = (value: unknown) => FieldNode.safeParse(value).data?.attrs.id;
+
+const BLOCK_PARENTS = new Set([
+  'doc',
+  'body',
+  'container',
+  'section',
+  'columns',
+  'column',
+  'bulletList',
+  'orderedList',
+]);
+
+export const emailText = (node: EmailNode): string => {
+  if (node.type === 'variable') return `[${String(node.attrs?.label ?? node.attrs?.id)}]`;
+
+  if (node.type === 'hardBreak') return ' ';
+
+  return (
+    node.text ??
+    (node.content ?? [])
+      .map(emailText)
+      .filter(Boolean)
+      .join(BLOCK_PARENTS.has(node.type) ? ' ' : '')
+  );
+};
 
 const NODES = new Set<string>(EMAIL_NODE_TYPES);
 const MARKS = new Set<string>(EMAIL_MARK_TYPES);

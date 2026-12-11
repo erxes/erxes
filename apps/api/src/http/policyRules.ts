@@ -7,8 +7,8 @@ export type ProcedurePath = {
   [G in keyof Contract]: `${G & string}.${keyof Contract[G] & string}`;
 }[keyof Contract];
 
-/** Which members: any signed-in member, or those whose role has this permission. */
-type MemberRule = 'any' | CorePermission;
+/** Which members: any signed-in member, or those whose role has this permission (one of a list). */
+export type MemberRule = 'any' | CorePermission | readonly CorePermission[];
 
 /**
  * Who may call a procedure. Nothing is allowed unless written here:
@@ -28,3 +28,12 @@ export const MEMBER = { member: 'any' } as const;
 export const PUBLIC = { public: true } as const;
 export const CUSTOMER = { customer: true } as const;
 export const needs = <P extends CorePermission>(permission: P) => ({ member: permission }) as const;
+
+export const needsAny = (...permissions: readonly CorePermission[]) =>
+  ({ member: permissions }) as const;
+
+export const rulePermissions = (rule: MemberRule): readonly CorePermission[] => {
+  if (rule === 'any') return [];
+
+  return typeof rule === 'string' ? [rule] : rule;
+};
