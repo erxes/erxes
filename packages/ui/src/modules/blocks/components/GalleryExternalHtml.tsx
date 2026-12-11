@@ -25,8 +25,16 @@ const SLIDE_IMAGE_STYLE: CSSProperties = {
 };
 
 // A carousel is a strip that snaps to one image at a time, so it works with no script; a site
-// that draws its own carousel, with or without thumbnails, reads data-layout.
-const SLIDE_STYLE: CSSProperties = { margin: 0, flex: '0 0 100%', scrollSnapAlign: 'center' };
+// that draws its own carousel, with or without thumbnails, reads data-layout. A slide's minimum
+// width is 0 and its caption wraps anywhere, so a long caption never widens it past the strip.
+const SLIDE_STYLE: CSSProperties = {
+  margin: 0,
+  flex: '0 0 100%',
+  minWidth: 0,
+  scrollSnapAlign: 'center',
+};
+
+const CAPTION_STYLE: CSSProperties = { overflowWrap: 'anywhere' };
 
 const containerStyle = (layout: GalleryLayout, columns: number): CSSProperties =>
   layout === 'grid'
@@ -51,7 +59,7 @@ export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
         image.caption || layout !== 'grid' ? (
           <figure key={key} style={itemStyle}>
             <img src={readImage(image.url)} alt={image.caption ?? ''} style={imageStyle} />
-            {image.caption && <figcaption>{image.caption}</figcaption>}
+            {image.caption && <figcaption style={CAPTION_STYLE}>{image.caption}</figcaption>}
           </figure>
         ) : (
           <img key={key} src={readImage(image.url)} alt="" style={imageStyle} />
