@@ -13,7 +13,7 @@ import {
 import type { KeyRules } from '@erxes/core-db';
 import { getContractRouter, isContractProcedure } from '@orpc/contract';
 import { ACCESS } from './policies';
-import type { ProcedurePath } from './policyRules';
+import { type ProcedurePath, rulePermissions } from './policyRules';
 
 type Group = keyof typeof coreContract;
 
@@ -175,9 +175,7 @@ const POLICIES = new Map(Object.entries(ACCESS));
 export const callPermission = (path: string): string | null => {
   const policy = POLICIES.get(path);
 
-  return policy && 'member' in policy && policy.member && policy.member !== 'any'
-    ? policy.member
-    : null;
+  return policy && 'member' in policy ? (rulePermissions(policy.member)[0] ?? null) : null;
 };
 
 /** The permissions the areas open: what their chosen calls need, or all their access brings. */

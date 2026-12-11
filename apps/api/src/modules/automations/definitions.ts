@@ -25,6 +25,7 @@ import { triggerConditions } from './conditions';
 import { eachStep } from './cursor';
 import { dateFieldOf, dateKeyOf } from './dateFields';
 import { decisionProblems } from './decide';
+import { inputPlaceholders } from './stepInput';
 import { triggerFields } from './hooks';
 import { MAX_HOURS, MIN_MINUTES } from './schedule';
 
@@ -220,7 +221,7 @@ const templateProblems = (definition: AutomationDefinition) => {
   const templates: unknown[] = [];
 
   eachStep(definition.steps, (step) => {
-    if (step.type === 'action') templates.push(step.input);
+    if (step.type === 'action') templates.push(...inputPlaceholders(step.action, step.input));
 
     if (step.type === 'decide') templates.push(step.question, step.state);
 

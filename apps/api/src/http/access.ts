@@ -8,9 +8,9 @@ import { caller, type Caller, type KeyRules, scopedOrgId, withOrgDetached } from
 import { getContractRouter, isContractProcedure } from '@orpc/contract';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { fail, notAllowed } from './errors';
-import { decideKey } from './keyRules';
+import { callPermission, decideKey } from './keyRules';
 import { ACCESS } from './policies';
-import type { Policy, ProcedurePath } from './policyRules';
+import { type MemberRule, type Policy, type ProcedurePath, rulePermissions } from './policyRules';
 
 const OWNER_ONLY = new Set<string>(OWNER_ONLY_PERMISSIONS);
 
@@ -63,12 +63,18 @@ const memberRuleOf = (path: string) => {
   return policy && 'member' in policy && policy.member ? policy.member : undefined;
 };
 
+export const lackedPermission = (member: Parameters<typeof can>[0], rule: MemberRule) => {
+  const permissions = rulePermissions(rule);
+
+  return permissions.some((permission) => can(member, permission))
+    ? null
+    : (permissions[0] ?? null);
+};
+
 export const memberMayCall = (path: string, member: Member) => {
   const rule = memberRuleOf(path);
 
-  if (!rule) return false;
-
-  return rule === 'any' || can(member, rule);
+  return rule !== undefined && lackedPermission(member, rule) === null;
 };
 
 const checkMember = (path: string, member: Member) => {
@@ -76,7 +82,9 @@ const checkMember = (path: string, member: Member) => {
 
   if (!rule) throw fail('PLUGIN_ONLY', 'Only plugins can do this');
 
-  if (rule !== 'any' && !can(member, rule)) throw notAllowed(rule);
+  const lacked = lackedPermission(member, rule);
+
+  if (lacked) throw notAllowed(lacked);
 };
 
 const checkPlugin = (policy: Policy, scopes: readonly string[]) => {
@@ -142,11 +150,13 @@ export const decideKeyCall = (
 
   if (!rule) return { allowed: false, rule: 'never', reason: 'API keys cannot call this' };
 
-  if (rule !== 'any' && !can(member, rule)) {
+  const lacked = lackedPermission(member, rule);
+
+  if (lacked) {
     return {
       allowed: false,
-      rule: `permission:${rule}`,
-      reason: `It needs ${rule}, which the maker's role no longer has`,
+      rule: `permission:${lacked}`,
+      reason: `It needs ${lacked}, which the maker's role no longer has`,
     };
   }
 
@@ -165,14 +175,17 @@ const checkKey = async (member: Member, key: KeyRules, path: string) => {
 
   if (decision.allowed) return;
 
-  const rule = memberRuleOf(path);
+  const permission = callPermission(path);
 
-  if (!member.onBehalfOf || !rule || rule === 'any')
-    throw await refuseKeyCall(key.id, path, decision);
+  if (!member.onBehalfOf || !permission) throw await refuseKeyCall(key.id, path, decision);
 
   await recordKeyDenial(key.id, path, decision);
 
-  throw notAllowed(rule, undefined, decision.rule.startsWith('permission:') ? undefined : 'agent');
+  throw notAllowed(
+    permission,
+    undefined,
+    decision.rule.startsWith('permission:') ? undefined : 'agent',
+  );
 };
 
 /** An HTTP route outside oRPC that serves what `path` serves: a key meets the same rules. */

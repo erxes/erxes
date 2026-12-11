@@ -7,6 +7,7 @@ import { findAutomation } from './automations.service';
 import { type ConditionChecker, conditionChecker, type SubjectRef } from './conditionCheck';
 import { type Cursor, enterArm, nextCursor, splitPath, stepAt } from './cursor';
 import { definitionProblems } from './definitions';
+import { renderActionInput } from './stepInput';
 import { automationCatalog } from './automationCatalog';
 import { HookRequest, hookEvent } from './hooks';
 import { findHookSubject, noHookSubject } from './hookSubject';
@@ -20,6 +21,7 @@ import { triggerKey } from './triggerKey';
 const MAX_DRY_STEPS = 200;
 
 interface DryRun {
+  client: Db;
   definition: AutomationDefinition;
   actions: Awaited<ReturnType<typeof automationCatalog>>['actions'];
   context: Record<string, unknown>;
@@ -41,13 +43,13 @@ interface Probe {
 const labelled = (index: number, label: string | null | undefined) =>
   `${index + 1}${label ? ` (${label})` : ''}`;
 
-const probeAction = (step: Extract<AutomationStep, { type: 'action' }>, dry: DryRun) => {
+const probeAction = async (step: Extract<AutomationStep, { type: 'action' }>, dry: DryRun) => {
   const action = dry.actions.find((item) => item.type === step.action);
   let input: unknown = null;
   let problem: string | null = null;
 
   try {
-    input = render(step.input, dry.context);
+    ({ input } = await renderActionInput(dry.client, step, dry.context));
   } catch (error) {
     problem = error instanceof Error ? error.message : String(error);
   }
@@ -128,10 +130,15 @@ const probeArm = (
   return null;
 };
 
-const probeStep = (step: AutomationStep, cursor: Cursor, dry: DryRun, arms: boolean[]): Probe => {
+const probeStep = async (
+  step: AutomationStep,
+  cursor: Cursor,
+  dry: DryRun,
+  arms: boolean[],
+): Promise<Probe> => {
   const next = nextCursor(dry.definition.steps, cursor);
 
-  if (step.type === 'action') return { ...probeAction(step, dry), next };
+  if (step.type === 'action') return { ...(await probeAction(step, dry)), next };
 
   if (step.type === 'ai')
     return {
@@ -186,7 +193,7 @@ const trace = async (dry: DryRun, checker: ConditionChecker, subject: SubjectRef
       return;
     }
 
-    const probe = probeStep(step, cursor, dry, arms);
+    const probe = await probeStep(step, cursor, dry, arms);
 
     outputs[step.id] = { output: probe.output ?? null };
     dry.context = { ...dry.context, steps: { ...outputs } };
@@ -280,6 +287,7 @@ export const testAutomation = async (client: Db, id: string, input: TestInput) =
   const context = { event: { ...event, subjectType, subjectId }, subject, steps: {} };
 
   const dry: DryRun = {
+    client,
     definition,
     actions: (await automationCatalog(client)).actions,
     context,

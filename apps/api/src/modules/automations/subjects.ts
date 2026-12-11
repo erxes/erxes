@@ -29,8 +29,12 @@ const camelCase = (key: string) => key.replace(/_([a-z])/g, (_match, c: string) 
 /** A record as templates read it: any of its columns by path. */
 export type Subject = Record<string, unknown> & { id: string; type: SubjectType };
 
+const fullNameOf = (row: z.infer<typeof Row>) =>
+  [row.first_name, row.last_name].filter(Boolean).join(' ') || null;
+
 /** A row as templates read it: camelCase, dates as ISO strings, no internals. */
 const toSubject = (row: z.infer<typeof Row>, type: SubjectType): Subject => ({
+  ...(type === 'customer' && { fullName: fullNameOf(row) }),
   ...Object.fromEntries(
     Object.entries(row)
       .filter(([column]) => column !== 'org_id' && column !== 'search_text')

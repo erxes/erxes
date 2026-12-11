@@ -62,4 +62,5 @@ export const ACTION_FIELD_TYPES = [
   'mail_connection',
   'automation',
   'connection',
+  'email_body',
 ] as const;

@@ -51,7 +51,7 @@ const attachmentsOf = (images: InlineImage[] | undefined, files: FileAttachment[
 ];
 
 /** Sent emails while `EMAIL_DRIVER=log` (development, tests). */
-export const loggedEmails: Omit<Message, 'html' | 'deliveryId'>[] = [];
+export const loggedEmails: Omit<Message, 'deliveryId'>[] = [];
 
 /** What an SMTP server answers when it refuses a message (nodemailer's error fields). */
 class SmtpRefusal extends Error {
@@ -112,6 +112,7 @@ const logEmail = ({ deliveryId: _delivery, ...message }: Message, fromName: stri
     replyTo: message.replyTo,
     fromName,
     subject: message.subject,
+    html: message.html,
     text: message.text,
     headers: message.headers,
     attachments: message.attachments,
@@ -282,7 +283,7 @@ export const emailJob = defineJob({
       provider = route.provider;
       await route.send({
         to: payload.to,
-        cc: payload.template === 'message' ? payload.cc : undefined,
+        cc: 'cc' in payload ? payload.cc : undefined,
         replyTo: 'replyTo' in payload ? payload.replyTo : undefined,
         fromName: 'fromName' in payload ? payload.fromName : undefined,
         fromEmail: 'fromEmail' in payload ? payload.fromEmail : undefined,

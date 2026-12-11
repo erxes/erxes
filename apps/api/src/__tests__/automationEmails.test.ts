@@ -1,0 +1,161 @@
+import type { EmailNode } from '@erxes/core-db';
+import { describe, expect, it } from 'vite-plus/test';
+import { action, forCustomer, useAutomations } from './automations.fixture';
+import { emailDoc, emailsTo, field, linkTo, paragraph, say } from './broadcasts.fixture';
+import { useTestDatabase } from './db';
+import { settle } from './settle';
+
+describe('automation emails', { timeout: 240_000 }, () => {
+  useTestDatabase();
+
+  const t = useAutomations();
+
+  const sendTo = async (
+    firstName: string,
+    input: Record<string, unknown>,
+    customer: { lastName?: string; code?: string } = {},
+  ) => {
+    const id = await t.active(
+      firstName,
+      forCustomer(firstName, [action('mail', 'core.email.send', { to: 'subject', ...input })]),
+    );
+
+    const primaryEmail = `${firstName.toLowerCase()}@mail.mn`;
+
+    await t.owner().customers.create({ firstName, primaryEmail, ...customer });
+    await settle();
+
+    return { id, email: emailsTo(primaryEmail)[0] };
+  };
+
+  const rejects = (body: unknown) =>
+    t.owner().automations.create({
+      name: 'Refused',
+      definition: forCustomer('Nobody', [
+        action('mail', 'core.email.send', { to: 'subject', subject: 'Hi', body }),
+      ]),
+    });
+
+  it('sends a rich message as HTML and text, with the run’s values and the Cc', async () => {
+    const { id, email } = await sendTo(
+      'Rich',
+      {
+        subject: 'Hi {{subject.firstName}}',
+        cc: 'boss@acme.mn',
+        body: emailDoc(
+          { type: 'heading', attrs: { level: 1 }, content: [field('subject.firstName')] },
+          paragraph(
+            'Code ',
+            field('subject.code', 'on its way'),
+            ', last name ',
+            field('subject.lastName', 'not given'),
+            ', typed {{subject.firstName | upper}}. ',
+            linkTo('Open', 'https://acme.mn/{{subject.code fallback="new"}}'),
+          ),
+        ),
+      },
+      { code: 'C-7' },
+    );
+
+    expect(email).toMatchObject({ subject: 'Hi Rich', cc: ['boss@acme.mn'] });
+    expect(email?.html).toMatch(/<h1[^>]*>Rich<\/h1>/);
+    expect(email?.html).toContain('href="https://acme.mn/C-7"');
+    expect(email?.text).toContain('Code C-7, last name not given, typed RICH.');
+    expect(email?.html).not.toContain('{{');
+    expect(email?.html).not.toContain('"type":');
+
+    const logged = (await t.onlyRun(id)).steps[0]?.input;
+
+    expect(logged).toMatchObject({ subject: 'Hi Rich' });
+    expect(JSON.stringify(logged)).toContain('Code C-7, last name not given');
+    expect(JSON.stringify(logged)).not.toContain('paragraph');
+  });
+
+  it('writes a value as text, never as markup, and drops a link it would make unsafe', async () => {
+    const { email } = await sendTo(
+      'Unsafe',
+      {
+        subject: 'Hi',
+        body: say(field('subject.lastName'), linkTo('Open', '{{subject.code}}')),
+      },
+      { lastName: '<img src=x onerror=alert(1)>', code: 'javascript:alert(1)' },
+    );
+
+    expect(email?.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(email?.html).not.toContain('<img src=x');
+    expect(email?.html).not.toContain('href="javascript:');
+  });
+
+  it('still sends a plain-text message, with its Cc', async () => {
+    const { email } = await sendTo('Plain', {
+      subject: 'Hi',
+      cc: 'boss@acme.mn',
+      body: 'Hello {{subject.firstName}}',
+    });
+
+    expect(email).toMatchObject({ cc: ['boss@acme.mn'] });
+    expect(email?.text).toContain('Hello Plain');
+  });
+
+  it('sends a broadcast template’s fields and fallbacks, as a step keeps them', async () => {
+    const mapped = [
+      ['subject.firstName', 'friend'],
+      ['subject.lastName', 'no last name'],
+      ['subject.fullName', 'no name'],
+      ['subject.primaryEmail', 'no email'],
+      ['subject.primaryPhone', 'no phone'],
+      ['subject.code', 'no code'],
+      ['subject.position', 'no position'],
+    ].map(([id = '', fallback]) => paragraph(field(id, fallback)));
+
+    const { id, email } = await sendTo('Mapped', { subject: 'Hi', body: emailDoc(...mapped) });
+
+    expect((await t.onlyRun(id)).run).toMatchObject({ status: 'succeeded', error: null });
+    expect(email?.text.split(/\n+/)).toEqual([
+      'Mapped',
+      'no last name',
+      'Mapped',
+      'mapped@mail.mn',
+      'no phone',
+      'no code',
+      'no position',
+    ]);
+  });
+
+  it('shows a dry run the message with the record’s values', async () => {
+    const { id: subjectId } = await t
+      .owner()
+      .customers.create({ firstName: 'Dry', primaryEmail: 'dry@mail.mn' });
+
+    const { id } = await t.owner().automations.create({
+      name: 'Dry run',
+      definition: forCustomer('Dry', [
+        action('mail', 'core.email.send', {
+          to: 'subject',
+          subject: 'Hi',
+          body: say('Hello ', field('subject.firstName')),
+        }),
+      ]),
+    });
+
+    const { trace } = await t.owner().automations.test({ id, subjectType: 'customer', subjectId });
+
+    expect(trace[0]).toMatchObject({ stepId: 'mail', input: { body: 'Hello Dry' } });
+    expect(emailsTo('dry@mail.mn')).toEqual([]);
+  });
+
+  it('refuses raw HTML and a value with an unknown filter when the automation is turned on', async () => {
+    const refused: EmailNode[] = [
+      emailDoc({ type: 'htmlCodeBlock', content: [{ type: 'text', text: '<script>' }] }),
+      say(field('subject.firstName | friend')),
+      say(linkTo('Open', 'javascript:alert(1)')),
+      say(),
+    ];
+
+    for (const body of refused) {
+      const { id } = await rejects(body);
+
+      await expect(t.owner().automations.activate({ id })).rejects.toMatchObject({ status: 400 });
+    }
+  });
+});

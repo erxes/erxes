@@ -7,6 +7,7 @@ import { requireMailConnection } from '~/modules/email/mailConnections';
 import { requireReplyTo } from '~/modules/email/replyTos.service';
 import { requireDelivery, requireFromAddress } from '~/modules/email/sender';
 import { notify } from '~/modules/notifications/notifications.service';
+import { documentProblems } from '../emailDocument';
 import {
   checked,
   type CoreAction,
@@ -104,7 +105,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         required: true,
         placeholder: 'Welcome, {{subject.firstName}}',
       },
-      { key: 'body', label: 'Message', type: 'longtext', required: true },
+      { key: 'body', label: 'Message', type: 'email_body', required: true },
       {
         key: 'cc',
         label: 'Cc',
@@ -153,9 +154,14 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
     check: (input) => {
       const cc = text(input.cc) ?? '';
 
-      if (cc.includes('{{')) return [];
+      const ccIssues = cc.includes('{{') ? [] : CcList.safeParse(ccOf(cc)).error?.issues;
 
-      return [...new Set(CcList.safeParse(ccOf(cc)).error?.issues.map((issue) => issue.message))];
+      return [
+        ...new Set([
+          ...documentProblems(input.body),
+          ...(ccIssues ?? []).map((issue) => issue.message),
+        ]),
+      ];
     },
     // Queues the emails in the step's transaction; the email job sends them.
     run: async (ctx) => {
@@ -165,10 +171,12 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
       if (!recipients.length)
         return { sent: 0, held: 0, suppressed: 0, reason: 'no email address' };
 
-      const data = {
-        subject: (text(ctx.input.subject) ?? '').slice(0, 200),
-        body: (text(ctx.input.body) ?? '').slice(0, 20_000),
-      };
+      const subject = (text(ctx.input.subject) ?? '').slice(0, 200);
+      const body = (text(ctx.input.body) ?? '').slice(0, 20_000);
+
+      const content = ctx.html
+        ? { template: 'rendered' as const, data: { subject, html: ctx.html, text: body } }
+        : { template: 'message' as const, data: { subject, body } };
 
       const fromName = text(ctx.input.fromName)?.trim() || undefined;
       const fromEmail = text(ctx.input.fromEmail)?.trim().toLowerCase() || undefined;
@@ -206,12 +214,11 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
         recipients.map((address) => ({
           customerId,
           to: address,
-          template: 'message',
           fromName,
           fromEmail,
           replyTo,
           cc: cc.length ? cc : undefined,
-          data,
+          ...content,
         })),
         { source: 'automation', sourceId: ctx.automation.id, connectionId },
       );

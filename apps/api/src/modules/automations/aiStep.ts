@@ -5,7 +5,7 @@ import { teamAgentOf } from '~/modules/assistant/teamAgent';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { text } from './actions/context';
 import type { RunContext } from './runs';
-import { renderInput } from './steps';
+import { renderInput } from './stepInput';
 
 export type AiStep = Extract<AutomationStep, { type: 'ai' }>;
 
