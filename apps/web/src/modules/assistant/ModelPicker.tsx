@@ -34,7 +34,7 @@ export const ProviderModelGroups = ({
   onPick: (provider: AssistantProvider, model: string) => void;
 }) =>
   entries.map((entry) => (
-    <Command.Group key={entry.provider} heading={entry.label}>
+    <Command.Group key={`${entry.provider}:${entry.label}`} heading={entry.label}>
       {entry.error && (
         <Command.Item disabled value={`${entry.provider}-error`}>
           <span className="text-destructive-text">{entry.error}</span>
@@ -107,7 +107,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const levels = run && run.levels.length > 1 ? run.levels : [];
   const level = levels.length ? run?.thinkingLevel : undefined;
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
-  const source = run && !locked ? `${providerLabel(run.provider)} · ` : '';
+  const source = run && !locked ? `${run.source ?? providerLabel(run.provider)} · ` : '';
 
   const activeLevelName = level && level !== 'off' ? levelName : null;
 
@@ -123,7 +123,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
-          <span className="truncate">{run ? model : name}</span>
+          <span className="truncate">{run ? `${source}${model}` : name}</span>
           {activeLevelName && (
             <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
           )}

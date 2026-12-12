@@ -15,6 +15,7 @@ const Listing = z.object({
       id: z.string().optional(),
       created: z.number().optional(),
       created_at: z.string().optional(),
+      owned_by: z.string().optional(),
     }),
   ),
 });
@@ -92,8 +93,17 @@ export const fetchProviderModels = async ({
   const entries = listing.data.data.flatMap((entry) => {
     const id = entry.id?.trim();
     const created = createdOf(entry);
+    const ownedBy = entry.owned_by?.trim();
 
-    return id ? [created === undefined ? { id } : { id, created }] : [];
+    if (!id) return [];
+
+    const listed: ProviderModelEntry = { id };
+
+    if (created !== undefined) listed.created = created;
+
+    if (ownedBy) listed.ownedBy = ownedBy;
+
+    return [listed];
   });
 
   return { entries, error: null, unsupported: false };
