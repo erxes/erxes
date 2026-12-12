@@ -240,7 +240,7 @@ export const PortalPage = () => {
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-4xl p-6">
-          <QueryState query={portal} className="py-12">
+          <QueryState query={portal} gone={paths.settings.portals} className="py-12">
             {(saved) => (
               <Tabs value={tab} onValueChange={setTab}>
                 <Tabs.List variant="underline" className="mb-4">

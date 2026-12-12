@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PageContainer } from 'erxes-ui';
 import { useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
+import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
 import { BroadcastEditor } from './BroadcastEditor';
 import { broadcastQuery, isEditable } from './broadcastQueries';
@@ -15,7 +16,7 @@ export const BroadcastPage = () => {
 
   return (
     <PageContainer>
-      <QueryState query={broadcast} className="py-12">
+      <QueryState query={broadcast} gone={paths.broadcasts.list} className="py-12">
         {(data) =>
           canManage && isEditable(data.status) ? (
             <BroadcastEditor key={data.id} broadcast={data} />

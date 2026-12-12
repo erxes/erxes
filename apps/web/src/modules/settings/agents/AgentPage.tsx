@@ -233,7 +233,7 @@ export const AgentPage = () => {
           {loading ? (
             <Spinner className="mx-auto my-12" />
           ) : (
-            <QueryState query={agent} className="py-12">
+            <QueryState query={agent} gone={paths.settings.agents} className="py-12">
               {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
             </QueryState>
           )}

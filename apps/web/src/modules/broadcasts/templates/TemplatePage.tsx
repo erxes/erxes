@@ -92,7 +92,7 @@ export const TemplatePage = () => {
 
   return (
     <PageContainer>
-      <QueryState query={template} className="py-12">
+      <QueryState query={template} gone={paths.broadcasts.templates} className="py-12">
         {(data) => <TemplateEditor key={data.id} template={data} />}
       </QueryState>
     </PageContainer>
