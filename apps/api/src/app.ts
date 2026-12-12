@@ -2,7 +2,7 @@ import { db } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import express, { type Express } from 'express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Logger, SerializedRequest } from 'pino';
+import type { Logger, SerializedRequest, SerializedResponse } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { logger } from '~/logger';
 import { apiReference } from '~/http/apiReference';
@@ -94,19 +94,20 @@ const requestLogger = (log: Logger) =>
       return res.statusCode >= 400 ? 'warn' : 'info';
     },
     serializers: {
+      // Omit both header maps. Integrations can use arbitrary names for credentials,
+      // and redirect targets and referrers can carry signed links.
       // oRPC's logging plugin binds a `req` too, with `url` as a URL. The path
       // only: query strings can hold search terms and other personal data.
       req: ({
         method,
         url,
-        headers,
         remoteAddress,
       }: Omit<SerializedRequest, 'url'> & { url: string | URL }) => ({
         method,
         url: (String(url).split('?')[0] ?? '').replace(SIGNED_LINK, '$1[Redacted]'),
-        headers,
         remoteAddress,
       }),
+      res: ({ statusCode }: SerializedResponse) => ({ statusCode }),
     },
     customSuccessObject: (req, _res, line: Record<string, unknown>) => ({
       ...line,

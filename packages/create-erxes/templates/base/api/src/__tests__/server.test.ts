@@ -91,13 +91,19 @@ describe('server', () => {
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
     await fetch(`http://127.0.0.1:${address.port}/health`, {
-      headers: { authorization: 'Bearer session-secret', cookie: 'sid=cookie-secret' },
+      headers: {
+        authorization: 'Bearer session-secret',
+        cookie: 'sid=cookie-secret',
+        'x-integration-key': 'integration-secret',
+      },
     });
     logged.close();
 
     await vi.waitFor(() => expect(lines.join('')).toContain('request completed'));
-    expect(lines.join('')).not.toMatch(/session-secret|cookie-secret/);
+    expect(lines.join('')).not.toMatch(/session-secret|cookie-secret|integration-secret/);
     expect(lines.join('')).toContain('"authorization":"[Redacted]"');
+    expect(lines.join('')).toContain('"x-integration-key":"[Redacted]"');
+    expect(lines.join('')).toContain('"content-type":"[Redacted]"');
   });
 
   it('lets web call it from any organisation address', async () => {
