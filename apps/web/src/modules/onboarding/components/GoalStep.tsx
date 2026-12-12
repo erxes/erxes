@@ -27,7 +27,13 @@ export const GoalStep = ({
   const save = useSaveAnswer('first_goal');
 
   const send = () => {
-    if (!picked || save.isPending) return;
+    if (save.isPending) return;
+
+    if (!picked) {
+      onNext();
+
+      return;
+    }
 
     if (!canChat) {
       confirm(picked.key);
@@ -49,7 +55,7 @@ export const GoalStep = ({
       title={t('basics-goal')}
       onBack={onBack}
       onSubmit={send}
-      actions={<SaveButton saving={save.isPending} disabled={!picked} />}
+      actions={<SaveButton saving={save.isPending} skip={!picked} />}
     >
       <OptionCards
         look="row"
