@@ -49,12 +49,22 @@ const offered = () =>
   [...document.querySelectorAll('[role="radio"] .font-medium')].map((name) => name.textContent);
 
 describe('the goals offered', () => {
-  it('waits for a pick before Continue', async () => {
+  it('skips the goal without a pick and saves nothing', async () => {
     await atGoal();
-    expect(button('Continue')?.disabled).toBe(true);
+    expect(button('Continue')).toBeUndefined();
 
+    await click('Skip');
+
+    await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
+    expect(callsTo('/assistant/memories')).toEqual([]);
+  });
+
+  it('turns Skip into Continue once a goal is picked', async () => {
+    await atGoal();
     await pick('Add products');
+
     await vi.waitFor(() => expect(button('Continue')?.disabled).toBe(false));
+    expect(button('Skip')).toBeUndefined();
   });
 
   it('leaves out what the member may not do, and always offers to look around', async () => {

@@ -145,7 +145,8 @@ describe('the owner’s five screens', () => {
     await click('Continue');
     await pick('Other');
 
-    expect(button('Continue')?.disabled).toBe(true);
+    expect(button('Continue')).toBeUndefined();
+    expect(button('Skip')?.disabled).toBe(false);
     expect(callsTo('/assistant/memories')).toEqual([]);
 
     await type(document.querySelector('input[placeholder="Write your own"]'), 'Bakery');

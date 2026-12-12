@@ -48,7 +48,13 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
   const writing = picked.keys.includes(OTHER);
 
   const send = () => {
-    if (!answered(picked) || save.isPending) return;
+    if (save.isPending) return;
+
+    if (!answered(picked)) {
+      onNext();
+
+      return;
+    }
 
     save.mutate(described(picked, options), { onSuccess: onNext });
   };
@@ -60,7 +66,7 @@ export const WhoStep = ({ onNext, onBack }: { onNext: () => void; onBack: () => 
       title={t(who.title, { organization: organization.name })}
       onBack={onBack}
       onSubmit={send}
-      actions={<SaveButton saving={save.isPending} disabled={!answered(picked)} />}
+      actions={<SaveButton saving={save.isPending} skip={!answered(picked)} />}
     >
       <OptionCards
         look="row"
