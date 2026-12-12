@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
+import { paths } from '~/lib/paths';
 import { useLeaveWarning } from '~/lib/useLeaveWarning';
 import { useCan, useSession } from '~/modules/auth/session';
 import { AiWorkflowBuild } from './AiWorkflowBuild';
@@ -239,7 +240,7 @@ export const AutomationEditorPage = () => {
   const catalog = useQuery(catalogQuery());
 
   return (
-    <QueryState query={automation} className="py-12">
+    <QueryState query={automation} gone={paths.automations.list} className="py-12">
       {(loaded) => (
         <QueryState query={catalog} className="py-12">
           {(triggersAndActions) => (

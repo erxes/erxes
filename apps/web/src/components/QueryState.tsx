@@ -2,7 +2,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, cn, Spinner } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { messageOf } from '@erxes/core-contract/client';
+import { Navigate } from 'react-router-dom';
+import { isApiError, messageOf } from '@erxes/core-contract/client';
 
 type QueryStateProps<T> = {
   query: UseQueryResult<T>;
@@ -13,6 +14,8 @@ type QueryStateProps<T> = {
   empty?: ReactNode;
   /** Shown while loading; a spinner by default. */
   loading?: ReactNode;
+  /** Where a record page goes when its record no longer exists (404). */
+  gone?: string;
   className?: string;
 };
 
@@ -26,6 +29,7 @@ export const QueryState = <T,>({
   isEmpty,
   empty,
   loading,
+  gone,
   className,
 }: QueryStateProps<T>) => {
   const { t } = useTranslation('common', { keyPrefix: 'query-state' });
@@ -41,6 +45,8 @@ export const QueryState = <T,>({
   }
 
   if (query.isError) {
+    if (gone && isApiError(query.error, 'NOT_FOUND')) return <Navigate to={gone} replace />;
+
     return (
       <div
         role="alert"
