@@ -15,6 +15,7 @@ export interface ModelRun {
   provider: AssistantProvider;
   model: string | undefined;
   label: string | null;
+  source: string | null;
   thinkingLevel: AssistantThinkingLevel | undefined;
   levels: AssistantThinkingLevel[];
 }
@@ -58,7 +59,8 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
 
   if (!provider) return null;
 
-  const models = catalog.find((entry) => entry.provider === provider)?.models ?? [];
+  const groups = catalog.filter((entry) => entry.provider === provider);
+  const models = groups.flatMap((entry) => entry.models);
 
   const wanted =
     (kept ? picked.model : undefined) ??
@@ -76,6 +78,8 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
     provider,
     model: id,
     label: model ? (model.name ?? model.id) : (id ?? null),
+    source:
+      groups.find((entry) => entry.models.some(({ id: listed }) => listed === id))?.label ?? null,
     levels,
     thinkingLevel: nearestLevel(picked.thinkingLevel ?? 'off', levels),
   };

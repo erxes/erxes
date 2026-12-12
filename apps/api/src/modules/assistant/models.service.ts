@@ -1,6 +1,11 @@
 import { type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { type ConnectedProvider, connectedProviders } from './connectedProviders';
-import { buildModelCatalog, documentedModels, hasFixedCatalog } from './modelCatalog';
+import {
+  buildModelCatalog,
+  documentedModels,
+  hasFixedCatalog,
+  type ProviderModelEntry,
+} from './modelCatalog';
 import { modelDisplayName, modelThinking } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
@@ -37,6 +42,35 @@ const lockedModels = (provider: string, label: string) => {
   };
 };
 
+const shown = (provider: string, id: string) => ({
+  name: modelDisplayName(provider, id),
+  thinking: modelThinking(provider, id),
+});
+
+type Shown = ReturnType<typeof buildModelCatalog>[number] & ReturnType<typeof shown>;
+
+const byOwner = (
+  provider: string,
+  label: string,
+  models: Shown[],
+  entries: readonly ProviderModelEntry[],
+) => {
+  const groups = new Map<string, Shown[]>();
+
+  for (const model of models) {
+    const owner = entries.find(({ id }) => id === model.id)?.ownedBy ?? label;
+
+    groups.set(owner, [...(groups.get(owner) ?? []), model]);
+  }
+
+  return [...groups].map(([owner, owned]) => ({
+    provider,
+    label: owner,
+    error: null,
+    models: owned,
+  }));
+};
+
 const providerModels = async ({ provider, key }: ConnectedProvider) => {
   const label = providerLabel(provider);
 
@@ -65,16 +99,13 @@ const providerModels = async ({ provider, key }: ConnectedProvider) => {
     return { provider, label, models: [], error: `${label} returned no models.` };
   }
 
-  return {
-    provider,
-    label,
-    error: null,
-    models: catalog.map((model) => ({
-      ...model,
-      name: modelDisplayName(provider, model.id),
-      thinking: modelThinking(provider, model.id),
-    })),
-  };
+  const models = catalog.map((model) => ({ ...model, ...shown(provider, model.id) }));
+
+  if (provider === 'erxes' && models.length) {
+    return byOwner(provider, label, models, listing.entries);
+  }
+
+  return { provider, label, error: null, models };
 };
 
 export const listProviders = async (client: Db) => ({
@@ -88,5 +119,5 @@ export const listProviders = async (client: Db) => ({
 export const listModels = async () => {
   const connected = await withOrg(requestOrgId(), (tx) => connectedProviders(tx));
 
-  return { data: await Promise.all(connected.map(providerModels)) };
+  return { data: (await Promise.all(connected.map(providerModels))).flat() };
 };

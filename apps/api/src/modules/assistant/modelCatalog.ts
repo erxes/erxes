@@ -4,6 +4,7 @@ import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 export interface ProviderModelEntry {
   id: string;
   created?: number;
+  ownedBy?: string;
 }
 
 interface CatalogRules {

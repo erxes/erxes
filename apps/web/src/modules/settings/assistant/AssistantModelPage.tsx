@@ -110,13 +110,17 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
 
   const automatic = t('model-automatic', 'Automatic');
 
+  const chosenGroup = (choice: NonNullable<Chosen>) =>
+    catalog.data?.data.find(
+      (entry) =>
+        entry.provider === choice.provider && entry.models.some(({ id }) => id === choice.model),
+    );
+
   const modelName = (choice: NonNullable<Chosen>) =>
-    catalog.data?.data
-      .find((entry) => entry.provider === choice.provider)
-      ?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
+    chosenGroup(choice)?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
 
   const name = chosen
-    ? `${providerName(chosen.provider, listed)} · ${modelName(chosen)}`
+    ? `${chosenGroup(chosen)?.label ?? providerName(chosen.provider, listed)} · ${modelName(chosen)}`
     : automatic;
 
   return (
