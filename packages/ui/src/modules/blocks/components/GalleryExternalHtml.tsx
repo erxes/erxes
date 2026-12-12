@@ -5,38 +5,64 @@ import {
   keyGalleryImages,
   parseGalleryColumns,
   parseGalleryImages,
+  parseGalleryLayout,
+  type GalleryLayout,
 } from 'erxes-ui/modules/blocks/utils/galleryImages';
 
 // Exported HTML is read without erxes-ui's stylesheet, so it carries its layout inline.
-const EXTERNAL_IMAGE_STYLE: CSSProperties = {
+const GRID_IMAGE_STYLE: CSSProperties = {
   width: '100%',
   aspectRatio: '1 / 1',
   objectFit: 'cover',
   display: 'block',
 };
 
+const SLIDE_IMAGE_STYLE: CSSProperties = {
+  width: '100%',
+  aspectRatio: '16 / 9',
+  objectFit: 'contain',
+  display: 'block',
+};
+
+// A carousel is a strip that snaps to one image at a time, so it works with no script; a site
+// that draws its own carousel, with or without thumbnails, reads data-layout. A slide's minimum
+// width is 0 and its caption wraps anywhere, so a long caption never widens it past the strip.
+const SLIDE_STYLE: CSSProperties = {
+  margin: 0,
+  flex: '0 0 100%',
+  minWidth: 0,
+  scrollSnapAlign: 'center',
+};
+
+const CAPTION_STYLE: CSSProperties = { overflowWrap: 'anywhere' };
+
+const containerStyle = (layout: GalleryLayout, columns: number): CSSProperties =>
+  layout === 'grid'
+    ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: '8px' }
+    : { display: 'flex', overflowX: 'auto', scrollSnapType: 'x mandatory', gap: '8px' };
+
 export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
   const keyedImages = keyGalleryImages(parseGalleryImages(block.props.images));
   const columns = parseGalleryColumns(block.props.columns);
+  const layout = parseGalleryLayout(block.props.layout);
+  const imageStyle = layout === 'grid' ? GRID_IMAGE_STYLE : SLIDE_IMAGE_STYLE;
+  const itemStyle = layout === 'grid' ? { margin: 0 } : SLIDE_STYLE;
 
   return (
     <div
       className="erxes-editor-gallery"
       data-columns={String(columns)}
-      style={
-        keyedImages.length > 0
-          ? { display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: '8px' }
-          : { display: 'none' }
-      }
+      data-layout={layout}
+      style={keyedImages.length > 0 ? containerStyle(layout, columns) : { display: 'none' }}
     >
       {keyedImages.map(({ image, key }) =>
-        image.caption ? (
-          <figure key={key} style={{ margin: 0 }}>
-            <img src={readImage(image.url)} alt={image.caption} style={EXTERNAL_IMAGE_STYLE} />
-            <figcaption>{image.caption}</figcaption>
+        image.caption || layout !== 'grid' ? (
+          <figure key={key} style={itemStyle}>
+            <img src={readImage(image.url)} alt={image.caption ?? ''} style={imageStyle} />
+            {image.caption && <figcaption style={CAPTION_STYLE}>{image.caption}</figcaption>}
           </figure>
         ) : (
-          <img key={key} src={readImage(image.url)} alt="" style={EXTERNAL_IMAGE_STYLE} />
+          <img key={key} src={readImage(image.url)} alt="" style={imageStyle} />
         ),
       )}
     </div>

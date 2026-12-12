@@ -14,6 +14,8 @@ import {
   type ImageRenderProps,
   type ImageStyle,
 } from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+import { useBlockEditorEditable } from 'erxes-ui/modules/blocks/hooks/useBlockEditorEditable';
+import { useImageZoom } from 'erxes-ui/modules/blocks/hooks/useImageZoom';
 import { ImageExternalHtml } from './ImageExternalHtml';
 import { MediaBlockWrapper } from './MediaBlockWrapper';
 
@@ -46,14 +48,15 @@ const getImageStyleFromElement = (element: HTMLElement): ImageStyle => {
 };
 
 const CustomImagePreview: FC<
-  Pick<ImageRenderProps, 'block'> & {
+  Pick<ImageRenderProps, 'block' | 'editor'> & {
     onImageLoad: (event: SyntheticEvent<HTMLImageElement>) => void;
   }
-> = ({ block, onImageLoad }) => {
+> = ({ block, editor, onImageLoad }) => {
   const { loadingState, downloadUrl } = useResolveUrl(block.props.url ?? '');
   const { t } = useTranslation('ui', { keyPrefix: 'editor' });
+  const editable = useBlockEditorEditable(editor.isEditable);
+  const { zoomed, zoom } = useImageZoom();
   const [imgLoaded, setImgLoaded] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
 
   const src = downloadUrl ?? block.props.url;
   const isResolving = loadingState === 'loading';
@@ -62,6 +65,20 @@ const CustomImagePreview: FC<
     setImgLoaded(true);
     onImageLoad(event);
   };
+
+  const image = (
+    <img
+      className={cn(
+        'bn-visual-media block h-auto max-h-80 w-full max-w-full object-contain',
+        editable && !imgLoaded && 'hidden',
+      )}
+      src={src}
+      alt={block.props.caption || block.props.name || ''}
+      draggable={false}
+      onLoad={handleImageLoad}
+      onError={() => setImgLoaded(true)}
+    />
+  );
 
   return (
     <div className="bn-visual-media-wrapper" contentEditable={false}>
@@ -73,29 +90,26 @@ const CustomImagePreview: FC<
 
       {!isResolving && src && (
         <>
-          <Button
-            variant="ghost"
-            size="flush"
-            aria-label={t('preview-image', 'Preview image')}
-            className={cn('mx-auto w-full max-w-full', !imgLoaded && 'hidden')}
-            contentEditable={false}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => {
-              event.stopPropagation();
-              setPreviewOpen(true);
-            }}
-          >
-            <img
-              className="bn-visual-media block h-auto max-h-80 w-full max-w-full object-contain"
-              src={src}
-              alt={block.props.caption || block.props.name || ''}
-              draggable={false}
-              onLoad={handleImageLoad}
-              onError={() => setImgLoaded(true)}
-            />
-          </Button>
+          {/* Clicking an image in an editor selects it, and the toolbar offers Zoom among its
+              options; where it can't be edited, the click zooms. */}
+          {editable ? (
+            image
+          ) : (
+            <Button
+              variant="ghost"
+              size="flush"
+              aria-label={t('preview-image', 'Preview image')}
+              className={cn('mx-auto w-full max-w-full', !imgLoaded && 'hidden')}
+              onClick={() => zoom(block.id)}
+            >
+              {image}
+            </Button>
+          )}
 
-          <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <Dialog
+            open={zoomed === block.id}
+            onOpenChange={(open) => zoom(open ? block.id : undefined)}
+          >
             <Dialog.Content
               variant="bare"
               className="w-auto max-w-lightbox"
@@ -198,7 +212,11 @@ const CustomImageBlockContent: FC<ImageRenderProps> = (props) => {
           props.editor.updateBlock(props.block, { props: { previewWidth: width } })
         }
       >
-        <CustomImagePreview block={props.block} onImageLoad={handleImageLoad} />
+        <CustomImagePreview
+          block={props.block}
+          editor={props.editor}
+          onImageLoad={handleImageLoad}
+        />
       </MediaBlockWrapper>
     </div>
   );

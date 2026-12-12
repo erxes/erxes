@@ -1,6 +1,6 @@
 import { createReactBlockSpec } from '@blocknote/react';
 import { galleryBlockConfig } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
-import type { GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
+import { parseGalleryLayout, type GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
 import { GalleryBlockContent } from './GalleryBlockContent';
 import { GalleryExternalHtml } from './GalleryExternalHtml';
 
@@ -23,7 +23,11 @@ const parseGalleryElement = (element: HTMLElement) => {
     }
   });
 
-  return { images: JSON.stringify(images), columns: element.getAttribute('data-columns') ?? '3' };
+  return {
+    images: JSON.stringify(images),
+    columns: element.getAttribute('data-columns') ?? '3',
+    layout: parseGalleryLayout(element.getAttribute('data-layout')),
+  };
 };
 
 export const galleryBlock = createReactBlockSpec(galleryBlockConfig, {

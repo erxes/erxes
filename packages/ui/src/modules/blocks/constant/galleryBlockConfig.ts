@@ -10,6 +10,10 @@ export const galleryBlockConfig = {
     columns: {
       default: '3' as string,
     },
+    // How the images are laid out; see GALLERY_LAYOUTS.
+    layout: {
+      default: 'grid' as string,
+    },
   },
   content: 'none' as const,
 };
