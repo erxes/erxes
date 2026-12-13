@@ -3,8 +3,9 @@ import { Button, Dialog, Textarea } from 'erxes-ui';
 import { type SyntheticEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
+import { HeaderAction } from './AutomationKinds';
 
-export const DescribeAutomation = () => {
+export const DescribeAutomation = ({ ai }: { ai: boolean }) => {
   const { t } = useTranslation('automations');
   const ask = useAskAssistant();
   const [open, setOpen] = useState(false);
@@ -18,17 +19,18 @@ export const DescribeAutomation = () => {
 
     if (!request) return;
 
-    ask(`Create an automation: ${request}`);
+    ask(ai ? `Create an AI workflow: ${request}` : `Create an automation: ${request}`);
     setText('');
     setOpen(false);
   };
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <IconSparkles />
-        {t('describe', 'Describe it')}
-      </Button>
+      <HeaderAction
+        icon={<IconSparkles />}
+        label={t('describe', 'Describe it')}
+        onClick={() => setOpen(true)}
+      />
       <Dialog open={open} onOpenChange={setOpen}>
         <Dialog.Content className="sm:max-w-lg">
           <Dialog.HeaderCombined
@@ -43,10 +45,17 @@ export const DescribeAutomation = () => {
               rows={4}
               value={text}
               aria-label={t('describe-title', 'Tell the assistant what should happen')}
-              placeholder={t(
-                'describe-placeholder',
-                'When a new customer is added, create a task for sales and send a welcome email two days later.',
-              )}
+              placeholder={
+                ai
+                  ? t(
+                      'describe-ai-placeholder',
+                      'Every Monday at 9:00, summarise last week’s new deals and email the summary to the sales team.',
+                    )
+                  : t(
+                      'describe-placeholder',
+                      'When a new customer is added, create a task for sales and send a welcome email two days later.',
+                    )
+              }
               onChange={(event) => setText(event.target.value)}
             />
             <div className="flex justify-end">
