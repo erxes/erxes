@@ -101,7 +101,7 @@ describe("plugins' own agents", () => {
       )
       .toEqual(['done', 'done']);
 
-    return (await runEvents('core.plugin_agent.finished', name))
+    return (await settledEvents('core.plugin_agent.finished', name, whenBusy === 'steer' ? 1 : 2))
       .map((event) => String(event.answer))
       .toSorted();
   };
