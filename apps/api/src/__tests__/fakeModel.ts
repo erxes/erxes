@@ -203,19 +203,27 @@ export const fakeModel = async (
     titles: Titles;
     models: string[];
     owners: Record<string, string>;
+    names: Record<string, string>;
     listStatus: number;
   } = {
     script: () => ({ text: 'Hello there' }),
     titles: firstWords,
     models: ['kimi-k3', 'kimi-embedding-v1'],
     owners: {},
+    names: {},
     listStatus: 200,
   };
 
   const listed = (id: string) => {
     const owner = state.owners[id];
+    const name = state.names[id];
 
-    return owner ? { id, created: 1, owned_by: owner } : { id, created: 1 };
+    return {
+      id,
+      created: 1,
+      ...(owner ? { owned_by: owner } : {}),
+      ...(name ? { name } : {}),
+    };
   };
 
   const server = createServer((req, res) => {
@@ -284,9 +292,15 @@ export const fakeModel = async (
     titles: (next: Titles) => {
       state.titles = next;
     },
-    models: (ids: string[], status = 200, owners: Record<string, string> = {}) => {
+    models: (
+      ids: string[],
+      status = 200,
+      owners: Record<string, string> = {},
+      names: Record<string, string> = {},
+    ) => {
       state.models = ids;
       state.owners = owners;
+      state.names = names;
       state.listStatus = status;
     },
     close: () => {

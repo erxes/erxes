@@ -26,6 +26,8 @@ import { OrgSettingsPage } from './OrgSettingsPage';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
 
+const joined = (group: string, model: string) => (group === model ? model : `${group} · ${model}`);
+
 const ErxesAiUnavailable = () => {
   const { t } = useTranslation('assistant');
 
@@ -120,7 +122,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
     chosenGroup(choice)?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
 
   const name = chosen
-    ? `${chosenGroup(chosen)?.label ?? providerName(chosen.provider, listed)} · ${modelName(chosen)}`
+    ? joined(chosenGroup(chosen)?.label ?? providerName(chosen.provider, listed), modelName(chosen))
     : automatic;
 
   return (

@@ -11,11 +11,11 @@ import { useModelRun } from '../useModelRun';
 
 vi.mock('~/modules/auth/session', () => ({ useCan: () => () => true }));
 
-const model = (id: string, recommended = false) => ({
+const model = (id: string, recommended = false, name: string | null = null) => ({
   id,
   family: '',
   recommended,
-  name: null,
+  name,
   thinking: null,
 });
 
@@ -37,7 +37,7 @@ const handleFetch = (request: Request) => {
           provider: 'erxes',
           label: 'Erxes AI',
           error: null,
-          models: [model('erxes-ai', true), model('gemini-4-neon-high')],
+          models: [model('erxes-ai', true, 'Erxes AI'), model('gemini-4-neon-high')],
         },
         { provider: 'erxes', label: 'Erxes Pool', error: null, models: [model('pool-fast')] },
       ],
@@ -93,13 +93,20 @@ describe('the model picker on erxes AI', () => {
 
     const trigger = () => container.querySelector('button');
 
-    await vi.waitFor(() => expect(trigger()?.textContent).toBe('Erxes AI · erxes-ai'));
+    await vi.waitFor(() => expect(trigger()?.textContent).toBe('Erxes AI'));
 
     await act(async () => {
       trigger()?.click();
     });
 
     await vi.waitFor(() => expect(headings()).toEqual(['Erxes AI', 'Erxes Pool']));
+
+    expect([...document.querySelectorAll('[cmdk-item]')].map((item) => item.textContent)).toEqual([
+      'Erxes AI',
+      'gemini-4-neon-high',
+      'pool-fast',
+      'Manage AI providers',
+    ]);
 
     const poolFast = [...document.querySelectorAll('[cmdk-item]')].find(
       (item) => item.textContent === 'pool-fast',
