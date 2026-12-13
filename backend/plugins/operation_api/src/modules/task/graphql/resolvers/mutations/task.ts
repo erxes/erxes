@@ -38,12 +38,6 @@ export const taskMutations = {
       },
     });
 
-    graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'create',
-        task,
-      },
-    });
     const githubConfig = await models.GithubConfig.findByTeam(
       params.teamId,
       subdomain,
@@ -81,13 +75,6 @@ export const taskMutations = {
 
         graphqlPubsub.publish(`operationTaskChanged:${task._id}`, {
           operationTaskChanged: {
-            type: 'update',
-            updatedTask,
-          },
-        });
-
-        graphqlPubsub.publish('operationTaskListChanged', {
-          operationTaskListChanged: {
             type: 'update',
             updatedTask,
           },
@@ -196,36 +183,20 @@ export const taskMutations = {
       },
     });
 
-    graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
-        type: 'update',
-        task: updatedTask,
-      },
-    });
-
     return updatedTask;
   },
 
   removeTask: async (
     _parent: undefined,
     { _id },
-    { models, checkPermission }: IContext,
+    { models, subdomain, checkPermission }: IContext,
   ) => {
     await checkPermission('taskRemove');
 
-    const deletedTask = await models.Task.getTask(_id);
-
-    await models.Task.removeTask([_id]);
+    const deletedTask = await models.Task.removeTask(_id, subdomain);
 
     graphqlPubsub.publish(`operationTaskChanged:${_id}`, {
       operationTaskChanged: {
-        type: 'delete',
-        task: deletedTask,
-      },
-    });
-
-    graphqlPubsub.publish('operationTaskListChanged', {
-      operationTaskListChanged: {
         type: 'delete',
         task: deletedTask,
       },

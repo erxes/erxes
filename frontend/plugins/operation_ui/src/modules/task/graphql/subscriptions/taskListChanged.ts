@@ -6,23 +6,6 @@ export const TASK_LIST_CHANGED = gql(`
       type
       task {
         _id
-        name
-        description
-        status
-        priority
-        teamId
-        number
-        tagIds
-        assigneeId
-        startDate
-        targetDate
-        createdAt
-        updatedAt
-        createdBy
-        cycleId
-        projectId
-        estimatePoint
-        milestoneId
       }
     }
   }
