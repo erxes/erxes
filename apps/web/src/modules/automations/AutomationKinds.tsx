@@ -60,7 +60,7 @@ const FLOW_STARTER: AutomationDefinition = {
 export const useKind = () =>
   useQueryState(
     'kind',
-    parseAsStringLiteral(KINDS).withDefault('flow').withOptions({ history: 'replace' }),
+    parseAsStringLiteral(KINDS).withDefault('ai').withOptions({ history: 'replace' }),
   );
 
 export const KindTabs = ({ kind, onKind }: { kind: Kind; onKind: (kind: Kind) => void }) => {

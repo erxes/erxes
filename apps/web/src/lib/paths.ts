@@ -52,7 +52,7 @@ export const paths = {
   },
   automations: {
     list: '/automations',
-    aiList: '/automations?kind=ai',
+    flowList: '/automations?kind=flow',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {

@@ -225,10 +225,14 @@ export const AutomationHeader = ({
             props.automation.kind === 'ai'
               ? {
                   label: t('ai-workflows', 'AI workflows'),
-                  to: paths.automations.aiList,
+                  to: paths.automations.list,
                   icon: IconSparkles,
                 }
-              : { label: t('title', 'Automations'), to: paths.automations.list, icon: IconBolt },
+              : {
+                  label: t('title', 'Automations'),
+                  to: paths.automations.flowList,
+                  icon: IconBolt,
+                },
           ]}
         />
         <Input
