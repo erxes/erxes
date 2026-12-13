@@ -1,10 +1,9 @@
 import { paths } from '~/lib/paths';
-import { type Automation, type AutomationDefinition, AutomationStatus } from '@erxes/core-contract';
-import { IconBolt, IconPlus, IconSearch, IconTemplate } from '@tabler/icons-react';
+import { type Automation, AutomationStatus } from '@erxes/core-contract';
+import { IconBolt, IconSearch } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
-  Button,
   cn,
   Empty,
   InputGroup,
@@ -22,25 +21,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
-import { KindTabs, NewAiWorkflow, NoAutomations, useKind } from './AutomationKinds';
+import { FlowActions, KindTabs, NewAiWorkflow, NoAutomations, useKind } from './AutomationKinds';
 import { DescribeAutomation } from './DescribeAutomation';
 import { automationsQuery, catalogQuery } from './automationQueries';
 import { countSteps } from './builder/flowChecks';
 import { describeTrigger } from './builder/flowText';
-import { TemplatePicker, TriggerIcon } from './TemplatePicker';
-
-const STARTER: AutomationDefinition = {
-  trigger: { kind: 'event', event: 'core.customer.created' },
-  steps: [
-    {
-      id: 'note',
-      type: 'action',
-      action: 'core.note.add',
-      input: { body: 'Welcome {{subject.firstName}}!' },
-    },
-  ],
-  reentry: 'always',
-};
+import { TriggerIcon } from './TemplatePicker';
 
 const STATUS_BADGE = { active: 'success', paused: 'warning', draft: 'secondary' } as const;
 
@@ -217,44 +203,6 @@ const AutomationList = ({ automations }: { automations: Automation[] }) => {
   );
 };
 
-const FlowActions = ({
-  disabled,
-  onCreate,
-}: {
-  disabled: boolean;
-  onCreate: (input: { name: string; definition: AutomationDefinition }) => void;
-}) => {
-  const { t } = useTranslation('automations');
-  const [picking, setPicking] = useState(false);
-
-  return (
-    <>
-      <DescribeAutomation />
-      <Button variant="outline" disabled={disabled} onClick={() => setPicking(true)}>
-        <IconTemplate />
-        {t('from-template', 'From a template')}
-      </Button>
-      <Button
-        disabled={disabled}
-        onClick={() =>
-          onCreate({ name: t('untitled', 'Untitled automation'), definition: STARTER })
-        }
-      >
-        <IconPlus />
-        {t('new', 'New automation')}
-      </Button>
-      <TemplatePicker
-        open={picking}
-        onOpenChange={setPicking}
-        onPick={(picked) => {
-          setPicking(false);
-          onCreate(picked);
-        }}
-      />
-    </>
-  );
-};
-
 /** Automations: what each does, whether it's on, how its runs went. */
 export const AutomationsListPage = () => {
   const { t } = useTranslation('automations');
@@ -291,6 +239,7 @@ export const AutomationsListPage = () => {
           />
         </PageHeader.Start>
         <PageHeader.End>
+          {canManage && <DescribeAutomation ai={kind === 'ai'} />}
           {canManage && kind === 'ai' && (
             <NewAiWorkflow disabled={create.isPending} onCreate={create.mutate} />
           )}

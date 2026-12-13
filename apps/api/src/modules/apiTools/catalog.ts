@@ -137,11 +137,32 @@ const jsonSchema = (procedure: AnyContractProcedure, strategy: 'input' | 'output
 export const carriesCredentials = (schemas: unknown[]) =>
   schemas.flatMap((schema) => namesIn(schema)).some(isCredentialName);
 
+const IntegerOrNull = z.object({
+  anyOf: z.tuple([z.object({ type: z.literal('integer') }), z.object({ type: z.literal('null') })]),
+});
+
+const ObjectSchema = z.looseObject({ properties: z.record(z.string(), z.unknown()) });
+
+const withoutTokenQuota = (schema: unknown) => {
+  const object = ObjectSchema.safeParse(schema);
+
+  if (!object.success || !IntegerOrNull.safeParse(object.data.properties.monthlyTokenLimit).success)
+    return schema;
+
+  return {
+    ...object.data,
+    properties: Object.fromEntries(
+      Object.entries(object.data.properties).filter(([key]) => key !== 'monthlyTokenLimit'),
+    ),
+  };
+};
+
 const describe = (name: string, procedure: AnyContractProcedure): ApiProcedure => {
   const { route } = procedure['~orpc'];
   const method = route.method ?? 'POST';
   const input = jsonSchema(procedure, 'input');
   const [group = ''] = name.split('.');
+  const schemas = [input, jsonSchema(procedure, 'output')];
 
   return {
     name,
@@ -152,7 +173,8 @@ const describe = (name: string, procedure: AnyContractProcedure): ApiProcedure =
     input,
     changes: changesData(method, operationOf(route.spec)),
     denied:
-      SIGN_IN_GROUPS.has(group) || carriesCredentials([input, jsonSchema(procedure, 'output')]),
+      SIGN_IN_GROUPS.has(group) ||
+      carriesCredentials(name === 'agents.create' ? schemas.map(withoutTokenQuota) : schemas),
   };
 };
 

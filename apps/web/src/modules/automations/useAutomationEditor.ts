@@ -217,10 +217,10 @@ export const useAutomationMutations = (id: string, onProblems: (problems: string
   const remove = useMutation(
     orpc.automations.remove.mutationOptions({
       onSuccess: () => {
-        const ai = client.getQueryData(automationQuery(id).queryKey)?.kind === 'ai';
+        const flow = client.getQueryData(automationQuery(id).queryKey)?.kind === 'flow';
 
         void client.invalidateQueries({ queryKey: orpc.automations.list.key() });
-        void navigate(ai ? paths.automations.aiList : paths.automations.list);
+        void navigate(flow ? paths.automations.flowList : paths.automations.list);
       },
       onError,
     }),
