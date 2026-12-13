@@ -12,6 +12,7 @@ test('a member creates an automation, turns it on and it runs', async ({ page, a
   );
   await expect(page.getByRole('button', { name: 'New AI workflow' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New automation' })).toHaveCount(0);
+  await expectAccessible(page);
 
   await kinds.getByRole('tab', { name: 'Flows', exact: true }).click();
   await expect(page).toHaveURL(/[?&]kind=flow\b/);
