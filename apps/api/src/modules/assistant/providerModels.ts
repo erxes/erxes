@@ -16,6 +16,7 @@ const Listing = z.object({
       created: z.number().optional(),
       created_at: z.string().optional(),
       owned_by: z.string().optional(),
+      name: z.string().optional(),
     }),
   ),
 });
@@ -94,6 +95,7 @@ export const fetchProviderModels = async ({
     const id = entry.id?.trim();
     const created = createdOf(entry);
     const ownedBy = entry.owned_by?.trim();
+    const name = entry.name?.trim();
 
     if (!id) return [];
 
@@ -102,6 +104,8 @@ export const fetchProviderModels = async ({
     if (created !== undefined) listed.created = created;
 
     if (ownedBy) listed.ownedBy = ownedBy;
+
+    if (name && name !== id) listed.name = name;
 
     return [listed];
   });

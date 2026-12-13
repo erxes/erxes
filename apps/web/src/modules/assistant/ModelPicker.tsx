@@ -107,7 +107,8 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const levels = run && run.levels.length > 1 ? run.levels : [];
   const level = levels.length ? run?.thinkingLevel : undefined;
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
-  const source = run && !locked ? `${run.source ?? providerLabel(run.provider)} · ` : '';
+  const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
+  const source = from && from !== model ? `${from} · ` : '';
 
   const activeLevelName = level && level !== 'off' ? levelName : null;
 

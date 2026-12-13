@@ -15,12 +15,17 @@ describe('the erxes AI models a SaaS workspace can pick', () => {
 
   beforeAll(() => {
     gateway = served();
-    gateway.models(['erxes-ai', 'gemini-4-neon-high', 'gemini-4-neon-medium', 'pool-fast'], 200, {
-      'erxes-ai': 'Erxes AI',
-      'gemini-4-neon-high': 'Erxes AI',
-      'gemini-4-neon-medium': 'Erxes AI',
-      'pool-fast': 'Erxes Pool',
-    });
+    gateway.models(
+      ['erxes-ai', 'gemini-4-neon-high', 'gemini-4-neon-medium', 'pool-fast'],
+      200,
+      {
+        'erxes-ai': 'Erxes AI',
+        'gemini-4-neon-high': 'Erxes AI',
+        'gemini-4-neon-medium': 'Erxes AI',
+        'pool-fast': 'Erxes Pool',
+      },
+      { 'erxes-ai': 'Erxes AI' },
+    );
   });
 
   it('lists every model the gateway exposes under its provider name, and runs the one picked', async () => {
@@ -30,6 +35,10 @@ describe('the erxes AI models a SaaS workspace can pick', () => {
       models: entry.models.map((model) => model.id),
     }));
 
+    const named = (await t.member().assistant.models({})).data
+      .flatMap((entry) => entry.models)
+      .find((model) => model.id === 'erxes-ai');
+
     expect(groups).toEqual([
       {
         provider: 'erxes',
@@ -38,6 +47,7 @@ describe('the erxes AI models a SaaS workspace can pick', () => {
       },
       { provider: 'erxes', label: 'Erxes Pool', models: ['pool-fast'] },
     ]);
+    expect(named?.name).toBe('Erxes AI');
 
     gateway.script(() => ({ text: 'Neon here' }));
 

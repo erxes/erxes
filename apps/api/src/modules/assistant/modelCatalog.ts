@@ -5,6 +5,7 @@ export interface ProviderModelEntry {
   id: string;
   created?: number;
   ownedBy?: string;
+  name?: string;
 }
 
 interface CatalogRules {

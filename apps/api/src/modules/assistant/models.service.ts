@@ -58,9 +58,13 @@ const byOwner = (
   const groups = new Map<string, Shown[]>();
 
   for (const model of models) {
-    const owner = entries.find(({ id }) => id === model.id)?.ownedBy ?? label;
+    const entry = entries.find(({ id }) => id === model.id);
+    const owner = entry?.ownedBy ?? label;
 
-    groups.set(owner, [...(groups.get(owner) ?? []), model]);
+    groups.set(owner, [
+      ...(groups.get(owner) ?? []),
+      { ...model, name: entry?.name ?? model.name },
+    ]);
   }
 
   return [...groups].map(([owner, owned]) => ({
