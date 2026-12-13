@@ -53,7 +53,7 @@ export default {
             }
 
             if (filter.status && task.status !== filter.status) return false;
-            if (filter.priority && task.priority !== filter.priority)
+            if (filter.priority != null && task.priority !== filter.priority)
               return false;
 
             if (filter.teamId && task.teamId !== filter.teamId) return false;
@@ -68,7 +68,10 @@ export default {
               return false;
             }
             if (filter.cycleId && task.cycleId !== filter.cycleId) return false;
-            if (filter.projectId && task.projectId !== filter.projectId)
+            if (
+              filter.projectId &&
+              (task.projectId ?? 'no-project') !== filter.projectId
+            )
               return false;
             if (
               filter.estimatePoint &&
