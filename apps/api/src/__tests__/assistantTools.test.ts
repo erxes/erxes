@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
 import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
@@ -98,6 +99,61 @@ describe('assistant tools', () => {
 
     await ask('Find audit');
     expect(model.lastToolResult()).toContain('"procedure":"audit.list","method"');
+  });
+
+  it('creates a team AI employee with a token quota that an AI workflow can use', async () => {
+    model.script(
+      callThen('agents.create', {
+        name: 'Weekly reporter',
+        instructions: 'Report new customers every week.',
+        access: { areas: { contacts: 'read' } },
+        inTeam: true,
+        monthlyTokenLimit: 5000,
+      }),
+    );
+
+    const { view } = await ask('Make an AI employee that reports new customers weekly');
+    const [answer] = resultsOf(view, 'callApi');
+
+    const { result } = z
+      .looseObject({
+        ok: z.literal(true),
+        changed: z.literal(true),
+        result: z.looseObject({ id: z.string(), userId: z.string() }),
+      })
+      .parse(answer);
+
+    expect(await t.owner().agents.get({ id: result.id })).toMatchObject({
+      name: 'Weekly reporter',
+      inTeam: true,
+      monthlyTokenLimit: 5000,
+      userId: result.userId,
+      key: { areas: { contacts: 'read' } },
+    });
+    expect(
+      await t.owner().automations.check({
+        definition: {
+          trigger: { kind: 'schedule', every: 'week', weekdays: [1], at: '09:00' },
+          steps: [{ id: 'ai', type: 'ai', agentId: result.userId, goal: 'Report new customers' }],
+        },
+      }),
+    ).toEqual({ problems: [] });
+  });
+
+  it("refuses to create an AI employee for a member whose role can't", async () => {
+    model.script(
+      callThen('agents.create', {
+        name: 'Sneaky',
+        instructions: 'Help.',
+        access: { areas: {} },
+        inTeam: true,
+      }),
+    );
+
+    await ask('Make an AI employee', t.member());
+
+    expect(model.lastToolResult()).toContain('NOT_ALLOWED');
+    expect((await t.owner().agents.list()).data.map((agent) => agent.name)).not.toContain('Sneaky');
   });
 
   it('finds a procedure by the plural the member uses, like companies', async () => {
