@@ -207,14 +207,16 @@ describe('PayPal driver', () => {
 
     await payments.refund(client, refund);
     await payments.refund(client, refund);
+    await payments.refund(client, { ...refund, requestId: 'inv9:order:return-2' });
 
     const keys = gateway.calls
       .filter((call) => call.url.includes('/refund'))
       .map((call) => call.headers.get('paypal-request-id'));
 
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toMatch(/^refund-/);
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toMatch(/^refund-[0-9a-f]{31}$/);
     expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it('answers a refusal as a GatewayError naming PayPal and the status', async () => {

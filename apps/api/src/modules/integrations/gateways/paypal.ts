@@ -230,7 +230,8 @@ export const paypal = defineIntegration({
           method: 'POST',
           headers: {
             Prefer: 'return=representation',
-            ...(requestId && { 'PayPal-Request-Id': `refund-${sha256(requestId)}` }),
+            // 38 characters, within PayPal's length limit for this header.
+            ...(requestId && { 'PayPal-Request-Id': `refund-${sha256(requestId).slice(0, 31)}` }),
           },
           body: json({
             amount: { currency_code: currency, value: decimalAmount(amount, currency) },
