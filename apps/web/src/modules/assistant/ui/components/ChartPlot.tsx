@@ -171,25 +171,29 @@ const Shares = ({ labels, series, write }: Omit<PlotProps, 'charts'>) => {
 const Rows = (props: PlotProps) => {
   const { charts, labels, series, write } = props;
 
-  // Room at each row's end for the longest value, so none is cut at the chart's edge.
-  const longest = Math.max(
-    0,
-    ...series.flatMap(({ values }) => values.map((value) => write.long(value).length)),
-  );
+  const values = series.flatMap((item) => item.values);
+
+  // Room past a bar's end for the longest value: right of a gain, left of a loss.
+  const room =
+    Math.max(0, ...values.map((value) => write.long(value).length)) * VALUE_CHAR_WIDTH + VALUE_GAP;
 
   return (
     <charts.BarChart
       responsive
       layout="vertical"
       data={rowsOf(labels, series)}
-      margin={{ right: longest * VALUE_CHAR_WIDTH + VALUE_GAP }}
+      margin={{ right: 0 }}
       barCategoryGap="22%"
     >
-      {/* No axis is drawn, so the longest bar takes the whole lane. */}
+      {/* No axis is drawn, so the longest bar takes the whole lane but its value's room. */}
       <charts.XAxis
         type="number"
         hide
         domain={[(low: number) => Math.min(0, low), (high: number) => Math.max(0, high)]}
+        padding={{
+          left: values.some((value) => value < 0) ? room : 0,
+          right: values.some((value) => value > 0) ? room : 0,
+        }}
       />
       <charts.YAxis
         type="category"
