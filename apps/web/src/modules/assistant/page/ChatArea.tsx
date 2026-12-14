@@ -3,7 +3,7 @@ import { useAtom } from 'jotai';
 import { Suspense } from 'react';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { ArtifactCanvasContext } from '../artifacts/canvasContext';
+import { ArtifactCanvasContext, ArtifactThreadContext } from '../artifacts/canvasContext';
 import type { AssistantTab } from '../assistantState';
 import { Conversation } from '../Conversation';
 import { ChatHeader } from './ChatHeader';
@@ -45,51 +45,57 @@ export const ChatArea = ({
   const control = wide ? { shown: canvas.shown?.key ?? null, show: canvas.show } : null;
 
   return (
-    <ArtifactCanvasContext value={control}>
-      <Resizable.PanelGroup
-        orientation="horizontal"
-        className="min-w-0 flex-1"
-        onLayoutChanged={(layout) => {
-          const canvasSize = layout.canvas;
+    <ArtifactThreadContext value={chat.threadId}>
+      <ArtifactCanvasContext value={control}>
+        <Resizable.PanelGroup
+          orientation="horizontal"
+          className="min-w-0 flex-1"
+          onLayoutChanged={(layout) => {
+            const canvasSize = layout.canvas;
 
-          if (canvasSize !== undefined) {
-            setSize(Math.min(CANVAS.max, Math.max(CANVAS.min, Math.round(canvasSize))));
-          }
-        }}
-      >
-        <Resizable.Panel id="chat" minSize="30">
-          <div className="flex size-full min-w-0 flex-col">
-            <ChatHeader chat={chat} onShowChats={wide ? null : onShowChats} onDeleted={onDeleted} />
-            <Conversation
-              tab={chat}
-              open
-              onPage
-              onThreadId={pageChat.adopt}
-              onGone={pageChat.newChat}
-            />
-          </div>
-        </Resizable.Panel>
-        {control && canvas.shown && (
-          <>
-            <Resizable.Handle withHandle />
-            <Resizable.Panel
-              id="canvas"
-              defaultSize={`${size}`}
-              minSize={`${CANVAS.min}`}
-              maxSize={`${CANVAS.max}`}
-            >
-              <Suspense fallback={<Loading />}>
-                <ArtifactCanvas
-                  files={canvas.files}
-                  shown={canvas.shown}
-                  onShow={canvas.show}
-                  onClose={canvas.close}
-                />
-              </Suspense>
-            </Resizable.Panel>
-          </>
-        )}
-      </Resizable.PanelGroup>
-    </ArtifactCanvasContext>
+            if (canvasSize !== undefined) {
+              setSize(Math.min(CANVAS.max, Math.max(CANVAS.min, Math.round(canvasSize))));
+            }
+          }}
+        >
+          <Resizable.Panel id="chat" minSize="30">
+            <div className="flex size-full min-w-0 flex-col">
+              <ChatHeader
+                chat={chat}
+                onShowChats={wide ? null : onShowChats}
+                onDeleted={onDeleted}
+              />
+              <Conversation
+                tab={chat}
+                open
+                onPage
+                onThreadId={pageChat.adopt}
+                onGone={pageChat.newChat}
+              />
+            </div>
+          </Resizable.Panel>
+          {control && canvas.shown && (
+            <>
+              <Resizable.Handle withHandle />
+              <Resizable.Panel
+                id="canvas"
+                defaultSize={`${size}`}
+                minSize={`${CANVAS.min}`}
+                maxSize={`${CANVAS.max}`}
+              >
+                <Suspense fallback={<Loading />}>
+                  <ArtifactCanvas
+                    files={canvas.files}
+                    shown={canvas.shown}
+                    onShow={canvas.show}
+                    onClose={canvas.close}
+                  />
+                </Suspense>
+              </Resizable.Panel>
+            </>
+          )}
+        </Resizable.PanelGroup>
+      </ArtifactCanvasContext>
+    </ArtifactThreadContext>
   );
 };

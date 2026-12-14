@@ -13,6 +13,7 @@ import {
 } from './artifactParts';
 import { type ArtifactCanvasControl, ArtifactCanvasContext } from './canvasContext';
 import type { ReadyArtifact } from './downloads';
+import { PublishArtifact } from './PublishArtifact';
 
 const CARD_ROWS = 5;
 
@@ -38,12 +39,14 @@ const useClipped = () => {
 const FullView = ({
   artifact,
   ready,
+  rowKey,
   open,
   onOpenChange,
   children,
 }: {
   artifact: AssistantArtifact;
   ready: ReadyArtifact;
+  rowKey: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
@@ -63,6 +66,7 @@ const FullView = ({
             {kindLabel(artifact.format, t)}
           </Dialog.Description>
           <CopyArtifact artifact={artifact} ready={ready} />
+          <PublishArtifact artifact={artifact} ready={ready} rowKey={rowKey} />
           <DownloadMenu artifact={artifact} ready={ready} />
           <IconTip label={closeLabel}>
             <Dialog.Close
@@ -79,7 +83,7 @@ const FullView = ({
   );
 };
 
-const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
+const ArtifactCard = ({ artifact, rowKey }: { artifact: AssistantArtifact; rowKey: string }) => {
   const { t } = useTranslation('assistant');
   const printed = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -106,6 +110,7 @@ const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
             <IconArrowsMaximize className="size-4" />
           </Button>
         </IconTip>
+        <PublishArtifact artifact={artifact} ready={ready} rowKey={rowKey} />
         <DownloadMenu artifact={artifact} ready={ready} />
       </header>
       <div ref={watch} className="relative max-h-48 overflow-hidden">
@@ -120,7 +125,13 @@ const ArtifactCard = ({ artifact }: { artifact: AssistantArtifact }) => {
           </div>
         )}
       </div>
-      <FullView artifact={artifact} ready={ready} open={open} onOpenChange={setOpen}>
+      <FullView
+        artifact={artifact}
+        ready={ready}
+        rowKey={rowKey}
+        open={open}
+        onOpenChange={setOpen}
+      >
         <ArtifactPreview artifact={artifact} rows={rows} html={html} />
       </FullView>
     </section>
@@ -171,6 +182,6 @@ export const ArtifactRow = ({
   return canvas ? (
     <ArtifactLine artifact={artifact} rowKey={rowKey} canvas={canvas} />
   ) : (
-    <ArtifactCard artifact={artifact} />
+    <ArtifactCard artifact={artifact} rowKey={rowKey} />
   );
 };
