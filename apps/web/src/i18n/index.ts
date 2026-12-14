@@ -78,4 +78,7 @@ i18n.on('languageChanged', (language) => {
   document.documentElement.lang = language;
 });
 
+/** The language the app shows now, as one of erxes-ui's codes. */
+export const appLanguage = () => LanguageCode.safeParse(i18n.language).data ?? 'en';
+
 export { i18n };

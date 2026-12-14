@@ -7,7 +7,13 @@ import {
   useFormat,
 } from 'erxes-ui';
 import type * as Recharts from 'recharts';
-import { sharesOf, shareText, type ValueWriter, valueWriter } from '../../artifacts/report/values';
+import {
+  axisOf,
+  sharesOf,
+  shareText,
+  type ValueWriter,
+  valueWriter,
+} from '../../artifacts/report/values';
 import { numbered } from './children';
 
 type Charts = typeof Recharts;
@@ -56,10 +62,12 @@ const configOf = (series: Series[]): ChartConfig =>
 
 const numberOf = (value: unknown) => (typeof value === 'number' ? value : 0);
 
-/** A mark's own value beside it, when the chart is small enough to carry them all. */
+/**
+ * A mark's own value beside it. A row always has room at its end; a column or a point carries
+ * one only when the chart is small enough for them all.
+ */
 const valueLabel = ({ charts, labels, series, write }: PlotProps, position: 'top' | 'right') =>
-  series.length === 1 &&
-  labels.length <= LABELLED_MAX && (
+  (position === 'right' || (series.length === 1 && labels.length <= LABELLED_MAX)) && (
     <charts.LabelList
       position={position}
       offset={6}
@@ -73,26 +81,33 @@ const valueLabel = ({ charts, labels, series, write }: PlotProps, position: 'top
 /** A line's first and last points keep clear of the plot's edges; a bar's band already does. */
 const LINE_INSET = { left: 24, right: 24 };
 
-const Axes = ({ charts, kind, write }: PlotProps) => (
-  <>
-    <charts.CartesianGrid vertical={false} />
-    <charts.XAxis
-      dataKey="label"
-      tickLine={false}
-      axisLine={false}
-      tickMargin={6}
-      padding={kind === 'bar' ? undefined : LINE_INSET}
-    />
-    <charts.YAxis
-      tickLine={false}
-      axisLine={false}
-      width="auto"
-      tickCount={5}
-      tickFormatter={(value: number) => write.tick(value)}
-    />
-    <charts.Tooltip content={<ChartTooltipContent valueText={write.full} />} />
-  </>
-);
+const Axes = ({ charts, kind, series, write }: PlotProps) => {
+  // The round ticks a report page draws; the top one names a unit that is a word.
+  const { ticks } = axisOf(series.flatMap(({ values }) => values));
+  const top = ticks.at(-1) ?? 1;
+
+  return (
+    <>
+      <charts.CartesianGrid vertical={false} />
+      <charts.XAxis
+        dataKey="label"
+        tickLine={false}
+        axisLine={false}
+        tickMargin={6}
+        padding={kind === 'bar' ? undefined : LINE_INSET}
+      />
+      <charts.YAxis
+        tickLine={false}
+        axisLine={false}
+        width="auto"
+        ticks={ticks}
+        domain={[ticks[0] ?? 0, top]}
+        tickFormatter={(value: number) => write.tick(value, value === top)}
+      />
+      <charts.Tooltip content={<ChartTooltipContent valueText={write.full} />} />
+    </>
+  );
+};
 
 const Slices = ({ charts, labels, series, write }: PlotProps) => {
   const [first] = series;

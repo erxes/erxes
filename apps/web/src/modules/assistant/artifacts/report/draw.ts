@@ -36,13 +36,25 @@ interface ReportWords {
   steps: Record<StepKind, string>;
 }
 
-export interface Drawing {
+/** What a page is drawn from: the report's components and how the member reads them. */
+export interface ReportSheet {
   nodes: ReadonlyMap<string, ReportNode>;
   format: Format;
   words: ReportWords;
   /** Writes a record's name where the text holds its reference. */
   named: (text: string) => string;
 }
+
+interface Drawing extends ReportSheet {
+  /** How many more components the page may draw. */
+  budget: { left: number };
+}
+
+/**
+ * The most components one page draws. A component may sit in several places, so twenty-five
+ * that each hold the next one twice would draw sixteen million: past this the report has no page.
+ */
+const DRAWN_MAX = 2000;
 
 type Draw = (
   drawing: Drawing,
@@ -65,6 +77,10 @@ const child = (drawing: Drawing, id: string, trail: readonly string[]): Markup |
 
   // A component that holds itself would never end.
   if (!node || trail.includes(id)) return null;
+
+  drawing.budget.left -= 1;
+
+  if (drawing.budget.left < 0) return null;
 
   return DRAWN[node.component]?.(drawing, node.props, [...trail, id]) ?? null;
 };
@@ -281,5 +297,10 @@ const DRAWN: Record<string, Draw | undefined> = {
   Flow: flow,
 };
 
-/** The report's components as HTML, from its root down. */
-export const drawReport = (drawing: Drawing) => child(drawing, 'root', []);
+/** The report's components as HTML, from its root down. Null when it draws nothing, or too much. */
+export const drawReport = (sheet: ReportSheet) => {
+  const drawing = { ...sheet, budget: { left: DRAWN_MAX } };
+  const drawn = child(drawing, 'root', []);
+
+  return drawing.budget.left < 0 ? null : drawn;
+};

@@ -63,7 +63,7 @@ const publishedFrom = async (client: Db, threadId: string, artifactKey: string) 
 
 /** The page as stored: cleaned and wrapped, refused when it reads differently each time or is too big. */
 const pageOf = (input: PublishInput) => {
-  const page = publishedPage(input.title, input.content);
+  const page = publishedPage(input.title, input.content, input.language);
 
   if (page === null) {
     throw fail('INVALID_INPUT', 'The report’s HTML could not be cleaned for publishing', {

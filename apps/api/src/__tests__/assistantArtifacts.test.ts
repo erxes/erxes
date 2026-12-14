@@ -119,6 +119,11 @@ describe('assistant artifacts', () => {
       says: /write every value in place/,
     },
     {
+      case: 'children repeated per item of a data list',
+      lines: ['root = List(_template($/items, item))', 'item = Text("Hello")'],
+      says: /write every value in place/,
+    },
+    {
       case: 'a component the catalog does not have',
       lines: ['root = Gauge("Orders", 312)'],
       says: /could not be drawn/,

@@ -6,6 +6,7 @@ import { Button, buttonVariants, IconTip, Popover, Spinner, useToast } from 'erx
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyField } from '~/components/CopyField';
+import { appLanguage } from '~/i18n';
 import { ArtifactThreadContext } from './canvasContext';
 import { isBlankPage, type ReadyArtifact } from './downloads';
 import { isPage } from './reportDocument';
@@ -73,6 +74,7 @@ const usePublishing = (artifact: AssistantArtifact, ready: ReadyArtifact, rowKey
         // The report as the panel shows it: record handles already read as names.
         content: ready.html(),
         filename: artifact.filename,
+        language: appLanguage(),
         ...(threadId === null ? {} : { threadId, artifactKey: rowKey }),
       }),
     unpublish: (id: string) => unpublish.mutate({ id }),

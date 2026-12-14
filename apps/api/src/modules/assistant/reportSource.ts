@@ -41,13 +41,21 @@ const Table = z.looseObject({
 
 const PIE_PARTS_MAX = 6;
 
-/** A value read from the data model or computed by a function: a report has neither. */
+/**
+ * A value read from the data model, computed by a function, or children repeated per item of a
+ * list in it (`componentId`): a report has no data model.
+ */
 const isBound = (value: unknown): boolean => {
   if (Array.isArray(value)) return value.some(isBound);
 
   if (typeof value !== 'object' || value === null) return false;
 
-  return '@path' in value || '@call' in value || Object.values(value).some(isBound);
+  return (
+    '@path' in value ||
+    '@call' in value ||
+    'componentId' in value ||
+    Object.values(value).some(isBound)
+  );
 };
 
 const chartProblem = ({ id, ...node }: Component) => {

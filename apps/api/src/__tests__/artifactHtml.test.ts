@@ -202,6 +202,11 @@ describe('published report HTML', () => {
     const $ = load(page ?? '');
 
     expect(page?.startsWith('<!doctype html>')).toBe(true);
+    // A screen reader picks its voice from the page's language: English unless the member's is given.
+    expect($('html').attr('lang')).toBe('en');
+    expect(load(publishedPage('Тайлан', '<p>Сайн уу</p>', 'mn') ?? '')('html').attr('lang')).toBe(
+      'mn',
+    );
     expect($('title').text()).toBe('</title><script>alert(1)</script>');
     expect($('script')).toHaveLength(0);
     expect($('meta[charset]').attr('charset')).toBe('utf-8');

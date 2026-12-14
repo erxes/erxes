@@ -156,6 +156,8 @@ test('a member selects part of the page and the reply knows what and where it is
 
 test('a member gets a report, a table and a document as cards and downloads them', async ({
   page,
+  browser,
+  colorScheme,
 }) => {
   const panel = await openAssistant(page);
 
@@ -183,7 +185,11 @@ test('a member gets a report, a table and a document as cards and downloads them
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
 
   const link = await page.getByRole('textbox', { name: 'Report link' }).inputValue();
-  const published = await page.context().newPage();
+
+  // A visitor who is not signed in. The page forbids every script, so this browser sets its
+  // policy aside to let axe in.
+  const visitor = await browser.newContext({ bypassCSP: true, colorScheme });
+  const published = await visitor.newPage();
 
   await published.goto(link);
   await expect(published.getByRole('heading', { name: 'September sales report' })).toBeVisible();
@@ -200,7 +206,16 @@ test('a member gets a report, a table and a document as cards and downloads them
 
   expect(widths).toHaveLength(4);
   expect(Math.min(...widths)).toBeGreaterThan(8);
-  await published.close();
+
+  // The total row is set apart and its gain is still green, like the rows above it.
+  const colourOf = (change: string) =>
+    published
+      .getByRole('cell', { name: change, exact: true })
+      .evaluate((cell) => getComputedStyle(cell).color);
+
+  expect(await colourOf('+8%')).toBe(await colourOf('+14%'));
+  await expectAccessible(published);
+  await visitor.close();
 
   await page.getByRole('button', { name: 'Unpublish' }).click();
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();

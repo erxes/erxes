@@ -21,7 +21,9 @@ export const axisOf = (values: number[], ends: 'round' | 'tight' = 'round') => {
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
   const [roundMin, roundMax] = nice(low, high, TICKS);
-  const [min, max] = ends === 'tight' ? [low, high || 1] : [roundMin, low === high ? 1 : roundMax];
+  // With nothing but zeros the axis still needs a length.
+  const flat = low === high;
+  const [min, max] = ends === 'tight' ? [low, flat ? 1 : high] : [roundMin, flat ? 1 : roundMax];
 
   return {
     ticks: ticks(min, max, TICKS),
@@ -44,6 +46,8 @@ export const shareText = (share: number) =>
   `${share >= 10 ? Math.round(share) : Math.round(share * 10) / 10}%`;
 
 const MOST_DECIMALS = 3;
+
+const SMALL_DECIMALS = 4;
 
 /** The decimals a short number may take, fewest first. */
 const SHORT_DECIMALS = [1, 2, MOST_DECIMALS];
@@ -81,7 +85,9 @@ export const valueWriter = (format: Format, unit: string | undefined, values: nu
   const written = (value: number, text: (size: number) => string, bare = false) =>
     `${value < 0 ? '−' : ''}${bare ? text(Math.abs(value)) : withUnit(text(Math.abs(value)))}`;
 
-  const whole = (size: number) => format.number(size, { maxDecimals: 2 });
+  // A number under one keeps the decimals that tell 0.001 from 0.002.
+  const whole = (size: number) =>
+    format.number(size, { maxDecimals: size > 0 && size < 1 ? SMALL_DECIMALS : 2 });
 
   const shortFrom = (from: number) => (size: number) =>
     size >= from ? format.compact(size, decimals) : whole(size);

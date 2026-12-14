@@ -12,7 +12,10 @@ const csvCell = (cell: string) =>
   /[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 
 /** A report's page body, with each record reference read as the record's name. */
-const usePageBody = (artifact: AssistantArtifact, named: ReturnType<typeof useReferenceLabels>) => {
+const usePageBody = (
+  artifact: AssistantArtifact,
+  named: ReturnType<typeof useReferenceLabels>['named'],
+) => {
   const { t } = useTranslation('assistant');
   const format = useFormat();
 
@@ -43,8 +46,12 @@ export const useReadyArtifact = (
   artifact: AssistantArtifact,
   printed: RefObject<HTMLElement | null>,
 ) => {
-  const named = useReferenceLabels(artifact.content);
+  const { named, pending } = useReferenceLabels(artifact.content);
   const html = usePageBody(artifact, named);
+
+  // A page saved or published while a record's name is still looked up would keep
+  // "Unavailable" for good, so until then there is no page to take.
+  const page = pending ? '' : html;
 
   const rows =
     artifact.format === 'csv'
@@ -58,7 +65,7 @@ export const useReadyArtifact = (
       artifact.format === 'csv'
         ? rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
         : named(artifact.content),
-    html: () => (isPage(artifact.format) ? html : (printed.current?.innerHTML ?? '')),
+    html: () => (isPage(artifact.format) ? page : (printed.current?.innerHTML ?? '')),
   };
 
   return { ready, rows, html };

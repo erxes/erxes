@@ -23,6 +23,11 @@ export const useReferenceLabels = (content: string) => {
     }),
   );
 
-  return (text: string, escape: (label: string) => string = (label) => label) =>
-    text.replace(REFERENCE_PATTERN, (_token, handle: string) => escape(labels.get(handle) ?? ''));
+  return {
+    /** The text with each record reference read as the record's name. */
+    named: (text: string, escape: (label: string) => string = (label) => label) =>
+      text.replace(REFERENCE_PATTERN, (_token, handle: string) => escape(labels.get(handle) ?? '')),
+    /** A name is still being looked up, so `named` writes "Unavailable" for now. */
+    pending: results.some((result) => result.isPending),
+  };
 };

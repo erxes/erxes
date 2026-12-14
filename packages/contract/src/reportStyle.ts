@@ -69,7 +69,7 @@ table { width: 100%; border-collapse: collapse; margin: 0 0 20px; font-size: 13p
 caption { text-align: left; padding-bottom: 6px; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 th { font-weight: 550; color: var(--muted); font-size: 12px; } td { font-variant-numeric: tabular-nums; }
-tr.highlight > * { background: var(--accent); font-weight: 600; color: var(--fg); }
+tr.highlight > * { background: var(--accent); font-weight: 600; }
 ul, ol { padding-left: 20px; margin: 0 0 10px; } li { margin: 3px 0; }
 pre, code { font-family: ui-monospace, monospace; font-size: 12px; }
 blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted); }

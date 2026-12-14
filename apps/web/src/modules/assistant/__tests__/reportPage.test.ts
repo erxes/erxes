@@ -90,6 +90,26 @@ describe('a report page', () => {
     expect(texts(doc, '.bar .val')).toEqual(['42 tickets', '51 tickets', '38 tickets']);
   });
 
+  it('tells small values apart in the numbers table', () => {
+    const doc = page([
+      'root = Chart("bar", ["A", "B"], [{name: "Rate", values: [0.001, 0.002]}], "Rates")',
+    ]);
+
+    expect(texts(doc, 'details td')).toEqual(['0.001', '0.002']);
+  });
+
+  it('gives the largest loss the whole lane when every value is a loss', () => {
+    const doc = page([
+      'root = Chart("hbar", ["Returns", "Discounts"], [{name: "Change", values: [-10, -20]}], "Losses")',
+    ]);
+
+    const lanes = Array.from(doc?.querySelectorAll('.htrack .bar') ?? [], (bar) =>
+      bar.getAttribute('style'),
+    );
+
+    expect(lanes).toEqual(['left:50%;width:50%', 'left:0%;width:100%']);
+  });
+
   it('names each series in a legend when a chart has several', () => {
     const doc = page([
       'root = Chart("line", ["Oct", "Nov"], [{name: "Web", values: [10, 12]}, {name: "Stores", values: [8, 7]}], "Orders by channel", "orders")',
@@ -160,6 +180,35 @@ describe('a report page', () => {
     expect(doc?.querySelector('script, img, .kpi b')).toBeNull();
     expect(texts(doc, 'h1')).toEqual(['<script>alert(1)</script>']);
     expect(texts(doc, '.kpi span')).toEqual(['<b>Revenue</b>']);
+  });
+
+  it('colours a loss written with its currency sign', () => {
+    const doc = page([
+      'root = Table([{label: "City"}, {label: "Change", signed: true}], [["Darkhan", "−$10"], ["Erdenet", "+$4"], ["Total", "—"]])',
+    ]);
+
+    expect(texts(doc, 'td.down')).toEqual(['−$10']);
+    expect(texts(doc, 'td.up')).toEqual(['+$4']);
+  });
+
+  it('has no page for a report that repeats itself without end', () => {
+    // Each of 24 columns holds the next one twice: sixteen million texts from 600 characters.
+    const doubling = Array.from({ length: 24 }, (_, at) => {
+      const next = at === 23 ? 'leaf' : `n${at + 1}`;
+
+      return `${at === 0 ? 'root' : `n${at}`} = Column([${next}, ${next}])`;
+    });
+
+    expect(page([...doubling, 'leaf = Text("x")'])).toBeNull();
+    // A divider between sections is the same component in two places, and is drawn in both.
+    expect(
+      page([
+        'root = Column([a, rule, b, rule])',
+        'a = Text("A")',
+        'b = Text("B")',
+        'rule = Divider()',
+      ])?.querySelectorAll('hr'),
+    ).toHaveLength(2);
   });
 
   it('has no page for a source it cannot read', () => {

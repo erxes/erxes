@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { uiParts } from '../../ui/answer';
-import { type Drawing, drawReport, type ReportNode } from './draw';
+import { drawReport, type ReportNode, type ReportSheet } from './draw';
 import { html } from './markup';
 
 const Surface = z.looseObject({
@@ -55,7 +55,7 @@ const nodesIn = (source: string) => {
  */
 export const reportBody = (
   report: { title: string; content: string },
-  context: Omit<Drawing, 'nodes'>,
+  context: Omit<ReportSheet, 'nodes'>,
 ) => {
   const nodes = nodesIn(report.content);
   const drawn = nodes && drawReport({ ...context, nodes });
