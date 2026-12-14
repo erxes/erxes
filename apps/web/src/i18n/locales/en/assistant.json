@@ -50,7 +50,7 @@
   "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organization uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
-  "erxes-ai-unavailable": "erxes AI is not available right now",
+  "erxes-ai-unavailable": "Erxes AI is not available right now",
   "empty": {
     "title": "How can I help?",
     "description": "Ask about your workspace, or ask for a change.",

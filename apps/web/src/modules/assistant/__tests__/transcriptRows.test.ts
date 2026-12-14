@@ -263,7 +263,7 @@ describe('transcriptOf', () => {
     expect(failureOf('aborted')).toBeNull();
   });
 
-  it('says the workspace is out of erxes AI credits, with where to buy them', () => {
+  it('says the workspace is out of Erxes AI credits, with where to buy them', () => {
     const refusal = {
       message: 'Out of credits',
       type: 'insufficient_credits',

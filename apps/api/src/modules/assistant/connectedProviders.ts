@@ -1,5 +1,5 @@
 import { MODEL_PROVIDERS, type ModelClient } from '@erxes/integrations/server';
-import type { AssistantProvider } from '@erxes/core-contract';
+import { type AssistantProvider, BuiltinAssistantProvider } from '@erxes/core-contract';
 import {
   agents,
   currentScope,
@@ -21,7 +21,7 @@ import {
   type ConnectionRow,
   connectionsWithSecret,
 } from '~/modules/integrations/connections';
-import { KeyedProvider, offers } from './providers';
+import { keyedProviders, offers, platformManaged } from './providers';
 
 const log = logger.child({ component: 'assistant' });
 
@@ -34,7 +34,7 @@ export interface ConnectedProvider {
   key: ProviderKey | null;
 }
 
-const activeRows = (client: Db, keyed: KeyedProvider[]) =>
+const activeRows = (client: Db, keyed: BuiltinAssistantProvider[]) =>
   wholeList((limit) =>
     connectionsWithSecret(
       client,
@@ -50,7 +50,7 @@ const activeRows = (client: Db, keyed: KeyedProvider[]) =>
 
 const opened = async (
   client: Db,
-  provider: KeyedProvider,
+  provider: BuiltinAssistantProvider,
   row: ConnectionRow,
 ): Promise<ConnectedProvider> => {
   try {
@@ -163,7 +163,7 @@ const erxesAiKey = (
 const erxesAi = async (client: Db, options?: KeyOptions): Promise<ConnectedProvider[]> => {
   const token = config.saas.platformToken;
 
-  if (!offers('erxes') || !token) return [];
+  if (!offers('erxes') || !platformManaged('erxes') || !token) return [];
 
   const actor = await erxesAiActor(client, options?.actorUserId);
   const ran = await erxesAiRan(client, options?.usedBy);
@@ -195,12 +195,12 @@ const custom = (): ConnectedProvider[] =>
 
 /** The providers this deployment offers that the organisation can run on now. */
 export const connectedProviders = async (client: Db, options?: KeyOptions) => {
-  const keyed = KeyedProvider.options.filter(offers);
+  const keyed = keyedProviders();
   const rows = keyed.length ? await activeRows(client, keyed) : [];
-  const seen = new Set<KeyedProvider>();
+  const seen = new Set<BuiltinAssistantProvider>();
 
   const firsts = rows.flatMap((row) => {
-    const provider = KeyedProvider.parse(row.key);
+    const provider = BuiltinAssistantProvider.parse(row.key);
 
     if (seen.has(provider)) return [];
 

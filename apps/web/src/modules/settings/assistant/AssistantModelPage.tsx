@@ -38,7 +38,7 @@ const ErxesAiUnavailable = () => {
           <IconPlugConnected />
         </Empty.Media>
         <Empty.Title>
-          {t('erxes-ai-unavailable', 'erxes AI is not available right now')}
+          {t('erxes-ai-unavailable', 'Erxes AI is not available right now')}
         </Empty.Title>
       </Empty.Header>
     </Empty>

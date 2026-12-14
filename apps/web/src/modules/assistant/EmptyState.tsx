@@ -106,7 +106,7 @@ export const KeyNotice = () => {
       <IconKey aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="flex flex-col gap-2">
         {erxesAiOnly ? (
-          <p>{t('erxes-ai-unavailable', 'erxes AI is not available right now')}</p>
+          <p>{t('erxes-ai-unavailable', 'Erxes AI is not available right now')}</p>
         ) : canManage ? (
           <>
             <p>

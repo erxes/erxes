@@ -8,6 +8,7 @@ import { type Integration, joinedTab, useIntegrations, useMayOpenIntegrations } 
 import { ConnectionsIntegration } from './ConnectionsIntegration';
 import { BanksIntegration } from './banks/BanksIntegration';
 import { EbarimtIntegration } from './EbarimtIntegration';
+import { ErxesAiIntegration } from './ErxesAiIntegration';
 import { MsdIntegration } from './msdynamics/MsdIntegration';
 import { PluginIntegration } from './PluginIntegration';
 
@@ -59,6 +60,11 @@ const KeyedPage = ({ slug }: { slug: string | undefined }) => {
 
   if (integration.plugin) {
     return <PluginIntegration integration={integration} plugin={integration.plugin} />;
+  }
+
+  // On SaaS the platform holds Erxes AI's key: there is nothing to connect.
+  if (integration.key === 'erxes' && !integration.keyed) {
+    return <ErxesAiIntegration integration={integration} />;
   }
 
   const ownPage = OWN_PAGES.get(integration.key);

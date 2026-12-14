@@ -23,7 +23,7 @@ const handleFetch = (request: Request) => {
   const { pathname } = new URL(request.url);
 
   if (pathname === '/core/v1/assistant/providers') {
-    return Response.json({ data: [{ provider: 'erxes', label: 'erxes AI' }], locked: false });
+    return Response.json({ data: [{ provider: 'erxes', label: 'Erxes AI' }], locked: false });
   }
 
   if (pathname === '/core/v1/assistant/settings') {
@@ -70,7 +70,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('the model picker on erxes AI', () => {
+describe('the model picker on Erxes AI', () => {
   it('names each model by the gateway provider that serves it', async () => {
     const container = document.createElement('div');
 
