@@ -110,6 +110,7 @@ export {
   productInventories,
   products,
   productTags,
+  publishedArtifacts,
   rateLimits,
   roles,
   plugins,

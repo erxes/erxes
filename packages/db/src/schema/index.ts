@@ -97,3 +97,5 @@ export * from './identities';
 export * from './license';
 
 export * from './loyalty';
+
+export * from './publishedArtifacts';
