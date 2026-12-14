@@ -5,7 +5,14 @@ import {
   appLayoutOpenState,
   appLayoutWidthState,
 } from 'erxes-ui/modules/layout/components/AppLayoutResizeHandle';
-import { type ElementType, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ElementType,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   IconLayoutSidebarLeftCollapse,
@@ -237,7 +244,17 @@ const AppLayoutMobile = ({
   title?: ReactNode;
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
-  const { toggleSidebar } = Sidebar.useSidebar();
+  const { toggleSidebar, setOpenMobile } = Sidebar.useSidebar();
+  const { pathname } = useLocation();
+  const shownAt = useRef(pathname);
+
+  // Opening a page closes the menu over it, as a phone's navigation drawer does.
+  useEffect(() => {
+    if (shownAt.current === pathname) return;
+
+    shownAt.current = pathname;
+    setOpenMobile(false);
+  }, [pathname, setOpenMobile]);
 
   return (
     <div

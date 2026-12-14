@@ -8,6 +8,12 @@ import {
 import { isStructuralColumn } from '../utils/columnUtils';
 import { fitKey, fitLayout, withStructuralFirst, type ColumnLayout } from '../utils/columnLayout';
 import { useTablePreferences } from './useTablePreferences';
+import { useMediaQuery } from 'erxes-ui/hooks/use-media-query';
+
+/** A phone's screen, held upright. */
+const PHONE = '(max-width: 767px)';
+
+const UNPINNED: ColumnPinningState = { start: [], end: [] };
 
 /**
  * Column order, pinning, sizing and visibility of a record table, restored from and saved to
@@ -60,13 +66,18 @@ export const useColumnLayout = ({
   }, [columnOrder, columnPinning, columnVisibility, columnSizing, sticky, savePrefs]);
 
   const structuralKey = columnIds.filter(isStructuralColumn).join(',');
+  const phone = useMediaQuery(PHONE);
 
+  // On a phone the pinned columns would cover the screen and hide the rest under them, so the
+  // table pins none there; the member's pinning stays saved for wider screens.
   const pinning = useMemo(() => {
+    if (phone) return UNPINNED;
+
     const { start } = columnPinning;
     const pinned = withStructuralFirst(start, structuralKey ? structuralKey.split(',') : []);
 
     return pinned === start ? columnPinning : { ...columnPinning, start: pinned };
-  }, [columnPinning, structuralKey]);
+  }, [columnPinning, structuralKey, phone]);
 
   const setColumnOrder: OnChangeFn<ColumnOrderState> = (updater) =>
     setLayout((prev) => ({ ...prev, columnOrder: functionalUpdate(updater, prev.columnOrder) }));
