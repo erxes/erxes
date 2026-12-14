@@ -147,6 +147,7 @@ interface ComposerProps {
   minimal?: boolean;
   instruction?: string;
   modes?: React.ReactNode;
+  renderFrame?: (form: React.ReactNode, fill: ((prompt: string) => void) | null) => React.ReactNode;
 }
 
 const MessageField = ({
@@ -186,9 +187,13 @@ const MessageField = ({
       placeholder={placeholder}
       disabled={locked}
       value={draft.text}
-      rows={roomy ? 4 : 2}
+      rows={roomy && !props.modes ? 4 : 2}
       maxLength={limit}
-      className={cn('max-h-48 min-h-14 resize-none', roomy && 'min-h-24')}
+      className={cn(
+        'max-h-48 min-h-14 resize-none',
+        roomy && !props.modes && 'min-h-24',
+        props.modes && 'field-sizing-content min-h-16',
+      )}
       onPaste={onPaste}
       onChange={(event) => {
         draft.setText(event.target.value);
@@ -239,7 +244,7 @@ export const Composer = (props: ComposerProps) => {
   const limit = ASSISTANT_TEXT_MAX - instruction.length;
   const tooLong = draft.text.length > limit;
 
-  return (
+  const form = (
     <form
       className={cn(
         'relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md',
@@ -283,4 +288,13 @@ export const Composer = (props: ComposerProps) => {
       </div>
     </form>
   );
+
+  if (!props.renderFrame) return form;
+
+  const fill = (prompt: string) => {
+    draft.setText(prompt);
+    draft.textarea.current?.focus();
+  };
+
+  return props.renderFrame(form, draft.text ? null : fill);
 };

@@ -49,28 +49,29 @@ const Threads = () => {
           >
             <button
               type="button"
-              className={`${glass} group flex size-full flex-col gap-3 rounded-2xl p-3.5 text-left transition duration-200 outline-none hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-xl focus-visible:shadow-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:hover:bg-chart-900/60`}
+              className={`${glass} group chat-preview grid size-full items-center gap-x-2 gap-y-1 rounded-2xl p-3 text-left transition duration-200 outline-none hover:-translate-y-0.5 hover:bg-white/80 hover:shadow-xl focus-visible:shadow-focus motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:gap-y-3 sm:p-4 dark:hover:bg-chart-900/60`}
               onClick={() => {
                 openThread(thread.id);
                 setOpen(true);
               }}
             >
-              <span className="flex items-center justify-between text-chart-500 dark:text-chart-300">
-                <Icon aria-hidden className="size-4" />
-                <IconArrowUpRight
-                  aria-hidden
-                  className="size-4 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100"
-                />
-              </span>
-              <span className="line-clamp-2 text-sm leading-snug font-medium text-chart-950 dark:text-chart-50">
+              <Icon
+                aria-hidden
+                className="row-span-2 size-4 text-chart-600 sm:row-span-1 dark:text-chart-300"
+              />
+              <span className="line-clamp-2 text-sm leading-snug font-medium wrap-anywhere text-chart-950 sm:col-span-3 sm:row-start-2 sm:self-start dark:text-chart-50">
                 {threadTitle(thread, t)}
               </span>
               <time
                 dateTime={thread.updatedAt}
-                className="mt-auto text-xs text-chart-900/70 dark:text-chart-100/70"
+                className="col-start-2 text-xs text-chart-900/75 sm:row-start-1 dark:text-chart-100/80"
               >
                 {format.relative(thread.updatedAt)}
               </time>
+              <IconArrowUpRight
+                aria-hidden
+                className="col-start-3 row-span-2 row-start-1 size-4 text-chart-800/55 transition group-hover:text-chart-600 sm:row-span-1 dark:text-chart-200/70"
+              />
             </button>
           </li>
         );

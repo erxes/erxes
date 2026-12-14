@@ -11,7 +11,43 @@ const en = {
   dashboard: 'Dashboard',
   chats: 'All chats',
   recent: 'Recent chats',
-  prompt: 'What should we get done today?',
+  suggestions: 'Suggested prompts',
+  starters: {
+    customers: {
+      label: 'New customers',
+      prompt: 'Which customers joined this week? Group them by company.',
+    },
+    companies: {
+      label: 'Latest companies',
+      prompt: 'Show the five most recently added companies and their contacts.',
+    },
+    team: { label: 'Meet the team', prompt: 'Who is on our team and what does each person do?' },
+    kickoff: {
+      label: 'Project kickoff',
+      prompt: 'Plan a project kickoff with goals, owners and a first milestone.',
+    },
+    onboard: {
+      label: 'Onboarding',
+      prompt: 'Plan the first week for a new customer, from welcome to first check-in.',
+    },
+    week: {
+      label: 'Weekly priorities',
+      prompt: 'Help me plan my week. Ask about my deadlines and priorities first.',
+    },
+    email: {
+      label: 'Follow-up email',
+      prompt:
+        'Draft a short follow-up email after a customer call. Ask me for the meeting notes first.',
+    },
+    update: {
+      label: 'Team update',
+      prompt: 'Turn my notes into a team update covering progress, blockers and next steps.',
+    },
+    agenda: {
+      label: 'Meeting agenda',
+      prompt: 'Draft a 30-minute meeting agenda with time for decisions and next steps.',
+    },
+  },
   mode: 'Message type',
   ask: 'Ask',
   plan: 'Plan',
@@ -67,7 +103,44 @@ const mn: typeof en = {
   dashboard: 'Хяналтын самбар',
   chats: 'Бүх чат',
   recent: 'Сүүлийн чатууд',
-  prompt: 'Өнөөдөр юу хийх вэ?',
+  suggestions: 'Санал болгох хүсэлтүүд',
+  starters: {
+    customers: {
+      label: 'Шинэ хэрэглэгчид',
+      prompt: 'Энэ долоо хоногт нэмэгдсэн хэрэглэгчдийг компаниар нь бүлэглэж харуул.',
+    },
+    companies: {
+      label: 'Шинэ компаниуд',
+      prompt: 'Сүүлд нэмэгдсэн таван компани болон холбоо барих хүмүүсийг харуул.',
+    },
+    team: { label: 'Манай баг', prompt: 'Манай багт хэн хэн ямар үүрэгтэй ажилладаг вэ?' },
+    kickoff: {
+      label: 'Төсөл эхлүүлэх',
+      prompt:
+        'Төслийн зорилго, хариуцах эзэн, эхний үе шатыг тодорхойлж нээлтийн уулзалтыг төлөвлө.',
+    },
+    onboard: {
+      label: 'Шинэ харилцагч',
+      prompt: 'Шинэ харилцагчийг угтахаас эхлээд эхний уулзалт хүртэлх долоо хоногийг төлөвлө.',
+    },
+    week: {
+      label: 'Долоо хоног',
+      prompt: 'Долоо хоногоо төлөвлөхөд туслаач. Эхлээд ажлын хугацаа, чухал ажлуудыг асуугаарай.',
+    },
+    email: {
+      label: 'Хариу имэйл',
+      prompt:
+        'Харилцагчтай ярьсны дараа илгээх товч имэйл бич. Эхлээд уулзалтын тэмдэглэлийг асуугаарай.',
+    },
+    update: {
+      label: 'Багийн мэдээ',
+      prompt: 'Тэмдэглэлээс минь ажлын явц, саад, дараагийн алхмуудыг багтаасан багийн мэдээ бэлд.',
+    },
+    agenda: {
+      label: 'Хурлын хөтөлбөр',
+      prompt: 'Шийдвэр гаргах, дараагийн алхмуудыг ярилцах цагтай 30 минутын хурлын хөтөлбөр бэлд.',
+    },
+  },
   mode: 'Мессежийн төрөл',
   ask: 'Асуух',
   plan: 'Төлөвлөх',

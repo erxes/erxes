@@ -167,9 +167,13 @@
   }
 }
 
+@utility chat-preview {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
 @utility agent-greeting {
-  font-size: clamp(2.25rem, 4.6vw, 4rem);
-  line-height: 1.05;
+  font-size: clamp(1.875rem, 3.8vw, 3.375rem);
+  line-height: 1.12;
   letter-spacing: -0.035em;
   background-image: linear-gradient(
     100deg in oklch,
