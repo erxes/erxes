@@ -49,10 +49,6 @@ export const useReadyArtifact = (
   const { named, pending } = useReferenceLabels(artifact.content);
   const html = usePageBody(artifact, named);
 
-  // A page saved or published while a record's name is still looked up would keep
-  // "Unavailable" for good, so until then there is no page to take.
-  const page = pending ? '' : html;
-
   const rows =
     artifact.format === 'csv'
       ? csvRows(artifact.content).map((row) => row.map((cell) => named(cell)))
@@ -65,7 +61,8 @@ export const useReadyArtifact = (
       artifact.format === 'csv'
         ? rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
         : named(artifact.content),
-    html: () => (isPage(artifact.format) ? page : (printed.current?.innerHTML ?? '')),
+    html: () => (isPage(artifact.format) ? html : (printed.current?.innerHTML ?? '')),
+    settled: !pending,
   };
 
   return { ready, rows, html };

@@ -147,6 +147,7 @@ export const DownloadMenu = ({
       <IconTip label={label}>
         <DropdownMenu.Trigger
           aria-label={label}
+          disabled={!ready.settled}
           render={<Button variant="ghost" size="icon" tone="muted" />}
         >
           <IconDownload className="size-4" />

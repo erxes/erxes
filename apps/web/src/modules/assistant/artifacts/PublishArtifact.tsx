@@ -68,6 +68,8 @@ const usePublishing = (artifact: AssistantArtifact, ready: ReadyArtifact, rowKey
     // A chat not saved yet lists nothing: the report it just published shows until unpublished.
     published: published ?? publish.data ?? null,
     busy: publish.isPending || unpublish.isPending,
+    // Publishing waits for the record names; a published link is copied or taken down at once.
+    settled: ready.settled,
     publish: () =>
       publish.mutate({
         title: artifact.title,
@@ -154,7 +156,11 @@ const PublishPanel = ({ publishing }: { publishing: Publishing }) => {
           {messageOf(publishing.query.error)}
         </p>
       )}
-      <Button className="self-end" disabled={publishing.busy} onClick={publishing.publish}>
+      <Button
+        className="self-end"
+        disabled={publishing.busy || !publishing.settled}
+        onClick={publishing.publish}
+      >
         {t('artifact.publish', 'Publish')}
       </Button>
     </div>

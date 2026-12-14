@@ -17,6 +17,11 @@ export interface ReadyArtifact {
   filename: string;
   content: string;
   html: () => string;
+  /**
+   * Every record name is in. While one is still looked up the file reads "Unavailable" in its
+   * place, so it waits to be saved or published.
+   */
+  settled: boolean;
 }
 
 /** A report that could not be read has no page to save or publish. */

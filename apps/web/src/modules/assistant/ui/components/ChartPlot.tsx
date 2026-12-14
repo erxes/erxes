@@ -44,6 +44,10 @@ const LABELLED_MAX = 8;
 const DOTS_MAX = 24;
 
 const BAR_WIDTH = 28;
+
+/** About how wide one character of a value label is, and the gap between a bar and its value. */
+const VALUE_CHAR_WIDTH = 7;
+const VALUE_GAP = 12;
 const ROW_HEIGHT = 30;
 const PLOT_HEIGHT = 220;
 
@@ -164,15 +168,26 @@ const Shares = ({ labels, series, write }: Omit<PlotProps, 'charts'>) => {
 const Rows = (props: PlotProps) => {
   const { charts, labels, series, write } = props;
 
+  // Room at each row's end for the longest value, so none is cut at the chart's edge.
+  const longest = Math.max(
+    0,
+    ...series.flatMap(({ values }) => values.map((value) => write.long(value).length)),
+  );
+
   return (
     <charts.BarChart
       responsive
       layout="vertical"
       data={rowsOf(labels, series)}
-      margin={{ right: 56 }}
+      margin={{ right: longest * VALUE_CHAR_WIDTH + VALUE_GAP }}
       barCategoryGap="22%"
     >
-      <charts.XAxis type="number" hide />
+      {/* No axis is drawn, so the longest bar takes the whole lane. */}
+      <charts.XAxis
+        type="number"
+        hide
+        domain={[(low: number) => Math.min(0, low), (high: number) => Math.max(0, high)]}
+      />
       <charts.YAxis
         type="category"
         dataKey="label"
