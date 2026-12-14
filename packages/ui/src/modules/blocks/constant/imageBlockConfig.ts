@@ -35,3 +35,10 @@ export const customImageBlockConfig = {
 };
 
 export type ImageRenderProps = ReactCustomBlockRenderProps<typeof customImageBlockConfig>;
+
+export type ImageAlignment = ImageRenderProps['block']['props']['textAlignment'];
+
+// The alignment saved on an image's figure (data-text-alignment); left, the editor's default, when absent.
+export const getImageAlignment = (value?: string | null): ImageAlignment =>
+  customImageBlockConfig.propSchema.textAlignment.values.find((alignment) => alignment === value) ??
+  customImageBlockConfig.propSchema.textAlignment.default;

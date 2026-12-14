@@ -2,12 +2,25 @@ import type { CSSProperties } from 'react';
 import {
   getImageStyle,
   IMAGE_STYLE_PRESETS,
+  type ImageAlignment,
   type ImageRenderProps,
   type ImageStyle,
 } from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
 
+// Where a normal or wide image sits in the line, as the editor shows it.
+const ALIGNMENT_MARGIN: Record<ImageAlignment, string> = {
+  left: '0 auto 0 0',
+  center: '0 auto',
+  right: '0 0 0 auto',
+  justify: '0 auto 0 0',
+};
+
 // Exported HTML is read without erxes-ui's stylesheet, so it carries its layout inline.
-const getFloatContainerStyle = (imageStyle: ImageStyle, maxWidth: number): CSSProperties => {
+const getContainerStyle = (
+  imageStyle: ImageStyle,
+  textAlignment: ImageAlignment,
+  maxWidth: number,
+): CSSProperties => {
   const base: CSSProperties = {
     width: '100%',
     maxWidth: `${maxWidth}px`,
@@ -31,17 +44,17 @@ const getFloatContainerStyle = (imageStyle: ImageStyle, maxWidth: number): CSSPr
     };
   }
 
-  return { ...base, margin: '0 auto' };
+  return { ...base, margin: ALIGNMENT_MARGIN[textAlignment] };
 };
 
 export const ImageExternalHtml = ({ block }: ImageRenderProps) => {
-  const { url, caption, name, previewWidth } = block.props;
+  const { url, caption, name, previewWidth, textAlignment } = block.props;
   const imageStyle = getImageStyle(block.props.imageStyle);
 
   if (!url) return <p>Add image</p>;
 
   const maxWidth = previewWidth || IMAGE_STYLE_PRESETS[imageStyle].maxWidth;
-  const containerStyle = getFloatContainerStyle(imageStyle, maxWidth);
+  const containerStyle = getContainerStyle(imageStyle, textAlignment, maxWidth);
 
   const img = (
     <img
@@ -58,6 +71,7 @@ export const ImageExternalHtml = ({ block }: ImageRenderProps) => {
     <figure
       className={`erxes-editor-image erxes-editor-image--${imageStyle}`}
       data-image-style={imageStyle}
+      data-text-alignment={textAlignment}
       style={containerStyle}
     >
       {img}

@@ -9,6 +9,7 @@ import { Dialog } from 'erxes-ui/components/dialog';
 import { Spinner } from 'erxes-ui/components/spinner';
 import {
   customImageBlockConfig,
+  getImageAlignment,
   getImageStyle,
   IMAGE_STYLE_PRESETS,
   type ImageRenderProps,
@@ -253,6 +254,7 @@ export const customImageBlock = createReactBlockSpec(customImageBlockConfig, {
         caption,
         previewWidth: img.width || IMAGE_STYLE_PRESETS[imageStyle].previewWidth || undefined,
         imageStyle,
+        textAlignment: getImageAlignment(element.getAttribute('data-text-alignment')),
       };
     }
 
