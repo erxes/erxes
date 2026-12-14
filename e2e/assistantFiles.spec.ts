@@ -154,7 +154,7 @@ test('a member selects part of the page and the reply knows what and where it is
   await expectAccessible(page);
 });
 
-test('a member gets a report, a table and a document as cards and downloads them', async ({
+test('a member reads a report as a card, shares it with a visitor and downloads it', async ({
   page,
   browser,
   colorScheme,
@@ -227,6 +227,10 @@ test('a member gets a report, a table and a document as cards and downloads them
   const html = await download(page, report, 'HTML file');
 
   expect(html.suggestedFilename()).toBe('September-sales-report.html');
+});
+
+test('a member gets a table and a document as cards and downloads them', async ({ page }) => {
+  const panel = await openAssistant(page);
 
   await ask(panel, 'Export orders by city as a spreadsheet');
 
