@@ -15,6 +15,7 @@ import { streamRouter } from '~/modules/live/stream.http';
 import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
 import { pluginAgent } from '~/modules/agents/pluginAgent';
 import { assistantAgent } from '~/modules/assistant/agent';
+import { publicArtifactsRouter } from '~/modules/assistant/artifacts.http';
 import { madeAgent } from '~/modules/agents/madeAgent';
 import { answerError, fail } from '~/http/errors';
 import { randomUUID } from '~/lib/crypto';
@@ -69,9 +70,12 @@ const requestId = (req: IncomingMessage, res: ServerResponse) => {
   return id;
 };
 
-/** A signed file link or webhook address is the permission itself, so its token stays out of the logs. */
+/**
+ * A signed file link, a published report's address or a webhook address is the permission
+ * itself, so its token stays out of the logs.
+ */
 const SIGNED_LINK =
-  /^(\/core\/v1\/(?:files\/signed\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
+  /^(\/core\/v1\/(?:files\/signed\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
 
 /**
  * One line per request when it ends, plus `req.log` for the route: a child
@@ -226,6 +230,9 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Pictures in emails: files uploaded as public, which mail clients fetch with no sign-in.
   app.use('/core/v1', publicFilesRouter);
+
+  // Reports members published: static pages anyone with the link opens.
+  app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);
 
   // OAuth 2.1 / OpenID Connect, for plugins' own apps and MCP clients: its own authentication.
   app.use(oauthRoutes({ register: limit.oauthRegister, token: limit.token }));

@@ -35,6 +35,26 @@ export const list = optional(z.string()).transform((value) =>
     .filter(Boolean),
 );
 
+const OAuthApp = z.object({ clientId: z.string().min(1), clientSecret: z.string().min(1) });
+
+/** OAuth apps by key, as JSON: `{"<key>":{"clientId":"…","clientSecret":"…"}}`. */
+export const oauthApps = optional(z.string())
+  .transform((value, ctx) => {
+    if (!value) return {};
+
+    try {
+      return z.record(z.string(), OAuthApp).parse(JSON.parse(value));
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'JSON: {"<key>":{"clientId":"…","clientSecret":"…"}}',
+      });
+
+      return z.NEVER;
+    }
+  })
+  .pipe(z.record(z.string(), OAuthApp));
+
 const CUSTOM_PROVIDER_APIS = [
   'openai-completions',
   'openai-responses',

@@ -6,6 +6,7 @@ import {
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
+import { cleanArtifactHtml } from '../artifactHtml';
 
 const ArtifactInput = z.object({
   format: AssistantArtifactFormat.describe(
@@ -31,27 +32,13 @@ type ArtifactInput = z.infer<typeof ArtifactInput>;
 
 const EXTENSIONS = { html: 'html', csv: 'csv', markdown: 'md' } as const;
 
-const HTML_RULES: [RegExp, string][] = [
-  [/<\s*script\b/i, 'a <script> tag'],
-  [/<\s*(iframe|frame|object|embed|applet|portal)\b/i, 'an embedded frame or object'],
-  [/<\s*(form|input|button|select|textarea)\b/i, 'a form control'],
-  [/<\s*(link|meta|base)\b/i, 'a <link>, <meta> or <base> tag'],
-  [/\son[a-z]+\s*=/i, 'an event handler attribute'],
-  [/javascript\s*:/i, 'a javascript: link'],
-  [/@import/i, 'a CSS @import'],
-  [
-    /\b(src|href|srcset|poster|action|data|xlink:href)\s*=\s*["']?\s*(https?:)?\/\//i,
-    'an outside resource',
-  ],
-  [/url\(\s*["']?\s*(https?:)?\/\//i, 'an outside resource'],
-];
-
+/** Refuses what publishing would cut (`cleanArtifactHtml`), so every report the panel shows publishes as it is. */
 const checkHtml = (html: string) => {
-  const found = HTML_RULES.find(([pattern]) => pattern.test(html));
+  const removed = cleanArtifactHtml(html)?.removed ?? ['markup that reads differently each time'];
 
-  if (found) {
+  if (removed.length) {
     throw new Error(
-      `The HTML has ${found[1]}. Reports are static pages: no scripts, event handlers, forms or outside resources. Draw charts with inline SVG or CSS and write the file again.`,
+      `The HTML has ${removed.join(', ')}. Reports are static pages: no scripts, event handlers, forms or outside resources; links only to http, https or mailto addresses. Draw charts with inline SVG or CSS and write the file again.`,
     );
   }
 };
@@ -74,7 +61,8 @@ const checkCsv = (csv: string) => {
   });
 };
 
-const fileName = ({ title, format }: ArtifactInput) => {
+/** A file name from the title: letters and digits joined by `-`, with the format's extension. */
+export const artifactFileName = ({ title, format }: Pick<ArtifactInput, 'title' | 'format'>) => {
   const base = title
     .replace(/\.(html?|csv|md)$/i, '')
     .replace(/[^\p{L}\p{N}]+/gu, '-')
@@ -89,7 +77,7 @@ const artifactOf = (input: ArtifactInput) => {
 
   if (input.format === 'csv') checkCsv(input.content);
 
-  return AssistantArtifact.parse({ ...input, filename: fileName(input) });
+  return AssistantArtifact.parse({ ...input, filename: artifactFileName(input) });
 };
 
 export const createArtifact = agentTool({
