@@ -274,6 +274,15 @@ export { useBoardScroll } from './modules/board/useBoardScroll';
 
 export type { BoardMove } from './modules/board/BoardRoot';
 
+export {
+  type CardSale,
+  type CardTerminal,
+  chargeCard,
+  settleCardTerminal,
+} from './modules/card-terminals/cardTerminals';
+
+export type { CardTerminalOutcome } from './modules/card-terminals/bankApps';
+
 export { RecordList } from './modules/record-list/RecordList';
 
 export type { RecordListGroup } from './modules/record-list/RecordListRoot';

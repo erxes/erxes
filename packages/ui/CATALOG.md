@@ -328,6 +328,10 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 
 - `amountStep(currency)` A number input's `step` for a currency: 0.01 for USD, 1 for JPY.
 - `assistantAgentPath({ plugin, agentKey, instance })` The address of core's chat with a plugin's agent about one thing.
+- `type CardSale` A sale a till charges on its card terminal.
+- `type CardTerminal { key, settings }` A card terminal as core's `integrations.usable` lists it.
+- `type CardTerminalOutcome` What a bank's app said of a sale or a settlement.
+- `chargeCard(terminal, sale)` Charges a sale on the card terminal beside the till.
 - `cn` Joins classes and drops the ones a later class overrides.
 - `type CurrencyCode` An ISO 4217 code `CURRENCY_CODES` lists (`'MNT'`, `'USD'`).
 - `displayNum(value, p)` A number with separators and exactly `p` decimals (2 by default).
@@ -357,6 +361,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `setDraftExtensions` Registers how other plugins' draft sections draw.
 - `setRecordCardExtensions` Registers how other plugins' lines on a record's card draw.
 - `setRecordExtensions` Registers how other plugins' record sections draw.
+- `settleCardTerminal(terminal, reference)` Settles the card terminal (нэгтгэл): the bank closes its batch of cards.
 - `SexCode` A person's sex as an ISO/IEC 5218 code.
 - `stored({ key, schema, initial, session })` An atom kept in browser storage under `key`.
 - `storedFamily({ key })` One stored atom per id (a table, a user, a list), under `<key>:<id>`.

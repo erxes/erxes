@@ -120,7 +120,16 @@ const sections = [
   ['Plugin runtime', ['types/UIConfig', 'utils/plugin-', 'utils/file-storage', 'utils/getPlugin']],
   [
     'Hooks and helpers',
-    ['hooks/', 'lib/', 'utils/', 'state/', 'types/', 'constants/', 'modules/hotkey/'],
+    [
+      'hooks/',
+      'lib/',
+      'utils/',
+      'state/',
+      'types/',
+      'constants/',
+      'modules/hotkey/',
+      'modules/card-terminals/',
+    ],
   ],
 ] as const;
 

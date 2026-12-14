@@ -48,6 +48,9 @@ Only what something uses:
   type); a plugin outside erxes passes its own. Web's lists and the automation builder use the
   same bar and the condition editor under its advanced filter (`ConditionsEditor`,
   `src/modules/conditions`).
+- the card terminals in `src/modules/card-terminals`: `chargeCard` and `settleCardTerminal` call
+  the bank's app on the till's computer for a terminal from `integrations.usable` (decision 56),
+  so a plugin's till never calls it itself.
 - what the host app provides at startup, rendered through `hostComponent`
   (`src/utils/host-component.tsx`): `setRecordTimeline` and `setRecordPage`. Outside erxes they
   render nothing.

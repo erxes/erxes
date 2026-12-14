@@ -19,6 +19,9 @@ type BadgeProps
 type BoardMove
 type ButtonProps
 type CalendarProps
+type CardSale
+type CardTerminal
+type CardTerminalOutcome
 type ChartConfig
 type CompanyContact
 type ConnectionPickerProps
@@ -269,6 +272,7 @@ value amountStep
 value assistantAgentPath
 value badgeVariants
 value buttonVariants
+value chargeCard
 value cn
 value companyTitle
 value customerTitle
@@ -312,6 +316,7 @@ value setRecordExtensions
 value setRecordPage
 value setRecordTimeline
 value setTransferButtons
+value settleCardTerminal
 value stored
 value storedFamily
 value textOf

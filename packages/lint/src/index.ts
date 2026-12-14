@@ -95,7 +95,7 @@ export const preset = {
           {
             name: 'fetch',
             message:
-              'Call the plugin API through ui/src/orpc.ts and core through orpc from @erxes/core-contract/client.',
+              "Call the plugin API through ui/src/orpc.ts, core through orpc from @erxes/core-contract/client, and a card terminal through erxes-ui's chargeCard and settleCardTerminal.",
           },
           ...browserOneWay.storage.globals,
         ],
