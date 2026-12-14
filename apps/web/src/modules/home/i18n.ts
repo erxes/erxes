@@ -7,6 +7,17 @@ import { i18n } from '~/i18n';
 export const HOME_NS = 'core-home';
 
 const en = {
+  assistant: 'Ask assistant',
+  dashboard: 'Dashboard',
+  chats: 'Chats',
+  mode: 'Message type',
+  ask: 'Ask',
+  plan: 'Plan',
+  draft: 'Draft',
+  'plan-hint': 'What would you like to plan?',
+  'draft-hint': 'What are you writing, and who is it for?',
+  'plan-prefix': 'Make a step-by-step plan without making changes.',
+  'draft-prefix': 'Write a draft for review without sending or publishing it.',
   'group-contacts': 'Contacts',
   'group-reports': 'Reports',
   'view-all': 'View all',
@@ -50,6 +61,17 @@ const en = {
 };
 
 const mn: typeof en = {
+  assistant: 'Туслахаас асуух',
+  dashboard: 'Хяналтын самбар',
+  chats: 'Чатууд',
+  mode: 'Мессежийн төрөл',
+  ask: 'Асуух',
+  plan: 'Төлөвлөх',
+  draft: 'Ноорог',
+  'plan-hint': 'Юу төлөвлөх вэ?',
+  'draft-hint': 'Хэнд зориулж юу бичих вэ?',
+  'plan-prefix': 'Өөрчлөлт хийхгүйгээр алхам бүрийг төлөвлө.',
+  'draft-prefix': 'Илгээх эсвэл нийтлэхгүйгээр хянах ноорог бич.',
   'group-contacts': 'Харилцагчид',
   'group-reports': 'Тайлан',
   'view-all': 'Бүгдийг харах',

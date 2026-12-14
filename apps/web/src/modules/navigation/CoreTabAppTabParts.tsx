@@ -57,7 +57,7 @@ export const TabCloseButton = ({
     title={label}
     className={cn(
       'inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition hover:bg-accent hover:text-foreground group-focus-within/tab:opacity-100 group-hover/tab:opacity-100',
-      active && 'opacity-100',
+      active ? 'opacity-100' : 'max-sm:hidden',
     )}
     onClick={(event) => {
       event.stopPropagation();

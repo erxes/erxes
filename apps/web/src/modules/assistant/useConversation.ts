@@ -157,18 +157,20 @@ export const useConversation = (
   const takeAsk = useSetAtom(takeAskAction);
   const blank = tab.threadId === null && !agent && transcript.messages.length === 0 && send.isIdle;
 
-  const sendAsked = useEffectEvent((text: string) =>
-    sendMessage({ text, mentions: [], page, files: [], selections: [] }),
+  const sendAsked = useEffectEvent((text: string | ComposerMessage) =>
+    sendMessage(
+      typeof text === 'string' ? { text, mentions: [], page, files: [], selections: [] } : text,
+    ),
   );
 
   /** A question asked from the top bar search is sent once, in a blank chat with the assistant. */
   useEffect(() => {
-    if (!asked || !blank) return;
+    if (!open || !asked || !blank) return;
 
     const text = takeAsk();
 
     if (text) sendAsked(text);
-  }, [asked, blank, takeAsk]);
+  }, [open, asked, blank, takeAsk]);
 
   const block: ComposerBlock = model.noKey ? 'no-key' : null;
 

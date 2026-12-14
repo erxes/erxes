@@ -211,6 +211,10 @@ test('a member who may not chat with the assistant gets four screens, without th
   await expect(page.getByRole('button', { name: 'Assistant', exact: true })).toBeHidden();
   await expect(assistant(page)).toBeHidden();
 
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Customize' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toBeHidden();
+
   const own = coreClient(page.request, baseURL);
 
   await expect(own.auth.me()).resolves.toMatchObject({

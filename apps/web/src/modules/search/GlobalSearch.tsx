@@ -1,8 +1,10 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Button, Command, Spinner, usePageHotkey } from 'erxes-ui';
+import { Button, Command, Kbd, Spinner, useMediaQuery, usePageHotkey } from 'erxes-ui';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { modShortcut } from '~/lib/platform';
+import { useCoreTabVertical } from '~/modules/navigation/coreTabSide';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import type { SearchBodyProps } from './SearchResults';
 
@@ -21,6 +23,10 @@ export const GlobalSearch = ({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const label = t('title', 'Search');
+  const workspaceLabel = t('workspace', 'Search workspace');
+  const shortcut = modShortcut('K');
+  const vertical = useCoreTabVertical();
+  const wide = useMediaQuery('(min-width: 1024px)') && !vertical;
 
   usePageHotkey('mod+k', () => setOpen(true));
 
@@ -31,17 +37,25 @@ export const GlobalSearch = ({
 
   return (
     <>
-      <CoreTabTooltip label={`${label} (Ctrl/⌘ K)`}>
+      <CoreTabTooltip label={`${workspaceLabel} (${shortcut})`}>
         <Button
           type="button"
-          size="icon"
-          variant="nav"
-          aria-label={label}
+          size={wide ? 'default' : 'icon'}
+          variant={wide ? 'outline' : 'nav'}
+          aria-label={wide ? undefined : workspaceLabel}
           aria-keyshortcuts="Control+K Meta+K"
-          className="relative shrink-0"
+          className={wide ? 'mr-1 w-64 shrink-0 justify-start' : 'shrink-0'}
           onClick={() => setOpen(true)}
         >
-          <IconSearch className="size-4" />
+          <IconSearch className="size-4 shrink-0" />
+          {wide && (
+            <>
+              <span className="truncate">{workspaceLabel}</span>
+              <Kbd variant="foreground" className="ml-auto shrink-0">
+                {shortcut}
+              </Kbd>
+            </>
+          )}
         </Button>
       </CoreTabTooltip>
       <Command.Dialog

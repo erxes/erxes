@@ -1,0 +1,15 @@
+@media (prefers-reduced-motion: no-preference) {
+  svg[data-silk='true'] > g {
+    transform-origin: center bottom;
+    animation: silk-drift 17s ease-in-out var(--silk-delay) infinite alternate;
+  }
+}
+
+@keyframes silk-drift {
+  from {
+    transform: translateX(-3%) scaleY(0.94);
+  }
+  to {
+    transform: translateX(3%) scaleY(1.09);
+  }
+}

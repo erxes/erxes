@@ -124,10 +124,8 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
-          <span className="truncate">{run ? `${source}${model}` : name}</span>
-          {activeLevelName && (
-            <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
-          )}
+          <span className="truncate">{run ? model : name}</span>
+          {activeLevelName && <span className="shrink-0 max-sm:hidden">· {activeLevelName}</span>}
           <IconChevronDown aria-hidden className="size-3.5 shrink-0" />
         </Popover.Trigger>
       </IconTip>
