@@ -255,6 +255,21 @@ const assertCanRemove = (row: FileRow) => {
 };
 
 /**
+ * Marks a file `deleting`: nothing serves it any more, and the cleanup removes its bytes from
+ * storage, then the row. False when it was already going. For a feature that owns the file (a
+ * published report) and checked who may remove it; members delete through `removeFile`.
+ */
+export const discardFile = async (client: Db, id: string) => {
+  const [claimed] = await client
+    .update(files)
+    .set({ status: 'deleting', updatedAt: sql`now()` })
+    .where(and(eq(files.id, id), sql`${files.status} <> 'deleting'`))
+    .returning({ id: files.id });
+
+  return claimed !== undefined;
+};
+
+/**
  * The uploader can delete a file; so can members allowed to moderate files.
  * The row is kept as a tombstone (`deleting`) until storage confirms the
  * bytes are gone; a failed removal is retried by the cleanup, never lost.
@@ -268,13 +283,7 @@ export const removeFile = async (client: Db, id: string) => {
 
   await guardDeletions(client, 1, 'files');
 
-  const [claimed] = await client
-    .update(files)
-    .set({ status: 'deleting', updatedAt: sql`now()` })
-    .where(and(eq(files.id, id), sql`${files.status} <> 'deleting'`))
-    .returning();
-
-  if (!claimed) throw notFound('File');
+  if (!(await discardFile(client, id))) throw notFound('File');
 
   if (row.status === 'ready') {
     await recordAudit(client, {

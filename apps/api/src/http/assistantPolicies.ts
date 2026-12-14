@@ -26,6 +26,10 @@ export const ASSISTANT_ACCESS = {
   'assistant.skills': needs('assistant.chat'),
   'assistant.saveSkill': needs('assistant.chat'),
   'assistant.removeSkill': needs('assistant.chat'),
+  // Others' reports: files.moderate or assistant.manage, checked on the record.
+  'assistant.publishArtifact': needs('assistant.chat'),
+  'assistant.listPublishedArtifacts': needs('assistant.chat'),
+  'assistant.unpublishArtifact': needs('assistant.chat'),
   'assistantWorks.get': MEMBER,
   'assistantWorks.answer': MEMBER,
   'assistantWorks.stop': MEMBER,

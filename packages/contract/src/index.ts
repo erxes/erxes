@@ -8,6 +8,8 @@ export * from './aiCredits';
 
 export * from './assistant';
 
+export * from './assistantArtifacts';
+
 export * from './assistantParts';
 
 export * from './assistantThreads';
@@ -173,6 +175,8 @@ export * from './products';
 export * from './productCategories';
 
 export * from './records';
+
+export * from './reportStyle';
 
 export * from './roles';
 

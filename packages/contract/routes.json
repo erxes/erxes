@@ -584,6 +584,36 @@
         }
       }
     },
+    "publishArtifact": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/artifacts"
+        }
+      }
+    },
+    "listPublishedArtifacts": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/artifacts"
+        }
+      }
+    },
+    "unpublishArtifact": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/artifacts/{id}"
+        }
+      }
+    },
     "probeMcpServer": {
       "~orpc": {
         "errorMap": {},

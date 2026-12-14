@@ -15,6 +15,7 @@ import {
   assistantOpenState,
   assistantWidthState,
 } from './assistantState';
+import { ArtifactThreadContext } from './artifacts/canvasContext';
 import { Conversation } from './Conversation';
 import { PanelHeader } from './PanelHeader';
 import { useAssistantTabs } from './useAssistantTabs';
@@ -32,6 +33,27 @@ const focusToggle = () => {
 
   if (toggle instanceof HTMLElement) toggle.focus();
 };
+
+/** The panel's open chat, with its thread for the files it publishes. */
+const PanelConversation = ({
+  tab,
+  tabs,
+  open,
+}: {
+  tab: AssistantTab;
+  tabs: ReturnType<typeof useAssistantTabs>;
+  open: boolean;
+}) => (
+  <ArtifactThreadContext value={tab.threadId}>
+    <Conversation
+      tab={tab}
+      open={open}
+      onPage={false}
+      onThreadId={(threadId) => tabs.setThreadId(tab.key, threadId)}
+      onGone={() => tabs.closeTab(tab.key)}
+    />
+  </ArtifactThreadContext>
+);
 
 export const AssistantPanel = ({ open }: { open: boolean }) => {
   const { t } = useTranslation('assistant');
@@ -90,16 +112,7 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
               void navigate(pageOf(active), { state: { from: `${pathname}${search}` } });
             }}
           />
-          {active && (
-            <Conversation
-              key={active.key}
-              tab={active}
-              open={open}
-              onPage={false}
-              onThreadId={(threadId) => tabs.setThreadId(active.key, threadId)}
-              onGone={() => tabs.closeTab(active.key)}
-            />
-          )}
+          {active && <PanelConversation key={active.key} tab={active} tabs={tabs} open={open} />}
         </div>
       </RecordOpenerProvider>
       {shown.top && (

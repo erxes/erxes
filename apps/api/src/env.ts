@@ -6,6 +6,7 @@ import {
   customProviders,
   flag,
   list,
+  oauthApps,
   optional,
   overrideUrl,
   positive,
@@ -53,31 +54,6 @@ const readSecret = (name: string) => {
 
 const PLUGIN_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
-/**
- * Plugin client secrets, `hr:<secret>,ecom:<secret>`, as secret → plugin name.
- * They are registered (hashed) in `core_plugins` at startup; a plugin trades
- * its secret for short-lived tokens (`POST /core/v1/plugins/token`) and never
- * sends it on API calls. `pnpm plugin:secret <name>` rotates one.
- */
-const OAuthApp = z.object({ clientId: z.string().min(1), clientSecret: z.string().min(1) });
-
-const oauthApps = optional(z.string())
-  .transform((value, ctx) => {
-    if (!value) return {};
-
-    try {
-      return z.record(z.string(), OAuthApp).parse(JSON.parse(value));
-    } catch {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'JSON: {"<key>":{"clientId":"…","clientSecret":"…"}}',
-      });
-
-      return z.NEVER;
-    }
-  })
-  .pipe(z.record(z.string(), OAuthApp));
-
 /** A P-256 public key erxes.io signs "Open as support" links with; only the public part is kept. */
 const SupportKey = z.object({
   kty: z.literal('EC'),
@@ -102,6 +78,12 @@ const supportJwks = optional(z.string()).transform((value, ctx) => {
   }
 });
 
+/**
+ * Plugin client secrets, `hr:<secret>,ecom:<secret>`, as secret → plugin name.
+ * They are registered (hashed) in `core_plugins` at startup; a plugin trades
+ * its secret for short-lived tokens (`POST /core/v1/plugins/token`) and never
+ * sends it on API calls. `pnpm plugin:secret <name>` rotates one.
+ */
 const pluginKeys = optional(z.string()).transform((value, ctx) => {
   const keys = new Map<string, string>();
 
@@ -187,6 +169,7 @@ const Env = z
     ASSISTANT_ERXES_URL: overrideUrl,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
     ASSISTANT_CUSTOM_PROVIDERS: customProviders,
+    ARTIFACTS_PUBLIC_URL: overrideUrl,
     // QPay QuickQR's vendor account: the names erxes 3.x used, so its settings carry over.
     QUICK_QR_URL: baseUrl('https://quickqr.qpay.mn'),
     QUICK_QR_USERNAME: text,

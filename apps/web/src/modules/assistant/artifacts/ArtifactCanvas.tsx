@@ -11,6 +11,7 @@ import {
   DownloadMenu,
   useReadyArtifact,
 } from './artifactParts';
+import { PublishArtifact } from './PublishArtifact';
 
 export interface CanvasFile {
   key: string;
@@ -81,6 +82,12 @@ export const ArtifactCanvas = ({
           <FilePicker files={files} shown={shown} onShow={onShow} />
         </div>
         <CopyArtifact artifact={shown.artifact} ready={ready} />
+        <PublishArtifact
+          key={shown.key}
+          artifact={shown.artifact}
+          ready={ready}
+          rowKey={shown.key}
+        />
         <DownloadMenu artifact={shown.artifact} ready={ready} />
         <IconTip label={closeLabel}>
           <Button

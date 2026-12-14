@@ -1352,6 +1352,13 @@
       "when": 1796884941897,
       "tag": "0192_company_registration_number",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797231614979,
+      "tag": "0193_published_artifacts",
+      "breakpoints": true
     }
   ]
 }

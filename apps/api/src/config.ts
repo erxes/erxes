@@ -230,7 +230,16 @@ export const config = {
   },
   /** The build this is, as a self-hosted server reports it to erxes.io. */
   version: env.VERSION ?? 'dev',
-  assistant: { endpoints: assistantEndpoints, customProviders: env.ASSISTANT_CUSTOM_PROVIDERS },
+  assistant: {
+    endpoints: assistantEndpoints,
+    customProviders: env.ASSISTANT_CUSTOM_PROVIDERS,
+    /**
+     * Where published reports' links point: another origin that reaches this API
+     * (`https://reports.example.com`), so the pages are never on erxes's own. Empty: the
+     * address erxes is opened at (`/core/v1/artifacts/<slug>`).
+     */
+    artifactsUrl: env.ARTIFACTS_PUBLIC_URL ?? '',
+  },
   web: { searchUrl: 'https://html.duckduckgo.com/html/' },
   /** Secret → plugin name. */
   pluginKeys: env.CORE_PLUGIN_KEYS,

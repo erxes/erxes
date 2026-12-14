@@ -12,6 +12,11 @@ import {
 } from './assistantMemory.service';
 import { deleteThread, sendMessage, stopThread, threadEntries, watchThread } from './chat.service';
 import { listModels, listProviders } from './models.service';
+import {
+  listPublishedArtifacts,
+  publishArtifact,
+  unpublishArtifact,
+} from './publishedArtifacts.service';
 import { readRecord, UNAVAILABLE } from './records';
 import { findReference } from './references.service';
 import { getSettings, updateSettings } from './settings.service';
@@ -65,6 +70,16 @@ export const assistantRouter = {
       (tx) => removeMySkill(tx, input.id),
       () => recordOf('assistant_skill', 'removed', input.id),
     ),
+  ),
+  // The page's bytes are written outside a transaction: the service opens its own short scopes.
+  publishArtifact: unscoped.assistant.publishArtifact.handler(({ input }) =>
+    publishArtifact(input),
+  ),
+  listPublishedArtifacts: scoped.assistant.listPublishedArtifacts.handler(({ input }) =>
+    listPublishedArtifacts(db(), input),
+  ),
+  unpublishArtifact: scoped.assistant.unpublishArtifact.handler(({ input }) =>
+    unpublishArtifact(db(), input.id),
   ),
   settings: scoped.assistant.settings.handler(() => getSettings(db())),
   updateSettings: scoped.assistant.updateSettings.handler(({ input }) =>

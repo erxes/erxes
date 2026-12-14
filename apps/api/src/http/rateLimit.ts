@@ -170,6 +170,12 @@ export const createRateLimits = () => ({
       key: (req) => `app-hooks:${ip(req)}:${String(req.params.id)}`,
     }),
   ],
+  /** Published reports, opened by anyone with the link: 300 a minute per address. */
+  publicArtifact: rateLimit({
+    windowSeconds: 60,
+    max: 300,
+    key: (req) => (req.method === 'GET' || req.method === 'HEAD' ? `artifact:${ip(req)}` : null),
+  }),
   /** Uploads through signed links: 120 a minute per address. */
   upload: rateLimit({
     windowSeconds: 60,

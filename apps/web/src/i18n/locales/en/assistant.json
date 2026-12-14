@@ -234,7 +234,16 @@
     "show": "View",
     "shown": "Showing",
     "files": "Files in this chat",
-    "close": "Close"
+    "close": "Close",
+    "publish": "Publish",
+    "publish-menu": "Publish to the web",
+    "publish-note": "Anyone with the link can open this report as a static page. Scripts, forms and outside pictures are removed; you can unpublish it at any time.",
+    "publish-failed": "Could not publish the report",
+    "published": "Published",
+    "published-note": "Anyone with this link can open the report.",
+    "link": "Report link",
+    "unpublish": "Unpublish",
+    "unpublish-failed": "Could not unpublish the report"
   },
   "actions": "Conversation actions",
   "rename": "Rename",

@@ -6,6 +6,7 @@ import { eventIterator, oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { assistantMemoryContract } from './agentMemory';
+import { assistantArtifactsContract } from './assistantArtifacts';
 import { assistantEntriesContract } from './assistantEntries';
 import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
 import { cursorPageOf, Id, listOf } from './common';
@@ -294,4 +295,5 @@ export const assistantContract = {
     .input(AssistantAppearance)
     .output(AssistantAppearance),
   ...assistantMemoryContract,
+  ...assistantArtifactsContract,
 };
