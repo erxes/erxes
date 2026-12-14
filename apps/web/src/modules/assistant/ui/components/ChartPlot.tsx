@@ -48,6 +48,8 @@ const BAR_WIDTH = 28;
 /** About how wide one character of a value label is, and the gap between a bar and its value. */
 const VALUE_CHAR_WIDTH = 7;
 const VALUE_GAP = 12;
+
+const NBSP = ' ';
 const ROW_HEIGHT = 30;
 const PLOT_HEIGHT = 220;
 
@@ -77,7 +79,8 @@ const valueLabel = ({ charts, labels, series, write }: PlotProps, position: 'top
       offset={6}
       className="fill-foreground font-medium"
       formatter={(value: unknown) =>
-        position === 'right' ? write.long(numberOf(value)) : write.short(numberOf(value))
+        // The chart breaks a label at its spaces to fit the plot; a value stays on one line.
+        (position === 'right' ? write.long : write.short)(numberOf(value)).replaceAll(' ', NBSP)
       }
     />
   );
