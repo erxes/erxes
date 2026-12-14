@@ -83,7 +83,7 @@ export const CoreTab = ({
             'relative z-10 flex shrink-0 items-center gap-1',
             vertical
               ? 'w-12 flex-col px-1.5 py-2'
-              : 'h-14 border-b border-border/60 bg-sidebar/75 px-3 shadow-xs backdrop-blur-xl backdrop-saturate-150 max-md:h-12 max-md:gap-0.5 max-md:px-2 group-has-[[data-agent-home]]/layout:border-transparent group-has-[[data-agent-home]]/layout:bg-chart-100/80 group-has-[[data-agent-home]]/layout:shadow-none dark:group-has-[[data-agent-home]]/layout:bg-chart-950/75',
+              : 'h-14 border-b border-border/60 bg-sidebar/75 px-3 shadow-xs backdrop-blur-xl backdrop-saturate-150 max-md:h-12 max-md:gap-0.5 max-md:px-2 group-has-[[data-agent-home]]/layout:border-transparent group-has-[[data-agent-home]]/layout:bg-chart-50 group-has-[[data-agent-home]]/layout:shadow-none group-has-[[data-agent-home]]/layout:backdrop-blur-none dark:group-has-[[data-agent-home]]/layout:bg-chart-950',
             // A frame draws the ground; on a dark frame the icons turn light.
             'group-data-[framed=true]/layout:border-b-0 group-data-[framed=true]/layout:bg-transparent group-data-[framed=true]/layout:shadow-none group-data-[framed=true]/layout:backdrop-blur-none dark:group-data-[framed=true]/layout:text-primary-foreground',
           )}

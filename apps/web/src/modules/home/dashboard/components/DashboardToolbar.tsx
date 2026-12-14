@@ -3,7 +3,7 @@ import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useDashboard } from '../context/DashboardProvider';
 
-export const DashboardToolbar = () => {
+export const DashboardToolbar = ({ onCustomize }: { onCustomize: () => void }) => {
   const { t } = useTranslation('common', { keyPrefix: 'home.dashboard' });
 
   const { isEditing, isCustomized, startEditing, cancelEditing, finishEditing, resetLayout } =
@@ -12,7 +12,14 @@ export const DashboardToolbar = () => {
   if (!isEditing) {
     return (
       // Narrow screens stack the tiles, so there is nothing to arrange there
-      <Button variant="secondary" className="hidden md:inline-flex" onClick={startEditing}>
+      <Button
+        variant="secondary"
+        className="hidden md:inline-flex"
+        onClick={() => {
+          onCustomize();
+          startEditing();
+        }}
+      >
         <IconLayoutDashboard />
         {t('customize')}
       </Button>

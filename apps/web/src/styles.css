@@ -144,6 +144,120 @@
   }
 }
 
+/* The agent home: its sky fades in once WebGL is up, a veil keeps the words readable over it,
+   and the greeting is lit from inside. */
+@utility agent-sky {
+  animation: agent-sky-in 1.6s var(--ease-out-quad) both;
+}
+
+@keyframes agent-sky-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility agent-veil {
+  background-image:
+    radial-gradient(60% 46% at 50% 44% in oklab, oklch(1 0 0 / 0.55), transparent),
+    linear-gradient(to bottom in oklab, var(--color-chart-50) 0%, transparent 18%);
+  @variant dark {
+    background-image:
+      radial-gradient(60% 46% at 50% 44% in oklab, oklch(0.15 0.08 285 / 0.55), transparent),
+      linear-gradient(to bottom in oklab, var(--color-chart-950) 0%, transparent 18%);
+  }
+}
+
+@utility agent-greeting {
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  background-image: linear-gradient(
+    100deg in oklch,
+    var(--color-chart-950) 20%,
+    oklch(0.45 0.24 300) 60%,
+    var(--color-chart-600) 90%
+  );
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.08em;
+  @variant dark {
+    background-image: linear-gradient(
+      100deg in oklch,
+      oklch(1 0 0) 25%,
+      oklch(0.86 0.1 300) 65%,
+      var(--color-chart-200) 95%
+    );
+  }
+}
+
+/* The ring around the agent home's composer: erxes violets turning slowly, with a soft glow that
+   brightens while the member writes. Its parent is the composer's `group/halo`. */
+@property --halo-turn {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@utility composer-halo {
+  --halo: conic-gradient(
+    from var(--halo-turn) in oklch,
+    var(--color-chart-300),
+    oklch(0.72 0.2 318),
+    var(--color-chart-500),
+    oklch(0.86 0.1 295),
+    var(--color-chart-400),
+    var(--color-chart-300)
+  );
+  position: absolute;
+  inset: -1.5px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  animation: halo-turn 12s linear infinite;
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    border-radius: inherit;
+    background: var(--halo);
+    transition: opacity 0.4s var(--ease-out-quad);
+  }
+  &::before {
+    inset: 0;
+    padding: 1.5px;
+    opacity: 0.7;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+  &::after {
+    inset: 10px 4%;
+    z-index: -1;
+    filter: blur(32px);
+    opacity: 0.35;
+  }
+  :where(.group\/halo:focus-within) > & {
+    &::before {
+      opacity: 1;
+    }
+    &::after {
+      opacity: 0.75;
+    }
+  }
+  &[data-still] {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes halo-turn {
+  to {
+    --halo-turn: 360deg;
+  }
+}
+
 @utility progress-sheen {
   background-image: linear-gradient(
     90deg,

@@ -244,7 +244,7 @@ export const Composer = (props: ComposerProps) => {
       className={cn(
         'relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md',
         modes &&
-          'gap-3 rounded-3xl border-background/80 p-3 shadow-xl shadow-primary/15 ring-1 ring-primary/10 backdrop-blur-xl focus-within:ring-2 focus-within:ring-primary/40 sm:p-4 dark:border-chart-300/20 dark:bg-chart-950/75 dark:shadow-chart-400/15 dark:focus-within:bg-chart-950',
+          'gap-3 rounded-3xl border-transparent bg-white/75 p-3 shadow-2xl shadow-chart-700/15 backdrop-blur-2xl focus-within:border-transparent focus-within:bg-white/90 focus-within:shadow-2xl sm:p-4 dark:bg-chart-950/70 dark:shadow-black/40 dark:focus-within:bg-chart-950/85',
       )}
       onSubmit={(event) => {
         event.preventDefault();

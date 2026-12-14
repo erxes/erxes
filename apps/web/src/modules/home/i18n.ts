@@ -9,7 +9,9 @@ export const HOME_NS = 'core-home';
 const en = {
   assistant: 'Ask assistant',
   dashboard: 'Dashboard',
-  chats: 'Chats',
+  chats: 'All chats',
+  recent: 'Recent chats',
+  prompt: 'What should we get done today?',
   mode: 'Message type',
   ask: 'Ask',
   plan: 'Plan',
@@ -63,7 +65,9 @@ const en = {
 const mn: typeof en = {
   assistant: 'Туслахаас асуух',
   dashboard: 'Хяналтын самбар',
-  chats: 'Чатууд',
+  chats: 'Бүх чат',
+  recent: 'Сүүлийн чатууд',
+  prompt: 'Өнөөдөр юу хийх вэ?',
   mode: 'Мессежийн төрөл',
   ask: 'Асуух',
   plan: 'Төлөвлөх',
