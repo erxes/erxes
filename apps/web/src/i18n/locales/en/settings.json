@@ -1408,6 +1408,13 @@
         "more": "Show more"
       }
     },
+    "erxes-ai": {
+      "managed-title": "Built into this workspace",
+      "managed-active": "Erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.",
+      "managed-unavailable": "Erxes AI is not available right now.",
+      "model-link": "Assistant model",
+      "credits-link": "Billing and credits"
+    },
     "email": {
       "set-up-short": "Set up",
       "domains": "Verified domains",
@@ -1904,7 +1911,7 @@
     "portal-tip": "It sees and makes only the signed-in customer's own orders and bookings",
     "no-provider": "No AI provider connected",
     "connect-ai": "Connect AI",
-    "runs-on-erxes-unavailable": "erxes AI is not available right now.",
+    "runs-on-erxes-unavailable": "Erxes AI is not available right now.",
     "remove": "Delete",
     "remove-confirm": "Delete {{name}}?",
     "create-team": "Make AI employee",

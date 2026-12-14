@@ -29,7 +29,7 @@ const usePlaceholder = (block: ComposerBlock, agentName: string | null) => {
   switch (block) {
     case 'no-key':
       return erxesAiOnly
-        ? t('erxes-ai-unavailable', 'erxes AI is not available right now')
+        ? t('erxes-ai-unavailable', 'Erxes AI is not available right now')
         : t('composer.no-provider', 'Connect an AI provider to start');
     case null:
       return agentName === null

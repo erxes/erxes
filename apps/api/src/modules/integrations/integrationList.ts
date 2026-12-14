@@ -2,6 +2,7 @@ import type { IntegrationStatus } from '@erxes/core-contract';
 import { type Db, integrationConnections } from '@erxes/core-db';
 import { fieldsOf } from '@erxes/plugin-sdk/integrations';
 import { sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { invoiceGatewayId, payingPlugins } from '~/modules/payments/gateways.service';
 import { INTEGRATION_ACTIONS } from './actions';
 import { isBank } from './banks';
@@ -11,7 +12,8 @@ import { listenersOf } from './listeners';
 import { ownApp } from './githubApp';
 import { oauthFacts } from './oauth';
 import { pluginIntegrations } from './pluginIntegrations';
-import { INTEGRATIONS, keyedOf, offeredHere } from './registry';
+import type { Integration } from './define';
+import { INTEGRATIONS, keyedOf, managedHere, offeredHere } from './registry';
 import { listable, listed, scopesOf, withinReach } from './scopes';
 
 const activeCounts = async (client: Db) => {
@@ -41,6 +43,32 @@ const connectionStatus = (active: number | undefined, appSet: boolean): Integrat
 const ownAppSet = async (client: Db, key: string, oauth: { client: string | null } | null) =>
   oauth?.client === 'organization' || (key === 'github' && (await ownApp(client)) !== null);
 
+/** Connected while the platform signs its key; it needs the platform token set. */
+const managedStatus = (): IntegrationStatus => ({
+  state: config.saas.platformToken ? 'connected' : 'attention',
+  count: null,
+});
+
+const statusOf = async (
+  client: Db,
+  integration: Integration,
+  counts: Map<string, number>,
+  oauth: { client: string | null } | null,
+) => {
+  if (managedHere(integration)) return managedStatus();
+
+  if (integration.status) return integration.status(client);
+
+  return connectionStatus(
+    counts.get(integration.key),
+    await ownAppSet(client, integration.key, oauth),
+  );
+};
+
+/** Its keys, unless the platform holds them (Erxes AI on SaaS). */
+const keysHere = (integration: Integration) =>
+  managedHere(integration) ? undefined : integration.keys;
+
 export const listIntegrations = async (client: Db) => {
   const counts = await activeCounts(client);
 
@@ -48,6 +76,7 @@ export const listIntegrations = async (client: Db) => {
     INTEGRATIONS.filter((integration) => offeredHere(integration) && listed(integration)).map(
       async (integration) => {
         const oauth = integration.oauth ? await oauthFacts(client, integration.key) : null;
+        const keys = keysHere(integration);
 
         return {
           ...integration,
@@ -55,17 +84,12 @@ export const listIntegrations = async (client: Db) => {
           plugin: null,
           connection: null,
           dashboard: integration.dashboard ?? null,
-          keyed: Boolean(integration.keys),
-          fields: integration.keys && !integration.oauth ? fieldsOf(integration.keys) : [],
+          keyed: Boolean(keys),
+          fields: keys && !integration.oauth ? fieldsOf(keys) : [],
           payments: integration.payments ?? null,
           sms: Boolean(integration.smsSending),
           oauth,
-          status: integration.status
-            ? await integration.status(client)
-            : connectionStatus(
-                counts.get(integration.key),
-                await ownAppSet(client, integration.key, oauth),
-              ),
+          status: await statusOf(client, integration, counts, oauth),
           actions: INTEGRATION_ACTIONS.filter(
             (action) => action.integration?.key === integration.key,
           ).map(({ type, label, description }) => ({ type, label, description })),
@@ -79,7 +103,9 @@ export const listIntegrations = async (client: Db) => {
 
 const listedKeys = () =>
   INTEGRATIONS.flatMap((integration) =>
-    integration.keys && offeredHere(integration) && listed(integration) ? [integration.key] : [],
+    keysHere(integration) && offeredHere(integration) && listed(integration)
+      ? [integration.key]
+      : [],
   );
 
 /** The member's own connections, and the organisation's of the integrations their role manages. */

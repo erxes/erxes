@@ -72,7 +72,7 @@ export const useErxesGateway = (t: ReturnType<typeof useTwoOrgs>, models: string
   });
 
   return () => {
-    if (!gateway.current) throw new Error('The erxes AI gateway starts in beforeAll');
+    if (!gateway.current) throw new Error('The Erxes AI gateway starts in beforeAll');
 
     return gateway.current;
   };

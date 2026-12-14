@@ -4,7 +4,7 @@ import { useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { useTwoOrgs } from './support';
 
-describe('erxes AI on a gateway that serves its own models', () => {
+describe('Erxes AI on a gateway that serves its own models', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();

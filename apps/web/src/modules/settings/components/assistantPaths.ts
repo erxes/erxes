@@ -36,7 +36,7 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
           },
         ]
       : []),
-    ...(can('assistant.manage') && mayOpenIntegrations && plan && !plan.saas && !plan.aiLocked
+    ...(can('assistant.manage') && mayOpenIntegrations && plan && !plan.aiLocked
       ? [
           {
             name: t('ai-providers', 'AI providers'),
