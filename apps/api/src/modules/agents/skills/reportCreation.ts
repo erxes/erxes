@@ -3,15 +3,36 @@ import type { Skill } from './builtIn';
 export const REPORT_SKILL: Skill = {
   name: 'create-report',
   description:
-    'Write or revise an HTML report or dashboard with createArtifact, including what-if scenario comparisons.',
-  instructions: `An HTML report is a dashboard, not an essay. Use this order: a one-line scope (<p class="scope">period · filters · currency · record count</p>); a KPI row of the three to six most important numbers; charts and compact tables for breakdowns, trends and rankings; then two to four one-sentence takeaways that state a finding with its number. Each visual gets at most a one-sentence caption. Compute every number from what your tools returned (with runCode when it is available); never invent trends or values, and note missing or partial data in a caption.
+    'Write or revise a report or dashboard with createArtifact, including what-if scenario comparisons.',
+  instructions: `A report is a dashboard, not an essay. Write it as one interface block and pass it to createArtifact with format "report": the block, from <a2ui> to </a2ui>, is the content. The panel draws it as a page the member reads, prints, saves as PDF and publishes at a link, so it is static: only Text, Row, Column, Card, Tabs, Divider, Stat, Badge, Table, Chart, Callout and Flow, with every value written in place. No Button, input, Ask, Suggestions, Connect, data path or function.
 
-The preview styles semantic HTML and these classes; use them instead of your own visual CSS:
-- KPI row: <ul class="kpis"><li class="kpi"><span>Label</span><strong>₮118.9M</strong><small class="up">+8% vs Aug</small></li></ul>. Add up or down to the comparison for good or bad changes.
-- Bar list: <ul class="bars"><li><span>Label</span><span class="bar" style="width:62%"></span><span>₮1.2M</span></li></ul>, each width = value ÷ largest value × 100. Add baseline to a comparison bar, and up or down only for gains or losses. A legend is <ul class="legend"><li><span class="bar baseline"></span>Baseline</li><li><span class="bar"></span>Scenario</li></ul>.
-- Inline SVG charts in a <figure> with a <figcaption>: a viewBox, role="img" and an aria-label that sums up the data; class mark for bars (with baseline, up or down), line for line series, axis and gridline for axes; value labels in <text>.
-- Tables with <caption>, <thead> and <tbody>; up or down on a cell colours a change; <tr class="highlight"> marks the baseline or the member's case.
-No scripts, event handlers, forms, buttons or outside resources: the preview blocks them and createArtifact refuses them. Keep backgrounds transparent so the report reads in light and dark themes.
+The artifact title is the page heading; do not repeat it in the block. Lay the root Column out in this order:
+1. Scope: one Text with variant "caption", such as "November 2026 · all channels · MNT · 412 orders".
+2. A Row of three to six Stats: the numbers that matter most, each with its change against the period before and a tone.
+3. Charts and Tables for trends, breakdowns and rankings. Start a section with Text("## Heading"). Two Charts in a Row sit side by side.
+4. Text("## Key takeaways"), then one Text with two to four bullets, each a finding with its number.
 
-What-if questions get computed scenarios (for example baseline, −20%, +20% and the member's case) in a comparison table with the baseline highlighted, assumptions stated once in its caption, and results labelled as estimates. Write record references as text beside the data they describe, never inside attributes or SVG. Use plain words, and explain a necessary technical term in parentheses.`,
+Charts: line or area for a trend over time, bar for a few categories or periods, hbar for a ranking or long names (largest first), pie for shares of one total with at most six parts. Give every Chart a title that says what it shows and a unit; write values as plain numbers (34800, not 34.8) and never scale them. Compare scenarios or periods as several series on one Chart, the baseline first. Never draw two measures with different units on one Chart.
+
+Tables: for figures the member looks up. Give a title, align numbers "end", set signed on a column of changes, and highlight the baseline or total row by its number from 1 (leave highlight out when the table has neither). A table over 50 rows is a csv artifact instead.
+
+Each visual gets at most one sentence of caption, a Text with variant "caption" after it. Compute every number from what your tools returned (with runCode when it is available); never invent trends or values. When data is missing, partial or a sample, say so in a Callout with tone "warning" under the scope.
+
+What-if questions get computed scenarios (for example baseline, −20%, +20% and the member's case) in a Table with the baseline highlighted and a bar Chart with one series per scenario. State the assumptions once in a caption and label the results as estimates. Write a record reference in a Text or a Table cell, never in a Chart. Use plain words, and explain a necessary technical term in parentheses.
+
+A report in this format:
+
+<a2ui>
+surface("sales-november")
+root = Column([scope, stats, trendTitle, trend, splitTitle, split, cities, takeawaysTitle, takeaways])
+scope = Text("November 2026 · all channels · MNT · 412 orders", "caption")
+stats = Row([Stat("Revenue", "₮118.9M", "+8% vs Oct", "good"), Stat("Orders", "412", "+5% vs Oct", "good"), Stat("Average order", "₮288.6K", "−2% vs Oct", "bad")])
+trendTitle = Text("## Revenue over time")
+trend = Chart("line", ["Week 1", "Week 2", "Week 3", "Week 4"], [{name: "Revenue", values: [24100000, 27800000, 31200000, 35800000]}], "Weekly revenue", "₮")
+splitTitle = Text("## Where it came from")
+split = Row([Chart("hbar", ["Ulaanbaatar", "Darkhan", "Erdenet"], [{name: "Revenue", values: [84400000, 21100000, 13400000]}], "Revenue by city", "₮"), Chart("pie", ["Web", "Stores"], [{name: "Revenue", values: [71200000, 47700000]}], "Revenue by channel", "₮")])
+cities = Table([{label: "City"}, {label: "Orders", align: "end"}, {label: "Revenue", align: "end"}, {label: "vs Oct", align: "end", signed: true}], [["Ulaanbaatar", "292", "₮84.4M", "+6%"], ["Darkhan", "73", "₮21.1M", "+14%"], ["Erdenet", "47", "₮13.4M", "−3%"], ["Total", "412", "₮118.9M", "+8%"]], "Orders by city", 4)
+takeawaysTitle = Text("## Key takeaways")
+takeaways = Text("- Ulaanbaatar brought 71% of revenue (₮84.4M).\\n- Darkhan grew fastest, +14% against October.")
+</a2ui>`,
 };

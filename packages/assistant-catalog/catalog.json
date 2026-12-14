@@ -704,6 +704,10 @@
                   "end"
                 ],
                 "description": "end for numbers and money; start otherwise."
+              },
+              "signed": {
+                "type": "boolean",
+                "description": "true for a column of changes such as \"+12%\": a gain shows green and a loss red. Leave it out when a rise is bad news."
               }
             },
             "required": [
@@ -725,6 +729,16 @@
           },
           "maxItems": 50,
           "description": "One list of cell texts per row, in column order. A cell is plain text, or a record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] to show the record as a link."
+        },
+        "title": {
+          "type": "string",
+          "description": "A heading above the table."
+        },
+        "highlight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "The row to set apart, from 1: the baseline, the total or the member’s case. Leave it out when no row stands apart."
         }
       },
       "required": [
@@ -744,11 +758,12 @@
           "type": "string",
           "enum": [
             "bar",
+            "hbar",
             "line",
             "area",
             "pie"
           ],
-          "description": "bar to compare categories, line or area for a trend over time, pie for shares of one total."
+          "description": "bar to compare a few categories or periods, hbar for a ranking or long category names, line or area for a trend over time, pie for shares of one total with at most six parts."
         },
         "labels": {
           "type": "array",
@@ -789,6 +804,11 @@
         "title": {
           "type": "string",
           "description": "A heading above the chart."
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "The unit of the values, shown with each one: a currency sign such as \"₮\" or \"$\", \"%\", or a word such as \"orders\". Write the values as plain numbers, never scaled to thousands or millions."
         }
       },
       "required": [

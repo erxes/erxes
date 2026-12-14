@@ -164,16 +164,48 @@ test('a member gets a report, a table and a document as cards and downloads them
   const report = panel.getByRole('region', { name: 'September sales report' });
 
   await expect(panel.getByText('September sales report is ready.')).toBeVisible();
-  await expect(report.locator('iframe').contentFrame().getByText('₮118.9M')).toBeVisible();
+  await expect(report.locator('iframe').contentFrame().getByText('₮288.6K')).toBeVisible();
   await expectAccessible(page);
 
   await report.getByRole('button', { name: 'Open' }).click();
 
   const full = page.getByRole('dialog', { name: 'September sales report' });
-  const finding = full.locator('iframe').contentFrame().getByText('Darkhan grew fastest at +14%.');
+  const sheet = full.locator('iframe').contentFrame();
 
-  await expect(finding).toBeVisible();
+  await expect(sheet.getByText('Darkhan grew fastest at +14%.')).toBeVisible();
+  await expect(
+    sheet.getByRole('img', { name: /^Weekly revenue\. Revenue: Week 1 ₮24,100,000/ }),
+  ).toBeVisible();
+  await expect(sheet.getByRole('row', { name: 'Darkhan 73 ₮21.1M +14%' })).toBeVisible();
   await expectAccessible(page);
+
+  await full.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+
+  const link = await page.getByRole('textbox', { name: 'Report link' }).inputValue();
+  const published = await page.context().newPage();
+
+  await published.goto(link);
+  await expect(published.getByRole('heading', { name: 'September sales report' })).toBeVisible();
+  await expect(published.getByText('Darkhan grew fastest at +14%.')).toBeVisible();
+  await expect(published.getByRole('img', { name: /^Revenue by city\./ })).toBeVisible();
+  await expect(published.getByRole('row', { name: 'Total 412 ₮118.9M +8%' })).toBeVisible();
+
+  // Every week has a bar a reader can see, wider than a hairline.
+  const bars = published.getByRole('img', { name: /^Orders by week\./ }).locator('.bar');
+
+  const widths = await bars.evaluateAll((drawn) =>
+    drawn.map((bar) => bar.getBoundingClientRect().width),
+  );
+
+  expect(widths).toHaveLength(4);
+  expect(Math.min(...widths)).toBeGreaterThan(8);
+  await published.close();
+
+  await page.getByRole('button', { name: 'Unpublish' }).click();
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(full.getByRole('button', { name: 'Share' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(full).toBeHidden();
 

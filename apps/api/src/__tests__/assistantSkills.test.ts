@@ -142,8 +142,8 @@ describe('assistant built-in skills', () => {
     const first = model.chats().at(-2);
 
     expect(first ? systemOf(first) : '').toContain('create-report');
-    expect(first ? systemOf(first) : '').not.toContain('KPI row');
-    expect(model.lastToolResult()).toContain('KPI row');
+    expect(first ? systemOf(first) : '').not.toContain('Key takeaways');
+    expect(model.lastToolResult()).toContain('Key takeaways');
   });
 
   it('keeps workspace setup a skill the assistant loads when the owner asks, with their onboarding answers', async () => {

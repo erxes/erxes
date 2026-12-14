@@ -1,6 +1,6 @@
 import type { AssistantArtifact } from '@erxes/core-contract';
 import { IconArrowsMaximize, IconLayoutSidebarRight, IconX } from '@tabler/icons-react';
-import { Button, cn, Dialog, IconTip } from 'erxes-ui';
+import { Button, buttonVariants, cn, Dialog, IconTip } from 'erxes-ui';
 import { use, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,12 +8,15 @@ import {
   ArtifactPreview,
   CopyArtifact,
   DownloadMenu,
+  FileScroll,
   kindLabel,
-  useReadyArtifact,
 } from './artifactParts';
+import { useReadyArtifact } from './useReadyArtifact';
+import { PageThumb } from './ArtifactPreview';
 import { type ArtifactCanvasControl, ArtifactCanvasContext } from './canvasContext';
 import type { ReadyArtifact } from './downloads';
 import { PublishArtifact } from './PublishArtifact';
+import { isPage } from './reportDocument';
 
 const CARD_ROWS = 5;
 
@@ -66,7 +69,7 @@ const FullView = ({
             {kindLabel(artifact.format, t)}
           </Dialog.Description>
           <CopyArtifact artifact={artifact} ready={ready} />
-          <PublishArtifact artifact={artifact} ready={ready} rowKey={rowKey} />
+          <PublishArtifact artifact={artifact} ready={ready} rowKey={rowKey} labelled />
           <DownloadMenu artifact={artifact} ready={ready} />
           <IconTip label={closeLabel}>
             <Dialog.Close
@@ -77,7 +80,9 @@ const FullView = ({
             </Dialog.Close>
           </IconTip>
         </header>
-        <div className="min-h-0 flex-1 overflow-auto rounded-md border">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border">
+          <FileScroll format={artifact.format}>{children}</FileScroll>
+        </div>
       </Dialog.Content>
     </Dialog>
   );
@@ -90,6 +95,8 @@ const ArtifactCard = ({ artifact, rowKey }: { artifact: AssistantArtifact; rowKe
   const { ready, rows, html } = useReadyArtifact(artifact, printed);
   const { clipped, watch } = useClipped();
   const openLabel = t('artifact.open', 'Open');
+  // A report shows as a picture of its page; the page itself opens at full size.
+  const page = isPage(artifact.format) && html !== '';
 
   return (
     <section
@@ -99,32 +106,49 @@ const ArtifactCard = ({ artifact, rowKey }: { artifact: AssistantArtifact; rowKe
       <header className="flex items-center gap-0.5 border-b bg-muted/40 py-1.5 pr-1.5 pl-2">
         <ArtifactHeading artifact={artifact} />
         <CopyArtifact artifact={artifact} ready={ready} />
-        <IconTip label={openLabel}>
-          <Button
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={openLabel}
-            onClick={() => setOpen(true)}
-          >
-            <IconArrowsMaximize className="size-4" />
-          </Button>
-        </IconTip>
+        {!page && (
+          <IconTip label={openLabel}>
+            <Button
+              variant="ghost"
+              size="icon"
+              tone="muted"
+              aria-label={openLabel}
+              onClick={() => setOpen(true)}
+            >
+              <IconArrowsMaximize className="size-4" />
+            </Button>
+          </IconTip>
+        )}
         <PublishArtifact artifact={artifact} ready={ready} rowKey={rowKey} />
         <DownloadMenu artifact={artifact} ready={ready} />
       </header>
-      <div ref={watch} className="relative max-h-48 overflow-hidden">
-        <div ref={printed}>
-          <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
+      {page ? (
+        <div className="relative">
+          <PageThumb title={artifact.title} html={html} />
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="absolute inset-0 flex items-end justify-center bg-linear-to-b from-transparent from-60% to-background pb-2 outline-none focus-visible:shadow-focus"
+          >
+            <span className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+              {openLabel}
+            </span>
+          </button>
         </div>
-        {(clipped || rows.length - 1 > CARD_ROWS) && (
-          <div className="absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-linear-to-b from-transparent via-background/90 to-background pb-2">
-            <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-              {t('artifact.show-all', 'Show all')}
-            </Button>
+      ) : (
+        <div ref={watch} className="relative max-h-48 overflow-hidden">
+          <div ref={printed}>
+            <ArtifactPreview artifact={artifact} rows={rows} html={html} limit={CARD_ROWS} />
           </div>
-        )}
-      </div>
+          {(clipped || rows.length - 1 > CARD_ROWS) && (
+            <div className="absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-linear-to-b from-transparent via-background/90 to-background pb-2">
+              <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+                {t('artifact.show-all', 'Show all')}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
       <FullView
         artifact={artifact}
         ready={ready}

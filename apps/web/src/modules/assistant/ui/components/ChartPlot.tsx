@@ -1,23 +1,18 @@
+import { CHART_SERIES } from '@erxes/core-contract';
 import {
   type ChartConfig,
   ChartContainer,
   ChartLegendContent,
   ChartTooltipContent,
+  useFormat,
 } from 'erxes-ui';
 import type * as Recharts from 'recharts';
+import { sharesOf, shareText, type ValueWriter, valueWriter } from '../../artifacts/report/values';
+import { numbered } from './children';
 
 type Charts = typeof Recharts;
 
-const COLORS = [
-  'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
-  'var(--chart-6)',
-];
-
-const colorAt = (index: number) => COLORS[index % COLORS.length] ?? 'var(--chart-1)';
+const colorAt = (index: number) => CHART_SERIES[index % CHART_SERIES.length] ?? CHART_SERIES[0];
 
 interface Series {
   name: string;
@@ -25,14 +20,26 @@ interface Series {
 }
 
 export interface ChartPlotProps {
-  kind: string;
+  kind: 'bar' | 'hbar' | 'line' | 'area' | 'pie';
   labels: string[];
   series: Series[];
+  unit?: string;
 }
 
 interface PlotProps extends ChartPlotProps {
   charts: Charts;
+  write: ValueWriter;
 }
+
+/** Up to here every mark of a single series carries its value. */
+const LABELLED_MAX = 8;
+
+/** Past this many points a line is drawn without a dot on each. */
+const DOTS_MAX = 24;
+
+const BAR_WIDTH = 28;
+const ROW_HEIGHT = 30;
+const PLOT_HEIGHT = 220;
 
 const keyOf = (index: number) => `series${index}`;
 
@@ -47,16 +54,47 @@ const configOf = (series: Series[]): ChartConfig =>
     series.map(({ name }, index) => [keyOf(index), { label: name, color: colorAt(index) }]),
   );
 
-const Axes = ({ charts }: { charts: Charts }) => (
+const numberOf = (value: unknown) => (typeof value === 'number' ? value : 0);
+
+/** A mark's own value beside it, when the chart is small enough to carry them all. */
+const valueLabel = ({ charts, labels, series, write }: PlotProps, position: 'top' | 'right') =>
+  series.length === 1 &&
+  labels.length <= LABELLED_MAX && (
+    <charts.LabelList
+      position={position}
+      offset={6}
+      className="fill-foreground font-medium"
+      formatter={(value: unknown) =>
+        position === 'right' ? write.long(numberOf(value)) : write.short(numberOf(value))
+      }
+    />
+  );
+
+/** A line's first and last points keep clear of the plot's edges; a bar's band already does. */
+const LINE_INSET = { left: 24, right: 24 };
+
+const Axes = ({ charts, kind, write }: PlotProps) => (
   <>
     <charts.CartesianGrid vertical={false} />
-    <charts.XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} />
-    <charts.YAxis tickLine={false} axisLine={false} width={44} />
-    <charts.Tooltip content={<ChartTooltipContent />} />
+    <charts.XAxis
+      dataKey="label"
+      tickLine={false}
+      axisLine={false}
+      tickMargin={6}
+      padding={kind === 'bar' ? undefined : LINE_INSET}
+    />
+    <charts.YAxis
+      tickLine={false}
+      axisLine={false}
+      width="auto"
+      tickCount={5}
+      tickFormatter={(value: number) => write.tick(value)}
+    />
+    <charts.Tooltip content={<ChartTooltipContent valueText={write.full} />} />
   </>
 );
 
-const Slices = ({ charts, labels, series }: PlotProps) => {
+const Slices = ({ charts, labels, series, write }: PlotProps) => {
   const [first] = series;
 
   const slices = labels.map((label, at) => ({
@@ -67,72 +105,206 @@ const Slices = ({ charts, labels, series }: PlotProps) => {
 
   return (
     <charts.PieChart responsive>
-      <charts.Tooltip content={<ChartTooltipContent nameKey="label" hideLabel />} />
-      <charts.Pie data={slices} dataKey="value" nameKey="label" innerRadius="45%" />
-      <charts.Legend />
+      <charts.Tooltip
+        content={<ChartTooltipContent nameKey="label" hideLabel valueText={write.full} />}
+      />
+      <charts.Pie
+        data={slices}
+        dataKey="value"
+        nameKey="label"
+        innerRadius="60%"
+        paddingAngle={slices.length > 1 ? 1.5 : 0}
+        stroke="none"
+      />
     </charts.PieChart>
   );
 };
 
-const Plot = ({ charts, kind, labels, series }: PlotProps) => {
-  const rows = rowsOf(labels, series);
-  const legend = series.length > 1 && <charts.Legend content={<ChartLegendContent />} />;
-
-  if (kind === 'pie') return <Slices charts={charts} kind={kind} labels={labels} series={series} />;
-
-  if (kind === 'line') {
-    return (
-      <charts.LineChart responsive data={rows}>
-        <Axes charts={charts} />
-        {legend}
-        {series.map((item, index) => (
-          <charts.Line
-            key={item.name}
-            dataKey={keyOf(index)}
-            stroke={colorAt(index)}
-            strokeWidth={2}
-            dot={false}
-          />
-        ))}
-      </charts.LineChart>
-    );
-  }
-
-  if (kind === 'area') {
-    return (
-      <charts.AreaChart responsive data={rows}>
-        <Axes charts={charts} />
-        {legend}
-        {series.map((item, index) => (
-          <charts.Area
-            key={item.name}
-            dataKey={keyOf(index)}
-            stroke={colorAt(index)}
-            fill={colorAt(index)}
-            fillOpacity={0.2}
-          />
-        ))}
-      </charts.AreaChart>
-    );
-  }
+/** A pie's parts by name, each with its value and its share of the total. */
+const Shares = ({ labels, series, write }: Omit<PlotProps, 'charts'>) => {
+  const values = series[0]?.values ?? [];
+  const { shares } = sharesOf(values);
 
   return (
-    <charts.BarChart responsive data={rows}>
-      <Axes charts={charts} />
-      {legend}
+    <ul className="flex min-w-40 flex-1 flex-col gap-1.5 text-sm">
+      {numbered(labels).map(({ item: label, at }) => (
+        <li key={at} className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden
+            style={{ '--item-color': colorAt(at) }}
+            className="size-2.5 shrink-0 rounded-xs bg-(--item-color)"
+          />
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="font-medium tabular-nums">{write.long(values[at] ?? 0)}</span>
+          <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+            {shareText(shares[at] ?? 0)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** A ranking: one row per category, longest name and all, with its value at the bar's end. */
+const Rows = (props: PlotProps) => {
+  const { charts, labels, series, write } = props;
+
+  return (
+    <charts.BarChart
+      responsive
+      layout="vertical"
+      data={rowsOf(labels, series)}
+      margin={{ right: 56 }}
+      barCategoryGap="22%"
+    >
+      <charts.XAxis type="number" hide />
+      <charts.YAxis
+        type="category"
+        dataKey="label"
+        tickLine={false}
+        axisLine={false}
+        width="auto"
+      />
+      <charts.Tooltip cursor={false} content={<ChartTooltipContent valueText={write.full} />} />
+      {series.length > 1 && <charts.Legend content={<ChartLegendContent />} />}
       {series.map((item, index) => (
-        <charts.Bar key={item.name} dataKey={keyOf(index)} fill={colorAt(index)} radius={3} />
+        <charts.Bar
+          key={item.name}
+          dataKey={keyOf(index)}
+          fill={colorAt(index)}
+          radius={[0, 4, 4, 0]}
+          maxBarSize={18}
+        >
+          {valueLabel(props, 'right')}
+        </charts.Bar>
       ))}
     </charts.BarChart>
   );
 };
 
-export const chartPlotWith = (charts: Charts) => {
-  const ChartPlot = (props: ChartPlotProps) => (
-    <ChartContainer config={configOf(props.series)} className="aspect-auto h-52 w-full">
-      <Plot charts={charts} {...props} />
-    </ChartContainer>
+const Lines = (props: PlotProps) => {
+  const { charts, kind, labels, series } = props;
+
+  // A dot in its series' colour, ringed in the surface so crossing lines stay apart.
+  const dotOf = (index: number) =>
+    labels.length <= DOTS_MAX && {
+      r: 5,
+      fill: colorAt(index),
+      stroke: 'var(--background)',
+      strokeWidth: 2,
+    };
+
+  const Chart = kind === 'area' ? charts.AreaChart : charts.LineChart;
+
+  return (
+    <Chart responsive data={rowsOf(labels, series)} margin={{ top: 20, right: 12 }}>
+      <Axes {...props} />
+      {series.length > 1 && <charts.Legend content={<ChartLegendContent />} />}
+      {series.map((item, index) =>
+        kind === 'area' ? (
+          <charts.Area
+            key={item.name}
+            dataKey={keyOf(index)}
+            stroke={colorAt(index)}
+            strokeWidth={2}
+            fill={colorAt(index)}
+            fillOpacity={0.12}
+            dot={dotOf(index)}
+          >
+            {valueLabel(props, 'top')}
+          </charts.Area>
+        ) : (
+          <charts.Line
+            key={item.name}
+            dataKey={keyOf(index)}
+            stroke={colorAt(index)}
+            strokeWidth={2}
+            dot={dotOf(index)}
+          >
+            {valueLabel(props, 'top')}
+          </charts.Line>
+        ),
+      )}
+    </Chart>
   );
+};
+
+const Columns = (props: PlotProps) => {
+  const { charts, labels, series } = props;
+
+  return (
+    <charts.BarChart responsive data={rowsOf(labels, series)} margin={{ top: 20 }} barGap={2}>
+      <Axes {...props} />
+      {series.length > 1 && <charts.Legend content={<ChartLegendContent />} />}
+      {series.map((item, index) => (
+        <charts.Bar
+          key={item.name}
+          dataKey={keyOf(index)}
+          fill={colorAt(index)}
+          radius={[4, 4, 0, 0]}
+          maxBarSize={BAR_WIDTH}
+        >
+          {valueLabel(props, 'top')}
+        </charts.Bar>
+      ))}
+    </charts.BarChart>
+  );
+};
+
+/** A pie's parts are its categories, named beside it: it has no series to configure. */
+const NO_SERIES: ChartConfig = {};
+
+const Plot = (props: PlotProps) => {
+  switch (props.kind) {
+    case 'pie':
+      return <Slices {...props} />;
+    case 'hbar':
+      return <Rows {...props} />;
+    case 'line':
+    case 'area':
+      return <Lines {...props} />;
+    case 'bar':
+      return <Columns {...props} />;
+  }
+};
+
+/** A ranking grows with its rows; every other chart keeps one height. */
+const heightOf = ({ kind, labels, series }: ChartPlotProps) =>
+  kind === 'hbar'
+    ? Math.max(96, labels.length * Math.max(ROW_HEIGHT, series.length * 22) + 16)
+    : PLOT_HEIGHT;
+
+export const chartPlotWith = (charts: Charts) => {
+  const ChartPlot = (props: ChartPlotProps) => {
+    const format = useFormat();
+
+    const write = valueWriter(
+      format,
+      props.unit,
+      props.series.flatMap(({ values }) => values),
+    );
+
+    if (props.kind === 'pie') {
+      return (
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+          <ChartContainer config={NO_SERIES} className="aspect-square size-40 flex-none">
+            <Slices charts={charts} write={write} {...props} />
+          </ChartContainer>
+          <Shares write={write} {...props} />
+        </div>
+      );
+    }
+
+    return (
+      <ChartContainer
+        config={configOf(props.series)}
+        style={{ '--plot-height': `${heightOf(props)}px` }}
+        className="aspect-auto h-(--plot-height) w-full"
+      >
+        <Plot charts={charts} write={write} {...props} />
+      </ChartContainer>
+    );
+  };
 
   return ChartPlot;
 };

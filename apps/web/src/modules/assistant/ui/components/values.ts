@@ -6,6 +6,16 @@ export const textOf = (value: unknown) => {
 
 export const optionalText = (value: unknown) => textOf(value) || undefined;
 
+const GAIN = /^\s*\+/;
+const LOSS = /^\s*[-−–]\s*[\d.,]/;
+
+/** Whether a change such as "+12%" or "−3%" is a gain or a loss; a dash alone is neither. */
+export const changeSign = (text: string) => {
+  if (GAIN.test(text)) return 'gain';
+
+  return LOSS.test(text) ? 'loss' : null;
+};
+
 export const listOf = (value: unknown) =>
   Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
 

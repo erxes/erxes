@@ -7,6 +7,8 @@ import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0006';
 
+const report = (lines: string[]) => `<a2ui>\n${lines.join('\n')}\n</a2ui>`;
+
 describe('assistant artifacts', () => {
   useTestDatabase();
 
@@ -55,11 +57,15 @@ describe('assistant artifacts', () => {
     ]);
   });
 
-  it('keeps an HTML report and a Markdown document as written', async () => {
-    const content =
-      '<h1>Sales</h1><ul class="kpis"><li class="kpi"><span>Won</span><strong>12</strong></li></ul>';
+  it('keeps a report and a Markdown document as written', async () => {
+    const content = report([
+      'root = Column([stats, trend, cities])',
+      'stats = Row([Stat("Won", "12", "+3 vs Oct", "good"), Stat("Revenue", "₮84.4M")])',
+      'trend = Chart("line", ["Oct", "Nov"], [{name: "Revenue", values: [71200000, 84400000]}], "Revenue by month", "₮")',
+      'cities = Table([{label: "City"}, {label: "vs Oct", align: "end", signed: true}], [["Darkhan", "+14%"], ["Total", "+8%"]], "By city", 2)',
+    ]);
 
-    const html = await create({ format: 'html', title: 'Sales report', content });
+    const written = await create({ format: 'report', title: 'Sales report', content });
 
     const markdown = await create({
       format: 'markdown',
@@ -67,8 +73,8 @@ describe('assistant artifacts', () => {
       content: '# Notes\n\n- Call Nomin on Monday',
     });
 
-    expect(html.created).toEqual([
-      expect.objectContaining({ filename: 'Sales-report.html', content }),
+    expect(written.created).toEqual([
+      { format: 'report', title: 'Sales report', filename: 'Sales-report.html', content },
     ]);
     expect(markdown.created).toEqual([
       expect.objectContaining({
@@ -89,27 +95,87 @@ describe('assistant artifacts', () => {
     expect(model.lastToolResult()).toMatch(/row 2 has 3 columns; the header has 2/i);
   });
 
-  it('refuses HTML with scripts, event handlers or outside resources', async () => {
-    const scripted = await create({
-      format: 'html',
-      title: 'Bad',
-      content: '<p>Hi</p><script>alert(1)</script>',
+  it('tags a report the model wrote without its tags', async () => {
+    const { created } = await create({
+      format: 'report',
+      title: 'Orders',
+      content: 'root = Stat("Orders", "412")',
     });
 
-    const handler = await create({
-      format: 'html',
+    expect(created).toEqual([
+      expect.objectContaining({ content: '<a2ui>\nroot = Stat("Orders", "412")\n</a2ui>' }),
+    ]);
+  });
+
+  it.each([
+    {
+      case: 'a button',
+      lines: ['root = Button(Text("Refresh"), "primary", Event("refresh"))'],
+      says: /static page and cannot hold a Button/,
+    },
+    {
+      case: 'a value read from the data model',
+      lines: ['root = Stat("Orders", $orders)'],
+      says: /write every value in place/,
+    },
+    {
+      case: 'a component the catalog does not have',
+      lines: ['root = Gauge("Orders", 312)'],
+      says: /could not be drawn/,
+    },
+    {
+      case: 'a chart with fewer values than labels',
+      lines: ['root = Chart("bar", ["Oct", "Nov"], [{name: "Revenue", values: [71200000]}])'],
+      says: /2 labels but series "Revenue" has 1 values/,
+    },
+    {
+      case: 'a pie of two series',
+      lines: [
+        'root = Chart("pie", ["Web", "Stores"], [{name: "Oct", values: [1, 2]}, {name: "Nov", values: [2, 3]}])',
+      ],
+      says: /is a pie: give it exactly one series/,
+    },
+    {
+      case: 'a table row with a missing cell',
+      lines: [
+        'root = Table([{label: "City"}, {label: "Orders"}], [["Darkhan", "73"], ["Erdenet"]])',
+      ],
+      says: /2 columns but row 2 has 1 cells/,
+    },
+    {
+      case: 'a highlighted row the table does not have',
+      lines: ['root = Table([{label: "City"}], [["Darkhan"]], "Cities", 3)'],
+      says: /highlights row 3 but has 1 rows/,
+    },
+  ])('refuses a report with $case, and tells the model what to fix', async ({ lines, says }) => {
+    const { errors } = await create({
+      format: 'report',
       title: 'Bad',
-      content: '<img src="x" onerror="alert(1)">',
+      content: report(lines),
     });
 
-    const remote = await create({
-      format: 'html',
+    expect(errors).toEqual([expect.stringMatching(says)]);
+    expect(model.lastToolResult()).toMatch(says);
+  });
+
+  it('refuses text around the report block', async () => {
+    const { errors } = await create({
+      format: 'report',
       title: 'Bad',
-      content: '<img src="https://tracker.example/p.png">',
+      content: `Here is the report.\n${report(['root = Stat("Orders", "412")'])}`,
     });
 
-    expect([scripted, handler, remote].map(({ errors }) => errors.length)).toEqual([1, 1, 1]);
-    expect(model.lastToolResult()).toMatch(/outside resources/i);
+    expect(errors).toEqual([expect.stringMatching(/Text outside the <a2ui> block/)]);
+  });
+
+  it('writes no HTML report: the model has no such format', async () => {
+    const { errors } = await create({
+      format: 'html',
+      title: 'Sales report',
+      content: '<h1>Sales</h1>',
+    });
+
+    expect(errors).toEqual([expect.stringMatching(/format: expected one of/)]);
   });
 
   it('refuses content over the size limit', async () => {

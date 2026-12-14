@@ -60,6 +60,8 @@ type ChartTooltipContentProps = React.ComponentProps<typeof RechartsPrimitive.To
     indicator?: 'line' | 'dot' | 'dashed';
     nameKey?: string;
     labelKey?: string;
+    /** How a number reads, such as with its unit ("₮84,400,000"); the plain number when left out. */
+    valueText?: (value: number) => string;
     // recharts 3 passes these to custom content; its props type no longer lists them
     payload?: TooltipItem[];
     label?: React.ReactNode;
@@ -158,7 +160,9 @@ const TooltipRow = ({
         </div>
         {item.value !== undefined && (
           <span className="font-mono font-medium tabular-nums text-foreground">
-            {typeof item.value === 'number' ? fmt.number(item.value) : String(item.value)}
+            {typeof item.value === 'number'
+              ? (props.valueText ?? fmt.number)(item.value)
+              : String(item.value)}
           </span>
         )}
       </div>

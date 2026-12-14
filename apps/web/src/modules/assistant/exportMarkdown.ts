@@ -23,6 +23,7 @@ const artifactBlock = (artifact: AssistantArtifact) => {
     markdown: () => artifact.content.trim(),
     csv: () => markdownTable(artifact.content),
     html: () => `\`\`\`html\n${artifact.content.trim()}\n\`\`\``,
+    report: () => `\`\`\`\n${artifact.content.trim()}\n\`\`\``,
   }[artifact.format]();
 
   return `### ${artifact.title}\n\n${content}`;

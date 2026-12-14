@@ -7,7 +7,8 @@ import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyField } from '~/components/CopyField';
 import { ArtifactThreadContext } from './canvasContext';
-import type { ReadyArtifact } from './downloads';
+import { isBlankPage, type ReadyArtifact } from './downloads';
+import { isPage } from './reportDocument';
 
 /** The most reports one chat lists as published; a chat makes far fewer. */
 const CHAT_PUBLISHED_MAX = 100;
@@ -92,9 +93,15 @@ const PublishedLink = ({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">
-        {t('artifact.published-note', 'Anyone with this link can open the report.')}
-      </p>
+      <div className="flex flex-col gap-0.5">
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <span aria-hidden className="size-2 rounded-full bg-(--success)" />
+          {t('artifact.published', 'Published')}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {t('artifact.published-note', 'Anyone with this link can open the report.')}
+        </p>
+      </div>
       <CopyField value={link} label={t('artifact.link', 'Report link')} />
       <div className="flex justify-between gap-2">
         <a
@@ -131,12 +138,15 @@ const PublishPanel = ({ publishing }: { publishing: Publishing }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'artifact.publish-note',
-          'Anyone with the link can open this report as a static page. Scripts, forms and outside pictures are removed; you can unpublish it at any time.',
-        )}
-      </p>
+      <div className="flex flex-col gap-0.5">
+        <p className="text-sm font-medium">{t('artifact.publish-menu', 'Publish to the web')}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'artifact.publish-note',
+            'Anyone with the link can open this report as a page. It keeps the numbers it has now, and you can unpublish it at any time.',
+          )}
+        </p>
+      </div>
       {publishing.query.isError && (
         <p role="alert" className="text-sm text-destructive-text">
           {messageOf(publishing.query.error)}
@@ -154,9 +164,11 @@ interface PublishProps {
   ready: ReadyArtifact;
   /** The file's key in the chat, so publishing it twice gives the same link. */
   rowKey: string;
+  /** Write "Share" beside the icon, where the header has the room. */
+  labelled?: boolean;
 }
 
-const PublishMenu = ({ artifact, ready, rowKey }: PublishProps) => {
+const PublishMenu = ({ artifact, ready, rowKey, labelled }: PublishProps) => {
   const { t } = useTranslation('assistant');
   const publishing = usePublishing(artifact, ready, rowKey);
 
@@ -168,16 +180,29 @@ const PublishMenu = ({ artifact, ready, rowKey }: PublishProps) => {
 
   return (
     <Popover>
-      <IconTip label={label}>
+      {labelled ? (
         <Popover.Trigger
-          aria-label={label}
-          render={
-            <Button variant="ghost" size="icon" tone={publishing.published ? 'primary' : 'muted'} />
-          }
+          render={<Button variant={publishing.published ? 'secondary' : 'outline'} />}
         >
-          <Icon className="size-4" />
+          <Icon className={publishing.published ? 'text-primary-text' : undefined} />
+          {publishing.published ? label : t('artifact.share', 'Share')}
         </Popover.Trigger>
-      </IconTip>
+      ) : (
+        <IconTip label={label}>
+          <Popover.Trigger
+            aria-label={label}
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                tone={publishing.published ? 'primary' : 'muted'}
+              />
+            }
+          >
+            <Icon className="size-4" />
+          </Popover.Trigger>
+        </IconTip>
+      )}
       <Popover.Content align="end" className="w-80">
         <PublishPanel publishing={publishing} />
       </Popover.Content>
@@ -187,4 +212,6 @@ const PublishMenu = ({ artifact, ready, rowKey }: PublishProps) => {
 
 /** Publish a report as a page anyone with the link opens, then copy, open or take down the link. Tables and documents have none. */
 export const PublishArtifact = (props: PublishProps) =>
-  props.artifact.format === 'html' ? <PublishMenu {...props} /> : null;
+  isPage(props.artifact.format) && !isBlankPage(props.artifact, props.ready) ? (
+    <PublishMenu {...props} />
+  ) : null;

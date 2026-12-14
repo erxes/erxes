@@ -1,11 +1,12 @@
-import type { AssistantArtifactFormat } from '@erxes/core-contract';
+import type { AssistantArtifact, AssistantArtifactFormat } from '@erxes/core-contract';
 import { saveFile } from '~/lib/files';
 import { csvRows } from './csvRows';
-import { reportDocument } from './reportDocument';
+import { isPage, reportDocument } from './reportDocument';
 
 export type ArtifactDownload = 'pdf' | 'html' | 'xlsx' | 'csv' | 'docx' | 'md';
 
 export const DOWNLOADS: Record<AssistantArtifactFormat, ArtifactDownload[]> = {
+  report: ['pdf', 'html'],
   html: ['pdf', 'html'],
   csv: ['xlsx', 'csv'],
   markdown: ['docx', 'pdf', 'md'],
@@ -17,6 +18,10 @@ export interface ReadyArtifact {
   content: string;
   html: () => string;
 }
+
+/** A report that could not be read has no page to save or publish. */
+export const isBlankPage = (artifact: AssistantArtifact, ready: ReadyArtifact) =>
+  isPage(artifact.format) && ready.html() === '';
 
 const PRINT_WAIT_MS = 60_000;
 

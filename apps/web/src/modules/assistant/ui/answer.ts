@@ -20,8 +20,13 @@ const createProcessor = () =>
 
 let cached: ReturnType<typeof createProcessor> | undefined;
 
+const processor = () => (cached ??= createProcessor());
+
+/** A finished text as its parts: the prose, and each interface block as the messages that draw it. */
+export const uiParts = (text: string) => processor().parseResponse(text);
+
 const open = (onAction: (action: ActionPayload) => void) =>
-  new StreamedAnswer<ReactComponentImplementation>((cached ??= createProcessor()), {
+  new StreamedAnswer<ReactComponentImplementation>(processor(), {
     renderer: new MessageProcessor<ReactComponentImplementation>([uiCatalog], onAction),
   });
 

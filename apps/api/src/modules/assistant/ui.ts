@@ -59,9 +59,15 @@ root = Connect("mcp", "https://mcp.fal.ai/mcp-relay", "Fal.ai")
 
 export const uiFormat = () => processor().promptSnippet;
 
+/**
+ * A text as the panel reads it: its prose and its interface blocks, each block as the messages
+ * a renderer applies. Throws `A2uiError` when a block can't be drawn.
+ */
+export const uiParts = (text: string) => processor().parseResponse(text);
+
 export const uiProblem = (reply: string) => {
   try {
-    processor().parseResponse(reply);
+    uiParts(reply);
 
     return null;
   } catch (error) {

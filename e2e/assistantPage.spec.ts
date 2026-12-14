@@ -29,7 +29,7 @@ test('the page names the open chat in the address, shows a report beside it and 
   const report = await openThread(page);
   const canvas = main.getByRole('region', { name: 'September sales report' });
 
-  await expect(canvas.locator('iframe').contentFrame().getByText('₮118.9M')).toBeVisible();
+  await expect(canvas.locator('iframe').contentFrame().getByText('₮288.6K')).toBeVisible();
   await expect(
     main.getByRole('button', { name: /September sales report.*Showing/ }),
   ).toHaveAttribute('aria-pressed', 'true');
