@@ -38,8 +38,11 @@ const Gallery = ({ layout, initial }: { layout: GalleryLayout; initial: GalleryI
         actions={{
           count: images.length,
           readonly: false,
+          captions: images.map((image) => image.caption ?? ''),
           onZoom: () => undefined,
           onMove: (index, by) => setImages(moveGalleryImage(images, index, by)),
+          onCaption: (index, caption) =>
+            setImages(images.map((image, at) => (at === index ? { ...image, caption } : image))),
           onRemove: (index) => setImages(images.filter((_, at) => at !== index)),
         }}
       />
@@ -117,5 +120,33 @@ describe('a carousel gallery in the editor', () => {
 
     expect(thumbnails(container)).toEqual(['a', 'b', 'added']);
     expect(shown(container)).toBe('b');
+  });
+});
+
+describe('the caption of a gallery picture', () => {
+  it('is set from the picture options, and shows under it in the grid', async () => {
+    const container = render('grid', ['a']);
+
+    await choose('Edit caption');
+    await actUntil(() => document.querySelector('input[aria-label="Caption"]') !== null);
+
+    const field = document.querySelector<HTMLInputElement>('input[aria-label="Caption"]');
+
+    // React tracks the value it last set and skips an input event that matches it: setting the
+    // value through the prototype's setter goes past that tracker, as typing does.
+    act(() => {
+      if (!field) return;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        field,
+        'Lake Khövsgöl',
+      );
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => field?.form?.requestSubmit());
+
+    await actUntil(() => container.querySelector('figcaption')?.textContent === 'Lake Khövsgöl');
+
+    expect(container.querySelector('figcaption')?.textContent).toBe('Lake Khövsgöl');
+    expect(document.querySelector('input[aria-label="Caption"]')).toBeNull();
   });
 });

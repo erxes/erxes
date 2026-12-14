@@ -37,16 +37,18 @@ const GRID_COLUMNS: Record<number, string> = {
 const GalleryGrid = ({ images, columns, actions }: GalleryViewProps) => (
   <div className={cn('grid gap-2', GRID_COLUMNS[columns])}>
     {images.map(({ image, key }, index) => (
-      <div key={key} className="relative aspect-square overflow-hidden rounded-md bg-muted">
-        <GalleryImageMenu actions={actions} index={index} className="size-full">
-          <GalleryImage image={image} />
-        </GalleryImageMenu>
+      <figure key={key} className="flex min-w-0 flex-col gap-1">
+        <div className="aspect-square overflow-hidden rounded-md bg-muted">
+          <GalleryImageMenu actions={actions} index={index} className="size-full">
+            <GalleryImage image={image} />
+          </GalleryImageMenu>
+        </div>
         {image.caption && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-background/70 px-1.5 py-0.5 text-xs text-foreground">
+          <figcaption className="text-sm text-muted-foreground wrap-anywhere">
             {image.caption}
-          </div>
+          </figcaption>
         )}
-      </div>
+      </figure>
     ))}
   </div>
 );

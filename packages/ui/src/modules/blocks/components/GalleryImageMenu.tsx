@@ -1,15 +1,25 @@
-import { IconArrowLeft, IconArrowRight, IconTrash, IconZoomIn } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconForms,
+  IconTrash,
+  IconZoomIn,
+} from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'erxes-ui/components/button';
 import { DropdownMenu } from 'erxes-ui/components/dropdown-menu';
+import { GalleryCaptionDialog } from './GalleryCaptionDialog';
 
 /** What a gallery's images can do, each by the image's place in the gallery. */
 export type GalleryImageActions = {
   count: number;
   readonly: boolean;
+  /** The caption of the image at each place; empty when it has none. */
+  captions: string[];
   onZoom: (index: number) => void;
   onMove: (index: number, by: number) => void;
+  onCaption: (index: number, caption: string) => void;
   onRemove: (index: number) => void;
 };
 
@@ -29,7 +39,8 @@ export const GalleryImageMenu = ({
   children: ReactNode;
 }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'editor' });
-  const { count, readonly, onZoom, onMove, onRemove } = actions;
+  const { count, readonly, captions, onZoom, onMove, onCaption, onRemove } = actions;
+  const [editingCaption, setEditingCaption] = useState(false);
 
   if (readonly) {
     return (
@@ -46,32 +57,44 @@ export const GalleryImageMenu = ({
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger
-        render={<Button variant="ghost" size="flush" className={className} />}
-        aria-label={t('image-options', 'Image options')}
-      >
-        {children}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" className="min-w-48">
-        <DropdownMenu.Item onClick={() => onZoom(index)}>
-          <IconZoomIn />
-          {t('zoom-image', 'Zoom')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item disabled={index === 0} onClick={() => onMove(index, -1)}>
-          <IconArrowLeft />
-          {t('move-image-back', 'Move back')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Item disabled={index === count - 1} onClick={() => onMove(index, 1)}>
-          <IconArrowRight />
-          {t('move-image-forward', 'Move forward')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Item variant="destructive" onClick={() => onRemove(index)}>
-          <IconTrash />
-          {t('remove-image', 'Remove image')}
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu>
+    <>
+      <DropdownMenu>
+        <DropdownMenu.Trigger
+          render={<Button variant="ghost" size="flush" className={className} />}
+          aria-label={t('image-options', 'Image options')}
+        >
+          {children}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="start" className="min-w-48">
+          <DropdownMenu.Item onClick={() => onZoom(index)}>
+            <IconZoomIn />
+            {t('zoom-image', 'Zoom')}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onClick={() => setEditingCaption(true)}>
+            <IconForms />
+            {t('edit-caption', 'Edit caption')}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item disabled={index === 0} onClick={() => onMove(index, -1)}>
+            <IconArrowLeft />
+            {t('move-image-back', 'Move back')}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item disabled={index === count - 1} onClick={() => onMove(index, 1)}>
+            <IconArrowRight />
+            {t('move-image-forward', 'Move forward')}
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item variant="destructive" onClick={() => onRemove(index)}>
+            <IconTrash />
+            {t('remove-image', 'Remove image')}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu>
+      <GalleryCaptionDialog
+        open={editingCaption}
+        caption={captions[index] ?? ''}
+        onOpenChange={setEditingCaption}
+        onSave={(caption) => onCaption(index, caption)}
+      />
+    </>
   );
 };

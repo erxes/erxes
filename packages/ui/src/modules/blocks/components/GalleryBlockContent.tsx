@@ -18,6 +18,10 @@ import {
 } from './GalleryBlockParts';
 import { GalleryLayoutPicker, GalleryView } from './GalleryLayouts';
 
+// An empty caption is no caption, so the saved HTML has no empty figcaption.
+const withCaption = ({ url }: GalleryImageValue, caption: string): GalleryImageValue =>
+  caption ? { url, caption } : { url };
+
 // Upload and column controls under an editable gallery.
 const GalleryEditBar = ({
   block,
@@ -115,8 +119,13 @@ export const GalleryBlockContent = (props: GalleryRenderProps) => {
               actions={{
                 count: images.length,
                 readonly,
+                captions: images.map((image) => image.caption ?? ''),
                 onZoom: openPreview,
                 onMove: (index, by) => save(moveGalleryImage(images, index, by)),
+                onCaption: (index, caption) =>
+                  save(
+                    images.map((image, at) => (at === index ? withCaption(image, caption) : image)),
+                  ),
                 onRemove: (index) => save(images.filter((_, at) => at !== index)),
               }}
             />

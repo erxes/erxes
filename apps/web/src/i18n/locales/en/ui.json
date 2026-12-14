@@ -132,9 +132,83 @@
     "add-images": "Add images to gallery",
     "add-more": "Add more",
     "block-type": "Block type",
+    "blocknote": {
+      "add": {
+        "image": "Add image",
+        "video": "Add video",
+        "audio": "Add audio",
+        "file": "Add file"
+      },
+      "align-center": "Align text center",
+      "align-justify": "Justify text",
+      "align-left": "Align text left",
+      "align-right": "Align text right",
+      "bold": "Bold",
+      "caption": "Edit caption",
+      "code": "Code",
+      "colors": "Colors",
+      "delete": {
+        "image": "Delete image",
+        "video": "Delete video",
+        "audio": "Delete audio",
+        "file": "Delete file"
+      },
+      "download": {
+        "image": "Download image",
+        "video": "Download video",
+        "audio": "Download audio",
+        "file": "Download file"
+      },
+      "edit": "Edit",
+      "edit-link": "Edit link",
+      "embed": "Embed",
+      "embed-type": {
+        "image": "Embed image",
+        "video": "Embed video",
+        "audio": "Embed audio",
+        "file": "Embed file"
+      },
+      "italic": "Italic",
+      "link": "Create link",
+      "link-title": "Edit title",
+      "link-url": "Edit URL",
+      "merge-cells": "Merge cells",
+      "nest": "Nest block",
+      "open-link": "Open in new tab",
+      "preview-toggle": "Toggle preview",
+      "remove-link": "Remove link",
+      "rename": {
+        "image": "Rename image",
+        "video": "Rename video",
+        "audio": "Rename audio",
+        "file": "Rename file"
+      },
+      "replace": {
+        "image": "Replace image",
+        "video": "Replace video",
+        "audio": "Replace audio",
+        "file": "Replace file"
+      },
+      "strike": "Strike",
+      "underline": "Underline",
+      "unnest": "Unnest block",
+      "upload": "Upload",
+      "upload-error": "Error: Upload failed",
+      "upload-type": {
+        "image": "Upload image",
+        "video": "Upload video",
+        "audio": "Upload audio",
+        "file": "Upload file"
+      },
+      "url": "Enter URL"
+    },
+    "cancel": "Cancel",
+    "caption": "Caption",
+    "caption-hint": "Shown under the picture, and read out for it.",
     "columns": "{{count}} columns",
     "default": "Default",
     "delete-table": "Delete table",
+    "edit-caption": "Edit caption",
     "font": "Font",
     "font-size": "Font size",
     "gallery": "Gallery",
@@ -169,6 +243,7 @@
     "preview-image": "Preview image",
     "previous-image": "Previous image",
     "remove-image": "Remove image",
+    "save-caption": "Save",
     "show-image": "Show image {{number}}",
     "size-number": "Enter a number",
     "size-range": "Enter a whole number from {{min}} to {{max}}",

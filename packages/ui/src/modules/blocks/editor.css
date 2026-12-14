@@ -215,3 +215,15 @@
   border-color: hsl(var(--border));
   color: hsl(var(--foreground));
 }
+
+/* BlockNote draws a caption at 0.8em, too small to read under a picture: it takes the text's size. */
+.bn-editor .bn-file-caption {
+  font-size: 1em;
+  line-height: 1.5;
+  padding-top: 6px;
+}
+
+/* The caption and link fields fit a sentence, not a few words. */
+.bn-popover-content.bn-form-popover {
+  width: min(28rem, calc(100vw - 2rem));
+}
