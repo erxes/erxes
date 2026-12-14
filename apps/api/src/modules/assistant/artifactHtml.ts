@@ -1,4 +1,5 @@
 import { REFERENCE_PATTERN, REPORT_POLICY, REPORT_STYLE } from '@erxes/core-contract';
+import type { LANGUAGES } from '@erxes/core-db/enums';
 import { load, type CheerioAPI } from 'cheerio';
 import { type Element, isTag, isText } from 'domhandler';
 import { escapeHtml } from '~/modules/email/templates';
@@ -237,17 +238,21 @@ const PAGE_POLICY = `${REPORT_POLICY}; script-src 'none'; form-action 'none'; ba
 
 /**
  * The published page: the cleaned report in the panel's own report stylesheet, light or dark as
- * the reader's system is. Record handles the browser did not resolve are dropped. Null when
- * the HTML can't be cleaned (`cleanArtifactHtml`).
+ * the reader's system is, in the language its member read it in. Record handles the browser
+ * did not resolve are dropped. Null when the HTML can't be cleaned (`cleanArtifactHtml`).
  */
-export const publishedPage = (title: string, content: string) => {
+export const publishedPage = (
+  title: string,
+  content: string,
+  language: (typeof LANGUAGES)[number] = 'en',
+) => {
   const cleaned = cleanArtifactHtml(content.replaceAll(REFERENCE_PATTERN, ''));
 
   if (!cleaned) return null;
 
   return [
     '<!doctype html>',
-    '<html>',
+    `<html lang="${language}">`,
     '<head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',

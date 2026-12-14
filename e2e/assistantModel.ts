@@ -139,7 +139,7 @@ const SALES = [
   'surface("sales-quarter")',
   'root = Column([stats, chart, table, next])',
   'stats = Row([Stat("Revenue", "₮118.9M", "+8%", "good"), Stat("Orders", "412", "+5%", "good"), Stat("Average order", "₮288.6K", "-2%", "bad")])',
-  'chart = Chart("bar", ["Jul", "Aug", "Sep"], [{name: "Revenue, ₮M", values: [31.2, 40.1, 47.6]}], "Revenue by month")',
+  'chart = Chart("bar", ["Jul", "Aug", "Sep"], [{name: "Revenue", values: [31200000, 40100000, 47600000]}], "Revenue by month", "₮")',
   'table = Table([{label: "City"}, {label: "Status"}, {label: "Revenue", align: "end"}], [["Ulaanbaatar", "Growing", "₮84.4M"], ["Darkhan", "Flat", "₮21.3M"], ["Erdenet", "Growing", "₮13.2M"]])',
   'next = Row([Button(Text("Break down by channel"), "primary", Event("sales_by_channel")), Button(Text("Compare with last quarter"), "default", Event("compare_quarter"))])',
   '</a2ui>',
@@ -156,23 +156,20 @@ const aboutRecords = (refs: string[]): Reply => ({
 });
 
 const SALES_REPORT = [
-  '<p class="scope">September 2026 · all channels · MNT · 412 orders</p>',
-  '<ul class="kpis">',
-  '<li class="kpi"><span>Revenue</span><strong>₮118.9M</strong><small class="up">+8% vs Aug</small></li>',
-  '<li class="kpi"><span>Orders</span><strong>412</strong><small class="up">+5% vs Aug</small></li>',
-  '<li class="kpi"><span>Average order</span><strong>₮288.6K</strong><small class="down">−2% vs Aug</small></li>',
-  '</ul>',
-  '<ul class="bars">',
-  '<li><span>Ulaanbaatar</span><span class="bar" style="width:100%"></span><span>₮84.4M</span></li>',
-  '<li><span>Darkhan</span><span class="bar" style="width:25%"></span><span>₮21.1M</span></li>',
-  '<li><span>Erdenet</span><span class="bar" style="width:16%"></span><span>₮13.4M</span></li>',
-  '</ul>',
-  '<table><caption>Orders by city</caption>',
-  '<thead><tr><th>City</th><th>Orders</th><th>Revenue</th></tr></thead>',
-  '<tbody><tr class="highlight"><td>Ulaanbaatar</td><td>292</td><td>₮84.4M</td></tr>',
-  '<tr><td>Darkhan</td><td>73</td><td>₮21.1M</td></tr>',
-  '<tr><td>Erdenet</td><td>47</td><td>₮13.4M</td></tr></tbody></table>',
-  '<p>Ulaanbaatar brings 71% of revenue; Darkhan grew fastest at +14%.</p>',
+  '<a2ui>',
+  'surface("sales-september")',
+  'root = Column([scope, stats, trendTitle, trend, orders, splitTitle, split, cities, takeawaysTitle, takeaways])',
+  'scope = Text("September 2026 · all channels · MNT · 412 orders", "caption")',
+  'orders = Chart("bar", ["Week 1", "Week 2", "Week 3", "Week 4"], [{name: "Orders", values: [88, 97, 106, 121]}], "Orders by week", "orders")',
+  'stats = Row([Stat("Revenue", "₮118.9M", "+8% vs Aug", "good"), Stat("Orders", "412", "+5% vs Aug", "good"), Stat("Average order", "₮288.6K", "−2% vs Aug", "bad")])',
+  'trendTitle = Text("## Revenue over time")',
+  'trend = Chart("line", ["Week 1", "Week 2", "Week 3", "Week 4"], [{name: "Revenue", values: [24100000, 27800000, 31200000, 35800000]}], "Weekly revenue", "₮")',
+  'splitTitle = Text("## Where it came from")',
+  'split = Row([Chart("hbar", ["Ulaanbaatar", "Darkhan", "Erdenet"], [{name: "Revenue", values: [84400000, 21100000, 13400000]}], "Revenue by city", "₮"), Chart("pie", ["Web", "Stores"], [{name: "Revenue", values: [71200000, 47700000]}], "Revenue by channel", "₮")])',
+  'cities = Table([{label: "City"}, {label: "Orders", align: "end"}, {label: "Revenue", align: "end"}, {label: "vs Aug", align: "end", signed: true}], [["Ulaanbaatar", "292", "₮84.4M", "+6%"], ["Darkhan", "73", "₮21.1M", "+14%"], ["Erdenet", "47", "₮13.4M", "−3%"], ["Total", "412", "₮118.9M", "+8%"]], "Orders by city", 4)',
+  'takeawaysTitle = Text("## Key takeaways")',
+  'takeaways = Text("- Ulaanbaatar brings 71% of revenue.\\n- Darkhan grew fastest at +14%.")',
+  '</a2ui>',
 ].join('\n');
 
 const CITY_TABLE = [
@@ -313,7 +310,7 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.asked.startsWith('Make a sales report'))
     return deliver(turn, {
-      format: 'html',
+      format: 'report',
       title: 'September sales report',
       content: SALES_REPORT,
     });

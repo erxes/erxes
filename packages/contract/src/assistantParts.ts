@@ -5,6 +5,7 @@ import {
   ASSISTANT_PAGE_ACTION_KINDS,
   ASSISTANT_TEXT_TYPES,
   ASSISTANT_TOUR_ADVANCES,
+  ASSISTANT_WRITTEN_FORMATS,
 } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { Id } from './common';
@@ -138,6 +139,9 @@ export const ASSISTANT_DATA_PARTS = {
 export const AssistantArtifactFormat = z.enum(ASSISTANT_ARTIFACT_FORMATS);
 
 export type AssistantArtifactFormat = z.infer<typeof AssistantArtifactFormat>;
+
+/** The formats the assistant writes: a file in `html` is one an older chat holds. */
+export const AssistantWrittenFormat = z.enum(ASSISTANT_WRITTEN_FORMATS);
 
 export const AssistantArtifact = z.object({
   format: AssistantArtifactFormat,

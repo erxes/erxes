@@ -1,16 +1,17 @@
 import {
   ASSISTANT_ARTIFACT_MAX_CHARS,
   AssistantArtifact,
-  AssistantArtifactFormat,
+  type AssistantArtifactFormat,
+  AssistantWrittenFormat,
 } from '@erxes/core-contract';
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
-import { cleanArtifactHtml } from '../artifactHtml';
+import { reportSource } from '../reportSource';
 
 const ArtifactInput = z.object({
-  format: AssistantArtifactFormat.describe(
-    'html for a report or dashboard, csv for a table to open in a spreadsheet, markdown for a document',
+  format: AssistantWrittenFormat.describe(
+    'report for a report or dashboard, csv for a table to open in a spreadsheet, markdown for a document',
   ),
   title: z
     .string()
@@ -24,23 +25,17 @@ const ArtifactInput = z.object({
     .min(1)
     .max(ASSISTANT_ARTIFACT_MAX_CHARS)
     .describe(
-      'The whole file without code fences: HTML, comma-separated CSV with a header row, or Markdown',
+      'The whole file without code fences. A report is one interface block from <a2ui> to </a2ui>, written as in a reply; a csv is comma-separated with a header row; a markdown document is Markdown',
     ),
 });
 
 type ArtifactInput = z.infer<typeof ArtifactInput>;
 
-const EXTENSIONS = { html: 'html', csv: 'csv', markdown: 'md' } as const;
-
-/** Refuses what publishing would cut (`cleanArtifactHtml`), so every report the panel shows publishes as it is. */
-const checkHtml = (html: string) => {
-  const removed = cleanArtifactHtml(html)?.removed ?? ['markup that reads differently each time'];
-
-  if (removed.length) {
-    throw new Error(
-      `The HTML has ${removed.join(', ')}. Reports are static pages: no scripts, event handlers, forms or outside resources; links only to http, https or mailto addresses. Draw charts with inline SVG or CSS and write the file again.`,
-    );
-  }
+const EXTENSIONS: Record<AssistantArtifactFormat, string> = {
+  report: 'html',
+  html: 'html',
+  csv: 'csv',
+  markdown: 'md',
 };
 
 const checkCsv = (csv: string) => {
@@ -62,7 +57,13 @@ const checkCsv = (csv: string) => {
 };
 
 /** A file name from the title: letters and digits joined by `-`, with the format's extension. */
-export const artifactFileName = ({ title, format }: Pick<ArtifactInput, 'title' | 'format'>) => {
+export const artifactFileName = ({
+  title,
+  format,
+}: {
+  title: string;
+  format: AssistantArtifactFormat;
+}) => {
   const base = title
     .replace(/\.(html?|csv|md)$/i, '')
     .replace(/[^\p{L}\p{N}]+/gu, '-')
@@ -73,17 +74,17 @@ export const artifactFileName = ({ title, format }: Pick<ArtifactInput, 'title' 
 };
 
 const artifactOf = (input: ArtifactInput) => {
-  if (input.format === 'html') checkHtml(input.content);
-
   if (input.format === 'csv') checkCsv(input.content);
 
-  return AssistantArtifact.parse({ ...input, filename: artifactFileName(input) });
+  const content = input.format === 'report' ? reportSource(input.content) : input.content;
+
+  return AssistantArtifact.parse({ ...input, content, filename: artifactFileName(input) });
 };
 
 export const createArtifact = agentTool({
   name: 'createArtifact',
   description:
-    'Deliver a file the member asked for: an HTML report or dashboard, a CSV table or a Markdown document. The panel shows it as a card with a preview and downloads (CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
+    'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. The panel shows it as a card with a preview and downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
   input: ArtifactInput,
   execute: artifactOf,
 });

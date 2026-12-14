@@ -6,9 +6,8 @@ import {
   IconTable,
   type Icon,
 } from '@tabler/icons-react';
-import { Button, cn, DropdownMenu, IconTip, useToast } from 'erxes-ui';
+import { Button, cn, DropdownMenu, IconTip, ScrollArea, useToast } from 'erxes-ui';
 import type { TFunction } from 'i18next';
-import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyButton } from '../CopyButton';
 import { Markdown } from '../Markdown';
@@ -18,18 +17,20 @@ import {
   type ArtifactDownload,
   DOWNLOADS,
   downloadArtifact,
+  isBlankPage,
   type ReadyArtifact,
 } from './downloads';
-import { escapeHtml } from './reportDocument';
-import { useReferenceLabels } from './useReferenceLabels';
+import { isPage } from './reportDocument';
 
 export const ARTIFACT_ICONS: Record<AssistantArtifactFormat, Icon> = {
+  report: IconChartBar,
   html: IconChartBar,
   csv: IconTable,
   markdown: IconFileText,
 };
 
 const TILE_TONES: Record<AssistantArtifactFormat, string> = {
+  report: 'bg-primary/10 text-primary-text',
   html: 'bg-primary/10 text-primary-text',
   csv: 'bg-(--success)/10 text-(--success-text)',
   markdown: 'bg-(--info)/10 text-(--info-text)',
@@ -88,10 +89,11 @@ export const CopyArtifact = ({
 }: {
   artifact: AssistantArtifact;
   ready: ReadyArtifact;
-}) => (artifact.format === 'html' ? null : <CopyButton text={ready.content} />);
+}) => (isPage(artifact.format) ? null : <CopyButton text={ready.content} />);
 
 export const kindLabel = (format: AssistantArtifactFormat, t: TFunction<'assistant'>) =>
   ({
+    report: t('artifact.html', 'Report'),
     html: t('artifact.html', 'Report'),
     csv: t('artifact.csv', 'Table'),
     markdown: t('artifact.markdown', 'Document'),
@@ -119,35 +121,6 @@ const downloadLabel = (kind: ArtifactDownload, t: TFunction<'assistant'>) =>
     md: t('artifact.download-md', 'Markdown file'),
   })[kind];
 
-const csvCell = (cell: string) =>
-  /[",\n\r]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
-
-export const useReadyArtifact = (
-  artifact: AssistantArtifact,
-  printed: RefObject<HTMLElement | null>,
-) => {
-  const resolve = useReferenceLabels(artifact.content);
-
-  const rows =
-    artifact.format === 'csv'
-      ? csvRows(artifact.content).map((row) => row.map((cell) => resolve(cell)))
-      : [];
-
-  const html = artifact.format === 'html' ? resolve(artifact.content, escapeHtml) : '';
-
-  const ready: ReadyArtifact = {
-    title: artifact.title,
-    filename: artifact.filename,
-    content:
-      artifact.format === 'csv'
-        ? rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
-        : resolve(artifact.content),
-    html: () => (artifact.format === 'html' ? html : (printed.current?.innerHTML ?? '')),
-  };
-
-  return { ready, rows, html };
-};
-
 export const DownloadMenu = ({
   artifact,
   ready,
@@ -167,11 +140,14 @@ export const DownloadMenu = ({
       }),
     );
 
+  if (isBlankPage(artifact, ready)) return null;
+
   return (
     <DropdownMenu>
       <IconTip label={label}>
         <DropdownMenu.Trigger
           aria-label={label}
+          disabled={!ready.settled}
           render={<Button variant="ghost" size="icon" tone="muted" />}
         >
           <IconDownload className="size-4" />
@@ -188,6 +164,35 @@ export const DownloadMenu = ({
   );
 };
 
+/**
+ * Where an opened file scrolls. The box takes focus, so the keyboard scrolls a long report
+ * too. A table keeps its columns and scrolls across; a page or a document wraps to the box.
+ */
+export const FileScroll = ({
+  format,
+  children,
+}: {
+  format: AssistantArtifactFormat;
+  children: React.ReactNode;
+}) => (
+  <ScrollArea.Root className="min-h-0 flex-1">
+    <ScrollArea.Viewport fitWidth={format !== 'csv'}>{children}</ScrollArea.Viewport>
+    <ScrollArea.Bar />
+    <ScrollArea.Bar orientation="horizontal" />
+  </ScrollArea.Root>
+);
+
+/** A report whose source this app cannot read: say so in place of a blank page. */
+const Unreadable = () => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <p className="px-6 py-10 text-center text-sm text-muted-foreground">
+      {t('artifact.unreadable', 'This report can’t be shown. Ask the assistant to write it again.')}
+    </p>
+  );
+};
+
 export const ArtifactPreview = ({
   artifact,
   rows,
@@ -200,13 +205,15 @@ export const ArtifactPreview = ({
   limit?: number;
 }) => {
   switch (artifact.format) {
+    case 'report':
     case 'html':
-      return <HtmlFrame title={artifact.title} html={html} />;
+      return html === '' ? <Unreadable /> : <HtmlFrame title={artifact.title} html={html} />;
     case 'csv':
       return <CsvTable rows={rows} limit={limit} label={artifact.title} />;
     case 'markdown':
+      // The card shows the first lines; opened, the document reads as a page.
       return (
-        <div className="p-3">
+        <div className={limit === undefined ? 'mx-auto max-w-3xl px-6 py-6 sm:px-10' : 'p-3'}>
           <Markdown text={artifact.content} streaming={false} />
         </div>
       );
