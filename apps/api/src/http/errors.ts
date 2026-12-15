@@ -132,10 +132,6 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     field: 'label',
     message: 'A field with this label already exists',
   },
-  core_product_categories_org_parent_name_key: {
-    field: 'name',
-    message: 'A category with this name is already there',
-  },
   core_product_categories_org_code_key: {
     field: 'code',
     message: 'Another category has this code',

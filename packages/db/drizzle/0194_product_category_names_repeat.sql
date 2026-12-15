@@ -1,0 +1,1 @@
+DROP INDEX "core_product_categories_org_parent_name_key";

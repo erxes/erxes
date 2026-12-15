@@ -18,7 +18,7 @@
     "add": "Add category",
     "add-sub": "Add subcategory",
     "dialog-description": "Categories group products and can sit under one another.",
-    "edit": "Rename or move category",
+    "edit": "Edit category",
     "empty-description": "Categories group products, like Drinks › Coffee. Every app sees the same ones.",
     "empty-title": "No categories yet",
     "none": "No category",
@@ -41,7 +41,7 @@
   },
   "errors": {
     "barcode-taken": "Another product has barcode {{barcodes}}.",
-    "category-exists": "A category with this name is already there.",
+    "category-code-exists": "Another category has this code.",
     "category-has-children": "Move or delete its subcategories first.",
     "code-exists": "Another product has this code.",
     "invalid-category": "This category no longer exists. Pick another.",
