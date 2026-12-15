@@ -1,31 +1,25 @@
-# erxes Enterprise
+# erxes Enterprise Edition
 
-erxes Enterprise gives your organisation the full erxes source code, tools to manage a SaaS
-deployment and direct support from the erxes team.
+This directory is a placeholder. The Enterprise Edition (EE) source code is **not** part of this repository.
 
-## What Enterprise includes
+erxes core is open source under AGPLv3 and is fully usable on its own. EE adds features for larger organizations on top of it.
 
-- The full erxes source code, including the logic behind AI assistants, agents and workflows.
-- Admin tools and billing logic to manage SaaS subscriptions and customer workspaces.
-- Observability tools with detailed error tracking so admins can investigate failures.
-- Full support from the erxes team during working hours.
+## What EE adds
 
-## Planned features
+- **SAML Single Sign-On**: sign in with Google Workspace, Okta, Azure AD and other identity providers
+- **Directory sync**: users and teams stay in sync with your identity provider automatically
+- More enterprise features are on the way
 
-We plan to add the following capabilities to Enterprise.
+## How to get it
 
-- Google Workspace single sign-on with SAML.
-- Automatic account and directory sync through integrations with WorkOS, Google Workspace
-  and similar enterprise identity providers.
-- An Enterprise marketplace to discover plugins and integrations.
+| Option             | What you get                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| **erxes Cloud**    | EE features included in eligible plans, hosted by us: [erxes.io/pricing](https://erxes.io/pricing) |
+| **Self-hosted EE** | A license key and access to the EE Docker images: contact [sales@erxes.io](mailto:sales@erxes.io)  |
 
 ## License
 
-Enterprise comes with a separate commercial license from erxes. Your Enterprise agreement sets your
-usage rights and support terms. The public erxes license is described in the
-[root README](../README.md#license).
+- Everything outside this directory: **AGPLv3** (see the root [`LICENSE.md`](https://github.com/erxes/erxes/blob/main/LICENSE.md))
+- EE images are distributed under the **erxes Enterprise License**. A valid license key is required to run them.
 
-## Get Enterprise
-
-Visit [new.erxes.io](https://new.erxes.io) or email [info@erxes.io](mailto:info@erxes.io)
-to discuss licensing and support for your organisation.
+Questions: [sales@erxes.io](mailto:sales@erxes.io)
