@@ -1363,8 +1363,8 @@
     {
       "idx": 194,
       "version": "7",
-      "when": 1797297342040,
-      "tag": "0194_product_category_names_repeat",
+      "when": 1797298767727,
+      "tag": "0194_product_category_name_without_code",
       "breakpoints": true
     }
   ]

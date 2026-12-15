@@ -21,7 +21,7 @@ interface CategoryValues {
 
 type CategoryErrors = Partial<Record<'name' | 'code' | 'parent', string>>;
 
-/** Adds or changes a category; a taken code or a bad parent shows under its field. */
+/** Adds or changes a category; a taken code or name, or a bad parent, shows under its field. */
 const useCategorySave = (editing: ProductCategory | null, onDone: () => void) => {
   const { t } = useTranslation('product');
   const { toast } = useToast();
@@ -29,7 +29,14 @@ const useCategorySave = (editing: ProductCategory | null, onDone: () => void) =>
   const [errors, setErrors] = useState<CategoryErrors>({});
 
   const onError = (error: Error) => {
-    if (isApiError(error, 'TAKEN')) {
+    if (isApiError(error, 'TAKEN') && error.data.field === 'name') {
+      setErrors({
+        name: t(
+          'errors.category-name-exists',
+          'A category without a code has this name here. Give it a code.',
+        ),
+      });
+    } else if (isApiError(error, 'TAKEN')) {
       setErrors({ code: t('errors.category-code-exists', 'Another category has this code.') });
     } else if (isApiError(error, 'INVALID_CATEGORY')) {
       setErrors({

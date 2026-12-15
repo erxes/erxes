@@ -142,7 +142,7 @@ describe('assistant code mode', () => {
     `);
 
     expect(result).toContain('"summary":"Add a product category"');
-    expect(result).toContain('409 TAKEN (a code another category has)');
+    expect(result).toContain('409 TAKEN (a code another category has, or the name of a category');
   });
 
   it('makes a change from a program as the member', async () => {

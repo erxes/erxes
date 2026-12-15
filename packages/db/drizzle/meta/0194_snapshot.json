@@ -1,5 +1,5 @@
 {
-  "id": "1c23ec6d-a6d1-4a0a-9574-55374d186190",
+  "id": "b58f1ded-a02d-48e3-951c-3abfc57159fa",
   "prevId": "a02eaef9-cc97-4b3b-98ba-63458e69b895",
   "version": "7",
   "dialect": "postgresql",
@@ -8848,6 +8848,34 @@
           ],
           "isUnique": true,
           "where": "\"core_product_categories\".\"code\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_product_categories_org_parent_name_key": {
+          "name": "core_product_categories_org_parent_name_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"parent_id\", '')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"core_product_categories\".\"code\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}

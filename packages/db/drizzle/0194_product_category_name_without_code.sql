@@ -1,0 +1,2 @@
+DROP INDEX "core_product_categories_org_parent_name_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "core_product_categories_org_parent_name_key" ON "core_product_categories" USING btree ("org_id",coalesce("parent_id", ''),lower("name")) WHERE "core_product_categories"."code" IS NULL;

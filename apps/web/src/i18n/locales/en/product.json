@@ -42,6 +42,7 @@
   "errors": {
     "barcode-taken": "Another product has barcode {{barcodes}}.",
     "category-code-exists": "Another category has this code.",
+    "category-name-exists": "A category without a code has this name here. Give it a code.",
     "category-has-children": "Move or delete its subcategories first.",
     "code-exists": "Another product has this code.",
     "invalid-category": "This category no longer exists. Pick another.",
