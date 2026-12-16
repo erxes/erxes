@@ -47,6 +47,8 @@ export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
   const layout = parseGalleryLayout(block.props.layout);
   const imageStyle = layout === 'grid' ? GRID_IMAGE_STYLE : SLIDE_IMAGE_STYLE;
   const itemStyle = layout === 'grid' ? { margin: 0 } : SLIDE_STYLE;
+  // A website skips watermarking each image the gallery turned it off for.
+  const watermark = block.props.watermark === 'off' ? 'off' : undefined;
 
   return (
     <div
@@ -58,11 +60,22 @@ export const GalleryExternalHtml = ({ block }: GalleryRenderProps) => {
       {keyedImages.map(({ image, key }) =>
         image.caption || layout !== 'grid' ? (
           <figure key={key} style={itemStyle}>
-            <img src={readImage(image.url)} alt={image.caption ?? ''} style={imageStyle} />
+            <img
+              src={readImage(image.url)}
+              alt={image.caption ?? ''}
+              style={imageStyle}
+              data-watermark={watermark}
+            />
             {image.caption && <figcaption style={CAPTION_STYLE}>{image.caption}</figcaption>}
           </figure>
         ) : (
-          <img key={key} src={readImage(image.url)} alt="" style={imageStyle} />
+          <img
+            key={key}
+            src={readImage(image.url)}
+            alt=""
+            style={imageStyle}
+            data-watermark={watermark}
+          />
         ),
       )}
     </div>

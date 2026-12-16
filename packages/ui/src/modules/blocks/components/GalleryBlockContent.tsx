@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { AttachmentPreview } from 'erxes-ui/modules/attachments/attachment-media';
 import type { GalleryRenderProps } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
+import { useEditorWatermark } from 'erxes-ui/modules/blocks/hooks/useEditorWatermark';
 import { useGalleryUpload } from 'erxes-ui/modules/blocks/hooks/useGalleryUpload';
 import {
   keyGalleryImages,
@@ -15,6 +16,7 @@ import {
   GalleryColumnPicker,
   GalleryNoUploadHandler,
   GalleryUploadButton,
+  GalleryWatermarkSwitch,
 } from './GalleryBlockParts';
 import { GalleryLayoutPicker, GalleryView } from './GalleryLayouts';
 
@@ -31,6 +33,7 @@ const GalleryEditBar = ({
   layout,
 }: GalleryRenderProps & { isEmpty: boolean; columns: number; layout: GalleryLayout }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const watermarks = useEditorWatermark();
 
   const { uploading, upload } = useGalleryUpload({
     uploadFile: editor.uploadFile,
@@ -86,6 +89,13 @@ const GalleryEditBar = ({
         <GalleryColumnPicker
           columns={columns}
           onChange={(n) => editor.updateBlock(block, { props: { columns: String(n) } })}
+        />
+      )}
+
+      {!isEmpty && watermarks && (
+        <GalleryWatermarkSwitch
+          on={block.props.watermark === 'on'}
+          onChange={(on) => editor.updateBlock(block, { props: { watermark: on ? 'on' : 'off' } })}
         />
       )}
     </div>

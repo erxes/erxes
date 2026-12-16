@@ -221,15 +221,27 @@
     "gallery-upload-failed": "Эдгээр галерейн зургийг байршуулж чадсангүй",
     "header-column": "Толгой багана",
     "header-row": "Толгой мөр",
-    "image": "Зураг",
     "image-options": "Зургийн сонголтууд",
+    "image-pixel-size": "{{width}} × {{height}} px",
+    "image-placement": {
+      "inline": "Текст дотор",
+      "label": "Байрлал",
+      "left": "Зүүн талд",
+      "right": "Баруун талд"
+    },
     "image-preview": "Зургийн урьдчилсан харагдац",
-    "image-style": {
-      "float-left": "Зүүн талд",
-      "float-right": "Баруун талд",
-      "label": "Зургийн хэв маяг",
-      "normal": "Энгийн",
-      "wide": "Өргөн"
+    "image-ratio": {
+      "label": "Харьцаа",
+      "original": "Анхны"
+    },
+    "image-size": {
+      "custom": "Өөрөө тохируулах",
+      "default": "Үндсэн",
+      "full": "Бүтэн өргөн",
+      "label": "Хэмжээ",
+      "pixels": "{{width}} px",
+      "range": "Өргөн, пикселээр: {{min}}-{{max}}",
+      "width": "Өргөн, пикселээр"
     },
     "loading-commands": "Командуудыг ачаалж байна…",
     "loading-people": "Хүмүүсийг ачаалж байна…",
@@ -251,6 +263,9 @@
     "upload-failed-reason": "Байршуулалт амжилтгүй",
     "uploading": "Байршуулж байна…",
     "video": "Видео",
+    "watermark": "Усан тэмдэг",
+    "watermark-off": "Усан тэмдэггүй",
+    "watermark-on": "Усан тэмдэгтэй",
     "zoom-image": "Томруулах"
   },
   "field": {

@@ -1,5 +1,6 @@
 import { createReactBlockSpec } from '@blocknote/react';
 import { galleryBlockConfig } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
+import { getWatermark } from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
 import { parseGalleryLayout, type GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
 import { GalleryBlockContent } from './GalleryBlockContent';
 import { GalleryExternalHtml } from './GalleryExternalHtml';
@@ -27,6 +28,10 @@ const parseGalleryElement = (element: HTMLElement) => {
     images: JSON.stringify(images),
     columns: element.getAttribute('data-columns') ?? '3',
     layout: parseGalleryLayout(element.getAttribute('data-layout')),
+    // Off when the gallery's images say a website must not watermark them.
+    watermark: getWatermark(
+      element.querySelector('img[data-watermark="off"]')?.getAttribute('data-watermark'),
+    ),
   };
 };
 

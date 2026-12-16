@@ -221,15 +221,27 @@
     "gallery-upload-failed": "Could not upload these gallery images",
     "header-column": "Header column",
     "header-row": "Header row",
-    "image": "Image",
     "image-options": "Image options",
+    "image-pixel-size": "{{width}} × {{height}} px",
+    "image-placement": {
+      "inline": "In the text",
+      "label": "Placement",
+      "left": "Left",
+      "right": "Right"
+    },
     "image-preview": "Image preview",
-    "image-style": {
-      "float-left": "Float Left",
-      "float-right": "Float Right",
-      "label": "Image style",
-      "normal": "Normal",
-      "wide": "Wide"
+    "image-ratio": {
+      "label": "Ratio",
+      "original": "Original"
+    },
+    "image-size": {
+      "custom": "Custom",
+      "default": "Default",
+      "full": "Full width",
+      "label": "Size",
+      "pixels": "{{width}} px",
+      "range": "Width in pixels, {{min}} to {{max}}",
+      "width": "Width in pixels"
     },
     "loading-commands": "Loading commands…",
     "loading-people": "Loading people…",
@@ -251,6 +263,9 @@
     "upload-failed-reason": "Upload failed",
     "uploading": "Uploading…",
     "video": "Video",
+    "watermark": "Watermark",
+    "watermark-off": "Watermark off",
+    "watermark-on": "Watermark on",
     "zoom-image": "Zoom"
   },
   "field": {

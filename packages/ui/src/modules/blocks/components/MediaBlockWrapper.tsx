@@ -5,7 +5,8 @@ import { useRef, useState } from 'react';
 import { cn } from 'erxes-ui/lib/utils';
 import { useBlockEditorEditable } from 'erxes-ui/modules/blocks/hooks/useBlockEditorEditable';
 
-const MIN_WIDTH = 64;
+/** The narrowest an image or video can be made, by dragging or typing its width. */
+export const MIN_MEDIA_WIDTH = 64;
 
 const RESIZE_SIDES = ['left', 'right'] as const;
 
@@ -46,15 +47,18 @@ const AddMediaButton = ({ block, icon }: { block: MediaBlock; icon: ReactNode })
  * The frame of the image and video blocks: an add button until the block has a url,
  * then the media with resize handles and its caption. BlockNote's
  * ResizableFileBlockWrapper renders the same, but its props only type-check for the
- * `file` block.
+ * `file` block. It is `width` wide (CSS), or `previewWidth` pixels without it, and a drag
+ * reports the width it ends at.
  */
 export const MediaBlockWrapper = ({
   block,
+  width: mediaWidth,
   buttonIcon,
   onResize,
   children,
 }: {
   block: MediaBlock;
+  width?: string;
   buttonIcon: ReactNode;
   onResize: (previewWidth: number) => void;
   children: ReactNode;
@@ -75,7 +79,7 @@ export const MediaBlockWrapper = ({
   const startResize = (side: ResizeSide) => (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    const startWidth = mediaRef.current?.clientWidth ?? MIN_WIDTH;
+    const startWidth = mediaRef.current?.clientWidth ?? MIN_MEDIA_WIDTH;
     setDrag({ side, startX: event.clientX, startWidth, width: startWidth });
   };
 
@@ -85,7 +89,7 @@ export const MediaBlockWrapper = ({
     const moved = drag.side === 'left' ? drag.startX - event.clientX : event.clientX - drag.startX;
     // A centred block grows on both sides.
     const grown = drag.startWidth + moved * (block.props.textAlignment === 'center' ? 2 : 1);
-    const width = Math.max(grown, MIN_WIDTH);
+    const width = Math.max(grown, MIN_MEDIA_WIDTH);
     // An editor that isn't laid out yet has no width and sets no limit.
     const editorWidth = editor.domElement?.firstElementChild?.clientWidth;
 
@@ -99,7 +103,8 @@ export const MediaBlockWrapper = ({
     setDrag(undefined);
   };
 
-  const width = drag?.width ?? block.props.previewWidth;
+  const previewWidth = block.props.previewWidth ? `${block.props.previewWidth}px` : undefined;
+  const width = drag ? `${drag.width}px` : (mediaWidth ?? previewWidth);
   const Wrapper = block.props.caption ? 'figure' : 'div';
 
   return (
@@ -108,7 +113,7 @@ export const MediaBlockWrapper = ({
         'bn-file-block-content-wrapper group/media',
         width ? 'w-(--media-width)' : 'w-fit',
       )}
-      style={{ '--media-width': width ? `${width}px` : undefined }}
+      style={{ '--media-width': width }}
     >
       <div className="bn-visual-media-wrapper relative" ref={mediaRef}>
         {children}

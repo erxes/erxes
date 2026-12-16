@@ -1,9 +1,11 @@
 import { useResolveUrl } from '@blocknote/react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconLayoutGrid, IconLoader2, IconPhoto, IconPlus } from '@tabler/icons-react';
 import { cn } from 'erxes-ui/lib/utils';
 import { Button } from 'erxes-ui/components/button';
 import { Spinner } from 'erxes-ui/components/spinner';
+import { Switch } from 'erxes-ui/components/switch';
 import { ToggleGroup } from 'erxes-ui/components/toggle-group';
 import type { GalleryImage as GalleryImageValue } from 'erxes-ui/modules/blocks/utils/galleryImages';
 
@@ -84,6 +86,35 @@ export const GalleryNoUploadHandler = () => {
     <div className="flex flex-1 items-center justify-center gap-1.5 text-sm text-muted-foreground border border-dashed rounded-md px-3 py-2">
       <IconPhoto size={15} />
       <span>{t('no-upload', 'Uploading images is not available here')}</span>
+    </div>
+  );
+};
+
+/** Whether a website watermarks the gallery's images; shown where it watermarks them. */
+export const GalleryWatermarkSwitch = ({
+  on,
+  onChange,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+}) => {
+  const { t } = useTranslation('ui', { keyPrefix: 'editor' });
+  const id = useId();
+
+  return (
+    // In the editor BlockNote's colour variables replace the theme's; erxes-block-controls puts
+    // them back for the switch.
+    <div className="erxes-block-controls flex shrink-0 items-center gap-2">
+      <Switch
+        id={id}
+        size="sm"
+        checked={on}
+        onCheckedChange={onChange}
+        onMouseDown={(event) => event.preventDefault()}
+      />
+      <label htmlFor={id} className="text-sm text-muted-foreground">
+        {t('watermark', 'Watermark')}
+      </label>
     </div>
   );
 };
