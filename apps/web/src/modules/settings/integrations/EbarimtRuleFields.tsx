@@ -52,7 +52,8 @@ export const inputOf = ({
     ? { ...draft, kind: 'vat', taxType, taxCode: taxCode.trim() || null }
     : { ...draft, kind: 'ctax', taxPercent: Number(taxPercent || 0) };
 
-const Field = ({
+/** A labelled field with an optional hint under it. */
+export const Field = ({
   label,
   htmlFor,
   hint,

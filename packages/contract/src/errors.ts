@@ -247,6 +247,10 @@ export const ERRORS = {
   RECEIPT_NOT_UNCONFIRMED: { status: 409 },
   COMPANY_NOT_FOUND: { status: 404 },
   TAX_OFFICE_UNAVAILABLE: { status: 503 },
+  // The tax office refused a config's eBarimt user, its password or its API key.
+  EBARIMT_SIGN_IN_FAILED: { status: 400 },
+  // A config's purchases are fetched only once its eBarimt user is linked.
+  EBARIMT_PURCHASES_NOT_LINKED: { status: 409 },
 
   // erxes.io: workspaces and sign-in links (saas.http.ts).
   OWNER_REQUIRED: { status: 400 },

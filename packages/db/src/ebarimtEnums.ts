@@ -52,3 +52,24 @@ export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
  * bridge to the tax office, which also answers servers outside Mongolia.
  */
 export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
+
+/**
+ * The tax office's sign-in (ITC's Keycloak realm) and eBarimt API a config's purchases come from:
+ * the live ones, and the test ones with the tax office's test user and key.
+ */
+export const EBARIMT_ITC_ENVIRONMENTS = {
+  production: {
+    authUrl: 'https://auth.itc.gov.mn/auth/realms/ITC',
+    apiUrl: 'https://api.ebarimt.mn',
+  },
+  staging: {
+    authUrl: 'https://st.auth.itc.gov.mn/auth/realms/Staging',
+    apiUrl: 'https://st-api.ebarimt.mn',
+  },
+} as const;
+
+/** The zone eBarimt writes its dates and counts its days in. */
+export const EBARIMT_TIME_ZONE = 'Asia/Ulaanbaatar';
+
+/** A purchase fetch: still asking eBarimt, done, or stopped by an error. */
+export const EBARIMT_PURCHASE_FETCH_STATUSES = ['running', 'done', 'failed'] as const;

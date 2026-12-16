@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Id, isoDate, listOf } from './common';
 import { ebarimtPrintContract } from './ebarimtPrint';
 import { ebarimtProductsContract } from './ebarimtProducts';
+import { ebarimtPurchasesContract } from './ebarimtPurchases';
 import { ebarimtReceiptListContract } from './ebarimtReceiptList';
 import { ebarimtTaxInfoContract } from './ebarimtTaxInfo';
 import { ebarimtRecordContract } from './ebarimtReceipts';
@@ -308,8 +309,16 @@ export const ebarimtContract = {
   ...ebarimtRecordContract,
   ...ebarimtPrintContract,
   ...ebarimtProductsContract,
+  ...ebarimtPurchasesContract,
   ...ebarimtTaxInfoContract,
 };
+
+export {
+  EbarimtPurchase,
+  EbarimtPurchaseFilters,
+  EbarimtPurchaseLink,
+  EbarimtPurchaseQuery,
+} from './ebarimtPurchases';
 
 export {
   EbarimtProductGroup,
