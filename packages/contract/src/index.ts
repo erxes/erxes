@@ -142,6 +142,8 @@ export * from './ebarimtPrint';
 
 export * from './ebarimtReceipts';
 
+export * from './ebarimtValues';
+
 export * from './emailSettings';
 
 export * from './emailReplyTos';

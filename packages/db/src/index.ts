@@ -93,6 +93,8 @@ export {
   ebarimtProductGroups,
   ebarimtReceipts,
   ebarimtPrintTemplates,
+  ebarimtPurchaseLinks,
+  ebarimtPurchases,
   msdOrders,
   msdSyncLogs,
   mcpServers,

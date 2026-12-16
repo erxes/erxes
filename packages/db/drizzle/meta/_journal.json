@@ -1359,6 +1359,13 @@
       "when": 1797231614979,
       "tag": "0193_published_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797398458115,
+      "tag": "0194_ebarimt_purchases",
+      "breakpoints": true
     }
   ]
 }
