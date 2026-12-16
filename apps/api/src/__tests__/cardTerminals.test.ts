@@ -29,11 +29,13 @@ describe('card terminals (decision 56)', { timeout: 300_000 }, () => {
       'statebank-terminal',
       'tdb-terminal',
     ]);
-    expect(listed.find((item) => item.key === 'golomt-terminal')?.fields).toEqual([
-      expect.objectContaining({ key: 'address', optional: true }),
-      expect.objectContaining({ key: 'terminalId', optional: false }),
-      expect.objectContaining({ key: 'devicePort', optional: true }),
-    ]);
+
+    for (const key of ['golomt-terminal', 'statebank-terminal'])
+      expect(listed.find((item) => item.key === key)?.fields).toEqual([
+        expect.objectContaining({ key: 'address', optional: true }),
+        expect.objectContaining({ key: 'terminalId', optional: false }),
+        expect.objectContaining({ key: 'devicePort', optional: true }),
+      ]);
   });
 
   it('keeps a terminal’s app on the till’s own computer', async () => {
