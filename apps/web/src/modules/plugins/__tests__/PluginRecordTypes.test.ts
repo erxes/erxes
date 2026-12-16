@@ -5,6 +5,7 @@ import {
   button,
   click,
   panel,
+  pickedDeal,
   render,
   selectedTab,
   setUpPlugins,
@@ -85,6 +86,19 @@ describe('a plugin record in core’s side panel', () => {
 
     await vi.waitFor(() => expect(panel(container)).toContain('d9 in the panel'));
     expect(address(container)).toContain('panel=/detail/sales:deal/d9');
+  });
+
+  it('hands a saved draft to the picker that opened it and closes the panel', async () => {
+    const container = await render('/sales/deals');
+
+    await click(button(container, 'Pick a new deal'));
+    await vi.waitFor(() => expect(panel(container)).toContain('Save deal in s1'));
+
+    await click(button(container, 'Save deal in s1'));
+
+    expect(pickedDeal).toHaveBeenCalledWith('d9');
+    await vi.waitFor(() => expect(address(container)).toBe('/sales/deals'));
+    expect(panel(container)).not.toContain('d9');
   });
 
   it('opens a record on the tab its opener names, and expands to its page on that tab', async () => {

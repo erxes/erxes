@@ -143,8 +143,7 @@ export const ConnectionPicker = ({
 
   const connect =
     integrations.length && !only && !disabled
-      ? () =>
-          openNew(CONNECTION_CONTENT_TYPE, { integration, category, onConnected: onValueChange })
+      ? () => openNew(CONNECTION_CONTENT_TYPE, { integration, category }, onValueChange)
       : undefined;
 
   if (!connections.length && !value) {

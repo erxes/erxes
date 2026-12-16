@@ -20,7 +20,9 @@ export const PanelRecordOpener = ({
   return (
     <RecordOpenerProvider
       open={({ tab, ...entity }) => openRecord(entity, { ...options, tab })}
-      openNew={(contentType, defaults) => openNewRecord(contentType, defaults, options)}
+      openNew={(contentType, defaults, onCreated) =>
+        openNewRecord(contentType, defaults, options, onCreated)
+      }
       current={record?.contentId === NEW_RECORD_ID ? null : record}
       dismiss={(entity) => dismissPath(getSidePanelRecordPath(entity))}
     >

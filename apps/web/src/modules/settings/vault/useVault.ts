@@ -14,9 +14,6 @@ export interface ConnectionScope {
 const ConnectionDraft = z.object({
   integration: z.string().optional(),
   category: z.string().optional(),
-  onConnected: z
-    .custom<(connectionId: string) => void>((value) => typeof value === 'function')
-    .optional(),
 });
 
 export type ConnectionDraft = z.infer<typeof ConnectionDraft>;
