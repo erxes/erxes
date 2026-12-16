@@ -3,6 +3,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 import { describe, expect, it } from 'vite-plus/test';
 import { BLOCK_SCHEMA } from '../constant/blockEditorSchema';
 import type { ImageRenderProps } from '../constant/imageBlockConfig';
+import { parseBlocks } from '../utils/parseBlocks';
 
 const editor = () => BlockNoteEditor.create({ schema: BLOCK_SCHEMA });
 
@@ -116,21 +117,29 @@ const legacy = (style: string) =>
   );
 
 describe('an image saved with an older style', () => {
-  it('reads normal as in the text at its default width', () => {
-    expect(layoutOf(legacy('normal'))).toEqual({
-      placement: 'inline',
-      size: 'default',
-      ratio: 'original',
-    });
+  it('reads normal as in the text, at the width it was saved at', () => {
+    const figure = legacy('normal');
+
+    expect(layoutOf(figure)).toEqual({ placement: 'inline', size: 'custom', ratio: 'original' });
+    expect(styleOf(figure)?.maxWidth).toBe('300px');
   });
 
-  it('reads wide as full width', () => {
-    expect(layoutOf(legacy('wide'))).toMatchObject({ placement: 'inline', size: 'full' });
+  it('reads wide as in the text, at the width it was saved at', () => {
+    expect(layoutOf(legacy('wide'))).toMatchObject({ placement: 'inline', size: 'custom' });
   });
 
-  it('reads a float as that placement', () => {
-    expect(layoutOf(legacy('float-left'))).toMatchObject({ placement: 'left', size: 'default' });
-    expect(layoutOf(legacy('float-right'))).toMatchObject({ placement: 'right', size: 'default' });
+  it('reads wide with no width as full width', () => {
+    const figure = reopened(
+      '<figure class="erxes-editor-image erxes-editor-image--wide" data-image-style="wide"><img src="https://example.com/a.png"></figure>',
+    );
+
+    expect(layoutOf(figure)).toMatchObject({ placement: 'inline', size: 'full' });
+  });
+
+  it('reads a float as that placement, at the width it was saved at', () => {
+    expect(layoutOf(legacy('float-left'))).toMatchObject({ placement: 'left', size: 'custom' });
+    expect(layoutOf(legacy('float-right'))).toMatchObject({ placement: 'right', size: 'custom' });
+    expect(styleOf(legacy('float-left'))?.maxWidth).toBe('300px');
   });
 
   it('reads the style from the class alone', () => {
@@ -139,5 +148,42 @@ describe('an image saved with an older style', () => {
     );
 
     expect(layoutOf(figure)).toMatchObject({ placement: 'right', size: 'default' });
+  });
+});
+
+/** Old block JSON with one image, as the editor gets it to open. */
+const openedJson = (props: Record<string, unknown>): unknown =>
+  parseBlocks(
+    JSON.stringify([
+      {
+        id: 'b1',
+        type: 'image',
+        props: { url: 'https://example.com/a.png', ...props },
+        children: [],
+      },
+    ]),
+  );
+
+describe('an image saved as blocks with an older style', () => {
+  it('keeps its float and the width it was fitted to', () => {
+    const blocks = openedJson({ imageStyle: 'float-left', previewWidth: 280 });
+
+    expect(blocks).toHaveProperty([0, 'props', 'placement'], 'left');
+    expect(blocks).toHaveProperty([0, 'props', 'size'], 'custom');
+    expect(blocks).toHaveProperty([0, 'props', 'previewWidth'], 280);
+    expect(blocks).not.toHaveProperty([0, 'props', 'imageStyle']);
+  });
+
+  it('reads wide with no width as full width', () => {
+    const blocks = openedJson({ imageStyle: 'wide', previewWidth: 0 });
+
+    expect(blocks).toHaveProperty([0, 'props', 'placement'], 'inline');
+    expect(blocks).toHaveProperty([0, 'props', 'size'], 'full');
+  });
+
+  it('leaves an image saved with a placement as it is', () => {
+    const blocks = openedJson({ placement: 'right', size: 'default', previewWidth: 280 });
+
+    expect(blocks).toHaveProperty([0, 'props', 'size'], 'default');
   });
 });

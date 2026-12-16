@@ -63,6 +63,12 @@ export const useBlockEditor = (args?: {
     initialContent,
   });
 
+  // BlockNote reads its dictionary when the editor is made; a language picked later replaces its
+  // texts in place, so the toolbars show it the next time they draw.
+  useEffect(() => {
+    Object.assign(editor.dictionary, dictionary);
+  }, [editor, dictionary]);
+
   const describedBy = field['aria-describedby'];
   const invalid = field['aria-invalid'];
   const required = field['aria-required'];

@@ -9,6 +9,7 @@ import { Dialog } from 'erxes-ui/components/dialog';
 import { Spinner } from 'erxes-ui/components/spinner';
 import {
   customImageBlockConfig,
+  DEFAULT_IMAGE_WIDTH,
   getImageAlignment,
   getImageWidth,
   IMAGE_RATIO_CSS,
@@ -78,12 +79,20 @@ const CustomImagePreview: FC<Pick<ImageRenderProps, 'block' | 'editor'>> = ({ bl
       alt={block.props.caption || block.props.name || ''}
       draggable={false}
       onLoad={(event) => {
+        const { naturalWidth, naturalHeight } = event.currentTarget;
+
         setImgLoaded(true);
-        setNatural({
-          url: block.props.url,
-          width: event.currentTarget.naturalWidth,
-          height: event.currentTarget.naturalHeight,
-        });
+        setNatural({ url: block.props.url, width: naturalWidth, height: naturalHeight });
+
+        // A picture narrower than its default width keeps its own instead of being stretched.
+        if (
+          editable &&
+          block.props.size === 'default' &&
+          naturalWidth > 0 &&
+          naturalWidth < DEFAULT_IMAGE_WIDTH[block.props.placement]
+        ) {
+          editor.updateBlock(block, { props: { size: 'custom', previewWidth: naturalWidth } });
+        }
       }}
       onError={() => setImgLoaded(true)}
     />

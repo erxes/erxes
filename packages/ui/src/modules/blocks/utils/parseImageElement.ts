@@ -28,13 +28,36 @@ const legacyStyle = (element: Element) =>
  */
 export const parseImageElement = (element: Element, img: HTMLImageElement) => {
   const style = legacyStyle(element);
+  const savedSize = element.getAttribute('data-size');
+  const width = img.width || undefined;
 
   return {
     url: img.src || undefined,
-    previewWidth: img.width || undefined,
+    previewWidth: width,
     placement: getImagePlacement(element.getAttribute('data-placement') ?? LEGACY_PLACEMENT[style]),
-    size: getImageSize(element.getAttribute('data-size') ?? LEGACY_SIZE[style]),
+    // An older image names no size; its width is the one the editor fitted it to, or the one
+    // dragged, so it keeps that width instead of the default's.
+    size: savedSize || !width ? getImageSize(savedSize ?? LEGACY_SIZE[style]) : 'custom',
     ratio: getImageRatio(element.getAttribute('data-ratio')),
     watermark: getWatermark(img.getAttribute('data-watermark')),
+  };
+};
+
+/**
+ * An image block's props saved as blocks before placement and size were apart: `imageStyle` is
+ * read as a placement and a size, and a fitted `previewWidth` as that custom width, as the HTML
+ * of the time reads. Other props come back as they are.
+ */
+export const upgradeImageProps = (props: Record<string, unknown>) => {
+  if (!('imageStyle' in props) || 'placement' in props) return props;
+
+  const { imageStyle, ...rest } = props;
+  const style = typeof imageStyle === 'string' ? imageStyle : '';
+  const fitted = typeof rest.previewWidth === 'number' && rest.previewWidth > 0;
+
+  return {
+    ...rest,
+    placement: getImagePlacement(LEGACY_PLACEMENT[style]),
+    size: fitted ? 'custom' : getImageSize(LEGACY_SIZE[style]),
   };
 };

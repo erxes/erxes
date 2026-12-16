@@ -1,15 +1,10 @@
 import { en } from '@blocknote/core/locales';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 type FileType = 'image' | 'video' | 'audio' | 'file';
 
-/**
- * BlockNote's own texts in the UI's language: the formatting toolbar, with an image's caption,
- * replace, download and delete; the upload panel; and the link toolbar. BlockNote has no
- * Mongolian, and its other menus stay in its English.
- */
-export const useEditorDictionary = () => {
-  const { t } = useTranslation('ui', { keyPrefix: 'editor.blocknote' });
+const dictionaryOf = (t: ReturnType<typeof useTranslation>['t']) => {
   const toolbar = en.formatting_toolbar;
 
   const perType = (key: string, english: Record<FileType, string>) => ({
@@ -81,4 +76,16 @@ export const useEditorDictionary = () => {
       },
     },
   };
+};
+
+/**
+ * BlockNote's own texts in the UI's language: the formatting toolbar, with an image's caption,
+ * replace, download and delete; the upload panel; and the link toolbar. BlockNote has no
+ * Mongolian, and its other menus stay in its English.
+ */
+export const useEditorDictionary = () => {
+  const { t } = useTranslation('ui', { keyPrefix: 'editor.blocknote' });
+
+  // `t` changes with the language, and only then.
+  return useMemo(() => dictionaryOf(t), [t]);
 };
