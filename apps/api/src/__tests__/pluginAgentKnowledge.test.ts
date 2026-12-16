@@ -121,6 +121,61 @@ describe("a plugin agent's knowledge", () => {
     expect(offered()).not.toContain('searchKnowledge');
   });
 
+  it('adds signed search only to the employee conversation that requests it', async () => {
+    const { id } = await t.owner().agents.create({
+      name: 'Shoe shop',
+      instructions: INSTRUCTIONS,
+      access: { areas: {} },
+    });
+
+    const agents = t.hr().agents;
+    const message = { id, key: 'returns', text: 'Can I return these?' };
+
+    const done = async (key: string) => {
+      await expect
+        .poll(async () => (await agents.runs({ id, key })).data[0]?.runs[0]?.status, {
+          timeout: 10_000,
+        })
+        .toBe('done');
+    };
+
+    await expect(agents.submit({ ...message, knowledge: 'unknown' })).rejects.toMatchObject({
+      status: 404,
+    });
+    const shipping = { title: 'Shipping', text: 'Free on Fridays.', url: null };
+    hr.answers.agentKnowledge = ({ conversation }) => ({
+      data: [conversation === message.key ? REFUNDS : shipping],
+    });
+    searchThen('refund');
+    await agents.submit({ ...message, knowledge: 'helper' });
+    await done(message.key);
+    expect(hr.agentSearches.at(-1)).toEqual({
+      orgId: t.ids.org,
+      key: 'helper',
+      instance: id,
+      conversation: message.key,
+      query: 'refund',
+    });
+    expect(JSON.parse(model.lastToolResult())).toEqual({ passages: [REFUNDS] });
+    expect(told()).toContain(INSTRUCTIONS);
+    await expect(agents.submit(message)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+    searchThen('shipping');
+    await agents.pluginAsk({
+      key: 'helper',
+      instance: id,
+      conversation: 'copy',
+      text: 'Shipping?',
+    });
+    expect(JSON.parse(model.lastToolResult())).toEqual({ passages: [shipping] });
+
+    model.script(() => ({ text: 'Hello.' }));
+    await agents.submit({ ...message, key: 'plain' });
+    await done('plain');
+    expect(offered()).not.toContain('searchKnowledge');
+    await t.owner().agents.remove({ id });
+  });
+
   it('shows a plugin that may run agents those people made and what they were taught, of its organisation only', async () => {
     const made = await t
       .owner()
@@ -132,6 +187,10 @@ describe("a plugin agent's knowledge", () => {
     expect((await t.hr(t.ids.otherOrg).agents.list()).data).toEqual([]);
 
     const { id } = made;
+    expect(await t.hr().agents.lookup({ id })).toEqual({ id, name: made.name });
+    await expect(t.owner().agents.lookup({ id })).rejects.toMatchObject({ status: 403 });
+    await expect(t.hr().agents.get({ id })).rejects.toMatchObject({ status: 403 });
+    await expect(t.hr(t.ids.otherOrg).agents.lookup({ id })).rejects.toMatchObject({ status: 404 });
     const tone = { name: 'tone', description: 'How to speak', instructions: 'Be warm.' };
 
     await t.owner().agents.saveSkill({ id, ...tone });

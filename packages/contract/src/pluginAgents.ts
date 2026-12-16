@@ -98,8 +98,10 @@ export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
 export const PluginAgentQuery = z.string().trim().min(1).max(200);
 
 /**
- * What core POSTs to `<api.url>/agents/<key>/knowledge` when an agent whose setup said
- * `knowledge` searches. The plugin answers `PluginAgentKnowledge` within 10 s, with only what
+ * Core POSTs to `<api.url>/agents/<key>/knowledge` for plugin agents and employees using
+ * `agents.submit` with that knowledge key. For employees, instance is the core employee id.
+ * Check the conversation binding before resolving an id shared by a copy and a linked employee.
+ * The plugin answers `PluginAgentKnowledge` within 10 s, with only what
  * this `instance` may tell: whoever the agent talks with can read it all.
  */
 export const PluginAgentKnowledgeRequest = PluginAgentConversation.extend({

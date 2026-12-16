@@ -34,6 +34,7 @@ export const ACCESS = {
 
   // Members pick agents (frontline's bot); admins make them. A plugin sends to any agent.
   'agents.list': { member: 'assistant.chat', plugin: 'agents:run' },
+  'agents.lookup': { plugin: 'agents:run' },
   'agents.get': needs('assistant.chat'),
   'agents.create': needs('assistant.manage'),
   'agents.update': needs('assistant.manage'),
