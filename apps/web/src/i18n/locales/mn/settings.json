@@ -1081,7 +1081,35 @@
       "all-receipts": "Бүх баримт",
       "by-day": "Өдрөөр бүлэглэх",
       "day-total": "{{count}} баримт · {{amount}} · НӨАТ {{vat}} · НХАТ {{ctax}}",
-      "day-total-failed": "Өдрийн дүнг тоолж чадсангүй"
+      "day-total-failed": "Өдрийн дүнг тоолж чадсангүй",
+      "detail": {
+        "open": "Баримтыг харах",
+        "qr": "Баримтын QR код",
+        "buyer": "Худалдан авагч",
+        "company": "Байгууллага",
+        "consumer": "Хэрэглэгчийн дугаар",
+        "amount": "Дүн",
+        "vat": "НӨАТ",
+        "city-tax": "НХАТ",
+        "config": "Тохиргоо",
+        "sent-by": "Илгээсэн",
+        "sent-by-plugin": "{{plugin}}, өөрийн PosAPI-аар",
+        "sent-by-core": "И-баримтын холболт",
+        "created": "Үүссэн",
+        "inactive": "Буцаасан эсвэл сольсон",
+        "lines": "Бараа",
+        "line": "Нэр",
+        "qty": "Тоо",
+        "unit-price": "Нэгж үнэ",
+        "total": "Нийт",
+        "payments": "Төлбөр",
+        "payment": {
+          "CASH": "Бэлэн",
+          "PAYMENT_CARD": "Карт"
+        },
+        "linked": "Холбоотой баримтууд",
+        "print": "Хэвлэх"
+      }
     },
     "default": "Үндсэн",
     "off": "Унтраалттай",

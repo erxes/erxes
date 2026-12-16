@@ -38,6 +38,7 @@ export const PAYMENT_ACCESS = {
   'ebarimt.removeConfig': needs('integrations.manage'),
   'ebarimt.testConnection': needs('integrations.manage'),
   // Seeing receipts is its own permission; sending one again stays payments.manage.
+  'ebarimt.receipt': { member: 'ebarimt.view', plugin: 'payments:read' },
   'ebarimt.receipts': { member: 'ebarimt.view', plugin: 'payments:read' },
   'ebarimt.receiptDays': { member: 'ebarimt.view', plugin: 'payments:read' },
   // A plugin that sends its own receipts (`taxReceipts: 'own'`) records them in core's register.

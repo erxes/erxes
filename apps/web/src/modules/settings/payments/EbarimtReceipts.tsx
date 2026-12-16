@@ -11,17 +11,12 @@ import {
   useMoney,
   useToast,
 } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useCan } from '~/modules/auth/session';
+import { EbarimtReceiptDetail, STATUS_BADGE } from './EbarimtReceiptDetail';
 import { MarkIssued } from './MarkIssuedDialog';
-
-const STATUS_BADGE = {
-  pending: 'secondary',
-  success: 'success',
-  failed: 'destructive',
-  unconfirmed: 'warning',
-} as const satisfies Record<EbarimtReceipt['status'], string>;
 
 /** What a send does once asked: say so and refresh the receipts, or show why it could not. */
 const useSent = () => {
@@ -117,10 +112,18 @@ export const ReceiptRow = ({
   // Seeing receipts (ebarimt.view) doesn't send them; payments.manage does.
   const canSend = useCan()('payments.manage');
   const what = receipt.kind === 'return' ? t('returned', 'Return') : t('issued', 'Receipt');
+  const [open, setOpen] = useState(false);
 
   return (
     <li className="space-y-1 p-2">
-      <div className="flex items-center gap-2">
+      {open && <EbarimtReceiptDetail id={receipt.id} onOpenChange={setOpen} />}
+      <div className="relative -m-1 flex items-center gap-2 rounded p-1 hover:bg-muted/50">
+        <button
+          type="button"
+          aria-label={t('detail.open', 'Show the receipt')}
+          className="absolute inset-0 cursor-pointer rounded"
+          onClick={() => setOpen(true)}
+        />
         <Badge variant={STATUS_BADGE[receipt.status]}>
           {t(`status.${receipt.status}`, receipt.status)}
         </Badge>

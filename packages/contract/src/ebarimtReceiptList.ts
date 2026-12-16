@@ -42,9 +42,48 @@ export const EbarimtReceiptDay = z.object({
 
 export type EbarimtReceiptDay = z.infer<typeof EbarimtReceiptDay>;
 
+/** A line as PosAPI got it, its amounts in tögrög's smallest unit like the receipt's. */
+export const EbarimtReceiptLine = z.object({
+  name: z.string(),
+  barCode: z.string().nullable(),
+  measureUnit: z.string().nullable(),
+  qty: z.number(),
+  unitPrice: z.int(),
+  totalVat: z.int(),
+  totalCityTax: z.int(),
+  totalAmount: z.int(),
+});
+
+export type EbarimtReceiptLine = z.infer<typeof EbarimtReceiptLine>;
+
+/**
+ * One receipt with what it was sent with: its lines and payments, the config's name, and the
+ * receipts linked to it (the one it returned or replaced, and those that returned or replaced it),
+ * newest first.
+ */
+export const EbarimtReceiptDetail = EbarimtReceipt.extend({
+  lines: z.array(EbarimtReceiptLine),
+  /** `CASH` or `PAYMENT_CARD`, in tögrög's smallest unit. */
+  payments: z.array(z.object({ code: z.string(), paidAmount: z.int() })),
+  configName: z.string().nullable(),
+  linked: z.array(EbarimtReceipt),
+});
+
+export type EbarimtReceiptDetail = z.infer<typeof EbarimtReceiptDetail>;
+
 const base = oc.errors(COMMON_ERRORS);
 
 export const ebarimtReceiptListContract = {
+  receipt: base
+    .route({
+      method: 'GET',
+      path: '/ebarimt/receipts/{id}',
+      summary: 'Get an eBarimt receipt',
+      description:
+        'One receipt with its lines and payments as PosAPI got them, its config’s name and the receipts it returned or replaced or that returned or replaced it; a plugin reads its own only. 404 NOT_FOUND',
+    })
+    .input(z.object({ id: Id }))
+    .output(EbarimtReceiptDetail),
   receipts: base
     .route({
       method: 'GET',

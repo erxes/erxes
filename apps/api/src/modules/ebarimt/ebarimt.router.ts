@@ -7,6 +7,7 @@ import {
   savePrintTemplate,
 } from '~/modules/ebarimt/printTemplates.service';
 import { emailReceipt } from '~/modules/ebarimt/receiptEmail.service';
+import { receiptDetail } from '~/modules/ebarimt/receiptDetail';
 import { listReceipts, receiptDays } from '~/modules/ebarimt/receiptList';
 import { markIssued, requestSync, sendAgain, setBuyer } from '~/modules/ebarimt/receipts.service';
 import {
@@ -39,6 +40,7 @@ export const ebarimtRouter = {
   testConnection: unscoped.ebarimt.testConnection.handler(({ input }) =>
     testConnection(input.posApiUrl),
   ),
+  receipt: scoped.ebarimt.receipt.handler(({ input }) => receiptDetail(db(), input.id)),
   receipts: scoped.ebarimt.receipts.handler(({ input }) => listReceipts(db(), input)),
   receiptDays: scoped.ebarimt.receiptDays.handler(({ input }) => receiptDays(db(), input)),
   recordReceipt: scoped.ebarimt.recordReceipt.handler(({ input }) => recordReceipt(db(), input)),

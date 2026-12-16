@@ -8,12 +8,16 @@ type Template = Pick<
   'paperSize' | 'blocks' | 'headerText' | 'footerText'
 >;
 
-/** A line as PosAPI got it, in tögrög. */
+/** A line as PosAPI got it, in tögrög; a receipt's detail shows the rest, a print doesn't. */
 const PrintLine = z.object({
   name: z.string(),
   qty: z.number(),
   unitPrice: z.number(),
   totalAmount: z.number(),
+  barCode: z.string().optional(),
+  measureUnit: z.string().optional(),
+  totalVAT: z.number().optional(),
+  totalCityTax: z.number().optional(),
 });
 
 export type PrintLine = z.infer<typeof PrintLine>;
