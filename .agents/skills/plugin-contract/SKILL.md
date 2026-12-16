@@ -13,8 +13,9 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
    - event payloads (`src/events.ts`) and the SQL functions plugins call in their own transaction:
      `core_publish_event`, `core_record_audit`, `core_live_signal`, `core_enqueue_job`
      (`packages/db/drizzle/0060_plugin_jobs.sql`), which queues a job the manifest's `jobs` declares,
-     and `core_erase_record_history` (`packages/db/drizzle/0195_erase_record_history.sql`), which
-     erases a record the plugin deleted for good from core's events, timelines and notifications.
+     and `core_erase_record_history` (`packages/db/drizzle/0196_erase_record_history_keeps_events.sql`),
+     which erases a record the plugin deleted for good from core's timelines and notifications; its
+     events stay for deliveries still due, without their timeline line, until retention.
      Core's own events name the record (`entityId`, `subjectId`) and what changed, never the row:
      a subscriber reads the record from core. A plugin event with a `summary` goes on the
      timeline of the record it names: `entityType` (a type the plugin's manifest declares in
