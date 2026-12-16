@@ -65,9 +65,17 @@ const capitronTerminal = terminal({
   keys: z.object({ address: bridgeAddress() }),
 });
 
+const statebankTerminal = terminal({
+  key: 'statebank-terminal',
+  name: 'State Bank card terminal',
+  summary: "Card payments at the till, through State Bank's terminal app on the till's computer.",
+  keys: z.object({ address: bridgeAddress() }),
+});
+
 export const TERMINAL_INTEGRATIONS = [
   khanbankTerminal,
   golomtTerminal,
   tdbTerminal,
   capitronTerminal,
+  statebankTerminal,
 ] as const;

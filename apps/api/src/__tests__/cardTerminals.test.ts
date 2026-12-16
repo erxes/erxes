@@ -26,6 +26,7 @@ describe('card terminals (decision 56)', { timeout: 300_000 }, () => {
       'capitron-terminal',
       'golomt-terminal',
       'khanbank-terminal',
+      'statebank-terminal',
       'tdb-terminal',
     ]);
     expect(listed.find((item) => item.key === 'golomt-terminal')?.fields).toEqual([
