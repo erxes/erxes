@@ -136,13 +136,13 @@ describe('assistant code mode', () => {
 
   it('finds a procedure by words in its description and returns its title and rules', async () => {
     const result = await runCode(`
-      const found = await searchApi('same name under the same parent');
+      const found = await searchApi('a code another category has');
       const { summary, description } = found.procedures.find((p) => p.procedure === 'productCategories.create');
       return { summary, description };
     `);
 
     expect(result).toContain('"summary":"Add a product category"');
-    expect(result).toContain('409 TAKEN (same name under the same parent, or a code');
+    expect(result).toContain('409 TAKEN (a code another category has, or the name of a category');
   });
 
   it('makes a change from a program as the member', async () => {

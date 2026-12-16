@@ -55,13 +55,21 @@ export const CategoryPicker = ({
         <EntityPicker
           items={tree.filter((node) => !exclude?.has(node.category.id))}
           keepOrder
-          itemKey={(node) => ({ id: node.category.id, label: node.path })}
+          itemKey={(node) => ({
+            id: node.category.id,
+            label: [node.category.code, node.path].filter(Boolean).join(' '),
+          })}
           renderItem={(node) => (
             <span
-              className="truncate pl-(--indent)"
+              className="flex min-w-0 items-center gap-2 pl-(--indent)"
               style={{ '--indent': `${node.depth * 0.75}rem` }}
             >
-              {node.category.name}
+              {node.category.code && (
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {node.category.code}
+                </span>
+              )}
+              <span className="truncate">{node.category.name}</span>
             </span>
           )}
           value={value ? [value] : []}

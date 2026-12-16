@@ -42,7 +42,7 @@ export const productCategoriesContract = {
       successStatus: 201,
       summary: 'Add a product category',
       description:
-        '409 TAKEN (same name under the same parent, or a code another category has); 400 INVALID_CATEGORY',
+        'A code, when given, is unique whatever its case. Without a code the name is unique under its parent; with one it may repeat. 409 TAKEN (a code another category has, or the name of a category without a code under the same parent); 400 INVALID_CATEGORY',
     })
     .input(CategoryFields.required({ name: true }))
     .output(ProductCategory),
@@ -51,7 +51,8 @@ export const productCategoriesContract = {
       method: 'PATCH',
       path: '/product-categories/{id}',
       summary: 'Change a product category',
-      description: '409 TAKEN; 400 INVALID_CATEGORY (unknown parent, or one of its own)',
+      description:
+        'No code (null) clears it. 409 TAKEN (a code another category has, or the name of a category without a code under the same parent); 400 INVALID_CATEGORY (unknown parent, or one of its own)',
     })
     .input(
       CategoryFields.extend({ id: Id }).refine(

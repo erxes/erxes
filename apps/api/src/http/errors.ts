@@ -134,7 +134,7 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
   },
   core_product_categories_org_parent_name_key: {
     field: 'name',
-    message: 'A category with this name is already there',
+    message: 'A category without a code has this name here; give one of them a code',
   },
   core_product_categories_org_code_key: {
     field: 'code',

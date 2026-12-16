@@ -7,23 +7,37 @@ import { CategoryPicker } from '../categories/CategoryPicker';
 import { categoryWithDescendants } from '../categories/categoryTree';
 import { useCategoryMutations, useProductCategories } from '../categories/useProductCategories';
 
-/** What the dialog does: add one (under `parentId`), or rename and move `category`. */
+/** What the dialog does: add one (under `parentId`), or change `category`. */
 export type CategoryDialogTarget =
   | { mode: 'add'; parentId: string | null }
   | { mode: 'edit'; category: ProductCategory };
 
-/** Adds or changes a category; a taken name or a bad parent shows under its field. */
+interface CategoryValues {
+  name: string;
+  /** Null when the category has none. */
+  code: string | null;
+  parentId: string | null;
+}
+
+type CategoryErrors = Partial<Record<'name' | 'code' | 'parent', string>>;
+
+/** Adds or changes a category; a taken code or name, or a bad parent, shows under its field. */
 const useCategorySave = (editing: ProductCategory | null, onDone: () => void) => {
   const { t } = useTranslation('product');
   const { toast } = useToast();
   const { create, update } = useCategoryMutations();
-  const [errors, setErrors] = useState<{ name?: string; parent?: string }>({});
+  const [errors, setErrors] = useState<CategoryErrors>({});
 
   const onError = (error: Error) => {
-    if (isApiError(error, 'TAKEN')) {
+    if (isApiError(error, 'TAKEN') && error.data.field === 'name') {
       setErrors({
-        name: t('errors.category-exists', 'A category with this name is already there.'),
+        name: t(
+          'errors.category-name-exists',
+          'A category without a code has this name here. Give it a code.',
+        ),
       });
+    } else if (isApiError(error, 'TAKEN')) {
+      setErrors({ code: t('errors.category-code-exists', 'Another category has this code.') });
     } else if (isApiError(error, 'INVALID_CATEGORY')) {
       setErrors({
         parent: t(
@@ -40,8 +54,8 @@ const useCategorySave = (editing: ProductCategory | null, onDone: () => void) =>
     }
   };
 
-  const save = (name: string, parentId: string | null) => {
-    if (!name) {
+  const save = (values: CategoryValues) => {
+    if (!values.name) {
       setErrors({ name: t('form.name-required', 'Enter a name') });
 
       return;
@@ -50,14 +64,55 @@ const useCategorySave = (editing: ProductCategory | null, onDone: () => void) =>
     setErrors({});
 
     if (editing) {
-      update.mutate({ id: editing.id, name, parentId }, { onSuccess: onDone, onError });
+      update.mutate({ id: editing.id, ...values }, { onSuccess: onDone, onError });
     } else {
-      create.mutate({ name, parentId }, { onSuccess: onDone, onError });
+      create.mutate(values, { onSuccess: onDone, onError });
     }
   };
 
   return { save, errors, saving: create.isPending || update.isPending };
 };
+
+/** A labelled text input with its error under it. */
+const TextField = ({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  required,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  required?: boolean;
+}) => (
+  <div className="space-y-1.5">
+    <Label htmlFor={id}>
+      {label}
+      {required && (
+        <span aria-hidden="true" className="text-destructive-text">
+          {' *'}
+        </span>
+      )}
+    </Label>
+    <Input
+      id={id}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      aria-required={required}
+      aria-invalid={!!error}
+      aria-describedby={error ? `${id}-error` : undefined}
+    />
+    {error && (
+      <p id={`${id}-error`} className="text-sm text-destructive-text">
+        {error}
+      </p>
+    )}
+  </div>
+);
 
 const CategoryForm = ({ target, onDone }: { target: CategoryDialogTarget; onDone: () => void }) => {
   const { t } = useTranslation('product');
@@ -65,6 +120,7 @@ const CategoryForm = ({ target, onDone }: { target: CategoryDialogTarget; onDone
   const { categories } = useProductCategories();
   const editing = target.mode === 'edit' ? target.category : null;
   const [name, setName] = useState(editing?.name ?? '');
+  const [code, setCode] = useState(editing?.code ?? '');
 
   const [parentId, setParentId] = useState(
     target.mode === 'edit' ? target.category.parentId : target.parentId,
@@ -74,32 +130,26 @@ const CategoryForm = ({ target, onDone }: { target: CategoryDialogTarget; onDone
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
-    save(name.trim(), parentId);
+    save({ name: name.trim(), code: code.trim() || null, parentId });
   };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-name`}>
-          {t('fields.name', 'Name')}
-          <span aria-hidden="true" className="text-destructive-text">
-            {' *'}
-          </span>
-        </Label>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          aria-required
-          aria-invalid={!!errors.name}
-          aria-describedby={errors.name ? `${id}-name-error` : undefined}
-        />
-        {errors.name && (
-          <p id={`${id}-name-error`} className="text-sm text-destructive-text">
-            {errors.name}
-          </p>
-        )}
-      </div>
+      <TextField
+        id={`${id}-code`}
+        label={t('fields.code', 'Code')}
+        value={code}
+        onChange={setCode}
+        error={errors.code}
+      />
+      <TextField
+        id={`${id}-name`}
+        label={t('fields.name', 'Name')}
+        value={name}
+        onChange={setName}
+        error={errors.name}
+        required
+      />
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-parent`}>{t('category.parent', 'Under')}</Label>
         <CategoryPicker
@@ -128,7 +178,7 @@ const CategoryForm = ({ target, onDone }: { target: CategoryDialogTarget; onDone
   );
 };
 
-/** Adds a category, or renames and moves one. */
+/** Adds a category, or changes its code, name and parent. */
 export const CategoryDialog = ({
   target,
   onClose,
@@ -140,7 +190,7 @@ export const CategoryDialog = ({
 
   const title =
     target?.mode === 'edit'
-      ? t('category.edit', 'Rename or move category')
+      ? t('category.edit', 'Edit category')
       : t('category.add', 'Add category');
 
   return (
