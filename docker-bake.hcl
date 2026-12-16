@@ -4,6 +4,8 @@
 target "api" {
   dockerfile = "apps/api/Dockerfile"
   tags       = ["erxes-api:local"]
+  # A new day reruns `apt-get upgrade`, so a cached layer never keeps a fixed CVE.
+  args = { APT_UPGRADE_DAY = formatdate("YYYY-MM-DD", timestamp()) }
 }
 
 target "web" {
