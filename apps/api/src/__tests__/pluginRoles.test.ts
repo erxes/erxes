@@ -142,6 +142,22 @@ describe('plugin database roles', { timeout: 240_000 }, () => {
           'testhr.employee.deleted',
         ]),
       ).toEqual(expect.any(String));
+      expect(
+        await fails(client, 'select core_erase_record_history($1, $2, $3, $4)', [
+          orgA,
+          'testhr',
+          'testhr.employee',
+          'e-1',
+        ]),
+      ).toBeNull();
+      expect(
+        await fails(client, 'select core_erase_record_history($1, $2, $3, $4)', [
+          orgA,
+          'hr',
+          'hr.employee',
+          'e-1',
+        ]),
+      ).toMatch(/plugin testhr, not hr/);
     });
   });
 

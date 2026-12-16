@@ -41,10 +41,24 @@ const DOCTOR_IGNORE = /\n(?: {2}\/\/[^\n]*\n)* {2}"ignore": \{[\s\S]*?\n {2}\},?
 const TENANT_FUNCTIONS = ['core_tenant_visible', 'core_enable_tenant_rls'];
 
 /** Core's functions a plugin's code calls in its own transactions. */
-const PLUGIN_FUNCTIONS = ['core_publish_event', 'core_record_audit', 'core_live_signal'];
+const PLUGIN_FUNCTIONS = [
+  'core_publish_event',
+  'core_record_audit',
+  'core_live_signal',
+  'core_erase_record_history',
+];
 
-/** The core tables those functions write, which a plugin's tests read back, and the keys `core_publish_event` checks. */
-const CORE_TABLES = ['core_events', 'core_audit_logs', 'core_api_keys'];
+/**
+ * The core tables those functions write, which a plugin's tests read back, the keys
+ * `core_publish_event` checks, and the timelines and notifications `core_erase_record_history` clears.
+ */
+const CORE_TABLES = [
+  'core_events',
+  'core_audit_logs',
+  'core_api_keys',
+  'core_activities',
+  'core_notifications',
+];
 
 /**
  * A test database has no core plugin registry, so `core_enter_org()` keeps core's
@@ -144,7 +158,7 @@ const testSql = async () => {
     ],
     'core-calls.sql': [
       "-- Core's functions a plugin calls in its own transactions (core_publish_event,",
-      '-- core_record_audit, core_live_signal), as erxes packages/db/drizzle defines',
+      '-- core_record_audit, core_live_signal, core_erase_record_history), as erxes packages/db/drizzle defines',
       '-- them, and the core tables they write. Tests install them, so a procedure that',
       '-- publishes runs, and a test reads its events back from core_events.',
       ...coreFunctions(sources, PLUGIN_FUNCTIONS),

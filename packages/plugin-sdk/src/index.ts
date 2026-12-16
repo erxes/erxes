@@ -327,8 +327,8 @@
  * The client secret is only ever sent to `POST /plugins/token`; API calls use
  * 15-minute tokens, fetched and renewed here. Plugins on core's database can
  * also call `core_publish_event()` (the member as `p_actor_user_id`, and their
- * `agentKeyId` as `p_agent_key_id`), `core_record_audit()` and
- * `core_live_signal()` inside their own transactions.
+ * `agentKeyId` as `p_agent_key_id`), `core_record_audit()`, `core_live_signal()`
+ * and `core_erase_record_history()` (a record deleted for good) inside their own transactions.
  */
 
 export * from './agents';

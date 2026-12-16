@@ -9,6 +9,16 @@ import { pluginApi } from './pluginApi';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 
+/** How many of a record's events and notifications core still keeps. */
+const left = async (entityId: string) =>
+  (
+    await adminDb().execute<{ events: number; notifications: number }>(
+      sql`select
+        (select count(*)::int from core_events where entity_id = ${entityId}) as events,
+        (select count(*)::int from core_notifications where entity_id = ${entityId}) as notifications`,
+    )
+  ).rows[0];
+
 /** Plugin events that name the plugin's own record land on that record's Activity tab. */
 describe('record timelines from plugin events', () => {
   useTestDatabase();
@@ -249,6 +259,50 @@ describe('record timelines from plugin events', () => {
       { entityId: 'sql-agent', ...marked },
       { entityId: 'sql-person', ...unmarked },
     ]);
+  });
+
+  it('erases a record’s history when its plugin deletes the record', async () => {
+    const customer = await t.owner().customers.create({ firstName: 'Gone' });
+    const notify = { userIds: [t.ids.member], title: 'Leave approved' };
+
+    await publish(
+      'hr',
+      'hr.leave.approved',
+      { type: 'hr.employee', id: 'emp-gone' },
+      { summary: 'Leave approved: 2 days', subjectId: customer.id, notify },
+    );
+    await publish(
+      'hr',
+      'hr.leave.approved',
+      { type: 'hr.employee', id: 'emp-kept' },
+      { summary: 'Leave approved: 1 day', subjectId: customer.id, notify },
+    );
+    await settle();
+    await t.owner().activities.addNote({
+      targetType: 'hr.employee',
+      targetId: 'emp-gone',
+      body: 'Asked for more',
+    });
+
+    expect(await left('emp-gone')).toEqual({ events: 1, notifications: 1 });
+
+    await adminDb().execute(
+      sql`select core_erase_record_history(${t.ids.org}, 'hr', 'hr.employee', 'emp-gone')`,
+    );
+
+    expect(
+      (await t.owner().activities.list({ targetType: 'hr.employee', targetId: 'emp-gone' })).data,
+    ).toEqual([]);
+    expect(await summaries('customer', customer.id)).toEqual(['Leave approved: 1 day']);
+    expect(await left('emp-gone')).toEqual({ events: 0, notifications: 0 });
+    expect(await left('emp-kept')).toEqual({ events: 1, notifications: 1 });
+    expect(
+      await dbError(
+        adminDb().execute(
+          sql`select core_erase_record_history(${t.ids.org}, 'hr', 'ecom.order', 'emp-kept')`,
+        ),
+      ),
+    ).toMatch(/the entity type must start with "hr\."/);
   });
 
   it("refuses another organisation's agent key", async () => {

@@ -1,6 +1,6 @@
 ---
 name: plugin-contract
-description: Breaking change or not, for what plugins depend on. Use when changing or removing a procedure, field or error code in packages/contract, an event schema, the core_publish_event, core_record_audit, core_live_signal or core_enqueue_job SQL functions, packages/plugin-sdk, the SHARED list in packages/ui/src/federation.ts, exports of packages/ui, or when releasing those packages.
+description: Breaking change or not, for what plugins depend on. Use when changing or removing a procedure, field or error code in packages/contract, an event schema, the core_publish_event, core_record_audit, core_live_signal, core_enqueue_job or core_erase_record_history SQL functions, packages/plugin-sdk, the SHARED list in packages/ui/src/federation.ts, exports of packages/ui, or when releasing those packages.
 ---
 
 Plugins live in their own repos and upgrade on their own schedule, so every change here is either
@@ -11,8 +11,10 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      through `@erxes/core-contract/client`, which bundles `routes.json` into each plugin build, so
      a plugin built before a path moved keeps calling the old one;
    - event payloads (`src/events.ts`) and the SQL functions plugins call in their own transaction:
-     `core_publish_event`, `core_record_audit`, `core_live_signal` and `core_enqueue_job`
-     (`packages/db/drizzle/0060_plugin_jobs.sql`), which queues a job the manifest's `jobs` declares.
+     `core_publish_event`, `core_record_audit`, `core_live_signal`, `core_enqueue_job`
+     (`packages/db/drizzle/0060_plugin_jobs.sql`), which queues a job the manifest's `jobs` declares,
+     and `core_erase_record_history` (`packages/db/drizzle/0195_erase_record_history.sql`), which
+     erases a record the plugin deleted for good from core's events, timelines and notifications.
      Core's own events name the record (`entityId`, `subjectId`) and what changed, never the row:
      a subscriber reads the record from core. A plugin event with a `summary` goes on the
      timeline of the record it names: `entityType` (a type the plugin's manifest declares in

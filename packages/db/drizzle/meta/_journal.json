@@ -1366,6 +1366,13 @@
       "when": 1797298767727,
       "tag": "0194_product_category_name_without_code",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797409105256,
+      "tag": "0195_erase_record_history",
+      "breakpoints": true
     }
   ]
 }
