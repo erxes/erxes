@@ -23,8 +23,16 @@ export interface RecordRef {
  */
 type OpenRecord = (record: RecordRef & { tab?: string }) => void;
 
-/** Opens a draft of a record type, starting with `defaults` (e.g. the stage it was added in). */
-type OpenNewRecord = (contentType: string, defaults?: Record<string, unknown>) => void;
+/**
+ * Opens a draft of a record type, starting with `defaults` (e.g. the stage it was added in).
+ * With `onCreated`, Save hands the new record's id to the opener (a picker picks it) and leaves
+ * the draft, instead of showing the record.
+ */
+type OpenNewRecord = (
+  contentType: string,
+  defaults?: Record<string, unknown>,
+  onCreated?: (id: string) => void,
+) => void;
 
 type DismissRecord = (record: RecordRef) => void;
 
@@ -68,7 +76,8 @@ export const RecordOpenerProvider = ({
   const opener = useMemo<RecordOpener>(
     () => ({
       open: (record) => latest.current.open(record),
-      openNew: (contentType, defaults) => latest.current.openNew(contentType, defaults),
+      openNew: (contentType, defaults, onCreated) =>
+        latest.current.openNew(contentType, defaults, onCreated),
       dismiss: (record) => latest.current.dismiss(record),
     }),
     [],
@@ -86,7 +95,8 @@ export const RecordOpenerProvider = ({
  * `const { open, openNew } = useOpenRecord()`: `open({ contentType: 'sales:deal', contentId })`
  * opens a record in core's side panel, the page staying under it, on its default tab, or on
  * the one `tab` names (`open({ contentType: 'hr:employee', contentId, tab: 'leave' })`), and
- * `openNew('sales:deal', { stageId })` opens a draft that becomes the record on Save. Any
+ * `openNew('sales:deal', { stageId })` opens a draft that becomes the record on Save;
+ * `openNew('core:customer', {}, pick)` hands the saved customer's id to `pick` instead. Any
  * type core or an installed plugin registers opens (`IUIConfig.recordTypes`). `canOpen` is
  * false outside erxes (a plugin page rendered on its own), where both do nothing.
  *

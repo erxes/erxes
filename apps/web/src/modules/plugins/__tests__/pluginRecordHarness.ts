@@ -175,7 +175,13 @@ const QueryState = ({ children }: { children?: ReactNode }) => {
   return createElement(NuqsAdapter, props);
 };
 
-/** A plugin's list: it opens a draft deal in a stage, a contract on a tab, and saved deals. */
+/** What a picker gets from a draft it opened: the saved deal's id. */
+export const pickedDeal = vi.fn<(id: string) => void>();
+
+/**
+ * A plugin's list: it opens a draft deal in a stage, one a picker picks once saved, a contract
+ * on a tab, and saved deals.
+ */
 const DealsList = () => {
   const { open, openNew } = useOpenRecord();
 
@@ -184,6 +190,15 @@ const DealsList = () => {
       'button',
       { key: 'new', type: 'button', onClick: () => openNew('sales:deal', { stageId: 's1' }) },
       'Add deal',
+    ),
+    createElement(
+      'button',
+      {
+        key: 'pick',
+        type: 'button',
+        onClick: () => openNew('sales:deal', { stageId: 's1' }, pickedDeal),
+      },
+      'Pick a new deal',
     ),
     ...['terms', 'notes'].map((tab) =>
       createElement(

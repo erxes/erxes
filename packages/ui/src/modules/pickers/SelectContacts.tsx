@@ -67,6 +67,7 @@ export const SelectCustomer = pickerFamily<ContactSource, CustomerContact>({
   serverSearch: true,
   itemKey: (customer) => ({ id: customer.id, label: customerTitle(customer) }),
   Item: CustomerLabel,
+  create: { contentType: 'core:customer', action: 'contacts.create' },
   useTexts: () => {
     const { t } = useTranslation('ui', { keyPrefix: 'customer' });
 
@@ -74,6 +75,7 @@ export const SelectCustomer = pickerFamily<ContactSource, CustomerContact>({
       search: t('search', 'Search customers'),
       placeholder: t('select', 'Select Customers'),
       count: (count) => t('selected', '{{count}} customers', { count }),
+      create: t('create', 'New customer'),
     };
   },
 });
@@ -91,6 +93,7 @@ export const SelectCompany = pickerFamily<ContactSource, CompanyContact>({
   serverSearch: true,
   itemKey: (company) => ({ id: company.id, label: companyTitle(company) }),
   Item: CompanyLabel,
+  create: { contentType: 'core:company', action: 'contacts.create' },
   useTexts: () => {
     const { t } = useTranslation('ui', { keyPrefix: 'company' });
 
@@ -98,6 +101,7 @@ export const SelectCompany = pickerFamily<ContactSource, CompanyContact>({
       search: t('search', 'Search companies'),
       placeholder: t('select', 'Select Companies'),
       count: (count) => t('selected', '{{count}} companies', { count }),
+      create: t('create', 'New company'),
     };
   },
 });
