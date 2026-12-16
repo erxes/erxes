@@ -15,6 +15,9 @@ const PHONE = '(max-width: 767px)';
 
 const UNPINNED: ColumnPinningState = { start: [], end: [] };
 
+/** Whether record tables are on a phone, where they pin no columns. */
+export const usePhoneTable = () => useMediaQuery(PHONE);
+
 /**
  * Column order, pinning, sizing and visibility of a record table, restored from and saved to
  * the member's preferences for `tableId`. `stickyColumns` are pinned unless the member unpinned
@@ -66,7 +69,7 @@ export const useColumnLayout = ({
   }, [columnOrder, columnPinning, columnVisibility, columnSizing, sticky, savePrefs]);
 
   const structuralKey = columnIds.filter(isStructuralColumn).join(',');
-  const phone = useMediaQuery(PHONE);
+  const phone = usePhoneTable();
 
   // On a phone the pinned columns would cover the screen and hide the rest under them, so the
   // table pins none there; the member's pinning stays saved for wider screens.

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { Provider as JotaiProvider, createStore } from 'jotai';
+import { act } from 'react';
 import { describe, expect, it } from 'vite-plus/test';
-import { setupDomRender } from '../../../lib/render-in-dom';
-import { onScreenWidth } from '../../../lib/screen-width';
+import { actUntil, setupDomRender } from '../../../lib/render-in-dom';
+import { onScreenWidth } from '../../../lib/__tests__/screen-width';
 import { RecordTable } from './RecordTable';
 import type { RecordTableColumnDef } from './RecordTableProvider';
 
@@ -55,5 +56,35 @@ describe('RecordTable pinned columns', () => {
     expect(pinnedOn(375)).toBe('');
     document.body.innerHTML = '';
     expect(pinnedOn(1280)).toBe('name');
+  });
+});
+
+/** The column selector opened on a screen `width` pixels wide: how many pin buttons it offers. */
+const pinButtonsOn = async (width: number) => {
+  const restore = onScreenWidth(width);
+
+  try {
+    render(
+      <JotaiProvider store={createStore()}>
+        <RecordTable.Provider columns={columns} data={ITEMS} tableId="pin-button-test">
+          <RecordTable.ColumnSelector />
+        </RecordTable.Provider>
+      </JotaiProvider>,
+    );
+
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')?.click());
+    await actUntil(() => document.querySelector('#col-visibility-email') !== null);
+
+    return document.querySelectorAll('button[aria-label="Pin column to left"]').length;
+  } finally {
+    restore();
+  }
+};
+
+describe('RecordTable column selector', () => {
+  it("offers no pinning on a phone, where it would change only wider screens' layout", async () => {
+    expect(await pinButtonsOn(375)).toBe(0);
+    document.body.innerHTML = '';
+    expect(await pinButtonsOn(1280)).toBe(2);
   });
 });

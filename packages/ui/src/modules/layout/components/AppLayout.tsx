@@ -245,16 +245,17 @@ const AppLayoutMobile = ({
 }) => {
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const { toggleSidebar, setOpenMobile } = Sidebar.useSidebar();
-  const { pathname } = useLocation();
-  const shownAt = useRef(pathname);
+  // Every navigation has its own key, even to the page already open or to new search params.
+  const { key } = useLocation();
+  const shownAt = useRef(key);
 
   // Opening a page closes the menu over it, as a phone's navigation drawer does.
   useEffect(() => {
-    if (shownAt.current === pathname) return;
+    if (shownAt.current === key) return;
 
-    shownAt.current = pathname;
+    shownAt.current = key;
     setOpenMobile(false);
-  }, [pathname, setOpenMobile]);
+  }, [key, setOpenMobile]);
 
   return (
     <div

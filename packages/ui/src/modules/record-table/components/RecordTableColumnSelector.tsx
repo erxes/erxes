@@ -30,6 +30,7 @@ import { IconSettings, IconGripVertical, IconPin, IconPinFilled } from '@tabler/
 import { buildHeaderGroups, type Column, type RowData } from '@tanstack/react-table';
 import { useTranslation } from 'react-i18next';
 import { useSortList, useSortRoleDescription } from 'erxes-ui/hooks/use-sort-accessibility';
+import { usePhoneTable } from '../hooks/useColumnLayout';
 
 type RecordTableColumn = Column<RecordTableFeatures, RowData>;
 
@@ -61,6 +62,38 @@ const getColumnLabel = (column: RecordTableColumn, table: RecordTableInstance) =
   return column.id;
 };
 
+/**
+ * Pins a column to the table's start, or unpins it. None on a phone: its table pins nothing, so
+ * pinning there would only change the layout wider screens keep.
+ */
+const PinButton = ({ column, pinned }: { column: RecordTableColumn; pinned: boolean }) => {
+  const { t } = useTranslation('ui', { keyPrefix: 'table' });
+  const phone = usePhoneTable();
+
+  if (phone) return null;
+
+  const pinLabel = pinned
+    ? t('unpin-column', 'Unpin column')
+    : t('pin-column', 'Pin column to left');
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      title={pinLabel}
+      aria-label={pinLabel}
+      tone="muted"
+      className="size-5 flex-none"
+      onClick={(e) => {
+        e.preventDefault();
+        column.pin(pinned ? false : 'start');
+      }}
+    >
+      {pinned ? <IconPinFilled size={13} /> : <IconPin size={13} />}
+    </Button>
+  );
+};
+
 /** One column in the selector. Its state comes in as props: the column object is stable. */
 const SortableColumnItem = ({
   column,
@@ -82,10 +115,6 @@ const SortableColumnItem = ({
     disabled: pinned,
     attributes: { roleDescription: useSortRoleDescription() },
   });
-
-  const pinLabel = pinned
-    ? t('unpin-column', 'Unpin column')
-    : t('pin-column', 'Pin column to left');
 
   return (
     <div
@@ -129,20 +158,7 @@ const SortableColumnItem = ({
         <span className="block truncate">{label}</span>
       </Label>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        title={pinLabel}
-        aria-label={pinLabel}
-        tone="muted"
-        className="size-5 flex-none"
-        onClick={(e) => {
-          e.preventDefault();
-          column.pin(pinned ? false : 'start');
-        }}
-      >
-        {pinned ? <IconPinFilled size={13} /> : <IconPin size={13} />}
-      </Button>
+      <PinButton column={column} pinned={pinned} />
     </div>
   );
 };
