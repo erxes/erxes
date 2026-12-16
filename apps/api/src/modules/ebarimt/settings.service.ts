@@ -23,8 +23,8 @@ type ConfigInput = InferContractRouterInputs<typeof coreContract>['ebarimt']['cr
 
 type ConfigRow = typeof ebarimtSettings.$inferSelect;
 
-/** A PosAPI address core may call (https and public outside development). 400 INVALID_URL. */
-const checkUrl = (url: string) => {
+/** An address of PosAPI or the tax office core may call (https and public outside development). 400 INVALID_URL. */
+export const checkUrl = (url: string) => {
   try {
     assertOutboundUrl(url);
   } catch (error) {

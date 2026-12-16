@@ -14,6 +14,7 @@ import { advanceJob, callJob, slowCallJob } from '~/modules/automations/engine';
 import { broadcastRepeat } from '~/modules/broadcasts/repeating';
 import { BROADCAST_JOBS } from '~/modules/broadcasts/starting';
 import { fireJob } from '~/modules/automations/triggers';
+import { purchaseFetchJob } from '~/modules/ebarimt/purchaseFetch';
 import { ebarimtSyncJob } from '~/modules/ebarimt/sync';
 import { emailJob } from '~/modules/email/email';
 import { domainsSchedule } from '~/modules/email/domains';
@@ -49,6 +50,7 @@ export const JOBS = [
   smsJob,
   paymentCheckJob,
   ebarimtSyncJob,
+  purchaseFetchJob,
   msdOrderJob,
   pluginEventJob,
   pluginJob,

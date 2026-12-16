@@ -19,6 +19,13 @@ import {
   updateProductGroup,
   updateProductRule,
 } from '~/modules/ebarimt/products.service';
+import {
+  listPurchases,
+  purchaseLink,
+  removePurchaseLink,
+  requestPurchaseFetch,
+  savePurchaseLink,
+} from '~/modules/ebarimt/purchases.service';
 import { recordReceipt } from '~/modules/ebarimt/recordReceipt.service';
 import { taxInfo } from '~/modules/ebarimt/taxInfo.service';
 import {
@@ -80,4 +87,15 @@ export const ebarimtRouter = {
   removeProductGroup: scoped.ebarimt.removeProductGroup.handler(({ input }) =>
     removeProductGroup(db(), input.id),
   ),
+  purchaseLink: scoped.ebarimt.purchaseLink.handler(({ input }) => purchaseLink(db(), input)),
+  savePurchaseLink: unscoped.ebarimt.savePurchaseLink.handler(({ input }) =>
+    savePurchaseLink(input),
+  ),
+  removePurchaseLink: scoped.ebarimt.removePurchaseLink.handler(({ input }) =>
+    removePurchaseLink(db(), input),
+  ),
+  fetchPurchases: scoped.ebarimt.fetchPurchases.handler(({ input }) =>
+    requestPurchaseFetch(db(), input),
+  ),
+  purchases: scoped.ebarimt.purchases.handler(({ input }) => listPurchases(db(), input)),
 };
