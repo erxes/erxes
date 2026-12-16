@@ -58,6 +58,7 @@ describe("a contact picker's create row", () => {
     const container = page(
       inErxes(
         <SelectCustomer.Field
+          creatable
           contacts={contacts}
           value={undefined}
           onValueChange={onValueChange}
@@ -84,7 +85,7 @@ describe("a contact picker's create row", () => {
     const openNew = vi.fn<OpenNew>();
 
     const container = page(
-      inErxes(<SelectCompany.Field contacts={contacts} value={undefined} />, openNew),
+      inErxes(<SelectCompany.Field creatable contacts={contacts} value={undefined} />, openNew),
     );
 
     await openField(container);
@@ -94,9 +95,23 @@ describe("a contact picker's create row", () => {
     expect(openNew).toHaveBeenCalledWith('core:company', {}, expect.any(Function));
   });
 
+  it('is not there unless the page asks for it', async () => {
+    const container = page(
+      inErxes(<SelectCustomer.Field contacts={contacts} value={undefined} />, vi.fn<OpenNew>()),
+    );
+
+    await openField(container);
+    expect(document.querySelector('[cmdk-input]')).not.toBeNull();
+    expect(rows()).toEqual([]);
+  });
+
   it('is not there for a member who may not add contacts', async () => {
     const container = page(
-      inErxes(<SelectCustomer.Field contacts={contacts} value={undefined} />, vi.fn<OpenNew>(), []),
+      inErxes(
+        <SelectCustomer.Field creatable contacts={contacts} value={undefined} />,
+        vi.fn<OpenNew>(),
+        [],
+      ),
     );
 
     await openField(container);
@@ -105,7 +120,7 @@ describe("a contact picker's create row", () => {
   });
 
   it('is not there outside erxes, where nothing opens a draft', async () => {
-    page(<SelectCustomer.Content contacts={contacts} value={undefined} />);
+    page(<SelectCustomer.Content creatable contacts={contacts} value={undefined} />);
     await settle();
 
     expect(document.querySelector('[cmdk-input]')).not.toBeNull();
@@ -116,7 +131,12 @@ describe("a contact picker's create row", () => {
     page(
       inErxes(
         <Filter id="tr">
-          <SelectCustomer.FilterBar filterKey="customerId" label="Customer" contacts={contacts} />
+          <SelectCustomer.FilterBar
+            creatable
+            filterKey="customerId"
+            label="Customer"
+            contacts={contacts}
+          />
         </Filter>,
         vi.fn<OpenNew>(),
       ),
