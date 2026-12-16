@@ -90,6 +90,14 @@ export const ImageWidthButton = ({
             })}
             rightSection="px"
             onChange={(event) => setDraft(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              // Escape closes the field only, not a side panel or dialog the editor sits in.
+              if (event.key !== 'Escape') return;
+
+              event.preventDefault();
+              event.stopPropagation();
+              toggle(false);
+            }}
           />
         </Components.Generic.Form.Root>
       </Components.Generic.Popover.Content>
