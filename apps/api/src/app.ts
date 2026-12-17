@@ -29,6 +29,7 @@ import { broadcastLinksRouter } from '~/modules/broadcasts/broadcasts.http';
 import { emailEventsRouter } from '~/modules/email/events/events.http';
 import { automationHooksRouter } from '~/modules/automations/hooks.http';
 import { appHooksRouter } from '~/modules/integrations/appHooks.http';
+import { chatHooksRouter } from '~/modules/chat/bridges/hooks.http';
 import { oauthCallbackRouter } from '~/modules/integrations/oauth.http';
 import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
@@ -180,6 +181,9 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1', automationHooksRouter(limit.automationHooks));
 
   app.use('/core/v1', appHooksRouter(limit.appHooks));
+
+  // Bridged chat apps (Slack, Telegram, webhooks) post their channels' messages: raw bodies, no sign-in.
+  app.use('/core/v1', chatHooksRouter(limit.chatHooks));
 
   app.use('/core/v1', oauthCallbackRouter, githubAppRouter, mcpOAuthRouter);
 

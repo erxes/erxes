@@ -1380,6 +1380,13 @@
       "when": 1797410411326,
       "tag": "0196_erase_record_history_keeps_events",
       "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797489033918,
+      "tag": "0197_chat",
+      "breakpoints": true
     }
   ]
 }

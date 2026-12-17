@@ -17,6 +17,7 @@ export const CoreAppPath = z.enum(CORE_APP_PATHS);
 export type CoreAppPath = z.infer<typeof CoreAppPath>;
 
 const CORE_APP_PERMISSIONS: Record<CoreAppPath, string | null> = {
+  chat: null,
   contacts: null,
   products: null,
   automations: 'automations.view',

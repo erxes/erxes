@@ -59,6 +59,8 @@ export const CORE_NOTIFICATION_GROUPS = [
     label: 'Mentions',
     kinds: [
       'core.note.mentioned',
+      'core.chat.mentioned',
+      'core.chat.direct',
       'core.assistant.work',
       'core.assistant.escalation',
       'core.assistant.limit',

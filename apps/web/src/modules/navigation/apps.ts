@@ -4,6 +4,7 @@ import {
   IconBolt,
   IconBox,
   IconChartPie,
+  IconMessages,
   IconPackage,
   IconSettings,
   IconSpeakerphone,
@@ -36,6 +37,7 @@ export const SETTINGS_APP: NavApp = {
 };
 
 const CORE_APP_LOOKS: Record<CoreAppPath, Pick<NavApp, 'label' | 'icon'>> = {
+  chat: { label: 'Chat', icon: IconMessages },
   contacts: { label: 'Contacts', icon: IconAddressBook },
   products: { label: 'Products', icon: IconPackage },
   automations: { label: 'Automations', icon: IconBolt },

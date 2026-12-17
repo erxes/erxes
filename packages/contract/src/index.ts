@@ -190,6 +190,14 @@ export * from './supportAccess';
 
 export * from './tags';
 
+export * from './chat';
+
+export * from './chatBridges';
+
+export * from './chatMessages';
+
+export * from './chatShapes';
+
 export * from './secrets';
 
 export * from './units';
