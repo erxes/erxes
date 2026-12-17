@@ -31,13 +31,14 @@ const Root = ({
           anchor={anchor}
           side="top"
           sideOffset={0}
-          collisionPadding={0}
+          collisionPadding={8}
           className="isolate z-50"
         >
+          {/* No wider than the screen: a wider bar widens a phone's page and leaves the screen. */}
           <PopoverPrimitive.Popup
             initialFocus={!disableAutoFocus}
             aria-label={t('selection-actions', 'Actions for the selected records')}
-            className="data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
+            className="max-w-(--available-width) data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2"
           >
             {children}
           </PopoverPrimitive.Popup>
@@ -92,7 +93,7 @@ const Bar = ({ ref, className, ...props }: React.ComponentProps<'div'>) => {
     <div
       ref={ref}
       className={cn(
-        'relative flex items-center overflow-hidden rounded-lg p-1 shadow-focus bg-background gap-x-1',
+        'relative flex flex-wrap items-center justify-center overflow-hidden rounded-lg p-1 shadow-focus bg-background gap-1',
         className,
       )}
       {...props}
