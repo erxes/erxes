@@ -28,6 +28,8 @@ const AutomationsRoutes = lazyNamed(
   'AutomationsRoutes',
 );
 
+const ChatRoutes = lazyNamed(() => import('~/modules/chat/ChatRoutes'), 'ChatRoutes');
+
 const BroadcastsRoutes = lazyNamed(
   () => import('~/modules/broadcasts/BroadcastsRoutes'),
   'BroadcastsRoutes',
@@ -109,6 +111,7 @@ export const AppRoutes = () => (
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />
       <Route path="automations/*" element={<AutomationsRoutes />} />
+      <Route path="chat/*" element={<ChatRoutes />} />
       <Route path="broadcasts/*" element={<BroadcastsRoutes />} />
       <Route path="reports/*" element={<ReportsRoutes />} />
       <Route path="objects/*" element={<ObjectsRoutes />} />

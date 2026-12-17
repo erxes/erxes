@@ -1,0 +1,121 @@
+import type { ChatMessage, User } from '@erxes/core-contract';
+import { messageOf, orpc } from '@erxes/core-contract/client';
+import { IconFile, IconPaperclip } from '@tabler/icons-react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { memberName, Skeleton } from 'erxes-ui';
+import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
+
+// The Markdown renderer loads after the conversation shows; until then the text shows plain.
+const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
+  () => import('~/modules/assistant/Markdown'),
+  'Markdown',
+);
+
+const escapeForPattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The mentioned people's `@Name` in bold, so they stand out in the Markdown. */
+const withMentions = (body: string, mentioned: User[]) =>
+  mentioned.reduce((text, person) => {
+    const name = memberName(person);
+
+    return name
+      ? text.replace(new RegExp(`(^|\\s)@${escapeForPattern(name)}`, 'g'), `$1**@${name}**`)
+      : text;
+  }, body);
+
+const isImage = (contentType: string | null | undefined) => contentType?.startsWith('image/');
+
+/** A message's files: pictures as thumbnails, the rest as chips to download. */
+const MessageFiles = ({ fileIds }: { fileIds: string[] }) => {
+  const files = useQuery(
+    orpc.files.list.queryOptions({
+      input: fileIds.length ? { ids: fileIds.toSorted().join(',') } : skipToken,
+      select: (page) => page.data,
+    }),
+  );
+
+  if (!fileIds.length) return null;
+
+  if (files.isError)
+    return (
+      <p role="alert" className="text-xs text-destructive-text">
+        {messageOf(files.error)}
+      </p>
+    );
+
+  const images = (files.data ?? []).filter((file) => isImage(file.contentType));
+  const others = (files.data ?? []).filter((file) => !isImage(file.contentType));
+
+  return (
+    <div className="flex flex-col gap-2">
+      {files.isPending && <Skeleton className="h-24 w-40" />}
+      {images.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {images.map((file) => (
+            <a
+              key={file.id}
+              href={file.url}
+              target="_blank"
+              rel="noreferrer"
+              className="block overflow-hidden rounded-lg border bg-muted"
+            >
+              <img src={file.url} alt={file.name} className="max-h-56 max-w-80 object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
+      {others.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {others.map((file) => (
+            <a
+              key={file.id}
+              href={`${file.url}?download=1`}
+              className="flex h-9 max-w-72 items-center gap-2 rounded-md border bg-background px-2.5 text-sm hover:bg-accent"
+            >
+              <IconFile className="size-4 shrink-0 text-muted-foreground" />
+              <span className="truncate">{file.name}</span>
+              <IconPaperclip className="size-3 shrink-0 text-muted-foreground" />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** What a message says: Markdown with mentions, a deleted notice, and its files. */
+export const MessageBody = ({
+  message,
+  members,
+}: {
+  message: ChatMessage;
+  members: Map<string, User>;
+}) => {
+  const { t } = useTranslation('chat');
+
+  if (message.deletedAt)
+    return (
+      <p className="text-sm text-muted-foreground italic">
+        {t('deleted', 'This message was deleted.')}
+      </p>
+    );
+
+  const mentioned = message.mentions.flatMap((id) => {
+    const person = members.get(id);
+
+    return person ? [person] : [];
+  });
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <Suspense
+        fallback={<p className="text-sm whitespace-pre-wrap text-foreground/90">{message.body}</p>}
+      >
+        <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
+      </Suspense>
+      <MessageFiles fileIds={message.fileIds} />
+    </div>
+  );
+};

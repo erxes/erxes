@@ -27,6 +27,10 @@ export const paths = {
   assistantAgent: (agent: ChatAgentRef) =>
     `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
+  chat: {
+    home: '/chat',
+    channel: (channelId: string) => `/chat/${id(channelId)}`,
+  },
   contacts: {
     customers: '/contacts/customers',
     customer: (customerId: string) => `/contacts/customers/${id(customerId)}`,

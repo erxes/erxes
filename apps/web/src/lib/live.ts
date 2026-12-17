@@ -37,6 +37,8 @@ export const useLiveUpdates = () => {
     live.start();
 
     const unsubscribe = live.subscribe((message) => {
+      if (message.event === 'typing') return;
+
       if (message.event === 'resync') {
         refetch(client, isLive);
 
@@ -67,6 +69,8 @@ export const pluginLive = (
   listener: (message: { plugin: string; topics: string[] } | { resync: true }) => void,
 ) =>
   live.subscribe((message) => {
+    if (message.event === 'typing') return;
+
     if (message.event === 'resync') {
       listener({ resync: true });
 
@@ -86,4 +90,10 @@ export const pluginLive = (
     }
 
     for (const [plugin, topics] of byPlugin) listener({ plugin, topics });
+  });
+
+/** Someone typing in a chat conversation the member is in (`typing` on the live stream). */
+export const onTyping = (listener: (typing: { channelId: string; userId: string }) => void) =>
+  live.subscribe((message) => {
+    if (message.event === 'typing') listener(message.data);
   });
