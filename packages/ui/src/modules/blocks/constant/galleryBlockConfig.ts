@@ -1,5 +1,5 @@
 import type { ReactCustomBlockRenderProps } from '@blocknote/react';
-import { WATERMARK_STATES } from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+import { WATERMARK_STATES } from 'erxes-ui/modules/blocks/constant/imageProps';
 
 export const galleryBlockConfig = {
   type: 'gallery' as const,

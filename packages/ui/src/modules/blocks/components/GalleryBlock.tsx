@@ -1,6 +1,6 @@
 import { createReactBlockSpec } from '@blocknote/react';
 import { galleryBlockConfig } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
-import { getWatermark } from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+import { getWatermark } from 'erxes-ui/modules/blocks/constant/imageProps';
 import { parseGalleryLayout, type GalleryImage } from 'erxes-ui/modules/blocks/utils/galleryImages';
 import { GalleryBlockContent } from './GalleryBlockContent';
 import { GalleryExternalHtml } from './GalleryExternalHtml';

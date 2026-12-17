@@ -3,7 +3,7 @@ import {
   getImageRatio,
   getImageSize,
   getWatermark,
-} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+} from 'erxes-ui/modules/blocks/constant/imageProps';
 
 // HTML saved before placement and size were apart names one style for both: normal, wide,
 // float-left or float-right, in data-image-style or an erxes-editor-image--* class.

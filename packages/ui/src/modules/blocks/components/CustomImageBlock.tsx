@@ -9,13 +9,15 @@ import { Dialog } from 'erxes-ui/components/dialog';
 import { Spinner } from 'erxes-ui/components/spinner';
 import {
   customImageBlockConfig,
-  DEFAULT_IMAGE_WIDTH,
   getImageAlignment,
+  type ImageRenderProps,
+} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+import {
+  DEFAULT_IMAGE_WIDTH,
   getImageWidth,
   IMAGE_RATIO_CSS,
   type ImagePlacement,
-  type ImageRenderProps,
-} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+} from 'erxes-ui/modules/blocks/constant/imageProps';
 import { useBlockEditorEditable } from 'erxes-ui/modules/blocks/hooks/useBlockEditorEditable';
 import { useImageZoom } from 'erxes-ui/modules/blocks/hooks/useImageZoom';
 import { parseImageElement } from 'erxes-ui/modules/blocks/utils/parseImageElement';

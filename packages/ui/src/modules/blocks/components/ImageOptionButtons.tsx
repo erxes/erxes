@@ -17,7 +17,7 @@ import {
   type ImagePlacement,
   type ImageRatio,
   type ImageSize,
-} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+} from 'erxes-ui/modules/blocks/constant/imageProps';
 import { useSelectedImage } from 'erxes-ui/modules/blocks/hooks/toolbar/useSelectedImage';
 import { useEditorWatermark } from 'erxes-ui/modules/blocks/hooks/useEditorWatermark';
 import { ImageOptionMenu, type ImageOption } from './ImageOptionMenu';

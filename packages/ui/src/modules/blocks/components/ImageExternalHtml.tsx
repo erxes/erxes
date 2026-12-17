@@ -1,11 +1,13 @@
 import type { CSSProperties } from 'react';
+import type {
+  ImageAlignment,
+  ImageRenderProps,
+} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
 import {
   getImageWidth,
   IMAGE_RATIO_CSS,
-  type ImageAlignment,
   type ImagePlacement,
-  type ImageRenderProps,
-} from 'erxes-ui/modules/blocks/constant/imageBlockConfig';
+} from 'erxes-ui/modules/blocks/constant/imageProps';
 
 // Where an image in the text sits in the line, as the editor shows it.
 const ALIGNMENT_MARGIN: Record<ImageAlignment, string> = {
