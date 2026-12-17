@@ -7,6 +7,7 @@ import { madeAgentName } from './agent';
 import { agentOrThrow } from './agents.service';
 import { removeAgent as removeConversation } from './host';
 import { agentNamed } from './names';
+import { declaredAgent } from './pluginAgentScope';
 
 export const refuseUnknownCustomer = async (client: Db, customerId: string) => {
   const [found] = await client
@@ -19,20 +20,23 @@ export const refuseUnknownCustomer = async (client: Db, customerId: string) => {
 };
 
 /**
- * Fixes a conversation's plugin and customer on its first message, and refuses another plugin
- * or customer after that.
+ * The first message fixes the plugin, customer and knowledge source for this conversation.
  */
 export const openChat = async (
   client: Db,
-  input: Pick<typeof agentChats.$inferSelect, 'agentId' | 'key' | 'customerId'>,
+  input: Pick<typeof agentChats.$inferSelect, 'agentId' | 'key' | 'customerId' | 'knowledge'>,
 ) => {
   const { plugin } = caller('plugin');
 
   if (input.customerId !== null) await refuseUnknownCustomer(client, input.customerId);
 
+  if (input.knowledge && !(await declaredAgent(client, plugin, input.knowledge))) {
+    throw notFound('Agent knowledge endpoint');
+  }
+
   await client
     .insert(agentChats)
-    .values({ agentId: input.agentId, key: input.key, plugin, customerId: input.customerId })
+    .values({ ...input, plugin })
     .onConflictDoNothing();
 
   const [chat] = await client
@@ -42,6 +46,12 @@ export const openChat = async (
     .limit(1);
 
   if (!chat || chat.plugin !== plugin) throw notFound('Agent conversation');
+
+  if (chat.knowledge !== input.knowledge) {
+    const message = 'This conversation uses different knowledge. Start a new one';
+
+    throw fail('INVALID_INPUT', message, { issues: [{ path: ['knowledge'], message }] });
+  }
 
   if (chat.customerId !== input.customerId) {
     const message = 'This conversation is with another customer; start a new one';

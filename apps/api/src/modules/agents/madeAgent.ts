@@ -4,6 +4,8 @@ import { type Agent, madeAgentName } from './agent';
 import { agentSetup, servedSetup } from './agentSetup';
 import { chatOf, triedBy } from './agentChats.service';
 import { agentOrThrow, notifyRun } from './agents.service';
+import { pluginKnowledge } from './pluginAgentCall';
+import { declaredAgent } from './pluginAgentScope';
 
 /**
  * An agent an admin made. It calls the API by its key's rules, and with a portal also the
@@ -19,6 +21,7 @@ export const madeAgent = (id: string): Agent => ({
         const row = await agentOrThrow(tx, id);
         const chat = await chatOf(tx, id, scope.key);
         const tried = chat === null ? triedBy(scope.key) : null;
+        const url = chat?.knowledge ? await declaredAgent(tx, chat.plugin, chat.knowledge) : null;
 
         return agentSetup(tx, scope, {
           ...row,
@@ -29,6 +32,14 @@ export const madeAgent = (id: string): Agent => ({
           trusted: tried !== null,
           audience: 'customer',
           customerId: chat?.customerId ?? null,
+          ...(chat?.knowledge &&
+            url && {
+              searchKnowledge: pluginKnowledge(chat.plugin, url, scope.orgId, {
+                key: chat.knowledge,
+                instance: id,
+                conversation: scope.key,
+              }),
+            }),
           ...(chat && {
             finished: async ({ answer, blocks, handOff, usage }) => {
               const to = { agentId: id, plugin: chat.plugin, key: scope.key };

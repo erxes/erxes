@@ -142,6 +142,16 @@
         }
       }
     },
+    "lookup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/agents/{id}/identity"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

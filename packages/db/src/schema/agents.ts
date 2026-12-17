@@ -85,7 +85,7 @@ export const agents = pgTable(
 
 /**
  * One conversation of an agent, as a plugin keys it (frontline's conversation id): the plugin
- * that talks in it and the customer it is with. Both are fixed by its first message.
+ * that talks in it, its knowledge key and the customer. The first message fixes all three.
  */
 export const agentChats = pgTable(
   'agent_chats',
@@ -94,6 +94,7 @@ export const agentChats = pgTable(
     agentId: text().notNull(),
     key: text().notNull(),
     plugin: text().notNull(),
+    knowledge: text(),
     customerId: text(),
     createdAt: createdAt(),
   },

@@ -33,13 +33,18 @@ import { refuseOverLimit } from './usage';
 type Submit = InferContractRouterInputs<typeof coreContract>['agents']['submit'];
 
 /** A plugin's message into one conversation of an agent; the run goes on after this returns. */
-const submitToAgent = async ({ id, key, customerId, text, requestId }: Submit) => {
+const submitToAgent = async ({ id, key, customerId, knowledge, text, requestId }: Submit) => {
   const orgId = requestOrgId();
 
   await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
 
   const chat = await withOrg(orgId, (tx) =>
-    openChat(tx, { agentId: id, key, customerId: customerId ?? null }),
+    openChat(tx, {
+      agentId: id,
+      key,
+      customerId: customerId ?? null,
+      knowledge: knowledge ?? null,
+    }),
   );
 
   const scope = { orgId, key };
@@ -100,6 +105,7 @@ const runsOf = async (id: string, key: string | undefined) => {
 
 export const agentsRouter = {
   list: scoped.agents.list.handler(() => listAgents(db())),
+  lookup: scoped.agents.lookup.handler(({ input }) => agentOrThrow(db(), input.id)),
   get: unscoped.agents.get.handler(({ input }) => agentDetails(input.id)),
   create: scoped.agents.create.handler(({ input }) => createAgent(db(), input)),
   update: scoped.agents.update.handler(({ input: { id, ...input } }) =>

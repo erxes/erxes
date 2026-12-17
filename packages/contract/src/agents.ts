@@ -20,6 +20,7 @@ import {
   ApiKeyAreas,
   ApiKeyIntegrations,
   ApiKeyPlugins,
+  IntegrationKey,
   PluginName,
 } from './values';
 import { AssistantProvider } from './assistantProvider';
@@ -246,6 +247,16 @@ export const agentsContract = {
       description: "The organisation's agents",
     })
     .output(listOf(Agent)),
+  lookup: base
+    .route({
+      method: 'GET',
+      path: '/agents/{id}/identity',
+      summary: 'Look up an AI employee for a plugin',
+      description:
+        'A plugin with agents:run checks an employee in its organisation before linking it',
+    })
+    .input(z.object({ id: Id }))
+    .output(Agent.pick({ id: true, name: true })),
   get: base
     .route({
       method: 'GET',
@@ -334,10 +345,11 @@ export const agentsContract = {
       path: '/agents/{id}/conversations/{key}/messages',
       summary: 'Send a message to an agent',
       description:
-        'A plugin sends a message into one conversation of an agent, starting it on first use. customerId binds the conversation to that customer on its first message and must not change. The run happens on the server; core.agent.finished or core.agent.failed comes back to this plugin, and core.agent.handed_off after finished when the agent gives the conversation to a person. requestId makes a retry land once',
+        'The first message fixes the plugin, customerId and optional knowledge key for this conversation. Repeat them on each message. With agents:run, knowledge names a declared plugin agent whose signed knowledge callback receives the employee id as instance and the conversation key as conversation. Core keeps the employee instructions, model and memory. The plugin receives core.agent.finished or core.agent.failed, then core.agent.handed_off for a handoff. requestId makes a retry land once',
     })
     .input(
       ConversationRef.extend({
+        knowledge: IntegrationKey.optional(),
         customerId: Id.optional(),
         text: z.string().trim().min(1).max(20_000),
         requestId: z.string().min(1).max(128).optional(),

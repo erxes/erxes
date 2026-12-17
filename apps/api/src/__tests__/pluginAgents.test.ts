@@ -231,6 +231,10 @@ describe("plugins' own agents", () => {
 
     await adminDb().update(pluginInstallations).set({ grantedScopes: [] }).where(installation);
     await expect(ask('no-scope')).rejects.toMatchObject({ status: 403, code: 'SCOPE_REQUIRED' });
+    await expect(t.hr().agents.lookup({ id: 'hidden' })).rejects.toMatchObject({
+      status: 403,
+      code: 'SCOPE_REQUIRED',
+    });
     await adminDb()
       .update(pluginInstallations)
       .set({ grantedScopes: ['agents:run'] })
