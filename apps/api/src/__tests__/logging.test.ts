@@ -22,10 +22,10 @@ const Line = z.object({
     .object({
       method: z.string(),
       url: z.string(),
-      headers: z.record(z.string(), z.unknown()),
+      headers: z.never().optional(),
     })
     .optional(),
-  res: z.object({ statusCode: z.number() }).optional(),
+  res: z.object({ statusCode: z.number(), headers: z.never().optional() }).optional(),
 });
 
 const lines: string[] = [];
@@ -67,6 +67,8 @@ describe('request logs', () => {
       headers: {
         ...server.headers(token),
         cookie: 'erxes_session=cookie-secret-value',
+        'x-integration-key': 'integration-test-value',
+        referer: 'https://example.org/?code=referrer-test-value',
         'x-request-id': 'req-logging-test-1',
       },
     });
@@ -83,7 +85,6 @@ describe('request logs', () => {
       req: {
         method: 'GET',
         url: '/core/v1/users',
-        headers: { authorization: '[Redacted]', cookie: '[Redacted]' },
       },
       res: { statusCode: 200 },
     });
@@ -94,6 +95,8 @@ describe('request logs', () => {
 
     expect(output).not.toContain(token);
     expect(output).not.toContain('cookie-secret-value');
+    expect(output).not.toContain('integration-test-value');
+    expect(output).not.toContain('referrer-test-value');
   });
 
   it('gives a request without an id a new one', async () => {
@@ -106,7 +109,11 @@ describe('request logs', () => {
 
   it('writes a 4xx a procedure throws at info, with its code', async () => {
     const response = await fetch(server.url('/core/v1/users/no-such-user'), {
-      headers: { ...server.headers(token), 'x-request-id': 'req-logging-test-404' },
+      headers: {
+        ...server.headers(token),
+        'x-request-id': 'req-logging-test-404',
+        'content-disposition': 'attachment; filename="private-test-file"',
+      },
     });
 
     expect(response.status).toBe(404);
@@ -114,5 +121,6 @@ describe('request logs', () => {
     expect(parsedLines().filter((entry) => entry.code === 'NOT_FOUND')).toEqual([
       expect.objectContaining({ level: 30 }),
     ]);
+    expect(lines.join('')).not.toContain('private-test-file');
   });
 });
