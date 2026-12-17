@@ -1,19 +1,28 @@
 import { useRef } from 'react';
-import { cn } from 'erxes-ui/lib/utils';
 import { AttachmentPreview } from 'erxes-ui/modules/attachments/attachment-media';
 import type { GalleryRenderProps } from 'erxes-ui/modules/blocks/constant/galleryBlockConfig';
+import { useEditorWatermark } from 'erxes-ui/modules/blocks/hooks/useEditorWatermark';
 import { useGalleryUpload } from 'erxes-ui/modules/blocks/hooks/useGalleryUpload';
 import {
   keyGalleryImages,
+  moveGalleryImage,
   parseGalleryColumns,
   parseGalleryImages,
+  parseGalleryLayout,
+  type GalleryImage as GalleryImageValue,
+  type GalleryLayout,
 } from 'erxes-ui/modules/blocks/utils/galleryImages';
 import {
   GalleryColumnPicker,
-  GalleryItem,
   GalleryNoUploadHandler,
   GalleryUploadButton,
+  GalleryWatermarkSwitch,
 } from './GalleryBlockParts';
+import { GalleryLayoutPicker, GalleryView } from './GalleryLayouts';
+
+// An empty caption is no caption, so the saved HTML has no empty figcaption.
+const withCaption = ({ url }: GalleryImageValue, caption: string): GalleryImageValue =>
+  caption ? { url, caption } : { url };
 
 // Upload and column controls under an editable gallery.
 const GalleryEditBar = ({
@@ -21,8 +30,10 @@ const GalleryEditBar = ({
   editor,
   isEmpty,
   columns,
-}: GalleryRenderProps & { isEmpty: boolean; columns: number }) => {
+  layout,
+}: GalleryRenderProps & { isEmpty: boolean; columns: number; layout: GalleryLayout }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const watermarks = useEditorWatermark();
 
   const { uploading, upload } = useGalleryUpload({
     uploadFile: editor.uploadFile,
@@ -47,7 +58,7 @@ const GalleryEditBar = ({
   };
 
   return (
-    <div className="flex items-center gap-2 mt-2">
+    <div className="mt-2 flex flex-wrap items-center gap-2">
       <input
         ref={inputRef}
         type="file"
@@ -68,34 +79,40 @@ const GalleryEditBar = ({
       )}
 
       {!isEmpty && (
+        <GalleryLayoutPicker
+          layout={layout}
+          onChange={(next) => editor.updateBlock(block, { props: { layout: next } })}
+        />
+      )}
+
+      {!isEmpty && layout === 'grid' && (
         <GalleryColumnPicker
           columns={columns}
           onChange={(n) => editor.updateBlock(block, { props: { columns: String(n) } })}
+        />
+      )}
+
+      {!isEmpty && watermarks && (
+        <GalleryWatermarkSwitch
+          on={block.props.watermark === 'on'}
+          onChange={(on) => editor.updateBlock(block, { props: { watermark: on ? 'on' : 'off' } })}
         />
       )}
     </div>
   );
 };
 
-// parseGalleryColumns keeps a gallery at 2 to 4 columns.
-const GRID_COLUMNS: Record<number, string> = {
-  2: 'grid-cols-2',
-  3: 'grid-cols-3',
-  4: 'grid-cols-4',
-};
-
 export const GalleryBlockContent = (props: GalleryRenderProps) => {
   const { block, editor } = props;
   const keyedImages = keyGalleryImages(parseGalleryImages(block.props.images));
   const columns = parseGalleryColumns(block.props.columns);
+  const layout = parseGalleryLayout(block.props.layout);
   const readonly = !editor.isEditable;
   const isEmpty = keyedImages.length === 0;
+  const images = keyedImages.map(({ image }) => image);
 
-  const removeImage = (key: string) => {
-    const images = keyedImages.flatMap((keyed) => (keyed.key === key ? [] : [keyed.image]));
-
-    editor.updateBlock(block, { props: { images: JSON.stringify(images) } });
-  };
+  const save = (next: GalleryImageValue[]) =>
+    editor.updateBlock(block, { props: { images: JSON.stringify(next) } });
 
   if (readonly && isEmpty) return null;
 
@@ -103,27 +120,32 @@ export const GalleryBlockContent = (props: GalleryRenderProps) => {
     <div className="w-full my-1 select-none" contentEditable={false}>
       {!isEmpty && (
         <AttachmentPreview
-          images={keyedImages.map(({ image }) => ({
-            url: image.url,
-            name: image.caption ?? '',
-          }))}
+          images={images.map((image) => ({ url: image.url, name: image.caption ?? '' }))}
           renderThumbnails={(openPreview) => (
-            <div className={cn('grid gap-2', GRID_COLUMNS[columns])}>
-              {keyedImages.map(({ image, key }, index) => (
-                <GalleryItem
-                  key={key}
-                  image={image}
-                  readonly={readonly}
-                  onRemove={() => removeImage(key)}
-                  onPreview={() => openPreview(index)}
-                />
-              ))}
-            </div>
+            <GalleryView
+              layout={layout}
+              images={keyedImages}
+              columns={columns}
+              actions={{
+                count: images.length,
+                readonly,
+                captions: images.map((image) => image.caption ?? ''),
+                onZoom: openPreview,
+                onMove: (index, by) => save(moveGalleryImage(images, index, by)),
+                onCaption: (index, caption) =>
+                  save(
+                    images.map((image, at) => (at === index ? withCaption(image, caption) : image)),
+                  ),
+                onRemove: (index) => save(images.filter((_, at) => at !== index)),
+              }}
+            />
           )}
         />
       )}
 
-      {!readonly && <GalleryEditBar {...props} isEmpty={isEmpty} columns={columns} />}
+      {!readonly && (
+        <GalleryEditBar {...props} isEmpty={isEmpty} columns={columns} layout={layout} />
+      )}
     </div>
   );
 };

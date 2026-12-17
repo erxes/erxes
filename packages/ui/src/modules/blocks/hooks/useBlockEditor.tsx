@@ -9,6 +9,7 @@ import { readImage } from 'erxes-ui/utils/core';
 import { BLOCK_SCHEMA, TABLE_SCHEMA } from 'erxes-ui/modules/blocks/constant/blockEditorSchema';
 import type { IBlockEditor } from 'erxes-ui/modules/blocks/types/TextEditor';
 import { removeCodeFormattingFromHTML } from 'erxes-ui/modules/blocks/utils/removeCodeFormattingFromHTML';
+import { useEditorDictionary } from './useEditorDictionary';
 
 export const useBlockEditor = (args?: {
   initialContent?: Block[];
@@ -23,6 +24,7 @@ export const useBlockEditor = (args?: {
 
   const { toast } = useToast();
   const { t } = useTranslation('ui', { keyPrefix: 'editor' });
+  const dictionary = useEditorDictionary();
 
   const defaultUploadFile = async (file: File) => {
     try {
@@ -42,6 +44,7 @@ export const useBlockEditor = (args?: {
   const editor = useCreateBlockNote({
     schema: BLOCK_SCHEMA,
     tables: TABLE_SCHEMA,
+    dictionary,
     placeholders: {
       default: defaultPlaceholder,
     },
@@ -59,6 +62,12 @@ export const useBlockEditor = (args?: {
     resolveFileUrl: (url) => Promise.resolve(readImage(url)),
     initialContent,
   });
+
+  // BlockNote reads its dictionary when the editor is made; a language picked later replaces its
+  // texts in place, so the toolbars show it the next time they draw.
+  useEffect(() => {
+    Object.assign(editor.dictionary, dictionary);
+  }, [editor, dictionary]);
 
   const describedBy = field['aria-describedby'];
   const invalid = field['aria-invalid'];

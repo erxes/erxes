@@ -134,39 +134,141 @@
     "add-images": "Add images to gallery",
     "add-more": "Add more",
     "block-type": "Block type",
+    "blocknote": {
+      "add": {
+        "image": "Add image",
+        "video": "Add video",
+        "audio": "Add audio",
+        "file": "Add file"
+      },
+      "align-center": "Align text center",
+      "align-justify": "Justify text",
+      "align-left": "Align text left",
+      "align-right": "Align text right",
+      "bold": "Bold",
+      "caption": "Edit caption",
+      "code": "Code",
+      "colors": "Colors",
+      "delete": {
+        "image": "Delete image",
+        "video": "Delete video",
+        "audio": "Delete audio",
+        "file": "Delete file"
+      },
+      "download": {
+        "image": "Download image",
+        "video": "Download video",
+        "audio": "Download audio",
+        "file": "Download file"
+      },
+      "edit": "Edit",
+      "edit-link": "Edit link",
+      "embed": "Embed",
+      "embed-type": {
+        "image": "Embed image",
+        "video": "Embed video",
+        "audio": "Embed audio",
+        "file": "Embed file"
+      },
+      "italic": "Italic",
+      "link": "Create link",
+      "link-title": "Edit title",
+      "link-url": "Edit URL",
+      "merge-cells": "Merge cells",
+      "nest": "Nest block",
+      "open-link": "Open in new tab",
+      "preview-toggle": "Toggle preview",
+      "remove-link": "Remove link",
+      "rename": {
+        "image": "Rename image",
+        "video": "Rename video",
+        "audio": "Rename audio",
+        "file": "Rename file"
+      },
+      "replace": {
+        "image": "Replace image",
+        "video": "Replace video",
+        "audio": "Replace audio",
+        "file": "Replace file"
+      },
+      "strike": "Strike",
+      "underline": "Underline",
+      "unnest": "Unnest block",
+      "upload": "Upload",
+      "upload-error": "Error: Upload failed",
+      "upload-type": {
+        "image": "Upload image",
+        "video": "Upload video",
+        "audio": "Upload audio",
+        "file": "Upload file"
+      },
+      "url": "Enter URL"
+    },
+    "cancel": "Cancel",
+    "caption": "Caption",
+    "caption-hint": "Shown under the picture, and read out for it.",
     "columns": "{{count}} columns",
     "default": "Default",
     "delete-table": "Delete table",
+    "edit-caption": "Edit caption",
     "font": "Font",
     "font-size": "Font size",
     "gallery": "Gallery",
     "gallery-hint": "Insert a multi-image gallery grid",
+    "gallery-layout": {
+      "carousel": "Carousel",
+      "grid": "Grid",
+      "thumbnails": "Carousel with thumbnails"
+    },
     "gallery-upload-failed": "Could not upload these gallery images",
     "header-column": "Header column",
     "header-row": "Header row",
-    "image": "Image",
+    "image-options": "Image options",
+    "image-pixel-size": "{{width}} × {{height}} px",
+    "image-placement": {
+      "inline": "In the text",
+      "label": "Placement",
+      "left": "Left",
+      "right": "Right"
+    },
     "image-preview": "Image preview",
-    "image-style": {
-      "float-left": "Float Left",
-      "float-right": "Float Right",
-      "label": "Image style",
-      "normal": "Normal",
-      "wide": "Wide"
+    "image-ratio": {
+      "label": "Ratio",
+      "original": "Original"
+    },
+    "image-size": {
+      "custom": "Custom",
+      "default": "Default",
+      "full": "Full width",
+      "label": "Size",
+      "pixels": "{{width}} px",
+      "range": "Width in pixels, {{min}} to {{max}}",
+      "width": "Width in pixels"
     },
     "loading-commands": "Loading commands…",
     "loading-people": "Loading people…",
+    "move-image-back": "Move back",
+    "move-image-forward": "Move forward",
+    "next-image": "Next image",
     "no-commands": "No commands found.",
     "no-people": "No one found.",
     "no-upload": "Uploading images is not available here",
     "placeholder": "Type “/” for commands…",
     "preview-image": "Preview image",
+    "previous-image": "Previous image",
     "remove-image": "Remove image",
+    "save-caption": "Save",
+    "show-image": "Show image {{number}}",
     "size-number": "Enter a number",
     "size-range": "Enter a whole number from {{min}} to {{max}}",
     "upload-failed": "Could not upload the file",
     "upload-failed-reason": "Upload failed",
     "uploading": "Uploading…",
-    "video": "Video"
+    "video": "Video",
+    "watermark": "Watermark",
+    "watermark-off": "Watermark off",
+    "watermark-on": "Watermark on",
+    "zoom-image": "Zoom"
   },
   "field": {
     "save": "Save"

@@ -25,6 +25,11 @@ export interface BlockEditorProps {
   formattingToolbar?: boolean;
   linkToolbar?: boolean;
   slashMenuOnTop?: boolean;
+  /**
+   * The website watermarks its images: each image and gallery gets a Watermark switch, on by
+   * default. One turned off saves its `<img>` elements with `data-watermark="off"`.
+   */
+  watermark?: boolean;
 }
 
 export interface IEditorProps {

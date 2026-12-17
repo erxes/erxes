@@ -1,4 +1,5 @@
 import type { ReactCustomBlockRenderProps } from '@blocknote/react';
+import { WATERMARK_STATES } from 'erxes-ui/modules/blocks/constant/imageProps';
 
 export const galleryBlockConfig = {
   type: 'gallery' as const,
@@ -9,6 +10,15 @@ export const galleryBlockConfig = {
     },
     columns: {
       default: '3' as string,
+    },
+    // How the images are laid out; see GALLERY_LAYOUTS.
+    layout: {
+      default: 'grid' as string,
+    },
+    // Whether a website watermarks the images; see WATERMARK_STATES.
+    watermark: {
+      default: WATERMARK_STATES[0],
+      values: WATERMARK_STATES,
     },
   },
   content: 'none' as const,

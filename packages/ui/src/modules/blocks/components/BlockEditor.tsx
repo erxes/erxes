@@ -1,6 +1,8 @@
 // BlockNote's styles and ours for its markup load with the editor's chunk, not with every page.
 import '../editor.css';
 import { BlockEditorEditableContext } from '../hooks/useBlockEditorEditable';
+import { EditorWatermarkContext } from '../hooks/useEditorWatermark';
+import { ImageZoomProvider } from '../hooks/useImageZoom';
 import { useState } from 'react';
 import { SuggestionMenuController, TableHandlesController } from '@blocknote/react';
 import {
@@ -90,6 +92,7 @@ export const BlockEditor = ({
   slashMenuOnTop = false,
   additionalSlashMenuItems,
   mentionItems,
+  watermark = false,
 }: BlockEditorProps) => {
   const theme = useAtomValue(themeState);
   const [focus, setFocus] = useState(false);
@@ -101,7 +104,10 @@ export const BlockEditor = ({
   );
 
   return (
+    // BlockNote's caption and link popovers are small forms of their own. React passes their
+    // submit on to a form around the editor, so Enter there would submit the page's form too.
     <div
+      onSubmit={(event) => event.stopPropagation()}
       onKeyDownCapture={onKeyDownCapture}
       onKeyUpCapture={onKeyUpCapture}
       onMouseDownCapture={keepSelectionOnToolbarClick}
@@ -109,41 +115,45 @@ export const BlockEditor = ({
       className={cn(blockEditorVariants({ variant }), className)}
     >
       <BlockEditorEditableContext.Provider value={editable}>
-        <BlockNoteView
-          theme={theme === 'system' ? undefined : theme}
-          editor={editor}
-          slashMenu={false}
-          sideMenu={sideMenu}
-          linkToolbar={linkToolbar}
-          onFocus={() => {
-            setFocus(true);
-            onFocus?.();
-          }}
-          onBlur={() => {
-            setFocus(false);
-            onBlur?.();
-          }}
-          editable={editable}
-          onChange={() => {
-            clearMarksAfterDelete();
-            onChange?.();
-          }}
-          comments={false}
-          formattingToolbar={false}
-          tableHandles={false}
-          shadCNComponents={editorUIComponents}
-          style={style}
-        >
-          <SuggestionMenus
-            editor={editor}
-            additionalSlashMenuItems={additionalSlashMenuItems}
-            mentionItems={mentionItems}
-            onTop={slashMenuOnTop}
-          />
-          {formattingToolbar && <Toolbar />}
-          <TableHandlesController tableHandle={TableHandleWithRemove} />
-          {children}
-        </BlockNoteView>
+        <EditorWatermarkContext.Provider value={watermark}>
+          <ImageZoomProvider>
+            <BlockNoteView
+              theme={theme === 'system' ? undefined : theme}
+              editor={editor}
+              slashMenu={false}
+              sideMenu={sideMenu}
+              linkToolbar={linkToolbar}
+              onFocus={() => {
+                setFocus(true);
+                onFocus?.();
+              }}
+              onBlur={() => {
+                setFocus(false);
+                onBlur?.();
+              }}
+              editable={editable}
+              onChange={() => {
+                clearMarksAfterDelete();
+                onChange?.();
+              }}
+              comments={false}
+              formattingToolbar={false}
+              tableHandles={false}
+              shadCNComponents={editorUIComponents}
+              style={style}
+            >
+              <SuggestionMenus
+                editor={editor}
+                additionalSlashMenuItems={additionalSlashMenuItems}
+                mentionItems={mentionItems}
+                onTop={slashMenuOnTop}
+              />
+              {formattingToolbar && <Toolbar />}
+              <TableHandlesController tableHandle={TableHandleWithRemove} />
+              {children}
+            </BlockNoteView>
+          </ImageZoomProvider>
+        </EditorWatermarkContext.Provider>
       </BlockEditorEditableContext.Provider>
     </div>
   );
