@@ -9,6 +9,8 @@ import { Filter } from 'erxes-ui/modules/filter/components/Filter';
 import { useFilterContext } from 'erxes-ui/modules/filter/hooks/useFilterContext';
 import { PopoverScoped } from 'erxes-ui/modules/hotkey/components/PopoverScoped';
 import { RecordTableInlineCell } from 'erxes-ui/modules/record-table/components/RecordTableCellInline';
+import { useOpenRecord } from 'erxes-ui/modules/records/openRecord';
+import { usePermissionCheck } from 'erxes-ui/utils/session';
 import {
   idsOf,
   type ListState,
@@ -27,13 +29,30 @@ export interface PickerFamilySpec<P, T> extends PickerLook<T> {
   /** The records to pick from for `search`. */
   useList: (props: P, search: string) => ListState<T>;
   useTexts: () => PickerTexts;
+  /**
+   * The record type a member who may do `action` makes from the list's last row: a draft in
+   * core's side panel, picked once saved. Filters only pick.
+   */
+  create?: { contentType: string; action: string };
 }
 
 /** A family's value and list, which its cells, fields and filter parts put in their popovers. */
 interface Parts<Q> {
   Value: ComponentType<Q>;
   Content: ComponentType<Q & { onPick?: () => void }>;
+  /** The list without its create row, for the filter parts. */
+  PickOnly: ComponentType<Q & { onPick?: () => void }>;
 }
+
+/** Opens a draft of `create`'s type that `pick` gets once saved; none for a member who may not. */
+const useCreate = (create: PickerFamilySpec<never, never>['create']) => {
+  const { openNew, canOpen } = useOpenRecord();
+  const { hasActionPermission } = usePermissionCheck();
+
+  if (!create || !canOpen || !hasActionPermission(create.action)) return undefined;
+
+  return (pick: (id: string) => void) => openNew(create.contentType, {}, pick);
+};
 
 /** A single pick closes the list; in `multiple` it stays open for more, as 3.x's did. */
 const closeOnPick = (picker: PickerProps, setOpen: (open: boolean) => void) =>
@@ -120,7 +139,7 @@ const PickerFilterView = <P,>({
 
   return (
     <Filter.View filterKey={filterKey}>
-      <parts.Content
+      <parts.PickOnly
         {...source}
         mode={mode}
         value={mode === 'single' ? ids?.[0] : (ids ?? [])}
@@ -164,7 +183,7 @@ const PickerFilterBar = <P,>({
           <parts.Value {...source} value={value} mode={mode} />
         </Popover.Trigger>
         <Combobox.Content>
-          <parts.Content
+          <parts.PickOnly
             {...source}
             mode={mode}
             value={value}
@@ -190,7 +209,10 @@ export const pickerFamily = <P extends object, T>(
     return <PickerValueView {...props} look={spec} texts={texts} byId={byId} loading={loading} />;
   };
 
-  const Content = (props: P & PickerProps & { onPick?: () => void }) => {
+  const List = (
+    props: P &
+      PickerProps & { onPick?: () => void; onCreate?: (pick: (id: string) => void) => void },
+  ) => {
     const [search, setSearch] = useState('');
     const texts = spec.useTexts();
     const { byId } = spec.useById(props, idsOf(props.value));
@@ -209,7 +231,11 @@ export const pickerFamily = <P extends object, T>(
     );
   };
 
-  const parts: Parts<P & PickerProps> = { Value, Content };
+  const Content = (props: P & PickerProps & { onPick?: () => void }) => (
+    <List {...props} onCreate={useCreate(spec.create)} />
+  );
+
+  const parts: Parts<P & PickerProps> = { Value, Content, PickOnly: List };
 
   return {
     /** The searchable list alone, for a popover of the page's own. */

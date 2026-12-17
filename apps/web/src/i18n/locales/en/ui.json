@@ -53,6 +53,7 @@
     }
   },
   "company": {
+    "create": "New company",
     "search": "Search companies",
     "select": "Select Companies",
     "selected": "{{count}} companies"
@@ -87,6 +88,7 @@
     "select": "Select currency"
   },
   "customer": {
+    "create": "New customer",
     "search": "Search customers",
     "select": "Select Customers",
     "selected": "{{count}} customers"

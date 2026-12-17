@@ -324,6 +324,8 @@ export { EbarimtLineTaxInfo, EbarimtTaxInfo, taxOfLine } from './ebarimtTaxInfo'
 
 export {
   EbarimtReceiptDay,
+  EbarimtReceiptDetail,
+  EbarimtReceiptLine,
   EbarimtReceiptFilters,
   EbarimtReceiptQuery,
 } from './ebarimtReceiptList';
