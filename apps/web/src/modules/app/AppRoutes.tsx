@@ -28,7 +28,15 @@ const AutomationsRoutes = lazyNamed(
   'AutomationsRoutes',
 );
 
-const ChatRoutes = lazyNamed(() => import('~/modules/chat/ChatRoutes'), 'ChatRoutes');
+// Chat's words load beside its code: its system lines and setup steps are keys, not English.
+const ChatRoutes = lazyNamed(async () => {
+  const [routes] = await Promise.all([
+    import('~/modules/chat/ChatRoutes'),
+    i18n.loadNamespaces('chat'),
+  ]);
+
+  return routes;
+}, 'ChatRoutes');
 
 const BroadcastsRoutes = lazyNamed(
   () => import('~/modules/broadcasts/BroadcastsRoutes'),
