@@ -85,12 +85,18 @@ END $lock$;
 
 /**
  * Under row level security Postgres checks the policies before a query's own conditions,
- * unless their functions are LEAKPROOF, so no index can serve `lower(email) = …`, `LIKE` or
- * `ILIKE`: an email lookup, the search box and a "contains" filter read every row of the
- * organisation. These functions reveal nothing but their result (a malformed pattern's error
- * depends on the pattern alone).
+ * unless their functions are LEAKPROOF, so no index can serve `lower(email) = …`, `LIKE`,
+ * `ILIKE` or a full-text `tsvector @@ tsquery`: an email lookup, the search box, a "contains"
+ * filter and a plugin's word search over a stored tsvector read every row of the organisation.
+ * These functions reveal nothing but their result (a malformed pattern's error depends on the
+ * pattern alone; a tsquery is parsed before it meets a row).
  */
-export const LEAKPROOF_FUNCTIONS = ['lower(text)', 'textlike(text,text)', 'texticlike(text,text)'];
+export const LEAKPROOF_FUNCTIONS = [
+  'lower(text)',
+  'textlike(text,text)',
+  'texticlike(text,text)',
+  'ts_match_vq(tsvector,tsquery)',
+];
 
 const leakproofList = `ARRAY[${LEAKPROOF_FUNCTIONS.map((fn) => `'${fn}'`).join(', ')}]::regprocedure[]`;
 
