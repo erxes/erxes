@@ -103,13 +103,18 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: postgres
-        ports: ['5432:5432']
+        # Any free port: shards that share a self-hosted runner's server each start their own.
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATA_TEST_URL: ${{ inputs.database-url || 'postgres://ci:ci-only-password@127.0.0.1:5432/postgres' }}
       MUTATE_FILES: ${{ matrix.mutate }}
     steps:
+      - name: The tests' database
+        env:
+          DATABASE_URL: ${{ inputs.database-url }}
+          SERVICE_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: echo "DATA_TEST_URL=${DATABASE_URL:-postgres://ci:ci-only-password@127.0.0.1:$SERVICE_PORT/postgres}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
