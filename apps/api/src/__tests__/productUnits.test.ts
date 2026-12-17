@@ -9,26 +9,27 @@ describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
 
-  it('keeps several barcodes, each on one product, and finds a product by any of them', async () => {
+  it('keeps several barcodes, each once, and finds every product by any of them', async () => {
     const tea = await t.owner().products.create({
       kind: 'goods',
       name: 'Green tea',
       shortName: 'Tea',
-      barcodes: ['111', '222'],
+      barcodes: ['111', '222', '111'],
     });
 
     expect(tea).toMatchObject({ shortName: 'Tea', barcodes: ['111', '222'], barcode: '111' });
-    await expect(
-      t.owner().products.create({ kind: 'goods', name: 'Copy', barcodes: ['333', '222'] }),
-    ).rejects.toMatchObject({
-      status: 409,
-      code: 'TAKEN',
-      data: { field: 'barcodes', id: tea.id, values: ['222'] },
-    });
+
+    // The same goods kept apart by unit: another product with one of its barcodes.
+    const box = await t
+      .owner()
+      .products.create({ kind: 'goods', name: 'Tea box', barcodes: ['333', '222'] });
 
     const found = async (search: string) =>
-      (await t.owner().products.list({ search })).data.map((p) => p.id);
+      (await t.owner().products.list({ search })).data.map((p) => p.id).toSorted();
 
+    expect(await found('222')).toEqual([tea.id, box.id].toSorted());
+    expect(await found('333')).toEqual([box.id]);
+    await t.owner().products.archive({ id: box.id });
     expect(await found('222')).toEqual([tea.id]);
     expect(await found('tea')).toEqual([tea.id]);
     expect(await found('22')).toEqual([]);
@@ -88,17 +89,32 @@ describe('product barcodes, units and codes', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it('gives a barcode to one product when two saves race for it', async () => {
-    const saves = await Promise.allSettled(
-      ['Cola', 'Fanta', 'Sprite'].map((name) =>
+  it('lists the products that share a barcode, and lets a product reorder its own', async () => {
+    // Two saves of one barcode at once both keep it.
+    const pair = await Promise.all(
+      ['Cola', 'Cola 6-pack'].map((name) =>
         t.owner().products.create({ kind: 'goods', name, barcodes: ['4800001'] }),
       ),
     );
 
-    expect(saves.filter((save) => save.status === 'fulfilled')).toHaveLength(1);
+    const sprite = await t
+      .owner()
+      .products.create({ kind: 'goods', name: 'Sprite', barcodes: ['4800002'] });
 
-    for (const save of saves.filter((one) => one.status === 'rejected'))
-      expect(save.reason).toMatchObject({ status: 409, code: 'TAKEN' });
+    const duplicated = async (value: boolean) =>
+      (
+        await t.owner().products.list({
+          filter: JSON.stringify({
+            match: 'all',
+            rules: [{ path: 'subject.duplicatedBarcodes', op: 'eq', value }],
+          }),
+        })
+      ).data
+        .map((product) => product.id)
+        .toSorted();
+
+    expect(await duplicated(true)).toEqual(pair.map((product) => product.id).toSorted());
+    expect(await duplicated(false)).toContain(sprite.id);
 
     // A product reorders its own barcodes: the first is the receipt's.
     const juice = await t

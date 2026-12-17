@@ -83,8 +83,9 @@ export const Product = createSelectSchema(products, {
   })
   .extend({
     /**
-     * Every barcode it is sold under, the receipt's first; none is on two products. Packs or
-     * flavours that share its stock and price; a version with its own is a variant.
+     * Every barcode it is sold under, the receipt's first, each once. Packs or flavours that
+     * share its stock and price; a version with its own is a variant. Another product may have
+     * the same barcode (the same goods kept apart by unit or for the books).
      */
     barcodes: z.array(z.string()),
     /** Deprecated: the first of `barcodes`, or null. Read `barcodes`. */
@@ -160,7 +161,7 @@ const ProductFields = createUpdateSchema(products, {
     plugins: true,
   })
   .extend({
-    /** The barcodes it has after the change, in order. 409 TAKEN when another product has one. */
+    /** The barcodes it has after the change, in order; a repeat is dropped. Other products may share them. */
     barcodes: z.array(Barcode).max(50).optional(),
     /** Deprecated: sets the first of `barcodes` (`null` removes it). Send `barcodes`. */
     barcode: Barcode.nullable().optional().meta({ deprecated: true }),
@@ -263,7 +264,7 @@ export const productsContract = {
       successStatus: 201,
       summary: 'Add a product',
       description:
-        "409 TAKEN for a code or barcode, with the existing product's id in `data.id` (a plugin can `use` it instead); 400 INVALID_CATEGORY, INVALID_FILE, PLUGIN_NOT_INSTALLED",
+        "409 TAKEN for a code, with the existing product's id in `data.id` (a plugin can `use` it instead); barcodes may repeat across products. 400 INVALID_CATEGORY, INVALID_FILE, PLUGIN_NOT_INSTALLED",
     })
     .input(ProductFields.required({ kind: true, name: true }))
     .output(ProductWithValues),

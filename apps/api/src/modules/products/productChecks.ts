@@ -7,11 +7,11 @@ import {
   productCategories,
   products,
 } from '@erxes/core-db';
-import { and, eq, getTableColumns, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm';
 import { tagIdsColumn } from '~/modules/tags/tagLinks';
 import { fail, notFound } from '~/http/errors';
 import { unique } from '~/lib/contacts';
-import { barcodeOwner, barcodesColumn, firstBarcode } from './productBarcodes';
+import { barcodesColumn, firstBarcode } from './productBarcodes';
 
 /** A product's columns, its barcodes (and the first, deprecated) and its tag ids. */
 export const productColumns = {
@@ -120,41 +120,23 @@ export const checkSubUnits = (unit: string, subUnits: ProductSubUnit[]) => {
 };
 
 /**
- * 409 TAKEN when another product has the code or one of the barcodes, with its id
- * (`data.id`): a plugin syncing its own catalog starts using that product instead of
- * making a copy. When two saves of the same barcode race, the table's unique key stops the second.
+ * 409 TAKEN when another product has the code, with its id (`data.id`): a plugin syncing its
+ * own catalog starts using that product instead of making a copy. Barcodes may repeat across
+ * products. When two saves of the same code race, the table's unique key stops the second.
  */
-export const checkUnique = async (
-  client: Db,
-  input: { code?: string | null; barcodes?: string[] },
-  self?: string,
-  /** The input field a taken barcode is reported under: `barcode` when sent the deprecated way. */
-  barcodeField: 'barcodes' | 'barcode' = 'barcodes',
-) => {
-  const same = (match: SQL) =>
-    client
-      .select({ id: products.id })
-      .from(products)
-      .where(and(match, self ? ne(products.id, self) : undefined))
-      .limit(1)
-      .then(([row]) => row?.id);
+export const checkUnique = async (client: Db, code: string | null | undefined, self?: string) => {
+  if (!code) return;
 
-  const byCode = input.code
-    ? await same(sql`lower(${products.code}) = lower(${input.code})`)
-    : undefined;
-
-  if (byCode) {
-    throw fail('TAKEN', 'Another product has this code', { field: 'code', id: byCode });
-  }
-
-  const barcodes = unique(input.barcodes ?? []);
-
-  if (!barcodes.length) return;
-
-  const taken = await barcodeOwner(client, barcodes, self);
+  const [taken] = await client
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(sql`lower(${products.code}) = lower(${code})`, self ? ne(products.id, self) : undefined),
+    )
+    .limit(1);
 
   if (taken) {
-    throw fail('TAKEN', 'Another product has this barcode', { field: barcodeField, ...taken });
+    throw fail('TAKEN', 'Another product has this code', { field: 'code', id: taken.id });
   }
 };
 

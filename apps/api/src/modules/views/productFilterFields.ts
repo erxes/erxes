@@ -1,6 +1,6 @@
 import { type Db, PRODUCT_KINDS, productCategories, products } from '@erxes/core-db';
 import { asc, type SQL, sql } from 'drizzle-orm';
-import { barcodesText } from '~/modules/products/productBarcodes';
+import { barcodesText, duplicatedBarcodes } from '~/modules/products/productBarcodes';
 import { field, type FieldSpec } from './fieldSpec';
 import { textArray } from '@erxes/plugin-sdk/filter';
 
@@ -72,6 +72,7 @@ export const productFields = async (client: Db): Promise<FieldSpec[]> => [
   field('shortName', 'Short name', 'text', sql`${products.shortName}`),
   field('code', 'Code', 'text', sql`${products.code}`),
   field('barcode', 'Barcode', 'text', barcodesText(products.id)),
+  field('duplicatedBarcodes', 'Duplicated barcodes', 'boolean', duplicatedBarcodes(products.id)),
   field('kind', 'Type', 'select', sql`${products.kind}`, { options: [...PRODUCT_KINDS] }),
   await categoryField(client),
   field('price', 'Price', 'number', sql`${products.price}`),

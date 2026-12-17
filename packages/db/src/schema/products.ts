@@ -131,9 +131,6 @@ export const products = pgTable(
     uniqueIndex('core_products_org_code_key')
       .on(table.orgId, sql`lower(${table.code})`)
       .where(sql`${table.code} IS NOT NULL`),
-    uniqueIndex('core_products_org_barcode_key')
-      .on(table.orgId, table.barcode)
-      .where(sql`${table.barcode} IS NOT NULL`),
     // In the list's order (newest first, as keysetPage sorts), so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
     // Search: "contains" on the names and the code. Each branch of the search has an index, so
@@ -175,7 +172,8 @@ export const products = pgTable(
 /**
  * The barcodes a product is sold under, in its order: the first is the one a receipt shows.
  * Packs or flavours that share the product's stock and price are more barcodes on it; a version
- * with its own stock or price is a variant (`parentId`). No barcode is on two products.
+ * with its own stock or price is a variant (`parentId`). A product has each barcode once; two
+ * products may share one, as goods kept apart by unit or for the books.
  */
 export const productBarcodes = pgTable(
   'product_barcodes',
@@ -188,7 +186,8 @@ export const productBarcodes = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.productId, table.position], name: 'core_product_barcodes_pkey' }),
-    uniqueIndex('core_product_barcodes_org_barcode_key').on(table.orgId, table.barcode),
+    unique('core_product_barcodes_product_barcode_key').on(table.productId, table.barcode),
+    index('core_product_barcodes_org_barcode_idx').on(table.orgId, table.barcode),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],

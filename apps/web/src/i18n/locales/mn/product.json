@@ -40,7 +40,6 @@
     "remove": "{{barcode}}-г хасах"
   },
   "errors": {
-    "barcode-taken": "{{barcodes}} баркод өөр бүтээгдэхүүнд байна.",
     "category-code-exists": "Энэ кодтой өөр ангилал байна.",
     "category-name-exists": "Энд ийм нэртэй кодгүй ангилал байна. Код өгнө үү.",
     "category-has-children": "Эхлээд дэд ангиллуудыг зөөх эсвэл устгана уу.",
