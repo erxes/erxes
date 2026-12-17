@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReturnTrip } from '~/modules/navigation/returnTrip';
 import { useCreatedPanelRecord } from '~/modules/side-panel/useCreatedPanelRecord';
-import { useSidePanel } from '~/modules/side-panel/useSidePanel';
+import { useSidePanel, useSidePanelDraftOf } from '~/modules/side-panel/useSidePanel';
 import type { Integration } from '../integrations/catalog';
 import { CredentialsHelp } from '../integrations/ConnectionFields';
 import { IntegrationMark, useIntegrationText } from '../integrations/IntegrationStatusBadge';
@@ -21,25 +21,19 @@ const useLeavePanel = () => {
   return () => (canGoBack ? back() : close());
 };
 
-const useConnected = (onConnected: ((connectionId: string) => void) | undefined) => {
+const useConnected = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
   const { toast } = useToast();
   const showCreated = useCreatedPanelRecord(CONNECTION_CONTENT_TYPE);
-  const leave = useLeavePanel();
+  // A picker that opened the draft picks the connection; it takes no detour back.
+  const picking = Boolean(useSidePanelDraftOf(CONNECTION_CONTENT_TYPE)?.onCreated);
   const returnTrip = useReturnTrip();
 
   return {
     onConnected: (connection: { id: string; name: string }) => {
       toast({ title: t('added', '{{name}} is connected', { name: connection.name }) });
 
-      if (!onConnected) {
-        if (!returnTrip()) showCreated(connection.id);
-
-        return;
-      }
-
-      onConnected(connection.id);
-      leave();
+      if (picking || !returnTrip()) showCreated(connection.id);
     },
     onError: (error: Error) =>
       toast({
@@ -52,17 +46,15 @@ const useConnected = (onConnected: ((connectionId: string) => void) | undefined)
 
 const ConnectForm = ({
   integration,
-  onConnected,
   onCancel,
 }: {
   integration: Integration;
-  onConnected: ((connectionId: string) => void) | undefined;
   onCancel: () => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations.connection' });
   const { toast } = useToast();
   const brand = useIntegrationText()(integration).name;
-  const form = useKeysForm(integration, useConnected(onConnected));
+  const form = useKeysForm(integration, useConnected());
 
   if (form.scope === 'org' && connectsThroughApp(integration.key))
     return (
@@ -162,7 +154,7 @@ const ServiceChooser = ({
 };
 
 export const ConnectionPanelNew = () => {
-  const { integration: wanted, category, onConnected } = useConnectionDraft();
+  const { integration: wanted, category } = useConnectionDraft();
   const { integrations, loading } = useKeyedIntegrations({ integration: wanted, category });
   const [picked, setPicked] = useState<string | null>(null);
   const leave = useLeavePanel();
@@ -186,7 +178,6 @@ export const ConnectionPanelNew = () => {
     <ConnectForm
       key={integration.key}
       integration={integration}
-      onConnected={onConnected}
       onCancel={wanted ? leave : () => setPicked(null)}
     />
   );

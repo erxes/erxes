@@ -305,4 +305,20 @@ describe('threadMarkdown', () => {
     expect(markdown).toContain('### Sales report\n\n```html\n<p class="scope">Q3</p>\n```');
     expect(markdown.indexOf('### Sales report')).toBeLessThan(markdown.indexOf('Here they are.'));
   });
+
+  it('writes a report as its source, in a fence its own backticks cannot close', () => {
+    const source = '<a2ui>\nroot = Text("Run:\\n```\\npnpm test\\n```")\n</a2ui>';
+
+    const markdown = exported('Notes', [
+      said(1, call('c1', 'createArtifact')),
+      result('c1', {
+        format: 'report',
+        title: 'How to test',
+        filename: 'How-to-test.html',
+        content: source,
+      }),
+    ]);
+
+    expect(markdown).toContain(`### How to test\n\n\`\`\`\`\n${source}\n\`\`\`\`\n`);
+  });
 });

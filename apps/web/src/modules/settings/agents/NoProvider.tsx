@@ -14,7 +14,7 @@ export const NoProvider = () => {
       <IconPlugConnected />
       <Alert.Title>
         {erxesAiOnly
-          ? t('runs-on-erxes-unavailable', 'erxes AI is not available right now.')
+          ? t('runs-on-erxes-unavailable', 'Erxes AI is not available right now.')
           : t('no-provider', 'No AI provider connected')}
       </Alert.Title>
       {!erxesAiOnly && (

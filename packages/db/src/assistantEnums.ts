@@ -54,7 +54,14 @@ export const ASSISTANT_TEXT_TYPES = [
   'application/json',
 ] as const;
 
-export const ASSISTANT_ARTIFACT_FORMATS = ['html', 'csv', 'markdown'] as const;
+/**
+ * What a file the assistant made holds. A `report` is written in the assistant's interface
+ * components and drawn by the panel; `html` is a report as chats before that hold it.
+ */
+export const ASSISTANT_ARTIFACT_FORMATS = ['report', 'html', 'csv', 'markdown'] as const;
+
+/** The formats the assistant writes now: every one but `html`. */
+export const ASSISTANT_WRITTEN_FORMATS = ['report', 'csv', 'markdown'] as const;
 
 export const ASSISTANT_PAGE_ACTION_KINDS = ['open', 'point', 'fill', 'tour'] as const;
 

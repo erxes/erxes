@@ -1,6 +1,6 @@
 import { MODEL_PROVIDERS, INTEGRATIONS as PACKAGED } from '@erxes/integrations/server';
 import { fail, notFound } from '~/http/errors';
-import { offers } from '~/modules/assistant/providers';
+import { offers, platformManaged } from '~/modules/assistant/providers';
 import { facebook } from './apps/facebook';
 import { github } from './apps/github';
 import { googleSheets } from './apps/googleSheets';
@@ -73,12 +73,22 @@ export const ensureOffered = (integration: Pick<Integration, 'key' | 'name'>) =>
   if (!offeredHere(integration))
     throw fail(
       'NOT_IN_PLAN',
-      `${integration.name} keys come with self-hosted erxes; this workspace runs on erxes AI`,
+      `${integration.name} keys come with self-hosted erxes; this workspace runs on ${MODEL_PROVIDERS.erxes.name}`,
     );
 };
 
+/** Erxes AI on SaaS: offered and listed, but the platform holds its key. */
+export const managedHere = (integration: Pick<Integration, 'key'>) =>
+  platformManaged(integration.key);
+
 export const keyedOf = (key: string) => {
   const integration = integrationOf(key);
+
+  if (managedHere(integration))
+    throw fail(
+      'NOT_FOUND',
+      `${integration.name} comes with this workspace: it has no key to connect`,
+    );
 
   if (!integration.keys) throw fail('NOT_FOUND', `${integration.name} is set up on its own page`);
 

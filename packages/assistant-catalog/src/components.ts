@@ -5,7 +5,7 @@ const STAT_TONES = ['neutral', 'good', 'bad'] as const;
 
 const BADGE_TONES = ['neutral', 'info', 'good', 'warning', 'bad'] as const;
 
-const CHART_KINDS = ['bar', 'line', 'area', 'pie'] as const;
+const CHART_KINDS = ['bar', 'hbar', 'line', 'area', 'pie'] as const;
 
 export const StatApi = {
   name: 'Stat',
@@ -48,6 +48,12 @@ export const TableApi = {
               .enum(['start', 'end'])
               .optional()
               .describe('end for numbers and money; start otherwise.'),
+            signed: z
+              .boolean()
+              .optional()
+              .describe(
+                'true for a column of changes such as "+12%": a gain shows green and a loss red. Leave it out when a rise is bad news.',
+              ),
           }),
         )
         .min(1)
@@ -58,6 +64,16 @@ export const TableApi = {
         .max(50)
         .describe(
           'One list of cell texts per row, in column order. A cell is plain text, or a record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] to show the record as a link.',
+        ),
+      title: z.string().optional().describe('A heading above the table.'),
+      highlight: z
+        .number()
+        .int()
+        .min(1)
+        .max(50)
+        .optional()
+        .describe(
+          'The row to set apart, from 1: the baseline, the total or the member’s case. Leave it out when no row stands apart.',
         ),
     })
     .describe('Records or figures in columns. Use it instead of a Markdown table.'),
@@ -70,7 +86,7 @@ export const ChartApi = {
       kind: z
         .enum(CHART_KINDS)
         .describe(
-          'bar to compare categories, line or area for a trend over time, pie for shares of one total.',
+          'bar to compare a few categories or periods, hbar for a ranking or long category names, line or area for a trend over time, pie for shares of one total with at most six parts.',
         ),
       labels: z
         .array(z.string())
@@ -88,6 +104,13 @@ export const ChartApi = {
         .max(6)
         .describe('The series to draw. A pie takes exactly one.'),
       title: z.string().optional().describe('A heading above the chart.'),
+      unit: z
+        .string()
+        .max(12)
+        .optional()
+        .describe(
+          'The unit of the values, shown with each one: a currency sign such as "₮" or "$", "%", or a word such as "orders". Write the values as plain numbers, never scaled to thousands or millions.',
+        ),
     })
     .describe('A chart of numbers a tool returned. Never chart numbers you made up.'),
 };

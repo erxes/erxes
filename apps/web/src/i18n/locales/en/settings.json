@@ -1086,7 +1086,35 @@
       "all-receipts": "All receipts",
       "by-day": "Group by day",
       "day-total": "{{count}} receipts · {{amount}} · VAT {{vat}} · city tax {{ctax}}",
-      "day-total-failed": "Could not count the day"
+      "day-total-failed": "Could not count the day",
+      "detail": {
+        "open": "Show the receipt",
+        "qr": "The receipt’s QR code",
+        "buyer": "Buyer",
+        "company": "Company",
+        "consumer": "Consumer number",
+        "amount": "Amount",
+        "vat": "VAT",
+        "city-tax": "City tax",
+        "config": "Config",
+        "sent-by": "Sent by",
+        "sent-by-plugin": "{{plugin}}, to its own PosAPI",
+        "sent-by-core": "eBarimt integration",
+        "created": "Created",
+        "inactive": "Returned or replaced",
+        "lines": "Lines",
+        "line": "Item",
+        "qty": "Qty",
+        "unit-price": "Unit price",
+        "total": "Total",
+        "payments": "Payments",
+        "payment": {
+          "CASH": "Cash",
+          "PAYMENT_CARD": "Card"
+        },
+        "linked": "Linked receipts",
+        "print": "Print"
+      }
     },
     "default": "Default",
     "off": "Off",
@@ -1407,6 +1435,13 @@
         "count_other": "{{count}} groups",
         "more": "Show more"
       }
+    },
+    "erxes-ai": {
+      "managed-title": "Built into this workspace",
+      "managed-active": "Erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.",
+      "managed-unavailable": "Erxes AI is not available right now.",
+      "model-link": "Assistant model",
+      "credits-link": "Billing and credits"
     },
     "email": {
       "set-up-short": "Set up",
@@ -1904,7 +1939,7 @@
     "portal-tip": "It sees and makes only the signed-in customer's own orders and bookings",
     "no-provider": "No AI provider connected",
     "connect-ai": "Connect AI",
-    "runs-on-erxes-unavailable": "erxes AI is not available right now.",
+    "runs-on-erxes-unavailable": "Erxes AI is not available right now.",
     "remove": "Delete",
     "remove-confirm": "Delete {{name}}?",
     "create-team": "Make AI employee",

@@ -10,14 +10,15 @@ const PROVIDER_LABELS: Partial<Record<AssistantProvider, string>> = {
   kimi: 'Kimi Moonshot API',
   'kimi-code': 'Kimi For Coding',
   grok: 'Grok',
-  erxes: 'erxes AI',
+  erxes: 'Erxes AI',
 };
 
-/** SaaS runs on erxes AI only: no AI provider of its own to connect or manage. */
+/** SaaS runs on Erxes AI only, which the platform manages: no own-key AI provider to connect. */
 export const useErxesAiOnly = () => usePlan().data?.saas === true;
 
+/** Erxes AI is offered everywhere; own-key providers only on self-hosted. */
 export const offeredHere = (provider: string, erxesAiOnly: boolean) =>
-  !Object.hasOwn(PROVIDER_LABELS, provider) || (provider === 'erxes') === erxesAiOnly;
+  !Object.hasOwn(PROVIDER_LABELS, provider) || provider === 'erxes' || !erxesAiOnly;
 
 export type Listed = readonly { provider: AssistantProvider; label: string }[];
 

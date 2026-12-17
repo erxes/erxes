@@ -18,11 +18,22 @@ const markdownTable = (csv: string) => {
     .join('\n');
 };
 
+const BACKTICKS = /`+/g;
+
+/** Source as a code block, in a fence longer than any run of backticks inside it. */
+const fenced = (source: string, language = '') => {
+  const runs = Array.from(source.matchAll(BACKTICKS), ([run]) => run.length);
+  const fence = '`'.repeat(Math.max(2, ...runs) + 1);
+
+  return `${fence}${language}\n${source.trim()}\n${fence}`;
+};
+
 const artifactBlock = (artifact: AssistantArtifact) => {
   const content = {
     markdown: () => artifact.content.trim(),
     csv: () => markdownTable(artifact.content),
-    html: () => `\`\`\`html\n${artifact.content.trim()}\n\`\`\``,
+    html: () => fenced(artifact.content, 'html'),
+    report: () => fenced(artifact.content),
   }[artifact.format]();
 
   return `### ${artifact.title}\n\n${content}`;

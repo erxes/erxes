@@ -1,6 +1,9 @@
-import { REPORT_POLICY, REPORT_STYLE } from '@erxes/core-contract';
+import { type AssistantArtifactFormat, REPORT_POLICY, REPORT_STYLE } from '@erxes/core-contract';
 
 export type ColorScheme = 'light' | 'dark' | 'light dark';
+
+/** A file drawn as a page: a report, or the plain HTML a report was before. */
+export const isPage = (format: AssistantArtifactFormat) => format === 'report' || format === 'html';
 
 export const HEIGHT_MESSAGE = 'erxesReportHeight';
 

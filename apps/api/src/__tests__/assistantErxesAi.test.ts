@@ -20,7 +20,7 @@ const runFailureOf = (view: ConversationView) =>
     .object({ runFailure: z.object({ reason: z.string(), detail: z.string() }) })
     .safeParse(view.docs['pi.live']).data?.runFailure;
 
-describe('erxes AI, the provider a SaaS workspace runs on without a key', () => {
+describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -84,9 +84,9 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
     expect(gateway.lastActor()).toEqual({ s: 'agent', a: id, an: 'Front desk' });
   });
 
-  it('offers erxes AI first, lists its models and answers with the key derived for the workspace', async () => {
+  it('offers Erxes AI first, lists its models and answers with the key derived for the workspace', async () => {
     expect((await t.member().assistant.providers({})).data).toEqual([
-      { provider: 'erxes', label: 'erxes AI' },
+      { provider: 'erxes', label: 'Erxes AI' },
     ]);
 
     const [listed] = (await t.member().assistant.models({})).data;
@@ -97,17 +97,17 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
       'openai/gpt-5.6',
     ]);
 
-    gateway.script(() => ({ text: 'Hello from erxes AI' }));
+    gateway.script(() => ({ text: 'Hello from Erxes AI' }));
 
     const { view } = await chat(t.member(), { message: userMessage('Hi') });
 
-    expect(textOf(view)).toBe('Hello from erxes AI');
+    expect(textOf(view)).toBe('Hello from Erxes AI');
     expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');
 
     const [elsewhere] = (await t.other().assistant.models({})).data;
 
     expect(elsewhere).toMatchObject({ provider: 'erxes', models: [] });
-    expect(elsewhere?.error).toContain('erxes AI did not accept this workspace (401)');
+    expect(elsewhere?.error).toContain('Erxes AI did not accept this workspace (401)');
   });
 
   it('says the workspace is out of credits, with where to buy them, when the gateway answers 402', async () => {
@@ -134,7 +134,7 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
     );
   });
 
-  it('is not offered on a self-hosted server', async () => {
+  it('signs no platform key on a self-hosted server, where Erxes AI runs on a connected API key', async () => {
     config.saas.enabled = false;
 
     try {
@@ -175,7 +175,7 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
       config.saas.enabled = true;
 
       expect((await t.member().assistant.providers({})).data).toEqual([
-        { provider: 'erxes', label: 'erxes AI' },
+        { provider: 'erxes', label: 'Erxes AI' },
       ]);
       expect((await t.member().assistant.models({})).data.map((entry) => entry.provider)).toEqual([
         'erxes',
@@ -188,7 +188,7 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
         provider: 'erxes',
         model: 'anthropic/claude-sonnet-5.5',
       });
-      expect(await aiTiles()).toEqual([]);
+      expect(await aiTiles()).toEqual(['erxes']);
 
       await expect(connectProvider(owner, OWN_KEY, 'openai', 'OpenAI again')).rejects.toMatchObject(
         { status: 402, code: 'NOT_IN_PLAN' },
@@ -212,11 +212,11 @@ describe('erxes AI, the provider a SaaS workspace runs on without a key', () => 
         }),
       ).rejects.toMatchObject({ status: 400, code: 'ASSISTANT_NO_CONNECTION' });
 
-      gateway.script(() => ({ text: 'Hello from erxes AI' }));
+      gateway.script(() => ({ text: 'Hello from Erxes AI' }));
 
       const { view } = await chat(t.member(), { message: userMessage('Hi') });
 
-      expect(textOf(view)).toBe('Hello from erxes AI');
+      expect(textOf(view)).toBe('Hello from Erxes AI');
       expect(gateway.chats().at(-1)?.model).toBe('anthropic/claude-sonnet-5.5');
       expect(own.chats()).toEqual([]);
 

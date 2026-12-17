@@ -1,6 +1,7 @@
 import { anthropic } from './anthropic/server';
 import { appleSignIn } from './apple-sign-in/server';
 import { callpro } from './callpro/server';
+import { erxes } from './erxes/server';
 import { twilio } from './twilio/server';
 import { facebookLogin } from './facebook-login/server';
 import { googleSignIn } from './google-sign-in/server';
@@ -17,6 +18,7 @@ import { typesafe } from './typesafe/server';
 export type { ModelClient } from './modelProvider';
 
 export const MODEL_PROVIDERS = {
+  erxes,
   openai,
   anthropic,
   openrouter,

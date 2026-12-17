@@ -86,6 +86,9 @@ const CategoryRow = ({
         style={{ '--indent': `${node.depth * 1.25}rem` }}
       >
         <IconFolder className="size-4 shrink-0 text-muted-foreground" />
+        {category.code && (
+          <span className="shrink-0 font-mono text-xs text-muted-foreground">{category.code}</span>
+        )}
         <span className="truncate">{category.name}</span>
       </span>
       {manage && (
@@ -106,7 +109,7 @@ const CategoryRow = ({
               <IconPlus /> {t('category.add-sub', 'Add subcategory')}
             </DropdownMenu.Item>
             <DropdownMenu.Item onClick={() => onOpen({ mode: 'edit', category })}>
-              <IconEdit /> {t('category.edit', 'Rename or move category')}
+              <IconEdit /> {t('category.edit', 'Edit category')}
             </DropdownMenu.Item>
             <DropdownMenu.Item variant="destructive" onClick={() => removeCategory(category)}>
               <IconTrash /> {t('actions.delete', 'Delete')}

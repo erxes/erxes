@@ -50,7 +50,7 @@
   "no-provider": "Connect an AI provider in Integrations to start. Everyone in the organization uses it.",
   "no-provider-ask": "Ask an admin to connect an AI provider in Integrations.",
   "connect-provider": "Connect an AI provider",
-  "erxes-ai-unavailable": "erxes AI is not available right now",
+  "erxes-ai-unavailable": "Erxes AI is not available right now",
   "empty": {
     "title": "How can I help?",
     "description": "Ask about your workspace, or ask for a change.",
@@ -235,15 +235,24 @@
     "shown": "Showing",
     "files": "Files in this chat",
     "close": "Close",
+    "share": "Share",
     "publish": "Publish",
     "publish-menu": "Publish to the web",
-    "publish-note": "Anyone with the link can open this report as a static page. Scripts, forms and outside pictures are removed; you can unpublish it at any time.",
+    "publish-note": "Anyone with the link can open this report as a page. It keeps the numbers it has now, and you can unpublish it at any time.",
     "publish-failed": "Could not publish the report",
     "published": "Published",
     "published-note": "Anyone with this link can open the report.",
     "link": "Report link",
     "unpublish": "Unpublish",
-    "unpublish-failed": "Could not unpublish the report"
+    "unpublish-failed": "Could not unpublish the report",
+    "unreadable": "This report can’t be shown. Ask the assistant to write it again.",
+    "chart-data": "View the numbers",
+    "step": {
+      "trigger": "When",
+      "if": "If",
+      "action": "Then",
+      "wait": "Wait"
+    }
   },
   "actions": "Conversation actions",
   "rename": "Rename",

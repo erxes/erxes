@@ -1,3 +1,4 @@
+import { IconPlus } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { Badge } from 'erxes-ui/components/badge';
 import { Combobox } from 'erxes-ui/components/combobox';
@@ -27,6 +28,8 @@ export interface PickerTexts {
   search: string;
   placeholder: string;
   count: (count: number) => string;
+  /** The last row's label for a family that creates its records: "New customer". */
+  create?: string;
 }
 
 /** How a family's records read: their key, their row, their place in a tree. */
@@ -169,7 +172,10 @@ const PickerRows = <T,>({
   </SelectTree.Provider>
 );
 
-/** The searchable list, the picked records on top as badges that unpick. */
+/**
+ * The searchable list, the picked records on top as badges that unpick. With `onCreate`, its
+ * last row, kept in view while the list scrolls, makes a new record and picks it.
+ */
 export const PickerListView = <T,>({
   look,
   texts,
@@ -181,6 +187,7 @@ export const PickerListView = <T,>({
   onValueChange,
   mode = 'single',
   onPick,
+  onCreate,
 }: Pick<PickerProps, 'value' | 'onValueChange' | 'mode'> & {
   look: PickerLook<T>;
   texts: PickerTexts;
@@ -189,6 +196,8 @@ export const PickerListView = <T,>({
   search: string;
   onSearchChange: (search: string) => void;
   onPick?: () => void;
+  /** Opens a new record's draft; its id comes back through `pick`. */
+  onCreate?: (pick: (id: string) => void) => void;
 }) => {
   const term = search.trim().toLowerCase();
   const ids = idsOf(value);
@@ -230,6 +239,21 @@ export const PickerListView = <T,>({
         )}
         <Combobox.Empty loading={list.loading} error={list.error} />
         <PickerRows look={look} rows={rows} ordered={!term} onPick={pick} />
+        {onCreate && texts.create && (
+          <div className="sticky bottom-0 bg-popover">
+            <Command.Separator />
+            <Command.Item
+              value="__create__"
+              onSelect={() => {
+                onPick?.();
+                onCreate(pick);
+              }}
+            >
+              <IconPlus />
+              {texts.create}
+            </Command.Item>
+          </div>
+        )}
       </Command.List>
     </Command>
   );

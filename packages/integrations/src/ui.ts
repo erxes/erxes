@@ -1,6 +1,7 @@
 import { anthropicUi } from './anthropic/ui';
 import { appleSignInUi } from './apple-sign-in/ui';
 import { callproUi } from './callpro/ui';
+import { erxesUi } from './erxes/ui';
 import { facebookLoginUi } from './facebook-login/ui';
 import { googleSignInUi } from './google-sign-in/ui';
 import { grokUi } from './grok/ui';
@@ -23,6 +24,7 @@ export const INTEGRATION_UIS = [
   verifyMnUi,
   callproUi,
   twilioUi,
+  erxesUi,
   openaiUi,
   anthropicUi,
   openrouterUi,

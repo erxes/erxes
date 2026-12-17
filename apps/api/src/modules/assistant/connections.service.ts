@@ -7,7 +7,14 @@ import { type ConnectedProvider, connectedProviders, type ProviderKey } from './
 import { isModelSelectionLocked } from './locked';
 import { buildModelCatalog } from './modelCatalog';
 import { fetchProviderModels } from './providerModels';
-import { defaultModelOf, noConnection, offers, providerLabel, unreadableKey } from './providers';
+import {
+  defaultModelOf,
+  noConnection,
+  offers,
+  platformManaged,
+  providerLabel,
+  unreadableKey,
+} from './providers';
 import { getSettings } from './settings.service';
 
 const usable = (connected: ConnectedProvider | undefined) => {
@@ -24,7 +31,10 @@ const LISTING_LIMIT = 128;
 const listings = new Map<string, { until: number; ids: string[] }>();
 
 const listingKey = (key: ProviderKey) => {
-  const token = key.provider === 'erxes' ? (key.apiKey.split('.')[0] ?? key.apiKey) : key.apiKey;
+  // A platform-signed key carries the member and run after the workspace; the listing is the workspace's.
+  const token = platformManaged(key.provider)
+    ? (key.apiKey.split('.')[0] ?? key.apiKey)
+    : key.apiKey;
 
   return sha256(`${key.modelsUrl}\n${token}`);
 };

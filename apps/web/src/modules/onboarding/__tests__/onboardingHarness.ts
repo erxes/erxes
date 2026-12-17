@@ -77,7 +77,7 @@ const fresh = () => ({
 
 export const state = fresh();
 
-export const AI = { provider: 'erxes', label: 'erxes AI' };
+export const AI = { provider: 'erxes', label: 'Erxes AI' };
 
 const GETS: Record<string, (query: URLSearchParams) => unknown> = {
   '/core/v1/plan': () => ({ saas: state.saas }),

@@ -1,3 +1,4 @@
+import { LANGUAGES } from '@erxes/core-db/enums';
 import { publishedArtifacts } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
@@ -45,6 +46,8 @@ export const PublishArtifactInput = PublishFields.required({ title: true })
   .extend({
     content: z.string().trim().min(1).max(ASSISTANT_PUBLISH_MAX_CHARS),
     filename: AssistantArtifact.shape.filename.optional(),
+    /** The language the member reads the report in; the page names it, so a screen reader does too. English when left out. */
+    language: z.enum(LANGUAGES).optional(),
   })
   .refine(
     (input) => input.artifactKey === undefined || input.threadId !== undefined,

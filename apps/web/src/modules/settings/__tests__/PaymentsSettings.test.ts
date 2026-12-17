@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type {
   EbarimtReceipt,
+  EbarimtReceiptDetail,
   Integration,
   Invoice,
   PaymentGateway,
@@ -185,6 +186,25 @@ const answers: Record<string, (request: Request) => Promise<unknown>> = {
     data: [POINTS_REFUND],
   }),
   '/core/v1/ebarimt/receipts': async () => ({ data: [RECEIPT], pageInfo: PAGE_INFO }),
+  [`/core/v1/ebarimt/receipts/${RECEIPT.id}`]: async () =>
+    ({
+      ...RECEIPT,
+      lines: [
+        {
+          name: 'P1 - Phone',
+          barCode: '4800000000001',
+          measureUnit: 'ш',
+          qty: 3,
+          unitPrice: 50_000,
+          totalVat: 0,
+          totalCityTax: 0,
+          totalAmount: 150_000,
+        },
+      ],
+      payments: [{ code: 'PAYMENT_CARD', paidAmount: 150_000 }],
+      configName: 'Main shop',
+      linked: [],
+    }) satisfies EbarimtReceiptDetail,
   '/core/v1/integrations': async () => ({ data: [TEST_INTEGRATION] }),
 };
 
@@ -236,6 +256,20 @@ describe('Settings › Payments', () => {
     await act(async () => row?.click());
     await vi.waitFor(() => expect(invoiceDialog()?.textContent).toContain('Failed'));
     expect(invoiceDialog()?.textContent).not.toContain('Paid in points');
+
+    // A receipt opens in full: its lines, payments and config.
+    const receipt = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Show the receipt"]',
+    );
+
+    await act(async () => receipt?.click());
+
+    const receiptDialog = () => invoiceDialog('P1 - Phone');
+
+    await vi.waitFor(() => expect(receiptDialog()?.textContent).toContain('Main shop'));
+    expect(receiptDialog()?.textContent).toContain('4800000000001');
+    expect(receiptDialog()?.textContent).toContain('Card');
+    expect(receiptDialog()?.textContent).toContain('PosAPI is unreachable');
   });
 
   it('shows what loyalty points paid of an invoice, and gave back in a refund', async () => {

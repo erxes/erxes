@@ -36,6 +36,9 @@ RUN pnpm --filter @erxes/api build \
 FROM node:26-bookworm-slim
 # The runtime only runs node; npm and corepack bring their own dependencies (and advisories).
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+# Debian's security fixes reach its repository before the node image is rebuilt. A cached layer
+# would keep the old packages, so docker-bake.hcl passes the day and this layer reruns daily.
+ARG APT_UPGRADE_DAY
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*

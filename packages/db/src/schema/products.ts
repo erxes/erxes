@@ -47,11 +47,10 @@ export const productCategories = pgTable(
     uniqueIndex('core_product_categories_org_code_key')
       .on(table.orgId, sql`lower(${table.code})`)
       .where(sql`${table.code} IS NOT NULL`),
-    uniqueIndex('core_product_categories_org_parent_name_key').on(
-      table.orgId,
-      sql`coalesce(${table.parentId}, '')`,
-      sql`lower(${table.name})`,
-    ),
+    // Only a category without a code is known by its name, so only those keep it unique.
+    uniqueIndex('core_product_categories_org_parent_name_key')
+      .on(table.orgId, sql`coalesce(${table.parentId}, '')`, sql`lower(${table.name})`)
+      .where(sql`${table.code} IS NULL`),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],

@@ -39,16 +39,23 @@ const khanbankTerminal = terminal({
   keys: z.object({ address: bridgeAddress() }),
 });
 
+/**
+ * Golomt's app, and State Bank's, which speaks the same: both need the terminal's id and the
+ * serial port it is on.
+ */
+const serialTerminalKeys = () =>
+  z.object({
+    address: bridgeAddress(),
+    terminalId: field('Terminal ID', z.string().trim().min(1).max(40)),
+    /** The serial port the terminal is on; the app uses 9 when none is given. */
+    devicePort: field('Device port', digits().max(3)).optional(),
+  });
+
 const golomtTerminal = terminal({
   key: 'golomt-terminal',
   name: 'Golomt Bank card terminal',
   summary: "Card payments at the till, through Golomt Bank's terminal app on the till's computer.",
-  keys: z.object({
-    address: bridgeAddress(),
-    terminalId: field('Terminal ID', z.string().trim().min(1).max(40)),
-    /** The serial port the terminal is on; Golomt's app uses 9 when none is given. */
-    devicePort: field('Device port', digits().max(3)).optional(),
-  }),
+  keys: serialTerminalKeys(),
 });
 
 const tdbTerminal = terminal({
@@ -65,9 +72,17 @@ const capitronTerminal = terminal({
   keys: z.object({ address: bridgeAddress() }),
 });
 
+const statebankTerminal = terminal({
+  key: 'statebank-terminal',
+  name: 'State Bank card terminal',
+  summary: "Card payments at the till, through State Bank's terminal app on the till's computer.",
+  keys: serialTerminalKeys(),
+});
+
 export const TERMINAL_INTEGRATIONS = [
   khanbankTerminal,
   golomtTerminal,
   tdbTerminal,
   capitronTerminal,
+  statebankTerminal,
 ] as const;

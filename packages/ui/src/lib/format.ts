@@ -76,6 +76,12 @@ export const formatter = (language: string) => {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals ?? maxDecimals,
       }).format(value),
+    /** A large number in short, with at most one decimal unless told more: "118.9M", "288.6K". */
+    compact: (value: number, maxDecimals = 1) =>
+      new Intl.NumberFormat(language, {
+        notation: 'compact',
+        maximumFractionDigits: maxDecimals,
+      }).format(value),
     /** A list's total; when counting stopped there (`capped`), there are more: "10,000+". */
     count: (value: number, capped?: boolean) =>
       `${new Intl.NumberFormat(language).format(value)}${capped ? '+' : ''}`,

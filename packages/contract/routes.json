@@ -3656,6 +3656,16 @@
         }
       }
     },
+    "receipt": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/receipts/{id}"
+        }
+      }
+    },
     "receipts": {
       "~orpc": {
         "errorMap": {},

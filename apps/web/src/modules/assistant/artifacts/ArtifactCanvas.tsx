@@ -9,8 +9,9 @@ import {
   ArtifactPreview,
   CopyArtifact,
   DownloadMenu,
-  useReadyArtifact,
+  FileScroll,
 } from './artifactParts';
+import { useReadyArtifact } from './useReadyArtifact';
 import { PublishArtifact } from './PublishArtifact';
 
 export interface CanvasFile {
@@ -87,6 +88,7 @@ export const ArtifactCanvas = ({
           artifact={shown.artifact}
           ready={ready}
           rowKey={shown.key}
+          labelled
         />
         <DownloadMenu artifact={shown.artifact} ready={ready} />
         <IconTip label={closeLabel}>
@@ -101,9 +103,11 @@ export const ArtifactCanvas = ({
           </Button>
         </IconTip>
       </header>
-      <div ref={printed} key={shown.key} className="min-h-0 flex-1 overflow-auto">
-        <ArtifactPreview artifact={shown.artifact} rows={rows} html={html} />
-      </div>
+      <FileScroll key={shown.key} format={shown.artifact.format}>
+        <div ref={printed}>
+          <ArtifactPreview artifact={shown.artifact} rows={rows} html={html} />
+        </div>
+      </FileScroll>
     </section>
   );
 };

@@ -66,6 +66,8 @@ type DraftDefaults = Record<string, unknown>;
 export interface ISidePanelDraft {
   contentType: string;
   defaults: DraftDefaults;
+  /** The opener waiting for the saved record's id, e.g. a picker that picks it. */
+  onCreated?: (id: string) => void;
 }
 
 /** What a new contact starts with: a lead in a stage, or a customer. */
@@ -77,14 +79,18 @@ const ContactDraft = z.object({
 export const sidePanelDraftState = atom<ISidePanelDraft | null>(null);
 export const SidePanelDraftContext = createContext<ISidePanelDraft | null | undefined>(undefined);
 
-/** The defaults of the draft of `contentType` open in the panel, if any. */
-export const useSidePanelDraft = (contentType: string): DraftDefaults => {
+/** The draft of `contentType` open in the panel, if any. */
+export const useSidePanelDraftOf = (contentType: string): ISidePanelDraft | null => {
   const currentDraft = useAtomValue(sidePanelDraftState);
   const scopedDraft = useContext(SidePanelDraftContext);
   const draft = scopedDraft === undefined ? currentDraft : scopedDraft;
 
-  return draft?.contentType === contentType ? draft.defaults : {};
+  return draft?.contentType === contentType ? draft : null;
 };
+
+/** The defaults of the draft of `contentType` open in the panel, if any. */
+export const useSidePanelDraft = (contentType: string): DraftDefaults =>
+  useSidePanelDraftOf(contentType)?.defaults ?? {};
 
 /** The defaults of a new customer or company: a lead in a stage, or a customer. */
 export const useContactDraft = (contentType: 'core:customer' | 'core:company') =>
@@ -172,13 +178,14 @@ export const useSidePanel = () => {
     navigate(null, []);
   };
 
-  /** Opens a draft of `contentType` starting with `defaults`. */
+  /** Opens a draft of `contentType` starting with `defaults`; Save hands its id to `onCreated`. */
   const openNewRecord = (
     contentType: string,
     defaults: DraftDefaults = {},
     options?: IOpenRecordOptions,
+    onCreated?: (id: string) => void,
   ) => {
-    setDraft({ contentType, defaults });
+    setDraft({ contentType, defaults, onCreated });
 
     const entity = { contentType, contentId: NEW_RECORD_ID };
     const now = latest.current;

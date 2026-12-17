@@ -1359,6 +1359,27 @@
       "when": 1797231614979,
       "tag": "0193_published_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797298767727,
+      "tag": "0194_product_category_name_without_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797409105256,
+      "tag": "0195_erase_record_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797410411326,
+      "tag": "0196_erase_record_history_keeps_events",
+      "breakpoints": true
     }
   ]
 }

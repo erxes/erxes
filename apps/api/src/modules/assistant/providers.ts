@@ -24,18 +24,13 @@ import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { xaiProvider } from '@earendil-works/pi-ai/providers/xai';
 import { type AssistantProvider, BuiltinAssistantProvider } from '@erxes/core-contract';
 import { MODEL_PROVIDERS } from '@erxes/integrations/server';
-import type { z } from 'zod';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
 import { lockedProvider, redactIdentity } from './locked';
 import { findModelsDevModel, listModelsDevModels } from './modelsDev';
 
-const ERXES_AI = 'erxes AI';
-
-/** The providers an organisation connects with its own key. */
-export const KeyedProvider = BuiltinAssistantProvider.exclude(['erxes']);
-
-export type KeyedProvider = z.infer<typeof KeyedProvider>;
+/** On SaaS the platform signs each workspace's Erxes AI key, so nobody connects one. */
+export const platformManaged = (provider: string) => config.saas.enabled && provider === 'erxes';
 
 export const customProviderOf = (provider: string): CustomProvider | undefined =>
   config.assistant.customProviders.find((custom) => custom.id === provider);
@@ -48,7 +43,7 @@ const offeredProviders = (): readonly AssistantProvider[] => {
   if (locked) return [locked.id];
 
   return [
-    ...(config.saas.enabled ? ['erxes'] : KeyedProvider.options),
+    ...(config.saas.enabled ? ['erxes'] : BuiltinAssistantProvider.options),
     ...config.assistant.customProviders.map((custom) => custom.id),
   ];
 };
@@ -57,10 +52,14 @@ const offeredProviders = (): readonly AssistantProvider[] => {
 export const offers = (provider: string) =>
   offeredProviders().some((offered) => offered === provider);
 
+/** The offered providers an organisation connects with its own key. */
+export const keyedProviders = () =>
+  BuiltinAssistantProvider.options.filter(
+    (provider) => offers(provider) && !platformManaged(provider),
+  );
+
 export const providerLabel = (provider: AssistantProvider) => {
   const builtin = builtinOf(provider);
-
-  if (builtin === 'erxes') return ERXES_AI;
 
   if (builtin) return MODEL_PROVIDERS[builtin].name;
 
@@ -360,15 +359,16 @@ export const providerErrorMessage = (body: unknown): unknown => {
 };
 
 export const noConnection = () =>
-  offers('erxes')
-    ? `${ERXES_AI} is not set up on this server`
+  offers('erxes') && platformManaged('erxes')
+    ? `${providerLabel('erxes')} is not set up on this server`
     : 'Connect an AI provider in Settings › Integrations › AI Provider to use the assistant';
 
 export const unreadableKey = (provider: AssistantProvider) =>
   `The ${providerLabel(provider)} key can't be decrypted on this server (its encryption key changed). Connect it again in Settings › Integrations.`;
 
 export const rejectedKey = (provider: AssistantProvider) => {
-  if (provider === 'erxes') return `${ERXES_AI} did not accept this workspace (401).`;
+  if (platformManaged(provider))
+    return `${providerLabel(provider)} did not accept this workspace (401).`;
 
   return customProviderOf(provider)
     ? `${providerLabel(provider)} rejected this server's API key (401).`
