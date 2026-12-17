@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  # Plant Depot is a standalone Vercel storefront with its own lockfile.
+  - '!apps/plantdepot'
   - packages/*
 
 # Install scripts pnpm may run. esbuild's checks its platform binary; the others only print notices.
