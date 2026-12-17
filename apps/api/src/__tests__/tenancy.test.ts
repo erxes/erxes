@@ -55,7 +55,8 @@ describe('tenant isolation (database)', () => {
   });
 
   it('serves email lookups from their index under row level security', async () => {
-    // lower, LIKE and ILIKE are LEAKPROOF, so their conditions may run before the policies.
+    // lower, LIKE, ILIKE and tsvector @@ tsquery are LEAKPROOF, so their conditions may run before
+    // the policies.
     expect(await blockedIndexFunctions()).toEqual([]);
 
     const plan = await withOrg(t.ids.org, async (tx) => {
