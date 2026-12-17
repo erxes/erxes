@@ -144,6 +144,12 @@ export const ERRORS = {
   LEAD_STAGE_IN_USE: { status: 409, data: z.object({ count: z.int() }) },
   INVALID_TAG: { status: 400 },
   TAG_LIMIT: { status: 409 },
+  // Team chat: an archived channel takes no messages; only its admins write in an announcement
+  // channel; the default channel keeps everyone; a bridged app refused the test message.
+  CHANNEL_ARCHIVED: { status: 409 },
+  POSTING_RESTRICTED: { status: 403 },
+  DEFAULT_CHANNEL: { status: 409 },
+  BRIDGE_REFUSED: { status: 400, data: z.object({ reason: z.string() }) },
   /** A member keeps at most FAVORITES_MAX favorites. */
   FAVORITE_LIMIT: { status: 409 },
   /** An app's request on the consent page: expired, altered, or another member's. */

@@ -99,3 +99,5 @@ export * from './license';
 export * from './loyalty';
 
 export * from './publishedArtifacts';
+
+export * from './chat';

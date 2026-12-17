@@ -1,0 +1,211 @@
+import {
+  CHAT_BRIDGE_DIRECTIONS,
+  CHAT_BRIDGE_PROVIDERS,
+  CHAT_BRIDGE_STATUSES,
+  CHAT_MEMBER_ROLES,
+  CHAT_NOTIFY_LEVELS,
+  CHAT_POSTING,
+  CHAT_VISIBILITIES,
+  USER_KINDS,
+} from '@erxes/core-db/enums';
+import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/core-db/schema';
+import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { Id, isoDate } from './common';
+
+/** A person as chat shows them: a member, or an AI employee (`kind: agent`). */
+export const ChatPerson = z.object({
+  id: Id,
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+  kind: z.enum(USER_KINDS),
+});
+
+export type ChatPerson = z.infer<typeof ChatPerson>;
+
+/** The caller's own place in a conversation. */
+export const ChatMembership = createSelectSchema(chatMembers, {
+  lastReadAt: isoDate,
+  joinedAt: isoDate,
+}).pick({
+  role: true,
+  notify: true,
+  lastReadAt: true,
+  starred: true,
+  hidden: true,
+  joinedAt: true,
+});
+
+export const ChatChannel = createSelectSchema(chatChannels, {
+  id: Id,
+  archivedAt: isoDate,
+  lastMessageAt: isoDate,
+  createdAt: isoDate,
+  updatedAt: isoDate,
+})
+  .pick({
+    id: true,
+    kind: true,
+    name: true,
+    topic: true,
+    description: true,
+    visibility: true,
+    posting: true,
+    /** Role keys that find and join a public channel; empty: every member. */
+    allowedRoles: true,
+    isDefault: true,
+    createdBy: true,
+    archivedAt: true,
+    lastMessageAt: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({
+    /** Null when the caller isn't in it (a public channel they may join). */
+    membership: ChatMembership.nullable(),
+    memberCount: z.int(),
+    /** Messages after the caller's last read, and those of them that mention the caller. */
+    unreadCount: z.int(),
+    mentionCount: z.int(),
+    /** A direct or group conversation's other people (up to 9). */
+    people: z.array(ChatPerson).max(9),
+    /** Active bridges to other apps. */
+    bridges: z.array(z.enum(CHAT_BRIDGE_PROVIDERS)),
+    /** The caller may change it, add and remove people, and bridge it. */
+    canManage: z.boolean(),
+    /** The caller may write top-level messages in it. */
+    canPost: z.boolean(),
+  });
+
+export type ChatChannel = z.infer<typeof ChatChannel>;
+
+const nameRule = (name: z.ZodString) =>
+  name
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[^\s#@][^#@]*$/, 'no # or @, and not starting with a space');
+
+export const ChatChannelFields = createUpdateSchema(chatChannels, {
+  name: nameRule,
+  topic: (topic) => topic.trim().max(250),
+  description: (description) => description.trim().max(1000),
+  allowedRoles: () => z.array(z.string().trim().min(1).max(64)).max(50),
+}).pick({
+  name: true,
+  topic: true,
+  description: true,
+  visibility: true,
+  posting: true,
+  allowedRoles: true,
+});
+
+export const ChatMember = createSelectSchema(chatMembers, { joinedAt: isoDate }).pick({
+  userId: true,
+  role: true,
+  joinedAt: true,
+});
+
+export const ChatChannelMember = ChatMember.extend({ person: ChatPerson });
+
+export type ChatChannelMember = z.infer<typeof ChatChannelMember>;
+
+export const ChatReaction = z.object({ emoji: z.string(), userIds: z.array(Id) });
+
+export const ChatMessage = createSelectSchema(chatMessages, {
+  id: Id,
+  lastReplyAt: isoDate,
+  pinnedAt: isoDate,
+  editedAt: isoDate,
+  deletedAt: isoDate,
+  createdAt: isoDate,
+  author: () => z.object({ name: z.string(), avatarUrl: z.string().optional() }).nullable(),
+})
+  .pick({
+    id: true,
+    channelId: true,
+    /** The thread's first message, for a reply. */
+    threadId: true,
+    userId: true,
+    kind: true,
+    /** Where it was written: `erxes`, or the bridged app it came from. */
+    source: true,
+    /** Who wrote a message that came over a bridge. */
+    author: true,
+    body: true,
+    mentions: true,
+    fileIds: true,
+    replyCount: true,
+    lastReplyAt: true,
+    pinnedAt: true,
+    pinnedBy: true,
+    editedAt: true,
+    deletedAt: true,
+    createdAt: true,
+  })
+  .extend({
+    /** The member or AI employee who wrote it (null for a bridged or system message). */
+    person: ChatPerson.nullable(),
+    reactions: z.array(ChatReaction),
+    /** The latest people who replied in its thread (up to 5). */
+    repliers: z.array(ChatPerson).max(5),
+  });
+
+export type ChatMessage = z.infer<typeof ChatMessage>;
+
+export const ChatMessageBody = z.string().trim().min(1).max(8000);
+
+export const ChatBridge = createSelectSchema(chatBridges, {
+  id: Id,
+  lastDeliveredAt: isoDate,
+  lastReceivedAt: isoDate,
+  createdAt: isoDate,
+  updatedAt: isoDate,
+})
+  .pick({
+    id: true,
+    channelId: true,
+    provider: true,
+    name: true,
+    direction: true,
+    status: true,
+    externalChannelId: true,
+    lastError: true,
+    lastDeliveredAt: true,
+    lastReceivedAt: true,
+    createdBy: true,
+    createdAt: true,
+    updatedAt: true,
+  })
+  .extend({ hasSecret: z.boolean(), hasInboundSecret: z.boolean() });
+
+export type ChatBridge = z.infer<typeof ChatBridge>;
+
+/** A new bridge, with the address its app posts to; the address holds a token shown only now. */
+export const ChatBridgeCreated = ChatBridge.extend({ inboundUrl: z.string() });
+
+export const ChatBridgeInput = z.object({
+  provider: z.enum(CHAT_BRIDGE_PROVIDERS),
+  name: z.string().trim().min(1).max(80),
+  direction: z.enum(CHAT_BRIDGE_DIRECTIONS).default('both'),
+  externalChannelId: z.string().trim().min(1).max(200).optional(),
+  /** Slack and Telegram: the bot token; Discord and webhook: the incoming-webhook address. */
+  secret: z.string().trim().min(1).max(2000).optional(),
+  /** Slack: the signing secret; Discord: the bot token that reads the channel. */
+  inboundSecret: z.string().trim().min(1).max(2000).optional(),
+});
+
+export const ChatBridgeChanges = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  direction: z.enum(CHAT_BRIDGE_DIRECTIONS).optional(),
+  status: z.enum(CHAT_BRIDGE_STATUSES).exclude(['failing']).optional(),
+  externalChannelId: z.string().trim().min(1).max(200).optional(),
+  secret: z.string().trim().min(1).max(2000).optional(),
+  inboundSecret: z.string().trim().min(1).max(2000).optional(),
+});
+
+export const ChatVisibility = z.enum(CHAT_VISIBILITIES);
+export const ChatPosting = z.enum(CHAT_POSTING);
+export const ChatMemberRole = z.enum(CHAT_MEMBER_ROLES);
+export const ChatNotifyLevel = z.enum(CHAT_NOTIFY_LEVELS);

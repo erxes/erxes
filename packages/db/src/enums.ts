@@ -419,7 +419,7 @@ export const FILE_GRANT_OPS = ['put', 'get'] as const;
 /** How a browser gets live updates: a stream, or polling when streams are off. */
 export const LIVE_MODES = ['live', 'polling'] as const;
 
-export const STREAM_TOPICS = ['inbox', 'assistant', 'automations.catalog'] as const;
+export const STREAM_TOPICS = ['inbox', 'assistant', 'automations.catalog', 'chat'] as const;
 
 export const NOTIFICATION_PRIORITIES = ['normal', 'high'] as const;
 
@@ -520,6 +520,8 @@ export const EMAIL_DRIVERS = ['smtp', 'log'] as const;
 export * from './automationEnums';
 
 export * from './bankEnums';
+
+export * from './chatEnums';
 
 export * from './ebarimtEnums';
 

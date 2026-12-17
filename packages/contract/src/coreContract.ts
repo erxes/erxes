@@ -8,6 +8,9 @@ import { apiKeysContract } from './apiKeys';
 import { automationsContract } from './automations';
 import { broadcastsContract } from './broadcasts';
 import { broadcastSchedulesContract } from './broadcastSchedules';
+import { chatContract } from './chat';
+import { chatBridgesContract } from './chatBridges';
+import { chatMessagesContract } from './chatMessages';
 import { suppressionsContract } from './suppressions';
 import { auditContract } from './audit';
 import { authContract } from './auth';
@@ -76,6 +79,9 @@ export type CoreContract = {
   auth: typeof authContract;
   broadcasts: typeof broadcastsContract;
   broadcastSchedules: typeof broadcastSchedulesContract;
+  chat: typeof chatContract;
+  chatMessages: typeof chatMessagesContract;
+  chatBridges: typeof chatBridgesContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
   dataFields: typeof dataFieldsContract;
@@ -145,6 +151,9 @@ export const coreContract: CoreContract = {
   auth: authContract,
   broadcasts: broadcastsContract,
   broadcastSchedules: broadcastSchedulesContract,
+  chat: chatContract,
+  chatMessages: chatMessagesContract,
+  chatBridges: chatBridgesContract,
   companies: companiesContract,
   customers: customersContract,
   dataFields: dataFieldsContract,
