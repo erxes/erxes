@@ -31,10 +31,20 @@ export interface PickerFamilySpec<P, T> extends PickerLook<T> {
   useTexts: () => PickerTexts;
   /**
    * The record type a member who may do `action` makes from the list's last row: a draft in
-   * core's side panel, picked once saved. Filters only pick.
+   * core's side panel, picked once saved. Only a picker given `creatable` has the row; filters
+   * only pick.
    */
   create?: { contentType: string; action: string };
 }
+
+/** The props of a family with a `create` spec. */
+export interface CreatableProps {
+  /** Adds the list's last row that makes a new record and picks it once saved. */
+  creatable?: boolean;
+}
+
+/** Whether the page asked for the create row. */
+const isCreatable = (props: PickerProps & CreatableProps) => props.creatable === true;
 
 /** A family's value and list, which its cells, fields and filter parts put in their popovers. */
 interface Parts<Q> {
@@ -44,12 +54,15 @@ interface Parts<Q> {
   PickOnly: ComponentType<Q & { onPick?: () => void }>;
 }
 
-/** Opens a draft of `create`'s type that `pick` gets once saved; none for a member who may not. */
-const useCreate = (create: PickerFamilySpec<never, never>['create']) => {
+/**
+ * Opens a draft of `create`'s type that `pick` gets once saved; none unless the page asked
+ * (`enabled`), nor for a member who may not.
+ */
+const useCreate = (create: PickerFamilySpec<never, never>['create'], enabled: boolean) => {
   const { openNew, canOpen } = useOpenRecord();
   const { hasActionPermission } = usePermissionCheck();
 
-  if (!create || !canOpen || !hasActionPermission(create.action)) return undefined;
+  if (!enabled || !create || !canOpen || !hasActionPermission(create.action)) return undefined;
 
   return (pick: (id: string) => void) => openNew(create.contentType, {}, pick);
 };
@@ -232,7 +245,7 @@ export const pickerFamily = <P extends object, T>(
   };
 
   const Content = (props: P & PickerProps & { onPick?: () => void }) => (
-    <List {...props} onCreate={useCreate(spec.create)} />
+    <List {...props} onCreate={useCreate(spec.create, isCreatable(props))} />
   );
 
   const parts: Parts<P & PickerProps> = { Value, Content, PickOnly: List };

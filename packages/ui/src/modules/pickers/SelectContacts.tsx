@@ -14,7 +14,7 @@ import {
   customerTitle,
 } from 'erxes-ui/modules/records/contacts';
 import { useRowsById } from './rowsById';
-import { pickerFamily } from './selectFamilyParts';
+import { type CreatableProps, pickerFamily } from './selectFamilyParts';
 
 /** Where the contact pickers read core's customers and companies. */
 export interface ContactSource {
@@ -57,9 +57,9 @@ const CompanyLabel = ({ item }: { item: CompanyContact }) => (
 /**
  * Picks core's customers in a table cell, a form field or a filter.
  * 3.x's `SelectCustomer`. Each takes `contacts` (`contactSearchQueries` from `@erxes/core-contract/client`), `value`
- * and `onValueChange`; `mode="multiple"` picks several.
+ * and `onValueChange`; `mode="multiple"` picks several; `creatable` adds a "New customer" row.
  */
-export const SelectCustomer = pickerFamily<ContactSource, CustomerContact>({
+export const SelectCustomer = pickerFamily<ContactSource & CreatableProps, CustomerContact>({
   name: 'select-customer',
   icon: IconUser,
   useById: ({ contacts }, ids) => useContactsById(contacts.customers, ids),
@@ -83,9 +83,9 @@ export const SelectCustomer = pickerFamily<ContactSource, CustomerContact>({
 /**
  * Picks core's companies in a table cell, a form field or a filter.
  * 3.x's `SelectCompany`. Each takes `contacts` (`contactSearchQueries` from `@erxes/core-contract/client`), `value`
- * and `onValueChange`; `mode="multiple"` picks several.
+ * and `onValueChange`; `mode="multiple"` picks several; `creatable` adds a "New company" row.
  */
-export const SelectCompany = pickerFamily<ContactSource, CompanyContact>({
+export const SelectCompany = pickerFamily<ContactSource & CreatableProps, CompanyContact>({
   name: 'select-company',
   icon: IconBuilding,
   useById: ({ contacts }, ids) => useContactsById(contacts.companies, ids),
