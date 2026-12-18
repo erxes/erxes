@@ -48,6 +48,8 @@ export * from './leads';
 
 export * from './products';
 
+export * from './stock';
+
 export * from './customerAuth';
 
 export * from './portals';

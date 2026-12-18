@@ -186,6 +186,8 @@ export * from './saas';
 
 export * from './search';
 
+export * from './stockMoves';
+
 export * from './supportAccess';
 
 export * from './tags';

@@ -162,6 +162,19 @@ export const PRODUCT_DATA = {
   }),
 } as const;
 
+/** One place's stock changed: a document's moves (`docType`, `docId`) or a plugin's direct write. */
+export const STOCK_DATA = {
+  record: 'Stock',
+  payload: z.object({
+    productIds: ids('Products'),
+    branchId: maybeText('Branch'),
+    departmentId: maybeText('Department'),
+    source: text('Plugin'),
+    docType: maybeText('Document type'),
+    docId: maybeText('Document'),
+  }),
+} as const;
+
 export const CONTACT_CREATED_DATA = {
   payload: z.object({ label: text('Name'), ownerId: member('Owner') }),
 } as const;

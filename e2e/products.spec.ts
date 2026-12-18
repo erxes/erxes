@@ -92,8 +92,7 @@ test('a barcode another product has is kept, and the filter lists both', async (
     }),
   });
 
-  expect(listed.data.map((product) => product.name).toSorted()).toEqual([
-    `Water ${suffix}`,
-    `Water box ${suffix}`,
-  ]);
+  expect(listed.data.map((product) => product.name).toSorted()).toEqual(
+    [`Water ${suffix}`, `Water box ${suffix}`].toSorted(),
+  );
 });
