@@ -26,6 +26,7 @@ import { ebarimtRouter } from '~/modules/ebarimt/ebarimt.router';
 import {
   productCategoriesRouter,
   productInventoriesRouter,
+  stockMovesRouter,
   productsRouter,
 } from '~/modules/products/products.router';
 import { banksRouter } from '~/modules/banks/banks.router';
@@ -98,6 +99,7 @@ export const coreRouter = unscoped.router({
   ebarimt: ebarimtRouter,
   productCategories: productCategoriesRouter,
   productInventories: productInventoriesRouter,
+  stockMoves: stockMovesRouter,
   products: productsRouter,
   webhooks: webhooksRouter,
   integrations: integrationsRouter,

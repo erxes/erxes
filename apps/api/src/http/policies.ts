@@ -297,6 +297,8 @@ export const ACCESS = {
   'productInventories.stock': { member: 'any', plugin: 'products:read' },
   'productInventories.set': { plugin: 'inventories:write' },
   'productInventories.increase': { plugin: 'inventories:write' },
+  'stockMoves.replace': { plugin: 'inventories:write' },
+  'stockMoves.list': { member: 'any', plugin: 'products:read' },
   'productCategories.list': { member: 'any', plugin: 'products:read' },
   'productCategories.create': { member: 'products.manage', plugin: 'products:write' },
   'productCategories.update': { member: 'products.manage', plugin: 'products:write' },

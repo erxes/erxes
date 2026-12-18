@@ -9,6 +9,7 @@ import {
   NOTE_DATA,
   PRODUCT_DATA,
   RECEIPT_DATA,
+  STOCK_DATA,
   SUPPRESSION_DATA,
 } from './eventData';
 import { type CoreEventType, event } from './eventTypeInfo';
@@ -55,6 +56,15 @@ export const CORE_EVENT_TYPES = [
       'An archived product is back in lists',
     ),
     ...PRODUCT_DATA,
+  },
+  {
+    ...event(
+      'core.stock.changed',
+      'Stock changed',
+      null,
+      "Products' stock in one branch and department changes (a plugin's document or its direct write)",
+    ),
+    ...STOCK_DATA,
   },
   {
     ...event(

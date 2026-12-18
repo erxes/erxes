@@ -1,4 +1,4 @@
-import { db } from '@erxes/core-db';
+import { caller, db } from '@erxes/core-db';
 import {
   createCategory,
   listCategories,
@@ -14,6 +14,11 @@ import {
   productStock,
   setInventories,
 } from '~/modules/products/productInventories.service';
+import {
+  announceStock,
+  listStockMoves,
+  replaceStockMoves,
+} from '~/modules/products/stockMoves.service';
 import {
   createProduct,
   setProductStatus,
@@ -72,8 +77,23 @@ export const productInventoriesRouter = {
     productRemainders(db(), input),
   ),
   stock: scoped.productInventories.stock.handler(({ input }) => productStock(db(), input.ids)),
-  set: scoped.productInventories.set.handler(({ input }) => setInventories(db(), input)),
-  increase: scoped.productInventories.increase.handler(({ input }) =>
-    increaseInventories(db(), input),
+  set: scoped.productInventories.set.handler(async ({ input }) =>
+    announced(await setInventories(db(), input)),
   ),
+  increase: scoped.productInventories.increase.handler(async ({ input }) =>
+    announced(await increaseInventories(db(), input)),
+  ),
+};
+
+/** A plugin's direct write, as `core.stock.changed` without a document. */
+const announced = async <T extends { data: Parameters<typeof announceStock>[1] }>(written: T) => {
+  await announceStock(db(), written.data, { source: caller('plugin').plugin });
+
+  return written;
+};
+
+/** Plugins' documents that move stock, and the moves behind each balance. */
+export const stockMovesRouter = {
+  replace: scoped.stockMoves.replace.handler(({ input }) => replaceStockMoves(db(), input)),
+  list: scoped.stockMoves.list.handler(({ input }) => listStockMoves(db(), input)),
 };

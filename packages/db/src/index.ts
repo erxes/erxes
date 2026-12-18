@@ -128,6 +128,8 @@ export {
   dataTables,
   secrets,
   serverLicense,
+  stockDocuments,
+  stockMoves,
   supportVisits,
 } from './schema';
 

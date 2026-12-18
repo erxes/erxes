@@ -4223,6 +4223,28 @@
       }
     }
   },
+  "stockMoves": {
+    "replace": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/stock-moves/replace"
+        }
+      }
+    },
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/stock-moves"
+        }
+      }
+    }
+  },
   "suppressions": {
     "list": {
       "~orpc": {

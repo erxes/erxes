@@ -46,6 +46,7 @@ import { githubAppContract } from './githubApp';
 import { secretsContract } from './secrets';
 import { rolesContract } from './roles';
 import { searchContract } from './search';
+import { stockMovesContract } from './stockMoves';
 import { tagsContract } from './tags';
 import { trashContract } from './trash';
 import { unitTypesContract, unitsContract } from './units';
@@ -113,6 +114,7 @@ export type CoreContract = {
   roles: typeof rolesContract;
   saas: typeof saasContract;
   search: typeof searchContract;
+  stockMoves: typeof stockMovesContract;
   suppressions: typeof suppressionsContract;
   supportAccess: typeof supportAccessContract;
   tags: typeof tagsContract;
@@ -182,6 +184,7 @@ export const coreContract: CoreContract = {
   roles: rolesContract,
   saas: saasContract,
   search: searchContract,
+  stockMoves: stockMovesContract,
   suppressions: suppressionsContract,
   supportAccess: supportAccessContract,
   tags: tagsContract,

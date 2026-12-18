@@ -177,6 +177,16 @@ export const ERRORS = {
   INVALID_CATEGORY: { status: 400 },
   CATEGORY_HAS_CHILDREN: { status: 409 },
   INVALID_PRODUCT: { status: 400 },
+  // A document would take a place's stock below 0 (`stockMoves.replace` with `requireStock`).
+  INSUFFICIENT_STOCK: {
+    status: 409,
+    data: z.object({
+      productId: z.string(),
+      branchId: z.string().nullable(),
+      departmentId: z.string().nullable(),
+      remainder: z.number(),
+    }),
+  },
   PLUGIN_NOT_INSTALLED: { status: 400 },
 
   // Files.

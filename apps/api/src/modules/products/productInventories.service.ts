@@ -40,7 +40,7 @@ const total = (column: PgColumn) =>
   sql<number>`coalesce(sum(coalesce(${column}, 0)), 0)`.mapWith(Number);
 
 /** Every given product exists (archived ones too); stock is never written for an unknown id. */
-const checkProducts = async (client: Db, ids: string[]) => {
+export const checkProducts = async (client: Db, ids: string[]) => {
   const found = await client
     .select({ id: products.id })
     .from(products)
@@ -61,7 +61,7 @@ const amount = (value?: number) => (value === undefined || value === 0 ? null : 
 const added = (column: PgColumn, name: string) =>
   sql`coalesce(${column}, 0) + excluded.${sql.raw(name)}`;
 
-const PLACE_TARGET = [
+export const PLACE_TARGET = [
   inventory.orgId,
   inventory.productId,
   inventory.branchId,
