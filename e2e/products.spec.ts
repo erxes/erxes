@@ -64,22 +64,35 @@ test('a member adds a product with its category’s next code, a short name, bar
   });
 });
 
-test('a barcode another product has is refused, naming it', async ({ page, api }) => {
+test('a barcode another product has is kept, and the filter lists both', async ({ page, api }) => {
   const suffix = unique();
-  const taken = `49${suffix}`;
+  const shared = `49${suffix}`;
 
-  await api.products.create({ kind: 'goods', name: `Water ${suffix}`, barcodes: [taken] });
+  await api.products.create({ kind: 'goods', name: `Water ${suffix}`, barcodes: [shared] });
 
-  const juice = await api.products.create({ kind: 'goods', name: `Juice ${suffix}` });
+  const box = await api.products.create({ kind: 'goods', name: `Water box ${suffix}` });
 
-  await page.goto(`/products/${juice.id}`);
+  await page.goto(`/products/${box.id}`);
   await page.getByRole('button', { name: /^Barcodes/ }).click();
 
   const barcode = page.getByPlaceholder('Add a barcode, then Enter');
 
-  await barcode.fill(taken);
+  await barcode.fill(shared);
   await barcode.press('Enter');
-  await expect(page.getByText(`Another product has barcode ${taken}.`)).toBeVisible();
+  await expect
+    .poll(async () => (await api.products.get({ id: box.id })).barcodes)
+    .toEqual([shared]);
   await expectAccessible(page);
-  expect((await api.products.get({ id: juice.id })).barcodes).toEqual([]);
+
+  const listed = await api.products.list({
+    search: suffix,
+    filter: JSON.stringify({
+      match: 'all',
+      rules: [{ path: 'subject.duplicatedBarcodes', op: 'eq', value: true }],
+    }),
+  });
+
+  expect(listed.data.map((product) => product.name).toSorted()).toEqual(
+    [`Water ${suffix}`, `Water box ${suffix}`].toSorted(),
+  );
 });

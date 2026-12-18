@@ -1387,6 +1387,13 @@
       "when": 1797571959156,
       "tag": "0197_stock_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797576877721,
+      "tag": "0198_shared_barcodes",
+      "breakpoints": true
     }
   ]
 }

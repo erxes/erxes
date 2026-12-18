@@ -103,11 +103,10 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: postgres
-        ports: ['5432:5432']
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      DATA_TEST_URL: ${{ inputs.database-url || 'postgres://ci:ci-only-password@127.0.0.1:5432/postgres' }}
       MUTATE_FILES: ${{ matrix.mutate }}
     steps:
       - uses: actions/checkout@v7
@@ -136,6 +135,8 @@ jobs:
           restore-keys: mutation-
       # When no test imports these files, Stryker stops after the dry run and writes no report.
       - name: Stryker
+        env:
+          DATA_TEST_URL: ${{ inputs.database-url || format('postgres://ci:ci-only-password@127.0.0.1:{0}/postgres', job.services.postgres.ports[5432]) }}
         run: |
           pnpm exec stryker run .erxes-mutation/tools/mutation/stryker.json \
             --mutate "$MUTATE_FILES" --appendPlugins "$PWD/.erxes-mutation/tools/mutation/ignorers.ts"

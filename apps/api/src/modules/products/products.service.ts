@@ -38,25 +38,17 @@ type ProductFields = Omit<
   values?: Record<string, unknown>;
 };
 
-/**
- * The barcodes to save and the input field a taken one is reported under: `barcodes` as sent,
- * or the deprecated `barcode` in place of the first.
- */
+/** The barcodes to save: `barcodes` as sent, or the deprecated `barcode` in place of the first. */
 const barcodesOf = (
   barcodes: string[] | undefined,
   barcode: string | null | undefined,
   before?: ProductRow,
 ) => {
-  if (barcodes !== undefined || barcode === undefined) {
-    return { barcodes: barcodes && unique(barcodes), field: 'barcodes' as const };
-  }
+  if (barcodes !== undefined || barcode === undefined) return barcodes && unique(barcodes);
 
   const rest = (before?.barcodes ?? []).slice(1);
 
-  return {
-    barcodes: unique(barcode === null ? rest : [barcode, ...rest]),
-    field: 'barcode' as const,
-  };
+  return unique(barcode === null ? rest : [barcode, ...rest]);
 };
 
 /**
@@ -69,10 +61,10 @@ const writable = async (
   before?: ProductRow,
 ) => {
   // Undefined `barcodes`: the stored ones stay.
-  const { barcodes, field } = barcodesOf(sent, barcode, before);
+  const barcodes = barcodesOf(sent, barcode, before);
 
   await checkCategory(client, input.categoryId);
-  await checkUnique(client, { code: input.code, barcodes }, before?.id, field);
+  await checkUnique(client, input.code, before?.id);
 
   if (input.subUnits !== undefined || input.unit !== undefined) {
     checkSubUnits(input.unit ?? before?.unit ?? 'pcs', input.subUnits ?? before?.subUnits ?? []);
