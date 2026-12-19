@@ -37,6 +37,7 @@ const forCall = (scope: AgentToolScope, call: AgentToolCall): ToolScope => ({
   ...scope,
   caller: () => scope.caller(call),
   stopped: call.signal,
+  runsOn: async () => (await call.api.agent(call.context)).model,
 });
 
 const kindForCall = async (call: AgentToolCall): Promise<CallKind> =>

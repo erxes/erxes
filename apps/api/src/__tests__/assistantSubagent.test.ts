@@ -10,6 +10,21 @@ import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0093';
 
+const DOWNLOAD_PATH = /^\/core\/v1\/files\/[\w-]+\/download\?download=1$/;
+
+/** What runSubagent answers a task that ended: the files it saved come with their links. */
+const Delegated = z.array(
+  z.object({
+    ok: z.literal(true),
+    title: z.string(),
+    answer: z.string(),
+    writtenFiles: z.array(
+      z.object({ path: z.string(), downloadPath: z.string().regex(DOWNLOAD_PATH) }),
+    ),
+    mayHaveChanged: z.literal(true).optional(),
+  }),
+);
+
 const systemText = (request: ChatRequest) =>
   request.messages
     .filter((message) => message.role === 'system')
@@ -118,14 +133,10 @@ describe('assistant durable subagents', () => {
       'writeWorkspace',
     ]);
 
-    expect(resultsOf(view, 'runSubagent')).toEqual([
-      expect.objectContaining({
-        ok: true,
-        title: 'Audit tags',
-        answer: 'Saved analysis summary.',
-        writtenFiles: ['analysis/summary.json'],
-      }),
-    ]);
+    const [audit] = Delegated.parse(resultsOf(view, 'runSubagent'));
+
+    expect(audit).toMatchObject({ title: 'Audit tags', answer: 'Saved analysis summary.' });
+    expect(audit?.writtenFiles.map((file) => file.path)).toEqual(['analysis/summary.json']);
     expect(JSON.stringify(resultsOf(view, 'readFile'))).toContain('CHANGES_DATA');
 
     const tags = await t.owner().tags.list({ type: 'customer' });
@@ -202,22 +213,13 @@ describe('assistant durable subagents', () => {
       30_000,
     );
 
-    const Delegated = z.array(
-      z.object({
-        ok: z.literal(true),
-        title: z.string(),
-        writtenFiles: z.array(z.string()),
-        mayHaveChanged: z.literal(true).optional(),
-      }),
-    );
-
     const delegated = Delegated.parse(resultsOf(view, 'runSubagent'));
     const taskA = delegated.find((item) => item.title === 'Task A');
     const taskB = delegated.find((item) => item.title === 'Task B');
 
     expect(delegated).toHaveLength(2);
-    expect(taskA?.writtenFiles).toEqual(['parallel/a.txt']);
-    expect(taskB?.writtenFiles).toEqual(['parallel/b.txt']);
+    expect(taskA?.writtenFiles.map((file) => file.path)).toEqual(['parallel/a.txt']);
+    expect(taskB?.writtenFiles.map((file) => file.path)).toEqual(['parallel/b.txt']);
     expect(taskA?.mayHaveChanged).toBe(true);
     expect(taskB?.mayHaveChanged).toBeUndefined();
 

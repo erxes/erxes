@@ -1,3 +1,4 @@
+import type { ModelRef } from '@earendil-works/pi-durable';
 import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
 import { z } from 'zod';
@@ -39,6 +40,8 @@ export interface ToolScope {
   usedBy?: UsedBy;
   /** Aborts when the run this call belongs to is stopped, so a scan stops being read. */
   stopped?: AbortSignal | undefined;
+  /** The model the run this call belongs to is on: it reads a scanned PDF when it takes images. */
+  runsOn?: (() => Promise<ModelRef | undefined>) | undefined;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
   refused?: (denial: Denial) => void;

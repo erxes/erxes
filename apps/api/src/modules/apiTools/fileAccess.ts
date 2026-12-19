@@ -1,3 +1,4 @@
+import type { ModelRef } from '@earendil-works/pi-durable';
 import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { decideKeyCall } from '~/http/access';
@@ -13,6 +14,7 @@ export interface FileAccessScope {
   orgId: string;
   usedBy?: UsedBy;
   stopped?: AbortSignal | undefined;
+  runsOn?: (() => Promise<ModelRef | undefined>) | undefined;
 }
 
 export const opensFiles = (member: FileAccessMember) =>

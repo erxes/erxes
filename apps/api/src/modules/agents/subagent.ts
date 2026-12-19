@@ -14,7 +14,7 @@ import { refusal } from '~/modules/apiTools/results';
 import { answerText } from './agent';
 import { runFailureText } from './runs';
 import { agentTool } from './tool';
-import { WorkspaceDoc } from './workspace/workspaceDoc';
+import { WorkspaceDoc, workspaceDownloadPath } from './workspace/workspaceDoc';
 
 export type SubagentModeState = {
   readOnly: boolean;
@@ -83,14 +83,14 @@ const subagentInstructions = (allowWrites: boolean) =>
     'Return a concise, factual final answer grounded strictly in tool results.',
   ].join('\n\n');
 
-/** The workspace paths whose current file the child conversation wrote. */
+/** The workspace files the child conversation wrote, each with the link the parent's reply gives. */
 const filesWrittenBy = async (api: ToolExecutionApi, context: Context, childId: ConversationId) => {
   const doc = await api.snapshot(WorkspaceDoc, context);
 
   return Object.entries(doc?.files ?? {})
     .filter(([, entry]) => entry.writtenBy === childId)
-    .map(([path]) => path)
-    .toSorted((a, b) => a.localeCompare(b));
+    .map(([path, entry]) => ({ path, downloadPath: workspaceDownloadPath(entry.fileId) }))
+    .toSorted((a, b) => a.path.localeCompare(b.path));
 };
 
 const ensureChildConversation = async (
@@ -195,7 +195,7 @@ export const subagentTool = (options: { excludedTools: () => readonly ToolRegist
     replay: 'safe',
     outputLimits: { maxBytes: 256 * 1024 },
     description:
-      'Delegate a self-contained task to a subagent with its own context window, sharing this thread workspace. Useful for parallel independent research or heavy multi-step analysis whose intermediate tool output should stay out of the main conversation. Read-only for workspace APIs by default unless allowWrites is true.',
+      'Delegate a self-contained task to a subagent with its own context window, sharing this thread workspace. Useful for parallel independent research or heavy multi-step analysis whose intermediate tool output should stay out of the main conversation. Read-only for workspace APIs by default unless allowWrites is true. The result lists the files it saved (writtenFiles), each with the downloadPath to link in your reply.',
     input: SubagentInput,
     execute: async ({ title, task, allowWrites = false, maxTurns }, call) => {
       if (call.api.conversationId !== ROOT_CONVERSATION_ID) {

@@ -122,7 +122,7 @@ const research = ({ asked, calls, records, results }: Turn): Reply => {
 
 const Delegated = z.object({
   answer: z.string(),
-  writtenFiles: z.array(z.string()).default([]),
+  writtenFiles: z.array(z.object({ path: z.string(), downloadPath: z.string() })).default([]),
 });
 
 const delegate = (
@@ -132,7 +132,8 @@ const delegate = (
   if (calls.length === 0) return { tool: 'runSubagent', input };
 
   const done = parsed(Delegated, results[0]);
-  const files = done?.writtenFiles.length ? ` Files: ${done.writtenFiles.join(', ')}.` : '';
+  const links = done?.writtenFiles.map((file) => `[${file.path}](${file.downloadPath})`) ?? [];
+  const files = links.length ? ` Files: ${links.join(', ')}.` : '';
 
   return { text: `The subagent says: ${done?.answer ?? 'nothing'}${files}` };
 };

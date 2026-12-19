@@ -1,5 +1,6 @@
 import type { ImageContent, TextContent } from '@earendil-works/pi-ai';
 import { completeSimple } from '@earendil-works/pi-ai/compat';
+import type { ModelRef } from '@earendil-works/pi-durable';
 import { withOrg } from '@erxes/core-db';
 import { inOrder } from '~/lib/sequence';
 import { workerGate } from '~/lib/workers';
@@ -28,8 +29,8 @@ const batchImages = (images: readonly ScannedImage[], size: number) =>
     images.slice(index * size, (index + 1) * size),
   );
 
-const resolveVisionModel = async (orgId: string, usedBy: UsedBy) => {
-  const chosen = await withOrg(orgId, (tx) => chosenModel(tx, { usedBy }));
+const visionModel = async (orgId: string, asked: Parameters<typeof chosenModel>[1]) => {
+  const chosen = await withOrg(orgId, (tx) => chosenModel(tx, asked));
   const key = chosen.connection?.key;
 
   if (!key) return null;
@@ -44,10 +45,21 @@ const resolveVisionModel = async (orgId: string, usedBy: UsedBy) => {
   return model?.input.includes('image') ? { key: served, model } : null;
 };
 
+/** The asking run's own model when it takes images, else the organisation's default model. */
+const resolveVisionModel = async (orgId: string, { usedBy, runsOn }: OcrOptions) => {
+  const own = runsOn
+    ? await visionModel(orgId, { usedBy, provider: runsOn.provider, model: runsOn.modelId })
+    : null;
+
+  return own ?? visionModel(orgId, { usedBy });
+};
+
 interface OcrOptions {
   usedBy: UsedBy;
   usageKey: string;
   maxChars: number;
+  /** The model of the run that asked, so a chat reads a scan with the model the member picked. */
+  runsOn?: ModelRef | undefined;
   /** Aborts when the run that asked is stopped: no further image is sent to the model. */
   stopped?: AbortSignal | undefined;
 }
@@ -55,7 +67,7 @@ interface OcrOptions {
 const untilStopped = (stopped: AbortSignal | undefined) =>
   AbortSignal.any([AbortSignal.timeout(OCR_TIMEOUT_MS), ...(stopped ? [stopped] : [])]);
 
-type VisionModel = NonNullable<Awaited<ReturnType<typeof resolveVisionModel>>>;
+type VisionModel = NonNullable<Awaited<ReturnType<typeof visionModel>>>;
 
 /** One batch's text, and whether all of it was read; null when the model gave no answer. */
 const transcribe = async (
@@ -121,7 +133,7 @@ export const ocrScannedPdf = async (
   if (granted !== 'granted') return null;
 
   try {
-    const vision = await resolveVisionModel(orgId, options.usedBy);
+    const vision = await resolveVisionModel(orgId, options);
 
     if (!vision) return null;
 

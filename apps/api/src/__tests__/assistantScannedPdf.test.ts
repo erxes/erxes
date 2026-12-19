@@ -14,6 +14,8 @@ const KEY = 'fake-kimi-key-for-ocr-0001';
 
 const OCR_MODEL = 'kimi-k3';
 
+const PICKED_MODEL = 'kimi-k2.6';
+
 const ContentPart = z.looseObject({
   type: z.string(),
   text: z.string().optional(),
@@ -235,5 +237,27 @@ describe('scanned PDF image extraction and vision OCR', () => {
     await expect(t.hr().files.text({ id: short.id })).rejects.toMatchObject({
       code: 'FILE_UNREADABLE',
     });
+  });
+
+  it('reads a scan with the model the chat runs on, not the default model', async () => {
+    const file = await uploadPdf(t.owner(), 'picked-scan.pdf', scannedPdf());
+
+    model.models([OCR_MODEL, PICKED_MODEL]);
+    model.script((request) =>
+      partsOf(request).some((part) => part.image_url !== undefined)
+        ? { text: `Read by ${request.model}` }
+        : inSteps({ tool: 'readFile', input: { id: file.id } }, { text: 'Done.' })(request),
+    );
+
+    const { view } = await chat(
+      t.owner(),
+      { provider: 'kimi', model: PICKED_MODEL, message: userMessage('Read the scan') },
+      undefined,
+      30_000,
+    );
+
+    expect(resultsOf(view, 'readFile')).toEqual([
+      expect.objectContaining({ name: 'picked-scan.pdf', text: `Read by ${PICKED_MODEL}` }),
+    ]);
   });
 });

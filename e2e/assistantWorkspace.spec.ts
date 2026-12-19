@@ -96,6 +96,7 @@ test('a delegated task cannot change records, saves its findings in the chat and
       'The subagent says: The write was refused (CHANGES_DATA). Saved research/customers.json. Files: research/customers.json.',
     ),
   ).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'research/customers.json' })).toBeVisible();
 
   await panel.getByRole('button', { name: /^Worked for / }).click();
   await expect(panel.getByText('Look up customers', { exact: true })).toBeVisible();

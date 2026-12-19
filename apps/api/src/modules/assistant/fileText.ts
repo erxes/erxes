@@ -4,6 +4,7 @@ import {
   AssistantImageType,
   assistantFileLimitMb,
 } from '@erxes/core-contract';
+import type { ModelRef } from '@earendil-works/pi-durable';
 import { caller, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { workerGate } from '~/lib/workers';
@@ -74,11 +75,17 @@ const readContent = async (orgId: string, file: AssistantAttachment) => {
   }
 };
 
+/** Who reads a file's text: `stopped` aborts with the asking run, `runsOn` gives that run's model. */
+interface TextReader {
+  usedBy?: UsedBy | undefined;
+  stopped?: AbortSignal | undefined;
+  runsOn?: (() => Promise<ModelRef | undefined>) | undefined;
+}
+
 const readText = async (
   orgId: string,
   file: AssistantAttachment,
-  usedBy: UsedBy,
-  stopped?: AbortSignal,
+  { usedBy = callerUsedBy(), stopped, runsOn }: TextReader = {},
 ) => {
   const content = await readContent(orgId, file);
 
@@ -86,6 +93,7 @@ const readText = async (
     const ocr = await ocrScannedPdf(orgId, content.images, {
       usedBy,
       stopped,
+      runsOn: await runsOn?.(),
       usageKey: `ocr:${file.id}`,
       maxChars: TEXT_MAX,
     });
@@ -109,17 +117,12 @@ const readText = async (
 };
 
 export const fileText = async (orgId: string, id: string) =>
-  readText(orgId, await withOrg(orgId, (tx) => readyFile(tx, id)), callerUsedBy());
+  readText(orgId, await withOrg(orgId, (tx) => readyFile(tx, id)));
 
-/** `stopped` aborts when the run that asked is stopped, so a scan stops being read. */
-export const ownFileText = async (
-  orgId: string,
-  id: string,
-  { usedBy, stopped }: { usedBy?: UsedBy; stopped?: AbortSignal | undefined } = {},
-) => {
+export const ownFileText = async (orgId: string, id: string, reader: TextReader = {}) => {
   const [file] = await withOrg(orgId, (tx) => readyFilesOfCaller(tx, [id]));
 
   return file
-    ? readText(orgId, file, usedBy ?? callerUsedBy(), stopped).catch(describeError)
+    ? readText(orgId, file, reader).catch(describeError)
     : refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
 };
