@@ -20,7 +20,7 @@ const CallApiInput = Titled.extend({
   input: z.record(z.string(), z.unknown()).optional(),
 });
 
-const TITLED_TOOLS = new Set(['callApi', 'runCode']);
+const TITLED_TOOLS = new Set(['callApi', 'runCode', 'runSubagent']);
 
 const NamedInput = z.object({ name: z.string() });
 

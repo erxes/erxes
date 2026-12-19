@@ -223,6 +223,9 @@ importers:
       express:
         specifier: ^5.2.1
         version: 5.2.1
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       import-in-the-middle:
         specifier: ^3.6.0
         version: 3.6.0

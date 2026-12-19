@@ -10,6 +10,8 @@ import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
+import { subagentTool } from '~/modules/agents/subagent';
+import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';
 import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
@@ -27,7 +29,7 @@ type Member = Extract<Caller, { type: 'user' }>;
 import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
-import { createArtifact } from './tools/createArtifact';
+import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
@@ -116,27 +118,50 @@ interface Kit {
   lastDenial: () => Denial | undefined;
 }
 
-const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => [
-  ...apiTools({ ...tools, keepsLongResults: true }),
-  readFileTool(tools),
-  ...(thread.workId
-    ? workTools(scope.orgId, thread.workId, {
-        lastDenial,
-        permissions: async () => (await tools.caller())?.permissions ?? [],
-      })
-    : []),
-  createArtifact,
-  ...(thread.actsAs
-    ? []
-    : [
-        listConnectable(scope.orgId, tools.caller),
-        checkMcpServer(scope.orgId, tools.caller),
-        showOnPage,
-      ]),
-  ...webTools,
-  ...mindTools,
-  ...(codeMode ? [runCode(tools)] : []),
-];
+/** What a subagent may use; a tool not named here stays with the conversation that delegates. */
+const SUBAGENT_TOOLS = new Set([
+  'searchApi',
+  'callApi',
+  'runCode',
+  'readFile',
+  'listWorkspace',
+  'writeWorkspace',
+  'deleteWorkspace',
+  'loadSkill',
+  'webSearch',
+  'readWebPage',
+]);
+
+const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => {
+  const baseTools = [
+    ...apiTools({ ...tools, keepsLongResults: true }),
+    readFileTool(tools),
+    ...workspaceTools(tools),
+    ...(thread.workId
+      ? workTools(scope.orgId, thread.workId, {
+          lastDenial,
+          permissions: async () => (await tools.caller())?.permissions ?? [],
+        })
+      : []),
+    createArtifactTool(tools),
+    ...(thread.actsAs
+      ? []
+      : [
+          listConnectable(scope.orgId, tools.caller),
+          checkMcpServer(scope.orgId, tools.caller),
+          showOnPage,
+        ]),
+    ...webTools,
+    ...mindTools,
+    ...(codeMode ? [runCode(tools)] : []),
+  ];
+
+  const delegate = subagentTool({
+    excludedTools: () => [delegate, ...baseTools.filter((tool) => !SUBAGENT_TOOLS.has(tool.name))],
+  });
+
+  return [...baseTools, delegate];
+};
 
 /** The in-product assistant: one conversation per thread, acting as the thread's member. */
 export const assistantAgent: Agent = {
@@ -178,6 +203,7 @@ export const assistantAgent: Agent = {
           unattended: true,
           plugins,
           apps: true,
+          usedBy,
           references: referencesIn(scope.orgId, scope.key),
           refused: (denial) => {
             lastDenial = denial;

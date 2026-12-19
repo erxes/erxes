@@ -62,6 +62,7 @@
     "domhandler": "^5.0.3",
     "drizzle-orm": "0.45.4",
     "express": "^5.2.1",
+    "fflate": "^0.8.3",
     "import-in-the-middle": "^3.6.0",
     "ipaddr.js": "^2.5.0",
     "jose": "^6.2.17",
