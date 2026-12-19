@@ -99,7 +99,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
-    mem_limit: 1536m
+    mem_limit: 2560m
     stop_grace_period: 3m
 
   api:
