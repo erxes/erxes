@@ -1,6 +1,7 @@
 import variant from '@jitl/quickjs-wasmfile-release-sync';
 import {
   newQuickJSWASMModuleFromVariant,
+  newVariant,
   type QuickJSContext,
   type QuickJSDeferredPromise,
   type QuickJSHandle,
@@ -52,8 +53,9 @@ const messageOf = (vm: QuickJSContext, error: QuickJSHandle) => {
   return message;
 };
 
-const failureOf = (vm: QuickJSContext, error: QuickJSHandle): FromProgram => {
-  const message = messageOf(vm, error);
+const failureOf = (vm: QuickJSContext, error: QuickJSHandle, full: boolean): FromProgram => {
+  // With no memory left QuickJS cannot make the error it throws, and throws null.
+  const message = full && vm.sameValue(error, vm.null) ? 'out of memory' : messageOf(vm, error);
 
   error.dispose();
 
@@ -129,8 +131,40 @@ const deliver = (runtime: QuickJSRuntime, vm: QuickJSContext, message: unknown) 
   runtime.executePendingJobs();
 };
 
+const WASM_PAGE_BYTES = 65_536;
+
+/** What this build of QuickJS starts with. */
+const SANDBOX_START_BYTES = 16 * 1024 * 1024;
+
+/** What the interpreter and its allocator take beside the program's own values. */
+const SANDBOX_OWN_BYTES = 8 * 1024 * 1024;
+
+/** The sandbox grows in steps, so it is full this close to its maximum. */
+const FULL_WITHIN_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The sandbox's whole memory, which cannot grow past the program's limit. QuickJS's limit
+ * refuses one large allocation; this one holds however a program allocates.
+ */
+const sandboxMemory = (memoryBytes: number) => {
+  const maximum = Math.ceil(
+    Math.max(SANDBOX_START_BYTES, memoryBytes + SANDBOX_OWN_BYTES) / WASM_PAGE_BYTES,
+  );
+
+  const memory = new WebAssembly.Memory({
+    initial: SANDBOX_START_BYTES / WASM_PAGE_BYTES,
+    maximum,
+  });
+
+  const isFull = () => memory.buffer.byteLength + FULL_WITHIN_BYTES > maximum * WASM_PAGE_BYTES;
+
+  return { memory, isFull };
+};
+
 const run = async (job: ProgramJob): Promise<FromProgram> => {
-  const runtime = (await newQuickJSWASMModuleFromVariant(variant)).newRuntime();
+  const { memory, isFull } = sandboxMemory(job.memoryBytes);
+  const sandbox = newVariant(variant, { wasmMemory: memory });
+  const runtime = (await newQuickJSWASMModuleFromVariant(sandbox)).newRuntime();
 
   runtime.setMemoryLimit(job.memoryBytes);
   runtime.setMaxStackSize(job.stackBytes);
@@ -145,7 +179,7 @@ const run = async (job: ProgramJob): Promise<FromProgram> => {
 
   const started = vm.evalCode(wrap(job.code), 'program.js');
 
-  if (started.error) return failureOf(vm, started.error);
+  if (started.error) return failureOf(vm, started.error, isFull());
 
   const resolved = vm.resolvePromise(started.value);
 
@@ -155,7 +189,7 @@ const run = async (job: ProgramJob): Promise<FromProgram> => {
 
   started.value.dispose();
 
-  if (outcome.error) return failureOf(vm, outcome.error);
+  if (outcome.error) return failureOf(vm, outcome.error, isFull());
 
   const json = vm.getString(outcome.value);
 

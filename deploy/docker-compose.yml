@@ -1,4 +1,4 @@
-# erxes core on one host: Postgres, a one-shot migration, the API and the UI.
+# erxes core on one host: Postgres, a one-shot migration, the compute runner, the API and the UI.
 # CI starts this stack as its smoke test; it is also a starting point for a
 # single-server install (see deploy/README.md).
 #
@@ -88,15 +88,33 @@ services:
       postgres: { condition: service_healthy }
     restart: 'no'
 
+  # Runs members' programs and reads their documents, away from the API's secrets and memory: it
+  # gets no settings, and its network holds only the API and has no way out. The limit fits the
+  # 12 jobs one API has at once; give it --max-jobs when you change it.
+  compute:
+    image: ${API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    command: ['node', 'dist/compute.js']
+    restart: unless-stopped
+    networks: [compute]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 2560m
+    stop_grace_period: 3m
+
   api:
     image: ${API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
     restart: unless-stopped
-    environment: *api-env
+    environment:
+      <<: *api-env
+      COMPUTE_URL: http://compute:3400
     secrets: *api-secrets
+    networks: [default, compute]
     volumes:
       - files:/app/data
     depends_on:
       migrate: { condition: service_completed_successfully }
+      compute: { condition: service_started }
 
   ui:
     image: ${WEB_IMAGE:-ghcr.io/erxes/erxes-web:postgre}
@@ -115,6 +133,10 @@ secrets:
     file: ./secrets/core_encryption_key
   core_signing_key:
     file: ./secrets/core_signing_key.pem
+
+networks:
+  compute:
+    internal: true
 
 volumes:
   postgres:

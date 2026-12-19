@@ -185,8 +185,10 @@ jobs:
           wait "$smoke" || status=$?
           cat "$RUNNER_TEMP/flows-up.log" "$RUNNER_TEMP/smoke-up.log"
           exit "$status"
-      - name: Smoke test
-        run: deploy/smoke.sh http://localhost:8081
+      - name: Smoke test, and its program ran in the compute runner
+        run: |
+          deploy/smoke.sh http://localhost:8081
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env -p erxes-smoke logs compute | grep -q '"msg":"job ended"'
       - name: The web image reaches a recreated API at its new address
         run: deploy/web-proxy-test.sh "$WEB_IMAGE"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

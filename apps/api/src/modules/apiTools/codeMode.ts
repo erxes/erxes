@@ -2,7 +2,8 @@ import { ASSISTANT_PROGRAM_FAILURES } from '@erxes/core-db/assistantEnums';
 import { z } from 'zod';
 import { logger } from '~/logger';
 import type { HostAnswer, ProgramJob } from './codeMode.worker';
-import { runWorker, workerFile, workerGate } from '~/lib/workers';
+import { runWorker } from '~/lib/runWorker';
+import { workerGate } from '~/lib/workers';
 import { refusal } from './results';
 
 export const CODE_LIMITS = {
@@ -173,7 +174,7 @@ export const runProgram = async (
   };
 
   const end = await runWorker(
-    workerFile('codeMode.worker', import.meta.url),
+    'codeMode.worker',
     { data: job, heapMb: limits.heapMb, signal: running },
     conversation(calls, limits),
   ).finally(gate.release);
@@ -181,6 +182,8 @@ export const runProgram = async (
   if (end.ended === 'answer') return end.answer;
 
   if (end.ended === 'aborted') return signal?.aborted ? STOPPED : timedOut(limits);
+
+  if (end.ended === 'busy') return BUSY;
 
   return end.ended === 'out-of-memory' ? OUT_OF_MEMORY : FAILED;
 };

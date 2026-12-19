@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { runWorker, workerFile, workerGate } from '~/lib/workers';
+import { runWorker } from '~/lib/runWorker';
+import { workerGate } from '~/lib/workers';
 import { WORKSPACE_LIMITS } from '~/modules/agents/workspace/workspaceDoc';
 import type { WorkspaceHandle } from '~/modules/agents/workspace/workspace.service';
 import { DocumentAnswer, type DocumentJob, JobRefusal, jsonInput } from './documentJob';
@@ -52,23 +53,25 @@ globalThis.documents = {
 
 const gate = workerGate(2, 8);
 
+const BUSY = refusal('DOCUMENTS_BUSY', 'Other documents are being made; try again in a moment');
+
 /** `running` ends with the program: its time limit, or the member stopping the reply. */
 const runJob = async (job: DocumentJob, running: AbortSignal) => {
   const signal = AbortSignal.any([AbortSignal.timeout(JOB_TIMEOUT_MS), running]);
 
   const granted = await gate.acquire(signal);
 
-  if (granted !== 'granted') {
-    return refusal('DOCUMENTS_BUSY', 'Other documents are being made; try again in a moment');
-  }
+  if (granted !== 'granted') return BUSY;
 
   const end = await runWorker(
-    workerFile('documents.worker', import.meta.url),
+    'documents.worker',
     { data: job, heapMb: JOB_HEAP_MB, signal },
     (message) => DocumentAnswer.safeParse(message),
   ).finally(gate.release);
 
   if (end.ended === 'aborted') return refusal('TIMEOUT', 'The document took too long');
+
+  if (end.ended === 'busy') return BUSY;
 
   if (end.ended === 'out-of-memory') {
     return refusal('FILE_TOO_LARGE', 'The document is too large; use fewer rows or columns');

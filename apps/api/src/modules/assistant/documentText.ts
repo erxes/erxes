@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DocumentFormat, DocumentJob } from './documentText.worker';
-import { runWorker, workerFile, workerGate } from '~/lib/workers';
+import { runWorker } from '~/lib/runWorker';
+import { workerGate } from '~/lib/workers';
 
 const PARSE_TIMEOUT_MS = 20_000;
 
@@ -80,12 +81,14 @@ const gate = workerGate(PARSES_AT_ONCE, PARSES_WAITING);
 
 const parse = async (job: DocumentJob, signal: AbortSignal) => {
   const end = await runWorker(
-    workerFile('documentText.worker', import.meta.url),
+    'documentText.worker',
     { data: job, heapMb: WORKER_HEAP_MB, signal },
     (message) => Result.safeParse(message),
   ).finally(gate.release);
 
   if (end.ended === 'aborted') throw new DocumentTextError(TIMED_OUT);
+
+  if (end.ended === 'busy') throw new DocumentTextError(BUSY, true);
 
   if (end.ended === 'out-of-memory') throw new DocumentTextError(TOO_LARGE);
 
