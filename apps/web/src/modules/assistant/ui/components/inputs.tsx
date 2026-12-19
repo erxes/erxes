@@ -21,10 +21,10 @@ import {
   toIsoDay,
   useMemberOptions,
 } from 'erxes-ui';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiHost } from '../host';
-import { useAskFooter, useAskInput, useAskSubmit } from './ask';
+import { useAskFooter, useAskGate, useAskInput, useAskSubmit } from './ask';
 import { Weighted, weighted } from './children';
 import { Field, Problems } from './field';
 import { listOf, optionalText, pickedEntry, pickedRecord, textOf } from './values';
@@ -34,8 +34,11 @@ const BUTTON_VARIANTS = { default: 'outline', primary: 'default', borderless: 'g
 export const Button = createComponentImplementation(ButtonApi, ({ props, buildChild }) => {
   const host = useUiHost();
   const footer = useAskFooter();
+  const gate = useAskGate();
 
   const send = (label: string) => {
+    if (footer === 'action' && gate.blocked) return gate.reveal?.();
+
     host.press(label);
     void props.action();
   };
@@ -59,17 +62,23 @@ export const Button = createComponentImplementation(ButtonApi, ({ props, buildCh
 
 export const TextField = createComponentImplementation(TextFieldApi, ({ props }) => {
   const id = useId();
-  useAskInput(false);
+  const ask = useAskInput(false, props.isValid === false);
   const host = useUiHost();
   const value = textOf(props.value);
+  const number = props.variant === 'number';
+  // A problem shows once the member has left the field or tried to send, never on a form
+  // they have yet to fill.
+  const [touched, setTouched] = useState(false);
+  const shown = touched || ask.tried;
 
   const shared = {
     id,
     value,
     disabled: !host.live,
     placeholder: optionalText(props.placeholder),
-    'aria-invalid': props.isValid === false,
+    'aria-invalid': shown && props.isValid === false,
     'aria-describedby': `${id}-problems`,
+    onBlur: () => setTouched(true),
   };
 
   return (
@@ -79,11 +88,14 @@ export const TextField = createComponentImplementation(TextFieldApi, ({ props })
       ) : (
         <Input
           {...shared}
-          type={props.variant === 'number' ? 'number' : 'text'}
-          onChange={(event) => props.setValue(event.target.value)}
+          type={number ? 'number' : 'text'}
+          onChange={({ target }) =>
+            // A number field holds a number, which is what the `numeric` check takes.
+            props.setValue(number && target.value ? target.valueAsNumber : target.value)
+          }
         />
       )}
-      <Problems id={`${id}-problems`} messages={props.validationErrors} />
+      <Problems id={`${id}-problems`} messages={shown ? props.validationErrors : undefined} />
     </Field>
   );
 });

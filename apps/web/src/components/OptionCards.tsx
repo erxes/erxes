@@ -36,6 +36,18 @@ const CardText = ({
   </span>
 );
 
+/** A box where several can be picked, a circle where one can. */
+const Tick = ({ round = false }: { round?: boolean }) => (
+  <span
+    className={cn(
+      'flex size-4 shrink-0 items-center justify-center border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground',
+      round ? 'rounded-full' : 'rounded',
+    )}
+  >
+    <IconCheck className="size-3" stroke={3} />
+  </span>
+);
+
 const CardFace = ({ name, hint, icon: OptionIcon, multiple }: FaceProps) => (
   <>
     {OptionIcon && (
@@ -44,16 +56,13 @@ const CardFace = ({ name, hint, icon: OptionIcon, multiple }: FaceProps) => (
       </span>
     )}
     <CardText name={name} hint={hint} />
-    {multiple && (
-      <span className="flex size-4 shrink-0 items-center justify-center rounded border text-transparent group-data-on:border-primary group-data-on:bg-primary group-data-on:text-primary-foreground">
-        <IconCheck className="size-3" stroke={3} />
-      </span>
-    )}
+    {multiple && <Tick />}
   </>
 );
 
-const ChipFace = ({ name, icon: OptionIcon }: FaceProps) => (
+const ChipFace = ({ name, icon: OptionIcon, multiple }: FaceProps) => (
   <>
+    <Tick round={!multiple} />
     {OptionIcon && <OptionIcon className="size-4" />}
     {name}
   </>
@@ -97,7 +106,7 @@ const LOOKS: Record<
   chip: {
     group: 'flex flex-wrap gap-2',
     option:
-      'rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent data-on:border-primary data-on:bg-primary/10 data-on:text-primary-text',
+      'inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-sm transition-colors hover:bg-accent data-on:border-primary data-on:bg-primary/10 data-on:text-primary-text',
     Face: ChipFace,
   },
   row: {
