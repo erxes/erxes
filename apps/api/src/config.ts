@@ -240,6 +240,13 @@ export const config = {
      */
     artifactsUrl: env.ARTIFACTS_PUBLIC_URL ?? '',
   },
+  compute: {
+    /**
+     * The compute runner (`node dist/compute.js`), which runs programs and reads documents away
+     * from core's secrets and memory. Unset: threads of this process.
+     */
+    url: env.COMPUTE_URL,
+  },
   web: { searchUrl: 'https://html.duckduckgo.com/html/' },
   /** Secret → plugin name. */
   pluginKeys: env.CORE_PLUGIN_KEYS,
