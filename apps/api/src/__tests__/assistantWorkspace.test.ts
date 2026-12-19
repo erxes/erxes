@@ -1,5 +1,5 @@
 import { files } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -290,14 +290,23 @@ describe('assistant virtual workspace', () => {
   });
 
   it('discards workspace files on thread deletion and supports TTL pruning', async () => {
-    const out = await runCode(`return await workspace.writeText('tmp/drop.txt', 'cleanup me');`);
-    const saved = Written.parse(z.object({ result: Written }).parse(JSON.parse(out.result)).result);
+    const out = await runCode(`
+      const saved = [];
+      for (const name of ['a', 'b', 'c']) saved.push(await workspace.writeText('tmp/' + name, name));
+      return saved;
+    `);
+
+    const saved = z.object({ result: z.array(Written).length(3) }).parse(JSON.parse(out.result));
+    const ids = saved.result.map(({ fileId }) => fileId);
 
     await t.owner().assistant.removeThread({ id: out.threadId });
 
-    const [afterDelete] = await adminDb().select().from(files).where(eq(files.id, saved.fileId));
+    const afterDelete = await adminDb()
+      .select({ status: files.status })
+      .from(files)
+      .where(inArray(files.id, ids));
 
-    expect(afterDelete?.status).toBe('deleting');
+    expect(afterDelete.map(({ status }) => status)).toEqual(['deleting', 'deleting', 'deleting']);
 
     const second = await runCode(`return await workspace.writeText('tmp/ttl.txt', 'expire me');`);
 

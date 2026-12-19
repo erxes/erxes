@@ -3,9 +3,8 @@ import { defineDoc } from '@earendil-works/pi-durable';
 import { type Db, schema } from '@erxes/core-db';
 import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { inOrder } from '~/lib/sequence';
 import { BaseText, encodeIndexed, OpsText } from '~/modules/agents/durable/records';
-import { discardFile } from '~/modules/files/files.service';
+import { discardFiles } from '~/modules/files/files.service';
 
 export const WORKSPACE_FILES = { source: 'assistant-workspace', days: 30 };
 
@@ -236,9 +235,10 @@ export const discardWorkspaceFiles = async (client: Db, storageKey: string) => {
 
   if (!parsed.success) return 0;
 
-  const fileIds = [...new Set(Object.values(parsed.data.files).map((entry) => entry.fileId))];
+  const discarded = await discardFiles(
+    client,
+    Object.values(parsed.data.files).map(({ fileId }) => fileId),
+  );
 
-  await inOrder(fileIds, (id) => discardFile(client, id));
-
-  return fileIds.length;
+  return discarded.length;
 };
