@@ -9,7 +9,10 @@ export const knowledgeTool = (search: (query: string) => Promise<unknown>) =>
     name: 'searchKnowledge',
     description: 'Search the articles the team gave you to answer from. Gives the best passages.',
     input: z.object({
-      query: PluginAgentQuery.describe('One to three keywords, such as "refund" or "хүргэлт үнэ"'),
+      query: PluginAgentQuery.refine(
+        (query) => query.length > 0 && query.split(/\s+/u).length <= 3,
+        'Retry with one to three keywords.',
+      ).describe('One to three keywords, such as "refund" or "хүргэлт үнэ"'),
     }),
     execute: ({ query }) => search(query),
   });
