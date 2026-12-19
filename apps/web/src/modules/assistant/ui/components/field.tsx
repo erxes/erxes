@@ -12,7 +12,7 @@ export const Problems = ({
 }) =>
   messages?.length ? (
     <p id={id} className="text-xs text-destructive-text">
-      {messages.join(' ')}
+      {messages[0]}
     </p>
   ) : null;
 

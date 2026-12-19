@@ -9,11 +9,20 @@ import { textOf } from './values';
 
 type Submit = (label: string) => void;
 
+interface AskInput {
+  single: boolean;
+  invalid: boolean;
+}
+
 interface AskSlot {
   oneTap: boolean;
+  /** A field fails its checks, so the action shows the problems instead of sending. */
+  blocked: boolean;
+  tried: boolean;
+  reveal: () => void;
   submit: Submit;
   setSubmit: (submit: Submit | null) => void;
-  addInput: (id: string, single: boolean) => () => void;
+  addInput: (id: string, input: AskInput) => () => void;
 }
 
 const AskContext = createContext<AskSlot | null>(null);
@@ -37,14 +46,21 @@ export const useAskSubmit = (submit: Submit) => {
   });
 };
 
-export const useAskInput = (single: boolean) => {
+export const useAskInput = (single: boolean, invalid = false) => {
   const ask = use(AskContext);
   const id = useId();
   const addInput = ask?.addInput;
 
-  useEffect(() => addInput?.(id, single), [addInput, id, single]);
+  useEffect(() => addInput?.(id, { single, invalid }), [addInput, id, single, invalid]);
 
-  return { oneTap: ask?.oneTap ?? false, submit: ask?.submit };
+  return { oneTap: ask?.oneTap ?? false, submit: ask?.submit, tried: ask?.tried ?? false };
+};
+
+/** For the form's action: whether a field still fails, and how to show the member which. */
+export const useAskGate = () => {
+  const ask = use(AskContext);
+
+  return { blocked: ask?.blocked ?? false, reveal: ask?.reveal };
 };
 
 const Steps = ({ step, steps }: { step: number; steps: number }) => (
@@ -63,17 +79,20 @@ const Steps = ({ step, steps }: { step: number; steps: number }) => (
 );
 
 const useAskSlot = (live: boolean): AskSlot => {
-  const [inputs, setInputs] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const [inputs, setInputs] = useState<ReadonlyMap<string, AskInput>>(() => new Map());
+  const [tried, setTried] = useState(false);
   const submit = useRef<Submit | null>(null);
-  const [only, ...rest] = [...inputs.values()];
+  const all = [...inputs.values()];
+  const [only, ...rest] = all;
 
   const [slot] = useState(() => ({
     submit: (label: string) => submit.current?.(label),
     setSubmit: (next: Submit | null) => {
       submit.current = next;
     },
-    addInput: (id: string, single: boolean) => {
-      setInputs((current) => new Map(current).set(id, single));
+    reveal: () => setTried(true),
+    addInput: (id: string, input: AskInput) => {
+      setInputs((current) => new Map(current).set(id, input));
 
       return () =>
         setInputs((current) => {
@@ -86,7 +105,12 @@ const useAskSlot = (live: boolean): AskSlot => {
     },
   }));
 
-  return { ...slot, oneTap: live && only === true && rest.length === 0 };
+  return {
+    ...slot,
+    tried,
+    blocked: all.some((input) => input.invalid),
+    oneTap: live && only?.single === true && rest.length === 0,
+  };
 };
 
 const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => (

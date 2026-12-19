@@ -1,7 +1,7 @@
 import { ChoicePickerApi } from '@erxes/assistant-catalog';
 import { createComponentImplementation } from '@erxes/assistant-catalog/react';
 import type { Icon } from '@tabler/icons-react';
-import { Checkbox, Label, RadioGroup, ToggleGroup } from 'erxes-ui';
+import { Checkbox, Label, RadioGroup } from 'erxes-ui';
 import { useId } from 'react';
 import { OptionCards } from '~/components/OptionCards';
 import { useUiHost } from '../host';
@@ -21,35 +21,6 @@ interface CardChoice extends Choice {
   hint?: string;
   icon?: Icon;
 }
-
-const Chips = ({
-  options,
-  picked,
-  multiple,
-  disabled,
-  onPick,
-}: {
-  options: readonly Choice[];
-  picked: string[];
-  multiple: boolean;
-  disabled: boolean;
-  onPick: (values: string[]) => void;
-}) => (
-  <ToggleGroup
-    variant="outline"
-    className="flex-wrap justify-start self-start"
-    multiple={multiple}
-    value={picked}
-    disabled={disabled}
-    onValueChange={(values) => onPick(values)}
-  >
-    {options.map((option) => (
-      <ToggleGroup.Item key={option.value} value={option.value}>
-        {option.label}
-      </ToggleGroup.Item>
-    ))}
-  </ToggleGroup>
-);
 
 const Checks = ({
   id,
@@ -118,6 +89,7 @@ const Radios = ({
 
 const Cards = ({
   label,
+  look,
   options,
   picked,
   multiple,
@@ -126,6 +98,7 @@ const Cards = ({
   onPick,
 }: {
   label: string;
+  look: 'card' | 'chip';
   options: readonly CardChoice[];
   picked: string[];
   multiple: boolean;
@@ -136,6 +109,7 @@ const Cards = ({
   <div className="@container">
     <OptionCards
       label={label}
+      look={look}
       arrowsPick={!oneTap}
       options={options.map((option) => ({
         key: option.value,
@@ -207,9 +181,11 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
 
   const style = host.stage ? 'cards' : (props.displayStyle ?? 'checkbox');
 
+  const cards = { label: label ?? '', multiple, oneTap: ask.oneTap, ...shared };
+
   const drawn = {
-    cards: <Cards label={label ?? ''} multiple={multiple} oneTap={ask.oneTap} {...shared} />,
-    chips: <Chips multiple={multiple} {...shared} />,
+    cards: <Cards look="card" {...cards} />,
+    chips: <Cards look="chip" {...cards} />,
     checkbox: control,
   }[ask.oneTap && style === 'checkbox' ? 'cards' : style];
 
