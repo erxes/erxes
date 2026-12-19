@@ -61,7 +61,8 @@ type Host = Record<string, (args: string[]) => Promise<unknown>>;
 export interface Program {
   code: string;
   prelude: string;
-  host: Host;
+  /** The host calls, given the signal that ends the run: its time limit or the caller's stop. */
+  host: (running: AbortSignal) => Host;
 }
 
 const log = logger.child({ component: 'assistant' });
@@ -160,10 +161,13 @@ export const runProgram = async (
 
   if (granted !== 'granted') return BUSY;
 
+  const running = deadline();
+  const calls = host(running);
+
   const job: ProgramJob = {
     code,
     prelude,
-    hosts: Object.keys(host),
+    hosts: Object.keys(calls),
     memoryBytes: limits.memoryBytes,
     stackBytes: limits.stackBytes,
     outputChars: limits.outputChars,
@@ -171,8 +175,8 @@ export const runProgram = async (
 
   const end = await runWorker(
     'codeMode.worker',
-    { data: job, heapMb: limits.heapMb, signal: deadline() },
-    conversation(host, limits),
+    { data: job, heapMb: limits.heapMb, signal: running },
+    conversation(calls, limits),
   ).finally(gate.release);
 
   if (end.ended === 'answer') return end.answer;

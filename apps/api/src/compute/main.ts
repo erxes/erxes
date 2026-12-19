@@ -4,15 +4,15 @@ import { z } from 'zod';
 import { createRunner } from './server';
 
 /**
- * The compute runner: `node dist/compute.js [--port 3400] [--max-jobs 10]`. It runs what members'
+ * The compute runner: `node dist/compute.js [--port 3400] [--max-jobs 12]`. It runs what members'
  * programs and files make it run, so it is started without any of core's settings and reads none:
  * nothing in src/compute may import `~/config`. The default takes all the jobs one API has at
- * once: 4 programs of the assistant's, 4 of MCP clients' and 2 documents.
+ * once: 4 programs of the assistant's, 4 of MCP clients', 2 documents read and 2 made.
  */
 const { values } = parseArgs({
   options: {
     port: { type: 'string', default: '3400' },
-    'max-jobs': { type: 'string', default: '10' },
+    'max-jobs': { type: 'string', default: '12' },
   },
 });
 

@@ -255,19 +255,26 @@ const assertCanRemove = (row: FileRow) => {
 };
 
 /**
- * Marks a file `deleting`: nothing serves it any more, and the cleanup removes its bytes from
- * storage, then the row. False when it was already going. For a feature that owns the file (a
- * published report) and checked who may remove it; members delete through `removeFile`.
+ * Marks files `deleting` in one update: nothing serves them any more, and the cleanup removes
+ * their bytes from storage, then the rows. Returns the ids that weren't already going. For a
+ * feature that owns the files (a published report, a chat's workspace) and checked who may
+ * remove them; members delete through `removeFile`.
  */
-export const discardFile = async (client: Db, id: string) => {
-  const [claimed] = await client
+export const discardFiles = async (client: Db, ids: string[]) => {
+  if (!ids.length) return [];
+
+  const claimed = await client
     .update(files)
     .set({ status: 'deleting', updatedAt: sql`now()` })
-    .where(and(eq(files.id, id), sql`${files.status} <> 'deleting'`))
+    .where(and(inArray(files.id, unique(ids)), sql`${files.status} <> 'deleting'`))
     .returning({ id: files.id });
 
-  return claimed !== undefined;
+  return claimed.map(({ id }) => id);
 };
+
+/** `discardFiles` for one file: false when it was already going. */
+export const discardFile = async (client: Db, id: string) =>
+  (await discardFiles(client, [id])).length > 0;
 
 /**
  * The uploader can delete a file; so can members allowed to moderate files.

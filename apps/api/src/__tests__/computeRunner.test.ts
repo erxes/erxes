@@ -199,7 +199,7 @@ describe('the compute runner', () => {
         {
           code: `await __host_started(); ${spin}`,
           prelude: '',
-          host: { started: () => Promise.resolve(program.emit('running')) },
+          host: () => ({ started: () => Promise.resolve(program.emit('running')) }),
         },
         programGate(),
         { limits: CODE_LIMITS },
@@ -220,7 +220,7 @@ describe('the compute runner', () => {
 
     await withRunner(single.url, () =>
       inOrder(Array.from({ length: 50 }), async () => {
-        const program = { code: 'return "next";', prelude: '', host: {} };
+        const program = { code: 'return "next";', prelude: '', host: () => ({}) };
 
         results.push(await runProgram(program, gate, { limits: CODE_LIMITS }));
       }),

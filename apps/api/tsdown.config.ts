@@ -17,6 +17,7 @@ export default defineConfig({
     compute: 'src/compute/main.ts',
     'documentText.worker': 'src/modules/assistant/documentText.worker.ts',
     'codeMode.worker': 'src/modules/apiTools/codeMode.worker.ts',
+    'documents.worker': 'src/modules/apiTools/documents.worker.ts',
   },
   platform: 'node',
   target: 'node26',

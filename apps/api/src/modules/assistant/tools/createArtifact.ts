@@ -7,6 +7,8 @@ import {
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
 import { agentTool } from '~/modules/agents/tool';
+import { createWorkspace } from '~/modules/agents/workspace/workspace.service';
+import type { WorkspaceToolScope } from '~/modules/agents/workspace/workspaceTools';
 import { reportSource } from '../reportSource';
 
 const ArtifactInput = z.object({
@@ -24,12 +26,20 @@ const ArtifactInput = z.object({
     .trim()
     .min(1)
     .max(ASSISTANT_ARTIFACT_MAX_CHARS)
+    .optional()
     .describe(
-      'The whole file without code fences. A report is one interface block from <a2ui> to </a2ui>, written as in a reply; a csv is comma-separated with a header row; a markdown document is Markdown',
+      'The whole file without code fences. A report is one interface block from <a2ui> to </a2ui>, written as in a reply; a csv is comma-separated with a header row; a markdown document is Markdown. Leave out when passing workspacePath.',
+    ),
+  workspacePath: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      'Relative path of a file already saved in the thread workspace (for example by runCode). Leave out when passing content.',
     ),
 });
-
-type ArtifactInput = z.infer<typeof ArtifactInput>;
 
 const EXTENSIONS: Record<AssistantArtifactFormat, string> = {
   report: 'html',
@@ -73,7 +83,7 @@ export const artifactFileName = ({
   return `${base || 'document'}.${EXTENSIONS[format]}`;
 };
 
-const artifactOf = (input: ArtifactInput) => {
+const artifactOf = (input: { format: AssistantWrittenFormat; title: string; content: string }) => {
   if (input.format === 'csv') checkCsv(input.content);
 
   const content = input.format === 'report' ? reportSource(input.content) : input.content;
@@ -81,10 +91,47 @@ const artifactOf = (input: ArtifactInput) => {
   return AssistantArtifact.parse({ ...input, content, filename: artifactFileName(input) });
 };
 
-export const createArtifact = agentTool({
-  name: 'createArtifact',
-  description:
-    'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. The panel shows it as a card with a preview and downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
-  input: ArtifactInput,
-  execute: artifactOf,
-});
+type AssistantWrittenFormat = z.infer<typeof AssistantWrittenFormat>;
+
+export const createArtifactTool = (scope: WorkspaceToolScope) =>
+  agentTool({
+    name: 'createArtifact',
+    outputLimits: { maxBytes: 1024 * 1024 },
+    description:
+      'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. Pass either inline content or a workspacePath saved by runCode or writeWorkspace. The panel shows it as a card with a preview and downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
+    input: ArtifactInput,
+    execute: async (input, call) => {
+      const hasContent = input.content !== undefined;
+      const hasPath = input.workspacePath !== undefined;
+
+      if (hasContent === hasPath) {
+        throw new Error('Provide either content or workspacePath, not both');
+      }
+
+      if (input.content !== undefined) {
+        return artifactOf({ format: input.format, title: input.title, content: input.content });
+      }
+
+      const workspace = createWorkspace(
+        { ...scope, caller: () => scope.caller(call) },
+        call.api,
+        call.context,
+      );
+
+      const read = await workspace.readText(input.workspacePath ?? '');
+
+      if (!read.ok) throw new Error(read.message);
+
+      const content = read.text.trim();
+
+      if (!content) throw new Error('The workspace file is empty');
+
+      if (content.length > ASSISTANT_ARTIFACT_MAX_CHARS) {
+        throw new Error(
+          `The workspace file is too large for an artifact (at most ${ASSISTANT_ARTIFACT_MAX_CHARS} characters)`,
+        );
+      }
+
+      return artifactOf({ format: input.format, title: input.title, content });
+    },
+  });

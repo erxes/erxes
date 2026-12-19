@@ -131,4 +131,37 @@ describe('step labels', () => {
     ).toBe('Sum the week');
     expect(stepNote(step('done', { tool: 'webSearch', input: { content: 'x' } }))).toBeNull();
   });
+
+  it('gives workspace and delegated task steps plain labels and honors subagent titles', () => {
+    expect(labels({ tool: 'runSubagent', name: 'runSubagent', title: 'Audit invoices' })).toEqual([
+      'Audit invoices',
+      'Audit invoices',
+      'Could not: Audit invoices',
+    ]);
+    expect(labels({ tool: 'runSubagent', name: 'runSubagent' })).toEqual([
+      'Running a delegated task',
+      'Finished a delegated task',
+      'The delegated task failed',
+    ]);
+    expect(labels({ tool: 'writeWorkspace', name: 'writeWorkspace' })).toEqual([
+      'Saving a workspace file',
+      'Saved a workspace file',
+      'Could not save the workspace file',
+    ]);
+    expect(labels({ tool: 'listWorkspace', name: 'listWorkspace' })).toEqual([
+      'Listing workspace files',
+      'Listed workspace files',
+      'Could not list workspace files',
+    ]);
+    expect(labels({ tool: 'deleteWorkspace', name: 'deleteWorkspace' })).toEqual([
+      'Deleting a workspace file',
+      'Deleted a workspace file',
+      'Could not delete the workspace file',
+    ]);
+    expect(labels({ tool: 'readFile', name: 'readFile' })).toEqual([
+      'Reading a file',
+      'Read a file',
+      'Could not read the file',
+    ]);
+  });
 });

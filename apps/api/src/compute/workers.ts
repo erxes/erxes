@@ -11,6 +11,7 @@ const moduleOf = (folder: string, name: string) =>
 export const WORKERS = {
   'codeMode.worker': moduleOf('apiTools', 'codeMode.worker'),
   'documentText.worker': moduleOf('assistant', 'documentText.worker'),
+  'documents.worker': moduleOf('apiTools', 'documents.worker'),
 };
 
 export type WorkerName = keyof typeof WORKERS;

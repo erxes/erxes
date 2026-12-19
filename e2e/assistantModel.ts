@@ -6,62 +6,12 @@ import {
   type Titles,
 } from '../apps/api/src/__tests__/fakeModel';
 import { CONTACTS_TOUR } from './assistantTourSteps';
+import { addCustomer, type Turn, turnOf } from './assistantTurn';
+import { workspaceReply } from './assistantWorkspaceModel';
 
 export const MODEL_KEY = 'e2e-fake-model-key';
 
 export const MODEL_PORT = Number(process.env.E2E_MODEL_PORT ?? 3510);
-
-const ToolCalls = z.object({
-  tool_calls: z.array(
-    z.object({ function: z.object({ name: z.string(), arguments: z.string() }) }),
-  ),
-});
-
-const References = z.object({
-  references: z.array(z.object({ ref: z.string(), label: z.string() })).default([]),
-});
-
-const REF = /\[\[ref:[\w-]+\]\]/g;
-
-const textsOf = (content: ChatRequest['messages'][number]['content']) =>
-  typeof content === 'string' ? [content] : (content ?? []).map((part) => part.text ?? '');
-
-const referencesIn = (text: string) => {
-  try {
-    return References.safeParse(JSON.parse(text)).data?.references ?? [];
-  } catch {
-    return [];
-  }
-};
-
-const turnOf = (request: ChatRequest) => {
-  const start = request.messages.findLastIndex((message) => message.role === 'user');
-  const [asked = '', ...context] = textsOf(request.messages[start]?.content ?? null);
-  const after = request.messages.slice(start + 1);
-
-  const calls = after
-    .flatMap((message) => ToolCalls.safeParse(message).data?.tool_calls ?? [])
-    .map((call) => call.function.name);
-
-  const records = after
-    .filter((message) => message.role === 'tool')
-    .flatMap((message) => textsOf(message.content).flatMap(referencesIn));
-
-  const seen = context.join('\n');
-
-  return { asked, calls, records, seen, refs: seen.match(REF) ?? [] };
-};
-
-type Turn = ReturnType<typeof turnOf>;
-
-const addCustomer = (name: string, { calls }: Turn): Reply =>
-  calls.length === 0
-    ? {
-        reasoning: 'The member wants a new customer, so I will create it.',
-        tool: 'callApi',
-        input: { procedure: 'customers.create', input: { firstName: name } },
-      }
-    : { text: `Added ${name} as a customer.` };
 
 const DEALS = [
   { won: 4, value: '$18,400' },
@@ -282,6 +232,10 @@ export const script = (request: ChatRequest): Reply => {
   const name = NAMED.exec(turn.asked)?.[1];
 
   if (name) return addCustomer(name, turn);
+
+  const workspace = workspaceReply(turn);
+
+  if (workspace) return workspace;
 
   if (turn.asked.startsWith('Who are our top')) return topCustomers(turn);
 

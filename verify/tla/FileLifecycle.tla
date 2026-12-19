@@ -211,10 +211,11 @@ RemoveStops ==
   /\ rpc' = "idle"
   /\ UNCHANGED <<driver, row, rowKey, store, puts, lock, pc, seen, checked, ppc, pkey, served, cdn, mpc>>
 
-\* removeFile's claim, discardFile (263-267): one update `status <> 'deleting'`.
-\* unpublishArtifact (publishedArtifacts.service.ts) claims a report's file through
-\* it too. An update waits for a row lock, so it runs after a completion commits or
-\* rolls back.
+\* removeFile's claim, discardFile and discardFiles (263-277): one update
+\* `status <> 'deleting'`, whose rows each make this step. unpublishArtifact
+\* (publishedArtifacts.service.ts) claims a report's file through it too, and deleting
+\* a chat its workspace's files (discardWorkspaceFiles, workspaceDoc.ts). An update
+\* waits for a row lock, so it runs after a completion commits or rolls back.
 \* pruneServerFiles (cleanup.ts:74-86) claims an old ready file the same way.
 RemoveClaim ==
   /\ rpc = "bytesGone" \/ "remove_bytes_first" \notin Broken

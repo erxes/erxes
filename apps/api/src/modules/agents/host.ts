@@ -14,6 +14,7 @@ import { liveHub, type LiveSignal } from '~/modules/live/hub';
 import { type Agent, type AgentScope, READ_ONLY_SETUP } from './agent';
 import { openAgentStorage } from './storage';
 import { usageHook } from './usage';
+import { discardWorkspaceFiles } from './workspace/workspaceDoc';
 
 /** How long a conversation nothing uses or runs stays open on this server. */
 const IDLE_MS = 60_000;
@@ -365,8 +366,8 @@ const STORAGE_TABLES = [
 ];
 
 /**
- * Deletes everything `scope`'s storage holds, in `client`'s transaction, and closes it on this
- * server. A server that still runs it loses its lease at its next commit.
+ * Deletes everything `scope`'s storage holds, in `client`'s transaction, discards its workspace
+ * files and closes it on this server. A server that still runs it loses its lease at its next commit.
  */
 export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) => {
   const storageKey = storageKeyOf(agent, scope.key);
@@ -374,7 +375,8 @@ export const removeAgent = async (client: Db, agent: Agent, scope: AgentScope) =
 
   if (entry) await close(storageKey, entry);
 
-  await client.execute(sql`select set_config('pi.storage_key', ${storageKey}, true)`);
+  // After the writer is closed, so a file it was saving is in the manifest by now.
+  await discardWorkspaceFiles(client, storageKey);
   await Promise.all(
     STORAGE_TABLES.map((table) => client.delete(table).where(eq(table.storageKey, storageKey))),
   );

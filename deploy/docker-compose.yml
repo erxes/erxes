@@ -90,7 +90,7 @@ services:
 
   # Runs members' programs and reads their documents, away from the API's secrets and memory: it
   # gets no settings, and its network holds only the API and has no way out. The limit fits the
-  # 10 jobs one API has at once; give it --max-jobs when you change it.
+  # 12 jobs one API has at once; give it --max-jobs when you change it.
   compute:
     image: ${API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
     command: ['node', 'dist/compute.js']

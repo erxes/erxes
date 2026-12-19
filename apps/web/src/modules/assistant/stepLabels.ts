@@ -133,6 +133,31 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
     done: t('step.code-done', 'Ran a program'),
     failed: t('step.code-failed', 'The program failed'),
   }),
+  runSubagent: (t) => ({
+    running: t('step.subagent-running', 'Running a delegated task'),
+    done: t('step.subagent-done', 'Finished a delegated task'),
+    failed: t('step.subagent-failed', 'The delegated task failed'),
+  }),
+  listWorkspace: (t) => ({
+    running: t('step.workspace-list-running', 'Listing workspace files'),
+    done: t('step.workspace-list-done', 'Listed workspace files'),
+    failed: t('step.workspace-list-failed', 'Could not list workspace files'),
+  }),
+  writeWorkspace: (t) => ({
+    running: t('step.workspace-write-running', 'Saving a workspace file'),
+    done: t('step.workspace-write-done', 'Saved a workspace file'),
+    failed: t('step.workspace-write-failed', 'Could not save the workspace file'),
+  }),
+  deleteWorkspace: (t) => ({
+    running: t('step.workspace-delete-running', 'Deleting a workspace file'),
+    done: t('step.workspace-delete-done', 'Deleted a workspace file'),
+    failed: t('step.workspace-delete-failed', 'Could not delete the workspace file'),
+  }),
+  readFile: (t) => ({
+    running: t('step.read-file-running', 'Reading a file'),
+    done: t('step.read-file-done', 'Read a file'),
+    failed: t('step.read-file-failed', 'Could not read the file'),
+  }),
   reportSteps: (t) => ({
     running: t('step.plan-running', 'Updating the plan'),
     done: t('step.plan-done', 'Updated the plan'),
@@ -157,7 +182,9 @@ const callLabel = (step: Step, t: TFunction<'assistant'>) => {
 };
 
 export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
-  if (step.tool === 'runCode' && step.title) return callLabel(step, t);
+  if ((step.tool === 'runCode' || step.tool === 'runSubagent') && step.title) {
+    return callLabel(step, t);
+  }
 
   const fixed = FIXED[step.tool];
 
@@ -195,7 +222,7 @@ const labelOf = (row: ActivityRow, t: TFunction<'assistant'>) => {
 
   if (!step || step.name === 'callApi') return undefined;
 
-  if (step.tool === 'runCode') return step.title ?? undefined;
+  if (step.tool === 'runCode' || step.tool === 'runSubagent') return step.title ?? undefined;
 
   return stepLabel({ ...step, status: 'running' }, t);
 };

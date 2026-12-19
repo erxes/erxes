@@ -98,6 +98,9 @@ export const ListViewsProvider = ({
   children: ReactNode;
 }) => <ListViewsContext value={views}>{children}</ListViewsContext>;
 
+/** The bar's tabs, scrolling sideways; the padding keeps focus rings inside the box. */
+const TAB_STRIP = 'flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto p-1 hide-scroll';
+
 /**
  * A list's one bar under its page header: views left, filter right.
  * The filter is `ListFilter`, with `DisplayMenu` inside it. The first tab's icon lines up with
@@ -130,23 +133,23 @@ export const ViewBar = <const T extends string = string>({
     </TabButton>
   );
 
-  // The host may load its tabs on first use; "All …" shows until they come.
-  const saved = recordType && host && (
-    <Suspense fallback={all}>
-      <host.Tabs recordType={recordType} allLabel={allLabel} />
-    </Suspense>
+  const strip = (
+    <div ref={tabsRef} className={TAB_STRIP}>
+      {tabs ??
+        (recordType && host ? <host.Tabs recordType={recordType} allLabel={allLabel} /> : all)}
+    </div>
   );
 
   return (
     <FilterRowSlot value={slot}>
       <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background pr-3">
-        {/* The padding keeps focus rings inside the scrolling box. */}
-        <div
-          ref={tabsRef}
-          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto p-1 hide-scroll"
-        >
-          {tabs ?? saved ?? all}
-        </div>
+        {/* The host may load its tabs on first use; "All …" shows until they come. It stands
+            outside the animated strip, so it doesn't fade out over the tabs that replace it. */}
+        {!tabs && recordType && host ? (
+          <Suspense fallback={<div className={TAB_STRIP}>{all}</div>}>{strip}</Suspense>
+        ) : (
+          strip
+        )}
         <div className="flex min-w-0 max-w-13/20 shrink-0 items-center justify-end">{children}</div>
       </div>
       {/* The filter's row of chips, while the list is filtered. */}
