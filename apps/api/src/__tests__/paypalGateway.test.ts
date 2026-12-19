@@ -149,7 +149,10 @@ describe('PayPal driver', () => {
 
   it('refunds part of a capture in the invoice’s currency with a note PayPal takes', async () => {
     const { gateway, payments, client } = connect([
-      ['POST /v2/payments/captures/CAP-1/refund', { id: 'R-1' }],
+      [
+        'POST /v2/payments/captures/CAP-1/refund',
+        { id: 'R-1', status: 'COMPLETED', amount: { value: '2.50', currency_code: 'EUR' } },
+      ],
       ['/refund', { status: 'PENDING' }],
     ]);
 
@@ -176,6 +179,44 @@ describe('PayPal driver', () => {
     );
 
     expect(failed.message).toBe('PayPal gave no refund');
+  });
+
+  it('refuses a refund PayPal failed, cancelled or made for another amount, and keys a retry to the same request', async () => {
+    const refund = {
+      paymentId: 'CAP-1',
+      amount: 250,
+      note: '',
+      state: { paypalCurrency: 'EUR' },
+      requestId: 'inv9:order:return',
+    };
+
+    for (const answer of [
+      { id: 'R-1', status: 'FAILED', amount: { value: '2.50', currency_code: 'EUR' } },
+      { id: 'R-1', status: 'CANCELLED', amount: { value: '2.50', currency_code: 'EUR' } },
+      { id: 'R-1', status: 'COMPLETED', amount: { value: '1.00', currency_code: 'EUR' } },
+      { id: 'R-1', status: 'COMPLETED' },
+    ]) {
+      const { payments, client } = connect([['/refund', answer]]);
+
+      await refusal(payments.refund(client, refund));
+    }
+
+    const { gateway, payments, client } = connect([
+      ['/refund', { id: 'R-1', status: 'PENDING', amount: { value: '2.50', currency_code: 'EUR' } }],
+    ]);
+
+    await payments.refund(client, refund);
+    await payments.refund(client, refund);
+    await payments.refund(client, { ...refund, requestId: 'inv9:order:return-2' });
+
+    const keys = gateway.calls
+      .filter((call) => call.url.includes('/refund'))
+      .map((call) => call.headers.get('paypal-request-id'));
+
+    expect(keys).toHaveLength(3);
+    expect(keys[0]).toMatch(/^refund-[0-9a-f]{31}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it('answers a refusal as a GatewayError naming PayPal and the status', async () => {
