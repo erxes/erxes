@@ -80,16 +80,21 @@ const CoreTabAppTab = ({
           aria-selected={active}
           tabIndex={tabbable ? 0 : -1}
           title={vertical ? undefined : app.label}
-          aria-label={vertical ? app.label : undefined}
+          aria-label={app.label}
           data-active={active}
           render={
-            // A rail has room for the icon only: a square pill, its label in a tooltip.
+            // A rail has room for the icon only: a square pill, its label in a tooltip. A phone's
+            // bar shows the icon too, and the active tab keeps its label.
             <TabButton
               render={<div />}
               variant={vertical ? 'pill' : 'raised'}
               active={active}
               dragging={isDragging}
-              className={cn('group/tab', vertical ? 'size-8 justify-center' : 'min-w-24 max-w-48')}
+              className={cn(
+                'group/tab',
+                vertical ? 'size-8 justify-center' : 'max-w-48 sm:min-w-24',
+                !vertical && active && 'max-sm:min-w-24',
+              )}
             />
           }
           onClick={onSelect}
@@ -98,7 +103,9 @@ const CoreTabAppTab = ({
           <TabIcon icon={app.icon} active={active} dragging={isDragging} />
           {!vertical && (
             <>
-              <span className="min-w-0 flex-1 truncate">{app.label}</span>
+              <span className={cn('min-w-0 flex-1 truncate', !active && 'max-sm:hidden')}>
+                {app.label}
+              </span>
               <TabCloseButton label={closeLabel} active={active} onClose={onClose} />
             </>
           )}

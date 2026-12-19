@@ -94,11 +94,9 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
   );
 };
 
-export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
+const useModelLabel = ({ run, locked }: ModelRunState) => {
   const { t } = useTranslation('assistant');
-  const [open, setOpen] = useState(false);
   const providerLabel = useProviderName();
-  const { run, locked } = state;
 
   const model =
     run?.label ??
@@ -116,6 +114,15 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
     ? `${source}${model}${activeLevelName ? ` · ${activeLevelName}` : ''}`
     : t('model.no-key', 'No provider');
 
+  return { model, source, levels, level, levelName, activeLevelName, name };
+};
+
+export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
+  const { t } = useTranslation('assistant');
+  const [open, setOpen] = useState(false);
+  const { run, locked } = state;
+  const { model, source, levels, level, levelName, activeLevelName, name } = useModelLabel(state);
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <IconTip label={name}>
@@ -124,10 +131,11 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
-          <span className="truncate">{run ? `${source}${model}` : name}</span>
-          {activeLevelName && (
-            <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
-          )}
+          <span className="truncate">
+            {run?.source && <span className="max-sm:hidden">{source}</span>}
+            {run ? model : name}
+          </span>
+          {activeLevelName && <span className="shrink-0 max-sm:hidden">· {activeLevelName}</span>}
           <IconChevronDown aria-hidden className="size-3.5 shrink-0" />
         </Popover.Trigger>
       </IconTip>

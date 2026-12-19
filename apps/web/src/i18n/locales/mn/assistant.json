@@ -8,6 +8,7 @@
     "plugins": "Плагинууд"
   },
   "composer": {
+    "limit": "Хамгийн ихдээ {{count}} тэмдэгт",
     "label": "Мессеж",
     "placeholder": "Юу ч асуугаарай, бичлэг дурдахдаа @ ашиглана",
     "agent-placeholder": "{{name}}-д бичих",

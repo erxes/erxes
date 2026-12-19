@@ -8,6 +8,7 @@ import {
 import { stored } from 'erxes-ui';
 import { atom } from 'jotai';
 import { z } from 'zod';
+import type { ComposerMessage } from './Composer';
 
 /** A plugin's agent and what its conversation is about, as `assistant.send` names them. */
 export const ChatAgentRef = z.object({
@@ -82,14 +83,14 @@ export interface WelcomeLead {
 export const assistantWelcomeLeadState = atom<WelcomeLead | null>(null);
 
 /** Makes a blank chat with the assistant the active tab: the open one, or a new one. */
-export const newChatAction = atom(null, (get, set) => {
+export const newChatAction = atom(null, (get, set, fresh = false) => {
   set(assistantWelcomeTabState, null);
   set(assistantWelcomeLeadState, null);
 
   const tabs = get(assistantTabsState);
   const blank = tabs.find((tab) => tab.threadId === null && !tab.agent);
 
-  if (blank) {
+  if (blank && !fresh) {
     set(assistantActiveTabState, blank.key);
 
     return;
@@ -142,8 +143,8 @@ export const openAgentAction = atom(null, (get, set, agent: ChatAgentRef) => {
 
 export const assistantUnreadState = atom(false);
 
-/** A question asked from elsewhere (the top bar search), for a new chat to send. */
-export const assistantAskState = atom<string | null>(null);
+/** The next blank chat sends this search query or complete home message once. */
+export const assistantAskState = atom<string | ComposerMessage | null>(null);
 
 /** The asked question, cleared as it is read, so only one chat sends it. */
 export const takeAskAction = atom(null, (get, set) => {

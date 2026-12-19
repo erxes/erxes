@@ -3,6 +3,7 @@ import { useCan } from '~/modules/auth/session';
 import { assistantAskState, assistantOpenState, newChatAction } from './assistantState';
 import { useNewPageChat } from './page/usePageChat';
 import { useOnAssistantPage } from './useOnAssistantPage';
+import type { ComposerMessage } from './Composer';
 
 export const useAskAssistant = () => {
   const allowed = useCan()('assistant.chat');
@@ -12,11 +13,12 @@ export const useAskAssistant = () => {
   const newChat = useSetAtom(newChatAction);
   const newPageChat = useNewPageChat();
 
-  const ask = (text: string) => {
+  const ask = (text: string | ComposerMessage) => {
     if (onPage) {
       newPageChat();
     } else {
-      newChat();
+      // A previous first send can still be pending or failed in a tab without a thread.
+      newChat(typeof text !== 'string');
       setOpen(true);
     }
 

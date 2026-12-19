@@ -19,6 +19,7 @@ export const fieldTextVariants = {
   otp: 'font-mono tracking-widest text-center',
   // The name of the record the form edits.
   title: 'text-base font-medium',
+  composer: 'text-lg leading-6',
 };
 
 export const inputVariants = cva(

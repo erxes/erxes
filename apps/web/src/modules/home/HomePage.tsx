@@ -1,31 +1,31 @@
-import { DashboardToolbar } from './dashboard/components/DashboardToolbar';
-import { DashboardWidgetCatalog } from './dashboard/components/DashboardWidgetCatalog';
-import { HomeDashboard } from './dashboard/components/HomeDashboard';
-import { DashboardProvider, useDashboard } from './dashboard/context/DashboardProvider';
-import { HomeGreeting } from './components/HomeGreeting';
+import { Spinner } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
+import { Suspense, useState } from 'react';
+import { lazyNamed } from '~/lib/lazyNamed';
+import { assistantOpenState } from '~/modules/assistant/assistantState';
+import { useAskAssistant } from '~/modules/assistant/useAskAssistant';
+import { AgentHome } from './AgentHome';
 
-const HomeLayout = () => {
-  const { isEditing } = useDashboard();
+const DashboardPage = lazyNamed(() => import('./DashboardPage'), 'DashboardPage');
+
+export const HomePage = () => {
+  const ask = useAskAssistant();
+  const panel = useAtomValue(assistantOpenState);
+  const [widgets, setWidgets] = useState(false);
+  const showDashboard = !ask || panel || widgets;
+  const dashboard = () => setWidgets(true);
 
   return (
-    <div className="flex h-full bg-muted/30">
-      <div className="styled-scroll h-full min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <HomeGreeting />
-            <DashboardToolbar />
-          </div>
-          <HomeDashboard />
-        </div>
-      </div>
-      {isEditing && <DashboardWidgetCatalog />}
-    </div>
+    <>
+      {ask && <AgentHome visible={!showDashboard} send={ask} dashboard={dashboard} />}
+      {showDashboard && (
+        <Suspense fallback={<Spinner />}>
+          <DashboardPage
+            back={ask && !panel ? () => setWidgets(false) : undefined}
+            onCustomize={dashboard}
+          />
+        </Suspense>
+      )}
+    </>
   );
 };
-
-/** `/`: the greeting and the user's dashboard of widgets. */
-export const HomePage = () => (
-  <DashboardProvider>
-    <HomeLayout />
-  </DashboardProvider>
-);

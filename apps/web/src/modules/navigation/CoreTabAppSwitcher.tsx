@@ -1,10 +1,10 @@
-import { IconGridDots } from '@tabler/icons-react';
-import { Button, Popover } from 'erxes-ui';
+import { IconChevronDown, IconGridDots } from '@tabler/icons-react';
+import { Button, Popover, useMediaQuery } from 'erxes-ui';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
 import type { NavApp } from './apps';
-import { useCoreTabSide } from './coreTabSide';
+import { useCoreTabSide, useCoreTabVertical } from './coreTabSide';
 import { CoreTabTooltip } from './CoreTabTooltip';
 
 // Loaded when the switcher first opens: the top bar is in every page's shell.
@@ -62,6 +62,9 @@ export const CoreTabAppSwitcher = ({
   const { t } = useTranslation('common', { keyPrefix: 'navigation' });
   const [open, setOpen] = useState(false);
   const side = useCoreTabSide();
+  const vertical = useCoreTabVertical();
+  const wide = useMediaQuery('(min-width: 768px)') && !vertical;
+  const label = t('launcher', 'Apps');
 
   const select = (app: NavApp) => {
     setOpen(false);
@@ -70,19 +73,25 @@ export const CoreTabAppSwitcher = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <CoreTabTooltip label={t('open-app', 'Open app')}>
+      <CoreTabTooltip label={label}>
         <Popover.Trigger
           render={
             <Button
               type="button"
-              size="icon"
+              size={wide ? 'default' : 'icon'}
               variant="nav"
-              aria-label={t('open-app', 'Open app')}
+              aria-label={label}
               className="relative shrink-0"
             />
           }
         >
           <IconGridDots className="size-4" />
+          {wide && (
+            <>
+              <span>{label}</span>
+              <IconChevronDown aria-hidden className="size-3 opacity-60" />
+            </>
+          )}
         </Popover.Trigger>
       </CoreTabTooltip>
       <Popover.Content align="start" side={side} sideOffset={8} variant="compact" className="w-80">
