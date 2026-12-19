@@ -213,6 +213,29 @@ describe('assistant code mode', () => {
       'OUT_OF_MEMORY',
     );
 
+    expect(await runCode('const all = []; while (true) all.push({ at: all.length });')).toContain(
+      'OUT_OF_MEMORY',
+    );
+
+    const held = await runCode(`
+      let megabytes = 0;
+      let all = [];
+      try {
+        while (true) {
+          all.push(new Uint8Array(1024 * 1024));
+          megabytes += 1;
+        }
+      } catch {
+        all = null;
+      }
+      return megabytes;
+    `);
+
+    const megabytes = Number(/"result":(\d+)/.exec(held ?? '')?.[1]);
+
+    expect(megabytes).toBeGreaterThan(32);
+    expect(megabytes).toBeLessThan(96);
+
     const long = await runCode("return 'y'.repeat(200000);");
 
     expect(long).toContain('truncated');
