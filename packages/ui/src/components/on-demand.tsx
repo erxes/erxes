@@ -42,14 +42,23 @@ const LoadedMaskInput: LazyExoticComponent<ComponentType<MaskInputProps>> = lazy
 
 /**
  * imask's input (numbers with separators, hex colours). Until its code loads, a read-only input
- * with the same value and classes holds its place.
+ * with the same value, classes, name and label holds its place, so a form row's label still
+ * names it.
  */
 export const MaskInput = (props: MaskInputProps) => (
   <Suspense
     fallback={
       <input
         readOnly
+        id={props.id}
+        name={props.name}
         aria-label={props['aria-label']}
+        aria-labelledby={props['aria-labelledby']}
+        aria-describedby={props['aria-describedby']}
+        aria-invalid={props['aria-invalid']}
+        aria-required={props['aria-required']}
+        disabled={props.disabled}
+        placeholder={props.placeholder}
         className={props.className}
         value={props.value ?? ''}
       />
