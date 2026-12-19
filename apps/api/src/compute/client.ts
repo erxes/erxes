@@ -1,6 +1,6 @@
 import { serialize } from 'node:v8';
 import { WebSocket } from 'ws';
-import { ANSWERED, FromRunner, JOBS_PATH, jsonOf, MAX_FRAME_BYTES } from './protocol';
+import { ANSWERED, fromRunner, JOBS_PATH, MAX_FRAME_BYTES } from './protocol';
 import type { AnswerOf, ThreadEnd, WorkerJob } from './thread';
 import type { WorkerName } from './workers';
 
@@ -57,21 +57,21 @@ export const runRemote = <T>(
     socket.on('message', (raw) => {
       if (job.settled) return;
 
-      const frame = FromRunner.safeParse(jsonOf(raw));
+      const frame = fromRunner(raw);
 
-      if (!frame.success) {
-        finish({ ended: 'failed', error: frame.error });
-
-        return;
-      }
-
-      if (frame.data.type !== 'message') {
-        finish({ ended: frame.data.type });
+      if (!frame) {
+        finish({ ended: 'failed', error: new Error('The compute runner sent no frame') });
 
         return;
       }
 
-      const answer = answerOf(frame.data.message, reply);
+      if (frame.type !== 'message') {
+        finish({ ended: frame.type });
+
+        return;
+      }
+
+      const answer = answerOf(frame.message, reply);
 
       if (answer !== undefined) finish({ ended: 'answer', answer });
     });

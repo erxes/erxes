@@ -5,7 +5,7 @@ import { OfficeParser } from 'officeparser';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
-import { frameOf, jsonOf } from '~/compute/protocol';
+import { frameOf, fromRunner } from '~/compute/protocol';
 import { config } from '~/config';
 import { inOrder } from '~/lib/sequence';
 import { CODE_LIMITS, programGate, runProgram } from '~/modules/apiTools/codeMode';
@@ -240,11 +240,25 @@ describe('the compute runner', () => {
     expect(runner.jobs()).toHaveLength(before);
   });
 
-  it("carries a worker's bytes as a thread does", () => {
-    const message = { kind: 'file', bytes: Uint8Array.of(0, 127, 128, 255), summary: 'Тайлан' };
-    const frame = { type: 'message' as const, message };
+  it("carries a worker's bytes as a thread does, and changes nothing else", async () => {
+    const sent = frameOf({ type: 'message', message: { bytes: Uint8Array.of(0, 127, 128, 255) } });
+    const { bytes } = z.object({ bytes: z.string() }).parse(JSON.parse(sent));
 
-    expect(jsonOf(Buffer.from(frameOf(frame)))).toEqual(frame);
+    const message = {
+      kind: 'file',
+      bytes: Uint8Array.of(0, 127, 128, 255),
+      pages: [Uint8Array.of(), { summary: 'Тайлан' }],
+      looksLikeBytes: { [bytes]: 'YWJj' },
+    };
+
+    expect(fromRunner(Buffer.from(frameOf({ type: 'message', message })))).toEqual({
+      type: 'message',
+      message,
+    });
+    expect(fromRunner(Buffer.from(frameOf({ type: 'aborted' })))).toEqual({ type: 'aborted' });
+    expect(await execute(`return { '${bytes}': 'YWJj', rows: [{ 'erxes:bytes': 'YWJj' }] };`)).toBe(
+      JSON.stringify({ ok: true, result: { [bytes]: 'YWJj', rows: [{ 'erxes:bytes': 'YWJj' }] } }),
+    );
   });
 
   it('runs only the workers it knows', async () => {
@@ -259,7 +273,7 @@ describe('the compute runner', () => {
     const args = ['tags.create', JSON.stringify({ type: 'customer', name: 'Forged' })];
 
     const forged = await hostileRunner(
-      JSON.stringify({ type: 'message', message: { ...write, args } }),
+      JSON.stringify({ type: 'message', bytes: 'none', message: { ...write, args } }),
     );
 
     const garbled = await hostileRunner('{"type":');
