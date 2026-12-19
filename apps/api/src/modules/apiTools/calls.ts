@@ -37,6 +37,8 @@ export interface ToolScope {
   apps?: true;
   /** Caller identity recorded for vision OCR usage when reading scanned PDFs. */
   usedBy?: UsedBy;
+  /** Aborts when the run this call belongs to is stopped, so a scan stops being read. */
+  stopped?: AbortSignal | undefined;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
   refused?: (denial: Denial) => void;

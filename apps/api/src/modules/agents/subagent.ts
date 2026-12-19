@@ -1,6 +1,7 @@
 import type { Context } from '@earendil-works/chord/context';
 import {
   configure,
+  type ConversationId,
   defineDoc,
   ROOT_CONVERSATION_ID,
   type ToolExecutionApi,
@@ -82,17 +83,15 @@ const subagentInstructions = (allowWrites: boolean) =>
     'Return a concise, factual final answer grounded strictly in tool results.',
   ].join('\n\n');
 
-const workspaceSnapshot = async (api: ToolExecutionApi, context: Context) => {
+/** The workspace paths whose current file the child conversation wrote. */
+const filesWrittenBy = async (api: ToolExecutionApi, context: Context, childId: ConversationId) => {
   const doc = await api.snapshot(WorkspaceDoc, context);
 
-  return new Map(Object.entries(doc?.files ?? {}).map(([path, entry]) => [path, entry.fileId]));
-};
-
-const changedPaths = (before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>) =>
-  [...after.entries()]
-    .filter(([path, fileId]) => before.get(path) !== fileId)
+  return Object.entries(doc?.files ?? {})
+    .filter(([, entry]) => entry.writtenBy === childId)
     .map(([path]) => path)
     .toSorted((a, b) => a.localeCompare(b));
+};
 
 const ensureChildConversation = async (
   call: { api: ToolExecutionApi; context: Context },
@@ -138,7 +137,6 @@ const runChild = async (
   call: { api: ToolExecutionApi; context: Context },
   excludedTools: () => readonly ToolRegistration[],
 ) => {
-  const beforeFiles = await workspaceSnapshot(call.api, call.context);
   const childId = await ensureChildConversation(call, excludedTools, allowWrites, maxTurns);
 
   await call.api.details({ conversationId: childId, title, allowWrites }, call.context);
@@ -153,7 +151,13 @@ const runChild = async (
   );
 
   const settled = await submission.wait(call.context);
-  const writtenFiles = changedPaths(beforeFiles, await workspaceSnapshot(call.api, call.context));
+  const writtenFiles = await filesWrittenBy(call.api, call.context, childId);
+
+  // The panel refreshes what is on screen after a task that could change records.
+  const effects = {
+    ...(writtenFiles.length ? { writtenFiles } : {}),
+    ...(allowWrites ? { mayHaveChanged: true as const } : {}),
+  };
 
   if (settled.status !== 'done' || settled.type !== 'input') {
     const reason = settled.status === 'unanswered' ? settled.reason : 'unknown';
@@ -168,7 +172,7 @@ const runChild = async (
       code: 'SUBAGENT_FAILED',
       reason,
       message,
-      ...(writtenFiles.length ? { writtenFiles } : {}),
+      ...effects,
     };
   }
 
@@ -181,7 +185,7 @@ const runChild = async (
     conversationId: childId,
     answer: answer.slice(0, SUBAGENT_ANSWER_MAX),
     ...(answer.length > SUBAGENT_ANSWER_MAX ? { truncated: true as const } : {}),
-    ...(writtenFiles.length ? { writtenFiles } : {}),
+    ...effects,
   };
 };
 

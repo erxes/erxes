@@ -52,11 +52,9 @@ globalThis.documents = {
 
 const gate = workerGate(2, 8);
 
-const runJob = async (job: DocumentJob, stopped: AbortSignal | undefined) => {
-  const signal = AbortSignal.any([
-    AbortSignal.timeout(JOB_TIMEOUT_MS),
-    ...(stopped ? [stopped] : []),
-  ]);
+/** `running` ends with the program: its time limit, or the member stopping the reply. */
+const runJob = async (job: DocumentJob, running: AbortSignal) => {
+  const signal = AbortSignal.any([AbortSignal.timeout(JOB_TIMEOUT_MS), running]);
 
   const granted = await gate.acquire(signal);
 
@@ -158,7 +156,7 @@ const writeBase64Helper = async (
 export const workspaceHost = (
   scope: FileAccessScope,
   workspace: WorkspaceHandle,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
 ) => {
   const bytesOf = (source: z.infer<typeof StoredSource>) =>
     'path' in source

@@ -7,6 +7,7 @@ import { documentText } from '~/modules/assistant/documentText';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, connectProvider, fakeModel, inSteps } from './fakeModel';
+import { scannedPdf } from './scannedPdf';
 import { type CoreClient, useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-ocr-0001';
@@ -25,64 +26,6 @@ const partsOf = (request: ChatRequest | undefined) => {
   return typeof user?.content === 'string'
     ? [{ type: 'text', text: user.content }]
     : z.array(ContentPart).parse(user?.content ?? []);
-};
-
-/** A valid PDF whose every page is one 2x2 image of its own, with no text. */
-const scannedPdf = (pages = 1) => {
-  const draw = Buffer.from('q 200 0 0 200 0 0 cm /Im0 Do Q');
-  const pageIds = Array.from({ length: pages }, (_, index) => 3 + index * 3);
-
-  const objects: Buffer[] = [
-    Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
-    Buffer.from(
-      `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages} >>`,
-    ),
-    ...pageIds.flatMap((id, index) => {
-      const pixels = Buffer.from([255, index * 20, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0]);
-
-      return [
-        Buffer.from(
-          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /XObject << /Im0 ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R >>`,
-        ),
-        Buffer.concat([
-          Buffer.from(
-            `<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${pixels.length} >>\nstream\n`,
-          ),
-          pixels,
-          Buffer.from('\nendstream'),
-        ]),
-        Buffer.concat([
-          Buffer.from(`<< /Length ${draw.length} >>\nstream\n`),
-          draw,
-          Buffer.from('\nendstream'),
-        ]),
-      ];
-    }),
-  ];
-
-  const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n')];
-  let offset = chunks[0]?.length ?? 0;
-
-  const entries = objects.map((object, index) => {
-    const line = `${String(offset).padStart(10, '0')} 00000 n \n`;
-
-    const part = Buffer.concat([
-      Buffer.from(`${index + 1} 0 obj\n`),
-      object,
-      Buffer.from('\nendobj\n'),
-    ]);
-
-    chunks.push(part);
-    offset += part.length;
-
-    return line;
-  });
-
-  const xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${entries.join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${offset}\n%%EOF\n`;
-
-  chunks.push(Buffer.from(xref));
-
-  return Buffer.concat(chunks);
 };
 
 describe('scanned PDF image extraction and vision OCR', () => {
@@ -128,6 +71,21 @@ describe('scanned PDF image extraction and vision OCR', () => {
     expect(parsed.images).toHaveLength(1);
     expect(parsed.images[0]?.mimeType).toBe('image/png');
     expect(parsed.images[0]?.data.length).toBeGreaterThan(20);
+  });
+
+  it('reads a page scanned at 300 dpi, and counts a picture too large to decode as left out', async () => {
+    const a4At300Dpi = { width: 2480, height: 3508 };
+    const tooLarge = { width: 5000, height: 4000 };
+
+    const parsed = await documentText(
+      scannedPdf(2, (page) => (page === 0 ? a4At300Dpi : tooLarge)),
+      'pdf',
+      100_000,
+    );
+
+    expect(parsed.scanned).toBe(true);
+    expect(parsed.images).toHaveLength(1);
+    expect(parsed.omittedImages).toBe(1);
   });
 
   it('falls back to FILE_UNREADABLE when no vision model is connected', async () => {

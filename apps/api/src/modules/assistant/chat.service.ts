@@ -8,8 +8,7 @@ import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
-import { removeAgent, stopAgent, storageKeyOf } from '~/modules/agents/host';
-import { discardWorkspaceFiles } from '~/modules/agents/workspace/workspaceDoc';
+import { removeAgent, stopAgent } from '~/modules/agents/host';
 import { agentNamed } from '~/modules/agents/names';
 import { pluginAgentName, type UsedBy } from '~/modules/agents/agent';
 import { declaredAgent, pluginAgentScopeKey } from '~/modules/agents/pluginAgentScope';
@@ -243,7 +242,6 @@ export const stopThread = async (client: Db, id: string) => {
 export const deleteThread = async (client: Db, id: string) => {
   const { agent, scope } = threadAgent(await findThread(client, id));
 
-  await discardWorkspaceFiles(client, storageKeyOf(agent, scope.key));
   await removeAgent(client, agent, scope);
 
   return removeThread(client, id);

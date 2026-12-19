@@ -1,7 +1,7 @@
 import { apply } from '@earendil-works/chord/delta';
-import { defineDoc } from '@earendil-works/pi-durable';
+import { type ConversationId, defineDoc } from '@earendil-works/pi-durable';
 import { type Db, schema } from '@erxes/core-db';
-import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, max, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { BaseText, encodeIndexed, OpsText } from '~/modules/agents/durable/records';
 import { discardFiles } from '~/modules/files/files.service';
@@ -21,6 +21,8 @@ export type WorkspaceEntry = {
   size: number;
   updatedAt: string;
   summary: string | null;
+  /** The conversation that wrote the file: the chat's own, or a delegated task's. */
+  writtenBy: ConversationId;
 };
 
 export type WorkspaceState = {
@@ -115,6 +117,22 @@ export const workspaceFileName = (path: string) => path.slice(path.lastIndexOf('
 export const workspaceDownloadPath = (fileId: string) =>
   `/core/v1/files/${fileId}/download?download=1`;
 
+/** A workspace file as a tool lists it. */
+export const listedEntry = (
+  path: string,
+  { fileId, contentType, size, updatedAt, summary }: WorkspaceEntry,
+) => ({
+  path,
+  fileId,
+  contentType,
+  size,
+  updatedAt,
+  summary,
+  downloadPath: workspaceDownloadPath(fileId),
+});
+
+export type ListedEntry = ReturnType<typeof listedEntry>;
+
 export const INVALID_WORKSPACE_PATH =
   'Use a relative path like "analysis/sales.csv" (no leading slash, no "..", at most 8 folders and 200 chars)';
 
@@ -196,32 +214,21 @@ export const discardWorkspaceFiles = async (client: Db, storageKey: string) => {
 
   if (!doc) return 0;
 
-  const [base] = await client
-    .select({ seq: revisions.seq, version: revisions.version, content: revisions.content })
+  const ofDocument = and(eq(revisions.storageKey, storageKey), eq(revisions.documentId, doc.id));
+
+  const latestBase = client
+    .select({ seq: max(revisions.seq) })
     .from(revisions)
-    .where(
-      and(
-        eq(revisions.storageKey, storageKey),
-        eq(revisions.documentId, doc.id),
-        eq(revisions.kind, 'base'),
-      ),
-    )
-    .orderBy(desc(revisions.seq))
-    .limit(1);
+    .where(and(ofDocument, eq(revisions.kind, 'base')));
 
-  if (!base) return 0;
-
-  const tail = await client
+  // One statement, so one snapshot: a checkpoint committed meanwhile can't split the base from its deltas.
+  const [base, ...tail] = await client
     .select({ kind: revisions.kind, version: revisions.version, content: revisions.content })
     .from(revisions)
-    .where(
-      and(
-        eq(revisions.storageKey, storageKey),
-        eq(revisions.documentId, doc.id),
-        gt(revisions.seq, base.seq),
-      ),
-    )
+    .where(and(ofDocument, gte(revisions.seq, sql`(${latestBase})`)))
     .orderBy(asc(revisions.seq));
+
+  if (!base) return 0;
 
   const value = tail.reduce((current, revision) => {
     if (revision.kind !== 'delta' || revision.version !== base.version) {

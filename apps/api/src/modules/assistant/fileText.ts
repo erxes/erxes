@@ -74,12 +74,18 @@ const readContent = async (orgId: string, file: AssistantAttachment) => {
   }
 };
 
-const readText = async (orgId: string, file: AssistantAttachment, usedBy: UsedBy) => {
+const readText = async (
+  orgId: string,
+  file: AssistantAttachment,
+  usedBy: UsedBy,
+  stopped?: AbortSignal,
+) => {
   const content = await readContent(orgId, file);
 
   if (content.kind === 'scanned-pdf') {
     const ocr = await ocrScannedPdf(orgId, content.images, {
       usedBy,
+      stopped,
       usageKey: `ocr:${file.id}`,
       maxChars: TEXT_MAX,
     });
@@ -105,10 +111,15 @@ const readText = async (orgId: string, file: AssistantAttachment, usedBy: UsedBy
 export const fileText = async (orgId: string, id: string) =>
   readText(orgId, await withOrg(orgId, (tx) => readyFile(tx, id)), callerUsedBy());
 
-export const ownFileText = async (orgId: string, id: string, usedBy?: UsedBy) => {
+/** `stopped` aborts when the run that asked is stopped, so a scan stops being read. */
+export const ownFileText = async (
+  orgId: string,
+  id: string,
+  { usedBy, stopped }: { usedBy?: UsedBy; stopped?: AbortSignal | undefined } = {},
+) => {
   const [file] = await withOrg(orgId, (tx) => readyFilesOfCaller(tx, [id]));
 
   return file
-    ? readText(orgId, file, usedBy ?? callerUsedBy()).catch(describeError)
+    ? readText(orgId, file, usedBy ?? callerUsedBy(), stopped).catch(describeError)
     : refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
 };

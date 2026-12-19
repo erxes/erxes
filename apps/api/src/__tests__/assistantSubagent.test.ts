@@ -207,6 +207,7 @@ describe('assistant durable subagents', () => {
         ok: z.literal(true),
         title: z.string(),
         writtenFiles: z.array(z.string()),
+        mayHaveChanged: z.literal(true).optional(),
       }),
     );
 
@@ -215,8 +216,10 @@ describe('assistant durable subagents', () => {
     const taskB = delegated.find((item) => item.title === 'Task B');
 
     expect(delegated).toHaveLength(2);
-    expect(taskA?.writtenFiles).toContain('parallel/a.txt');
-    expect(taskB?.writtenFiles).toContain('parallel/b.txt');
+    expect(taskA?.writtenFiles).toEqual(['parallel/a.txt']);
+    expect(taskB?.writtenFiles).toEqual(['parallel/b.txt']);
+    expect(taskA?.mayHaveChanged).toBe(true);
+    expect(taskB?.mayHaveChanged).toBeUndefined();
 
     const tags = await t.owner().tags.list({ type: 'customer' });
 

@@ -3,22 +3,19 @@ import type { ToolExecutionApi } from '@earendil-works/pi-durable';
 import { AssistantFileType } from '@erxes/core-contract';
 import { enterScope, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
-import { logger } from '~/logger';
 import { type FileAccessScope, opensFiles, readOwnFile } from '~/modules/apiTools/fileAccess';
 import { refusal } from '~/modules/apiTools/results';
 import { plainText } from '~/modules/assistant/attachments';
 import { DocumentTextError } from '~/modules/assistant/documentText';
-import {
-  discardFile,
-  readFileBytes,
-  readyFilesOfCaller,
-  storeServerFile,
-} from '~/modules/files/files.service';
+import { readFileBytes, readyFilesOfCaller, storeServerFile } from '~/modules/files/files.service';
+import { discardQuietly, discardUnlessSaved } from './workspaceDiscard';
 import {
   entryAt,
   inferContentType,
   INVALID_WORKSPACE_PATH,
   isExpired,
+  type ListedEntry,
+  listedEntry,
   normalizeWorkspaceMime,
   normalizeWorkspacePath,
   WORKSPACE_FILES,
@@ -29,13 +26,6 @@ import {
   workspaceFileName,
   workspaceQuotaError,
 } from './workspaceDoc';
-
-const log = logger.child({ component: 'workspace' });
-
-const discardQuietly = (orgId: string, fileId: string, reason: string) =>
-  withOrg(orgId, (tx) => discardFile(tx, fileId)).catch((error: unknown) => {
-    log.warn({ err: error, fileId }, reason);
-  });
 
 const callerAccess = async (scope: FileAccessScope) => {
   const member = await scope.caller();
@@ -65,16 +55,8 @@ export interface WorkspaceWriteResult {
 type Refusal = ReturnType<typeof refusal>;
 
 export interface WorkspaceHandle {
-  list(prefix?: string): Promise<
-    | {
-        ok: true;
-        files: (WorkspaceEntry & { path: string; downloadPath: string })[];
-      }
-    | Refusal
-  >;
-  stat(
-    path: string,
-  ): Promise<(WorkspaceEntry & { ok: true; path: string; downloadPath: string }) | Refusal>;
+  list(prefix?: string): Promise<{ ok: true; files: ListedEntry[] } | Refusal>;
+  stat(path: string): Promise<(ListedEntry & { ok: true }) | Refusal>;
   readText(path: string): Promise<
     | {
         ok: true;
@@ -162,28 +144,35 @@ const writeToWorkspace = async (
     }),
   );
 
-  const committed = await api.commit(async (tx) => {
-    const doc = await tx.doc(WorkspaceDoc);
-    const limit = workspaceQuotaError(doc.files, normalized, stored.size);
+  const committed = await api
+    .commit(async (tx) => {
+      const doc = await tx.doc(WorkspaceDoc);
+      const limit = workspaceQuotaError(doc.files, normalized, stored.size);
 
-    if (limit) return { limit, previousFileId: null };
+      if (limit) return { limit, previousFileId: null };
 
-    const previousFileId = entryAt(doc.files, normalized)?.fileId ?? null;
+      const previousFileId = entryAt(doc.files, normalized)?.fileId ?? null;
 
-    for (const [at, entry] of Object.entries(doc.files)) {
-      if (isExpired(entry)) delete doc.files[at];
-    }
+      for (const [at, entry] of Object.entries(doc.files)) {
+        if (isExpired(entry)) delete doc.files[at];
+      }
 
-    doc.files[normalized] = {
-      fileId: stored.id,
-      contentType: stored.contentType,
-      size: stored.size,
-      updatedAt: new Date().toISOString(),
-      summary: options?.summary?.trim() ? options.summary.trim().slice(0, 200) : null,
-    };
+      doc.files[normalized] = {
+        fileId: stored.id,
+        contentType: stored.contentType,
+        size: stored.size,
+        updatedAt: new Date().toISOString(),
+        summary: options?.summary?.trim() ? options.summary.trim().slice(0, 200) : null,
+        writtenBy: api.conversationId,
+      };
 
-    return { limit: null, previousFileId };
-  }, context);
+      return { limit: null, previousFileId };
+    }, context)
+    .catch(async (error: unknown) => {
+      await discardUnlessSaved(scope.orgId, api, context, stored.id);
+
+      throw error;
+    });
 
   if (committed.limit) {
     await discardQuietly(scope.orgId, stored.id, 'workspace: could not discard rejected file');
@@ -226,11 +215,7 @@ const listWorkspace = async (
   const files = Object.entries(doc?.files ?? {})
     .filter(([path, entry]) => !isExpired(entry) && path.startsWith(cleaned))
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([path, entry]) => ({
-      path,
-      ...entry,
-      downloadPath: workspaceDownloadPath(entry.fileId),
-    }));
+    .map(([path, entry]) => listedEntry(path, entry));
 
   return { ok: true as const, files };
 };
@@ -249,12 +234,7 @@ const statWorkspace = async (
 
   if (!found.ok) return found.error;
 
-  return {
-    ok: true as const,
-    path: found.path,
-    ...found.entry,
-    downloadPath: workspaceDownloadPath(found.entry.fileId),
-  };
+  return { ok: true as const, ...listedEntry(found.path, found.entry) };
 };
 
 const readWorkspaceBytes = async (
@@ -322,7 +302,14 @@ const readWorkspaceText = async (
 
     const stored = await readWorkspaceBytes(scope, api, context, path);
 
-    return stored.ok ? decoded(found.path, stored.body) : stored;
+    if (!stored.ok) return stored;
+
+    const text = decoded(found.path, stored.body);
+
+    // The path may have been rewritten since `found`: name the file these bytes are from.
+    return 'text' in text
+      ? { ...text, fileId: stored.entry.fileId, contentType: stored.entry.contentType }
+      : text;
   };
 
   const read = await textOf();

@@ -62,9 +62,8 @@ export const runApiProgram = (
     {
       code,
       prelude: workspace ? `${PRELUDE}\n${WORKSPACE_PRELUDE}` : PRELUDE,
-      host: workspace
-        ? { ...baseHost, ...workspaceHost(scope, workspace, options.signal) }
-        : baseHost,
+      host: (running) =>
+        workspace ? { ...baseHost, ...workspaceHost(scope, workspace, running) } : baseHost,
     },
     gate,
     options,

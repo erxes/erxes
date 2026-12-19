@@ -1,3 +1,4 @@
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import { files } from '@erxes/core-db';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -277,6 +278,7 @@ describe('assistant virtual workspace', () => {
         size: WORKSPACE_LIMITS.maxTotalBytes,
         updatedAt: new Date(Date.now() - daysOld * DAY).toISOString(),
         summary: null,
+        writtenBy: ROOT_CONVERSATION_ID,
       },
     });
 

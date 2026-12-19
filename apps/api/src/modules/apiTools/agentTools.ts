@@ -36,6 +36,7 @@ export type AgentToolScope = Omit<ToolScope, 'caller'> & {
 const forCall = (scope: AgentToolScope, call: AgentToolCall): ToolScope => ({
   ...scope,
   caller: () => scope.caller(call),
+  stopped: call.signal,
 });
 
 const kindForCall = async (call: AgentToolCall): Promise<CallKind> =>

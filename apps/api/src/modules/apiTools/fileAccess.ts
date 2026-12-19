@@ -12,6 +12,7 @@ export interface FileAccessScope {
   caller: () => Promise<FileAccessMember | null>;
   orgId: string;
   usedBy?: UsedBy;
+  stopped?: AbortSignal | undefined;
 }
 
 export const opensFiles = (member: FileAccessMember) =>
@@ -24,7 +25,7 @@ export const readOwnFile = async (scope: FileAccessScope, id: string) => {
 
   if (!opensFiles(member)) return refusal('DENIED', "This key's access doesn't open files");
 
-  return enterScope(member, scope.orgId, () => ownFileText(scope.orgId, id, scope.usedBy));
+  return enterScope(member, scope.orgId, () => ownFileText(scope.orgId, id, scope));
 };
 
 export const readOwnFileBytes = async (scope: FileAccessScope, id: string, maxBytes?: number) => {

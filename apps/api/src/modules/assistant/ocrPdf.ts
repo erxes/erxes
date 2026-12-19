@@ -48,7 +48,12 @@ interface OcrOptions {
   usedBy: UsedBy;
   usageKey: string;
   maxChars: number;
+  /** Aborts when the run that asked is stopped: no further image is sent to the model. */
+  stopped?: AbortSignal | undefined;
 }
+
+const untilStopped = (stopped: AbortSignal | undefined) =>
+  AbortSignal.any([AbortSignal.timeout(OCR_TIMEOUT_MS), ...(stopped ? [stopped] : [])]);
 
 type VisionModel = NonNullable<Awaited<ReturnType<typeof resolveVisionModel>>>;
 
@@ -57,8 +62,10 @@ const transcribe = async (
   orgId: string,
   { key, model }: VisionModel,
   { batch, label }: { batch: readonly ScannedImage[]; label: string },
-  { usedBy, usageKey }: OcrOptions,
+  { usedBy, usageKey, stopped }: OcrOptions,
 ) => {
+  if (stopped?.aborted) return null;
+
   const content: (TextContent | ImageContent)[] = [
     { type: 'text', text: `Transcribe scanned PDF ${label}.` },
     ...batch.map(({ mimeType, data }): ImageContent => ({ type: 'image', mimeType, data })),
@@ -70,7 +77,7 @@ const transcribe = async (
       systemPrompt: OCR_SYSTEM_PROMPT,
       messages: [{ role: 'user', content, timestamp: Date.now() }],
     },
-    { ...runAuth(key), maxTokens: OCR_MAX_TOKENS, signal: AbortSignal.timeout(OCR_TIMEOUT_MS) },
+    { ...runAuth(key), maxTokens: OCR_MAX_TOKENS, signal: untilStopped(stopped) },
   );
 
   await recordUsage({ orgId, key: usageKey }, usedBy, answer).catch((error: unknown) => {
@@ -109,7 +116,7 @@ export const ocrScannedPdf = async (
 ): Promise<{ text: string; truncated: boolean } | null> => {
   if (!images.length) return null;
 
-  const granted = await ocrGate.acquire(AbortSignal.timeout(OCR_TIMEOUT_MS));
+  const granted = await ocrGate.acquire(untilStopped(options.stopped));
 
   if (granted !== 'granted') return null;
 

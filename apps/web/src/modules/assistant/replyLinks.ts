@@ -1,4 +1,11 @@
+import { fileIdOf } from '~/lib/files';
 import { isReferenceHref } from './references';
+
+/** A link to a file of this workspace opens without the notice a link to another site gets. */
+export const REPLY_LINK_SAFETY = {
+  enabled: true,
+  onLinkCheck: (url: string) => fileIdOf(url) !== null,
+};
 
 const SAFE_SCHEMES = new Set(['http:', 'https:', 'mailto:']);
 

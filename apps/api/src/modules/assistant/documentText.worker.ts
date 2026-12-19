@@ -47,7 +47,11 @@ const MAX_IMAGE_BASE64_CHARS = 4_000_000;
 
 const MAX_TOTAL_IMAGE_BASE64_CHARS = 12_000_000;
 
-const MAX_SCAN_IMAGE_PIXELS = 4_000_000;
+/** A page scanned at 300 dpi (A4, Letter, Legal) or a 12 megapixel phone photo fits. */
+const MAX_SCAN_IMAGE_PIXELS = 16_000_000;
+
+/** The name officeparser gives a picture a page draws; a file embedded in the PDF keeps its own. */
+const PAGE_IMAGE = /^pdf_image_p\d+_\d+\.(?:jpg|png)$/;
 
 const configFor = (format: DocumentFormat): OfficeParserConfig => ({
   fileType: format,
@@ -80,7 +84,7 @@ const collectScannedImages = (attachments: readonly OfficeAttachment[]) => {
   let omittedImages = 0;
 
   for (const attachment of attachments) {
-    if (attachment.type !== 'image') continue;
+    if (attachment.type !== 'image' || !PAGE_IMAGE.test(attachment.name)) continue;
 
     const mimeType =
       attachment.mimeType === 'image/png' || attachment.mimeType === 'image/jpeg'
@@ -120,8 +124,16 @@ const extractScannedImages = async (bytes: Uint8Array) => {
       },
     });
 
+    const { images, omittedImages } = collectScannedImages(ast.attachments);
+
+    // A picture the parser could not hand over (too many pixels, damaged) never becomes an attachment.
+    const skipped = ast.warnings.filter(
+      (warning) => warning.code === OfficeWarningType.IMAGE_EXTRACTION_FAILED,
+    ).length;
+
     return {
-      ...collectScannedImages(ast.attachments),
+      images,
+      omittedImages: omittedImages + skipped,
       omittedPages: Math.max(0, (ast.metadata.pages ?? 0) - MAX_SCAN_PAGES),
     };
   } catch {
