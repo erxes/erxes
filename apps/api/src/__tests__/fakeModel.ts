@@ -40,6 +40,12 @@ export type Reply =
       reasoning?: string;
       tokens?: Tokens;
     }
+  | {
+      tools: { tool: string; input: Record<string, unknown> }[];
+      delayMs?: number;
+      reasoning?: string;
+      tokens?: Tokens;
+    }
   /** The provider refuses the request, as with no credit left (402). */
   | { status: number; error: string; details?: Record<string, string> };
 
@@ -111,7 +117,22 @@ const streamReply = async (res: ServerResponse, reply: Answer, calls: number) =>
 
   if (reply.reasoning) res.write(chunk({ role: 'assistant', reasoning_content: reply.reasoning }));
 
-  if ('tool' in reply) {
+  if ('tools' in reply) {
+    if (reply.delayMs) await sleep(reply.delayMs);
+
+    res.write(
+      chunk({
+        role: 'assistant',
+        tool_calls: reply.tools.map((item, index) => ({
+          index,
+          id: `call_${calls}_${index}`,
+          type: 'function',
+          function: { name: item.tool, arguments: JSON.stringify(item.input) },
+        })),
+      }),
+    );
+    res.write(chunk({}, 'tool_calls'));
+  } else if ('tool' in reply) {
     if (reply.delayMs) await sleep(reply.delayMs);
 
     res.write(

@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "paths": { "~/*": ["./src/*"] }
   },
   "include": ["src", "scripts", "tsdown.config.ts", "vitest.config.ts"]

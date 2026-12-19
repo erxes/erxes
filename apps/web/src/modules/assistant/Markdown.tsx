@@ -2,7 +2,7 @@ import { cn } from 'erxes-ui';
 import { type Components, defaultComponents, type ExtraProps, Streamdown } from 'streamdown';
 import { ReferenceChip, TableChips } from './RecordChip';
 import { referenceOfHref, withReferenceLinks } from './references';
-import { replyLink } from './replyLinks';
+import { REPLY_LINK_SAFETY, replyLink } from './replyLinks';
 
 const NO_IMAGES = ['img'];
 
@@ -17,7 +17,7 @@ const ReplyLink = (props: React.JSX.IntrinsicElements['a'] & ExtraProps) => {
 
   if (handle) return <ReferenceChip handle={handle} />;
 
-  if (DefaultLink) return <DefaultLink {...props} />;
+  if (DefaultLink) return <DefaultLink {...props} className="text-primary-text" />;
 
   return <a href={props.href}>{props.children}</a>;
 };
@@ -70,6 +70,7 @@ export const Markdown = ({ text, streaming }: { text: string; streaming: boolean
     skipHtml
     disallowedElements={NO_IMAGES}
     urlTransform={replyLink}
+    linkSafety={REPLY_LINK_SAFETY}
     components={COMPONENTS}
   >
     {withReferenceLinks(text, streaming)}

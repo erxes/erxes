@@ -20,7 +20,7 @@ const CallApiInput = Titled.extend({
   input: z.record(z.string(), z.unknown()).optional(),
 });
 
-const TITLED_TOOLS = new Set(['callApi', 'runCode']);
+const TITLED_TOOLS = new Set(['callApi', 'runCode', 'runSubagent']);
 
 const NamedInput = z.object({ name: z.string() });
 
@@ -33,6 +33,9 @@ const KEYED_TOOLS = new Set(['remember', 'forget']);
 const Refusal = z.object({ ok: z.literal(false), message: z.string() });
 
 const ChangedRecords = z.object({ changed: z.literal(true) });
+
+/** A delegated task that was allowed to change records, whether or not it did. */
+const DelegatedChanges = z.object({ mayHaveChanged: z.literal(true) });
 
 const TextPart = z.object({ type: z.literal('text'), text: z.string() });
 
@@ -331,7 +334,9 @@ const changedRecords = (message: TranscriptMessage | undefined) =>
     (row) =>
       row.kind === 'steps' &&
       row.steps.some(
-        (step) => step.tool === 'callApi' && ChangedRecords.safeParse(step.output).success,
+        (step) =>
+          (step.tool === 'callApi' && ChangedRecords.safeParse(step.output).success) ||
+          (step.tool === 'runSubagent' && DelegatedChanges.safeParse(step.output).success),
       ),
   );
 

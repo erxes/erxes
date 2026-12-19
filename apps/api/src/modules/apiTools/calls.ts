@@ -1,8 +1,10 @@
+import type { ModelRef } from '@earendil-works/pi-durable';
 import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
 import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
 import { lackingMessage } from '~/http/errors';
+import type { UsedBy } from '~/modules/agents/agent';
 import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { type McpProcedure, mcpProcedures, runMcpTool } from '~/modules/mcpClient/mcpTools';
 import { decidePluginKey } from '~/http/keyRules';
@@ -34,6 +36,12 @@ export interface ToolScope {
   plugins: InstalledPlugin[];
   /** Also the connected apps' actions: a member's own connection first, a key's organisation's. */
   apps?: true;
+  /** Caller identity recorded for vision OCR usage when reading scanned PDFs. */
+  usedBy?: UsedBy;
+  /** Aborts when the run this call belongs to is stopped, so a scan stops being read. */
+  stopped?: AbortSignal | undefined;
+  /** The model the run this call belongs to is on: it reads a scanned PDF when it takes images. */
+  runsOn?: (() => Promise<ModelRef | undefined>) | undefined;
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
   refused?: (denial: Denial) => void;
