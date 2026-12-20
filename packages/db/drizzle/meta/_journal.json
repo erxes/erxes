@@ -1408,6 +1408,13 @@
       "when": 1797770759122,
       "tag": "0200_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1797779354077,
+      "tag": "0201_chat_bridge_posts",
+      "breakpoints": true
     }
   ]
 }

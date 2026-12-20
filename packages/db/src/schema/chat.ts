@@ -299,3 +299,37 @@ export const chatBridges = pgTable(
     check('core_chat_bridges_status_check', inList(table.status, CHAT_BRIDGE_STATUSES)),
   ],
 );
+
+/**
+ * A message erxes posted over a bridge, and its id in the other app (a Discord message, Slack's
+ * `ts`, a Telegram message id), so an edit or a delete in erxes reaches the copy there.
+ */
+export const chatBridgePosts = pgTable(
+  'chat_bridge_posts',
+  {
+    orgId: orgIdColumn(),
+    bridgeId: text().notNull(),
+    messageId: text().notNull(),
+    externalId: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.bridgeId], name: 'core_chat_bridge_posts_pkey' }),
+    index('core_chat_bridge_posts_bridge_idx').on(table.bridgeId),
+    foreignKey({
+      columns: [table.bridgeId],
+      foreignColumns: [chatBridges.id],
+      name: 'core_chat_bridge_posts_bridge_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.messageId],
+      foreignColumns: [chatMessages.id],
+      name: 'core_chat_bridge_posts_message_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_chat_bridge_posts_org_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);

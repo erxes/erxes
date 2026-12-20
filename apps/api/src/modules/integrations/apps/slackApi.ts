@@ -92,15 +92,25 @@ export const slackPerson = async (bot: SlackKeys, userId: string) => {
 };
 
 /** Posts as someone else (`chat:write.customize`): their name and picture on the message. */
-export const postAs = (
+export const postAs = async (
   bot: SlackKeys,
   channelId: string,
   message: { text: string; name: string; avatarUrl: string | null },
 ) =>
-  call(bot, 'chat.postMessage', z.unknown(), {
-    channel: channelId,
-    text: message.text,
-    username: message.name,
-    unfurl_links: 'false',
-    ...(message.avatarUrl ? { icon_url: message.avatarUrl } : {}),
-  });
+  (
+    await call(bot, 'chat.postMessage', z.object({ ts: z.string() }), {
+      channel: channelId,
+      text: message.text,
+      username: message.name,
+      unfurl_links: 'false',
+      ...(message.avatarUrl ? { icon_url: message.avatarUrl } : {}),
+    })
+  ).ts;
+
+/** Changes the text of a message the app posted (its `ts`). */
+export const editPosted = (bot: SlackKeys, channelId: string, ts: string, text: string) =>
+  call(bot, 'chat.update', z.unknown(), { channel: channelId, ts, text });
+
+/** Deletes a message the app posted. */
+export const deletePosted = (bot: SlackKeys, channelId: string, ts: string) =>
+  call(bot, 'chat.delete', z.unknown(), { channel: channelId, ts });

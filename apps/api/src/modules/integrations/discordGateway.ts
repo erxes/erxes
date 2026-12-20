@@ -8,6 +8,7 @@ import { publishReceived } from './appHooks.http';
 import { HOOK_CHANNEL } from './apps';
 import { discord } from './apps/discord';
 import { keys } from './apps/discordApi';
+import { DISPATCHES } from './apps/discordEvents';
 import { connectionKeys, subscriptionState } from './subscriptionState';
 
 const log = logger.child({ component: 'discord-gateway' });
@@ -29,82 +30,6 @@ const Frame = z.object({
   s: z.number().nullable().optional(),
   t: z.string().nullable().optional(),
 });
-
-/** A person's message: not the bot's own, nor one of a webhook (erxes's posts come back as one). */
-const Message = z.object({
-  id: z.string(),
-  channel_id: z.string(),
-  guild_id: z.string().optional(),
-  content: z.string(),
-  webhook_id: z.undefined().optional(),
-  author: z.object({
-    id: z.string(),
-    username: z.string(),
-    global_name: z.string().nullable().optional(),
-    avatar: z.string().nullable().optional(),
-    bot: z.literal(false).optional(),
-  }),
-  mentions: z
-    .array(
-      z.object({
-        id: z.string(),
-        username: z.string(),
-        global_name: z.string().nullable().optional(),
-      }),
-    )
-    .default([]),
-  attachments: z
-    .array(
-      z.object({
-        url: z.string(),
-        filename: z.string(),
-        content_type: z.string().optional(),
-        size: z.number(),
-      }),
-    )
-    .default([]),
-});
-
-type Mentioned = z.output<typeof Message>['mentions'];
-
-/** `<@123…>` as `@Name`: the people the message mentions, by the name Discord shows. */
-const named = (content: string, mentions: Mentioned) =>
-  content.replaceAll(/<@!?(\d+)>/g, (code, id: string) => {
-    const person = mentions.find((mention) => mention.id === id);
-
-    return person ? `@${person.global_name ?? person.username}` : code;
-  });
-
-const eventOf = (data: unknown): AppEvent | null => {
-  const message = Message.safeParse(data).data;
-
-  if (!message) return null;
-
-  const { author } = message;
-
-  return {
-    id: message.id,
-    type: 'message',
-    payload: {
-      channelId: message.channel_id,
-      guildId: message.guild_id,
-      messageId: message.id,
-      text: named(message.content, message.mentions),
-      // Discord's links to them expire within a day: whoever keeps them copies the bytes.
-      attachments: message.attachments.map((file) => ({
-        url: file.url,
-        name: file.filename,
-        contentType: file.content_type ?? 'application/octet-stream',
-        size: file.size,
-      })),
-      userId: author.id,
-      userName: author.global_name ?? author.username,
-      avatarUrl: author.avatar
-        ? `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png`
-        : undefined,
-    },
-  };
-};
 
 const jsonOf = (raw: string): unknown => {
   try {
@@ -171,8 +96,8 @@ class Session {
     else if (frame.op === 1) this.send({ op: 1, d: this.sequence });
     else if (frame.op === 7 || frame.op === 9) this.socket?.close(4000);
     else if (frame.op === 0 && frame.t === 'READY') this.attempt = 0;
-    else if (frame.op === 0 && frame.t === 'MESSAGE_CREATE') {
-      const event = eventOf(frame.d);
+    else if (frame.op === 0) {
+      const event = frame.t ? DISPATCHES[frame.t]?.(frame.d) : null;
 
       if (event) void publish(this.targets, event);
     }

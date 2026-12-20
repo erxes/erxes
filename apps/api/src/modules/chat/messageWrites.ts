@@ -79,3 +79,29 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
 };
 
 export type SavedMessage = NonNullable<Awaited<ReturnType<typeof insertMessage>>>;
+
+/**
+ * Deletes a message: gone, or, while a thread hangs on it, kept as "deleted" so the thread
+ * stays readable.
+ */
+export const dropMessage = async (
+  client: Db,
+  message: { id: string; threadId: string | null; replyCount: number },
+) => {
+  if (message.replyCount > 0) {
+    await client
+      .update(chatMessages)
+      .set({ body: '', fileIds: [], mentions: [], deletedAt: new Date(), pinnedAt: null })
+      .where(eq(chatMessages.id, message.id));
+
+    return;
+  }
+
+  await client.delete(chatMessages).where(eq(chatMessages.id, message.id));
+
+  if (message.threadId)
+    await client
+      .update(chatMessages)
+      .set({ replyCount: sql`greatest(${chatMessages.replyCount} - 1, 0)` })
+      .where(eq(chatMessages.id, message.threadId));
+};

@@ -2,6 +2,7 @@ import { MAINTENANCE } from '~/lib/maintenance';
 import { mentionReplyJob } from '~/modules/assistant/mentionReply';
 import { chatAgentJob } from '~/modules/chat/agentReply';
 import { chatBridgeJob } from '~/modules/chat/bridges/delivery';
+import { chatChangeJob } from '~/modules/chat/bridges/changes';
 import { chatInboundJob } from '~/modules/chat/bridges/inbound';
 import { escalationExpiryJob } from '~/modules/assistant/works/escalationJob';
 import { workTurnJob } from '~/modules/assistant/works/workJob';
@@ -45,6 +46,7 @@ export const JOBS = [
   chatAgentJob,
   chatBridgeJob,
   chatInboundJob,
+  chatChangeJob,
   workTurnJob,
   escalationExpiryJob,
   fireJob,

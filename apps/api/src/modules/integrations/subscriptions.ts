@@ -107,8 +107,16 @@ export const subscriptionFor = async (tx: Db, trigger: AppTrigger) => {
 /** The trigger a chat bridge listens with, on every app it bridges to. */
 export const CHAT_TRIGGER = 'message_received';
 
+/** And the ones it listens with where the app has them: edits and deletes. */
+const CHAT_CHANGE_TRIGGERS = ['message_edited', 'message_deleted'] as const;
+
+const chatTriggersOf = (app: string) => [
+  CHAT_TRIGGER,
+  ...CHAT_CHANGE_TRIGGERS.filter((trigger) => triggerOf(app, trigger)),
+];
+
 /** The triggers its active automations and the chat bridges bringing messages in listen with. */
-const triggersInUse = async (tx: Db, id: string) => {
+const triggersInUse = async (tx: Db, { id, app }: { id: string; app: string }) => {
   const rows = await tx
     .selectDistinct({ event: automations.triggerEvent })
     .from(automations)
@@ -128,7 +136,7 @@ const triggersInUse = async (tx: Db, id: string) => {
 
   const triggers = rows.flatMap((row) => row.event.split('.').slice(2));
 
-  return [...new Set([...triggers, ...(bridge ? [CHAT_TRIGGER] : [])])].toSorted();
+  return [...new Set([...triggers, ...(bridge ? chatTriggersOf(app) : [])])].toSorted();
 };
 
 /** Brings each subscription's triggers in line with what listens on it, syncing its webhook. */
@@ -142,7 +150,7 @@ export const refreshSubscriptions = (tx: Db, ids: string[]) =>
 
     if (!subscription) return;
 
-    const triggers = await triggersInUse(tx, id);
+    const triggers = await triggersInUse(tx, subscription);
 
     if (sameTriggers(triggers, subscription.triggers)) return;
 

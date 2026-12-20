@@ -1,12 +1,13 @@
 import { caller, chatMembers, chatMessages, chatReactions, type Db } from '@erxes/core-db';
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { containsPattern, keysetPage, wholeList } from '~/lib/keyset';
 import { channelFor, joinedChannel } from './channelRows';
 import type { ChatInputs } from './inputs';
 import { afterSend, notifyMentioned } from './messageEffects';
 import { messageById, selectMessages } from './messageRows';
-import { insertMessage, mentionable } from './messageWrites';
+import { relayChange } from './bridges/changes';
+import { dropMessage, insertMessage, mentionable } from './messageWrites';
 
 type Inputs = ChatInputs<'chatMessages'>;
 
@@ -104,6 +105,7 @@ export const editMessage = async (client: Db, input: Inputs['edit']) => {
     .update(chatMessages)
     .set({ body: input.body, mentions, editedAt: new Date() })
     .where(eq(chatMessages.id, input.id));
+  await relayChange(client, message, 'edit');
 
   const added = mentions.filter((id) => !message.mentions.includes(id));
 
@@ -118,23 +120,9 @@ export const removeMessage = async (client: Db, id: string) => {
   if (message.userId !== caller('user').userId && !channel.canManage)
     throw fail('NOT_ALLOWED', 'Only its writer or the channel’s admins delete a message');
 
-  if (message.replyCount > 0) {
-    // The thread stays readable under a deleted first message.
-    await client
-      .update(chatMessages)
-      .set({ body: '', fileIds: [], mentions: [], deletedAt: new Date(), pinnedAt: null })
-      .where(eq(chatMessages.id, id));
-
-    return { ok: true as const };
-  }
-
-  await client.delete(chatMessages).where(eq(chatMessages.id, id));
-
-  if (message.threadId)
-    await client
-      .update(chatMessages)
-      .set({ replyCount: sql`greatest(${chatMessages.replyCount} - 1, 0)` })
-      .where(eq(chatMessages.id, message.threadId));
+  // Its copies in other apps are found through its row: relay before it goes.
+  await relayChange(client, message, 'delete');
+  await dropMessage(client, message);
 
   return { ok: true as const };
 };

@@ -127,8 +127,12 @@ const bodyOf = (message: Posted) => {
   return form;
 };
 
-const post = async (hook: { id: string; token: string }, message: Posted) => {
-  await gatewayHttp(
+const Sent = z.object({ id: Text });
+
+type Hook = { id: string; token: string };
+
+const post = async (hook: Hook, message: Posted) => {
+  const text = await gatewayHttp(
     'Discord',
     API,
     {},
@@ -136,17 +140,66 @@ const post = async (hook: { id: string; token: string }, message: Posted) => {
     method: 'POST',
     body: bodyOf(message),
   });
+
+  return parse('Discord', Sent, text, 'an unreadable webhook answer').id;
 };
 
-/** Posts in a channel under someone else's name and picture, through its erxes webhook. */
-export const postAs = async (bot: DiscordKeys, channelId: string, message: Posted) => {
+/** Runs `run` with the channel's erxes webhook, made again once when someone removed it. */
+const withWebhook = async <T>(
+  bot: DiscordKeys,
+  channelId: string,
+  run: (hook: Hook) => Promise<T>,
+) => {
   try {
-    await post(await webhookOf(bot, channelId), message);
+    return await run(await webhookOf(bot, channelId));
   } catch (error) {
-    // Someone removed the webhook in Discord: make it again, once.
     if (!(error instanceof GatewayError) || error.status !== 404) throw error;
 
     webhooks.delete(channelId);
-    await post(await webhookOf(bot, channelId), message);
+
+    return run(await webhookOf(bot, channelId));
   }
+};
+
+/**
+ * Posts in a channel under someone else's name and picture, through its erxes webhook; answers
+ * the message's id in Discord.
+ */
+export const postAs = (bot: DiscordKeys, channelId: string, message: Posted) =>
+  withWebhook(bot, channelId, (hook) => post(hook, message));
+
+const hookMessage = (hook: Hook, messageId: string) =>
+  `/webhooks/${hook.id}/${hook.token}/messages/${encodeURIComponent(messageId)}`;
+
+/** Changes the text of a message the erxes webhook posted. */
+export const editPosted = (bot: DiscordKeys, channelId: string, messageId: string, text: string) =>
+  withWebhook(bot, channelId, async (hook) => {
+    await gatewayHttp(
+      'Discord',
+      API,
+      {},
+    )(hookMessage(hook, messageId), {
+      method: 'PATCH',
+      body: json({ content: text.slice(0, 2000), allowed_mentions: { parse: [] } }),
+    });
+  });
+
+/** Deletes a message the erxes webhook posted. */
+export const deletePosted = (bot: DiscordKeys, channelId: string, messageId: string) =>
+  withWebhook(bot, channelId, async (hook) => {
+    await gatewayHttp('Discord', API, {})(hookMessage(hook, messageId), { method: 'DELETE' });
+  });
+
+/** Deletes someone's message, as the bot: it needs Manage Messages in the channel. */
+export const deleteTheirs = async (bot: DiscordKeys, channelId: string, messageId: string) => {
+  await gatewayHttp(
+    'Discord',
+    API,
+    {},
+  )(`/channels/${encodeURIComponent(channelId)}/messages/${encodeURIComponent(messageId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bot ${bot.botToken}` },
+  }).catch((error: unknown) => {
+    throw failed(error);
+  });
 };

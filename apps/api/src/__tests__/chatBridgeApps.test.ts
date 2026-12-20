@@ -12,6 +12,8 @@ const slackApi = fakeGateway([
   ['auth.test', { ok: true, team_id: 'T1', user_id: 'UBOT' }],
   ['conversations.info', { ok: true, channel: { id: 'C1' } }],
   ['chat.postMessage', { ok: true, ts: '1.1', channel: 'C1' }],
+  ['chat.update', { ok: true, ts: '1.1', channel: 'C1' }],
+  ['chat.delete', { ok: true, ts: '1.1', channel: 'C1' }],
   [
     'users.info',
     {
@@ -37,6 +39,8 @@ const discordApi = fakeGateway([
   ['GET /channels/555/webhooks', []],
   ['POST /channels/555/webhooks', { id: '77', name: 'erxes', token: 'hook-token' }],
   ['GET /channels/555', { id: '555', name: 'general' }],
+  ['PATCH /webhooks/77/hook-token/messages/1', { id: '1' }],
+  ['DELETE /webhooks/77/hook-token/messages/1', {}],
   ['POST /webhooks/77/hook-token', { id: '1' }],
 ]);
 
@@ -49,6 +53,15 @@ const said = (text: string, extra: Record<string, unknown> = {}) =>
     event_id: `Ev-${text}`,
     team_id: 'T1',
     event: { type: 'message', channel: 'C1', user: 'U9', text, ts: '2.2', ...extra },
+  });
+
+/** Another message event in C1 (an edit, a delete), as the Events API sends it. */
+const slackEvent = (id: string, event: Record<string, unknown>) =>
+  JSON.stringify({
+    type: 'event_callback',
+    event_id: id,
+    team_id: 'T1',
+    event: { type: 'message', channel: 'C1', ...event },
   });
 
 const TelegramHook = z.object({
@@ -183,6 +196,45 @@ describe('chat bridges to Slack and Telegram', { timeout: 120_000 }, () => {
         author: { name: 'Dana', avatarUrl: 'https://avatars.example/dana.png' },
       },
     ]);
+
+    // An edit in Slack changes the message it brought in.
+    const post = (body: string) =>
+      fetch(address, { method: 'POST', headers: slackHeaders(body), body });
+
+    await post(
+      slackEvent('Ev-edit', {
+        subtype: 'message_changed',
+        message: { ts: '2.2', text: 'Hi from Slack, edited', user: 'U9' },
+      }),
+    );
+    await settle();
+
+    expect(await bridged(channel.id)).toMatchObject([{ body: 'Hi from Slack, edited' }]);
+
+    // An edit and a delete in erxes reach the copy erxes posted in Slack.
+    const mine = (await t.owner().chatMessages.list({ channelId: channel.id })).data.find(
+      (message) => message.body === 'Ship it',
+    );
+
+    await t.owner().chatMessages.edit({ id: mine?.id ?? '', body: 'Ship it on Friday' });
+    await settle();
+
+    expect(
+      form(slackApi.calls.findLast((call) => call.url.includes('chat.update'))?.body ?? ''),
+    ).toMatchObject({ channel: 'C1', ts: '1.1', text: 'Ship it on Friday' });
+
+    await t.owner().chatMessages.remove({ id: mine?.id ?? '' });
+    await settle();
+
+    expect(
+      form(slackApi.calls.findLast((call) => call.url.includes('chat.delete'))?.body ?? ''),
+    ).toMatchObject({ channel: 'C1', ts: '1.1' });
+
+    // A delete in Slack takes the message it brought in away.
+    await post(slackEvent('Ev-delete', { subtype: 'message_deleted', deleted_ts: '2.2' }));
+    await settle();
+
+    expect(await bridged(channel.id)).toEqual([]);
   });
 
   it('points the Telegram bot at erxes and carries messages both ways', async () => {
@@ -207,7 +259,8 @@ describe('chat bridges to Slack and Telegram', { timeout: 120_000 }, () => {
 
     const hook = TelegramHook.parse(telegramApi.sent('setWebhook'));
 
-    expect(hook.allowed_updates).toEqual(['message']);
+    // New messages, and edits; Telegram tells bots of no deletes.
+    expect(hook.allowed_updates).toEqual(['message', 'edited_message']);
 
     const { url, secret_token: token } = hook;
 
@@ -295,5 +348,21 @@ describe('chat bridges to Slack and Telegram', { timeout: 120_000 }, () => {
 
     expect(file instanceof File ? file.name : null).toBe('logo.png');
     expect(typeof payload === 'string' && DiscordPost.parse(JSON.parse(payload)).content).toBe('');
+
+    // An edit and a delete in erxes reach the copy, through the same webhook.
+    const first = (await t.owner().chatMessages.list({ channelId: channel.id })).data.find(
+      (message) => message.body === 'First',
+    );
+
+    await t.owner().chatMessages.edit({ id: first?.id ?? '', body: 'First, edited' });
+    await settle();
+    await t.owner().chatMessages.remove({ id: first?.id ?? '' });
+    await settle();
+
+    const changed = discordApi.calls.filter((call) =>
+      call.url.endsWith('/webhooks/77/hook-token/messages/1'),
+    );
+
+    expect(changed.map((call) => call.method).toSorted()).toEqual(['DELETE', 'PATCH']);
   });
 });

@@ -37,6 +37,50 @@ const PersonMessage = z.object({
   thread_ts: z.string().optional(),
 });
 
+/** A person changed their message; the app's own edits (of erxes's posts) carry its bot_id. */
+const Changed = z.object({
+  type: z.literal('message'),
+  subtype: z.literal('message_changed'),
+  channel: z.string(),
+  message: z.object({
+    ts: z.string(),
+    text: z.string(),
+    user: z.string(),
+    bot_id: z.undefined().optional(),
+  }),
+});
+
+const Deleted = z.object({
+  type: z.literal('message'),
+  subtype: z.literal('message_deleted'),
+  channel: z.string(),
+  deleted_ts: z.string(),
+});
+
+/** An edit or a delete, as the app's events. */
+const changeOf = (event: unknown) => {
+  const changed = Changed.safeParse(event).data;
+
+  if (changed)
+    return {
+      type: 'message_edited',
+      payload: {
+        channelId: changed.channel,
+        messageTs: changed.message.ts,
+        text: changed.message.text,
+      },
+    };
+
+  const deleted = Deleted.safeParse(event).data;
+
+  return deleted
+    ? {
+        type: 'message_deleted',
+        payload: { channelId: deleted.channel, messageTs: deleted.deleted_ts },
+      }
+    : null;
+};
+
 const signed = (headers: Record<string, string>, raw: string, signingSecret: string) => {
   const timestamp = headers['x-slack-request-timestamp'] ?? '';
   const age = Math.abs(Date.now() / 1000 - Number(timestamp));
@@ -73,9 +117,15 @@ const hooks: AppHooks<SlackKeys> = {
     if (envelope?.type === 'url_verification')
       return { reply: { status: 200, body: { challenge: envelope.challenge } }, events: [] };
 
-    const message = envelope && PersonMessage.safeParse(envelope.event).data;
+    if (!envelope) return { events: [] };
 
-    if (!envelope || !message) return { events: [] };
+    const change = changeOf(envelope.event);
+
+    if (change) return { events: [{ id: envelope.event_id, ...change }] };
+
+    const message = PersonMessage.safeParse(envelope.event).data;
+
+    if (!message) return { events: [] };
 
     return {
       events: [
@@ -162,6 +212,20 @@ export const slack = defineIntegration({
       label: 'Message received',
       description: 'A person posts in a channel the app is in',
       outputs: MESSAGE_OUTPUTS,
+    }),
+    hookTrigger({
+      key: 'message_edited',
+      on: 'message_edited',
+      label: 'Message edited',
+      description: 'A person changes a message in a channel the app is in',
+      outputs: MESSAGE_OUTPUTS.filter((output) => output.key !== 'userId'),
+    }),
+    hookTrigger({
+      key: 'message_deleted',
+      on: 'message_deleted',
+      label: 'Message deleted',
+      description: 'A message is deleted in a channel the app is in',
+      outputs: MESSAGE_OUTPUTS.filter((output) => ['channelId', 'messageTs'].includes(output.key)),
     }),
   ],
   actions: [sendMessage],

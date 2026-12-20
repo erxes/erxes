@@ -40,6 +40,7 @@ export {
   broadcastRecipients,
   broadcastSchedules,
   broadcasts,
+  chatBridgePosts,
   chatBridges,
   chatChannels,
   chatMembers,

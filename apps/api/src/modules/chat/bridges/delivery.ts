@@ -1,5 +1,5 @@
-import { chatBridges, chatMessages, files, users, withOrg } from '@erxes/core-db';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { chatBridgePosts, chatBridges, chatMessages, files, users, withOrg } from '@erxes/core-db';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { readFileBytes } from '~/modules/files/files.service';
@@ -55,7 +55,8 @@ const outgoingOf = (
   };
 };
 
-const load = (orgId: string, { messageId, bridgeId }: z.infer<typeof Payload>) =>
+/** The message as it goes out over the bridge, with the bridge's keys; null when it can't. */
+export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typeof Payload>) =>
   withOrg(orgId, async (tx) => {
     const [row] = await tx
       .select({
@@ -131,7 +132,8 @@ const filesFor = async (orgId: string, provider: Provider, attached: Attached[])
   };
 };
 
-const settle = (orgId: string, bridgeId: string, lastError: string | null) =>
+/** The bridge failing with what the app said, or working again. */
+export const settle = (orgId: string, bridgeId: string, lastError: string | null) =>
   withOrg(orgId, (tx) =>
     tx
       .update(chatBridges)
@@ -141,6 +143,26 @@ const settle = (orgId: string, bridgeId: string, lastError: string | null) =>
           : { status: 'active', lastError: null, lastDeliveredAt: new Date() },
       )
       .where(and(eq(chatBridges.id, bridgeId), ne(chatBridges.status, 'paused'))),
+  );
+
+/** Keeps the copy's id in the app, while the message is still there (it may go meanwhile). */
+const remember = (orgId: string, messageId: string, bridgeId: string, externalId: string) =>
+  withOrg(orgId, (tx) =>
+    tx
+      .insert(chatBridgePosts)
+      .select(
+        tx
+          .select({
+            orgId: chatMessages.orgId,
+            bridgeId: sql<string>`${bridgeId}`.as('bridge_id'),
+            messageId: chatMessages.id,
+            externalId: sql<string>`${externalId}`.as('external_id'),
+            createdAt: sql<Date>`now()`.as('created_at'),
+          })
+          .from(chatMessages)
+          .where(eq(chatMessages.id, messageId)),
+      )
+      .onConflictDoNothing(),
   );
 
 /**
@@ -153,7 +175,7 @@ export const chatBridgeJob = defineJob({
   payload: Payload,
   retry: { attempts: 6, delay: 15, maxDelay: 1800 },
   async handle({ orgId, payload }) {
-    const found = await load(orgId, payload).catch(async (error: unknown) => {
+    const found = await loadOutgoing(orgId, payload).catch(async (error: unknown) => {
       // The connection is off or gone: say so on the bridge.
       await settle(
         orgId,
@@ -171,15 +193,17 @@ export const chatBridgeJob = defineJob({
       ...(await filesFor(orgId, found.provider, found.attached)),
     };
 
-    try {
-      await DRIVERS[found.provider].send(found.bridged, outgoing);
-    } catch (error) {
-      const refused = refusalOf(error);
+    const externalId = await DRIVERS[found.provider]
+      .send(found.bridged, outgoing)
+      .catch(async (error: unknown) => {
+        const refused = refusalOf(error);
 
-      if (refused) await settle(orgId, payload.bridgeId, refused);
+        if (refused) await settle(orgId, payload.bridgeId, refused);
 
-      throw error;
-    }
+        throw error;
+      });
+
+    if (externalId) await remember(orgId, payload.messageId, payload.bridgeId, externalId);
 
     await settle(orgId, payload.bridgeId, null);
   },

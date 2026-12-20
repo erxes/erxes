@@ -40,6 +40,12 @@ const MESSAGE_OUTPUTS: DataField[] = [
   { key: 'avatarUrl', label: 'Sender picture', type: 'text' },
 ];
 
+const CHANGE_OUTPUTS: DataField[] = [
+  { key: 'channelId', label: 'Channel id', type: 'text' },
+  { key: 'messageId', label: 'Message id', type: 'text' },
+  { key: 'text', label: 'Text', type: 'text' },
+];
+
 const SendInput = z.object({
   channelId: Text.pipe(
     z
@@ -100,6 +106,20 @@ export const discord = defineIntegration({
       label: 'Message received',
       description: 'A person posts in a channel the bot can read',
       outputs: MESSAGE_OUTPUTS,
+    }),
+    hookTrigger({
+      key: 'message_edited',
+      on: 'message_edited',
+      label: 'Message edited',
+      description: 'A person changes a message in a channel the bot can read',
+      outputs: CHANGE_OUTPUTS,
+    }),
+    hookTrigger({
+      key: 'message_deleted',
+      on: 'message_deleted',
+      label: 'Message deleted',
+      description: 'A message is deleted in a channel the bot can read',
+      outputs: CHANGE_OUTPUTS.filter((output) => output.key !== 'text'),
     }),
   ],
   actions: [sendMessage],
