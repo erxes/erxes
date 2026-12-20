@@ -85,31 +85,61 @@ const webhookOf = async (bot: DiscordKeys, channelId: string) => {
   return kept;
 };
 
-const post = async (
-  hook: { id: string; token: string },
-  message: { text: string; name: string; avatarUrl: string | null },
-) => {
+/** A file to attach: what Discord shows and its bytes. */
+interface DiscordFile {
+  name: string;
+  contentType: string;
+  body: Buffer;
+}
+
+/** The largest file a webhook attaches on a server without boosts. */
+export const DISCORD_FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+interface Posted {
+  text: string;
+  name: string;
+  avatarUrl: string | null;
+  files?: DiscordFile[];
+}
+
+/** The webhook's body: JSON, or a form with the files beside it as `files[n]`. */
+const bodyOf = (message: Posted) => {
+  const payload = {
+    content: message.text.slice(0, 2000),
+    username: message.name.slice(0, 80),
+    ...(message.avatarUrl ? { avatar_url: message.avatarUrl } : {}),
+    allowed_mentions: { parse: [] },
+  };
+
+  if (!message.files?.length) return json(payload);
+
+  const form = new FormData();
+
+  form.append('payload_json', json(payload));
+  message.files.slice(0, 10).forEach((file, index) => {
+    form.append(
+      `files[${index}]`,
+      new Blob([new Uint8Array(file.body)], { type: file.contentType }),
+      file.name,
+    );
+  });
+
+  return form;
+};
+
+const post = async (hook: { id: string; token: string }, message: Posted) => {
   await gatewayHttp(
     'Discord',
     API,
     {},
   )(`/webhooks/${hook.id}/${hook.token}?wait=true`, {
     method: 'POST',
-    body: json({
-      content: message.text.slice(0, 2000),
-      username: message.name.slice(0, 80),
-      ...(message.avatarUrl ? { avatar_url: message.avatarUrl } : {}),
-      allowed_mentions: { parse: [] },
-    }),
+    body: bodyOf(message),
   });
 };
 
 /** Posts in a channel under someone else's name and picture, through its erxes webhook. */
-export const postAs = async (
-  bot: DiscordKeys,
-  channelId: string,
-  message: { text: string; name: string; avatarUrl: string | null },
-) => {
+export const postAs = async (bot: DiscordKeys, channelId: string, message: Posted) => {
   try {
     await post(await webhookOf(bot, channelId), message);
   } catch (error) {

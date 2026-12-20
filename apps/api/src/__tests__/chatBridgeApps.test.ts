@@ -59,6 +59,9 @@ const TelegramHook = z.object({
 
 const TelegramSent = z.object({ chat_id: z.string(), text: z.string() });
 
+/** The multipart bodies sent to Discord: a message with files. */
+const forms: FormData[] = [];
+
 const DiscordPost = z.object({
   content: z.string(),
   username: z.string(),
@@ -91,7 +94,11 @@ describe('chat bridges to Slack and Telegram', { timeout: 120_000 }, () => {
 
       if (url.startsWith('https://api.telegram.org/')) return telegramApi.fetch(input, init);
 
-      if (url.startsWith('https://discord.com/api/')) return discordApi.fetch(input, init);
+      if (url.startsWith('https://discord.com/api/')) {
+        if (init?.body instanceof FormData) forms.push(init.body);
+
+        return discordApi.fetch(input, init);
+      }
 
       return realFetch(input, init);
     });
@@ -263,5 +270,30 @@ describe('chat bridges to Slack and Telegram', { timeout: 120_000 }, () => {
     expect(posted.content).toMatch(/First|Second/);
     expect(posted.username).toBeTruthy();
     expect(posted.allowed_mentions.parse).toEqual([]);
+
+    // A file goes as a Discord attachment, its name not repeated as the text.
+    const logo = Buffer.from('not really a png');
+
+    const started = await t
+      .owner()
+      .files.createUpload({ name: 'logo.png', contentType: 'image/png', size: logo.length });
+
+    await fetch(t.url(started.upload.url), {
+      method: 'PUT',
+      headers: started.upload.headers,
+      body: new Uint8Array(logo),
+    });
+    await t.owner().files.complete({ id: started.file.id });
+    await t
+      .owner()
+      .chatMessages.send({ channelId: channel.id, body: 'logo.png', fileIds: [started.file.id] });
+    await settle();
+
+    const multipart = forms.at(-1);
+    const file = multipart?.get('files[0]');
+    const payload = multipart?.get('payload_json');
+
+    expect(file instanceof File ? file.name : null).toBe('logo.png');
+    expect(typeof payload === 'string' && DiscordPost.parse(JSON.parse(payload)).content).toBe('');
   });
 });

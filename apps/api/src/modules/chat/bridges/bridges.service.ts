@@ -314,6 +314,8 @@ export const testBridge = async (id: string) => {
         name: 'erxes',
         avatarUrl: null,
         replyTo: null,
+        files: [],
+        notedFiles: [],
       },
     )
     .catch((error: unknown) => {

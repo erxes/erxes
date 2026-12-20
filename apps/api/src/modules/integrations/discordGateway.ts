@@ -53,6 +53,16 @@ const Message = z.object({
       }),
     )
     .default([]),
+  attachments: z
+    .array(
+      z.object({
+        url: z.string(),
+        filename: z.string(),
+        content_type: z.string().optional(),
+        size: z.number(),
+      }),
+    )
+    .default([]),
 });
 
 type Mentioned = z.output<typeof Message>['mentions'];
@@ -80,6 +90,13 @@ const eventOf = (data: unknown): AppEvent | null => {
       guildId: message.guild_id,
       messageId: message.id,
       text: named(message.content, message.mentions),
+      // Discord's links to them expire within a day: whoever keeps them copies the bytes.
+      attachments: message.attachments.map((file) => ({
+        url: file.url,
+        name: file.filename,
+        contentType: file.content_type ?? 'application/octet-stream',
+        size: file.size,
+      })),
       userId: author.id,
       userName: author.global_name ?? author.username,
       avatarUrl: author.avatar

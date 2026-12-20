@@ -1,5 +1,13 @@
 import type { ChatExternalAuthor } from '@erxes/core-db';
-import { chatBridges, chatChannels, enterScope, events, system, withOrg } from '@erxes/core-db';
+import {
+  chatBridges,
+  chatChannels,
+  chatMessages,
+  enterScope,
+  events,
+  system,
+  withOrg,
+} from '@erxes/core-db';
 import { Text } from '@erxes/plugin-sdk/integrations';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
@@ -9,6 +17,7 @@ import { afterSend } from '../messageEffects';
 import { insertMessage } from '../messageWrites';
 import { CHAT_INBOUND_QUEUE } from '../names';
 import { bridgeKeys } from './bridges.service';
+import { copyFiles, RemoteFile } from './inboundFiles';
 import type { Provider } from './senders';
 
 /** A message another app sent over a bridge. */
@@ -16,6 +25,13 @@ interface Incoming {
   externalId: string;
   text: string;
   author: ChatExternalAuthor;
+  files: RemoteFile[];
+}
+
+/** What chat keeps of it: its text, and its files once copied into erxes. */
+interface Received {
+  text: string;
+  fileIds: string[];
 }
 
 const MAX_TEXT = 8000;
@@ -23,9 +39,16 @@ const MAX_TEXT = 8000;
 /**
  * Saves a bridged app's message in its channel and relays it to the channel's other bridges.
  * A paused or outbound-only bridge, or an archived channel, takes nothing; a message that
- * already arrived (an app's retry) is skipped.
+ * already arrived (an app's retry) is skipped. A message of files alone says their names, as
+ * erxes's own do.
  */
-const receiveBridged = (orgId: string, bridgeId: string, provider: Provider, incoming: Incoming) =>
+const receiveBridged = (
+  orgId: string,
+  bridgeId: string,
+  provider: Provider,
+  incoming: Incoming,
+  received: Received,
+) =>
   enterScope(system('chat bridge'), orgId, () =>
     withOrg(orgId, async (tx) => {
       const [found] = await tx
@@ -42,13 +65,14 @@ const receiveBridged = (orgId: string, bridgeId: string, provider: Provider, inc
         )
         .limit(1);
 
-      const text = incoming.text.trim().slice(0, MAX_TEXT);
+      const text = received.text.trim().slice(0, MAX_TEXT);
 
       if (!found || !text) return false;
 
       const message = await insertMessage(tx, {
         channelId: found.channel.id,
         body: text,
+        fileIds: received.fileIds,
         bridged: {
           bridgeId,
           source: provider,
@@ -83,6 +107,7 @@ const DiscordPayload = z.object({
   text: z.string(),
   userName: z.string(),
   avatarUrl: z.string().optional(),
+  attachments: z.array(RemoteFile).default([]),
 });
 
 const TelegramPayload = z.object({
@@ -139,6 +164,7 @@ const incomingOf = async (
       externalId: message.messageTs,
       text: message.text,
       author: await slackPerson(slackKeys.parse(await keys()), message.userId),
+      files: [],
     };
   }
 
@@ -149,6 +175,7 @@ const incomingOf = async (
       externalId: message.messageId,
       text: message.text,
       author: { name: message.userName, ...picture(message.avatarUrl) },
+      files: message.attachments,
     };
   }
 
@@ -160,6 +187,7 @@ const incomingOf = async (
           externalId: `${message.chatId}:${message.messageId}`,
           text: message.text,
           author: { name: telegramName(message) },
+          files: [],
         }
       : null;
   }
@@ -170,14 +198,42 @@ const incomingOf = async (
     externalId: message.messageId,
     text: message.text,
     author: { name: message.userName, ...picture(message.avatarUrl) },
+    files: [],
   };
+};
+
+/** Whether the message already came in (an app's retry, or this job's): its files aren't copied again. */
+const alreadyIn = (orgId: string, bridge: { channelId: string }, provider: Provider, id: string) =>
+  withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({ id: chatMessages.id })
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.channelId, bridge.channelId),
+          eq(chatMessages.source, provider),
+          eq(chatMessages.externalId, id),
+        ),
+      )
+      .limit(1);
+
+    return Boolean(row);
+  });
+
+/** The text it says: its own, or the names of its files when it is only files. */
+const textOf = (incoming: Incoming, missed: string[]) => {
+  const names = incoming.files.map((file) => file.name).join(', ');
+  const text = incoming.text.trim() || names;
+
+  return missed.length ? `${text}\n📎 ${missed.join(', ')} (stayed in the app)` : text;
 };
 
 const Payload = z.object({ eventId: z.string(), bridgeId: z.string() });
 
 /**
  * Brings one app message in over one bridge: the event the app's `message_received` trigger
- * published, read again here so the app is asked who wrote it outside any transaction.
+ * published, read again here so the app is asked who wrote it, and its files are copied into
+ * erxes, outside any transaction.
  */
 export const chatInboundJob = defineJob({
   queue: CHAT_INBOUND_QUEUE,
@@ -203,6 +259,13 @@ export const chatInboundJob = defineJob({
       withOrg(orgId, async (tx) => (await bridgeKeys(tx, bridge)).keys),
     );
 
-    if (incoming) await receiveBridged(orgId, bridge.id, bridge.provider, incoming);
+    if (!incoming || (await alreadyIn(orgId, bridge, bridge.provider, incoming.externalId))) return;
+
+    const { fileIds, missed } = await copyFiles(orgId, incoming.files);
+
+    await receiveBridged(orgId, bridge.id, bridge.provider, incoming, {
+      text: textOf(incoming, missed),
+      fileIds,
+    });
   },
 });
