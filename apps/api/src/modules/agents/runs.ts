@@ -84,13 +84,28 @@ const textOf = (content: Message['content']) =>
     ? content
     : content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
 
-/** The searchApi and callApi calls in these entries, in order, each with how it went. */
-const callsOf = (entries: readonly EntryRecord[]) => {
-  const results = new Map(
+/** The tool results in these entries, by the id of the call they answer. */
+const resultsOf = (entries: readonly EntryRecord[]) =>
+  new Map(
     entries
       .flatMap((entry) => entry.model ?? [])
       .flatMap((message) => (message.role === 'toolResult' ? [[message.toolCallId, message]] : [])),
   );
+
+/** What each call to `tool` in these entries returned, in order, read as JSON; failed calls left out. */
+export const toolOutputsOf = (entries: readonly EntryRecord[], tool: string) => {
+  const results = resultsOf(entries);
+
+  return toolCallsOf(entries).flatMap((call) => {
+    const result = call.name === tool ? results.get(call.id) : undefined;
+
+    return result && !result.isError ? [jsonOf(textOf(result.content))] : [];
+  });
+};
+
+/** The searchApi and callApi calls in these entries, in order, each with how it went. */
+const callsOf = (entries: readonly EntryRecord[]) => {
+  const results = resultsOf(entries);
 
   return toolCallsOf(entries).flatMap((call) => {
     const tool = ApiTool.safeParse(call.name).data;

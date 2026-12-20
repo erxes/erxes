@@ -5,6 +5,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { memberName, Skeleton } from 'erxes-ui';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
@@ -12,6 +13,33 @@ const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
   () => import('~/modules/assistant/Markdown'),
   'Markdown',
 );
+
+// A file's card draws reports and tables with the assistant's code and words, fetched with the
+// first message that has one.
+const ArtifactRow = lazyNamed(async () => {
+  const [card] = await Promise.all([
+    import('~/modules/assistant/artifacts/ArtifactCard'),
+    i18n.loadNamespaces('assistant'),
+  ]);
+
+  return card;
+}, 'ArtifactRow');
+
+/** The reports, tables and documents an AI employee made with its answer. */
+const MessageArtifacts = ({ message }: { message: ChatMessage }) =>
+  message.artifacts.length > 0 && (
+    <Suspense fallback={<Skeleton className="h-32 w-full max-w-md" />}>
+      <div className="flex max-w-xl flex-col gap-2">
+        {message.artifacts.map((artifact, index) => (
+          <ArtifactRow
+            key={`${message.id}-${artifact.filename}`}
+            artifact={artifact}
+            rowKey={`${message.id}:${index}`}
+          />
+        ))}
+      </div>
+    </Suspense>
+  );
 
 const escapeForPattern = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -115,6 +143,7 @@ export const MessageBody = ({
       >
         <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
       </Suspense>
+      <MessageArtifacts message={message} />
       <MessageFiles fileIds={message.fileIds} />
     </div>
   );

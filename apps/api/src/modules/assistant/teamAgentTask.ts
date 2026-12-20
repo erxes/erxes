@@ -1,12 +1,13 @@
 import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
-import { askAgent } from '~/modules/agents/agentRun';
+import { askAgentRun } from '~/modules/agents/agentRun';
 import { agentNamed } from '~/modules/agents/names';
 import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { madeArtifacts } from './tools/createArtifact';
 
 export const askTeamAgent = async (
   orgId: string,
@@ -56,12 +57,17 @@ export const askTeamAgent = async (
       }),
     );
 
-  const reply = await askAgent(
+  const { reply, run } = await askAgentRun(
     agentNamed(ASSISTANT_AGENT),
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
   );
 
-  return { answer: reply.answer, threadId, permissions: assistant.permissions };
+  return {
+    answer: reply.answer,
+    artifacts: madeArtifacts(run),
+    threadId,
+    permissions: assistant.permissions,
+  };
 };

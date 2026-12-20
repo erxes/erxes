@@ -4,8 +4,10 @@ import {
   type AssistantArtifactFormat,
   AssistantWrittenFormat,
 } from '@erxes/core-contract';
+import type { EntryRecord } from '@earendil-works/pi-durable';
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
+import { toolOutputsOf } from '~/modules/agents/runs';
 import { agentTool } from '~/modules/agents/tool';
 import { createWorkspace } from '~/modules/agents/workspace/workspace.service';
 import type { WorkspaceToolScope } from '~/modules/agents/workspace/workspaceTools';
@@ -93,9 +95,17 @@ const artifactOf = (input: { format: AssistantWrittenFormat; title: string; cont
 
 type AssistantWrittenFormat = z.infer<typeof AssistantWrittenFormat>;
 
+const CREATE_ARTIFACT = 'createArtifact';
+
+/** The files a run delivered with `createArtifact`, in order. */
+export const madeArtifacts = (run: readonly EntryRecord[]) =>
+  toolOutputsOf(run, CREATE_ARTIFACT).flatMap(
+    (output) => AssistantArtifact.safeParse(output).data ?? [],
+  );
+
 export const createArtifactTool = (scope: WorkspaceToolScope) =>
   agentTool({
-    name: 'createArtifact',
+    name: CREATE_ARTIFACT,
     outputLimits: { maxBytes: 1024 * 1024 },
     description:
       'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. Pass either inline content or a workspacePath saved by runCode or writeWorkspace. The panel shows it as a card with a preview and downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
