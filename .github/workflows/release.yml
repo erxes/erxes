@@ -14,8 +14,9 @@ on:
     tags: ['v2-*']
   workflow_dispatch:
 
+# Renamed from `release`: run v2-84 waits forever for a self-hosted runner and holds that group.
 concurrency:
-  group: release
+  group: npm-release
   cancel-in-progress: false
 
 permissions:
