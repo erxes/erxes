@@ -67,8 +67,8 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   always passes.
 - A till never waits long on core: a customer is holding the goods. Call with a short deadline
   (`replace(input, { signal: AbortSignal.timeout(1500) })`). When core answers, follow it,
-  `INSUFFICIENT_STOCK` included. When it does not (`coreAnswered(error)` from
-  `@erxes/plugin-sdk` is false), save the sale anyway with its document queued, and let the job
+  `INSUFFICIENT_STOCK` included. When it does not (`@erxes/plugin-sdk`'s
+  `coreAnswered` says false for the error), save the sale anyway with its document queued, and let the job
   send it without `requireStock`; core takes stock below 0. When that leaves stock below 0, tell
   the members who manage the place (a notification naming the product, place and shortfall); never
   undo the sale. An online order has no one waiting: keep it strict, and refuse while core is down.

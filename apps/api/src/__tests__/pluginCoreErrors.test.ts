@@ -1,4 +1,5 @@
 import { coreAnswered, createCoreClient, passCoreError } from '@erxes/plugin-sdk';
+import { createServer as createHttpServer, type ServerResponse } from 'node:http';
 import { createServer } from 'node:net';
 import { describe, expect, it } from 'vite-plus/test';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
@@ -110,5 +111,36 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
     expect(coreAnswered(await failure(down.forOrg(t.ids.org).customers.get({ id: 'x' })))).toBe(
       false,
     );
+  });
+
+  it("keeps a till's deadline while a fresh client still waits for its token", async () => {
+    // A core that takes every request and answers none, the token request included.
+    const held = new Set<ServerResponse>();
+    const slow = createHttpServer((_, response) => held.add(response));
+
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
+
+    const address = slow.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+
+    try {
+      const core = createCoreClient({
+        coreUrl: `http://127.0.0.1:${port}`,
+        plugin: 'hr',
+        clientSecret: 'any-secret',
+      });
+
+      const started = Date.now();
+
+      const error = await failure(
+        core.forOrg(t.ids.org).customers.get({ id: 'x' }, { signal: AbortSignal.timeout(300) }),
+      );
+
+      expect(coreAnswered(error)).toBe(false);
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      for (const response of held) response.destroy();
+      await new Promise((resolve) => slow.close(resolve));
+    }
   });
 });
