@@ -30,7 +30,8 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - A department is a unit with people and costs. A room or shelf inside a place is a stock location
   (`locationId`), never a new department.
 - Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never
-  round a count.
+  round a count. Core keeps 6 decimal places, so 0.3 − 0.1 − 0.2 leaves exactly 0. A shop that
+  sells whole units sells the whole part of what is free (2 of 2.5 kg).
 
 ## Moving goods: one document, sent whole
 
@@ -48,7 +49,14 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   `lotNumber`/`expiresOn` (goods coming in for a `lot` or `serial` product), and the amounts:
   `count` (in above 0, out below), `cost`, `soonIn`, `soonOut` (a reservation).
 - Leave the lot out when goods go out: core takes the lots that expire first (skipping expired
-  ones) and answers the stored `moves`; keep them if you print or return lots.
+  ones) and answers the stored `moves`; keep them if you print or return lots. A new version takes
+  again from the lots the last one took, so an edit never moves an unchanged line to other lots.
+  Name a lot going out only to take that lot, expired or not (a write-off).
+- A lot's expiry and made-on date are set when it first comes in; later lines never change them
+  (a member corrects them on the lot, and core announces `core.stock.changed`).
+- A `serial` product comes in one whole unit per serial number: without the number, or in part of
+  a unit, it is 400 `SERIAL_NUMBER_REQUIRED`.
+- Goods may leave an archived shelf but never come to one (400 `INVALID_REFERENCE`).
 - `requireStock: true` when the sale must not oversell (a till, a paid order): core refuses with
   409 `INSUFFICIENT_STOCK` (data: product, place, what was available) and writes nothing.
   Available is on hand less what others reserved. An unpaid order reserves with `soonOut`; its
@@ -63,7 +71,9 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 - Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, `cost`);
   per shelf and lot: `stockMoves.balances`; the moves behind a number: `stockMoves.list`; a balance
-  as of a day or one plugin's share: `stockMoves.totals`.
+  as of a day or one plugin's share: `stockMoves.totals`. These answer at most 10000 rows; past
+  that they refuse (400 `LIMIT_EXCEEDED`) rather than cut the list, so ask for fewer products or
+  one place.
 - Follow `core.stock.changed` (per place: `productIds`, `source`, `docType`, `docId`) to refresh
   what you show; never cache a balance as your own truth.
 

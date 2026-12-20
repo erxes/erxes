@@ -2,7 +2,7 @@ import type { StockMoveLine } from '@erxes/core-contract';
 import { type Db, newId, stockBalances, stockLocations, stockLots } from '@erxes/core-db';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { type Amounts, moves, placeKey, type Shelf, shelfKey, sumBy } from './spots';
+import { type Amounts, exact, moves, placeKey, type Shelf, shelfKey, sumBy } from './spots';
 
 // A document's lines become its moves here: each lot named gets its row, and a line that
 // takes goods without naming its shelf or lot is split over what the place holds, the lots
@@ -58,7 +58,10 @@ export const linesOf = (lines: StockMoveLine[]): Line[] => {
   return [...sumBy(new Map(), rows, lineKey, 1).values()].filter(moves);
 };
 
-/** 400 INVALID_REFERENCE when a line names a shelf that is not in its place. */
+/**
+ * 400 INVALID_REFERENCE when a line names a shelf that is not in its place, or brings goods to
+ * an archived one; goods may still leave an archived shelf.
+ */
 export const checkLocations = async (client: Db, lines: Line[]) => {
   const ids = [...new Set(lines.flatMap((line) => line.locationId ?? []))];
 
@@ -71,18 +74,32 @@ export const checkLocations = async (client: Db, lines: Line[]) => {
           id: stockLocations.id,
           branchId: stockLocations.branchId,
           departmentId: stockLocations.departmentId,
+          archivedAt: stockLocations.archivedAt,
         })
         .from(stockLocations)
         .where(inArray(stockLocations.id, ids))
-    ).map((row) => [row.id, placeKey(row)]),
+    ).map((row) => [row.id, row]),
   );
 
-  if (lines.some((line) => line.locationId && found.get(line.locationId) !== placeKey(line))) {
-    throw fail('INVALID_REFERENCE', 'The shelf is not in that place', { field: 'locationId' });
+  for (const line of lines) {
+    const shelf = line.locationId ? found.get(line.locationId) : undefined;
+
+    if (!line.locationId) continue;
+
+    if (!shelf || placeKey(shelf) !== placeKey(line)) {
+      throw fail('INVALID_REFERENCE', 'The shelf is not in that place', { field: 'locationId' });
+    }
+
+    if (shelf.archivedAt && line.count > 0) {
+      throw fail('INVALID_REFERENCE', 'The shelf is archived', { field: 'locationId' });
+    }
   }
 };
 
-/** The lots the lines name, made the first time; a date given is kept on the lot. */
+/**
+ * The lots the lines name, made the first time with the dates given. A lot's dates are set once:
+ * a later line fills one left empty but never changes one, which a member corrects on the lot.
+ */
 export const lotsOf = async (client: Db, lines: Line[]) => {
   const named = new Map<string, Line>();
 
@@ -115,8 +132,8 @@ export const lotsOf = async (client: Db, lines: Line[]) => {
     .onConflictDoUpdate({
       target: [stockLots.orgId, stockLots.productId, stockLots.number],
       set: {
-        expiresOn: sql`coalesce(excluded.expires_on, ${stockLots.expiresOn})`,
-        madeOn: sql`coalesce(excluded.made_on, ${stockLots.madeOn})`,
+        expiresOn: sql`coalesce(${stockLots.expiresOn}, excluded.expires_on)`,
+        madeOn: sql`coalesce(${stockLots.madeOn}, excluded.made_on)`,
         updatedAt: sql`now()`,
       },
     })
@@ -185,16 +202,30 @@ const shelfOf = (row: Shelf): Shelf => ({
   lotId: row.lotId,
 });
 
+/** What the document's earlier version took from each shelf and lot, to take from again first. */
+const takenBefore = (old: Move[]) => {
+  const before = new Map<string, number>();
+
+  for (const move of old) {
+    if (move.count < 0)
+      before.set(shelfKey(move), exact((before.get(shelfKey(move)) ?? 0) - move.count));
+  }
+
+  return before;
+};
+
 /**
  * The lines as moves: a line that takes goods without naming its shelf or lot takes what the
  * place holds, as `pickOrder` lists it; what is left of it (or a line that names both, or brings
- * goods in) moves where it says, with its reservations.
+ * goods in) moves where it says, with its reservations. An edited document takes again from the
+ * shelves and lots its earlier version took (`old`), so an unchanged line keeps its lots even
+ * when a lot that expires sooner came in since, or its own lot expired.
  */
 export const placeLines = async (
   client: Db,
   lines: Line[],
   lots: Map<string, { id: string }>,
-  day: string,
+  context: { day: string; old: Move[] },
 ): Promise<Move[]> => {
   const lotOf = (line: Line) =>
     line.lotNumber
@@ -202,12 +233,47 @@ export const placeLines = async (
       : null;
 
   const picking = lines.filter((line) => line.count < 0 && !(line.locationId && line.lotNumber));
+  const before = takenBefore(context.old);
 
-  const holdings = (await holdingsOf(client, [...new Set(picking.map((l) => l.productId))]))
-    .filter((holding) => !holding.expiresOn || holding.expiresOn >= day)
-    .toSorted((a, b) => pickOrder(a).localeCompare(pickOrder(b)));
+  const holdings = (
+    await holdingsOf(client, [...new Set(picking.map((l) => l.productId))])
+  ).toSorted((a, b) => pickOrder(a).localeCompare(pickOrder(b)));
 
   const taken = new Map<string, number>();
+
+  /** Takes from the holdings `line` may take from, up to `cap` of each; answers what is left. */
+  const takeFrom = (
+    line: Line,
+    lotId: string | null,
+    placed: Move[],
+    start: number,
+    cap: (holding: Holding) => number,
+  ) => {
+    let left = start;
+
+    for (const holding of holdings) {
+      if (left >= 0) break;
+
+      const fits =
+        holding.productId === line.productId &&
+        placeKey(holding) === placeKey(line) &&
+        (!line.locationId || holding.locationId === line.locationId) &&
+        (!lotId || holding.lotId === lotId);
+
+      const used = taken.get(shelfKey(holding)) ?? 0;
+      const free = exact(Math.min(holding.count, cap(holding)) - used);
+
+      if (!fits || free <= 0) continue;
+
+      const part = Math.max(left, -free);
+
+      taken.set(shelfKey(holding), exact(used - part));
+      left = exact(left - part);
+      placed.push({ ...shelfOf(holding), ...share(line, part) });
+    }
+
+    return left;
+  };
 
   return lines.flatMap((line) => {
     const lotId = lotOf(line);
@@ -216,25 +282,11 @@ export const placeLines = async (
     let left = line.count;
 
     if (picking.includes(line)) {
-      for (const holding of holdings) {
-        if (left >= 0) break;
-
-        const fits =
-          holding.productId === line.productId &&
-          placeKey(holding) === placeKey(line) &&
-          (!line.locationId || holding.locationId === line.locationId) &&
-          (!lotId || holding.lotId === lotId);
-
-        const free = holding.count - (taken.get(shelfKey(holding)) ?? 0);
-
-        if (!fits || free <= 0) continue;
-
-        const part = Math.max(left, -free);
-
-        taken.set(shelfKey(holding), (taken.get(shelfKey(holding)) ?? 0) - part);
-        left -= part;
-        placed.push({ ...shelfOf(holding), ...share(line, part) });
-      }
+      left = takeFrom(line, lotId, placed, left, (holding) => before.get(shelfKey(holding)) ?? 0);
+      // A lot past its last day of sale is never picked; a line that names it takes from it.
+      left = takeFrom(line, lotId, placed, left, (holding) =>
+        lotId || !holding.expiresOn || holding.expiresOn >= context.day ? Infinity : 0,
+      );
     }
 
     const rest = { ...own, ...share(line, left), soonIn: line.soonIn, soonOut: line.soonOut };

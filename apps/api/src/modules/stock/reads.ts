@@ -1,5 +1,4 @@
 import {
-  LIST_MAX,
   NO_PLACE,
   type StockBalanceQuery,
   type StockMoveQuery,
@@ -17,6 +16,7 @@ import { and, asc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { keysetPage } from '~/lib/keyset';
+import { allStockRows, STOCK_ROWS_LIMIT } from './spots';
 
 /** The column is the id, or null for `_`. */
 const atId = (column: PgColumn, id: string | undefined) =>
@@ -115,9 +115,9 @@ export const stockTotals = async (client: Db, query: z.infer<typeof StockTotalQu
       sql`${stockMoves.branchId} asc nulls first`,
       sql`${stockMoves.departmentId} asc nulls first`,
     )
-    .limit(LIST_MAX);
+    .limit(STOCK_ROWS_LIMIT);
 
-  return { data };
+  return { data: allStockRows(data) };
 };
 
 /** What is on each shelf and in each lot now, the lots that expire first first. */
@@ -155,7 +155,7 @@ export const listStockBalances = async (client: Db, query: z.infer<typeof StockB
       sql`${stockLocations.name} asc nulls first`,
       sql`${stockLots.number} asc nulls last`,
     )
-    .limit(LIST_MAX);
+    .limit(STOCK_ROWS_LIMIT);
 
-  return { data };
+  return { data: allStockRows(data) };
 };

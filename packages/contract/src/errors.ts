@@ -198,6 +198,9 @@ export const ERRORS = {
     status: 409,
     data: z.object({ productId: z.string(), number: z.string() }),
   },
+  // A serial-tracked product came in without its serial number, or in part of a unit
+  // (`stockMoves.replace`): each unit comes in whole, under its own number.
+  SERIAL_NUMBER_REQUIRED: { status: 400, data: z.object({ productId: z.string() }) },
   // A stock place names a unit that is not a branch (`branchId`) or a department
   // (`departmentId`) of the organisation; `id` is the unit asked for.
   INVALID_STOCK_PLACE: {

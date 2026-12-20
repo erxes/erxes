@@ -1,10 +1,13 @@
 import { type Db, newId, productInventories, stockBalances, stockLots } from '@erxes/core-db';
+import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { fail } from '~/http/errors';
 import type { Move } from './placing';
 import {
   type Amounts,
+  EPSILON,
+  exactSum,
   PLACE_TARGET,
   type Shelf,
   shelfKey,
@@ -17,16 +20,19 @@ const inventory = productInventories;
 
 type Balance = typeof productInventories.$inferSelect;
 
-/** Locks the shelves of these products, in one order, so two documents never wait on each other. */
-export const lockShelves = async (client: Db, productIds: string[]) => {
-  if (!productIds.length) return;
+/**
+ * Locks these products' stock until the transaction ends, in one order, so two writers never
+ * wait on each other. A lock on the product, not its rows, holds for its first stock too, when
+ * there is no row to lock yet.
+ */
+export const lockStock = async (client: Db, productIds: string[]) => {
+  const ids = [...new Set(productIds)].toSorted();
 
-  await client
-    .select({ id: stockBalances.id })
-    .from(stockBalances)
-    .where(inArray(stockBalances.productId, productIds))
-    .orderBy(stockBalances.id)
-    .for('update');
+  if (!ids.length) return;
+
+  await client.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('core_stock:' || current_setting('app.org_id', true) || ':' || id, 0)) from unnest(${textArray(ids)}) with ordinality as ids(id, n) order by n`,
+  );
 };
 
 /** Adds the moves' counts, times `sign`, to their shelves; answers the shelves' counts after. */
@@ -61,14 +67,17 @@ export const addToShelves = async (client: Db, rows: Move[], sign: 1 | -1) => {
         stockBalances.locationId,
         stockBalances.lotId,
       ],
-      set: { count: sql`${stockBalances.count} + excluded.count`, updatedAt: sql`now()` },
+      set: {
+        count: exactSum(sql`${stockBalances.count}`, sql`excluded.count`),
+        updatedAt: sql`now()`,
+      },
     })
     .returning();
 };
 
 /** The stored amount, 0 when unset, plus the one being inserted. */
 const added = (column: PgColumn, name: string) =>
-  sql`coalesce(${column}, 0) + excluded.${sql.raw(name)}`;
+  exactSum(sql`coalesce(${column}, 0)`, sql`excluded.${sql.raw(name)}`);
 
 /** Adds each difference to its place's balance, in a fixed order; answers the balances. */
 export const addToPlaces = async (client: Db, diffs: (Spot & Amounts)[]) => {
@@ -131,13 +140,13 @@ export const checkTaken = (
     const row = places.after.find((balance) => spotKey(balance) === spotKey(diff));
     const free = (row?.remainder ?? 0) - (row?.soonOut ?? 0) - places.expired(diff);
 
-    if (takes < 0 && free < 0) short(diff, free - takes);
+    if (takes < 0 && free < -EPSILON) short(diff, free - takes);
   }
 
   for (const diff of shelves.diffs) {
     const count = shelves.after.get(shelfKey(diff)) ?? 0;
 
-    if (diff.count < 0 && count < 0) short(diff, count - diff.count);
+    if (diff.count < 0 && count < -EPSILON) short(diff, count - diff.count);
   }
 };
 

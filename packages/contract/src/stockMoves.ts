@@ -2,9 +2,9 @@ import { stockDocuments, stockLots, stockMoves } from '@erxes/core-db/schema';
 import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { CursorQuery, cursorPageOf, Id, IdList, isoDate, LIST_MAX, QueryBoolean } from './common';
+import { CursorQuery, cursorPageOf, Id, IdList, isoDate, QueryBoolean } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { ProductInventory } from './productInventories';
+import { ProductInventory, STOCK_ROWS_MAX } from './productInventories';
 
 /** A document's moves at most, as accounting's postings take 2000 lines. */
 const LINES_MAX = 2000;
@@ -94,7 +94,7 @@ export type StockPlacedMove = z.infer<typeof StockPlacedMove>;
 export const StockReplaceResult = z.object({
   result: z.enum(STOCK_REPLACE_RESULTS),
   /** The balances of the places and products the document moves now or moved before. */
-  data: z.array(ProductInventory).max(LIST_MAX),
+  data: z.array(ProductInventory).max(LINES_MAX * 2),
   /** The document's moves now, with the shelves and lots core picked (for a receipt). */
   moves: z.array(StockPlacedMove).max(LINES_MAX * 10),
 });
@@ -196,6 +196,7 @@ export const stockMovesContract = {
     .errors({
       INSUFFICIENT_STOCK: ERRORS.INSUFFICIENT_STOCK,
       SERIAL_IN_STOCK: ERRORS.SERIAL_IN_STOCK,
+      SERIAL_NUMBER_REQUIRED: ERRORS.SERIAL_NUMBER_REQUIRED,
       INVALID_REFERENCE: ERRORS.INVALID_REFERENCE,
       INVALID_STOCK_PLACE: ERRORS.INVALID_STOCK_PLACE,
       EMPTY_STOCK_PLACE: ERRORS.EMPTY_STOCK_PLACE,
@@ -225,18 +226,20 @@ export const stockMovesContract = {
       path: '/stock-moves/totals',
       summary: 'Sum stock moves by product and place',
       description:
-        "Each product's moves summed by place: the balance as of `asOf`, or one plugin's share (`source`) to check against its own books. At most 100 products",
+        "Each product's moves summed by place: the balance as of `asOf`, or one plugin's share (`source`) to check against its own books. At most 100 products; 400 LIMIT_EXCEEDED past 10000 rows",
     })
+    .errors({ LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED })
     .input(StockTotalQuery)
-    .output(z.object({ data: z.array(StockTotal).max(LIST_MAX) })),
+    .output(z.object({ data: z.array(StockTotal).max(STOCK_ROWS_MAX) })),
   balances: base
     .route({
       method: 'GET',
       path: '/stock-moves/balances',
       summary: 'List stock by shelf and lot',
       description:
-        'What is on each shelf and in each lot now, by products (at most 100), place, shelf or lot, lots that expire first first; the first 1000',
+        'What is on each shelf and in each lot now, by products (at most 100), place, shelf or lot, lots that expire first first; 400 LIMIT_EXCEEDED past 10000 rows',
     })
+    .errors({ LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED })
     .input(StockBalanceQuery)
-    .output(z.object({ data: z.array(StockBalance).max(LIST_MAX) })),
+    .output(z.object({ data: z.array(StockBalance).max(STOCK_ROWS_MAX) })),
 };

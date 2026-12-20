@@ -3,7 +3,7 @@ import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { COMMON_ERRORS, ERRORS } from './errors';
-import { Id, IdList, isoDate, LIST_MAX } from './common';
+import { Id, IdList, isoDate } from './common';
 
 const amount = () => z.number();
 
@@ -81,8 +81,19 @@ const BATCH_MAX = 1000;
 /** Ids to sum over; `NO_PLACE` (`_`) names no branch (or no department), as 3.x's keys did. */
 const PlaceIds = IdList.optional();
 
-const { INVALID_PRODUCT, INVALID_STOCK_PLACE, EMPTY_STOCK_PLACE, STOCK_KEPT_BY_ACCOUNTING } =
-  ERRORS;
+const {
+  INVALID_PRODUCT,
+  INVALID_STOCK_PLACE,
+  EMPTY_STOCK_PLACE,
+  STOCK_KEPT_BY_ACCOUNTING,
+  LIMIT_EXCEEDED,
+} = ERRORS;
+
+/**
+ * Stock rows a read answers at most: 100 products in 100 places. Past it the read is refused
+ * (400 LIMIT_EXCEEDED), never cut, so a caller asks for fewer products or one place.
+ */
+export const STOCK_ROWS_MAX = 10_000;
 
 const base = oc.errors({ ...COMMON_ERRORS, INVALID_PRODUCT });
 
@@ -100,10 +111,11 @@ export const productInventoriesContract = {
       path: '/product-inventories',
       summary: "List products' stock rows",
       description:
-        "The products' stock rows (3.x's `product.inventories`), each with what is in expired lots: every place, or the one place `branchId` and `departmentId` name (either left out or `_` for none, so both `_` is the place with neither); the first 1000 by product, the no-branch place first",
+        "The products' stock rows (3.x's `product.inventories`), each with what is in expired lots: every place, or the one place `branchId` and `departmentId` name (either left out or `_` for none, so both `_` is the place with neither); by product, the no-branch place first. 400 LIMIT_EXCEEDED past 10000 rows",
     })
+    .errors({ LIMIT_EXCEEDED })
     .input(Place.extend({ productIds: IdList }))
-    .output(z.object({ data: z.array(PlaceInventory).max(LIST_MAX) })),
+    .output(z.object({ data: z.array(PlaceInventory).max(STOCK_ROWS_MAX) })),
   remainders: base
     .route({
       method: 'GET',

@@ -2,7 +2,7 @@ import { caller, type Db, orgUnits, productInventories, stockLocations } from '@
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { installedPlugin } from '~/modules/plugins/installedPlugin';
-import type { Amounts, Spot } from './spots';
+import { type Amounts, EPSILON, type Spot } from './spots';
 
 // Where stock may be (decision 63): a place is a branch and a department of the organisation,
 // either left out. With neither, it is the organisation's single warehouse; once stock is kept
@@ -12,9 +12,6 @@ const inventory = productInventories;
 
 /** The plugin that adjusts stock by hand when it is installed. */
 const ACCOUNTING = 'accounting';
-
-/** A sum of floats that should be 0 is within this of it. */
-const EPSILON = 1e-9;
 
 /** A row that holds or expects goods: on hand, coming or reserved. */
 const holding = or(

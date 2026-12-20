@@ -1,11 +1,12 @@
-import { LIST_MAX, NO_PLACE, type StockMoveLine } from '@erxes/core-contract';
+import { NO_PLACE, type StockMoveLine } from '@erxes/core-contract';
 import { caller, type Db, newId, orgUnits, productInventories, products } from '@erxes/core-db';
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unique } from '~/lib/contacts';
+import { lockStock } from '~/modules/stock/apply';
 import { expiredByPlace, expiredLookup, orgDay } from '~/modules/stock/expired';
 import { checkManualAdjustment } from '~/modules/stock/placeRules';
-import { checkProducts } from '~/modules/stock/spots';
+import { allStockRows, checkProducts, STOCK_ROWS_LIMIT } from '~/modules/stock/spots';
 import { applyDocument } from '~/modules/stock/stockMoves.service';
 
 /** A branch and a department; one left out is none, as 3.x's `_` key. */
@@ -65,20 +66,21 @@ export const listInventories = async (client: Db, query: Place & { productIds: s
       sql`${inventory.branchId} asc nulls first`,
       sql`${inventory.departmentId} asc nulls first`,
     )
-    .limit(LIST_MAX);
+    .limit(STOCK_ROWS_LIMIT);
 
   const expired = expiredLookup(await expiredToday(client, ids));
 
-  return { data: rows.map((row) => ({ ...row, expired: expired(row) })) };
+  return { data: allStockRows(rows).map((row) => ({ ...row, expired: expired(row) })) };
 };
 
 /** Whether a place's id is among `ids` (`NO_PLACE` for none); every place when none are given. */
 const amongIds = (id: string | null, ids: string[] | undefined) =>
   !ids?.length || ids.includes(id ?? NO_PLACE);
 
+/** The place's columns: an id left out or `NO_PLACE` is null. */
 const placeColumns = (place: Place) => ({
-  branchId: place.branchId ?? null,
-  departmentId: place.departmentId ?? null,
+  branchId: place.branchId && place.branchId !== NO_PLACE ? place.branchId : null,
+  departmentId: place.departmentId && place.departmentId !== NO_PLACE ? place.departmentId : null,
 });
 
 /** A line of a document at one place: no shelf, no lot. */
@@ -145,6 +147,11 @@ export const setInventories = async (
   const items = [...new Map(input.items.map((item) => [item.productId, item])).values()];
 
   await checkProducts(
+    client,
+    items.map((item) => item.productId),
+  );
+  // Before the rows: a document takes the same locks first, so the two never wait on each other.
+  await lockStock(
     client,
     items.map((item) => item.productId),
   );
@@ -257,8 +264,8 @@ export const productRemainders = async (
 
   const expired = (await expiredToday(client, ids)).filter((row) =>
     namesPlace(query)
-      ? row.branchId === (query.branchId ?? null) &&
-        row.departmentId === (query.departmentId ?? null)
+      ? row.branchId === placeColumns(query).branchId &&
+        row.departmentId === placeColumns(query).departmentId
       : amongIds(row.branchId, query.branchIds) && amongIds(row.departmentId, query.departmentIds),
   );
 

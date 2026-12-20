@@ -10,53 +10,15 @@ import {
   stockMoves,
 } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
-import { publishCoreEvents } from '~/modules/events/events.service';
-import { addToPlaces, addToShelves, checkSerials, checkTaken, lockShelves } from './apply';
+import { fail } from '~/http/errors';
+import { announceStock } from './announce';
+import { addToPlaces, addToShelves, checkSerials, checkTaken, lockStock } from './apply';
 import { expiredByPlace, expiredLookup, orgDay } from './expired';
 import { checkEmptyPlace, checkStockPlaces } from './placeRules';
 import { checkLocations, type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
-import {
-  type Amounts,
-  checkProducts,
-  placeKey,
-  shelfKey,
-  type Spot,
-  spotKey,
-  sumBy,
-} from './spots';
+import { type Amounts, checkProducts, shelfKey, type Spot, spotKey, sumBy } from './spots';
 
 const inventory = productInventories;
-
-/** `core.stock.changed` for each place, with its products. */
-const announceStock = (
-  client: Db,
-  spots: Spot[],
-  doc: { source: string; docType?: string; docId?: string },
-) => {
-  const places = new Map<string, Spot & { productIds: string[] }>();
-
-  for (const spot of spots) {
-    const place = places.get(placeKey(spot)) ?? { ...spot, productIds: [] };
-
-    if (!place.productIds.includes(spot.productId)) place.productIds.push(spot.productId);
-    places.set(placeKey(spot), place);
-  }
-
-  return publishCoreEvents(
-    client,
-    [...places.values()].map((place) => ({
-      type: 'core.stock.changed' as const,
-      payload: {
-        productIds: place.productIds,
-        branchId: place.branchId,
-        departmentId: place.departmentId,
-        source: doc.source,
-        docType: doc.docType ?? null,
-        docId: doc.docId ?? null,
-      },
-    })),
-  );
-};
 
 /** The document's row at this version, or why there is none: it had this version, or a newer one. */
 const claimDocument = async (client: Db, source: string, input: StockDocumentInput) => {
@@ -156,9 +118,9 @@ const moveStock = async (
 ) => {
   const old = await client.select().from(stockMoves).where(eq(stockMoves.documentId, doc.id));
 
-  await lockShelves(
+  await lockStock(
     client,
-    [...new Set([...lines, ...old].map((row) => row.productId))].toSorted(),
+    [...lines, ...old].map((row) => row.productId),
   );
   await client.delete(stockMoves).where(eq(stockMoves.documentId, doc.id));
 
@@ -166,7 +128,10 @@ const moveStock = async (
     (await addToShelves(client, old, -1)).map((row) => [shelfKey(row), row.count]),
   );
 
-  const placed: Move[] = await placeLines(client, lines, await lotsOf(client, lines), doc.day);
+  const placed: Move[] = await placeLines(client, lines, await lotsOf(client, lines), {
+    day: doc.day,
+    old,
+  });
 
   if (placed.length) {
     await client
@@ -256,6 +221,36 @@ export const applyDocument = async (client: Db, source: string, input: StockDocu
   return { result: 'applied' as const, data, moves: await movesOf(client, doc.id) };
 };
 
+/**
+ * 400 SERIAL_NUMBER_REQUIRED when a serial-tracked product comes in without its number or in
+ * part of a unit. Hand adjustments (`productInventories.set`, `increase`) name no lots at all.
+ */
+const checkSerialLines = (lines: Line[], tracking: Map<string, string>) => {
+  const wrong = lines.find(
+    (line) =>
+      tracking.get(line.productId) === 'serial' &&
+      (!Number.isInteger(line.count) || (line.count > 0 && !line.lotNumber)),
+  );
+
+  if (wrong) {
+    throw fail(
+      'SERIAL_NUMBER_REQUIRED',
+      'Each unit of this product comes in whole, with its serial number',
+      { productId: wrong.productId },
+    );
+  }
+};
+
 /** `stockMoves.replace`: the calling plugin's document. */
-export const replaceStockMoves = (client: Db, input: StockDocumentInput) =>
-  applyDocument(client, caller('plugin').plugin, input);
+export const replaceStockMoves = async (client: Db, input: StockDocumentInput) => {
+  const lines = linesOf(input.lines);
+
+  if (lines.length) {
+    checkSerialLines(
+      lines,
+      await checkProducts(client, [...new Set(lines.map((l) => l.productId))]),
+    );
+  }
+
+  return applyDocument(client, caller('plugin').plugin, input);
+};

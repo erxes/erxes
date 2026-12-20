@@ -8,13 +8,14 @@ import {
   stockLocations,
   stockLots,
 } from '@erxes/core-db';
-import { and, asc, eq, gt, ilike, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { keysetPage, wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { announceStock } from './announce';
 import { checkStockPlaces } from './placeRules';
 
 // Shelves (`stockLocations`) members set up in a place, and the lots moves make.
@@ -217,6 +218,20 @@ export const updateLot = async (
     targetId: updated.id,
     targetLabel: updated.number,
   });
+
+  // A new last day of sale changes what is for sale wherever the lot is.
+  await announceStock(
+    client,
+    await client
+      .selectDistinct({
+        productId: stockBalances.productId,
+        branchId: stockBalances.branchId,
+        departmentId: stockBalances.departmentId,
+      })
+      .from(stockBalances)
+      .where(and(eq(stockBalances.lotId, id), ne(stockBalances.count, 0))),
+    { source: 'core', docType: 'stock_lot', docId: id },
+  );
 
   const rows = lotsWithStock(client);
   const [row] = await client.select().from(rows).where(eq(rows.id, id));

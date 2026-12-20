@@ -1,5 +1,6 @@
+import { STOCK_ROWS_MAX } from '@erxes/core-contract';
 import { type Db, productInventories, products } from '@erxes/core-db';
-import { inArray } from 'drizzle-orm';
+import { inArray, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 
 /** A branch and a department, null for none. */
@@ -28,6 +29,18 @@ export interface Amounts {
 }
 
 const zero = (): Amounts => ({ count: 0, cost: 0, soonIn: 0, soonOut: 0 });
+
+/** Decimal places core keeps of an amount, as accounting does: 0.3 − 0.1 − 0.2 is 0, not 3e-17. */
+const PLACES = 1e6;
+
+/** The amount at core's precision, never −0. */
+export const exact = (amount: number) => Math.round(amount * PLACES) / PLACES || 0;
+
+/** Below core's precision: an amount within this of 0 is 0. */
+export const EPSILON = 1e-9;
+
+/** In SQL: `a + b` at core's precision, as `exact` gives it. */
+export const exactSum = (a: SQL, b: SQL) => sql`round((${a} + ${b})::numeric, 6)::float8`;
 
 export const spotKey = (spot: Spot) =>
   JSON.stringify([spot.productId, spot.branchId, spot.departmentId]);
@@ -59,15 +72,30 @@ export const sumBy = <Row extends Partial<Amounts>>(
 
     sums.set(key(row), {
       ...sum,
-      count: sum.count + sign * (row.count ?? 0),
-      cost: sum.cost + sign * (row.cost ?? 0),
-      soonIn: sum.soonIn + sign * (row.soonIn ?? 0),
-      soonOut: sum.soonOut + sign * (row.soonOut ?? 0),
+      count: exact(sum.count + sign * (row.count ?? 0)),
+      cost: exact(sum.cost + sign * (row.cost ?? 0)),
+      soonIn: exact(sum.soonIn + sign * (row.soonIn ?? 0)),
+      soonOut: exact(sum.soonOut + sign * (row.soonOut ?? 0)),
     });
   }
 
   return sums;
 };
+
+/** The rows of a stock read asked for one past the cap; 400 LIMIT_EXCEEDED when it is past. */
+export const allStockRows = <Row>(rows: Row[]) => {
+  if (rows.length > STOCK_ROWS_MAX) {
+    throw fail(
+      'LIMIT_EXCEEDED',
+      `More than ${STOCK_ROWS_MAX} stock rows: ask for fewer products or one place`,
+    );
+  }
+
+  return rows;
+};
+
+/** What a stock read asks the database for: one past the cap, to tell a full answer from a cut. */
+export const STOCK_ROWS_LIMIT = STOCK_ROWS_MAX + 1;
 
 export const PLACE_TARGET = [
   productInventories.orgId,
