@@ -92,6 +92,11 @@ moves core stock for a posting, so the goods count once.
   `productInventories.set` or `increase`, or the goods count twice; core refuses them from any
   other plugin (403 `STOCK_KEPT_BY_ACCOUNTING`).
 - Without accounting, `set` and `increase` are fine; they still leave moves.
+- Counts you kept before core did move in once, and where the two disagree core wins. A product
+  core already keeps at the place (another plugin's or a member's moves, 0 too:
+  `stockMoves.totals` with `exceptSource` set to your plugin) keeps core's count; only one core has
+  nothing of there comes in, as an opening document. With accounting installed, drop the counts:
+  its ledger holds the goods.
 
 ## Tests
 
