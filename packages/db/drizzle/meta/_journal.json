@@ -1450,6 +1450,13 @@
       "when": 1797790908896,
       "tag": "0206_shared_employee_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797802295001,
+      "tag": "0207_channel_ai_employees",
+      "breakpoints": true
     }
   ]
 }

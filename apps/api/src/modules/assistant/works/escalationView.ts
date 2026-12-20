@@ -35,11 +35,21 @@ export const latestEscalations = async (client: Db, workIds: string[]) => {
 };
 
 /** The member who gave it may ask, once per refusal, who holds what their role lacks. */
-export const mayEscalate = (work: WorkRow, latest: EscalationRow | undefined) =>
-  work.status === 'blocked' &&
-  work.denied?.lacking === 'member' &&
-  work.askedBy === caller('user').userId &&
-  !(latest?.permission === work.denied.permission && STANDING.has(latest.status));
+export const mayEscalate = (
+  work: WorkRow,
+  latest: EscalationRow | undefined,
+  askerLeft: boolean,
+) => {
+  const me = caller('user');
+  const asks = work.askedBy === me.userId || (askerLeft && can(me, 'assistant.manage'));
+
+  return (
+    work.status === 'blocked' &&
+    work.denied?.lacking === 'member' &&
+    asks &&
+    !(latest?.permission === work.denied.permission && STANDING.has(latest.status))
+  );
+};
 
 export const escalationView = (row: EscalationRow): z.input<typeof AgentEscalation> => {
   const me = caller('user');

@@ -13,6 +13,8 @@ import { agentCaller, teamAgentOf } from './teamAgent';
 import { noteMessage } from './threadMembers.service';
 import { madeArtifacts } from './tools/createArtifact';
 
+type AssistantThreadPurpose = NonNullable<(typeof assistantThreads.$inferInsert)['purpose']>;
+
 const log = logger.child({ component: 'assistant' });
 
 const stopReply = (orgId: string, threadId: string) => {
@@ -34,6 +36,9 @@ export const askTeamAgent = async (
     check?: (tx: Db) => Promise<unknown>;
     threadId?: string | undefined;
     background?: boolean;
+    purpose?: AssistantThreadPurpose;
+    chatChannelId?: string;
+    chatRootMessageId?: string | null;
     /** The member sends it in a chat the team shares, which counts it as theirs. */
     fromMember?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
@@ -72,6 +77,9 @@ export const askTeamAgent = async (
         actsAs: task.agentId,
         title: task.title,
         background: task.background ?? false,
+        purpose: task.purpose,
+        chatChannelId: task.chatChannelId,
+        chatRootMessageId: task.chatRootMessageId,
       });
 
     if (task.fromMember) await noteMessage(tx, threadId, memberId);

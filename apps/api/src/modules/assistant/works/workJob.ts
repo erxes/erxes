@@ -8,6 +8,7 @@ import { defineJob } from '~/modules/jobs/jobs';
 import { MEMBER_ENTRY, WORK_QUEUE } from '../names';
 import { askTeamAgent } from '../teamAgentTask';
 import { TurnPayload } from './turnPayload';
+import { workRunner } from './workRunner';
 import { announce, type WorkRow } from './works.service';
 
 const Denied = z.object({ permission: z.string(), lacking: z.enum(PERMISSION_LACKING) });
@@ -83,17 +84,43 @@ const settle = async (tx: Db, id: string, outcome: Outcome) => {
   if (row && finished(row.status)) await announce(tx, row, row.status);
 };
 
+const strand = async (tx: Db, id: string) => {
+  const [row] = await tx
+    .update(assistantWorks)
+    .set({
+      status: 'blocked',
+      result: 'Nobody who gave or answered this work is active any more. Assign it again to go on.',
+      updatedAt: new Date(),
+    })
+    .where(and(eq(assistantWorks.id, id), eq(assistantWorks.status, 'working')))
+    .returning();
+
+  if (row) await announce(tx, row, 'blocked');
+};
+
 export const workTurnJob = defineJob({
   queue: WORK_QUEUE,
   payload: TurnPayload,
   retry: { attempts: 1 },
   timeoutSeconds: 600,
   async handle({ orgId, payload }) {
-    const work = await withOrg(orgId, (tx) => workOf(tx, payload.workId));
+    const found = await withOrg(orgId, async (tx) => {
+      const work = await workOf(tx, payload.workId);
 
-    if (work?.status !== 'working') return;
+      return work?.status === 'working' ? { work, runner: await workRunner(tx, work) } : null;
+    });
 
-    const outcome = await turn(orgId, payload.memberId, work, payload.input);
+    if (!found) return;
+
+    const { work, runner } = found;
+
+    if (!runner) {
+      await withOrg(orgId, (tx) => strand(tx, work.id));
+
+      return;
+    }
+
+    const outcome = await turn(orgId, runner, work, payload.input);
 
     await withOrg(orgId, (tx) => settle(tx, work.id, outcome));
   },

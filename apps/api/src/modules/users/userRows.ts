@@ -100,3 +100,25 @@ export const otherActiveOwners = async (client: Db, exceptId: string) => {
 
   return result?.total ?? 0;
 };
+
+const signsIn = () =>
+  and(eq(users.status, 'active'), eq(users.canSignIn, true), eq(users.kind, 'member'));
+
+const activeMembersAllowed = async (client: Db, action: string) =>
+  (
+    await client
+      .select({ id: users.id })
+      .from(users)
+      .where(and(allowedTo(client, action), signsIn()))
+  ).map((row) => row.id);
+
+export const activeOrAllowed = async (client: Db, userId: string | null, action: string) => {
+  const [active] = userId
+    ? await client
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.id, userId), signsIn()))
+    : [];
+
+  return active ? [active.id] : activeMembersAllowed(client, action);
+};

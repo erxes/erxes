@@ -2,7 +2,7 @@ import type { AssistantWork, CursorQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
@@ -11,6 +11,7 @@ import { assertTimelineAccess } from '~/modules/activities/timelineAccess';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { permissionCatalog } from '~/modules/roles/roles.service';
+import { activeOrAllowed } from '~/modules/users/userRows';
 import { WORK_QUEUE } from '../names';
 import {
   type EscalationRow,
@@ -20,6 +21,7 @@ import {
   mayEscalate,
 } from './escalationView';
 import type { TurnPayload } from './turnPayload';
+import { inactiveMembers, leftAskers } from './workRunner';
 
 export type WorkRow = typeof assistantWorks.$inferSelect;
 
@@ -65,9 +67,10 @@ const startWork = async (
     actsAs: work.agentId,
     title: work.recordName ?? title,
     background: true,
+    purpose: 'work',
   });
   await tx.insert(assistantWorks).values({ ...row, id, threadId, link });
-  await queueTurn(tx, orgId, { workId: id, memberId: work.askedBy });
+  await queueTurn(tx, orgId, { workId: id });
 };
 
 const titles = {
@@ -99,7 +102,7 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
   const agent = await nameOfAgent(tx, work.agentId);
 
   await notify(tx, {
-    userIds: [work.askedBy],
+    userIds: await activeOrAllowed(tx, work.askedBy, 'assistant.manage'),
     kind: 'core.assistant.work',
     title: `${agent} ${titles[status]}${where}`,
     body: await bodyOf(tx, work, status),
@@ -114,6 +117,7 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
 const viewWith = (
   work: WorkRow,
   latest: EscalationRow | undefined,
+  askerLeft: boolean,
 ): z.input<typeof AssistantWork> => {
   const me = caller('user');
   const permission = work.question?.permission;
@@ -133,14 +137,33 @@ const viewWith = (
     agentId: work.agentId,
     askedBy: work.askedBy,
     answeredBy: work.answeredBy,
-    canEscalate: mayEscalate(work, latest),
+    canEscalate: mayEscalate(work, latest, askerLeft),
     escalation: latest ? escalationView(latest) : null,
     updatedAt: work.updatedAt,
   };
 };
 
 export const viewOf = async (tx: Db, work: WorkRow) =>
-  viewWith(work, await latestEscalation(tx, work.id));
+  viewWith(
+    work,
+    await latestEscalation(tx, work.id),
+    (await leftAskers(tx, [work.askedBy])).size > 0,
+  );
+
+const givenOrStranded = (tx: Db) => {
+  const me = caller('user');
+  const given = eq(assistantWorks.askedBy, me.userId);
+
+  if (!can(me, 'assistant.manage')) return given;
+
+  return or(
+    given,
+    and(
+      inArray(assistantWorks.askedBy, inactiveMembers(tx)),
+      inArray(assistantWorks.status, [...ASSISTANT_WORK_OPEN, 'blocked']),
+    ),
+  );
+};
 
 export const getWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   await assertTimelineAccess(tx, record.recordType, record.recordId);
@@ -156,8 +179,9 @@ export const getWork = async (tx: Db, record: { recordType: string; recordId: st
 };
 
 /**
- * The works the caller gave, latest change first. Each is one they were told of as it went
- * (`announce`), so the list asks no record again whether they still see it.
+ * The works the caller gave, and for a manager the unfinished ones whose giver left, latest change
+ * first. Each is one they were told of as it went (`announce`), so the list asks no record again
+ * whether they still see it.
  */
 export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
   const page = await keysetPage(
@@ -166,7 +190,7 @@ export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
       table: assistantWorks,
       id: assistantWorks.id,
       createdAt: assistantWorks.updatedAt,
-      scope: eq(assistantWorks.askedBy, caller('user').userId),
+      scope: givenOrStranded(tx),
     },
     undefined,
     query,
@@ -195,10 +219,12 @@ export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
     page.data.map((work) => work.id),
   );
 
+  const left = await leftAskers(tx, [...new Set(page.data.map((work) => work.askedBy))]);
+
   return {
     ...page,
     data: page.data.map((work) => ({
-      ...viewWith(work, latest.get(work.id)),
+      ...viewWith(work, latest.get(work.id), left.has(work.askedBy)),
       recordName: work.recordName,
       link: work.link,
       agentName: names.get(work.agentId) ?? 'The AI employee',
@@ -260,7 +286,6 @@ export const answerWork = async (tx: Db, orgId: string, id: string, option: stri
 
   await queueTurn(tx, orgId, {
     workId: id,
-    memberId: me.userId,
     input: `${who?.name ?? 'A teammate'} answered "${question.text}": ${option}`,
   });
 

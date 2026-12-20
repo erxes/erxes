@@ -11,6 +11,7 @@ import { type McpProcedure, mcpProcedures, runMcpTool } from '~/modules/mcpClien
 import { decidePluginKey } from '~/http/keyRules';
 import { coreRouter } from '~/router';
 import { type ApiProcedure, apiCatalog, needsPerson } from './catalog';
+import { outsideChannel } from './chatScope';
 import {
   type IntegrationProcedure,
   integrationProcedures,
@@ -48,6 +49,7 @@ export interface ToolScope {
   /** Turns the records in a result into references the reader can open; the assistant's chat. */
   references?: (schema: unknown, result: unknown) => Promise<IssuedReference[]>;
   refused?: (denial: Denial) => void;
+  chatChannelId?: string | undefined;
   /**
    * An agent serving a portal's visitors: the guest routes of the plugins on the portal run with
    * the headers `credentials` gives (a portal token). When the conversation is with a customer
@@ -332,6 +334,10 @@ export const callProcedure = async (
         ? `${name} is not available to agents: sign-in and credentials stay with people`
         : `${name} is not available here: a person does it in erxes`,
     );
+  }
+
+  if (outsideChannel(scope.chatChannelId, name, input)) {
+    return refusal('DENIED', `${name} is not available here: answer in this conversation only`);
   }
 
   if (kind === 'read' && entry.changes) {

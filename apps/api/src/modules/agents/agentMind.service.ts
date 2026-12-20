@@ -1,4 +1,5 @@
 import type { Db } from '@erxes/core-db';
+import { removeAgentFiles } from '~/modules/assistant/agentFiles.service';
 import { refuseUnknownCustomer } from './agentChats.service';
 import { agentOrThrow, removeAgent } from './agents.service';
 import { TEAM_SKILLS } from './skills/builtIn';
@@ -71,10 +72,13 @@ export const removeAgentSkill = async (client: Db, id: string, skillId: string) 
 };
 
 export const removeAgentWithMind = async (client: Db, id: string) => {
+  const { userId } = await agentOrThrow(client, id);
   const removed = await removeAgent(client, id);
 
   await clearMemories(client, ownerOf(id));
   await clearSkills(client, ownerOf(id));
+
+  if (userId) await removeAgentFiles(client, userId);
 
   return removed;
 };

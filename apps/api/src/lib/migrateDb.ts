@@ -2,6 +2,7 @@ import { closeDb, configureDb, type MigrationSteps, rootDb, runMigrations } from
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { noteBlockText } from '~/modules/activities/noteBlockText';
+import { addEmployeesWhereTheyPosted } from '~/modules/chat/employeeMembers';
 import { splitConnectionValues } from '~/modules/integrations/splitConnectionValues';
 
 /**
@@ -12,6 +13,7 @@ import { splitConnectionValues } from '~/modules/integrations/splitConnectionVal
 export const MIGRATION_STEPS: MigrationSteps = {
   '0119_connection_settings': splitConnectionValues,
   '0172_note_block_text': noteBlockText,
+  '0207_channel_ai_employees': addEmployeesWhereTheyPosted,
 };
 
 export const migrateAsOwner = async (applicationName: string) => {

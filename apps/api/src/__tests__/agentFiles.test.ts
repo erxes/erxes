@@ -169,6 +169,52 @@ describe("an agent's files", () => {
     });
   });
 
+  it("lets only who added an employee's file, or who manages AI employees, replace or delete it", async () => {
+    const actsAs = reporter.userId;
+    const owners = await save(t.owner(), 'shared/brief.md', '# Owner brief', { actsAs });
+
+    await expect(
+      save(t.member(), 'shared/brief.md', '# Member rewrite', { actsAs }),
+    ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+    await expect(t.member().assistant.deleteFile({ id: owners.id })).rejects.toMatchObject({
+      status: 403,
+      code: 'NOT_ALLOWED',
+    });
+    expect(await statusOf(owners.fileId)).toBe('ready');
+
+    const members = await save(t.member(), 'shared/notes.md', '# Member notes', { actsAs });
+    const rewritten = await save(t.member(), 'shared/notes.md', '# Member notes, v2', { actsAs });
+
+    expect(rewritten.id).toBe(members.id);
+    expect(await statusOf(members.fileId)).toBe('deleting');
+
+    const byOwner = await save(t.owner(), 'shared/notes.md', '# Owner edit', { actsAs });
+
+    await t.owner().assistant.deleteFile({ id: owners.id });
+    await expect(t.member().assistant.deleteFile({ id: byOwner.id })).rejects.toMatchObject({
+      status: 403,
+    });
+    await t.owner().assistant.deleteFile({ id: byOwner.id });
+
+    expect(await pathsOf(t.member(), actsAs)).toEqual([]);
+  });
+
+  it("deletes an AI employee's files with the employee", async () => {
+    const leaving = await teamAgent(t.owner(), 'Leaving soon');
+    const kept = await save(t.owner(), 'kept.md', '# Kept', { actsAs: reporter.userId });
+    const gone = await save(t.owner(), 'gone.md', '# Gone', { actsAs: leaving.userId });
+
+    await t.owner().agents.remove({ id: leaving.id });
+
+    expect(
+      await adminDb().select().from(agentFiles).where(eq(agentFiles.agentId, leaving.userId)),
+    ).toEqual([]);
+    expect(await statusOf(gone.fileId)).toBe('deleting');
+    expect(await statusOf(kept.fileId)).toBe('ready');
+
+    await t.owner().assistant.deleteFile({ id: kept.id });
+  });
+
   it("keeps a member's assistant files to that member", async () => {
     const own = await save(t.owner(), 'private.md', 'mine');
 

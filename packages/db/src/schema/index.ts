@@ -106,4 +106,6 @@ export * from './publishedArtifacts';
 
 export * from './chat';
 
+export * from './chatBridgePosts';
+
 export type * from './chatValues';

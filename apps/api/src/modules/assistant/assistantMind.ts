@@ -6,36 +6,56 @@ import { BUILT_IN_SKILLS, pluginSkills } from '~/modules/agents/skills/builtIn';
 import { skillsExtension } from '~/modules/agents/skills/skillsExtension';
 import { memoryOn } from './appearance.service';
 
+type MindOwner =
+  | { kind: 'member'; userId: string }
+  | { kind: 'agent'; agent: { id: string; memory: boolean } };
+
 interface Self {
   orgId: string;
-  userId: string;
-  agent: { id: string; memory: boolean } | undefined;
+  owner: MindOwner;
   plugins: InstalledPlugin[];
+  canWrite: boolean;
   canManageOrg: () => Promise<boolean>;
 }
 
-export const assistantMind = async (tx: Db, self: Self) => {
-  const owner = self.agent
-    ? { ownerKind: 'agent' as const, ownerId: self.agent.id }
-    : { ownerKind: 'member' as const, ownerId: self.userId };
+const memoryOf = async (tx: Db, orgId: string, owner: MindOwner) => {
+  if (owner.kind === 'agent') {
+    const { id, memory } = owner.agent;
 
-  const { agent, orgId, userId } = self;
+    return {
+      scope: { ownerKind: 'agent' as const, ownerId: id },
+      enabled: memory,
+      isEnabled: () => agentMemoryOn(orgId, id),
+    };
+  }
+
+  const { userId } = owner;
+
+  return {
+    scope: { ownerKind: 'member' as const, ownerId: userId },
+    enabled: await memoryOn(tx, userId),
+    isEnabled: () => withOrg(orgId, (live) => memoryOn(live, userId)),
+  };
+};
+
+export const assistantMind = async (tx: Db, self: Self) => {
+  const { orgId, canWrite } = self;
+  const { scope, enabled, isEnabled } = await memoryOf(tx, orgId, self.owner);
 
   const memory = memoryExtension({
     orgId,
-    ...owner,
+    ...scope,
     customerId: null,
-    enabled: agent ? agent.memory : await memoryOn(tx, userId),
-    canWrite: true,
-    isEnabled: () =>
-      agent ? agentMemoryOn(orgId, agent.id) : withOrg(orgId, (live) => memoryOn(live, userId)),
+    enabled,
+    canWrite,
+    isEnabled,
   });
 
   const skills = skillsExtension({
-    orgId: self.orgId,
-    owner,
+    orgId,
+    owner: scope,
     fixed: [...BUILT_IN_SKILLS, ...pluginSkills(self.plugins)],
-    canWrite: true,
+    canWrite,
     canManageOrg: self.canManageOrg,
   });
 

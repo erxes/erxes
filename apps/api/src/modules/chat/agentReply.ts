@@ -102,11 +102,17 @@ const task = (asked: Asked, lines: string) => {
 
 type Answer = { body: string; artifacts: ChatArtifact[] };
 
+const answeredIn = (asked: Asked) =>
+  asked.channel.kind === 'direct' && !asked.threadId ? null : (asked.threadId ?? asked.id);
+
 const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string): Promise<Answer> =>
   askTeamAgent(orgId, payload.askerId, {
     agentId: payload.agentId,
     title: asked.body.slice(0, 80),
     background: true,
+    purpose: 'channel',
+    chatChannelId: asked.channel.id,
+    chatRootMessageId: answeredIn(asked),
     content: task(asked, lines),
     entry: { kind: MEMBER_ENTRY, data: [{ type: 'text', text: asked.body }] },
     check: async (tx) => {
@@ -141,12 +147,9 @@ const postAnswer = (orgId: string, payload: Payload, asked: Asked, answer: Answe
       { type: 'user', userId: payload.agentId, role: 'member', permissions: [], assistant: 'org' },
       orgId,
       async () => {
-        const threadId =
-          asked.channel.kind === 'direct' && !asked.threadId ? null : (asked.threadId ?? asked.id);
-
         const message = await insertMessage(tx, {
           channelId: asked.channel.id,
-          threadId,
+          threadId: answeredIn(asked),
           body: answer.body || '…',
           artifacts: answer.artifacts,
           mentions: asked.channel.kind === 'channel' ? [payload.askerId] : [],

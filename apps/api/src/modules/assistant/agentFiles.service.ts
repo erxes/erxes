@@ -1,6 +1,7 @@
 import { AGENT_FILES_MAX, type SaveAgentFile } from '@erxes/core-contract/agentFiles';
 import { AssistantDocumentType, AssistantImageType } from '@erxes/core-contract';
 import {
+  actorOf,
   agentFiles,
   assistantThreads,
   caller,
@@ -10,7 +11,8 @@ import {
   requestOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { and, desc, eq, getTableColumns, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { callerCan } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { type AgentFilesOwner, filesOwnedBy } from '~/modules/agents/workspace/agentFileIndex';
 import {
@@ -18,7 +20,12 @@ import {
   normalizeWorkspacePath,
   WORKSPACE_FILES,
 } from '~/modules/agents/workspace/workspaceDoc';
-import { discardFile, readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
+import {
+  discardFile,
+  discardFiles,
+  readFileBytes,
+  readyFilesOfCaller,
+} from '~/modules/files/files.service';
 import { oneRow } from '~/lib/rows';
 import { teamAgentOf } from './teamAgent';
 import { sharedThread } from './threads.service';
@@ -151,6 +158,49 @@ const discardUnlisted = async (client: Db, fileId: string) => {
   if (!listed) await discardFile(client, fileId);
 };
 
+const assertMayChange = async (client: Db, fileId: string) => {
+  if (callerCan('assistant.manage')) return;
+
+  const { actorType, actorId } = actorOf(caller());
+
+  const [added] = await client
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(eq(files.id, fileId), eq(files.actorType, actorType), eq(files.actorId, actorId ?? '')),
+    )
+    .limit(1);
+
+  if (!added)
+    throw fail(
+      'NOT_ALLOWED',
+      'Only who added this file or someone who manages AI employees can change it',
+    );
+};
+
+export const removeAgentFiles = async (client: Db, agentUserId: string) => {
+  const removed = await client
+    .delete(agentFiles)
+    .where(eq(agentFiles.agentId, agentUserId))
+    .returning({ fileId: agentFiles.fileId });
+
+  const fileIds = [...new Set(removed.map((row) => row.fileId))];
+
+  if (!fileIds.length) return;
+
+  const listed = await client
+    .selectDistinct({ fileId: agentFiles.fileId })
+    .from(agentFiles)
+    .where(inArray(agentFiles.fileId, fileIds));
+
+  const kept = new Set(listed.map((row) => row.fileId));
+
+  await discardFiles(
+    client,
+    fileIds.filter((fileId) => !kept.has(fileId)),
+  );
+};
+
 export const saveAgentFile = async (
   client: Db,
   { actsAs, path: asked, fileId, summary }: SaveAgentFile,
@@ -173,6 +223,8 @@ export const saveAgentFile = async (
     .from(agentFiles)
     .where(and(filesOwnedBy(owner), isNull(agentFiles.threadId), eq(agentFiles.path, path)))
     .for('update');
+
+  if (replaced && owner.agentId !== null) await assertMayChange(client, replaced.fileId);
 
   const values = {
     fileId,
@@ -209,6 +261,8 @@ export const saveAgentFile = async (
 
 export const deleteAgentFile = async (client: Db, id: string) => {
   const found = await findAgentFile(client, id);
+
+  if (found.agentId !== null) await assertMayChange(client, found.fileId);
 
   await client.delete(agentFiles).where(eq(agentFiles.id, id));
   await discardUnlisted(client, found.fileId);

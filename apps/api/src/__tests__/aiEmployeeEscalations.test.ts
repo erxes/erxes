@@ -243,4 +243,72 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
       (await automator.notifications.list({ kind: 'core.assistant.escalation' })).data,
     ).toEqual([]);
   });
+
+  const whileMemberIsOff = async (work: () => Promise<void>) => {
+    await adminDb().update(users).set({ status: 'disabled' }).where(eq(users.id, t.ids.member));
+
+    try {
+      await work();
+    } finally {
+      await adminDb().update(users).set({ status: 'active' }).where(eq(users.id, t.ids.member));
+    }
+  };
+
+  const toldOwner = async (recordId: string) =>
+    (await t.owner().notifications.list({ kind: 'core.assistant.work' })).data
+      .filter((entry) => entry.entityId === recordId)
+      .map((entry) => entry.title);
+
+  it('goes on as the holder who shared once its giver left, and tells who manages AI employees', async () => {
+    const work = await refusedFor('emp-35');
+    const asked = await t.member().assistantWorks.escalate({ id: work.id });
+
+    await whileMemberIsOff(async () => {
+      await t.owner().assistantWorks.share({
+        id: asked.escalation?.id ?? '',
+        text: 'One automation: Welcome.',
+      });
+      await settle();
+
+      expect(await workOn(t.owner(), 'emp-35')).toMatchObject({
+        status: 'done',
+        result: 'Went on with what was shared.',
+      });
+      expect(await toldOwner('emp-35')).toEqual(['Onboarder finished on Onboard Bat']);
+    });
+  });
+
+  it('blocks a work nobody active can run, and shows it to who manages AI employees', async () => {
+    model.script(refusedThenDone);
+
+    const chats = model.chats().length;
+
+    await whileMemberIsOff(async () => {
+      await assign('emp-36', t.ids.member);
+      await settle();
+
+      const work = await workOn(t.owner(), 'emp-36');
+
+      expect(model.chats()).toHaveLength(chats);
+      expect(work).toMatchObject({
+        status: 'blocked',
+        result:
+          'Nobody who gave or answered this work is active any more. Assign it again to go on.',
+      });
+      expect(await toldOwner('emp-36')).toEqual(['Onboarder is blocked on Onboard Bat']);
+
+      const given = await t.owner().assistantWorks.given({});
+
+      expect(given.data.map((entry) => entry.recordId)).toContain('emp-36');
+    });
+
+    const refused = await refusedFor('emp-37');
+
+    await whileMemberIsOff(async () => {
+      expect(await workOn(t.owner(), 'emp-37')).toMatchObject({
+        id: refused.id,
+        canEscalate: true,
+      });
+    });
+  });
 });

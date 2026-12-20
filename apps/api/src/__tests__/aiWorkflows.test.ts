@@ -1,8 +1,10 @@
+import { automations } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
 import { follow } from './assistantChat';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -193,6 +195,25 @@ describe('AI workflows', { timeout: 120_000 }, () => {
 
     expect(run.status).toBe('failed');
     expect(run.error).toContain('The AI employee or its member is not active');
+  });
+
+  it('tells who manages automations when the member who turned it on has left', async () => {
+    const { id } = await aiWorkflow('Orphaned report');
+
+    await t.owner().automations.activate({ id });
+    await adminDb()
+      .update(automations)
+      .set({ activatedBy: t.ids.disabled })
+      .where(eq(automations.id, id));
+
+    const { run } = await startOnce(id);
+    const told = await t.owner().notifications.list({ kind: 'core.automation.failed' });
+
+    expect(run.status).toBe('failed');
+    expect(run.error).toContain('no longer active');
+    expect(told.data.filter((entry) => entry.entityId === id).map((entry) => entry.title)).toEqual([
+      '“Orphaned report” failed',
+    ]);
   });
 
   it('never mixes an AI employee step with flow steps', async () => {

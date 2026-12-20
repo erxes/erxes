@@ -19,6 +19,7 @@ import { logger } from '~/logger';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
+import { activeOrAllowed } from '~/modules/users/userRows';
 import { type Cursor, sameCursor, stepAt } from './cursor';
 
 export const log = logger.child({ component: 'automations' });
@@ -186,8 +187,9 @@ export const queueAdvance = (
 ) => enqueueJob(tx, advanceJob(run, cursor, runAt));
 
 /**
- * Tells whoever turned the automation on that a run failed, collapsed to one
- * notification an hour per automation so a broken one doesn't flood them.
+ * Tells whoever turned the automation on that a run failed, or the members who manage
+ * automations once they left, collapsed to one notification an hour per automation so a broken
+ * one doesn't flood them.
  */
 const notifyFailure = async (
   tx: Db,
@@ -195,15 +197,11 @@ const notifyFailure = async (
   automation: typeof automations.$inferSelect,
   error: string,
 ) => {
-  const ownerId = automation.activatedBy;
-
-  if (!ownerId) return;
-
   const hour = new Date().toISOString().slice(0, 13);
 
-  await runAs(system('automation failed'), () =>
+  await runAs(system('automation failed'), async () =>
     notify(tx, {
-      userIds: [ownerId],
+      userIds: await activeOrAllowed(tx, automation.activatedBy, 'automations.manage'),
       kind: 'core.automation.failed',
       title: `“${automation.name}” failed`,
       body: error.slice(0, 500),

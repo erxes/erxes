@@ -260,12 +260,18 @@ export const chatBridges = pgTable(
     lastError: text(),
     lastDeliveredAt: timestamptz(),
     lastReceivedAt: timestamptz(),
+    asksAs: text(),
     createdBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     index('core_chat_bridges_channel_idx').on(table.orgId, table.channelId),
+    foreignKey({
+      columns: [table.asksAs],
+      foreignColumns: [users.id],
+      name: 'core_chat_bridges_asks_as_fkey',
+    }).onDelete('set null'),
     index('core_chat_bridges_subscription_idx')
       .on(table.subscriptionId)
       .where(sql`${table.subscriptionId} IS NOT NULL`),
@@ -293,39 +299,5 @@ export const chatBridges = pgTable(
     check('core_chat_bridges_provider_check', inList(table.provider, CHAT_BRIDGE_PROVIDERS)),
     check('core_chat_bridges_direction_check', inList(table.direction, CHAT_BRIDGE_DIRECTIONS)),
     check('core_chat_bridges_status_check', inList(table.status, CHAT_BRIDGE_STATUSES)),
-  ],
-);
-
-/**
- * A message erxes posted over a bridge, and its id in the other app (a Discord message, Slack's
- * `ts`, a Telegram message id), so an edit or a delete in erxes reaches the copy there.
- */
-export const chatBridgePosts = pgTable(
-  'chat_bridge_posts',
-  {
-    orgId: orgIdColumn(),
-    bridgeId: text().notNull(),
-    messageId: text().notNull(),
-    externalId: text().notNull(),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.messageId, table.bridgeId], name: 'core_chat_bridge_posts_pkey' }),
-    index('core_chat_bridge_posts_bridge_idx').on(table.bridgeId),
-    foreignKey({
-      columns: [table.bridgeId],
-      foreignColumns: [chatBridges.id],
-      name: 'core_chat_bridge_posts_bridge_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.messageId],
-      foreignColumns: [chatMessages.id],
-      name: 'core_chat_bridge_posts_message_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.orgId],
-      foreignColumns: [organizations.id],
-      name: 'core_chat_bridge_posts_org_id_fkey',
-    }).onDelete('cascade'),
   ],
 );

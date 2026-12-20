@@ -1,7 +1,5 @@
 import { withOrg } from '@erxes/core-db';
-import { z } from 'zod';
-import { type AgentToolCall, agentTool } from '~/modules/agents/tool';
-import { refusal } from '~/modules/apiTools/results';
+import { agentTool } from '~/modules/agents/tool';
 import { asMember, employeeOrThrow, type TeamScope } from './aiTeam';
 import { runTask, TaskInput } from './employeeWorkflows';
 import { hires, WorkerInput, workerOf } from './hireEmployee';
@@ -32,27 +30,14 @@ export const scheduleTask = (team: TeamScope) =>
       ),
   });
 
-const StartedByWorkflow = z.object({
-  data: z.array(z.looseObject({ type: z.string() })),
-});
-
-/** Did a workflow start this run, with nobody there? */
-const unattended = async (call: AgentToolCall) =>
-  (await call.runInputs()).some((entry) =>
-    StartedByWorkflow.safeParse(entry).data?.data.some((part) => part.type === 'data-automation'),
-  );
-
 /** An AI employee keeps its own workflows, as the member it talks with. */
 export const manageMyWorkflows = (team: TeamScope, employeeUserId: string) =>
   agentTool({
     name: 'manageMyWorkflows',
     description: `Your own AI workflows: work you do on a schedule or when something happens. Create, change, pause, resume, remove or run one when the member asks you to, at once, without asking them to confirm. A new one is on when the call succeeds, and you do its goal at each run. An action without workflowId answers with the list of yours. ${SCHEDULES} A refusal says what to fix, and then nothing was made.`,
     input: TaskInput,
-    execute: async (task, call) => {
-      if (await unattended(call))
-        return refusal('FORBIDDEN', 'A workflow run cannot change workflows: a member asks for it');
-
-      return asMember(team, ['automations.manage'], () =>
+    execute: (task) =>
+      asMember(team, ['automations.manage'], () =>
         withOrg(team.orgId, (tx) =>
           runTask(tx, task, {
             employee: async (client) => ({
@@ -62,6 +47,5 @@ export const manageMyWorkflows = (team: TeamScope, employeeUserId: string) =>
             only: employeeUserId,
           }),
         ),
-      );
-    },
+      ),
   });

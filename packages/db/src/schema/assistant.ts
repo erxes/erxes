@@ -22,6 +22,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
+import { chatChannels, chatMessages } from './chat';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { users } from './users';
@@ -45,11 +46,26 @@ export const assistantThreads = pgTable(
     /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
     background: boolean().default(false).notNull(),
     purpose: text({ enum: ASSISTANT_THREAD_PURPOSES }),
+    chatChannelId: text(),
+    chatRootMessageId: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     check('core_assistant_threads_purpose_check', inList(table.purpose, ASSISTANT_THREAD_PURPOSES)),
+    foreignKey({
+      columns: [table.chatChannelId],
+      foreignColumns: [chatChannels.id],
+      name: 'core_assistant_threads_chat_channel_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.chatRootMessageId],
+      foreignColumns: [chatMessages.id],
+      name: 'core_assistant_threads_chat_root_message_id_fkey',
+    }).onDelete('set null'),
+    index('core_assistant_threads_chat_root_idx')
+      .on(table.orgId, table.chatChannelId, table.chatRootMessageId, table.actsAs)
+      .where(sql`${table.chatChannelId} IS NOT NULL`),
     check(
       'core_assistant_threads_agent_check',
       sql`(${table.plugin} IS NULL AND ${table.agentKey} IS NULL AND ${table.instance} IS NULL) OR (${table.plugin} IS NOT NULL AND ${table.agentKey} IS NOT NULL AND ${table.instance} IS NOT NULL)`,

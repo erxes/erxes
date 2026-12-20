@@ -10,6 +10,7 @@ import {
   assistantWorks,
   type Caller,
   caller,
+  type Db,
   enterScope,
   withOrg,
 } from '@erxes/core-db';
@@ -17,34 +18,43 @@ import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
-import { subagentTool } from '~/modules/agents/subagent';
-import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';
-import { apiTools, readFileTool, runCode } from '~/modules/apiTools/agentTools';
 import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
-import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { connectedProviders } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
 import { canManageOrgSkills } from './assistantMemory.service';
 import { assistantMind } from './assistantMind';
+import { assistantTools } from './assistantTools';
+import { modelsFor } from './providers';
+import { referencesIn } from './references.service';
+import { isInteractive, runKindOf } from './runKind';
+import { getSettings } from './settings.service';
+import { isShared, speakerOf } from './threadMembers.service';
+import { uiProblem } from './ui';
+import { workRunner } from './works/workRunner';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
-import { modelsFor } from './providers';
-import { referencesIn } from './references.service';
-import { getSettings } from './settings.service';
-import { trackSubagents } from './subagents.service';
-import { isShared, speakerOf } from './threadMembers.service';
-import { createArtifactTool } from './tools/createArtifact';
-import { checkMcpServer } from './tools/checkMcpServer';
-import { showOnPage } from './tools/showOnPage';
-import { listConnectable } from './tools/listConnectable';
-import { talksWithEmployee, teamTools } from './tools/teamTools';
-import { workTools } from './works/workTools';
-import { uiProblem } from './ui';
+const senderIn = (
+  tx: Db,
+  key: string,
+  thread: {
+    userId: string;
+    actsAs: string | null;
+    background: boolean;
+    workId: string | null;
+    worker: string | null;
+  },
+) => {
+  if (isShared(thread)) return speakerOf(tx, key);
+
+  return thread.workId
+    ? workRunner(tx, { id: thread.workId, askedBy: thread.userId, answeredBy: thread.worker })
+    : Promise.resolve(null);
+};
 
 /**
  * The thread and the member it acts for now (`speaker`): its own, the one who answered its work's
@@ -57,6 +67,8 @@ const threadOf = ({ orgId, key }: AgentScope) =>
         userId: assistantThreads.userId,
         actsAs: assistantThreads.actsAs,
         background: assistantThreads.background,
+        purpose: assistantThreads.purpose,
+        chatChannelId: assistantThreads.chatChannelId,
         workId: assistantWorks.id,
         worker: assistantWorks.answeredBy,
       })
@@ -67,9 +79,9 @@ const threadOf = ({ orgId, key }: AgentScope) =>
 
     if (!thread) throw notFound('Thread');
 
-    const sender = isShared(thread) ? await speakerOf(tx, key) : thread.worker;
+    const sender = await senderIn(tx, key, thread);
 
-    return { ...thread, speaker: sender ?? thread.userId };
+    return { ...thread, kind: runKindOf(thread), speaker: sender ?? thread.userId };
   });
 
 type Thread = Awaited<ReturnType<typeof threadOf>>;
@@ -98,7 +110,7 @@ const agentInstructions = (
 ) =>
   [
     `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`,
-    ...(talksWithEmployee(thread) ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
+    ...(thread.kind === 'employee_chat' ? [SHARED_CHAT, OWN_WORKFLOWS] : []),
   ].join('\n\n');
 
 /** In a shared chat whose last sender has left, the member who opens it: they may write next. */
@@ -157,66 +169,117 @@ const fixInterface: OnYield = async (answer, api, context) => {
   };
 };
 
-interface Kit {
-  scope: AgentScope;
-  thread: Thread;
-  tools: ToolScope;
-  mindTools: Awaited<ReturnType<typeof assistantMind>>['tools'];
-  codeMode: boolean;
-  lastDenial: () => Denial | undefined;
-}
+const ownOf = async (tx: Db, thread: Thread) => {
+  if (!thread.actsAs) return undefined;
 
-/** What a subagent may use; a tool not named here stays with the conversation that delegates. */
-const SUBAGENT_TOOLS = new Set([
-  'searchApi',
-  'callApi',
-  'runCode',
-  'readFile',
-  'listWorkspace',
-  'writeWorkspace',
-  'deleteWorkspace',
-  'loadSkill',
-  'webSearch',
-  'readWebPage',
-]);
+  const own = await teamAgentOf(tx, thread.actsAs);
 
-const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial }: Kit) => {
-  const baseTools = [
-    ...apiTools({ ...tools, keepsLongResults: true }),
-    readFileTool(tools),
-    ...workspaceTools(tools),
-    ...(thread.workId
-      ? workTools(scope.orgId, thread.workId, {
-          lastDenial,
-          permissions: async () => (await tools.caller())?.permissions ?? [],
-        })
-      : []),
-    createArtifactTool(tools),
-    ...(thread.actsAs
-      ? []
-      : [
-          listConnectable(scope.orgId, tools.caller),
-          checkMcpServer(scope.orgId, tools.caller),
-          showOnPage,
-        ]),
-    ...teamTools(scope.orgId, thread, async () =>
-      memberOf(scope.orgId, (await threadOf(scope)).speaker),
-    ),
-    ...webTools,
-    ...mindTools,
-    ...(codeMode ? [runCode(tools)] : []),
-  ];
+  if (!own) throw fail('UNAUTHORIZED', 'This AI employee is no longer on the team');
 
-  const delegate = subagentTool({
-    observer: trackSubagents(scope.orgId, {
-      id: scope.key,
-      userId: thread.userId,
-      actsAs: thread.actsAs,
-    }),
-    excludedTools: () => [delegate, ...baseTools.filter((tool) => !SUBAGENT_TOOLS.has(tool.name))],
+  return own;
+};
+
+type Own = Awaited<ReturnType<typeof ownOf>>;
+
+const toolScopeOf = (
+  scope: AgentScope,
+  thread: Thread,
+  setup: { plugins: ToolScope['plugins']; usedBy: UsedBy; refused: (denial: Denial) => void },
+): ToolScope => ({
+  caller: async () => callerOf(scope.orgId, await threadOf(scope)),
+  orgId: scope.orgId,
+  unattended: true,
+  plugins: setup.plugins,
+  apps: true,
+  usedBy: usedBySpeaker(scope, setup.usedBy),
+  agentFiles: filesOfThread(scope, thread),
+  references: isInteractive(thread.kind) ? referencesIn(scope.orgId, scope.key) : undefined,
+  chatChannelId: thread.kind === 'channel' ? (thread.chatChannelId ?? undefined) : undefined,
+  refused: setup.refused,
+});
+
+const mindOf = (
+  tx: Db,
+  scope: AgentScope,
+  thread: Thread,
+  own: Own,
+  plugins: ToolScope['plugins'],
+) =>
+  assistantMind(tx, {
+    orgId: scope.orgId,
+    owner: own ? { kind: 'agent', agent: own.agent } : { kind: 'member', userId: thread.userId },
+    plugins,
+    canWrite: isInteractive(thread.kind),
+    canManageOrg: async () => {
+      const live = await callerOf(scope.orgId, await threadOf(scope));
+
+      return live !== null && canManageOrgSkills(live);
+    },
   });
 
-  return [...baseTools, delegate];
+const setupIn = async (tx: Db, scope: AgentScope, thread: Thread): ReturnType<Agent['setup']> => {
+  const codeMode = (await getSettings(tx)).codeMode;
+  const plugins = await installedPlugins(tx);
+  const own = await ownOf(tx, thread);
+
+  const usedBy: UsedBy = own
+    ? { source: 'agent', agentId: own.agent.id, userId: thread.speaker }
+    : { source: 'assistant', userId: thread.userId };
+
+  const connected = await connectedProviders(tx, { usedBy });
+  const mcpLine = await connectedMcpLine(tx);
+  const mind = await mindOf(tx, scope, thread, own, plugins);
+
+  let lastDenial: Denial | undefined;
+
+  const tools = toolScopeOf(scope, thread, {
+    plugins,
+    usedBy,
+    refused: (denial) => {
+      lastDenial = denial;
+    },
+  });
+
+  const extension = defineExtension({
+    name: 'assistant',
+    tools: assistantTools({
+      scope,
+      thread,
+      tools,
+      mindTools: mind.tools,
+      codeMode,
+      web: !own || own.agent.web,
+      speaker: async () => memberOf(scope.orgId, (await threadOf(scope)).speaker),
+      lastDenial: () => lastDenial,
+    }),
+    sections: [
+      section(
+        'erxes',
+        () =>
+          instructionsFor({
+            now: new Date(),
+            kind: thread.kind,
+            codeMode,
+            mcpLine,
+            pluginsLine: installedPluginsLine(plugins),
+          }),
+        { tag: false },
+      ),
+      ...(own
+        ? [section('agent', () => agentInstructions(own.agent, thread), { tag: false })]
+        : []),
+      ...mind.sections,
+    ],
+    hooks: [hook(GenerationTask, { onYield: fixInterface })],
+  });
+
+  return {
+    models: modelsFor(connected.flatMap(({ key }) => (key ? [key] : []))),
+    extensions: [extension],
+    usedBy: usedBySpeaker(scope, usedBy),
+    agent: { extensions: [extension] },
+    shouldReopen: mind.shouldReopen,
+  };
 };
 
 /** The in-product assistant: one conversation per thread, acting as the thread's member. */
@@ -226,90 +289,7 @@ export const assistantAgent: Agent = {
     const { thread, member } = await threadCaller(scope);
 
     return enterScope(member, scope.orgId, () =>
-      withOrg(scope.orgId, async (tx) => {
-        const codeMode = (await getSettings(tx)).codeMode;
-        const plugins = await installedPlugins(tx);
-        const pluginsLine = installedPluginsLine(plugins);
-        const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
-
-        const usedBy: UsedBy = own
-          ? { source: 'agent', agentId: own.agent.id, userId: thread.speaker }
-          : { source: 'assistant', userId: thread.userId };
-
-        const connected = await connectedProviders(tx, { usedBy });
-        const mcpLine = await connectedMcpLine(tx);
-
-        const mind = await assistantMind(tx, {
-          orgId: scope.orgId,
-          userId: thread.userId,
-          agent: own?.agent,
-          plugins,
-          canManageOrg: async () => {
-            const live = await callerOf(scope.orgId, await threadOf(scope));
-
-            return live !== null && canManageOrgSkills(live);
-          },
-        });
-
-        let lastDenial: Denial | undefined;
-
-        const tools: ToolScope = {
-          caller: async () => callerOf(scope.orgId, await threadOf(scope)),
-          orgId: scope.orgId,
-          unattended: true,
-          plugins,
-          apps: true,
-          usedBy: usedBySpeaker(scope, usedBy),
-          agentFiles: filesOfThread(scope, thread),
-          references: referencesIn(scope.orgId, scope.key),
-          refused: (denial) => {
-            lastDenial = denial;
-          },
-        };
-
-        const keys = connected.flatMap(({ key }) => (key ? [key] : []));
-
-        const kit = {
-          scope,
-          thread,
-          tools,
-          mindTools: mind.tools,
-          codeMode,
-          lastDenial: () => lastDenial,
-        };
-
-        const extension = defineExtension({
-          name: 'assistant',
-          tools: assistantTools(kit),
-          sections: [
-            section(
-              'erxes',
-              () =>
-                instructionsFor({
-                  now: new Date(),
-                  master: !thread.actsAs,
-                  codeMode,
-                  mcpLine,
-                  pluginsLine,
-                }),
-              { tag: false },
-            ),
-            ...(own
-              ? [section('agent', () => agentInstructions(own.agent, thread), { tag: false })]
-              : []),
-            ...mind.sections,
-          ],
-          hooks: [hook(GenerationTask, { onYield: fixInterface })],
-        });
-
-        return {
-          models: modelsFor(keys),
-          extensions: [extension],
-          usedBy: usedBySpeaker(scope, usedBy),
-          agent: { extensions: [extension] },
-          shouldReopen: mind.shouldReopen,
-        };
-      }),
+      withOrg(scope.orgId, (tx) => setupIn(tx, scope, thread)),
     );
   },
 };

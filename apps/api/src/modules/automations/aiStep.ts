@@ -52,6 +52,7 @@ export const askEmployee = async (
   const { answer, link, threadId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
+    purpose: 'workflow',
     content: unattended(workflow.name, task, context),
     entry: {
       kind: MEMBER_ENTRY,

@@ -16,6 +16,7 @@ import { allowedTo } from '~/modules/users/userRows';
 import { ESCALATION_QUEUE } from '../names';
 import { teamAgentOf } from '../teamAgent';
 import { type EscalationRow, latestEscalation, mayEscalate } from './escalationView';
+import { leftAskers } from './workRunner';
 import { queueTurn, viewOf, type WorkRow } from './works.service';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -110,7 +111,9 @@ export const escalateWork = async (
   const work = await workFor(tx, id);
   const me = caller('user');
 
-  if (!work.denied || !mayEscalate(work, await latestEscalation(tx, work.id)))
+  const askerLeft = (await leftAskers(tx, [work.askedBy])).size > 0;
+
+  if (!work.denied || !mayEscalate(work, await latestEscalation(tx, work.id), askerLeft))
     throw fail('NOT_ALLOWED', 'Only who gave it asks, once, after it was refused for them');
 
   const { permission } = work.denied;
@@ -191,7 +194,7 @@ const goOn = async (tx: Db, orgId: string, work: WorkRow, said: string) => {
     .update(assistantWorks)
     .set({ status: 'working', result: null, denied: null, updatedAt: new Date() })
     .where(eq(assistantWorks.id, work.id));
-  await queueTurn(tx, orgId, { workId: work.id, memberId: work.askedBy, input: said });
+  await queueTurn(tx, orgId, { workId: work.id, input: said });
 };
 
 const tellAsker = async (tx: Db, work: WorkRow, row: EscalationRow, holder: string) => {

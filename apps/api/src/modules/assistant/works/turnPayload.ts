@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const TurnPayload = z.object({
   workId: z.string(),
-  memberId: z.string(),
   input: z.string().optional(),
 });
 
