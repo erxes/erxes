@@ -1,7 +1,9 @@
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import type { ErrorMap } from '@orpc/contract';
 import { z } from 'zod';
+import { CHAT_ERRORS } from './chatErrors';
 import { InvalidInput } from './common';
+import { LOYALTY_ERRORS } from './loyaltyErrors';
 import { PRODUCT_ERRORS } from './productErrors';
 
 const Permissions = z.object({ permissions: z.array(z.string()) });
@@ -145,6 +147,7 @@ export const ERRORS = {
   LEAD_STAGE_IN_USE: { status: 409, data: z.object({ count: z.int() }) },
   INVALID_TAG: { status: 400 },
   TAG_LIMIT: { status: 409 },
+  ...CHAT_ERRORS,
   /** A member keeps at most FAVORITES_MAX favorites. */
   FAVORITE_LIMIT: { status: 409 },
   /** An app's request on the consent page: expired, altered, or another member's. */
@@ -210,16 +213,7 @@ export const ERRORS = {
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
 
-  // Loyalty: a spend or a negative adjustment above what the owner may spend (`available`), a
-  // reversal above what is left of its entry (`left`), a dedupe key sent again with another
-  // request, a plugin the programme doesn't name, an archived programme, and setTier where the
-  // tiers follow thresholds.
-  INSUFFICIENT_POINTS: { status: 409, data: z.object({ available: z.int() }) },
-  REVERSE_EXCEEDS: { status: 409, data: z.object({ left: z.int() }) },
-  DEDUPE_MISMATCH: { status: 409 },
-  SOURCE_NOT_ALLOWED: { status: 403 },
-  PROGRAM_ARCHIVED: { status: 409 },
-  TIER_BY_THRESHOLD: { status: 409 },
+  ...LOYALTY_ERRORS,
 
   // Broadcasts: the action doesn't fit where the broadcast stands (`status`), it lacks what
   // sending needs (`missing`), it names a placeholder that doesn't exist, or nobody can get it.

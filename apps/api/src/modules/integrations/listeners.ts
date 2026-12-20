@@ -1,5 +1,7 @@
 import {
   automations,
+  chatBridges,
+  chatChannels,
   type Db,
   integrationConnections,
   integrationSubscriptions,
@@ -73,8 +75,23 @@ export const listenersOf = async (client: Db, connectionIds: string[]) => {
         .orderBy(asc(automations.name))
     : [];
 
+  // Chat channels bridged through the connection use it too, in or out.
+  const bridged = connectionIds.length
+    ? await client
+        .select({ connectionId: chatBridges.connectionId, name: chatChannels.name })
+        .from(chatBridges)
+        .innerJoin(chatChannels, eq(chatChannels.id, chatBridges.channelId))
+        .where(inArray(chatBridges.connectionId, connectionIds))
+        .orderBy(asc(chatChannels.name))
+    : [];
+
+  const names = [
+    ...rows,
+    ...bridged.map((row) => ({ connectionId: row.connectionId, name: `Chat #${row.name ?? ''}` })),
+  ];
+
   return (connectionId: string) =>
-    rows.flatMap((row) => (row.connectionId === connectionId ? [row.name] : []));
+    names.flatMap((row) => (row.connectionId === connectionId ? [row.name] : []));
 };
 
 export const hooksSyncing = async (client: Db, connectionId: string) => {

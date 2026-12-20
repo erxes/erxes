@@ -3,6 +3,7 @@ import { PageSpinner } from '~/components/PageSpinner';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
+import { ChatLink } from '~/modules/chat/ChatLink';
 import { pluginApps, pluginBasePath } from '~/modules/plugins/pluginConfig';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { OnboardingGuard } from '~/modules/onboarding/OnboardingGuard';
@@ -109,6 +110,8 @@ export const AppRoutes = () => (
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />
       <Route path="automations/*" element={<AutomationsRoutes />} />
+      {/* Chat is a panel over every page; its links open it there. */}
+      <Route path="chat/:channelId?" element={<ChatLink />} />
       <Route path="broadcasts/*" element={<BroadcastsRoutes />} />
       <Route path="reports/*" element={<ReportsRoutes />} />
       <Route path="objects/*" element={<ObjectsRoutes />} />

@@ -4,6 +4,7 @@ import { Button, cn, Tooltip, buttonVariants } from 'erxes-ui';
 import { Link } from 'react-router-dom';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { OrgLogoIcon } from '~/modules/auth/components/Logo';
+import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
 import { NotificationsBell } from '~/modules/notifications/NotificationsBell';
 import { GlobalSearch } from '~/modules/search/GlobalSearch';
@@ -79,6 +80,7 @@ export const CoreTab = ({
             <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
             <AssistantButton />
             <NotificationsBell />
+            <ChatButton />
             <CoreTabTooltip label={settingsLabel}>
               <Button
                 type="button"

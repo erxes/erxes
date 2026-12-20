@@ -18,7 +18,8 @@ import {
 export const hookSignature = (subscriptionId: string) =>
   hmacSha256(coreKey('erxes-integration-hook-v1'), subscriptionId, 'base64url');
 
-const hookUrl = (client: Db, subscriptionId: string) =>
+/** Where the app posts a subscription's events; signed, so the address alone is the key. */
+export const hookUrl = (client: Db, subscriptionId: string) =>
   appLink(client, `/core/v1/integrations/hooks/${subscriptionId}/${hookSignature(subscriptionId)}`);
 
 export const enqueueSync = (tx: Db, id: string) =>

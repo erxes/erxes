@@ -1,4 +1,5 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
+import { chatBridgesRouter, chatMessagesRouter, chatRouter } from '~/modules/chat/chat.router';
 import { agentsRouter } from '~/modules/agents/agents.router';
 import { pluginAgentsRouter } from '~/modules/agents/pluginAgents.router';
 import { assistantRouter } from '~/modules/assistant/assistant.router';
@@ -139,6 +140,9 @@ export const coreRouter = unscoped.router({
   search: searchRouter,
   supportAccess: supportAccessRouter,
   tags: tagsRouter,
+  chat: chatRouter,
+  chatMessages: chatMessagesRouter,
+  chatBridges: chatBridgesRouter,
   units: unitsRouter,
   unitTypes: unitTypesRouter,
   recordTypes: recordTypesRouter,

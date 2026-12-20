@@ -1,4 +1,5 @@
 import { ASSISTANT_ACCESS } from './assistantPolicies';
+import { CHAT_ACCESS } from './chatPolicies';
 import { AUTH_ACCESS } from './authPolicies';
 import { MESSAGING_ACCESS } from './messagingPolicies';
 import { MEMBER, needs, type Policy, type ProcedurePath, PUBLIC } from './policyRules';
@@ -58,6 +59,7 @@ export const ACCESS = {
   'agents.pluginRestart': { plugin: 'agents:run' },
   ...ASSISTANT_ACCESS,
   ...MESSAGING_ACCESS,
+  ...CHAT_ACCESS,
   // Each member's own keys; api_keys.manage reaches everyone's (apiKeys.service).
   'apiKeys.list': MEMBER,
   'apiKeys.create': needs('api_keys.create'),

@@ -119,6 +119,8 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.user.role_changed',
   'core.user.password_set',
   'core.note.mentioned',
+  'core.chat.mentioned',
+  'core.chat.direct',
   'core.assistant.work',
   'core.assistant.escalation',
   'core.assistant.limit',

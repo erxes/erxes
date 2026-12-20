@@ -1,4 +1,4 @@
-import { StreamChanged, LiveMode } from '@erxes/core-contract';
+import { StreamChanged, StreamTyping, LiveMode } from '@erxes/core-contract';
 import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 
@@ -22,6 +22,7 @@ const hello = z.object({ mode: LiveMode });
 
 const liveMessage = z.discriminatedUnion('event', [
   z.object({ event: z.literal('changed'), data: StreamChanged }),
+  z.object({ event: z.literal('typing'), data: StreamTyping }),
   z.object({ event: z.literal('resync') }),
 ]);
 
@@ -202,6 +203,11 @@ export class LiveClient {
       const data = readEvent(event, StreamChanged);
 
       if (data) this.deliver({ event: 'changed', data }, true);
+    });
+    source.addEventListener('typing', (event) => {
+      const data = readEvent(event, StreamTyping);
+
+      if (data) this.deliver({ event: 'typing', data }, true);
     });
     source.addEventListener('resync', () => this.deliver({ event: 'resync' }, true));
     source.addEventListener('bye', () => {

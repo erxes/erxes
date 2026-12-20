@@ -126,6 +126,12 @@ export const CORE_PERMISSIONS = [
     group: 'Products',
     label: 'Add, edit and archive products and categories',
   },
+  {
+    action: 'chat.manage',
+    group: 'Chat',
+    label:
+      'Run every channel: announcement and role-limited channels, members, bridges to other apps',
+  },
   { action: 'assistant.chat', group: 'Assistant', label: 'Chat with the assistant' },
   {
     action: 'assistant.manage',

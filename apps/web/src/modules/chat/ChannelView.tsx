@@ -1,0 +1,175 @@
+import type { ChatChannel } from '@erxes/core-contract';
+import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
+import { IconArchive, IconSpeakerphone } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
+import { Button, cn, Empty, Skeleton, Spinner } from 'erxes-ui';
+import { Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
+import { ChannelHeader } from './ChannelHeader';
+import { type DetailsTab, useChatNav } from './chatState';
+import { Composer } from './Composer';
+import { MessageList } from './MessageList';
+import { ThreadPanel } from './ThreadPanel';
+import { channelTitle, useChannel, useChatAction } from './useChat';
+
+// Details (settings, people, bridges) load when first opened.
+const DetailsPanel = lazyNamed<
+  'DetailsPanel',
+  {
+    channel: ChatChannel;
+    tab: DetailsTab;
+    onTab: (tab: DetailsTab) => void;
+    onClose: () => void;
+    onOpenThread: (id: string) => void;
+  }
+>(() => import('./DetailsPanel'), 'DetailsPanel');
+
+const PanelLoading = () => (
+  <div className="flex w-full items-start justify-center bg-background p-8 @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
+    <Spinner />
+  </div>
+);
+
+/** What sits under the messages: the composer, or why the member can't write here. */
+const Footer = ({ channel }: { channel: ChatChannel }) => {
+  const { t } = useTranslation('chat');
+  const { refresh, failed } = useChatAction();
+  const join = useMutation(orpc.chat.join.mutationOptions({ onSuccess: refresh, onError: failed }));
+  const title = channel.kind === 'channel' ? `#${channel.name ?? ''}` : channelTitle(channel);
+
+  if (channel.archivedAt)
+    return (
+      <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+        <IconArchive className="size-4 shrink-0" />
+        {t('archived-note', 'This channel is archived: you can read it, but nobody writes here.')}
+      </div>
+    );
+
+  if (!channel.membership)
+    return (
+      <div className="mx-4 mb-4 flex flex-col items-center gap-2 rounded-xl border bg-muted/50 px-4 py-4 text-center">
+        <p className="text-sm text-foreground">
+          {t('previewing', 'You are looking at {{name}}', { name: title })}
+        </p>
+        <Button disabled={join.isPending} onClick={() => join.mutate({ id: channel.id })}>
+          {t('join-channel', 'Join channel')}
+        </Button>
+      </div>
+    );
+
+  if (!channel.canPost)
+    return (
+      <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+        <IconSpeakerphone className="size-4 shrink-0" />
+        {t('announcement-note', 'Only admins post here. Reply in a thread to join in.')}
+      </div>
+    );
+
+  return (
+    <Composer
+      key={channel.id}
+      channelId={channel.id}
+      placeholder={t('message-placeholder', 'Message {{name}}', { name: title })}
+      focusOnOpen
+    />
+  );
+};
+
+const Loading = () => (
+  <div className="flex flex-1 flex-col gap-4 p-5">
+    {[0, 1, 2, 3].map((row) => (
+      <div key={row} className="flex gap-3">
+        <Skeleton className="size-9" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/** The open conversation was deleted, or the member can no longer see it. */
+const Missing = ({ error, onBack }: { error: unknown; onBack: () => void }) => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <Empty className="flex-1">
+      <Empty.Header>
+        <Empty.Title>
+          {isApiError(error, 'NOT_FOUND')
+            ? t('not-found', 'This conversation is gone, or it is private')
+            : messageOf(error)}
+        </Empty.Title>
+      </Empty.Header>
+      <Empty.Content>
+        <Button variant="outline" onClick={onBack}>
+          {t('back-to-chat', 'Back to chat')}
+        </Button>
+      </Empty.Content>
+    </Empty>
+  );
+};
+
+/**
+ * One conversation in the chat panel, with its thread or details beside it when the panel is wide
+ * enough, or over it when it is not.
+ */
+export const ChannelView = ({ channelId, onClose }: { channelId: string; onClose: () => void }) => {
+  const nav = useChatNav();
+  const channel = useChannel(channelId);
+  const data = channel.data;
+  const side = Boolean(data && (nav.thread ?? nav.details));
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+      <section
+        className={cn(
+          'min-h-0 min-w-0 flex-1 flex-col bg-background',
+          side ? 'hidden @5xl/record-panel:flex' : 'flex',
+        )}
+      >
+        <ChannelHeader
+          channel={data}
+          onBack={nav.home}
+          onClose={onClose}
+          onDetails={(tab) => nav.showDetails(nav.details === tab ? null : tab)}
+        />
+        {data && (
+          <>
+            <MessageList
+              key={data.id}
+              channel={data}
+              highlightId={nav.thread}
+              onOpenThread={nav.openThread}
+            />
+            <Footer channel={data} />
+          </>
+        )}
+        {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
+        {channel.isPending && <Loading />}
+      </section>
+      {data && nav.thread && (
+        <ThreadPanel
+          key={nav.thread}
+          channel={data}
+          threadId={nav.thread}
+          onClose={() => nav.openThread(null)}
+        />
+      )}
+      {data && !nav.thread && nav.details && (
+        <Suspense fallback={<PanelLoading />}>
+          <DetailsPanel
+            key={data.id}
+            channel={data}
+            tab={nav.details}
+            onTab={nav.showDetails}
+            onClose={() => nav.showDetails(null)}
+            onOpenThread={nav.openThread}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+};

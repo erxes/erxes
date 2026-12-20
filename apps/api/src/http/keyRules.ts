@@ -38,6 +38,10 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   // Broadcasts and the suppression list send to and name contacts' addresses.
   broadcasts: null,
   broadcastSchedules: null,
+  // Team chat is people talking: members in the app, not keys.
+  chat: null,
+  chatMessages: null,
+  chatBridges: null,
   suppressions: null,
   // What broadcasts are written from: members only, as broadcasts are.
   emailTemplates: null,

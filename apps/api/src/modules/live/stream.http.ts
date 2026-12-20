@@ -1,4 +1,4 @@
-import type { StreamChanged, StreamTopic } from '@erxes/core-contract';
+import type { StreamChanged, StreamTopic, StreamTyping } from '@erxes/core-contract';
 import type { LIVE_MODES } from '@erxes/core-db/enums';
 import { caller, requestOrgId, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
@@ -20,7 +20,11 @@ const MAX_TOPICS_PER_FLUSH = 100;
 const openStreams = new Map<string, number>();
 
 /** The data of one stream message (`{}` for `resync`). */
-type StreamData = Record<string, never> | { mode: (typeof LIVE_MODES)[number] } | StreamChanged;
+type StreamData =
+  | Record<string, never>
+  | { mode: (typeof LIVE_MODES)[number] }
+  | StreamChanged
+  | StreamTyping;
 
 type Send = (event: string, data?: StreamData) => void;
 
@@ -55,6 +59,14 @@ const signalBatcher = (actor: Listener, send: Send) => {
 
   const onSignal = (signal: LiveSignal) => {
     if (signal.o !== actor.orgId || signal.k === 'agent-stop' || signal.k === 'agent-evict') return;
+
+    if (signal.k === 'typing') {
+      // Typing goes out at once: it is stale by the next flush.
+      if (signal.w !== actor.userId && (!signal.u || signal.u.includes(actor.userId)))
+        send('typing', { channelId: signal.c, userId: signal.w });
+
+      return;
+    }
 
     if (signal.k === 'resync') resync = true;
     else if (!signal.u || signal.u.includes(actor.userId)) topics.add(signal.t);
@@ -103,6 +115,7 @@ const endReason = async (req: Request, actor: Listener) => {
  * - `hello { mode }`: `live`, or `polling` while the server can't listen;
  * - `changed { topics }`: the `StreamTopic`s that changed (plugins' come from
  *   `core_live_signal` / `POST /plugins/live` as `plugin:<name>:<topic>`);
+ * - `typing { channelId, userId }`: someone is writing in a chat conversation the member is in;
  * - `resync`: something may have been missed (reconnects, big bursts): refetch;
  * - `bye`: the session ended (signed out everywhere, member disabled); don't reconnect.
  *
