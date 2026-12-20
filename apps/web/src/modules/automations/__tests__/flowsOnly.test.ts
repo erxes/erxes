@@ -55,6 +55,8 @@ beforeAll(async () => {
     Response.json(ANSWERS[new URL(request.url).pathname] ?? { data: [] }),
   );
   await import('../AutomationsRoutes');
+  // The builder is lazy: loaded here, its import does not count against what a test waits for.
+  await import('../AutomationEditorPage');
 }, 30_000);
 
 afterEach(unmount);
