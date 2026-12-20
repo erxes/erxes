@@ -61,8 +61,18 @@ export const useBridges = (channelId: string, enabled: boolean) =>
     }),
   );
 
-/** The organisation's connections a channel can be bridged through. */
-export const useBridgeConnections = () => useQuery(orpc.chatBridges.connections.queryOptions());
+/**
+ * The organisation's connections a channel can be bridged through, read afresh each time the
+ * setup opens; `waiting` (no connection to the picked app yet, being made in Integrations) asks
+ * again every few seconds, so the new one shows up without a reload.
+ */
+export const useBridgeConnections = (waiting: boolean) =>
+  useQuery(
+    orpc.chatBridges.connections.queryOptions({
+      refetchOnMount: 'always',
+      refetchInterval: waiting ? 4000 : false,
+    }),
+  );
 
 /** Chat's settings: the AI employees that answer, and how long messages are kept. */
 export const useChatSettings = () => useQuery(orpc.chat.settings.queryOptions());

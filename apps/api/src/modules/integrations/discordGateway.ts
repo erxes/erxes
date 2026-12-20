@@ -17,8 +17,11 @@ const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
 /** GUILDS, GUILD_MESSAGES and MESSAGE_CONTENT (a privileged intent the bot must have on). */
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 15);
 
-/** How often the sessions follow connections that start or stop listening. */
-const REFRESH_MS = 60_000;
+/**
+ * How often the sessions follow connections that start or stop listening: what a channel's
+ * people write before the bot's session opens is not delivered, as Discord replays nothing.
+ */
+const REFRESH_MS = 15_000;
 
 const Frame = z.object({
   op: z.number(),
@@ -41,7 +44,26 @@ const Message = z.object({
     avatar: z.string().nullable().optional(),
     bot: z.literal(false).optional(),
   }),
+  mentions: z
+    .array(
+      z.object({
+        id: z.string(),
+        username: z.string(),
+        global_name: z.string().nullable().optional(),
+      }),
+    )
+    .default([]),
 });
+
+type Mentioned = z.output<typeof Message>['mentions'];
+
+/** `<@123…>` as `@Name`: the people the message mentions, by the name Discord shows. */
+const named = (content: string, mentions: Mentioned) =>
+  content.replaceAll(/<@!?(\d+)>/g, (code, id: string) => {
+    const person = mentions.find((mention) => mention.id === id);
+
+    return person ? `@${person.global_name ?? person.username}` : code;
+  });
 
 const eventOf = (data: unknown): AppEvent | null => {
   const message = Message.safeParse(data).data;
@@ -57,7 +79,7 @@ const eventOf = (data: unknown): AppEvent | null => {
       channelId: message.channel_id,
       guildId: message.guild_id,
       messageId: message.id,
-      text: message.content,
+      text: named(message.content, message.mentions),
       userId: author.id,
       userName: author.global_name ?? author.username,
       avatarUrl: author.avatar

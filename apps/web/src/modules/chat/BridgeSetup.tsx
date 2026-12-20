@@ -287,9 +287,14 @@ const ConnectForm = ({
 
 /** Bridges the channel to one app, through one of the organisation's connections to it. */
 export const BridgeSetup = (props: SetupProps) => {
-  const connections = useBridgeConnections();
   const [provider, setProvider] = useState<Provider | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const connections = useBridgeConnections(waiting);
   const all = connections.data?.data ?? [];
+  const missing = Boolean(provider) && !all.some((connection) => connection.provider === provider);
+
+  // Waiting while the picked app has no connection yet: it is being made in Integrations.
+  if (connections.isSuccess && missing !== waiting) setWaiting(missing);
 
   if (connections.isPending) return <Spinner className="self-center" />;
 
