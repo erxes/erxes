@@ -132,6 +132,7 @@ export const listStockBalances = async (client: Db, query: z.infer<typeof StockB
       lotId: stockBalances.lotId,
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
+      heldAt: stockLots.heldAt,
       count: stockBalances.count,
     })
     .from(stockBalances)

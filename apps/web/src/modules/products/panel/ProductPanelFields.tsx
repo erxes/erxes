@@ -285,7 +285,10 @@ export const ProductTagsRow = ({ product }: { product: Product }) => {
   );
 };
 
-/** "Used by": the installed plugins that list the product. */
+/**
+ * "Used by": the installed plugins that list the product. A member adds one; an installed one
+ * stays until the plugin itself stops using the product (its records may name it).
+ */
 export const ProductPluginsRow = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const manage = useCanManageProducts();
@@ -304,6 +307,7 @@ export const ProductPluginsRow = ({ product }: { product: Product }) => {
         value={product.plugins}
         onChange={(plugins) => edit.mutate({ id: product.id, plugins })}
         disabled={!manage}
+        keepInstalled
         placeholder={t('form.plugins-placeholder', 'Choose the apps that sell or use it')}
       />
     </PanelField>

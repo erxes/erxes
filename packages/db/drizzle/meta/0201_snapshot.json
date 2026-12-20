@@ -1,6 +1,6 @@
 {
-  "id": "0a040058-1505-4452-91e6-1006fed4a39a",
-  "prevId": "3b366240-3cd3-4c46-af06-fbb51c3e388f",
+  "id": "3646401a-bf00-4663-b0d1-c0ba3abbeb30",
+  "prevId": "1396d727-67e7-46e1-add3-d02936f4da91",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9921,6 +9921,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "held_at": {
+          "name": "held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hold_reason": {
+          "name": "hold_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -10112,6 +10124,33 @@
             },
             {
               "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_stock_moves_org_lot_idx": {
+          "name": "core_stock_moves_org_lot_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lot_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

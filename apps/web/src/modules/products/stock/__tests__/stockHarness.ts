@@ -54,6 +54,7 @@ export const inventory = (fields: Partial<PlaceInventory> = {}): PlaceInventory 
   soonIn: 0,
   soonOut: 0,
   expired: 0,
+  held: 0,
   updatedAt: NOW,
   ...fields,
 });
@@ -67,6 +68,7 @@ export const balance = (fields: Partial<StockBalance> = {}): StockBalance => ({
   lotId: null,
   lotNumber: null,
   expiresOn: null,
+  heldAt: null,
   count: 0,
   ...fields,
 });
@@ -110,6 +112,8 @@ export const lot = (fields: Partial<StockLot> = {}): StockLot => ({
   number: 'L2099-03',
   expiresOn: '2099-03-31',
   madeOn: null,
+  heldAt: null,
+  holdReason: null,
   createdAt: NOW,
   count: 10,
   ...fields,

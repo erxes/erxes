@@ -2,7 +2,16 @@ import type { PlaceInventory, StockBalance } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconBuildingWarehouse, IconHistory } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, cn, Collapsible, Empty, PanelSection, ScrollArea, useFormat } from 'erxes-ui';
+import {
+  Badge,
+  Button,
+  cn,
+  Collapsible,
+  Empty,
+  PanelSection,
+  ScrollArea,
+  useFormat,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { QueryState } from '~/components/QueryState';
 import { useStockT } from './i18n';
@@ -10,9 +19,16 @@ import { LotExpiry } from './LotExpiry';
 import { StockMoves } from './StockMoves';
 import { type Place, samePlace, usePlaceName } from './useStock';
 
+/** Columns for three to five amounts, as Tailwind needs the class names written out. */
+const GRID_COLUMNS: Record<number, string> = {
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
+
 /**
- * On hand, reserved, what sits in expired lots (only when some does) and what is left to sell;
- * a null amount is 0.
+ * On hand, reserved, what sits in held and expired lots (each only when some does) and what is
+ * left to sell; a null amount is 0.
  */
 const Amounts = ({ row }: { row: PlaceInventory }) => {
   const t = useStockT();
@@ -23,12 +39,13 @@ const Amounts = ({ row }: { row: PlaceInventory }) => {
   const amounts = [
     { label: t('tab.on-hand'), value: onHand },
     { label: t('tab.reserved'), value: reserved },
+    ...(row.held ? [{ label: t('tab.held'), value: row.held }] : []),
     ...(row.expired ? [{ label: t('tab.expired'), value: row.expired }] : []),
-    { label: t('tab.available'), value: onHand - reserved - row.expired },
+    { label: t('tab.available'), value: onHand - reserved - row.expired - row.held },
   ];
 
   return (
-    <dl className={cn('grid border-t', amounts.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
+    <dl className={cn('grid border-t', GRID_COLUMNS[amounts.length])}>
       {amounts.map(({ label, value }) => (
         <div key={label} className="flex flex-col gap-0.5 px-3 py-2">
           <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -56,6 +73,11 @@ const Breakdown = ({ rows }: { rows: StockBalance[] }) => {
             {' · '}
             {row.lotNumber ?? t('tab.no-lot')}
           </span>
+          {row.heldAt && (
+            <Badge variant="warning" size="sm">
+              {t('lot.held')}
+            </Badge>
+          )}
           <LotExpiry expiresOn={row.expiresOn} />
           <span className="w-12 text-right font-medium tabular-nums">{fmt.number(row.count)}</span>
         </li>

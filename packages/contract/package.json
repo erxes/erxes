@@ -1,6 +1,6 @@
 {
   "name": "@erxes/core-contract",
-  "version": "0.1.0-v2.66",
+  "version": "0.1.0-v2.67",
   "private": false,
   "description": "erxes core API contract (/core/v1) and event schemas, shared by core and plugins",
   "license": "AGPL-3.0-only",
@@ -138,6 +138,7 @@
     "./portalMessages": "./src/portalMessages.ts",
     "./portals": "./src/portals.ts",
     "./productCategories": "./src/productCategories.ts",
+    "./productErrors": "./src/productErrors.ts",
     "./productInventories": "./src/productInventories.ts",
     "./products": "./src/products.ts",
     "./recordNativeFields": "./src/recordNativeFields.ts",
@@ -294,6 +295,7 @@
       "./portalMessages": "./dist/portalMessages.js",
       "./portals": "./dist/portals.js",
       "./productCategories": "./dist/productCategories.js",
+      "./productErrors": "./dist/productErrors.js",
       "./productInventories": "./dist/productInventories.js",
       "./products": "./dist/products.js",
       "./recordNativeFields": "./dist/recordNativeFields.js",

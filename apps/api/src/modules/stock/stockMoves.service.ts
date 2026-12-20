@@ -13,7 +13,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { announceStock } from './announce';
 import { addToPlaces, addToShelves, checkSerials, checkTaken, lockStock } from './apply';
-import { expiredByPlace, expiredLookup, orgDay } from './expired';
+import { notForSaleByPlace, notForSaleLookup, orgDay } from './expired';
 import { checkEmptyPlace, checkStockPlaces } from './placeRules';
 import { checkLocations, type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
 import { type Amounts, checkProducts, shelfKey, type Spot, spotKey, sumBy } from './spots';
@@ -158,7 +158,7 @@ const moveStock = async (
       {
         diffs: placeDiffs,
         after: data,
-        expired: expiredLookup(await expiredByPlace(client, taking, doc.day)),
+        notForSale: notForSaleLookup(await notForSaleByPlace(client, taking, doc.day)),
       },
       {
         diffs: [

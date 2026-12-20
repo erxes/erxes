@@ -165,6 +165,8 @@ const lotsWithStock = (client: Db) => {
       number: stockLots.number,
       expiresOn: stockLots.expiresOn,
       madeOn: stockLots.madeOn,
+      heldAt: stockLots.heldAt,
+      holdReason: stockLots.holdReason,
       createdAt: stockLots.createdAt,
       count: sql<number>`coalesce(${stock.count}, 0)`.mapWith(Number).as('count'),
     })
@@ -173,7 +175,10 @@ const lotsWithStock = (client: Db) => {
     .as('lots');
 };
 
-/** Lots, newest first: a product's, those that expire by a day, by number, or those in stock. */
+/**
+ * Lots, newest first: a product's, those that expire by a day, by number, those in stock, or those
+ * on hold.
+ */
 export const listLots = (client: Db, query: z.infer<typeof StockLotQuery>) => {
   const rows = lotsWithStock(client);
 
@@ -187,6 +192,7 @@ export const listLots = (client: Db, query: z.infer<typeof StockLotQuery>) => {
         : undefined,
       query.expiresBy ? lte(rows.expiresOn, query.expiresBy) : undefined,
       query.inStock ? gt(rows.count, 0) : undefined,
+      query.held ? isNotNull(rows.heldAt) : undefined,
     ),
     query,
     (where, orderBy, limit) =>
@@ -199,27 +205,51 @@ export const listLots = (client: Db, query: z.infer<typeof StockLotQuery>) => {
   );
 };
 
+/** The hold `holdReason` asks for: on hold since now (kept when it already was), or released. */
+const holdOf = (holdReason: string | null | undefined) => {
+  if (holdReason === undefined) return {};
+
+  return holdReason === null
+    ? { heldAt: null, holdReason: null }
+    : { heldAt: sql`coalesce(${stockLots.heldAt}, now())`, holdReason };
+};
+
+/** The audit's name for the change: a hold put on or taken off, else the dates. */
+const lotAction = (holdReason: string | null | undefined) => {
+  if (holdReason === undefined) return 'stock_lot.updated';
+
+  return holdReason === null ? 'stock_lot.released' : 'stock_lot.held';
+};
+
+/**
+ * Changes a lot's dates, or puts it on hold (`holdReason`, a recall or a quality check) or takes
+ * it off (null). Either changes what is for sale wherever the lot is, so core announces it there.
+ */
 export const updateLot = async (
   client: Db,
   id: string,
-  changes: { expiresOn?: string | null; madeOn?: string | null },
+  {
+    holdReason,
+    ...dates
+  }: { expiresOn?: string | null; madeOn?: string | null; holdReason?: string | null },
 ) => {
   const [updated] = await client
     .update(stockLots)
-    .set({ ...changes, updatedAt: sql`now()` })
+    .set({ ...dates, ...holdOf(holdReason), updatedAt: sql`now()` })
     .where(eq(stockLots.id, id))
     .returning({ id: stockLots.id, number: stockLots.number });
 
   if (!updated) throw notFound('Lot');
 
   await recordAudit(client, {
-    action: 'stock_lot.updated',
+    action: lotAction(holdReason),
     targetType: 'stock_lot',
     targetId: updated.id,
     targetLabel: updated.number,
+    ...(holdReason ? { metadata: { holdReason } } : {}),
   });
 
-  // A new last day of sale changes what is for sale wherever the lot is.
+  // A new last day of sale or a hold changes what is for sale wherever the lot is.
   await announceStock(
     client,
     await client

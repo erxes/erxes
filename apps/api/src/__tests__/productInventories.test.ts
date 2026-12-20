@@ -138,11 +138,11 @@ describe('product stock', { timeout: 120_000 }, () => {
 
     // One place: its amounts, null where it has none.
     expect(await remainders({ branchId: ids.ub, departmentId: ids.sales })).toEqual([
-      { productId: ids.latte, remainder: 3, cost: 100, soonIn: 0, soonOut: 1, expired: 0 },
-      { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0, expired: 0 },
+      { productId: ids.latte, remainder: 3, cost: 100, soonIn: 0, soonOut: 1, expired: 0, held: 0 },
+      { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0, expired: 0, held: 0 },
     ]);
     expect(await remainders({ branchId: ids.zaisan })).toEqual([
-      { productId: ids.latte, remainder: 3, cost: 0, soonIn: 0, soonOut: 0, expired: 0 },
+      { productId: ids.latte, remainder: 3, cost: 0, soonIn: 0, soonOut: 0, expired: 0, held: 0 },
       {
         productId: ids.tea,
         remainder: null,
@@ -150,13 +150,14 @@ describe('product stock', { timeout: 120_000 }, () => {
         soonIn: null,
         soonOut: null,
         expired: null,
+        held: null,
       },
     ]);
 
     // Every place: latte has 1 with no branch, 3 at UB/Sales and 3 at Zaisan.
     expect(await remainders({})).toEqual([
-      { productId: ids.latte, remainder: 7, cost: 600, soonIn: 0, soonOut: 1, expired: 0 },
-      { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0, expired: 0 },
+      { productId: ids.latte, remainder: 7, cost: 600, soonIn: 0, soonOut: 1, expired: 0, held: 0 },
+      { productId: ids.tea, remainder: 5, cost: 0, soonIn: 1.5, soonOut: 0, expired: 0, held: 0 },
     ]);
     expect((await remainders({ branchIds: ids.ub }))[0]).toMatchObject({ remainder: 3 });
     // `_` is the stock with no branch.

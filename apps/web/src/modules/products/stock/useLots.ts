@@ -17,14 +17,15 @@ const lotsFilters = {
   searchValue: parseAsString,
   expiring: parseAsInteger,
   inStock: parseAsBoolean,
+  held: parseAsBoolean,
 };
 
 /**
  * The list's filters from the URL as `stockLots.list` takes them: a number's start, lots that
- * expire within `expiring` days (expired ones too), and only those with stock left.
+ * expire within `expiring` days (expired ones too), only those with stock left, only those on hold.
  */
 const useLotsFilters = () => {
-  const [{ searchValue, expiring, inStock }] = useQueryStates(lotsFilters);
+  const [{ searchValue, expiring, inStock, held }] = useQueryStates(lotsFilters);
   const today = useOrgToday();
   const number = useDeferredValue(searchValue?.trim() ?? '');
 
@@ -32,6 +33,7 @@ const useLotsFilters = () => {
     number: number || undefined,
     expiresBy: expiring === null ? undefined : toIsoDay(addDays(parseISO(today), expiring)),
     inStock: inStock ?? undefined,
+    held: held ?? undefined,
   };
 };
 

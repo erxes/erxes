@@ -236,7 +236,7 @@ describe('products', { timeout: 120_000 }, () => {
     await t.hr().products.use({ ids: [goods.id], used: false });
     expect((await other.products.get({ id: goods.id })).plugins).toEqual(['tms']);
 
-    // Members filter by plugin and choose plugins for a product.
+    // Members filter by plugin and add plugins to a product.
     expect((await t.owner().products.list({ plugin: 'tms' })).data).toHaveLength(1);
     expect(
       (await t.owner().products.update({ id: delivery.id, plugins: ['hr', 'tms'] })).plugins,

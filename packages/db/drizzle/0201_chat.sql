@@ -1,3 +1,12 @@
+CREATE TABLE "core_chat_bridge_posts" (
+	"org_id" text DEFAULT nullif(current_setting('app.org_id', true), '') NOT NULL,
+	"bridge_id" text NOT NULL,
+	"message_id" text NOT NULL,
+	"external_id" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "core_chat_bridge_posts_pkey" PRIMARY KEY("message_id","bridge_id")
+);
+--> statement-breakpoint
 CREATE TABLE "core_chat_bridges" (
 	"id" text PRIMARY KEY NOT NULL,
 	"org_id" text DEFAULT nullif(current_setting('app.org_id', true), '') NOT NULL,
@@ -93,6 +102,9 @@ CREATE TABLE "core_chat_reactions" (
 	CONSTRAINT "core_chat_reactions_pkey" PRIMARY KEY("message_id","emoji","user_id")
 );
 --> statement-breakpoint
+ALTER TABLE "core_chat_bridge_posts" ADD CONSTRAINT "core_chat_bridge_posts_bridge_id_fkey" FOREIGN KEY ("bridge_id") REFERENCES "public"."core_chat_bridges"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core_chat_bridge_posts" ADD CONSTRAINT "core_chat_bridge_posts_message_id_fkey" FOREIGN KEY ("message_id") REFERENCES "public"."core_chat_messages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core_chat_bridge_posts" ADD CONSTRAINT "core_chat_bridge_posts_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "public"."core_chat_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_connection_fkey" FOREIGN KEY ("org_id","connection_id") REFERENCES "public"."core_integration_connections"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "public"."core_integration_subscriptions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -109,6 +121,7 @@ ALTER TABLE "core_chat_messages" ADD CONSTRAINT "core_chat_messages_org_id_fkey"
 ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_message_id_fkey" FOREIGN KEY ("message_id") REFERENCES "public"."core_chat_messages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "core_chat_bridge_posts_bridge_idx" ON "core_chat_bridge_posts" USING btree ("bridge_id");--> statement-breakpoint
 CREATE INDEX "core_chat_bridges_channel_idx" ON "core_chat_bridges" USING btree ("org_id","channel_id");--> statement-breakpoint
 CREATE INDEX "core_chat_bridges_subscription_idx" ON "core_chat_bridges" USING btree ("subscription_id") WHERE "core_chat_bridges"."subscription_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "core_chat_bridges_connection_idx" ON "core_chat_bridges" USING btree ("org_id","connection_id");--> statement-breakpoint
@@ -250,3 +263,9 @@ CREATE TRIGGER core_chat_reactions_live_insert AFTER INSERT ON core_chat_reactio
 --> statement-breakpoint
 CREATE TRIGGER core_chat_reactions_live_delete AFTER DELETE ON core_chat_reactions
   REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION core_chat_reactions_live();
+--> statement-breakpoint
+ALTER TABLE core_chat_bridge_posts ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE core_chat_bridge_posts FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY core_tenant ON core_chat_bridge_posts USING (core_tenant_visible(org_id)) WITH CHECK (core_tenant_visible(org_id));
