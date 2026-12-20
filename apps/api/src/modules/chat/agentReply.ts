@@ -1,4 +1,6 @@
+import { CHAT_ARTIFACTS_MAX } from '@erxes/core-contract';
 import {
+  type ChatArtifact,
   chatChannels,
   chatMembers,
   chatMessages,
@@ -95,10 +97,12 @@ const task = (asked: Asked, lines: string) => {
       ? `the team chat channel #${asked.channel.name}${asked.channel.topic ? ` (topic: ${asked.channel.topic})` : ''}`
       : 'a direct conversation in the team chat';
 
-  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}`;
+  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them. When they ask for a report, a table or a document, deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content or blocks into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}`;
 };
 
-const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string) =>
+type Answer = { body: string; artifacts: ChatArtifact[] };
+
+const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string): Promise<Answer> =>
   askTeamAgent(orgId, payload.askerId, {
     agentId: payload.agentId,
     title: asked.body.slice(0, 80),
@@ -117,16 +121,21 @@ const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string) 
       if (!member) throw fail('NOT_ALLOWED', 'The teammate left the conversation');
     },
   }).then(
-    (done) => done.answer,
+    (done) => ({
+      body: done.answer,
+      // The newest files win when the run made more than a message holds.
+      artifacts: done.artifacts.slice(-CHAT_ARTIFACTS_MAX),
+    }),
     (error: unknown) => {
-      if (error instanceof ORPCError) return `I couldn't do that: ${error.message}`;
+      if (error instanceof ORPCError)
+        return { body: `I couldn't do that: ${error.message}`, artifacts: [] };
 
       throw error;
     },
   );
 
 /** Posts the answer as the AI employee: in the thread, or straight back in its direct chat. */
-const postAnswer = (orgId: string, payload: Payload, asked: Asked, body: string) =>
+const postAnswer = (orgId: string, payload: Payload, asked: Asked, answer: Answer) =>
   withOrg(orgId, (tx) =>
     enterScope(
       { type: 'user', userId: payload.agentId, role: 'member', permissions: [], assistant: 'org' },
@@ -138,7 +147,8 @@ const postAnswer = (orgId: string, payload: Payload, asked: Asked, body: string)
         const message = await insertMessage(tx, {
           channelId: asked.channel.id,
           threadId,
-          body,
+          body: answer.body || '…',
+          artifacts: answer.artifacts,
           mentions: asked.channel.kind === 'channel' ? [payload.askerId] : [],
         });
 
@@ -161,9 +171,9 @@ export const chatAgentJob = defineJob({
 
     if (!found) return;
 
-    const body = await answerOf(orgId, payload, found.asked, found.lines);
+    const answer = await answerOf(orgId, payload, found.asked, found.lines);
 
-    await postAnswer(orgId, payload, found.asked, body || '…');
+    await postAnswer(orgId, payload, found.asked, answer);
   },
   async onDead({ orgId, payload }, _error, tx) {
     const asked = await askedMessage(tx, payload);

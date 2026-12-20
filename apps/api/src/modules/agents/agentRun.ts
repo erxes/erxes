@@ -58,9 +58,10 @@ export const startRun = (
 
 /**
  * Sends `input` to the root conversation (`inRoot`) and waits for the answer, with the model
- * that gave it and why it handed off; 502 `AGENT_RUN_FAILED` says why it gave none.
+ * that gave it, why it handed off and the run's entries; 502 `AGENT_RUN_FAILED` says why it
+ * gave none.
  */
-export const askAgent = (
+export const askAgentRun = (
   agent: Agent,
   scope: AgentScope,
   input: InputSubmissionDraft,
@@ -83,9 +84,20 @@ export const askAgent = (
     }
 
     return {
-      answer,
-      blocks: shownBlocks(run),
-      model: modelOf(run) ?? '',
-      handedOff: handOffOf(run)?.reason ?? null,
+      reply: {
+        answer,
+        blocks: shownBlocks(run),
+        model: modelOf(run) ?? '',
+        handedOff: handOffOf(run)?.reason ?? null,
+      },
+      run,
     };
   });
+
+/** `askAgentRun`'s answer, with what the agent showed, the model and why it handed off. */
+export const askAgent = (
+  agent: Agent,
+  scope: AgentScope,
+  input: InputSubmissionDraft,
+  change?: AgentChange,
+) => askAgentRun(agent, scope, input, change).then(({ reply }) => reply);

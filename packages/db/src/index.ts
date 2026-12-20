@@ -147,6 +147,7 @@ export type {
   BroadcastChannel,
   BroadcastRecipientStatus,
   BroadcastStatus,
+  ChatArtifact,
   ChatExternalAuthor,
   EmailMark,
   EmailNode,

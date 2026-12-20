@@ -12,7 +12,11 @@ import { INTEGRATION_SUBSCRIPTION_STATUSES } from '@erxes/core-db/integrationEnu
 import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/core-db/schema';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
+import { AssistantArtifact } from './assistantParts';
 import { Id, isoDate } from './common';
+
+/** The most files an AI employee attaches to one chat answer. */
+export const CHAT_ARTIFACTS_MAX = 5;
 
 /** A person as chat shows them: a member, or an AI employee (`kind: agent`). */
 export const ChatPerson = z.object({
@@ -122,6 +126,7 @@ export const ChatMessage = createSelectSchema(chatMessages, {
   deletedAt: isoDate,
   createdAt: isoDate,
   author: () => z.object({ name: z.string(), avatarUrl: z.string().optional() }).nullable(),
+  artifacts: () => z.array(AssistantArtifact).max(CHAT_ARTIFACTS_MAX),
 })
   .pick({
     id: true,
@@ -137,6 +142,8 @@ export const ChatMessage = createSelectSchema(chatMessages, {
     body: true,
     mentions: true,
     fileIds: true,
+    /** The reports, tables and documents an AI employee made with its answer. */
+    artifacts: true,
     replyCount: true,
     lastReplyAt: true,
     pinnedAt: true,

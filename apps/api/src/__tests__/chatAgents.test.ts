@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { useTestDatabase } from './db';
-import { connectProvider, fakeModel, userTextOf } from './fakeModel';
+import { connectProvider, fakeModel, inSteps, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
@@ -57,6 +57,53 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
     const { data } = await t.owner().notifications.list({ kind: 'core.chat.mentioned' });
 
     expect(data[0]).toMatchObject({ title: 'Ops desk mentioned you in #releases' });
+  });
+
+  it('attaches the files it makes to its answer, for everyone in the conversation', async () => {
+    const table = 'Month,Revenue\nJanuary,120\nFebruary,135';
+
+    model.script(
+      inSteps(
+        {
+          tools: [
+            {
+              tool: 'createArtifact',
+              input: { format: 'csv', title: 'Revenue by month', content: table },
+            },
+          ],
+        },
+        { text: 'Revenue by month is attached.' },
+      ),
+    );
+
+    const channel = await t.owner().chat.create({ name: 'finance', memberIds: [t.ids.member] });
+
+    const asked = await t.owner().chatMessages.send({
+      channelId: channel.id,
+      body: '@Ops desk make me a revenue table',
+      mentions: [agent.userId],
+    });
+
+    await settle();
+
+    const thread = await t.member().chatMessages.thread({ id: asked.id });
+
+    expect(thread.replies).toMatchObject([
+      {
+        userId: agent.userId,
+        body: 'Revenue by month is attached.',
+        artifacts: [
+          {
+            format: 'csv',
+            title: 'Revenue by month',
+            filename: 'Revenue-by-month.csv',
+            content: table,
+          },
+        ],
+      },
+    ]);
+
+    expect(userTextOf(model.chats().at(-1))).toContain('createArtifact');
   });
 
   it('answers every message in its direct conversation, in the conversation itself', async () => {

@@ -1,4 +1,4 @@
-import type { ChatExternalAuthor, Db } from '@erxes/core-db';
+import type { ChatArtifact, ChatExternalAuthor, Db } from '@erxes/core-db';
 import { caller, chatChannels, chatMembers, chatMessages, newId } from '@erxes/core-db';
 import type { CHAT_MESSAGE_SOURCES } from '@erxes/core-db/enums';
 import { and, eq, sql } from 'drizzle-orm';
@@ -14,6 +14,8 @@ export interface NewMessage {
   body: string;
   mentions?: string[];
   fileIds?: string[];
+  /** The files an AI employee made with its answer. */
+  artifacts?: ChatArtifact[];
   /** A message from a bridged app: no writer in erxes. */
   bridged?: {
     bridgeId: string;
@@ -41,6 +43,7 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
       body: input.body,
       mentions: input.mentions ?? [],
       fileIds: input.fileIds ?? [],
+      artifacts: input.artifacts ?? [],
       source: input.bridged?.source ?? 'erxes',
       bridgeId: input.bridged?.bridgeId,
       externalId: input.bridged?.externalId,
@@ -91,7 +94,14 @@ export const dropMessage = async (
   if (message.replyCount > 0) {
     await client
       .update(chatMessages)
-      .set({ body: '', fileIds: [], mentions: [], deletedAt: new Date(), pinnedAt: null })
+      .set({
+        body: '',
+        fileIds: [],
+        artifacts: [],
+        mentions: [],
+        deletedAt: new Date(),
+        pinnedAt: null,
+      })
       .where(eq(chatMessages.id, message.id));
 
     return;
