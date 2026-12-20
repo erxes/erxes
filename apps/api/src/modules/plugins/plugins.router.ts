@@ -5,6 +5,7 @@ import {
   pluginSignal,
   uninstallPlugin,
 } from '~/modules/plugins/installations.service';
+import { memberChatToken } from '~/modules/plugins/memberChat';
 import { pluginCallToken } from '~/modules/plugins/pluginCalls';
 import { issuePluginToken, registerManifest } from '~/modules/plugins/plugins.service';
 import { scoped, unscoped } from '~/orpc';
@@ -19,5 +20,6 @@ export const pluginsRouter = {
   uninstall: scoped.plugins.uninstall.handler(({ input }) => uninstallPlugin(input.name)),
   session: scoped.plugins.session.handler(({ input }) => pluginSession(input.name)),
   callToken: scoped.plugins.callToken.handler(({ input }) => pluginCallToken(input.name)),
+  memberToken: scoped.plugins.memberToken.handler(({ input }) => memberChatToken(input.userId)),
   signal: scoped.plugins.signal.handler(({ input }) => pluginSignal(input)),
 };

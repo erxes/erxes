@@ -4274,6 +4274,16 @@
         }
       }
     },
+    "memberToken": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugins/member-token"
+        }
+      }
+    },
     "callToken": {
       "~orpc": {
         "errorMap": {},
