@@ -1,5 +1,5 @@
 import type {
-  ProductInventory,
+  PlaceInventory,
   StockBalance,
   StockLocation,
   StockLot,
@@ -45,7 +45,7 @@ const unit = (id: string, kind: Unit['kind'], name: string): Unit => ({
   memberIds: [],
 });
 
-export const inventory = (fields: Partial<ProductInventory> = {}): ProductInventory => ({
+export const inventory = (fields: Partial<PlaceInventory> = {}): PlaceInventory => ({
   productId: PRODUCT_ID,
   branchId: UB_ID,
   departmentId: PHARMACY_ID,
@@ -53,6 +53,7 @@ export const inventory = (fields: Partial<ProductInventory> = {}): ProductInvent
   cost: 0,
   soonIn: 0,
   soonOut: 0,
+  expired: 0,
   updatedAt: NOW,
   ...fields,
 });

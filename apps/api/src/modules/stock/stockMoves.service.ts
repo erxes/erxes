@@ -12,6 +12,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { addToPlaces, addToShelves, checkSerials, checkTaken, lockShelves } from './apply';
+import { expiredByPlace, expiredLookup, orgDay } from './expired';
 import { checkLocations, type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
 import {
   type Amounts,
@@ -183,8 +184,14 @@ const moveStock = async (
   const data = await addToPlaces(client, placeDiffs);
 
   if (doc.requireStock) {
+    const taking = [...new Set(placeDiffs.map((diff) => diff.productId))];
+
     checkTaken(
-      { diffs: placeDiffs, after: data },
+      {
+        diffs: placeDiffs,
+        after: data,
+        expired: expiredLookup(await expiredByPlace(client, taking, doc.day)),
+      },
       {
         diffs: [
           ...sumBy<Move>(sumBy<Move>(new Map(), placed, shelfKey, 1), old, shelfKey, -1).values(),
@@ -229,7 +236,7 @@ export const applyDocument = async (client: Db, source: string, input: StockDocu
 
   const { data, diffs } = await moveStock(
     client,
-    { id: doc.id, date, day: date.toISOString().slice(0, 10), requireStock: input.requireStock },
+    { id: doc.id, date, day: await orgDay(client, date), requireStock: input.requireStock },
     lines,
     tracking,
   );

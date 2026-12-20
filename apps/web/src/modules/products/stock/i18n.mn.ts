@@ -11,6 +11,7 @@ export const mn: typeof en = {
     places: 'Байршлаарх үлдэгдэл',
     'on-hand': 'Байгаа',
     reserved: 'Захиалагдсан',
+    expired: 'Хугацаа дууссан',
     available: 'Боломжит',
     'no-stock': 'Үлдэгдэл алга',
     'no-stock-description':

@@ -118,18 +118,18 @@ const short = (
 };
 
 /**
- * `requireStock`: what the document takes leaves no place below what others reserved (on hand
- * less `soonOut`), and no shelf or lot below 0. Turning its own reservation into a sale takes
- * nothing new, so it always passes.
+ * `requireStock`: what the document takes leaves no place below what others reserved and what
+ * sits in expired lots (on hand less `soonOut` and `expired`), and no shelf or lot below 0.
+ * Turning its own reservation into a sale takes nothing new, so it always passes.
  */
 export const checkTaken = (
-  places: { diffs: (Spot & Amounts)[]; after: Balance[] },
+  places: { diffs: (Spot & Amounts)[]; after: Balance[]; expired: (spot: Spot) => number },
   shelves: { diffs: (Shelf & Amounts)[]; after: Map<string, number> },
 ) => {
   for (const diff of places.diffs) {
     const takes = diff.count - diff.soonOut;
     const row = places.after.find((balance) => spotKey(balance) === spotKey(diff));
-    const free = (row?.remainder ?? 0) - (row?.soonOut ?? 0);
+    const free = (row?.remainder ?? 0) - (row?.soonOut ?? 0) - places.expired(diff);
 
     if (takes < 0 && free < 0) short(diff, free - takes);
   }

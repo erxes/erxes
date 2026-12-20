@@ -9,6 +9,7 @@ export const en = {
     places: 'Stock by place',
     'on-hand': 'On hand',
     reserved: 'Reserved',
+    expired: 'Expired',
     available: 'Available',
     'no-stock': 'No stock yet',
     'no-stock-description':

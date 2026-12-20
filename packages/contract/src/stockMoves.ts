@@ -50,8 +50,9 @@ export const StockDocumentInput = z.object({
   date: z.iso.datetime({ offset: true }).optional(),
   /**
    * Refuse the document (409 INSUFFICIENT_STOCK, nothing written) when it takes more than is
-   * available: on hand less what other documents reserved (`soonOut`), in the place and in each
-   * shelf and lot it takes from. A till selling the last one twice sells it once; an order that
+   * available: on hand less what other documents reserved (`soonOut`) and what is in expired
+   * lots, in the place, and on hand in each shelf and lot it takes from. Expiry goes by the
+   * organisation's day at the document's `date`. A till selling the last one twice sells it once; an order that
    * turns its own reservation into a sale always may.
    */
   requireStock: z.boolean().optional(),

@@ -3,6 +3,7 @@ import { caller, type Db, newId, orgUnits, productInventories, products } from '
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unique } from '~/lib/contacts';
+import { expiredByPlace, expiredLookup, orgDay } from '~/modules/stock/expired';
 import { checkProducts } from '~/modules/stock/spots';
 import { applyDocument } from '~/modules/stock/stockMoves.service';
 
@@ -40,27 +41,38 @@ const inPlaces = (column: PgColumn, ids: string[] | undefined) => {
 const total = (column: PgColumn) =>
   sql<number>`coalesce(sum(coalesce(${column}, 0)), 0)`.mapWith(Number);
 
-/** The products' rows: every place, or the one named; by product, the no-branch place first. */
+/** What the products hold in expired lots today, by place. */
+const expiredToday = async (client: Db, ids: string[]) =>
+  expiredByPlace(client, ids, await orgDay(client));
+
+/**
+ * The products' rows, each with what is in expired lots: every place, or the one named; by
+ * product, the no-branch place first.
+ */
 export const listInventories = async (client: Db, query: Place & { productIds: string[] }) => {
   const ids = unique(query.productIds);
 
-  const data = ids.length
-    ? await client
-        .select()
-        .from(inventory)
-        .where(
-          and(inArray(inventory.productId, ids), namesPlace(query) ? atPlace(query) : undefined),
-        )
-        .orderBy(
-          asc(inventory.productId),
-          sql`${inventory.branchId} asc nulls first`,
-          sql`${inventory.departmentId} asc nulls first`,
-        )
-        .limit(LIST_MAX)
-    : [];
+  if (!ids.length) return { data: [] };
 
-  return { data };
+  const rows = await client
+    .select()
+    .from(inventory)
+    .where(and(inArray(inventory.productId, ids), namesPlace(query) ? atPlace(query) : undefined))
+    .orderBy(
+      asc(inventory.productId),
+      sql`${inventory.branchId} asc nulls first`,
+      sql`${inventory.departmentId} asc nulls first`,
+    )
+    .limit(LIST_MAX);
+
+  const expired = expiredLookup(await expiredToday(client, ids));
+
+  return { data: rows.map((row) => ({ ...row, expired: expired(row) })) };
 };
+
+/** Whether a place's id is among `ids` (`NO_PLACE` for none); every place when none are given. */
+const amongIds = (id: string | null, ids: string[] | undefined) =>
+  !ids?.length || ids.includes(id ?? NO_PLACE);
 
 const placeColumns = (place: Place) => ({
   branchId: place.branchId ?? null,
@@ -236,15 +248,30 @@ export const productRemainders = async (
         .where(inArray(products.id, ids))
         .groupBy(products.id);
 
-  const byId = new Map(rows.map((row) => [row.productId, row]));
+  const expired = (await expiredToday(client, ids)).filter((row) =>
+    namesPlace(query)
+      ? row.branchId === (query.branchId ?? null) &&
+        row.departmentId === (query.departmentId ?? null)
+      : amongIds(row.branchId, query.branchIds) && amongIds(row.departmentId, query.departmentIds),
+  );
+
+  const expiredOf = (productId: string) =>
+    expired.reduce((sum, row) => (row.productId === productId ? sum + row.expired : sum), 0);
+
+  const byId = new Map(
+    rows.map((row) => [
+      row.productId,
+      { ...row, expired: row.remainder === null ? null : expiredOf(row.productId) },
+    ]),
+  );
 
   return { data: ids.flatMap((id) => byId.get(id) ?? []) };
 };
 
 /**
  * 3.x's `toProductStockView`: the total and each branch's total over its departments, with the
- * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost never
- * shows. Unknown products are left out; the rest keep the order asked.
+ * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost and
+ * expired lots never show. Unknown products are left out; the rest keep the order asked.
  */
 export const productStock = async (client: Db, ids: string[]) => {
   const wanted = unique(ids);
@@ -256,7 +283,7 @@ export const productStock = async (client: Db, ids: string[]) => {
     .from(products)
     .where(inArray(products.id, wanted));
 
-  const byBranch = await client
+  const totals = await client
     .select({
       productId: inventory.productId,
       branchId: inventory.branchId,
@@ -265,6 +292,20 @@ export const productStock = async (client: Db, ids: string[]) => {
     .from(inventory)
     .where(inArray(inventory.productId, wanted))
     .groupBy(inventory.productId, inventory.branchId);
+
+  const expired = await expiredToday(client, wanted);
+
+  // A customer never hears of what is in expired lots.
+  const byBranch = totals.map((row) => ({
+    ...row,
+    remainder: expired.reduce(
+      (left, lot) =>
+        lot.productId === row.productId && lot.branchId === row.branchId
+          ? left - lot.expired
+          : left,
+      row.remainder,
+    ),
+  }));
 
   const branchIds = unique(byBranch.map((row) => row.branchId));
 

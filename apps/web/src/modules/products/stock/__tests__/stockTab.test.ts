@@ -41,7 +41,10 @@ const tab = async (text: string) => {
   return mount('/products', text, createElement(StockTab, { productId: PRODUCT_ID }));
 };
 
-/** Paracetamol: 13 in Ulaanbaatar's pharmacy (2 of them reserved) and 20 with no branch. */
+/**
+ * Paracetamol: 13 in Ulaanbaatar's pharmacy (2 of them reserved, 3 in an expired lot) and 20 with
+ * no branch.
+ */
 const serveStock = () => {
   serve();
   serveUnits();
@@ -49,7 +52,7 @@ const serveStock = () => {
   answers.set('GET /stock-locations', () => ({ data: [location()] }));
   answers.set('GET /product-inventories', () => ({
     data: [
-      inventory({ remainder: 13, soonOut: 2 }),
+      inventory({ remainder: 13, soonOut: 2, expired: 3 }),
       inventory({ branchId: null, departmentId: null, remainder: 20 }),
       inventory({ branchId: 'branch-emptied-01', departmentId: null }),
     ],
@@ -103,13 +106,16 @@ beforeAll(() => setUp(import('../StockTab')), 30_000);
 afterEach(resetStock);
 
 describe('Product › Stock tab', { timeout: 20_000 }, () => {
-  it('shows each place with stock: on hand, reserved and what is left to sell', async () => {
+  it('shows each place with stock: on hand, reserved, expired and what is left to sell', async () => {
     serveStock();
 
     await tab('Available');
 
     expect(callsTo('GET', '/product-inventories')[0]?.query.get('productIds')).toBe(PRODUCT_ID);
-    expect(document.body.textContent).toMatch(/On hand\s*13\s*Reserved\s*2\s*Available\s*11/);
+    expect(document.body.textContent).toMatch(
+      /On hand\s*13\s*Reserved\s*2\s*Expired\s*3\s*Available\s*8/,
+    );
+    // A place with no expired lot says nothing of them.
     expect(document.body.textContent).toMatch(
       /No branch.*On hand\s*20\s*Reserved\s*0\s*Available\s*20/,
     );
