@@ -21,7 +21,7 @@ export const EmployeeChatsSheet = ({ agent }: { agent: TeamAgent }) => {
     <Sheet open={open} onOpenChange={setOpen}>
       <Button variant="ghost" size="sm" aria-label={label} onClick={() => setOpen(true)}>
         <IconHistory />
-        <span className="hidden sm:inline">{label}</span>
+        <span className="hidden lg:inline">{label}</span>
       </Button>
       <Sheet.View>
         <Sheet.Header>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   extensionOf,
-  firstFileIn,
   formattedJson,
   isFresh,
   previewKindOf,
@@ -53,11 +52,6 @@ describe('the tree of files', () => {
       ['notes', [['old / 2025', ['plan.md']], 'playbook.md']],
     ]);
     expect(treeOf(FILES, 'invoice')).toEqual([]);
-  });
-
-  it('opens first the file at the top', () => {
-    expect(firstFileIn(treeOf(FILES))?.path).toBe('notes/old/2025/plan.md');
-    expect(firstFileIn([])).toBeNull();
   });
 });
 

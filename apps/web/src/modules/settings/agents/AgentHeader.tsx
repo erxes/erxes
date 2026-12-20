@@ -1,7 +1,6 @@
 import {
   IconBolt,
   IconChevronLeft,
-  IconFolder,
   IconInfoCircle,
   IconMessageCircle,
   IconPlus,
@@ -13,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
+import { SidepanelToggle } from '~/modules/assistant/sidepanel/SidepanelToggle';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
 import { type AgentMode, employeeOf } from './agentModes';
 import { EmployeeChatsSheet } from './EmployeeChatsSheet';
@@ -24,7 +24,6 @@ const useModeLabels = (): Record<AgentMode, string> => {
 
   return {
     chat: t('mode-chat', 'Chat'),
-    files: t('mode-files', 'Files'),
     workflows: t('mode-workflows', 'Workflows'),
     settings: t('mode-settings', 'Settings'),
     about: t('mode-about', 'About'),
@@ -33,7 +32,6 @@ const useModeLabels = (): Record<AgentMode, string> => {
 
 const MODE_ICONS: Record<AgentMode, TablerIcon> = {
   chat: IconMessageCircle,
-  files: IconFolder,
   workflows: IconBolt,
   settings: IconSettings,
   about: IconInfoCircle,
@@ -54,30 +52,25 @@ const ModeTabs = ({
   const labels = useModeLabels();
 
   return (
-    <div className="border-b bg-background">
-      {/* Scrolls where the labels don't fit a phone; the pixel keeps the open tab's line on the rule. */}
-      <div className="-mb-px flex items-center overflow-x-auto px-3 pb-px hide-scroll sm:px-4">
-        <Tabs value={mode} onValueChange={onMode}>
-          <Tabs.List variant="flush" aria-label={t('modes', 'Parts of this page')} className="h-9">
-            {modes.map((item) => {
-              const Icon = MODE_ICONS[item];
+    <Tabs value={mode} onValueChange={onMode}>
+      <Tabs.List variant="flush" aria-label={t('modes', 'Parts of this page')} className="h-10">
+        {modes.map((item) => {
+          const Icon = MODE_ICONS[item];
 
-              return (
-                <Tabs.Trigger key={item} value={item}>
-                  <Icon aria-hidden />
-                  {labels[item]}
-                  {item === 'workflows' && routines > 0 && (
-                    <Badge variant="success" size="sm">
-                      {routines}
-                    </Badge>
-                  )}
-                </Tabs.Trigger>
-              );
-            })}
-          </Tabs.List>
-        </Tabs>
-      </div>
-    </div>
+          return (
+            <Tabs.Trigger key={item} value={item}>
+              <Icon aria-hidden />
+              {labels[item]}
+              {item === 'workflows' && routines > 0 && (
+                <Badge variant="success" size="sm">
+                  {routines}
+                </Badge>
+              )}
+            </Tabs.Trigger>
+          );
+        })}
+      </Tabs.List>
+    </Tabs>
   );
 };
 
@@ -97,7 +90,7 @@ const ChatActions = ({ saved, onNewTry }: { saved: SavedAgent; onNewTry: () => v
         onClick={employee ? newChat : onNewTry}
       >
         <IconPlus />
-        <span className="hidden sm:inline">{t('new-chat', 'New chat')}</span>
+        <span className="hidden lg:inline">{t('new-chat', 'New chat')}</span>
       </Button>
     </div>
   );
@@ -161,20 +154,30 @@ export const AgentHeader = ({
 }) => {
   const { dot, routines } = useEmployeeState()(saved?.userId ?? '');
 
+  const modeTabs = saved && modes.length > 1 && (
+    <ModeTabs modes={modes} mode={mode} routines={routines} onMode={onMode} />
+  );
+
   return (
     <>
-      <PageHeader>
+      {/* Nothing is cut at its edge, so the open tab's line lands on the rule under it. */}
+      <PageHeader className="overflow-visible">
         <PageHeader.Start className="min-w-0 flex-initial">
           <Who saved={saved} manages={manages} dot={dot} />
         </PageHeader.Start>
-        {saved && mode === 'chat' && (
-          <PageHeader.End>
-            <ChatActions saved={saved} onNewTry={onNewTry} />
+        {saved && (
+          <PageHeader.End className="shrink-0">
+            {mode === 'chat' && <ChatActions saved={saved} onNewTry={onNewTry} />}
+            {modeTabs && <div className="hidden sm:flex">{modeTabs}</div>}
+            {mode === 'chat' && employeeOf(saved) && <SidepanelToggle />}
           </PageHeader.End>
         )}
       </PageHeader>
-      {saved && modes.length > 1 && (
-        <ModeTabs modes={modes} mode={mode} routines={routines} onMode={onMode} />
+      {/* A phone's header has no room for the tabs: they get a bar of their own, which scrolls. */}
+      {modeTabs && (
+        <div className="border-b bg-background sm:hidden">
+          <div className="-mb-px flex overflow-x-auto px-3 pb-px hide-scroll">{modeTabs}</div>
+        </div>
       )}
     </>
   );

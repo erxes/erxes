@@ -4,24 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
 import type { AssistantTab } from '../assistantState';
-import { FilesSheet } from '../files/FilesSheet';
+import { SidepanelToggle } from '../sidepanel/SidepanelToggle';
 import { ThreadActions, useThreadActions } from '../ThreadActions';
 import { useTabTitle, useThread } from '../useThread';
 import { RenameInput } from './RenameInput';
-
-/** The files of the AI employee the chat is with, or of the assistant. */
-const ChatFiles = ({ chat }: { chat: AssistantTab }) => {
-  const { t } = useTranslation('assistant');
-  const actsAs = useThread(chat.threadId).data?.actsAs;
-  const { agent } = useTabTitle(chat);
-
-  return (
-    <FilesSheet
-      actsAs={actsAs ?? undefined}
-      agentName={(actsAs && agent?.name) || t('title', 'Assistant')}
-    />
-  );
-};
 
 /** The open chat's title, renamed in place, its pin and its menu; on a phone, the way to the chats. */
 export const ChatHeader = ({
@@ -96,12 +82,12 @@ export const ChatHeader = ({
           </IconTip>
         )}
       </div>
-      <ChatFiles chat={chat} />
       <ThreadActions
         threadId={chat.threadId}
         onRename={() => setEditing(true)}
         onDeleted={onDeleted}
       />
+      <SidepanelToggle />
     </header>
   );
 };

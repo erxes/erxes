@@ -5,70 +5,57 @@ import { Badge, buttonVariants, cn, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { z } from 'zod';
+import { SubagentStatus } from './SubagentStatus';
 import { Transcript } from './Transcript';
 import { TranscriptFooter } from './TranscriptFooter';
 import { type TranscriptMessage, transcriptOf, type ViewLike } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useSubagent } from './useSubagents';
 import { conversationOptions, shownView } from './useThread';
-import { LiveDot } from './works/AgentSteps';
 
-type Status = AssistantSubagent['status'];
+/** The chat that started the sub-agent, which the session stands in for on a narrow screen. */
+interface Parent {
+  name: string;
+  path: string;
+}
 
-const DOTS = { done: 'bg-success', failed: 'bg-destructive' } as const;
-
-const StatusMark = ({ status }: { status: Status }) => {
+const Back = ({ name, path }: Parent) => {
   const { t } = useTranslation('assistant');
 
-  const labels: Record<Status, string> = {
-    working: t('subagent.working', 'Working'),
-    done: t('subagent.done', 'Done'),
-    failed: t('subagent.failed', 'Failed'),
-  };
-
   return (
-    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-      {status === 'working' ? (
-        <LiveDot />
-      ) : (
-        <span aria-hidden className={cn('size-2 rounded-full', DOTS[status])} />
+    <Link
+      to={path}
+      className={cn(
+        buttonVariants({ variant: 'ghost', tone: 'muted', size: 'sm' }),
+        'max-w-full min-w-0',
       )}
-      {labels[status]}
-    </span>
+    >
+      <IconArrowLeft aria-hidden />
+      <span className="truncate">{t('subagent.back', 'Back to {{name}}', { name })}</span>
+    </Link>
   );
 };
 
-const Header = ({
-  row,
-  parentName,
-  parentPath,
-}: {
-  row: AssistantSubagent | null | undefined;
-  parentName: string;
-  parentPath: string;
-}) => {
+const Header = ({ row, parent }: { row: AssistantSubagent | undefined; parent: Parent | null }) => {
   const { t } = useTranslation('assistant');
-  const back = t('subagent.back', 'Back to {{name}}', { name: parentName });
 
   return (
-    <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2">
-      <Link
-        to={parentPath}
-        className={cn(
-          buttonVariants({ variant: 'ghost', tone: 'muted', size: 'sm' }),
-          'max-w-full min-w-0',
-        )}
-      >
-        <IconArrowLeft aria-hidden />
-        <span className="truncate">{back}</span>
-      </Link>
+    <header
+      className={cn(
+        'flex shrink-0 items-center gap-x-3 gap-y-1 border-b',
+        parent ? 'min-h-14 flex-wrap px-3 py-2' : 'h-9 px-4',
+      )}
+    >
+      {parent && <Back {...parent} />}
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
         {row?.title ?? t('subagent.untitled', 'Sub-agent')}
       </h2>
-      {row && <StatusMark status={row.status} />}
-      <Badge variant="secondary" size="sm">
-        {t('subagent.temporary', 'Temporary sub-agent')}
-      </Badge>
+      {row && <SubagentStatus status={row.status} />}
+      {parent && (
+        <Badge variant="secondary" size="sm">
+          {t('subagent.temporary', 'Temporary sub-agent')}
+        </Badge>
+      )}
     </header>
   );
 };
@@ -98,20 +85,18 @@ const nothing = () => undefined;
 
 /**
  * A temporary sub-agent's own conversation as it works, to read only: it answers to the chat that
- * started it. The address names it: `?thread=<id>&sub=<conversation>`.
+ * started it. It sits in the panel beside that chat, or with `parent` takes its place.
  */
 export const SubagentSessionView = ({
   threadId,
   conversationId,
-  parentName,
-  parentPath,
+  parent = null,
 }: {
   threadId: string;
   conversationId: number;
-  parentName: string;
-  parentPath: string;
+  parent?: Parent | null;
 }) => {
-  const row = useSubagent(threadId, conversationId).data;
+  const row = useSubagent(threadId, conversationId);
   const watch = useQuery(conversationOptions(threadId, conversationId));
   const view = shownView(watch.data);
   const transcript = transcriptOf(view);
@@ -125,7 +110,7 @@ export const SubagentSessionView = ({
       className="flex min-h-0 min-w-0 flex-1 flex-col"
       data-testid="subagent-session"
     >
-      <Header row={row} parentName={parentName} parentPath={parentPath} />
+      <Header row={row} parent={parent} />
       {watch.isPending ? (
         <div className="flex flex-1 items-center justify-center">
           <Spinner />

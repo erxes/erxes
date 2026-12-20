@@ -1,79 +1,145 @@
-import { Resizable, Spinner, stored } from 'erxes-ui';
+import { Resizable, Sheet, Spinner, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode, Suspense, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { ArtifactCanvasContext, ArtifactThreadContext } from '../artifacts/canvasContext';
+import { useSidepanel } from '../sidepanel/sidepanelContext';
+import { artifactTab } from '../sidepanel/sidepanelTabs';
+import type { SidepanelChat } from '../sidepanel/WorkspaceSidepanel';
 import { useCanvas } from './useCanvas';
 
-const ArtifactCanvas = lazyNamed(() => import('../artifacts/ArtifactCanvas'), 'ArtifactCanvas');
+const WorkspaceSidepanel = lazyNamed(
+  () => import('../sidepanel/WorkspaceSidepanel'),
+  'WorkspaceSidepanel',
+);
 
-const CANVAS = { min: 25, max: 75 };
+/** The panel's width, in percent of the page: how far it drags, and its two sizes by button. */
+const CANVAS = { min: 25, max: 70, normal: 42, expanded: 68 };
 
 const canvasSizeState = stored({
   key: 'erxes:assistant:canvas-size',
   schema: z.number().min(CANVAS.min).max(CANVAS.max),
-  initial: 50,
+  initial: CANVAS.normal,
 });
 
 const Loading = () => (
-  <div className="flex flex-1 items-center justify-center">
+  <div className="flex size-full items-center justify-center">
     <Spinner />
   </div>
 );
 
-/** A chat on a page, and beside it when `wide` the canvas with the file a reply made. */
+/** The chat and the panel side by side, with a handle between them. */
+const Docked = ({ chat, children }: { chat: SidepanelChat; children: ReactNode }) => {
+  const { active } = useSidepanel();
+  const [size, setSize] = useAtom(canvasSizeState);
+  const panel = useRef<{ resize: (size: string) => void }>(null);
+  const expanded = size > (CANVAS.normal + CANVAS.expanded) / 2;
+
+  return (
+    <Resizable.PanelGroup
+      orientation="horizontal"
+      className="min-w-0 flex-1"
+      onLayoutChanged={(layout) => {
+        const canvasSize = layout.canvas;
+
+        if (canvasSize !== undefined) {
+          setSize(Math.min(CANVAS.max, Math.max(CANVAS.min, Math.round(canvasSize))));
+        }
+      }}
+    >
+      <Resizable.Panel id="chat" minSize={`${100 - CANVAS.max}`}>
+        <div className="flex size-full min-w-0 flex-col">{children}</div>
+      </Resizable.Panel>
+      {active && (
+        <>
+          <Resizable.Handle withHandle />
+          <Resizable.Panel
+            id="canvas"
+            panelRef={(handle) => {
+              panel.current = handle;
+            }}
+            defaultSize={`${size}`}
+            minSize={`${CANVAS.min}`}
+            maxSize={`${CANVAS.max}`}
+          >
+            <Suspense fallback={<Loading />}>
+              <WorkspaceSidepanel
+                chat={chat}
+                width={{
+                  expanded,
+                  toggle: () =>
+                    panel.current?.resize(`${expanded ? CANVAS.normal : CANVAS.expanded}`),
+                }}
+              />
+            </Suspense>
+          </Resizable.Panel>
+        </>
+      )}
+    </Resizable.PanelGroup>
+  );
+};
+
+/** The chat alone, with the panel as a sheet over it. */
+const Covered = ({ chat, children }: { chat: SidepanelChat; children: ReactNode }) => {
+  const { t } = useTranslation('assistant');
+  const { active, close } = useSidepanel();
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {children}
+      <Sheet
+        open={active !== null}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+      >
+        <Sheet.View size="lg" aria-label={t('sidepanel.title', 'Side panel')} initialFocus>
+          <Suspense fallback={<Loading />}>
+            <WorkspaceSidepanel chat={chat} width={null} />
+          </Suspense>
+        </Sheet.View>
+      </Sheet>
+    </div>
+  );
+};
+
+/**
+ * A chat on a page with its side panel: the files, the sub-agents and what the replies made. A
+ * file a reply makes opens beside the chat; on a narrow screen it stays a card in the chat.
+ */
 export const CanvasLayout = ({
   threadId,
-  wide,
+  actsAs,
+  agentName,
   children,
-}: {
-  threadId: string | null;
-  wide: boolean;
-  children: ReactNode;
-}) => {
-  const canvas = useCanvas(threadId);
-  const [size, setSize] = useAtom(canvasSizeState);
-  const control = wide ? { shown: canvas.shown?.key ?? null, show: canvas.show } : null;
+}: Omit<SidepanelChat, 'artifacts'> & { children: ReactNode }) => {
+  const { docked, active, show } = useSidepanel();
+
+  const artifacts = useCanvas(threadId, (file) => {
+    if (docked && threadId !== null) show(artifactTab(threadId, file));
+  });
+
+  const chat = { threadId, actsAs, agentName, artifacts };
+
+  const control = docked
+    ? {
+        shown: active?.kind === 'artifact' ? active.key : null,
+        show: (key: string) => {
+          const file = artifacts.find((artifact) => artifact.key === key);
+
+          if (file && threadId !== null) show(artifactTab(threadId, file));
+        },
+      }
+    : null;
+
+  const Layout = docked ? Docked : Covered;
 
   return (
     <ArtifactThreadContext value={threadId}>
       <ArtifactCanvasContext value={control}>
-        <Resizable.PanelGroup
-          orientation="horizontal"
-          className="min-w-0 flex-1"
-          onLayoutChanged={(layout) => {
-            const canvasSize = layout.canvas;
-
-            if (canvasSize !== undefined) {
-              setSize(Math.min(CANVAS.max, Math.max(CANVAS.min, Math.round(canvasSize))));
-            }
-          }}
-        >
-          <Resizable.Panel id="chat" minSize="30">
-            <div className="flex size-full min-w-0 flex-col">{children}</div>
-          </Resizable.Panel>
-          {control && canvas.shown && (
-            <>
-              <Resizable.Handle withHandle />
-              <Resizable.Panel
-                id="canvas"
-                defaultSize={`${size}`}
-                minSize={`${CANVAS.min}`}
-                maxSize={`${CANVAS.max}`}
-              >
-                <Suspense fallback={<Loading />}>
-                  <ArtifactCanvas
-                    files={canvas.files}
-                    shown={canvas.shown}
-                    onShow={canvas.show}
-                    onClose={canvas.close}
-                  />
-                </Suspense>
-              </Resizable.Panel>
-            </>
-          )}
-        </Resizable.PanelGroup>
+        <Layout chat={chat}>{children}</Layout>
       </ArtifactCanvasContext>
     </ArtifactThreadContext>
   );

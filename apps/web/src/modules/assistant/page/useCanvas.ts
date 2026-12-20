@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { matchQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { CanvasFile } from '../artifacts/ArtifactCanvas';
 import { transcriptOf, type ViewLike } from '../transcriptRows';
 import { conversationOptions, shownView } from '../useThread';
@@ -14,31 +14,44 @@ const filesOf = (view: ViewLike): CanvasFile[] =>
   );
 
 /**
- * The chat's files and the one its canvas shows. A file a reply makes while the chat is open
- * opens there by itself; the files a chat already had wait for a click.
+ * The files the chat's replies made. `onMade` hears of one a reply makes while the chat is open;
+ * those the chat already had wait for a click.
  */
-export const useCanvas = (threadId: string | null) => {
+export const useCanvas = (threadId: string | null, onMade: (file: CanvasFile) => void) => {
+  const client = useQueryClient();
   const watch = useQuery(conversationOptions(threadId));
-  const loaded = threadId === null || watch.status !== 'pending';
-  const files = filesOf(shownView(watch.data));
-  const live = filesOf(watch.data?.window ?? shownView(null)).map((file) => file.key);
-  const keys = files.map((file) => file.key);
-  const [seen, setSeen] = useState<string[] | null>(null);
-  const [shownKey, setShownKey] = useState<string | null>(null);
+  /** The files known so far; null until an earlier chat has loaded. */
+  const known = useRef<Set<string> | null>(threadId === null ? new Set() : null);
 
-  if (loaded && (seen === null || keys.some((key) => !seen.includes(key)))) {
-    const fresh =
-      seen === null ? undefined : keys.findLast((key) => !seen.includes(key) && live.includes(key));
+  /** Notes the files in the conversation's latest part, and returns those before and now. */
+  const look = useEffectEvent(() => {
+    const window = client.getQueryData(conversationOptions(threadId).queryKey)?.window;
+    const before = known.current;
+    const live = window ? filesOf(window) : [];
 
-    setSeen(keys);
+    if (window) known.current = new Set([...(before ?? []), ...live.map(({ key }) => key)]);
 
-    if (fresh) setShownKey(fresh);
-  }
+    return { before, live };
+  });
 
-  return {
-    files,
-    shown: files.find((file) => file.key === shownKey) ?? null,
-    show: setShownKey,
-    close: () => setShownKey(null),
-  };
+  const onReply = useEffectEvent(() => {
+    const { before, live } = look();
+    const made = before && live.findLast(({ key }) => !before.has(key));
+
+    if (made) onMade(made);
+  });
+
+  const watched = useEffectEvent((query: Parameters<typeof matchQuery>[1]) =>
+    matchQuery({ queryKey: conversationOptions(threadId).queryKey, exact: true }, query),
+  );
+
+  useEffect(() => {
+    look();
+
+    return client.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && watched(event.query)) onReply();
+    });
+  }, [client]);
+
+  return filesOf(shownView(watch.data));
 };

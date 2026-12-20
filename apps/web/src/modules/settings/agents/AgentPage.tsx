@@ -7,20 +7,16 @@ import { useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
+import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
 import { useCan } from '~/modules/auth/session';
 import { AgentHeader } from './AgentHeader';
-import { type AgentMode, employeeOf, MODE_TABS, modeAt, modesOf } from './agentModes';
+import { type AgentMode, employeeOf, FILES_LINK, MODE_TABS, modeAt, modesOf } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
 // Each part loads when it opens, so the page starts with its header alone.
 const EmployeeChat = lazyNamed(() => import('./EmployeeChat'), 'EmployeeChat');
 
 const TryAgent = lazyNamed(() => import('./TryAgent'), 'TryAgent');
-
-const AgentFilesView = lazyNamed(
-  () => import('~/modules/assistant/files/AgentFilesView'),
-  'AgentFilesView',
-);
 
 const EmployeeWorkflows = lazyNamed(() => import('./EmployeeWorkflows'), 'EmployeeWorkflows');
 
@@ -44,7 +40,7 @@ interface ModeProps {
   onTab: (tab: string) => void;
 }
 
-/** The open part of the page: a chat with it, its files, workflows or settings, or its job. */
+/** The open part of the page: a chat with it, its workflows or settings, or its job. */
 const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) => {
   const employee = employeeOf(saved);
 
@@ -54,9 +50,6 @@ const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) 
     ) : (
       <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />
     );
-
-  if (mode === 'files' && employee)
-    return <AgentFilesView key={saved.id} actsAs={employee.userId} agentName={employee.name} />;
 
   return (
     <Scrolled>
@@ -75,7 +68,8 @@ const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) 
 
 /**
  * Home › one agent, opened from the rail. It opens on a chat with the agent, drawn as the
- * assistant's; its workflows and its settings (`?tab=`) are one click away in the header.
+ * assistant's, with its files in the panel beside it; its workflows and its settings (`?tab=`) are
+ * one click away in the header.
  */
 export const AgentPage = () => {
   const { id = '' } = useParams();
@@ -93,28 +87,30 @@ export const AgentPage = () => {
 
   return (
     <PageContainer>
-      <AgentHeader
-        saved={agent.data}
-        manages={manages}
-        modes={modes}
-        mode={mode}
-        onMode={(next) => void setTab(MODE_TABS[next])}
-        onNewTry={() => setTryKey((was) => was + 1)}
-      />
-      <QueryState query={agent} gone={paths.home} className="py-12">
-        {(saved) => (
-          <Suspense fallback={<Spinner className="mx-auto my-12" />}>
-            <AgentModeView
-              saved={saved}
-              mode={mode}
-              manages={manages}
-              tab={tab}
-              tryKey={tryKey}
-              onTab={(next) => void setTab(next)}
-            />
-          </Suspense>
-        )}
-      </QueryState>
+      <SidepanelProvider key={id} opensOnFiles={tab === FILES_LINK}>
+        <AgentHeader
+          saved={agent.data}
+          manages={manages}
+          modes={modes}
+          mode={mode}
+          onMode={(next) => void setTab(MODE_TABS[next])}
+          onNewTry={() => setTryKey((was) => was + 1)}
+        />
+        <QueryState query={agent} gone={paths.home} className="py-12">
+          {(saved) => (
+            <Suspense fallback={<Spinner className="mx-auto my-12" />}>
+              <AgentModeView
+                saved={saved}
+                mode={mode}
+                manages={manages}
+                tab={tab}
+                tryKey={tryKey}
+                onTab={(next) => void setTab(next)}
+              />
+            </Suspense>
+          )}
+        </QueryState>
+      </SidepanelProvider>
     </PageContainer>
   );
 };

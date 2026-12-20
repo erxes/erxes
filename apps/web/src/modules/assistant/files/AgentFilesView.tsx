@@ -1,17 +1,14 @@
 import type { AgentFile } from '@erxes/core-contract';
 import { IconFolderOpen, IconRefresh, IconSearch, IconUpload } from '@tabler/icons-react';
-import { Button, Empty, IconTip, InputGroup, ScrollArea, Spinner, useMediaQuery } from 'erxes-ui';
+import { Button, Empty, IconTip, InputGroup, ScrollArea, Spinner } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useFileDrop } from '../Composer';
 import { DropOverlay } from '../ComposerAttachments';
-import { FilePreview } from './FilePreview';
 import { FileTree } from './FileTree';
-import { firstFileIn, treeOf } from './fileTree';
+import { treeOf } from './fileTree';
 import { useAgentFiles, useUploadFiles } from './useAgentFiles';
-
-type Upload = ReturnType<typeof useUploadFiles>;
 
 /** Opens the system's file picker. The input stays in the page: a test or a browser fills it. */
 const useFilePicker = (onPick: (files: File[]) => void) => {
@@ -126,31 +123,34 @@ const NoFiles = ({ uploading, onUpload }: { uploading: boolean; onUpload: () => 
   );
 };
 
-const TreePane = ({
-  files,
-  search,
-  onSearch,
-  upload,
-  selectedId,
-  onSelect,
+/**
+ * The files of an AI employee (`actsAs`), or without one of the member's assistant: those people
+ * uploaded for every chat and those its chats with the member wrote, as a tree.
+ */
+export const AgentFilesView = ({
+  actsAs,
+  agentName,
+  onOpen,
 }: {
-  files: ReturnType<typeof useAgentFiles>;
-  search: string;
-  onSearch: (search: string) => void;
-  upload: Upload;
-  selectedId: string | undefined;
-  onSelect: (id: string) => void;
+  actsAs?: string | undefined;
+  agentName: string;
+  /** Opens a file picked from the tree, or the first of those just uploaded. */
+  onOpen: (file: AgentFile) => void;
 }) => {
   const { t } = useTranslation('assistant');
+  const files = useAgentFiles(actsAs);
+  const [search, setSearch] = useState('');
+  const upload = useUploadFiles(actsAs, onOpen);
   const add = (picked: File[]) => upload.mutate(picked);
   const picker = useFilePicker(add);
   const { over, onDragOver, onDragLeave, onDrop } = useFileDrop(add, !upload.isPending);
   const zone = { onDragOver, onDragLeave, onDrop };
 
   return (
-    <div
+    <section
       {...zone}
-      className="relative flex min-h-0 w-full shrink-0 flex-col bg-background md:w-72 md:border-r"
+      aria-label={t('files.of', "{{name}}'s files", { name: agentName })}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <DropOverlay shown={over} label={t('files.drop', 'Drop files to upload them')} />
       {picker.field}
@@ -158,7 +158,7 @@ const TreePane = ({
         refreshing={files.isRefetching}
         uploading={upload.isPending}
         search={search}
-        onSearch={onSearch}
+        onSearch={setSearch}
         onRefresh={() => void files.refetch()}
         onUpload={picker.open}
       />
@@ -173,12 +173,7 @@ const TreePane = ({
           return nodes.length ? (
             <ScrollArea className="min-h-0 flex-1" fitWidth>
               <nav aria-label={t('files.title', 'Files')} className="p-2">
-                <FileTree
-                  nodes={nodes}
-                  searching={search.trim() !== ''}
-                  selectedId={selectedId}
-                  onSelect={onSelect}
-                />
+                <FileTree nodes={nodes} searching={search.trim() !== ''} onOpen={onOpen} />
               </nav>
             </ScrollArea>
           ) : (
@@ -188,58 +183,6 @@ const TreePane = ({
           );
         }}
       </QueryState>
-    </div>
-  );
-};
-
-/** The file picked; on a wide screen the first of the tree until one is. */
-const shownFile = (files: AgentFile[], pickedId: string | null, wide: boolean) =>
-  files.find(({ id }) => id === pickedId) ?? (wide ? firstFileIn(treeOf(files)) : null);
-
-/**
- * The files of an AI employee (`actsAs`), or without one of the member's assistant: those people
- * uploaded for every chat and those its chats with the member wrote, as a tree with a preview.
- */
-export const AgentFilesView = ({
-  actsAs,
-  agentName,
-}: {
-  actsAs?: string | undefined;
-  agentName: string;
-}) => {
-  const { t } = useTranslation('assistant');
-  const wide = useMediaQuery('(min-width: 768px)');
-  const files = useAgentFiles(actsAs);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const upload = useUploadFiles(actsAs, ({ id }) => setPickedId(id));
-  const close = () => setPickedId(null);
-  const shown = shownFile(files.data ?? [], pickedId, wide);
-
-  return (
-    <section
-      aria-label={t('files.of', "{{name}}'s files", { name: agentName })}
-      className="flex min-h-0 min-w-0 flex-1"
-    >
-      {(wide || !shown) && (
-        <TreePane
-          files={files}
-          search={search}
-          onSearch={setSearch}
-          upload={upload}
-          selectedId={shown?.id}
-          onSelect={setPickedId}
-        />
-      )}
-      {shown ? (
-        <FilePreview key={shown.id} file={shown} onBack={wide ? null : close} onDeleted={close} />
-      ) : (
-        wide && (
-          <p className="flex min-w-0 flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-            {t('files.pick', 'Select a file to preview it')}
-          </p>
-        )
-      )}
     </section>
   );
 };

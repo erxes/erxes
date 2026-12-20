@@ -1,6 +1,6 @@
 import type { AssistantArtifact } from '@erxes/core-contract';
-import { IconCheck, IconChevronDown, IconX } from '@tabler/icons-react';
-import { Button, DropdownMenu, IconTip } from 'erxes-ui';
+import { IconCheck, IconChevronDown } from '@tabler/icons-react';
+import { Button, DropdownMenu } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,7 +26,7 @@ const FilePicker = ({
 }: {
   files: CanvasFile[];
   shown: CanvasFile;
-  onShow: (key: string) => void;
+  onShow: (file: CanvasFile) => void;
 }) => {
   const { t } = useTranslation('assistant');
   const label = <ArtifactHeading artifact={shown.artifact} size="sm" />;
@@ -43,14 +43,14 @@ const FilePicker = ({
         <IconChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="start" className="max-w-80 min-w-56">
-        {files.map(({ key, artifact }) => {
-          const Icon = ARTIFACT_ICONS[artifact.format];
+        {files.map((file) => {
+          const Icon = ARTIFACT_ICONS[file.artifact.format];
 
           return (
-            <DropdownMenu.Item key={key} onClick={() => onShow(key)}>
+            <DropdownMenu.Item key={file.key} onClick={() => onShow(file)}>
               <Icon />
-              <span className="min-w-0 flex-1 truncate">{artifact.title}</span>
-              {key === shown.key && <IconCheck />}
+              <span className="min-w-0 flex-1 truncate">{file.artifact.title}</span>
+              {file.key === shown.key && <IconCheck />}
             </DropdownMenu.Item>
           );
         })}
@@ -59,26 +59,25 @@ const FilePicker = ({
   );
 };
 
-/** The page's canvas: one of the chat's files at full height, with the others a click away. */
+/** A tab of the side panel: one of the chat's files at full height, with the others a click away. */
 export const ArtifactCanvas = ({
   files,
   shown,
   onShow,
-  onClose,
 }: {
   files: CanvasFile[];
   shown: CanvasFile;
-  onShow: (key: string) => void;
-  onClose: () => void;
+  onShow: (file: CanvasFile) => void;
 }) => {
-  const { t } = useTranslation('assistant');
   const printed = useRef<HTMLDivElement>(null);
   const { ready, rows, html } = useReadyArtifact(shown.artifact, printed);
-  const closeLabel = t('artifact.close', 'Close');
 
   return (
-    <section aria-label={shown.artifact.title} className="flex size-full min-w-0 flex-col bg-card">
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b px-2">
+    <section
+      aria-label={shown.artifact.title}
+      className="flex min-h-0 min-w-0 flex-1 flex-col bg-card"
+    >
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
         <div className="flex min-w-0 flex-1">
           <FilePicker files={files} shown={shown} onShow={onShow} />
         </div>
@@ -91,17 +90,6 @@ export const ArtifactCanvas = ({
           labelled
         />
         <DownloadMenu artifact={shown.artifact} ready={ready} />
-        <IconTip label={closeLabel}>
-          <Button
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={closeLabel}
-            onClick={onClose}
-          >
-            <IconX className="size-4" />
-          </Button>
-        </IconTip>
       </header>
       <FileScroll key={shown.key} format={shown.artifact.format}>
         <div ref={printed}>

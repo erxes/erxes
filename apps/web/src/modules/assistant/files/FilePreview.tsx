@@ -1,6 +1,6 @@
 import type { AgentFile } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconArrowLeft, IconDownload, IconTrash } from '@tabler/icons-react';
+import { IconDownload, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
@@ -24,35 +24,19 @@ import { useDeleteFile } from './useAgentFiles';
 
 const Markdown = lazy(async () => ({ default: (await import('../Markdown')).Markdown }));
 
-const Header = ({
-  file,
-  onBack,
-  onDeleted,
-}: {
+interface PreviewProps {
   file: AgentFile;
-  onBack: (() => void) | null;
   onDeleted: () => void;
-}) => {
+}
+
+const Header = ({ file, onDeleted }: PreviewProps) => {
   const { t } = useTranslation('assistant');
   const { relative, dateTime } = useFormat();
   const { deleting, remove } = useDeleteFile(onDeleted);
-  const labels = { back: t('files.back', 'Back to files'), delete: t('files.delete', 'Delete') };
-  const download = t('files.download', 'Download');
+  const labels = { download: t('files.download', 'Download'), delete: t('files.delete', 'Delete') };
 
   return (
     <header className="flex shrink-0 items-start gap-2 border-b px-4 py-2.5">
-      {onBack && (
-        <Button
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          aria-label={labels.back}
-          className="-ml-2"
-          onClick={onBack}
-        >
-          <IconArrowLeft />
-        </Button>
-      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 className="text-sm font-semibold break-words">{file.path.split('/').join(' / ')}</h2>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -70,11 +54,11 @@ const Header = ({
           )}
         </div>
       </div>
-      <IconTip label={download}>
+      <IconTip label={labels.download}>
         <a
           href={file.downloadPath}
           download
-          aria-label={download}
+          aria-label={labels.download}
           className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
         >
           <IconDownload />
@@ -230,18 +214,10 @@ const Body = ({ file }: { file: AgentFile }) => {
   );
 };
 
-/** One file beside the tree, or on a phone in its place: what it is, then what it holds. */
-export const FilePreview = ({
-  file,
-  onBack,
-  onDeleted,
-}: {
-  file: AgentFile;
-  onBack: (() => void) | null;
-  onDeleted: () => void;
-}) => (
+/** One file: what it is, then what it holds. */
+export const FilePreview = ({ file, onDeleted }: PreviewProps) => (
   <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-    <Header file={file} onBack={onBack} onDeleted={onDeleted} />
+    <Header file={file} onDeleted={onDeleted} />
     <Body file={file} />
   </section>
 );

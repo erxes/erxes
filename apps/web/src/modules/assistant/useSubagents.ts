@@ -25,15 +25,19 @@ export const useActiveSubagents = () => {
   );
 };
 
-/** One sub-agent of a chat, asked again until it ends. */
-export const useSubagent = (threadId: string, conversationId: number) =>
+/** A chat's sub-agents, those at work and those that ended, the latest first. */
+export const useChatSubagents = (threadId: string | null) =>
   useQuery(
     orpc.assistant.subagents.queryOptions({
-      input: { threadId },
-      select: ({ data }) => data.find((row) => row.conversationId === conversationId) ?? null,
+      input: threadId === null ? skipToken : { threadId },
+      select: ({ data }) => data,
       refetchInterval: (query) => pollEvery(query.state.data?.data),
     }),
   );
+
+/** One sub-agent of a chat, asked again until it ends. */
+export const useSubagent = (threadId: string, conversationId: number) =>
+  useChatSubagents(threadId).data?.find((row) => row.conversationId === conversationId);
 
 /** Every sub-agent a transcript names, with how its call stands. */
 const delegationsIn = (messages: TranscriptMessage[]) =>

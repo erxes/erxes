@@ -62,27 +62,36 @@ test('a manager restyles an AI employee and chats with it on its page', async ({
   await expect(rail.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
 });
 
-test('an AI employee shows the files people gave it and those its sub-agents wrote, and each session', async ({
+test("the panel beside an AI employee's chat shows its files and each sub-agent's session", async ({
   page,
   api,
 }) => {
   const name = `Nara ${unique()}`;
   const { id } = await hire(api, name);
   const main = page.getByRole('main');
+  const tabs = main.getByRole('list', { name: 'Open in the side panel' });
   const tree = main.getByRole('navigation', { name: 'Files' });
 
-  await page.goto(`/ai-team/${id}?tab=files`);
+  await page.goto(`/ai-team/${id}`);
+  await expect(main.getByRole('tab', { name: 'Files' })).toHaveCount(0);
+  await main.getByRole('button', { name: 'Side panel', exact: true }).click();
   await expect(main.getByText('No files yet')).toBeVisible();
   await expectAccessible(page);
 
-  await main.locator('input[type="file"]').setInputFiles({
-    name: 'playbook.md',
-    mimeType: 'text/markdown',
-    buffer: Buffer.from('# Call the new leads first'),
-  });
+  await main
+    .getByTestId('canvas')
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: 'playbook.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Call the new leads first'),
+    });
   await expect(main.getByRole('heading', { name: 'Call the new leads first' })).toBeVisible();
+  await expect(tabs.getByRole('button', { name: 'playbook.md', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
-  await main.getByRole('tab', { name: 'Chat', exact: true }).click();
   await ask(main, `Have a subagent look up customers and try to add ${name}`);
   await expect(main.getByText(/The subagent says: The write was refused/)).toBeVisible();
 
@@ -95,16 +104,39 @@ test('an AI employee shows the files people gave it and those its sub-agents wro
   await expect(session.getByText('Done', { exact: true })).toBeVisible();
   await expect(session.getByText(/Saved research\/customers\.json/)).toBeVisible();
   await expect(session.getByRole('textbox')).toBeHidden();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expectAccessible(page);
 
-  await session.getByRole('link', { name: `Back to ${name}` }).click();
-  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
-
-  await main.getByRole('tab', { name: 'Files', exact: true }).click();
+  await tabs.getByRole('button', { name: 'Files', exact: true }).click();
+  await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
   await tree.getByRole('button', { name: /customers\.json/ }).click();
   await expect(main.getByText('Sub-agent: Look up customers')).toBeVisible();
-  await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
   await expectAccessible(page);
+
+  await main.getByRole('button', { name: 'Add a panel' }).click();
+  await page.getByRole('menuitem', { name: 'Sub-agents' }).click();
+  await main
+    .getByRole('list', { name: 'Sub-agents' })
+    .getByRole('button', { name: /^Look up customers/ })
+    .click();
+  await expect(session).toBeVisible();
+  await expect(page).toHaveURL(/&sub=\d+$/);
+  await expectAccessible(page);
+
+  // A narrow screen has no room beside the chat: the session takes its place.
+  await page.setViewportSize({ width: 900, height: 800 });
+  await session.getByRole('link', { name: `Back to ${name}` }).click();
+  await expect(session).toBeHidden();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Side panel', exact: true }).click();
+
+  const sheet = page.getByRole('dialog', { name: 'Side panel' });
+
+  await expect(sheet.getByRole('list', { name: 'Open in the side panel' })).toBeVisible();
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Close side panel' }).click();
+  await expect(sheet).toBeHidden();
 });
 
 test('a member who manages no AI employee chats with one but cannot change it', async ({

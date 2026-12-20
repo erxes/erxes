@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import type { AgentFile } from '@erxes/core-contract';
-import { act, createElement } from 'react';
+import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 import { agentFileAt } from './agentFile';
+import { chatBeside, press, seen, tabsOf } from './sidepanelHarness';
 
 const BRIEF = agentFileAt('reports/2026-12/morning-brief.md', {
   writtenBySubagent: 'Write the brief',
@@ -128,37 +129,17 @@ beforeEach(() => {
 
 afterEach(unmount);
 
+/** A blank chat with the employee, its side panel open on the files. */
 const open = async (text: string) => {
-  const { AgentFilesView } = await import('../files/AgentFilesView');
+  await mount('/ai-team/agent-1', 'The chat', await chatBeside({ threadId: null }));
+  await press('Side panel');
+  await seen(document.body, text);
 
-  return mount(
-    '/ai-team/agent-1?tab=files',
-    text,
-    createElement(
-      'div',
-      null,
-      createElement(AgentFilesView, { actsAs: 'user-9', agentName: 'Desk' }),
-    ),
-  );
+  return document.body;
 };
-
-const button = (name: string, page: ParentNode = document) => {
-  const found = [...page.querySelectorAll('button')].find(
-    (one) => one.getAttribute('aria-label') === name || one.textContent === name,
-  );
-
-  if (!found) throw new Error(`No button "${name}"`);
-
-  return found;
-};
-
-const press = (name: string, page?: ParentNode) => act(async () => button(name, page).click());
 
 const rows = (page: ParentNode) =>
   [...page.querySelectorAll('nav button')].map((row) => row.getAttribute('title'));
-
-const seen = (page: ParentNode, text: string) =>
-  vi.waitFor(() => expect(page.textContent).toContain(text));
 
 const search = (page: ParentNode, text: string) =>
   act(async () => {
@@ -171,8 +152,8 @@ const search = (page: ParentNode, text: string) =>
   });
 
 describe("an agent's files", () => {
-  it("shows the employee's files as a tree, and the first of them", async () => {
-    const page = await open('"leads": 2');
+  it("shows the employee's files as a tree in the panel beside its chat", async () => {
+    const page = await open('leads-scored.json');
 
     expect(server.asked).toEqual(['user-9']);
     expect(rows(page)).toEqual([
@@ -185,7 +166,24 @@ describe("an agent's files", () => {
       'reports/2026-12/morning-brief.md',
     ]);
     expect(page.textContent).toContain('reports / 2026-12');
-    expect(page.querySelector('[aria-current="true"]')?.textContent).toBe('leads-scored.json');
+    expect(tabsOf()).toEqual(['[Files]']);
+  });
+
+  it('opens each file in a tab of its own, and keeps the tree as it was left', async () => {
+    const page = await open('leads-scored.json');
+
+    await search(page, 'leads');
+    await press('leads-scored.json', page);
+    await seen(page, '"leads": 2');
+    expect(tabsOf()).toEqual(['Files', '[leads-scored.json]']);
+
+    await press('Files');
+    await press('leads-scored.json', page.querySelector('nav') ?? page);
+    expect(tabsOf()).toEqual(['Files', '[leads-scored.json]']);
+
+    await press('Close leads-scored.json');
+    expect(tabsOf()).toEqual(['[Files]']);
+    expect(rows(page)).toEqual(['analysis', 'analysis/leads-scored.json']);
   });
 
   it('folds a folder, which a search opens again', async () => {
@@ -217,8 +215,10 @@ describe("an agent's files", () => {
     const page = await open('leads-scored.json');
 
     await press('chart.png', page);
-    expect(page.querySelector('img')?.getAttribute('src')).toBe(
-      `/core/v1/files/${encodeURIComponent(CHART.fileId)}/download`,
+    await vi.waitFor(() =>
+      expect(page.querySelector('img')?.getAttribute('src')).toBe(
+        `/core/v1/files/${encodeURIComponent(CHART.fileId)}/download`,
+      ),
     );
 
     await press('q4-metrics.xlsx', page);
@@ -226,19 +226,17 @@ describe("an agent's files", () => {
     expect(page.querySelector('pre')).toBeNull();
   });
 
-  it('takes the tree off a phone while a file is open', async () => {
+  it('covers the chat on a phone, until it is closed', async () => {
     server.wide = false;
 
-    const page = await open('leads-scored.json');
+    await open('leads-scored.json');
 
-    expect(page.querySelector('pre')).toBeNull();
+    const sheet = document.querySelector('[role="dialog"]');
 
-    await press('leads-scored.json', page);
-    await seen(page, '"leads": 2');
-    expect(rows(page)).toEqual([]);
+    expect(sheet?.textContent).toContain('leads-scored.json');
 
-    await press('Back to files', page);
-    expect(rows(page)).toContain(LEADS.path);
+    await press('Close side panel');
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   });
 
   it('keeps an uploaded file under its own name and opens it', async () => {
@@ -254,12 +252,15 @@ describe("an agent's files", () => {
 
     await vi.waitFor(() => expect(rows(page)).toEqual(['notes.txt']));
     expect(server.saved).toEqual([{ actsAs: 'user-9', path: 'notes.txt', fileId: 'stored-1' }]);
-    expect(page.querySelector('h2')?.textContent).toBe('notes.txt');
+    await vi.waitFor(() => expect(page.querySelector('h2')?.textContent).toBe('notes.txt'));
+    expect(tabsOf()).toEqual(['Files', '[notes.txt]']);
   });
 
-  it('asks before it deletes a file', async () => {
-    const page = await open('"leads": 2');
+  it('asks before it deletes a file, then closes its tab', async () => {
+    const page = await open('leads-scored.json');
 
+    await press('leads-scored.json', page);
+    await seen(page, '"leads": 2');
     await press('Delete', page);
     await seen(document.body, 'Delete analysis/leads-scored.json?');
     expect(server.deleted).toEqual([]);
@@ -271,5 +272,6 @@ describe("an agent's files", () => {
     await press('Delete', dialog);
     await vi.waitFor(() => expect(rows(page)).not.toContain(LEADS.path));
     expect(server.deleted).toEqual([LEADS.id]);
+    expect(tabsOf()).toEqual(['[Files]']);
   });
 });

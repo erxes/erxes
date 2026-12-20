@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import { tabsOf } from '~/modules/assistant/__tests__/sidepanelHarness';
 import { automationOf, button, EMPLOYEE, fill, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
@@ -148,13 +149,16 @@ const field = (label: string) => {
   return document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id="${id}"]`);
 };
 
-/** The tabs under the page's header: one bar, on a phone too. */
+/** The tabs in the page's header, and in the bar under it which a phone shows instead. */
 const modes = () => {
-  const bars = [...document.querySelectorAll('[role="tablist"][aria-label="Parts of this page"]')];
+  const [inHeader, onPhone, ...others] = [
+    ...document.querySelectorAll('[role="tablist"][aria-label="Parts of this page"]'),
+  ].map((bar) => [...bar.querySelectorAll('[role="tab"]')].map((each) => each.textContent));
 
-  return bars.flatMap((bar) =>
-    [...bar.querySelectorAll('[role="tab"]')].map((each) => each.textContent),
-  );
+  expect(onPhone).toEqual(inHeader);
+  expect(others).toEqual([]);
+
+  return inHeader;
 };
 
 describe("the parts of an AI employee's page", () => {
@@ -166,7 +170,7 @@ describe("the parts of an AI employee's page", () => {
     ];
     await open(PAGE, 'Run your job now');
 
-    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Files', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Workflows1', 'Settings']));
 
     await press('Settings');
     await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
@@ -178,9 +182,20 @@ describe("the parts of an AI employee's page", () => {
 
     const page = await open(`${PAGE}?tab=setup`, 'It does only what its access allows.');
 
-    expect(modes()).toEqual(['Chat', 'Files', 'About']);
+    expect(modes()).toEqual(['Chat', 'About']);
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
+  });
+
+  it('opens an old link to its files on the chat, with the files in the side panel', async () => {
+    await open(`${PAGE}?tab=files`, 'Run your job now');
+
+    await vi.waitFor(() => expect(tabsOf()).toEqual(['[Files]']));
+    expect(
+      [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
+        (tab) => tab.textContent,
+      ),
+    ).toEqual(['Chat', 'Chat']);
   });
 });
 

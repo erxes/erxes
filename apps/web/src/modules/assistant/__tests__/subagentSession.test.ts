@@ -87,8 +87,7 @@ const open = async (text: string) => {
     createElement(SubagentSessionView, {
       threadId: 'chat-1',
       conversationId: 21,
-      parentName: 'Desk',
-      parentPath: '/ai-team/agent-9?thread=chat-1',
+      parent: { name: 'Desk', path: '/ai-team/agent-9?thread=chat-1' },
     }),
   );
 };

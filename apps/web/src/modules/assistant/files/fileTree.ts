@@ -60,15 +60,6 @@ export const treeOf = (files: AgentFile[], search = '') => {
   );
 };
 
-/** The file at the top of the tree, which opens first. */
-export const firstFileIn = (nodes: TreeNode[]): AgentFile | null => {
-  const [first] = nodes;
-
-  if (!first) return null;
-
-  return first.kind === 'file' ? first.file : firstFileIn(first.children);
-};
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Worth a dot in the tree: a sub-agent wrote it, or it is from the last 24 hours. */
