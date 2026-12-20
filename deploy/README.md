@@ -32,6 +32,13 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   every 10 s, so a recreated `api` container needs no `ui` restart. `CORE_API_URL` is
   scheme, host and port with no path; in Kubernetes the host is the full service name
   (`core-api.erxes.svc.cluster.local`), as nginx doesn't use resolv.conf's search domains.
+- `compute` runs members' programs (`runCode`, MCP's `execute`) and reads the documents they
+  attach. It is the API's image started as `node dist/compute.js`: give it no settings or
+  secrets, and let only the API reach it, with no way out to the network or to Postgres. The
+  API opens every connection (`COMPUTE_URL`). Compose cannot stop the runner from connecting to
+  the API's port on the network they share; in Kubernetes a NetworkPolicy with no egress does. It needs 2.5 GB for its 12 jobs at once, which
+  is what one API sends; with more API replicas raise `--max-jobs` and the memory together.
+  While it is down programs and documents answer "try again", and nothing else stops.
 - Plugin database roles: `docker compose … run --rm migrate node dist/plugin-role.js <plugin>`.
   It sets a new password and prints it once. When the logins and their passwords are made
   elsewhere (Ansible, a secret store), `node dist/plugin-role.js <plugin>... --keep-password`
@@ -57,7 +64,7 @@ C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
 $C exec -T postgres pg_dump -U erxes -Fc erxes > erxes-$(date +%F-%H%M).dump
 $C pull
 $C run --rm migrate      # prints "applied: …" or "up to date"
-$C up -d api ui
+$C up -d compute api ui
 ```
 
 - `migrate` applies everything in one transaction under an advisory lock, so a second
@@ -68,7 +75,9 @@ $C up -d api ui
 - Leave `DATA_MIGRATE_ON_START` off in production. Several API replicas would each
   try to migrate, and a separate job shows its result in one place.
 - Rolling back means the previous image tag. Migrations have no down step, so
-  restore the dump when a release must be undone past a schema change.
+  restore the dump when a release must be undone past a schema change. An image from before
+  the compute runner has no `dist/compute.js`: start it with `up -d --scale compute=0`, and
+  that API runs programs in its own threads again.
 - In Kubernetes, `migrate` is a Job (or a Helm pre-upgrade hook) that runs before
   the `api` Deployment rolls.
 

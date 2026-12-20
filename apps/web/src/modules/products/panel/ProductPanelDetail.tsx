@@ -14,6 +14,7 @@ import {
   ProductFieldset,
   ProductKindRow,
   ProductPluginsRow,
+  ProductStockTrackingRow,
   ProductTagsRow,
   ProductTextRow,
 } from './ProductPanelFields';
@@ -87,9 +88,14 @@ export const ProductPanelDetail = ({ product }: { product: ProductWithValues }) 
             <ProductPriceRow product={product} />
           </PanelSection>
           {product.kind === 'goods' && (
-            <PanelSection title={t('panel.size', 'Size and weight')} nested>
-              <ProductSizeRows product={product} />
-            </PanelSection>
+            <>
+              <PanelSection title={t('panel.stock', 'Stock')} nested>
+                <ProductStockTrackingRow product={product} />
+              </PanelSection>
+              <PanelSection title={t('panel.size', 'Size and weight')} nested>
+                <ProductSizeRows product={product} />
+              </PanelSection>
+            </>
           )}
           <ProductPanelVariants product={product} />
           <PanelSection title={t('panel.usage', 'Apps')} nested>

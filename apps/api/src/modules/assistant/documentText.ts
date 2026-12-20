@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DocumentFormat, DocumentJob } from './documentText.worker';
-import { runWorker, workerFile, workerGate } from '~/lib/workers';
+import { runWorker } from '~/lib/runWorker';
+import { workerGate } from '~/lib/workers';
 
 const PARSE_TIMEOUT_MS = 20_000;
 
@@ -10,8 +11,23 @@ const PARSES_WAITING = 4;
 
 const WORKER_HEAP_MB = 384;
 
+const ScannedImage = z.object({
+  mimeType: z.union([z.literal('image/png'), z.literal('image/jpeg')]),
+  data: z.string(),
+});
+
+export type ScannedImage = z.infer<typeof ScannedImage>;
+
 const Result = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), text: z.string(), truncated: z.boolean(), scanned: z.boolean() }),
+  z.object({
+    ok: z.literal(true),
+    text: z.string(),
+    truncated: z.boolean(),
+    scanned: z.boolean(),
+    images: z.array(ScannedImage),
+    omittedImages: z.int().min(0),
+    omittedPages: z.int().min(0),
+  }),
   z.object({ ok: z.literal(false), code: z.string() }),
 ]);
 
@@ -65,12 +81,14 @@ const gate = workerGate(PARSES_AT_ONCE, PARSES_WAITING);
 
 const parse = async (job: DocumentJob, signal: AbortSignal) => {
   const end = await runWorker(
-    workerFile('documentText.worker', import.meta.url),
+    'documentText.worker',
     { data: job, heapMb: WORKER_HEAP_MB, signal },
     (message) => Result.safeParse(message),
   ).finally(gate.release);
 
   if (end.ended === 'aborted') throw new DocumentTextError(TIMED_OUT);
+
+  if (end.ended === 'busy') throw new DocumentTextError(BUSY, true);
 
   if (end.ended === 'out-of-memory') throw new DocumentTextError(TOO_LARGE);
 

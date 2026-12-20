@@ -95,10 +95,15 @@ describe('products', { timeout: 120_000 }, () => {
       code: 'TAKEN',
       data: { field: 'code', id: created.id },
     });
+    // A barcode may be on two products: the same goods kept apart by unit or for the books.
     await t.owner().products.update({ id: created.id, code: 'PX-1', barcode: '865' });
-    await expect(
-      t.owner().products.create({ ...phone, code: null, barcode: '865' }),
-    ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'barcode', id: created.id } });
+
+    const twin = await t
+      .owner()
+      .products.create({ ...phone, name: 'Twin', code: null, barcode: '865' });
+
+    expect(twin.barcodes).toEqual(['865']);
+    await t.owner().products.archive({ id: twin.id });
     await expect(
       t.owner().products.create({ ...phone, code: null, categoryId: 'nope' }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_CATEGORY' });

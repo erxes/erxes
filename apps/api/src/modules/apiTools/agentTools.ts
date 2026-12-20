@@ -1,11 +1,21 @@
 import { enterScope } from '@erxes/core-db';
 import { z } from 'zod';
+import { isReadOnlyConversation } from '~/modules/agents/subagent';
 import { type AgentToolCall, agentTool } from '~/modules/agents/tool';
+import { createWorkspace } from '~/modules/agents/workspace/workspace.service';
 import { storeServerFile } from '~/modules/files/files.service';
-import { CallApiInput, callProcedure, SEARCH_MAX, searchApi, type ToolScope } from './calls';
+import {
+  CallApiInput,
+  type CallKind,
+  callProcedure,
+  SEARCH_MAX,
+  searchApi,
+  type ToolScope,
+} from './calls';
 import { ASSISTANT_CODE_LIMITS, programGate } from './codeMode';
-import { opensFiles, programLimits, readOwnFile, runApiProgram } from './program';
-import { bounded, longResult, outlineOf, RESULT_FILES } from './results';
+import { opensFiles, readOwnFile } from './fileAccess';
+import { programLimits, runApiProgram } from './program';
+import { bounded, longResult, outlineOf, refusal, RESULT_FILES } from './results';
 
 /** The assistant's programs: they never wait behind MCP clients'. */
 const gate = programGate();
@@ -14,7 +24,7 @@ const OUTLINE_MAX = 10_000;
 
 const READ_MAX = 30_000;
 
-export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with two async functions, searchApi(query, limit) and callApi(procedure, input), which work like the tools of the same names and return their results. Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. To compute over a whole attachment or a long result kept as a file, call readFile(id) inside the program rather than reading it in parts. To import or update many records, do the whole job in one runCode program, not small batches: first look up which rows already exist, then create only the missing ones and update the rest, so running it again never makes duplicates. Return counts of created, updated, skipped and failed rows with the first few errors. ${programLimits(ASSISTANT_CODE_LIMITS)}`;
+export const CODE_MODE_INSTRUCTIONS = `Code mode is on: runCode runs a JavaScript program in a sandbox with searchApi(query, limit), callApi(procedure, input), and readFile(id) (which return JSON results). Use it to page through records, join and aggregate them, and compute totals, shares, deltas and scenarios, then return one JSON value; console.log lines come back too. To save large or binary outputs instead of returning them inline, use workspace: list(prefix), readText(path), readJson(path), readBase64(path), writeText(path, content, { contentType?, summary? }), writeJson(path, value, { summary? }), writeBase64(path, base64, { contentType?, summary? }), delete(path). Use documents for real spreadsheets and Word files saved to the workspace: writeXlsx(path, { sheets: [{ name?, headers?, rows, columns?, freezeHeader? }], summary? }) (cells are strings, numbers, booleans, null, or { value, type?: 'string'|'number'|'boolean'|'date'|'formula', format?, bold?, italic?, align?, color?, backgroundColor?, wrap? }), readXlsx({ path } | { fileId }, { sheet?, maxRows? }), writeCsv(path, { headers?, rows, bom?, summary? }), parseCsv({ path } | { fileId } | { text }, { columns?, delimiter?, maxRows? }), writeDocx(path, { markdown, summary? }). Returned file entries include fileId and downloadPath, the link to give the member; pass workspacePath to createArtifact to present a CSV, Markdown, or report file in chat. To compute over a whole attachment or a long result kept as a file, call readFile(id) inside the program rather than reading it in parts. To import or update many records, do the whole job in one runCode program, not small batches: first look up which rows already exist, then create only the missing ones and update the rest, so running it again never makes duplicates. Return counts of created, updated, skipped and failed rows with the first few errors. ${programLimits(ASSISTANT_CODE_LIMITS)}`;
 
 type Caller = Awaited<ReturnType<ToolScope['caller']>>;
 
@@ -26,7 +36,12 @@ export type AgentToolScope = Omit<ToolScope, 'caller'> & {
 const forCall = (scope: AgentToolScope, call: AgentToolCall): ToolScope => ({
   ...scope,
   caller: () => scope.caller(call),
+  stopped: call.signal,
+  runsOn: async () => (await call.api.agent(call.context)).model,
 });
+
+const kindForCall = async (call: AgentToolCall): Promise<CallKind> =>
+  (await isReadOnlyConversation(call.api, call.context)) ? 'read' : 'any';
 
 type Answer = Awaited<ReturnType<typeof callProcedure>>;
 
@@ -78,7 +93,7 @@ export const apiTools = (scope: AgentToolScope) => [
     input: CallApiInput,
     execute: async ({ procedure, input }, call) => {
       const tools = forCall(scope, call);
-      const answer = await callProcedure(tools, procedure, input);
+      const answer = await callProcedure(tools, procedure, input, await kindForCall(call));
 
       return scope.keepsLongResults ? keptAsFile(tools, procedure, answer) : bounded(answer);
     },
@@ -88,14 +103,28 @@ export const apiTools = (scope: AgentToolScope) => [
 export const readFileTool = (scope: AgentToolScope) =>
   agentTool({
     name: 'readFile',
-    description: `Read the text of a file of yours by its id: an attachment, or a long result kept as a file. Pass offset and limit in characters, at most ${READ_MAX} at a time; total is the file's length and more says whether text follows. To compute over a whole file, call readFile(id) inside runCode.`,
+    outputLimits: { maxBytes: 256 * 1024 },
+    description: `Read the text of a file of yours by its id (an attachment or long result) or by its workspace path (e.g. "analysis/summary.json"). Pass either id or path, plus offset and limit in characters, at most ${READ_MAX} at a time; total is the file's length and more says whether text follows. To compute over a whole file, call readFile(id) or workspace.readText(path) inside runCode.`,
     input: z.object({
-      id: z.string().trim().min(1).max(64),
+      id: z.string().trim().min(1).max(64).optional(),
+      path: z.string().trim().min(1).max(200).optional(),
       offset: z.int().min(0).optional(),
       limit: z.int().min(1).max(READ_MAX).optional(),
     }),
-    execute: async ({ id, offset = 0, limit = READ_MAX }, call) => {
-      const read = await readOwnFile(forCall(scope, call), id);
+    execute: async ({ id, path, offset = 0, limit = READ_MAX }, call) => {
+      const hasId = id !== undefined;
+      const hasPath = path !== undefined;
+
+      if (hasId === hasPath) {
+        return refusal('INVALID_INPUT', 'Pass either id or path, not both');
+      }
+
+      const tools = forCall(scope, call);
+
+      const read =
+        path !== undefined
+          ? await createWorkspace(tools, call.api, call.context).readText(path)
+          : await readOwnFile(tools, id ?? '');
 
       if (!('text' in read)) return read;
 
@@ -112,12 +141,12 @@ export const readFileTool = (scope: AgentToolScope) =>
     },
   });
 
-/** runCode: a program over searchApi and callApi, for compute over many records. */
+/** runCode: a program over searchApi, callApi, workspace and documents. */
 export const runCode = (scope: AgentToolScope) =>
   agentTool({
     name: 'runCode',
     description:
-      'Run a JavaScript program in a sandbox that can call searchApi, callApi and readFile, to compute over many records or a whole attached file and return one JSON value. Write the body of an async function and return the result.',
+      'Run a JavaScript program in a sandbox that can call searchApi, callApi, readFile, workspace.*, and documents.* (Excel/CSV/Word helpers) to compute over records and write outputs to the thread workspace. Write the body of an async function and return one JSON summary value.',
     input: z.object({
       code: z.string().min(1).max(20_000),
       title: z
@@ -128,11 +157,15 @@ export const runCode = (scope: AgentToolScope) =>
           'What this program does, in a few plain words the member reads in the chat, e.g. "Total sales by month" or "Check ledger accounts". Always give it.',
         ),
     }),
-    execute: ({ code }, call) =>
-      runApiProgram(forCall(scope, call), code, {
-        kind: 'any',
+    execute: async ({ code }, call) => {
+      const tools = forCall(scope, call);
+
+      return runApiProgram(tools, code, {
+        kind: await kindForCall(call),
+        workspace: createWorkspace(tools, call.api, call.context),
         gate,
         limits: ASSISTANT_CODE_LIMITS,
         signal: call.signal,
-      }),
+      });
+    },
   });

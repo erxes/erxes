@@ -122,7 +122,8 @@ const ImportedUnit = UnitFields.required({ name: true }).extend({
   memberIds: MemberIds.default([]),
 });
 
-const { INVALID_REFERENCE, LAST_UNIT_TYPE, TAKEN, UNIT_LIMIT, UNIT_TYPE_IN_USE } = ERRORS;
+const { INVALID_REFERENCE, LAST_UNIT_TYPE, TAKEN, UNIT_HOLDS_STOCK, UNIT_LIMIT, UNIT_TYPE_IN_USE } =
+  ERRORS;
 
 const base = oc.errors({ ...COMMON_ERRORS, INVALID_REFERENCE, TAKEN, UNIT_LIMIT });
 
@@ -263,11 +264,13 @@ export const unitsContract = {
     )
     .output(Unit),
   remove: base
+    .errors({ UNIT_HOLDS_STOCK })
     .route({
       method: 'DELETE',
       path: '/units/{id}',
       summary: 'Delete a branch or department',
-      description: 'Delete a unit; the units under it move up to its parent',
+      description:
+        'Delete a unit; the units under it move up to its parent. 409 UNIT_HOLDS_STOCK while stock (on hand or reserved) or a shelf is in a place it names',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),

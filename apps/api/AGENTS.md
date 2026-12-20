@@ -83,6 +83,13 @@ automation webhooks).
   its own. `CORE_ENCRYPTION_KEY` seals them; a key in `CORE_ENCRYPTION_KEYS_RETIRED` still
   opens, and `secrets.reseal` moves every secret to the current key each hour.
   `src/lib/coreKey.ts` derives the keys that sign links, from the same setting.
+- Code a member's input drives for long or into much memory (their programs, document parsers)
+  runs in a worker: add it to `WORKERS` (`src/compute/workers.ts`) and to `tsdown.config.ts`, and
+  call it with `runWorker` (`src/lib/runWorker.ts`) behind a `workerGate`. With `COMPUTE_URL` set it
+  runs in the compute runner, which has no settings, secrets, database or network: the job brings
+  its data, and what the worker asks for comes back as a message that core answers and checks as
+  the caller. Nothing in `src/compute` imports `~/config`. Messages from a worker are outside
+  input, plain JSON, and are parsed with zod.
 - Log through pino, `log.info({ fileId }, 'file removed')`, errors under `err`: `context.log` in
   procedures, `req.log` in Express routes, `logger.child({ component })` in background work, and
   `traced('name', run)` around a job. Thrown 4xx `fail()` errors are answers, logged at info. A new

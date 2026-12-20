@@ -1,4 +1,4 @@
-import { IconPackage, IconSettings } from '@tabler/icons-react';
+import { IconPackage, IconSettings, IconStack2 } from '@tabler/icons-react';
 import { AppLayout, AppLayoutFooterLink, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,11 @@ import { RecordPage } from '~/modules/side-panel/RecordPage';
 import { NestedViews } from '~/modules/views/NestedViews';
 import { ProductsPage } from './list/ProductsPage';
 import { paths } from '~/lib/paths';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { ProductsSettingsRoutes } from './settings/ProductsSettingsRoutes';
+
+// With its words and table, only when opened.
+const LotsPage = lazyNamed(() => import('./stock/LotsPage'), 'LotsPage');
 
 /** The Products app: its sidebar (the catalog, settings pinned at the foot) and the open page. */
 const ProductsLayout = () => {
@@ -37,6 +41,11 @@ const ProductsLayout = () => {
                 icon={IconPackage}
                 action={<NestedViews recordType="product" />}
               />
+              <NavigationMenuLinkItem
+                to={paths.products.lots}
+                name={t('lots', 'Lots')}
+                icon={IconStack2}
+              />
             </Sidebar.Menu>
           </Sidebar.GroupContent>
         </Sidebar.Group>
@@ -57,6 +66,7 @@ export const ProductsRoutes = ({ notFound }: { notFound?: ReactNode }) => (
   <Routes>
     <Route element={<ProductsLayout />}>
       <Route index element={<ProductsPage />} />
+      <Route path="lots" element={<LotsPage />} />
       <Route path=":id" element={<RecordPage contentType="core:product" />} />
       {notFound && <Route path="*" element={notFound} />}
     </Route>

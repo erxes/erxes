@@ -1,5 +1,5 @@
-import { type Db, productBarcodes } from '@erxes/core-db';
-import { and, eq, inArray, ne, type SQL, sql } from 'drizzle-orm';
+import { type Db, productBarcodes, products } from '@erxes/core-db';
+import { eq, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 
 /** A product's barcodes, in its order. */
@@ -30,32 +30,19 @@ export const firstBarcode = (productId: PgColumn | SQL) =>
 export const hasBarcode = (productId: PgColumn, barcode: string) =>
   sql`${productId} = any(array(select ${productBarcodes.productId} from ${productBarcodes} where ${eq(productBarcodes.barcode, barcode)}))`;
 
-/** Another product that has one of the barcodes, and which of them it has. */
-export const barcodeOwner = async (client: Db, barcodes: string[], self?: string) => {
-  const rows = await client
-    .select({ productId: productBarcodes.productId, barcode: productBarcodes.barcode })
-    .from(productBarcodes)
-    .where(
-      and(
-        inArray(productBarcodes.barcode, barcodes),
-        self ? ne(productBarcodes.productId, self) : undefined,
-      ),
-    );
-
-  const [first] = rows;
-
-  if (!first) return null;
-
-  return {
-    id: first.productId,
-    values: rows.filter((row) => row.productId === first.productId).map((row) => row.barcode),
-  };
-};
-
 /**
- * Gives the product these barcodes, in this order. The unique key
- * (`core_product_barcodes_org_barcode_key`) holds when two saves race.
+ * Whether another product not archived has one of this product's barcodes too, for the
+ * "Duplicated barcodes" filter: the same goods kept apart by unit or for the books.
  */
+export const duplicatedBarcodes = (productId: PgColumn) =>
+  sql<boolean>`exists (
+    select 1 from ${productBarcodes} mine
+    join ${productBarcodes} theirs on theirs.barcode = mine.barcode and theirs.product_id <> mine.product_id
+    join ${products} other on other.id = theirs.product_id and other.archived_at is null
+    where mine.product_id = ${productId}
+  )`;
+
+/** Gives the product these barcodes, in this order; it has each once. */
 export const setProductBarcodes = async (client: Db, productId: string, barcodes: string[]) => {
   await client.delete(productBarcodes).where(eq(productBarcodes.productId, productId));
 

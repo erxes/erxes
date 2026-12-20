@@ -29,6 +29,11 @@ import {
   productInventoriesRouter,
   productsRouter,
 } from '~/modules/products/products.router';
+import {
+  stockLocationsRouter,
+  stockLotsRouter,
+  stockMovesRouter,
+} from '~/modules/stock/stock.router';
 import { banksRouter } from '~/modules/banks/banks.router';
 import { integrationsRouter } from '~/modules/integrations/integrations.router';
 import { githubAppRouter } from '~/modules/integrations/githubApp.router';
@@ -99,6 +104,9 @@ export const coreRouter = unscoped.router({
   ebarimt: ebarimtRouter,
   productCategories: productCategoriesRouter,
   productInventories: productInventoriesRouter,
+  stockLocations: stockLocationsRouter,
+  stockLots: stockLotsRouter,
+  stockMoves: stockMovesRouter,
   products: productsRouter,
   webhooks: webhooksRouter,
   integrations: integrationsRouter,

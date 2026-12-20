@@ -1,8 +1,9 @@
 # erxes core API. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t erxes-api .
 # Runs `node --import ./dist/instrumentation.js dist/main.js` (tracing loads
-# first, so it can patch http, express and pg); operators also get
-# dist/migrate.js, dist/grant.js and dist/plugin-role.js (see deploy/docker-compose.yml).
+# first, so it can patch http, express and pg). The same image is the compute runner
+# (dist/compute.js), and operators get dist/migrate.js, dist/grant.js and
+# dist/plugin-role.js (see deploy/docker-compose.yml).
 FROM node:26-bookworm-slim AS build
 RUN npm install -g pnpm@11.5.2
 # The root `prepare` script installs git hooks; the image has no git and never commits.

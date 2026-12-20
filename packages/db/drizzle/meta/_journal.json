@@ -1384,8 +1384,29 @@
     {
       "idx": 197,
       "version": "7",
-      "when": 1797489033918,
-      "tag": "0197_chat",
+      "when": 1797571959156,
+      "tag": "0197_stock_moves",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797576877721,
+      "tag": "0198_shared_barcodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1797748611234,
+      "tag": "0199_stock_lots_locations",
+      "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797769111369,
+      "tag": "0200_chat",
       "breakpoints": true
     }
   ]

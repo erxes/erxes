@@ -1,4 +1,4 @@
-import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import { BACKGROUND_CONTEXT, type Context } from '@earendil-works/chord/context';
 import {
   defineTool,
   type EntryRecord,
@@ -9,6 +9,8 @@ import { z } from 'zod';
 
 export interface AgentToolCall {
   callId: string;
+  api: ToolExecutionApi;
+  context: Context;
   runInputs: () => Promise<(EntryRecord | undefined)[]>;
   signal: AbortSignal | undefined;
 }
@@ -17,6 +19,8 @@ interface AgentToolSpec<Input extends z.ZodObject> {
   name: string;
   description: string;
   input: Input;
+  replay?: 'safe' | 'unsafe';
+  outputLimits?: { maxBytes?: number; maxLines?: number };
   /** `callId` names this call in its conversation: the same after a restart, so work keyed by it runs once. */
   execute: (input: z.output<Input>, call: AgentToolCall) => unknown;
   /** End the run after this call: the member answers it with their next message. */
@@ -42,9 +46,13 @@ export const agentTool = <Input extends z.ZodObject>(spec: AgentToolSpec<Input>)
     name: spec.name,
     description: spec.description,
     parameters: z.toJSONSchema(spec.input),
+    ...(spec.replay ? { replay: spec.replay } : {}),
+    ...(spec.outputLimits ? { outputLimits: spec.outputLimits } : {}),
     execute: async (args, api, context) => {
       const result: unknown = await spec.execute(spec.input.parse(args), {
         callId: api.callId,
+        api,
+        context,
         runInputs: () => runInputs(api),
         signal: context.abortSignal,
       });

@@ -1,7 +1,8 @@
 #!/bin/sh
 # Smoke test against a running stack (CI runs it on deploy/docker-compose.yml):
 # the UI serves, the API is ready through the UI's proxy, first-run setup signs
-# in, and a customer round-trips through Postgres as the runtime role.
+# in, a customer round-trips through Postgres as the runtime role, and a program
+# reads them from the compute runner.
 #   deploy/smoke.sh http://localhost:8080
 set -eu
 command -v jq >/dev/null || { echo 'needs jq' >&2; exit 1; }
@@ -37,6 +38,14 @@ id="$(curl -fsS -b "$JAR" -H "$H" -H 'content-type: application/json' "$BASE/cor
   -d '{"firstName":"Ada","primaryEmail":"ada@example.com"}' | jq -r .id)"
 [ -n "$id" ] && [ "$id" != null ] || fail "create customer"
 curl -fsS -b "$JAR" "$BASE/core/v1/customers/$id" | grep -q 'ada@example.com' || fail "read customer"
+
+step "a program runs in the compute runner"
+key="$(curl -fsS -b "$JAR" -H "$H" -H 'content-type: application/json' "$BASE/core/v1/api-keys" \
+  -d '{"name":"Smoke","kind":"regular","areas":{"contacts":"read"},"lifetimeDays":null}' | jq -r .key)"
+jq -n '{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"execute",arguments:{
+    code:"const { result } = await callApi(\"customers.list\", {}); return `${result.data.length} customer`;"}}}' |
+  curl -fsS -H "authorization: Bearer $key" -H 'accept: application/json, text/event-stream' \
+    -H 'content-type: application/json' "$BASE/core/v1/mcp" -d @- | grep -q '1 customer' || fail "program"
 
 step "cross-site write is refused"
 code="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'sec-fetch-site: cross-site' -H 'content-type: application/json' \

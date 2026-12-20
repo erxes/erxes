@@ -40,7 +40,6 @@
     "remove": "Remove {{barcode}}"
   },
   "errors": {
-    "barcode-taken": "Another product has barcode {{barcodes}}.",
     "category-code-exists": "Another category has this code.",
     "category-name-exists": "A category without a code has this name here. Give it a code.",
     "category-has-children": "Move or delete its subcategories first.",
@@ -63,6 +62,7 @@
     "plugins": "Used by",
     "price": "Price",
     "short-name": "Short name",
+    "stock-tracking": "Stock tracking",
     "sub-units": "Sub units",
     "tags": "Tags",
     "unit": "Unit",
@@ -99,17 +99,26 @@
     "actions": "Product actions",
     "general": "General",
     "size": "Size and weight",
+    "stock": "Stock",
     "usage": "Apps"
   },
+  "lots": "Lots",
   "products": "Products",
   "restored-toast": "{{name}} restored",
   "save-failed": "Could not save the product",
   "settings": {
     "categories": "Categories",
+    "stock-locations": "Stock locations",
     "title": "Products settings"
   },
   "status": {
     "archived": "Archived"
+  },
+  "stock-tracking": {
+    "help": "Lots keep an expiry and sell the first to expire; a serial number is one unit.",
+    "lot": "By lot",
+    "none": "None",
+    "serial": "By serial number"
   },
   "sub-units": {
     "add": "Add a sub unit",

@@ -186,6 +186,14 @@ export * from './saas';
 
 export * from './search';
 
+export * from './stockLocations';
+
+export * from './stockLots';
+
+export * from './stockMoves';
+
+export * from './stockValues';
+
 export * from './supportAccess';
 
 export * from './tags';

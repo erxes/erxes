@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import type { ChatRequest, Reply } from '../apps/api/src/__tests__/fakeModel';
+
+const ToolCalls = z.object({
+  tool_calls: z.array(
+    z.object({ function: z.object({ name: z.string(), arguments: z.string() }) }),
+  ),
+});
+
+const References = z.object({
+  references: z.array(z.object({ ref: z.string(), label: z.string() })).default([]),
+});
+
+const REF = /\[\[ref:[\w-]+\]\]/g;
+
+const textsOf = (content: ChatRequest['messages'][number]['content']) =>
+  typeof content === 'string' ? [content] : (content ?? []).map((part) => part.text ?? '');
+
+const referencesIn = (text: string) => {
+  try {
+    return References.safeParse(JSON.parse(text)).data?.references ?? [];
+  } catch {
+    return [];
+  }
+};
+
+const imagesIn = (content: ChatRequest['messages'][number]['content']) =>
+  Array.isArray(content) ? content.filter((part) => part.type === 'image_url').length : 0;
+
+/** What the fake model was asked last, and what the tools have answered since. */
+export const turnOf = (request: ChatRequest) => {
+  const start = request.messages.findLastIndex((message) => message.role === 'user');
+  const [asked = '', ...context] = textsOf(request.messages[start]?.content ?? null);
+  const after = request.messages.slice(start + 1);
+
+  const results = after
+    .filter((message) => message.role === 'tool')
+    .map((message) => textsOf(message.content).join(''));
+
+  const calls = after
+    .flatMap((message) => ToolCalls.safeParse(message).data?.tool_calls ?? [])
+    .map((call) => call.function.name);
+
+  const records = after
+    .filter((message) => message.role === 'tool')
+    .flatMap((message) => textsOf(message.content).flatMap(referencesIn));
+
+  const seen = context.join('\n');
+
+  return {
+    asked,
+    calls,
+    records,
+    results,
+    seen,
+    images: imagesIn(request.messages[start]?.content ?? null),
+    refs: seen.match(REF) ?? [],
+  };
+};
+
+export type Turn = ReturnType<typeof turnOf>;
+
+export const addCustomer = (name: string, { calls }: Turn): Reply =>
+  calls.length === 0
+    ? {
+        reasoning: 'The member wants a new customer, so I will create it.',
+        tool: 'callApi',
+        input: { procedure: 'customers.create', input: { firstName: name } },
+      }
+    : { text: `Added ${name} as a customer.` };

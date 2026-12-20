@@ -1,7 +1,9 @@
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import type { ErrorMap } from '@orpc/contract';
 import { z } from 'zod';
+import { CHAT_ERRORS } from './chatErrors';
 import { InvalidInput } from './common';
+import { LOYALTY_ERRORS } from './loyaltyErrors';
 
 const Permissions = z.object({ permissions: z.array(z.string()) });
 
@@ -144,12 +146,7 @@ export const ERRORS = {
   LEAD_STAGE_IN_USE: { status: 409, data: z.object({ count: z.int() }) },
   INVALID_TAG: { status: 400 },
   TAG_LIMIT: { status: 409 },
-  // Team chat: an archived channel takes no messages; only its admins write in an announcement
-  // channel; the default channel keeps everyone; a bridged app refused the test message.
-  CHANNEL_ARCHIVED: { status: 409 },
-  POSTING_RESTRICTED: { status: 403 },
-  DEFAULT_CHANNEL: { status: 409 },
-  BRIDGE_REFUSED: { status: 400, data: z.object({ reason: z.string() }) },
+  ...CHAT_ERRORS,
   /** A member keeps at most FAVORITES_MAX favorites. */
   FAVORITE_LIMIT: { status: 409 },
   /** An app's request on the consent page: expired, altered, or another member's. */
@@ -183,6 +180,44 @@ export const ERRORS = {
   INVALID_CATEGORY: { status: 400 },
   CATEGORY_HAS_CHILDREN: { status: 409 },
   INVALID_PRODUCT: { status: 400 },
+  // A document would take a place's stock below 0 (`stockMoves.replace` with `requireStock`).
+  INSUFFICIENT_STOCK: {
+    status: 409,
+    data: z.object({
+      productId: z.string(),
+      branchId: z.string().nullable(),
+      departmentId: z.string().nullable(),
+      /** The shelf and lot that ran short, when one did; null for the place as a whole. */
+      locationId: z.string().nullable().optional(),
+      lotId: z.string().nullable().optional(),
+      /** What there was to take: on hand less what others reserved. */
+      remainder: z.number(),
+    }),
+  },
+  // A shelf still holds stock: move it out before archiving the shelf.
+  LOCATION_IN_USE: { status: 409, data: z.object({ count: z.number() }) },
+  // A serial number in stock already came in again (`stockMoves.replace`).
+  SERIAL_IN_STOCK: {
+    status: 409,
+    data: z.object({ productId: z.string(), number: z.string() }),
+  },
+  // A serial-tracked product came in without its serial number, or in part of a unit
+  // (`stockMoves.replace`): each unit comes in whole, under its own number.
+  SERIAL_NUMBER_REQUIRED: { status: 400, data: z.object({ productId: z.string() }) },
+  // A stock place names a unit that is not a branch (`branchId`) or a department
+  // (`departmentId`) of the organisation; `id` is the unit asked for.
+  INVALID_STOCK_PLACE: {
+    status: 400,
+    data: z.object({ field: z.string(), id: z.string() }),
+  },
+  // Goods coming in with no branch and no department, while the organisation keeps stock at
+  // branches or departments: the empty place is the single warehouse of an organisation with one.
+  EMPTY_STOCK_PLACE: { status: 409 },
+  // A branch or department that holds stock or shelves: move the stock out first.
+  UNIT_HOLDS_STOCK: { status: 409 },
+  // With the accounting plugin installed, stock is adjusted by hand there, not with
+  // `productInventories.set` or `increase`.
+  STOCK_KEPT_BY_ACCOUNTING: { status: 403 },
   PLUGIN_NOT_INSTALLED: { status: 400 },
 
   // Files.
@@ -218,16 +253,7 @@ export const ERRORS = {
   NOT_REFUNDABLE: { status: 409 },
   PARTIAL_NOT_SUPPORTED: { status: 409 },
 
-  // Loyalty: a spend or a negative adjustment above what the owner may spend (`available`), a
-  // reversal above what is left of its entry (`left`), a dedupe key sent again with another
-  // request, a plugin the programme doesn't name, an archived programme, and setTier where the
-  // tiers follow thresholds.
-  INSUFFICIENT_POINTS: { status: 409, data: z.object({ available: z.int() }) },
-  REVERSE_EXCEEDS: { status: 409, data: z.object({ left: z.int() }) },
-  DEDUPE_MISMATCH: { status: 409 },
-  SOURCE_NOT_ALLOWED: { status: 403 },
-  PROGRAM_ARCHIVED: { status: 409 },
-  TIER_BY_THRESHOLD: { status: 409 },
+  ...LOYALTY_ERRORS,
 
   // Broadcasts: the action doesn't fit where the broadcast stands (`status`), it lacks what
   // sending needs (`missing`), it names a placeholder that doesn't exist, or nobody can get it.

@@ -5,7 +5,7 @@ type Translate = TFunction<'product'>;
 
 /** A save failure about one field; `productId` is the product that already has the code. */
 interface ProductFieldError {
-  field: 'code' | 'barcodes' | 'categoryId' | 'plugins' | 'imageIds';
+  field: 'code' | 'categoryId' | 'plugins' | 'imageIds';
   message: string;
   productId?: string;
 }
@@ -16,16 +16,6 @@ export const productFieldError = (error: unknown, t: Translate): ProductFieldErr
     return {
       field: 'code',
       message: t('errors.code-exists', 'Another product has this code.'),
-      productId: error.data.id,
-    };
-  }
-
-  if (isApiError(error, 'TAKEN') && error.data.field === 'barcodes') {
-    return {
-      field: 'barcodes',
-      message: t('errors.barcode-taken', 'Another product has barcode {{barcodes}}.', {
-        barcodes: error.data.values?.join(', ') ?? '',
-      }),
       productId: error.data.id,
     };
   }
