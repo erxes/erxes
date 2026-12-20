@@ -37,6 +37,15 @@ export class CoreTokenError extends Error {
 }
 
 /**
+ * Whether a failed core call is core's answer (a 4xx: the input, the record, the stock) rather
+ * than core not being reached (no answer, a timeout from the call's `signal`, a 5xx, or core
+ * refusing the plugin's own token). A till sells on when core is not reached and sends the
+ * document later; it never sells past core's answer.
+ */
+export const coreAnswered = (error: unknown): error is ORPCError<string, unknown> =>
+  error instanceof ORPCError && error.status >= 400 && error.status < 500 && error.status !== 401;
+
+/**
  * For `.catch()` on a core call in a plugin procedure:
  * `core.forOrg(orgId).customers.get({ id }).catch(passCoreError('customers'))`.
  * Core's answer to the request (a 4xx: `INVALID_INPUT` with its issues' paths, `NOT_FOUND`,
@@ -47,12 +56,7 @@ export class CoreTokenError extends Error {
 export const passCoreError =
   (what: string) =>
   (error: unknown): never => {
-    if (
-      error instanceof ORPCError &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      error.status !== 401
-    ) {
+    if (coreAnswered(error)) {
       throw new ORPCError(error.code, {
         status: error.status,
         message: error.message,
@@ -169,6 +173,27 @@ const pluginTokens = (
   };
 };
 
+/**
+ * A call's wait for its token, cut by the call's own `signal`: a till's deadline covers the token
+ * request too. The request itself runs on, since other calls share it.
+ */
+const until = <T>(shared: Promise<T>, signal: AbortSignal) => {
+  signal.throwIfAborted();
+
+  return new Promise<T>((resolve, reject) => {
+    // A timeout's reason is a TimeoutError, an abort()'s an AbortError, unless the caller gave one.
+    const stop = () =>
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : new Error('The call was aborted', { cause: signal.reason }),
+      );
+
+    signal.addEventListener('abort', stop, { once: true });
+    shared.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+};
+
 export const createCoreClient = (options: CoreClientOptions) => {
   const fetcher = options.fetch ?? globalThis.fetch;
   const base = options.coreUrl.replace(/\/+$/, '');
@@ -190,11 +215,13 @@ export const createCoreClient = (options: CoreClientOptions) => {
             return fetcher(new Request(request, body ? { headers, body } : { headers }), init);
           };
 
-          const token = await tokenFor(org);
+          const token = await until(tokenFor(org), request.signal);
           const response = await send(token);
 
           // Core refused a token it issued (its signing key replaced): once more with a new one.
-          return response.status === 401 ? send(await tokenFor(org, token)) : response;
+          return response.status === 401
+            ? send(await until(tokenFor(org, token), request.signal))
+            : response;
         },
       }),
     );
