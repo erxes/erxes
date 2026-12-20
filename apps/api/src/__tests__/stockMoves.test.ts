@@ -9,7 +9,7 @@ describe('stock moves', { timeout: 120_000 }, () => {
 
   const ids = { latte: '', tea: '', ub: '', sales: '' };
 
-  /** The balance of one product in UB/Sales as `remainder/cost/soonIn/soonOut`. */
+  /** The balance of one product in UB/Sales as `remainder/soonIn/soonOut`. */
   const balance = async (productId: string) => {
     const { data } = await t.owner().productInventories.list({
       productIds: productId,
@@ -17,7 +17,7 @@ describe('stock moves', { timeout: 120_000 }, () => {
       departmentId: ids.sales,
     });
 
-    return data.map((row) => `${row.remainder}/${row.cost}/${row.soonIn}/${row.soonOut}`);
+    return data.map((row) => `${row.remainder}/${row.soonIn}/${row.soonOut}`);
   };
 
   const place = () => ({ branchId: ids.ub, departmentId: ids.sales });
@@ -38,26 +38,26 @@ describe('stock moves', { timeout: 120_000 }, () => {
       docId: 'r1',
       version: 1,
       lines: [
-        { productId: ids.latte, ...place(), count: 6, cost: 600 },
-        { productId: ids.latte, ...place(), count: 4, cost: 400 },
+        { productId: ids.latte, ...place(), count: 6 },
+        { productId: ids.latte, ...place(), count: 4 },
         { productId: ids.tea, ...place(), count: 3 },
       ],
     });
 
     expect(received.result).toBe('applied');
-    expect(await balance(ids.latte)).toEqual(['10/1000/0/0']);
-    expect(await balance(ids.tea)).toEqual(['3/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['10/0/0']);
+    expect(await balance(ids.tea)).toEqual(['3/0/0']);
 
     // Edited: only the difference reaches the balance; tea is gone from it.
     await hr.stockMoves.replace({
       docType: 'receipt',
       docId: 'r1',
       version: 2,
-      lines: [{ productId: ids.latte, ...place(), count: 8, cost: 800 }],
+      lines: [{ productId: ids.latte, ...place(), count: 8 }],
     });
 
-    expect(await balance(ids.latte)).toEqual(['8/800/0/0']);
-    expect(await balance(ids.tea)).toEqual(['0/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['8/0/0']);
+    expect(await balance(ids.tea)).toEqual(['0/0/0']);
 
     // Direct writes and documents share the balance.
     await hr.productInventories.increase({
@@ -65,12 +65,12 @@ describe('stock moves', { timeout: 120_000 }, () => {
       items: [{ productId: ids.latte, diffCount: 2 }],
     });
 
-    expect(await balance(ids.latte)).toEqual(['10/800/0/0']);
+    expect(await balance(ids.latte)).toEqual(['10/0/0']);
 
     // Cancelled: no lines takes the document's moves back out.
     await hr.stockMoves.replace({ docType: 'receipt', docId: 'r1', version: 3, lines: [] });
 
-    expect(await balance(ids.latte)).toEqual(['2/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['2/0/0']);
   });
 
   it('takes a retried version once and skips an older one', async () => {
@@ -84,11 +84,11 @@ describe('stock moves', { timeout: 120_000 }, () => {
 
     expect((await hr.stockMoves.replace({ ...sale, version: 5 })).result).toBe('applied');
     expect((await hr.stockMoves.replace({ ...sale, version: 5 })).result).toBe('unchanged');
-    expect(await balance(ids.latte)).toEqual(['1/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['1/0/0']);
 
     // A late call from before the sale never undoes it.
     expect((await hr.stockMoves.replace({ ...sale, version: 4, lines: [] })).result).toBe('stale');
-    expect(await balance(ids.latte)).toEqual(['1/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['1/0/0']);
   });
 
   it('refuses a document that would take a place below 0, writing nothing', async () => {
@@ -116,7 +116,7 @@ describe('stock moves', { timeout: 120_000 }, () => {
       code: 'INSUFFICIENT_STOCK',
       data: { productId: ids.latte, branchId: ids.ub, departmentId: ids.sales, remainder: 0 },
     });
-    expect(await balance(ids.latte)).toEqual(['0/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['0/0/0']);
 
     // Without requireStock it may go below 0, as a sale already made must count.
     await hr.stockMoves.replace({
@@ -126,7 +126,7 @@ describe('stock moves', { timeout: 120_000 }, () => {
       lines: [{ productId: ids.latte, ...place(), count: -2 }],
     });
 
-    expect(await balance(ids.latte)).toEqual(['-2/0/0/0']);
+    expect(await balance(ids.latte)).toEqual(['-2/0/0']);
   });
 
   it('lists the moves behind a balance, with their document', async () => {

@@ -50,7 +50,6 @@ export const linesOf = (lines: StockMoveLine[]): Line[] => {
     expiresOn: line.expiresOn ?? null,
     madeOn: line.madeOn ?? null,
     count: line.count,
-    cost: line.cost,
     soonIn: line.soonIn,
     soonOut: line.soonOut,
   }));
@@ -191,7 +190,6 @@ const pickOrder = (holding: Holding) =>
 /** A line's share of its amounts for `count` of it. */
 const share = (line: Line, count: number): Amounts => ({
   count,
-  cost: count === line.count ? line.cost : (line.cost * count) / line.count,
   soonIn: 0,
   soonOut: 0,
 });

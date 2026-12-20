@@ -261,7 +261,7 @@ describe('stock lots, shelves and reservations', { timeout: 120_000 }, () => {
       docId: 'rice-1',
       version: 1,
       date: '2026-01-10T00:00:00Z',
-      lines: [{ productId: rice, ...place(), count: 10, cost: 1000 }],
+      lines: [{ productId: rice, ...place(), count: 10 }],
     });
     await hr.stockMoves.replace({
       docType: 'order',
@@ -275,7 +275,7 @@ describe('stock lots, shelves and reservations', { timeout: 120_000 }, () => {
     const now = await owner.stockMoves.totals({ productIds: rice });
     const others = await owner.stockMoves.totals({ productIds: rice, exceptSource: 'hr' });
 
-    expect(asOf.data).toEqual([expect.objectContaining({ count: 10, cost: 1000 })]);
+    expect(asOf.data).toEqual([expect.objectContaining({ count: 10 })]);
     expect(now.data).toEqual([expect.objectContaining({ count: 6 })]);
     expect(others.data).toEqual([]);
 

@@ -35,7 +35,6 @@ const movesWithDocuments = (client: Db) =>
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
       count: stockMoves.count,
-      cost: stockMoves.cost,
       soonIn: stockMoves.soonIn,
       soonOut: stockMoves.soonOut,
       date: stockMoves.date,
@@ -93,7 +92,6 @@ export const stockTotals = async (client: Db, query: z.infer<typeof StockTotalQu
       branchId: stockMoves.branchId,
       departmentId: stockMoves.departmentId,
       count: sumOf(stockMoves.count),
-      cost: sumOf(stockMoves.cost),
       soonIn: sumOf(stockMoves.soonIn),
       soonOut: sumOf(stockMoves.soonOut),
     })
