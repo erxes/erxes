@@ -345,6 +345,11 @@ export const PLUGIN_SCOPES = [
   'activities:write',
   /** Run its agents (`manifest.agents`) on the organisation's AI provider and API keys. */
   'agents:run',
+  /**
+   * Chat as the organisation's members in an app the plugin signs them in to (a mobile app):
+   * `POST /plugins/member-token` gives a token that opens team chat only, as one active member.
+   */
+  'chat:members',
   'customers:read',
   'customers:write',
   'audit:write',

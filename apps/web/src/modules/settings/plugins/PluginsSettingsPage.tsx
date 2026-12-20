@@ -22,6 +22,7 @@ import { useCan, useSession } from '~/modules/auth/session';
 const SCOPE_LABELS: Record<string, string> = {
   'activities:write': 'Add entries to customer and company timelines',
   'agents:run': 'Run its AI employees on your AI provider',
+  'chat:members': 'Let team members chat from its app, as themselves',
   'audit:write': 'Record its changes in the audit log',
   'customers:read': 'Read and search customers and companies',
   'customers:write': 'Create and edit customers and companies',

@@ -164,6 +164,8 @@ export * from './pluginRelations';
 
 export * from './pluginTranslations';
 
+export * from './pluginMemberChat';
+
 export * from './pluginReads';
 
 export * from './pluginTransfer';

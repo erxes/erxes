@@ -1,6 +1,6 @@
 {
   "name": "@erxes/core-contract",
-  "version": "0.1.0-v2.68",
+  "version": "0.1.0-v2.69",
   "private": false,
   "description": "erxes core API contract (/core/v1) and event schemas, shared by core and plugins",
   "license": "AGPL-3.0-only",
@@ -127,6 +127,7 @@
     "./pluginAssistant": "./src/pluginAssistant.ts",
     "./pluginIntegrations": "./src/pluginIntegrations.ts",
     "./pluginJobs": "./src/pluginJobs.ts",
+    "./pluginMemberChat": "./src/pluginMemberChat.ts",
     "./pluginReads": "./src/pluginReads.ts",
     "./pluginRelations": "./src/pluginRelations.ts",
     "./plugins": "./src/plugins.ts",
@@ -284,6 +285,7 @@
       "./pluginAssistant": "./dist/pluginAssistant.js",
       "./pluginIntegrations": "./dist/pluginIntegrations.js",
       "./pluginJobs": "./dist/pluginJobs.js",
+      "./pluginMemberChat": "./dist/pluginMemberChat.js",
       "./pluginReads": "./dist/pluginReads.js",
       "./pluginRelations": "./dist/pluginRelations.js",
       "./plugins": "./dist/plugins.js",
