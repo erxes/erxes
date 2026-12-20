@@ -24,6 +24,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
+import type { ChatArtifact, ChatExternalAuthor } from './chatValues';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { integrationConnections, integrationSubscriptions } from './integrations';
@@ -129,12 +130,6 @@ export const chatMembers = pgTable(
   ],
 );
 
-/** Who wrote a message that came over a bridge. */
-export interface ChatExternalAuthor {
-  name: string;
-  avatarUrl?: string;
-}
-
 /**
  * A message. A reply in a thread names its first message in `threadId`. A message from a bridged
  * app has no `userId`: `author` says who wrote it and `externalId` keeps it from arriving twice.
@@ -155,6 +150,7 @@ export const chatMessages = pgTable(
     body: text().notNull(),
     mentions: textList(),
     fileIds: textList(),
+    artifacts: jsonb().$type<ChatArtifact[]>().default([]).notNull(),
     replyCount: integer().default(0).notNull(),
     lastReplyAt: timestamptz(),
     pinnedAt: timestamptz(),

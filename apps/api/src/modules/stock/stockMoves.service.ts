@@ -74,7 +74,6 @@ const movesOf = async (client: Db, documentId: string) =>
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
       count: stockMoves.count,
-      cost: stockMoves.cost,
       soonIn: stockMoves.soonIn,
       soonOut: stockMoves.soonOut,
       date: stockMoves.date,

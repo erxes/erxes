@@ -16,7 +16,6 @@ export const ProductInventory = createSelectSchema(productInventories, {
   branchId: () => Id.nullable(),
   departmentId: () => Id.nullable(),
   remainder: amount,
-  cost: amount,
   soonIn: amount,
   soonOut: amount,
   updatedAt: isoDate,
@@ -25,7 +24,6 @@ export const ProductInventory = createSelectSchema(productInventories, {
   branchId: true,
   departmentId: true,
   remainder: true,
-  cost: true,
   soonIn: true,
   soonOut: true,
   updatedAt: true,
@@ -51,7 +49,6 @@ export type PlaceInventory = z.infer<typeof PlaceInventory>;
 export const ProductRemainder = z.object({
   productId: Id,
   remainder: z.number().nullable(),
-  cost: z.number().nullable(),
   soonIn: z.number().nullable(),
   soonOut: z.number().nullable(),
   expired: z.number().nullable(),
@@ -62,7 +59,7 @@ export type ProductRemainder = z.infer<typeof ProductRemainder>;
 
 /**
  * A product's stock as a customer may hear it (3.x's `toProductStockView`): the total and the
- * total per branch, never the cost, and never what is in expired or held lots. `stockTracked` is false
+ * total per branch, never what is in expired or held lots. `stockTracked` is false
  * for a product without stock rows, which is not the same as sold out.
  */
 export const ProductStock = z.object({
@@ -135,7 +132,7 @@ export const productInventoriesContract = {
       path: '/product-inventories/stock',
       summary: "Get products' stock by branch",
       description:
-        "Each product's stock in total and by branch, without cost or expired and held lots: `?ids=a,b`",
+        "Each product's stock in total and by branch, without expired and held lots: `?ids=a,b`",
     })
     .input(z.object({ ids: IdList }))
     .output(z.object({ data: z.array(ProductStock).max(100) })),
@@ -154,7 +151,6 @@ export const productInventoriesContract = {
             z.object({
               productId: Id,
               remainder: z.number().optional(),
-              cost: z.number().optional(),
               soonIn: z.number().optional(),
               soonOut: z.number().optional(),
             }),
@@ -179,7 +175,6 @@ export const productInventoriesContract = {
             z.object({
               productId: Id,
               diffCount: z.number().optional(),
-              diffCost: z.number().optional(),
               diffSoonIn: z.number().optional(),
               diffSoonOut: z.number().optional(),
             }),

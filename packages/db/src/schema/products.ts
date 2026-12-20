@@ -221,8 +221,6 @@ export const productInventories = pgTable(
     departmentId: text(),
     /** How many are in stock, in the product's unit. */
     remainder: doublePrecision(),
-    /** Their cost, in the organisation's currency (plain decimal, as accounting keeps it). */
-    cost: doublePrecision(),
     /** Ordered in, not yet received. */
     soonIn: doublePrecision(),
     /** Promised out, not yet sent. */

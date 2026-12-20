@@ -105,3 +105,5 @@ export * from './loyalty';
 export * from './publishedArtifacts';
 
 export * from './chat';
+
+export type * from './chatValues';

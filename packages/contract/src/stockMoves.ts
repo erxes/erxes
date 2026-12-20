@@ -30,7 +30,6 @@ export const StockMoveLine = z.object({
   madeOn: z.iso.date().optional(),
   /** In above 0, out below. */
   count: z.number().optional(),
-  cost: z.number().optional(),
   soonIn: z.number().optional(),
   soonOut: z.number().optional(),
 });
@@ -74,7 +73,6 @@ const MoveRow = createSelectSchema(stockMoves, { date: isoDate, createdAt: isoDa
   locationId: true,
   lotId: true,
   count: true,
-  cost: true,
   soonIn: true,
   soonOut: true,
   date: true,
@@ -136,7 +134,6 @@ export const StockTotal = createSelectSchema(stockMoves).pick({
   branchId: true,
   departmentId: true,
   count: true,
-  cost: true,
   soonIn: true,
   soonOut: true,
 });

@@ -1,0 +1,1 @@
+ALTER TABLE "core_chat_messages" ADD COLUMN "artifacts" jsonb DEFAULT '[]'::jsonb NOT NULL;

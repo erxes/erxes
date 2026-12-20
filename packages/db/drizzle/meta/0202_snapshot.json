@@ -1,5 +1,5 @@
 {
-  "id": "4cbf0bf0-7b33-43f2-8577-8828a3b008e1",
+  "id": "65779d76-0c49-4cfd-9285-bb2ef3b24597",
   "prevId": "3646401a-bf00-4663-b0d1-c0ba3abbeb30",
   "version": "7",
   "dialect": "postgresql",
@@ -14779,27 +14779,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "avatar_body": {
-          "name": "avatar_body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'squircle'"
-        },
-        "avatar_color": {
-          "name": "avatar_color",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'blue'"
-        },
-        "avatar_expression": {
-          "name": "avatar_expression",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'attentive'"
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -14924,18 +14903,6 @@
         "core_agents_monthly_token_limit_check": {
           "name": "core_agents_monthly_token_limit_check",
           "value": "\"core_agents\".\"monthly_token_limit\" IS NULL OR \"core_agents\".\"monthly_token_limit\" > 0"
-        },
-        "core_agents_avatar_body_check": {
-          "name": "core_agents_avatar_body_check",
-          "value": "\"core_agents\".\"avatar_body\" IN ('circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'drop')"
-        },
-        "core_agents_avatar_color_check": {
-          "name": "core_agents_avatar_color_check",
-          "value": "\"core_agents\".\"avatar_color\" IN ('ink', 'brown', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink', 'grey')"
-        },
-        "core_agents_avatar_expression_check": {
-          "name": "core_agents_avatar_expression_check",
-          "value": "\"core_agents\".\"avatar_expression\" IN ('neutral', 'attentive', 'surprised', 'excited', 'happy', 'laughing', 'angry', 'sad', 'scared', 'wary', 'confused', 'curious', 'proud', 'shy', 'bored', 'sleepy')"
         },
         "core_agents_provider_check": {
           "name": "core_agents_provider_check",
@@ -22244,6 +22211,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "artifacts": {
+          "name": "artifacts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "reply_count": {
           "name": "reply_count",

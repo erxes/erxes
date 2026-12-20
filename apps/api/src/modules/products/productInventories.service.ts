@@ -89,7 +89,7 @@ const placeColumns = (place: Place) => ({
 });
 
 /** A line of a document at one place: no shelf, no lot. */
-type PlaceLine = Pick<StockMoveLine, 'productId' | 'count' | 'cost' | 'soonIn' | 'soonOut'>;
+type PlaceLine = Pick<StockMoveLine, 'productId' | 'count' | 'soonIn' | 'soonOut'>;
 
 /** The place's rows of these products, made empty where there is none, locked. */
 const rowsAt = async (client: Db, place: Place, productIds: string[]) => {
@@ -101,7 +101,6 @@ const rowsAt = async (client: Db, place: Place, productIds: string[]) => {
         productId,
         ...placeColumns(place),
         remainder: 0,
-        cost: 0,
         soonIn: 0,
         soonOut: 0,
       })),
@@ -141,7 +140,6 @@ export const setInventories = async (
     items: {
       productId: string;
       remainder?: number;
-      cost?: number;
       soonIn?: number;
       soonOut?: number;
     }[];
@@ -181,7 +179,6 @@ export const setInventories = async (
       return {
         productId: item.productId,
         count: diff(item.remainder, row?.remainder),
-        cost: diff(item.cost, row?.cost),
         soonIn: diff(item.soonIn, row?.soonIn),
         soonOut: diff(item.soonOut, row?.soonOut),
       };
@@ -199,7 +196,6 @@ export const increaseInventories = async (
     items: {
       productId: string;
       diffCount?: number;
-      diffCost?: number;
       diffSoonIn?: number;
       diffSoonOut?: number;
     }[];
@@ -214,7 +210,6 @@ export const increaseInventories = async (
     input.items.map((item) => ({
       productId: item.productId,
       count: item.diffCount,
-      cost: item.diffCost,
       soonIn: item.diffSoonIn,
       soonOut: item.diffSoonOut,
     })),
@@ -247,7 +242,6 @@ export const productRemainders = async (
         .select({
           productId: products.id,
           remainder: inventory.remainder,
-          cost: inventory.cost,
           soonIn: inventory.soonIn,
           soonOut: inventory.soonOut,
         })
@@ -258,7 +252,6 @@ export const productRemainders = async (
         .select({
           productId: products.id,
           remainder: total(inventory.remainder),
-          cost: total(inventory.cost),
           soonIn: total(inventory.soonIn),
           soonOut: total(inventory.soonOut),
         })
@@ -293,8 +286,8 @@ export const productRemainders = async (
 
 /**
  * 3.x's `toProductStockView`: the total and each branch's total over its departments, with the
- * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost and
- * expired or held lots never show. Unknown products are left out; the rest keep the order asked.
+ * branch's name ('' once it is gone); stock with no branch counts only in the total. Expired
+ * or held lots never show. Unknown products are left out; the rest keep the order asked.
  */
 export const productStock = async (client: Db, ids: string[]) => {
   const wanted = unique(ids);
