@@ -192,6 +192,8 @@ export * from './stockLots';
 
 export * from './stockMoves';
 
+export * from './stockValues';
+
 export * from './supportAccess';
 
 export * from './tags';

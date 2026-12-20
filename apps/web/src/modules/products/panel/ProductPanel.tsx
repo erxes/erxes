@@ -7,6 +7,7 @@ import { ContactPanelIdentity } from '~/modules/side-panel/details/ContactPanelA
 import type { IRecordViewProps } from '~/modules/side-panel/recordView';
 import { SidePanelFailed } from '~/modules/side-panel/SidePanelEmpty';
 import { useSidePanel } from '~/modules/side-panel/useSidePanel';
+import { useStockTab } from '../stock/useStockTab';
 import { useProduct } from '../useProducts';
 import { ProductPageHeader, ProductPanelActions } from './ProductPanelActions';
 import { ProductDescription, ProductPanelDetail } from './ProductPanelDetail';
@@ -16,10 +17,14 @@ import { ProductAvatar } from './ProductPanelImages';
 const DETAIL_TAB = 'detail';
 const DESCRIPTION_TAB = 'description';
 
-/** Detail (its own fields and the Data Extensions ones); a full page adds Description, as for contacts. */
+/**
+ * Detail (its own fields and the Data Extensions ones) and, for goods, Stock; a full page adds
+ * Description, as for contacts.
+ */
 const useProductTabs = (product: ProductWithValues): IRecordSidePanelTab[] => {
   const { t } = useTranslation('common', { keyPrefix: 'side-panel' });
   const expanded = usePanelExpanded();
+  const stockTab = useStockTab(product);
 
   const tabs: IRecordSidePanelTab[] = [
     {
@@ -28,6 +33,7 @@ const useProductTabs = (product: ProductWithValues): IRecordSidePanelTab[] => {
       icon: IconId,
       content: <ProductPanelDetail product={product} />,
     },
+    ...stockTab,
   ];
 
   if (!expanded) return tabs;

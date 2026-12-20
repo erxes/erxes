@@ -17,6 +17,7 @@ import {
   CodeRow,
   newProductSchema,
   PriceRow,
+  StockTrackingRow,
   type TNewProduct,
 } from './ProductPanelNewRows';
 
@@ -45,6 +46,7 @@ const useProductSave = (
         currency: values.currency,
         values: data.values,
         unit: values.unit,
+        stockTracking: values.stockTracking,
       });
 
       showCreated(created.id);
@@ -95,6 +97,7 @@ export const ProductPanelNew = () => {
       currency: organization.currency,
       code: '',
       categoryId: null,
+      stockTracking: 'none',
     },
   });
 
@@ -158,6 +161,7 @@ export const ProductPanelNew = () => {
         <Input {...form.register('unit')} maxLength={20} variant="bordered" text="sm" />
       </PanelFormRow>
       <PriceRow />
+      <StockTrackingRow />
       <CreateValues asked={data.asked} draft={data.draft} disabled={saving} />
     </NewContactForm>
   );
