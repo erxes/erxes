@@ -4,12 +4,10 @@ import { IconArchive, IconSpeakerphone } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn, Empty, Skeleton, Spinner } from 'erxes-ui';
 import { Suspense } from 'react';
-import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router-dom';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { paths } from '~/lib/paths';
-import { ChannelHeader, DETAILS_TABS, type DetailsTab } from './ChannelHeader';
+import { ChannelHeader } from './ChannelHeader';
+import { type DetailsTab, useChatNav } from './chatState';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
 import { ThreadPanel } from './ThreadPanel';
@@ -28,7 +26,7 @@ const DetailsPanel = lazyNamed<
 >(() => import('./DetailsPanel'), 'DetailsPanel');
 
 const PanelLoading = () => (
-  <div className="flex w-full items-start justify-center border-l bg-background p-8 md:w-96 md:shrink-0">
+  <div className="flex w-full items-start justify-center bg-background p-8 @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
     <Spinner />
   </div>
 );
@@ -42,7 +40,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
 
   if (channel.archivedAt)
     return (
-      <div className="mx-5 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+      <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
         <IconArchive className="size-4 shrink-0" />
         {t('archived-note', 'This channel is archived: you can read it, but nobody writes here.')}
       </div>
@@ -50,7 +48,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
 
   if (!channel.membership)
     return (
-      <div className="mx-5 mb-4 flex flex-col items-center gap-2 rounded-xl border bg-muted/50 px-4 py-4 text-center">
+      <div className="mx-4 mb-4 flex flex-col items-center gap-2 rounded-xl border bg-muted/50 px-4 py-4 text-center">
         <p className="text-sm text-foreground">
           {t('previewing', 'You are looking at {{name}}', { name: title })}
         </p>
@@ -62,7 +60,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
 
   if (!channel.canPost)
     return (
-      <div className="mx-5 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+      <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
         <IconSpeakerphone className="size-4 shrink-0" />
         {t('announcement-note', 'Only admins post here. Reply in a thread to join in.')}
       </div>
@@ -80,7 +78,6 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
 
 const Loading = () => (
   <div className="flex flex-1 flex-col gap-4 p-5">
-    <Skeleton className="h-6 w-48" />
     {[0, 1, 2, 3].map((row) => (
       <div key={row} className="flex gap-3">
         <Skeleton className="size-9" />
@@ -93,7 +90,8 @@ const Loading = () => (
   </div>
 );
 
-const Missing = ({ error }: { error: unknown }) => {
+/** The open conversation was deleted, or the member can no longer see it. */
+const Missing = ({ error, onBack }: { error: unknown; onBack: () => void }) => {
   const { t } = useTranslation('chat');
 
   return (
@@ -106,7 +104,7 @@ const Missing = ({ error }: { error: unknown }) => {
         </Empty.Title>
       </Empty.Header>
       <Empty.Content>
-        <Button variant="outline" render={<Link to={paths.chat.home} />}>
+        <Button variant="outline" onClick={onBack}>
           {t('back-to-chat', 'Back to chat')}
         </Button>
       </Empty.Content>
@@ -114,92 +112,61 @@ const Missing = ({ error }: { error: unknown }) => {
   );
 };
 
-/** In place of the messages while no conversation is open: loading, gone, or none yet. */
-const NotOpen = ({
-  query,
-  waiting,
-}: {
-  query: { isError: boolean; error: unknown };
-  waiting: boolean;
-}) => {
-  const { t } = useTranslation('chat');
-
-  if (query.isError) return <Missing error={query.error} />;
-
-  if (waiting) return <Loading />;
-
-  return (
-    <p className="m-auto text-sm text-muted-foreground">
-      {t('no-conversations', 'No conversations yet')}
-    </p>
-  );
-};
-
 /**
- * `/chat` and `/chat/:channelId`: one page, so its title bar stays put while conversations load
- * and change. `/chat` opens `landingId`.
+ * One conversation in the chat panel, with its thread or details beside it when the panel is wide
+ * enough, or over it when it is not.
  */
-export const ChannelPage = ({ landingId }: { landingId: string | null | undefined }) => {
-  const { channelId } = useParams();
+export const ChannelView = ({ channelId, onClose }: { channelId: string; onClose: () => void }) => {
+  const nav = useChatNav();
   const channel = useChannel(channelId);
-  const [thread, setThread] = useQueryState('thread');
-  // Not `panel`: that one opens core's side panel.
-  const [panel, setPanel] = useQueryState('details', parseAsStringLiteral(DETAILS_TABS));
   const data = channel.data;
-  const side = Boolean(data && (thread ?? panel));
-
-  const openThread = (id: string) => {
-    void setPanel(null);
-    void setThread(id);
-  };
+  const side = Boolean(data && (nav.thread ?? nav.details));
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      {!channelId && landingId && <Navigate to={paths.chat.channel(landingId)} replace />}
       <section
         className={cn(
           'min-h-0 min-w-0 flex-1 flex-col bg-background',
-          side ? 'hidden md:flex' : 'flex',
+          side ? 'hidden @5xl/record-panel:flex' : 'flex',
         )}
       >
         <ChannelHeader
           channel={data}
-          onDetails={(tab) => {
-            void setThread(null);
-            void setPanel(panel === tab ? null : tab);
-          }}
+          onBack={nav.home}
+          onClose={onClose}
+          onDetails={(tab) => nav.showDetails(nav.details === tab ? null : tab)}
         />
-        {data ? (
+        {data && (
           <>
             <MessageList
               key={data.id}
               channel={data}
-              highlightId={thread}
-              onOpenThread={openThread}
+              highlightId={nav.thread}
+              onOpenThread={nav.openThread}
             />
             <Footer channel={data} />
           </>
-        ) : (
-          <NotOpen query={channel} waiting={Boolean(channelId) || landingId !== null} />
         )}
+        {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
+        {channel.isPending && <Loading />}
       </section>
-      {data && thread && (
+      {data && nav.thread && (
         <ThreadPanel
-          key={thread}
+          key={nav.thread}
           channel={data}
-          threadId={thread}
-          onClose={() => void setThread(null)}
+          threadId={nav.thread}
+          onClose={() => nav.openThread(null)}
         />
       )}
-      {data && !thread && panel && (
+      {data && !nav.thread && nav.details && (
         <Suspense fallback={<PanelLoading />}>
           <DetailsPanel
             key={data.id}
             channel={data}
-            tab={panel}
-            onTab={(tab) => void setPanel(tab)}
-            onClose={() => void setPanel(null)}
-            onOpenThread={openThread}
+            tab={nav.details}
+            onTab={nav.showDetails}
+            onClose={() => nav.showDetails(null)}
+            onOpenThread={nav.openThread}
           />
         </Suspense>
       )}

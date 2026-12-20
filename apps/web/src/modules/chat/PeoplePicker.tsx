@@ -70,6 +70,17 @@ export const PeoplePicker = ({
   const toggle = (id: string) =>
     onValueChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
 
+  // Nobody to pick: a note, not an empty list.
+  if (team.isSuccess && !everyone.length)
+    return (
+      <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+        {t(
+          'no-teammates',
+          'Nobody else is on the team yet. Invite teammates in Settings › Team and roles.',
+        )}
+      </p>
+    );
+
   return (
     <div className="overflow-hidden rounded-lg border">
       <Command>

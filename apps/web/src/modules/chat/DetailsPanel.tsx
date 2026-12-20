@@ -3,7 +3,7 @@ import { Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AboutTab } from './AboutTab';
 import { BridgesTab } from './BridgesTab';
-import { DETAILS_TABS, type DetailsTab } from './ChannelHeader';
+import { DETAILS_TABS, type DetailsTab } from './chatState';
 import { MembersTab } from './MembersTab';
 import { PinnedTab } from './PinnedTab';
 import { PanelTitle } from './ThreadPanel';
@@ -32,7 +32,7 @@ export const DetailsPanel = ({
   return (
     <aside
       aria-label={t('details', 'Details')}
-      className="flex min-h-0 w-full flex-col border-l bg-background md:w-96 md:shrink-0"
+      className="flex min-h-0 w-full flex-col bg-background @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l"
     >
       <PanelTitle title={title} onClose={onClose} />
       <Tabs

@@ -5,9 +5,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Dialog, Empty, InputGroup, Spinner } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '~/lib/paths';
 import { ChannelIcon } from './ChannelIntro';
+import { useChatNav } from './chatState';
 import { useChatAction } from './useChat';
 
 /** A search box with a magnifier, for lists of channels and people. */
@@ -103,7 +102,7 @@ export const BrowseChannelsDialog = ({
   onCreate: () => void;
 }) => {
   const { t } = useTranslation('chat');
-  const navigate = useNavigate();
+  const { openChannel } = useChatNav();
   const { refresh, failed } = useChatAction();
   const [search, setSearch] = useState('');
   const deferred = useDeferredValue(search.trim());
@@ -114,7 +113,7 @@ export const BrowseChannelsDialog = ({
 
   const go = (id: string) => {
     onOpenChange(false);
-    void navigate(paths.chat.channel(id));
+    openChannel(id);
   };
 
   const join = useMutation(

@@ -65,6 +65,10 @@
     "assistant": "Assistant",
     "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
+    "chat": "Chat",
+    "chat-mentions_one": "Chat, {{count}} mention",
+    "chat-mentions_other": "Chat, {{count}} mentions",
+    "chat-unread": "Unread messages",
     "back": "Back"
   },
   "core-modules": {

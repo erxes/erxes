@@ -1,14 +1,18 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
-import { IconX } from '@tabler/icons-react';
-import { Button, IconTip, Spinner } from 'erxes-ui';
+import { IconChevronLeft, IconX } from '@tabler/icons-react';
+import { Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { HeaderAction } from './ChannelHeader';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
 import { useMemberMap } from './Reactions';
 import { channelTitle, useThread } from './useChat';
 
-/** A side panel header: a title, what it belongs to, and a close button. */
+/**
+ * A thread's or details' header: a title, what it belongs to, and the way out. Over the
+ * conversation, that is back to it; beside it, a close button.
+ */
 export const PanelTitle = ({
   title,
   subtitle,
@@ -21,17 +25,24 @@ export const PanelTitle = ({
   const { t } = useTranslation('chat');
 
   return (
-    // On phones the panel covers the page, so it leaves room for the sidebar's expand button too.
-    <div className="flex h-12 shrink-0 items-center gap-2 border-b px-4 max-md:navigation-collapsed:pl-13">
-      <div className="flex min-w-0 flex-1 items-baseline gap-2">
+    <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
+      <div className="contents @5xl/record-panel:hidden">
+        <HeaderAction
+          label={t('back-to-conversation', 'Back to the conversation')}
+          onClick={onClose}
+        >
+          <IconChevronLeft />
+        </HeaderAction>
+      </div>
+      <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
       </div>
-      <IconTip label={t('close', 'Close')}>
-        <Button variant="ghost" size="icon" aria-label={t('close', 'Close')} onClick={onClose}>
+      <div className="hidden @5xl/record-panel:contents">
+        <HeaderAction label={t('close', 'Close')} onClick={onClose}>
           <IconX />
-        </Button>
-      </IconTip>
+        </HeaderAction>
+      </div>
     </div>
   );
 };
@@ -54,7 +65,7 @@ export const ThreadPanel = ({
   return (
     <aside
       aria-label={t('thread', 'Thread')}
-      className="flex min-h-0 w-full flex-col border-l bg-background md:w-96 md:shrink-0"
+      className="flex min-h-0 w-full flex-col bg-background @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l"
     >
       <PanelTitle title={t('thread', 'Thread')} subtitle={subtitle} onClose={onClose} />
       {thread.isPending && (

@@ -3,8 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Dialog } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '~/lib/paths';
+import { useChatNav } from './chatState';
 import { PeoplePicker } from './PeoplePicker';
 import { useChatAction } from './useChat';
 
@@ -20,7 +19,7 @@ export const NewMessageDialog = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation('chat');
-  const navigate = useNavigate();
+  const { openChannel } = useChatNav();
   const { refresh } = useChatAction();
   const [people, setPeople] = useState<string[]>([]);
 
@@ -30,7 +29,7 @@ export const NewMessageDialog = ({
         void refresh();
         setPeople([]);
         onOpenChange(false);
-        void navigate(paths.chat.channel(channel.id));
+        openChannel(channel.id);
       },
     }),
   );

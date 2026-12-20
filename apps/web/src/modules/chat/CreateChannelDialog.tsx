@@ -4,10 +4,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Dialog, InputGroup, Label, Switch, Textarea } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { OptionCards } from '~/components/OptionCards';
-import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { useChatNav } from './chatState';
 import { PeoplePicker } from './PeoplePicker';
 import { useChatAction } from './useChat';
 
@@ -174,7 +173,7 @@ export const CreateChannelDialog = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const { t } = useTranslation('chat');
-  const navigate = useNavigate();
+  const { openChannel } = useChatNav();
   const manages = useCan()('chat.manage');
   const { refresh } = useChatAction();
   const [draft, setDraft] = useState(EMPTY);
@@ -186,7 +185,7 @@ export const CreateChannelDialog = ({
         void refresh();
         setDraft(EMPTY);
         onOpenChange(false);
-        void navigate(paths.chat.channel(channel.id));
+        openChannel(channel.id);
       },
     }),
   );

@@ -7,7 +7,6 @@ export const APPEARANCE_LAYOUTS = ['default', 'notch', 'sidebar'] as const;
 export const APPEARANCE_NAV_POSITIONS = ['start', 'end'] as const;
 
 export const CORE_APP_PATHS = [
-  'chat',
   'contacts',
   'products',
   'automations',

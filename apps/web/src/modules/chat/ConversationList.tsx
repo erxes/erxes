@@ -5,10 +5,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { cn, IconTip, isAiMember, memberName, Sidebar } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
 import { UserAvatar } from '~/components/UserAvatar';
-import { paths } from '~/lib/paths';
 import { ChannelIcon } from './ChannelIntro';
+import { useChatNav } from './chatState';
 import { channelTitle, useChatAction } from './useChat';
 
 const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
@@ -28,14 +27,26 @@ const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
-const ConversationRow = ({ channel, active }: { channel: ChatChannel; active: boolean }) => {
+const ConversationRow = ({
+  channel,
+  active,
+  onOpen,
+}: {
+  channel: ChatChannel;
+  active: boolean;
+  onOpen: () => void;
+}) => {
   const { t } = useTranslation('chat');
   const unread = channel.unreadCount > 0 || channel.mentionCount > 0;
   const title = channelTitle(channel) || t('just-you', 'Just you');
 
   return (
     <Sidebar.MenuItem>
-      <Sidebar.MenuButton isActive={active} render={<Link to={paths.chat.channel(channel.id)} />}>
+      <Sidebar.MenuButton
+        isActive={active}
+        aria-current={active ? 'page' : undefined}
+        onClick={onOpen}
+      >
         <ConversationMark channel={channel} />
         <span
           className={cn(
@@ -91,7 +102,7 @@ const Section = ({
 /** AI employees on the team: one click opens a direct conversation with each. */
 const AgentsSection = () => {
   const { t } = useTranslation('chat');
-  const navigate = useNavigate();
+  const { openChannel } = useChatNav();
   const { refresh, failed } = useChatAction();
   const team = useQuery(memberQueries.team);
   const agents = (team.data?.data ?? []).filter((member) => member.kind === 'agent');
@@ -100,7 +111,7 @@ const AgentsSection = () => {
     orpc.chat.openDirect.mutationOptions({
       onSuccess: (channel) => {
         void refresh();
-        void navigate(paths.chat.channel(channel.id));
+        openChannel(channel.id);
       },
       onError: failed,
     }),
@@ -129,8 +140,8 @@ const AgentsSection = () => {
   );
 };
 
-/** The Chat app's sidebar: starred, channels, direct messages and AI employees. */
-export const ChatSidebar = ({
+/** The member's conversations: starred, channels, direct messages and AI employees. */
+export const ConversationList = ({
   channels,
   onCreateChannel,
   onNewMessage,
@@ -142,7 +153,7 @@ export const ChatSidebar = ({
   onBrowse: () => void;
 }) => {
   const { t } = useTranslation('chat');
-  const { channelId } = useParams();
+  const { channelId, openChannel } = useChatNav();
   const starred = channels.filter((channel) => channel.membership?.starred);
   const rest = channels.filter((channel) => !channel.membership?.starred);
 
@@ -153,7 +164,12 @@ export const ChatSidebar = ({
   const direct = rest.filter((channel) => channel.kind !== 'channel');
 
   const row = (channel: ChatChannel) => (
-    <ConversationRow key={channel.id} channel={channel} active={channel.id === channelId} />
+    <ConversationRow
+      key={channel.id}
+      channel={channel}
+      active={channel.id === channelId}
+      onOpen={() => openChannel(channel.id)}
+    />
   );
 
   return (

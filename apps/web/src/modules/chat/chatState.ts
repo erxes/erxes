@@ -1,0 +1,51 @@
+import { stored } from 'erxes-ui';
+import { useAtom } from 'jotai';
+import { z } from 'zod';
+
+/** The tabs of a conversation's details. */
+export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
+
+export type DetailsTab = (typeof DETAILS_TABS)[number];
+
+export const CHAT_WIDTH = { default: 480, max: 1200 };
+
+/** Chat sits beside every page, open or not, so the member's place in it survives a reload. */
+export const chatOpenState = stored({
+  key: 'erxes:chat:open',
+  schema: z.boolean(),
+  initial: false,
+});
+
+export const chatWidthState = stored({
+  key: 'erxes:chat:width',
+  schema: z.number(),
+  initial: CHAT_WIDTH.default,
+});
+
+/** The open conversation, and its thread or details over it. */
+const ChatView = z.object({
+  channelId: z.string().nullable(),
+  thread: z.string().nullable(),
+  details: z.enum(DETAILS_TABS).nullable(),
+});
+
+type ChatView = z.infer<typeof ChatView>;
+
+const HOME: ChatView = { channelId: null, thread: null, details: null };
+
+const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
+
+/** Where chat is, and the ways to move in it. */
+export const useChatNav = () => {
+  const [view, setView] = useAtom(chatViewState);
+
+  return {
+    ...view,
+    home: () => setView(HOME),
+    openChannel: (channelId: string, thread: string | null = null) =>
+      setView({ channelId, thread, details: null }),
+    openThread: (thread: string | null) => setView((now) => ({ ...now, thread, details: null })),
+    showDetails: (details: DetailsTab | null) =>
+      setView((now) => ({ ...now, thread: null, details })),
+  };
+};

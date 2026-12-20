@@ -1,11 +1,13 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import {
+  IconChevronLeft,
   IconInfoCircle,
   IconPin,
   IconPlugConnected,
   IconStar,
   IconStarFilled,
+  IconX,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, Skeleton } from 'erxes-ui';
@@ -13,16 +15,12 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { ChannelIcon } from './ChannelIntro';
+import type { DetailsTab } from './chatState';
 import { PROVIDERS } from './providers';
 import { channelTitle, useChatAction } from './useChat';
 
-/** The tabs of a conversation's details panel, as `?details=` names them. */
-export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
-
-export type DetailsTab = (typeof DETAILS_TABS)[number];
-
 /** An icon button in the title bar, named by its tooltip. */
-const HeaderAction = ({
+export const HeaderAction = ({
   label,
   pressed,
   onClick,
@@ -95,24 +93,42 @@ const StarButton = ({ channel }: { channel: ChatChannel }) => {
 
 /**
  * A conversation's title bar: its name and topic, its people, bridges, pins and details; a skeleton
- * while the conversation loads. Like PageHeader, it leaves room for the sidebar's expand button
- * while the sidebar is collapsed.
+ * while the conversation loads. While the panel is too narrow for the list beside it, it has the
+ * way back to the list and the panel's close button.
  */
 export const ChannelHeader = ({
   channel,
   onDetails,
+  onBack,
+  onClose,
 }: {
   channel: ChatChannel | undefined;
   onDetails: (tab: DetailsTab) => void;
-}) => (
-  <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-background px-4 navigation-collapsed:pl-13">
-    {channel ? (
-      <HeaderContent channel={channel} onDetails={onDetails} />
-    ) : (
-      <Skeleton className="h-4 w-40" />
-    )}
-  </header>
-);
+  onBack: () => void;
+  onClose: () => void;
+}) => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2">
+      <div className="contents @2xl/record-panel:hidden">
+        <HeaderAction label={t('all-conversations', 'All conversations')} onClick={onBack}>
+          <IconChevronLeft />
+        </HeaderAction>
+      </div>
+      {channel ? (
+        <HeaderContent channel={channel} onDetails={onDetails} />
+      ) : (
+        <Skeleton className="mr-auto h-4 w-40" />
+      )}
+      <div className="contents @2xl/record-panel:hidden">
+        <HeaderAction label={t('close', 'Close')} onClick={onClose}>
+          <IconX />
+        </HeaderAction>
+      </div>
+    </header>
+  );
+};
 
 const HeaderContent = ({
   channel,
@@ -138,36 +154,43 @@ const HeaderContent = ({
         </h1>
       </button>
       {channel.topic && (
-        <p className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground md:block">
+        <p className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @3xl/record-panel:block">
           {channel.topic}
         </p>
       )}
       <div className="ml-auto flex shrink-0 items-center gap-1">
-        {channel.bridges.map((provider) => {
-          const { icon: Icon, name } = PROVIDERS[provider];
+        {/* A narrow panel keeps the people, star and details; the rest are tabs in details. */}
+        <div className="hidden @xl/record-panel:contents">
+          {channel.bridges.map((provider) => {
+            const { icon: Icon, name } = PROVIDERS[provider];
 
-          return (
-            <HeaderAction
-              key={provider}
-              label={t('bridged-to', 'Bridged to {{app}}', { app: name })}
-              onClick={() => onDetails('apps')}
-            >
-              <Icon />
-            </HeaderAction>
-          );
-        })}
+            return (
+              <HeaderAction
+                key={provider}
+                label={t('bridged-to', 'Bridged to {{app}}', { app: name })}
+                onClick={() => onDetails('apps')}
+              >
+                <Icon />
+              </HeaderAction>
+            );
+          })}
+        </div>
         <PeopleButton channel={channel} onOpen={() => onDetails('members')} />
-        <HeaderAction
-          label={t('pinned-messages', 'Pinned messages')}
-          onClick={() => onDetails('pinned')}
-        >
-          <IconPin />
-        </HeaderAction>
+        <div className="hidden @xl/record-panel:contents">
+          <HeaderAction
+            label={t('pinned-messages', 'Pinned messages')}
+            onClick={() => onDetails('pinned')}
+          >
+            <IconPin />
+          </HeaderAction>
+        </div>
         {channel.membership && <StarButton channel={channel} />}
         {channel.kind === 'channel' && channel.canManage && (
-          <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>
-            <IconPlugConnected />
-          </HeaderAction>
+          <div className="hidden @xl/record-panel:contents">
+            <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>
+              <IconPlugConnected />
+            </HeaderAction>
+          </div>
         )}
         <HeaderAction label={t('details', 'Details')} onClick={() => onDetails('about')}>
           <IconInfoCircle />

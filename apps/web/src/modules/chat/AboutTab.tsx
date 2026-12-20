@@ -11,8 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Label, Select, Textarea, useConfirm, useFormat } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { paths } from '~/lib/paths';
+import { useChatNav } from './chatState';
 import { channelSlug } from './CreateChannelDialog';
 import { useChatAction } from './useChat';
 
@@ -138,13 +137,13 @@ const NotifyChoice = ({ channel }: { channel: ChatChannel }) => {
 /** Leaving, hiding, archiving and deleting, each where it applies. */
 const ChannelActions = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
-  const navigate = useNavigate();
+  const { home } = useChatNav();
   const { confirm } = useConfirm();
   const { refresh, failed } = useChatAction();
 
   const away = () => {
     void refresh();
-    void navigate(paths.chat.home);
+    home();
   };
 
   const options = { onError: failed };
