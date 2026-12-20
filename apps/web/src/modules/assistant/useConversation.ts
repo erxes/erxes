@@ -25,15 +25,23 @@ import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, shownView, useThread } from './useThread';
 
-const useRunEnded = (running: boolean, onEnded: () => void) => {
+/**
+ * Calls `onEnded` when a run stops. A run can end before the panel ever shows it running, so a
+ * new reply that changed records (`changedReply`, its key) ends it too. One shown when the
+ * panel mounted doesn't; one that loads after it costs a refetch of the open page.
+ */
+const useRunEnded = (running: boolean, changedReply: string | undefined, onEnded: () => void) => {
   const previous = useRef(running);
+  const handled = useRef(changedReply);
   const ended = useEffectEvent(onEnded);
 
   useEffect(() => {
-    if (previous.current && !running) ended();
+    if ((previous.current && !running) || (!running && changedReply !== handled.current)) ended();
 
     previous.current = running;
-  }, [running]);
+
+    if (!running) handled.current = changedReply;
+  }, [running, changedReply]);
 };
 
 const partsOf = ({
@@ -66,8 +74,9 @@ const actionParts = (
 const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolean) => {
   const client = useQueryClient();
   const setUnread = useSetAtom(assistantUnreadState);
+  const changedReply = transcript.changed ? transcript.messages.at(-1)?.key : undefined;
 
-  useRunEnded(transcript.running, () => {
+  useRunEnded(transcript.running, changedReply, () => {
     if (!open) setUnread(true);
 
     void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
