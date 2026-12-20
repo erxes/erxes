@@ -1,6 +1,8 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
   IconChevronLeft,
   IconInfoCircle,
   IconPin,
@@ -11,11 +13,12 @@ import {
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, Skeleton } from 'erxes-ui';
+import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { ChannelIcon } from './ChannelIntro';
-import type { DetailsTab } from './chatState';
+import { chatFullscreenState, type DetailsTab } from './chatState';
 import { PROVIDERS } from './providers';
 import { channelTitle, useChatAction } from './useChat';
 
@@ -91,6 +94,26 @@ const StarButton = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
+/** Chat over the whole window, and back beside the page; a phone shows it full screen anyway. */
+const FullscreenToggle = () => {
+  const { t } = useTranslation('chat');
+  const [fullscreen, setFullscreen] = useAtom(chatFullscreenState);
+
+  return (
+    <div className="contents max-md:hidden">
+      <HeaderAction
+        label={
+          fullscreen ? t('exit-fullscreen', 'Exit full screen') : t('fullscreen', 'Full screen')
+        }
+        pressed={fullscreen}
+        onClick={() => setFullscreen(!fullscreen)}
+      >
+        {fullscreen ? <IconArrowsMinimize /> : <IconArrowsMaximize />}
+      </HeaderAction>
+    </div>
+  );
+};
+
 /**
  * A conversation's title bar: its name and topic, its people, bridges, pins and details; a skeleton
  * while the conversation loads. While the panel is too narrow for the list beside it, it has the
@@ -121,6 +144,7 @@ export const ChannelHeader = ({
       ) : (
         <Skeleton className="mr-auto h-4 w-40" />
       )}
+      <FullscreenToggle />
       <div className="contents @2xl/record-panel:hidden">
         <HeaderAction label={t('close', 'Close')} onClick={onClose}>
           <IconX />

@@ -1,5 +1,5 @@
 import { stored } from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { atom, useAtom } from 'jotai';
 import { z } from 'zod';
 
 /** The tabs of a conversation's details. */
@@ -15,6 +15,9 @@ export const chatOpenState = stored({
   schema: z.boolean(),
   initial: false,
 });
+
+/** Chat over the whole window instead of beside the page, until the member turns it back. */
+export const chatFullscreenState = atom(false);
 
 export const chatWidthState = stored({
   key: 'erxes:chat:width',

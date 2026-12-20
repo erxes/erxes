@@ -9,7 +9,13 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { HeaderAction } from './ChannelHeader';
 import { ChannelView } from './ChannelView';
-import { CHAT_WIDTH, chatOpenState, chatWidthState, useChatNav } from './chatState';
+import {
+  CHAT_WIDTH,
+  chatFullscreenState,
+  chatOpenState,
+  chatWidthState,
+  useChatNav,
+} from './chatState';
 import { ConversationList } from './ConversationList';
 import { channelTitle, useChannels } from './useChat';
 
@@ -166,11 +172,13 @@ export const ChatDock = ({ open }: { open: boolean }) => {
   const setOpen = useSetAtom(chatOpenState);
   const { channelId } = useChatNav();
   const channels = useChannels();
+  const [fullscreen, setFullscreen] = useAtom(chatFullscreenState);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const show = (which: Dialogs) => (shown: boolean) => setDialog(shown ? which : null);
 
   const close = () => {
     setOpen(false);
+    setFullscreen(false);
     focusToggle();
   };
 
@@ -179,14 +187,26 @@ export const ChatDock = ({ open }: { open: boolean }) => {
       id="chat-dock"
       label={t('chat', 'Chat')}
       hidden={!open}
-      className="absolute top-12 right-2 bottom-2 z-30 rounded-xl border shadow-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:rounded-none max-md:border-0"
+      // Full screen, the panel covers the window, top bar too, until it's turned back.
+      className={
+        fullscreen
+          ? 'z-50'
+          : 'absolute top-12 right-2 bottom-2 z-30 rounded-xl border shadow-xl max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:rounded-none max-md:border-0'
+      }
       width={width}
       maxWidth={CHAT_WIDTH.max}
       onWidthChange={setWidth}
+      expanded={fullscreen}
+      onExpandedChange={setFullscreen}
       expandable={false}
     >
       {/* Clips to the panel's corners; the resize handle, outside it, stays whole. */}
-      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl max-md:rounded-none">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 overflow-hidden',
+          !fullscreen && 'rounded-xl max-md:rounded-none',
+        )}
+      >
         <ListPane
           hidden={Boolean(channelId)}
           channels={channels}
