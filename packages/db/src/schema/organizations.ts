@@ -18,6 +18,13 @@ export interface OrganizationSettings {
   supportAccess?: {
     enabled: boolean;
   };
+  /** Team chat (Settings › Chat); unset parts follow the defaults. */
+  chat?: {
+    /** The AI employees that answer in chat; unset: all of them. */
+    agentIds?: string[];
+    /** Days messages are kept; unset: forever. */
+    retentionDays?: number;
+  };
 }
 
 /**

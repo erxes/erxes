@@ -4,8 +4,8 @@ import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineJob } from '~/modules/jobs/jobs';
 import { CHAT_BRIDGE_QUEUE } from '../names';
-import { keysOf } from './bridges.service';
-import { BridgeRefused, DRIVERS, type Outgoing } from './providers';
+import { bridgeKeys } from './bridges.service';
+import { DRIVERS, type Outgoing, refusalOf } from './senders';
 
 const Payload = z.object({ messageId: z.string(), bridgeId: z.string() });
 
@@ -77,7 +77,10 @@ const load = (orgId: string, { messageId, bridgeId }: z.infer<typeof Payload>) =
 
     return {
       provider: row.bridge.provider,
-      keys: await keysOf(tx, row.bridge),
+      bridged: {
+        keys: (await bridgeKeys(tx, row.bridge)).keys,
+        externalChannelId: row.bridge.externalChannelId,
+      },
       outgoing: outgoingOf({ ...row, fileCount: row.fileIds.length }),
     };
   });
@@ -94,20 +97,34 @@ const settle = (orgId: string, bridgeId: string, lastError: string | null) =>
       .where(and(eq(chatBridges.id, bridgeId), ne(chatBridges.status, 'paused'))),
   );
 
-/** Sends one message over one bridge; the app's refusal marks the bridge failing, then retries. */
+/**
+ * Sends one message over one bridge, through its connection; the app's refusal (or a connection
+ * that is off or gone) marks the bridge failing, then retries.
+ */
 export const chatBridgeJob = defineJob({
   queue: CHAT_BRIDGE_QUEUE,
   payload: Payload,
   retry: { attempts: 6, delay: 15, maxDelay: 1800 },
   async handle({ orgId, payload }) {
-    const found = await load(orgId, payload);
+    const found = await load(orgId, payload).catch(async (error: unknown) => {
+      // The connection is off or gone: say so on the bridge.
+      await settle(
+        orgId,
+        payload.bridgeId,
+        error instanceof Error ? error.message : 'the connection could not be opened',
+      );
+
+      throw error;
+    });
 
     if (!found) return;
 
     try {
-      await DRIVERS[found.provider].send(found.keys, found.outgoing);
+      await DRIVERS[found.provider].send(found.bridged, found.outgoing);
     } catch (error) {
-      if (error instanceof BridgeRefused) await settle(orgId, payload.bridgeId, error.message);
+      const refused = refusalOf(error);
+
+      if (refused) await settle(orgId, payload.bridgeId, refused);
 
       throw error;
     }

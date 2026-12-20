@@ -1,254 +1,290 @@
-import { caller, chatBridges, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
-import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import {
+  caller,
+  chatBridges,
+  chatChannels,
+  type Db,
+  integrationConnections,
+  integrationSubscriptions,
+  newId,
+  requestOrgId,
+  withOrg,
+} from '@erxes/core-db';
+import { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
+import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { randomToken, sha256 } from '~/lib/crypto';
 import { wholeList } from '~/lib/keyset';
-import { logger } from '~/logger';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { appLink } from '~/modules/email/email';
-import { readSecret, saveSecret } from '~/modules/secrets/vault';
+import { keyedOf } from '~/modules/integrations/registry';
+import { connectionKeys } from '~/modules/integrations/subscriptionState';
+import {
+  CHAT_TRIGGER,
+  refreshSubscriptions,
+  subscriptionFor,
+} from '~/modules/integrations/subscriptions';
+import { hookUrl } from '~/modules/integrations/subscriptionSync';
 import { managedChannel } from '../channelRows';
 import type { ChatInputs } from '../inputs';
 import { systemLine } from '../systemLines';
-import { type BridgeKeys, BridgeRefused, DRIVERS, type Provider } from './providers';
+import { DRIVERS, type Provider, refusalOf } from './senders';
 
 type Inputs = ChatInputs<'chatBridges'>;
 
-const log = logger.child({ component: 'chat-bridges' });
+type Bridge = typeof chatBridges.$inferSelect;
 
-const selectBridges = (client: Db) =>
+/** The apps where the member pastes the address messages come in at; core points the others. */
+const PASTED = new Set<Provider>(['slack', 'webhook']);
+
+const isProvider = (key: string): key is Provider => CHAT_BRIDGE_PROVIDERS.some((p) => p === key);
+
+const selectBridges = (client: Db, where: SQL | undefined) =>
   client
     .select({
       ...getTableColumns(chatBridges),
-      hasSecret: sql<boolean>`${chatBridges.secretId} IS NOT NULL`,
-      hasInboundSecret: sql<boolean>`${chatBridges.inboundSecretId} IS NOT NULL`,
+      connectionName: integrationConnections.name,
+      channelName: chatChannels.name,
+      inboundStatus: integrationSubscriptions.status,
+      inboundError: integrationSubscriptions.lastError,
     })
-    .from(chatBridges);
+    .from(chatBridges)
+    .innerJoin(integrationConnections, eq(integrationConnections.id, chatBridges.connectionId))
+    .innerJoin(chatChannels, eq(chatChannels.id, chatBridges.channelId))
+    .leftJoin(integrationSubscriptions, eq(integrationSubscriptions.id, chatBridges.subscriptionId))
+    .where(where);
+
+type Row = Awaited<ReturnType<typeof selectBridges>>[number];
+
+const shown = async (client: Db, row: Row) => ({
+  ...row,
+  inboundUrl:
+    row.subscriptionId && PASTED.has(row.provider)
+      ? await hookUrl(client, row.subscriptionId)
+      : null,
+});
 
 const bridgeById = async (client: Db, id: string) => {
-  const [row] = await selectBridges(client).where(eq(chatBridges.id, id)).limit(1);
+  const [row] = await selectBridges(client, eq(chatBridges.id, id)).limit(1);
 
   if (!row) throw fail('NOT_FOUND', 'Bridge not found');
 
-  return row;
+  return shown(client, row);
 };
 
 /** A bridge of a channel the caller runs. */
 const managedBridge = async (client: Db, id: string) => {
-  const bridge = await bridgeById(client, id);
+  const [bridge] = await client.select().from(chatBridges).where(eq(chatBridges.id, id)).limit(1);
 
-  await managedChannel(client, bridge.channelId);
+  if (!bridge) throw fail('NOT_FOUND', 'Bridge not found');
+
+  await managedChannel(client, bridge.channelId, { archivedOk: true });
 
   return bridge;
 };
 
+/** The organisation's own connections (not a member's personal one) a channel can bridge through. */
+const bridgeable = and(
+  inArray(integrationConnections.key, [...CHAT_BRIDGE_PROVIDERS]),
+  eq(integrationConnections.status, 'active'),
+  isNull(integrationConnections.ownerId),
+);
+
+export const listConnections = async (client: Db) => ({
+  data: (
+    await client
+      .select({
+        id: integrationConnections.id,
+        provider: integrationConnections.key,
+        name: integrationConnections.name,
+      })
+      .from(integrationConnections)
+      .where(bridgeable)
+      .orderBy(asc(integrationConnections.key), asc(integrationConnections.name))
+  ).flatMap((row) => (isProvider(row.provider) ? [{ ...row, provider: row.provider }] : [])),
+});
+
 export const listBridges = async (client: Db, channelId: string) => {
   await managedChannel(client, channelId, { archivedOk: true });
 
+  const rows = await wholeList((limit) =>
+    selectBridges(client, eq(chatBridges.channelId, channelId))
+      .orderBy(asc(chatBridges.createdAt))
+      .limit(limit),
+  );
+
+  return { data: await Promise.all(rows.map((row) => shown(client, row))) };
+};
+
+/** Every channel's bridges, failing ones first: Settings › Chat. */
+export const bridgesOverview = async (client: Db) => {
+  const rows = await wholeList((limit) =>
+    selectBridges(client, undefined)
+      .orderBy(
+        sql`(${chatBridges.status} = 'failing' OR ${integrationSubscriptions.status} = 'broken') DESC`,
+        asc(chatChannels.name),
+        asc(chatBridges.createdAt),
+      )
+      .limit(limit),
+  );
+
+  return { data: await Promise.all(rows.map((row) => shown(client, row))) };
+};
+
+/** The connection's keys, opened, for one of the bridgeable integrations. */
+const openConnection = async (tx: Db, connectionId: string) => {
+  const [connection] = await tx
+    .select({ key: integrationConnections.key })
+    .from(integrationConnections)
+    .where(and(eq(integrationConnections.id, connectionId), bridgeable))
+    .limit(1);
+
+  if (!connection || !isProvider(connection.key))
+    throw fail('NOT_FOUND', 'Pick one of your Slack, Discord, Telegram or Webhook connections');
+
   return {
-    data: await wholeList((limit) =>
-      selectBridges(client)
-        .where(eq(chatBridges.channelId, channelId))
-        .orderBy(asc(chatBridges.createdAt))
-        .limit(limit),
-    ),
+    provider: connection.key,
+    keys: await connectionKeys(tx, keyedOf(connection.key), connectionId),
   };
 };
 
-const keysOf = async (
-  client: Db,
-  bridge: typeof chatBridges.$inferSelect,
-): Promise<BridgeKeys> => ({
-  secret: bridge.secretId ? await readSecret(client, bridge.secretId) : null,
-  inboundSecret: bridge.inboundSecretId ? await readSecret(client, bridge.inboundSecretId) : null,
-  externalChannelId: bridge.externalChannelId,
-});
-
-const refused = (error: unknown) => {
-  if (error instanceof BridgeRefused)
-    return fail('BRIDGE_REFUSED', error.message, { reason: error.message });
-
-  return error;
-};
-
-/** Checks what the bridge needs for its direction, asking the app whether its tokens work. */
-const verify = async (provider: Provider, direction: string, keys: BridgeKeys) => {
-  const inbound = direction !== 'outbound';
-
-  if (inbound && provider === 'slack' && !keys.inboundSecret)
-    throw fail('BRIDGE_REFUSED', 'Slack needs its signing secret to bring messages in', {
-      reason: 'no signing secret',
+/** Asks the app whether the connection reaches its channel; outside any transaction. */
+const reach = async (provider: Provider, keys: unknown, externalChannelId: string | null) => {
+  if (provider !== 'webhook' && !externalChannelId)
+    throw fail('BRIDGE_REFUSED', 'Say which channel or chat of the app to bridge', {
+      reason: 'no channel',
     });
 
-  if (inbound && provider === 'discord' && (!keys.inboundSecret || !keys.externalChannelId))
-    throw fail(
-      'BRIDGE_REFUSED',
-      'Discord needs a bot token and the channel id to bring messages in',
-      {
-        reason: 'no bot token or channel id',
-      },
-    );
+  await DRIVERS[provider].reach({ keys, externalChannelId }).catch((error: unknown) => {
+    const reason = refusalOf(error);
 
-  if (provider === 'webhook' && direction === 'inbound') return;
+    if (!reason) throw error;
 
-  await DRIVERS[provider].verify(keys).catch((error: unknown) => {
-    throw refused(error);
+    throw fail('BRIDGE_REFUSED', reason, { reason });
   });
 };
 
-const inboundAddress = (client: Db, id: string, token: string) =>
-  appLink(client, `/core/v1/chat/hooks/${id}/${token}`);
+const bringsIn = (bridge: Pick<Bridge, 'direction' | 'status'>) =>
+  bridge.direction !== 'outbound' && bridge.status !== 'paused';
 
-/** Points the app at the bridge (Telegram's webhook); a refusal marks the bridge failing. */
-const connect = async (
-  orgId: string,
-  id: string,
-  provider: Provider,
-  keys: BridgeKeys,
-  url: string,
-) => {
-  const connectTo = DRIVERS[provider].connect;
+/**
+ * Listens on the connection's subscription while the bridge brings messages in (made the first
+ * time), and lets go of the old one's trigger otherwise.
+ */
+const follow = async (tx: Db, bridge: Bridge) => {
+  const next = bringsIn(bridge)
+    ? await subscriptionFor(tx, {
+        kind: 'app',
+        app: bridge.provider,
+        trigger: CHAT_TRIGGER,
+        connectionId: bridge.connectionId,
+        params: {},
+      })
+    : bridge.subscriptionId;
 
-  if (!connectTo) return;
+  if (next !== bridge.subscriptionId)
+    await tx.update(chatBridges).set({ subscriptionId: next }).where(eq(chatBridges.id, bridge.id));
 
-  try {
-    await connectTo(keys, url);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : 'the app refused';
+  const touched = [...new Set([bridge.subscriptionId, next])].flatMap((id) => (id ? [id] : []));
 
-    await withOrg(orgId, (tx) =>
-      tx
-        .update(chatBridges)
-        .set({ status: 'failing', lastError: reason })
-        .where(eq(chatBridges.id, id)),
-    );
-  }
+  await refreshSubscriptions(tx, touched);
 };
 
-export const createBridge = async ({
-  channelId,
-  secret,
-  inboundSecret,
-  ...fields
-}: Inputs['create']) => {
+export const createBridge = async ({ channelId, connectionId, ...fields }: Inputs['create']) => {
   const orgId = requestOrgId();
-  const channel = await withOrg(orgId, (tx) => managedChannel(tx, channelId));
 
-  if (channel.kind !== 'channel') throw fail('NOT_ALLOWED', 'Only channels are bridged');
+  const opened = await withOrg(orgId, async (tx) => {
+    const channel = await managedChannel(tx, channelId);
 
-  const keys = {
-    secret: secret ?? null,
-    inboundSecret: inboundSecret ?? null,
-    externalChannelId: fields.externalChannelId ?? null,
-  };
+    if (channel.kind !== 'channel') throw fail('NOT_ALLOWED', 'Only channels are bridged');
 
-  await verify(fields.provider, fields.direction, keys);
+    return openConnection(tx, connectionId);
+  });
 
-  const id = newId();
-  const token = randomToken(24);
+  const externalChannelId =
+    opened.provider === 'webhook' ? null : (fields.externalChannelId ?? null);
 
-  const { bridge, url } = await withOrg(orgId, async (tx) => {
-    await tx.insert(chatBridges).values({
-      ...fields,
-      id,
-      channelId,
-      secretId: secret ? await saveSecret(tx, secret) : null,
-      inboundSecretId: inboundSecret ? await saveSecret(tx, inboundSecret) : null,
-      inboundTokenHash: sha256(token),
-      createdBy: caller('user').userId,
-    });
-    await systemLine(tx, channelId, 'bridged', { body: fields.provider });
+  await reach(opened.provider, opened.keys, externalChannelId);
+
+  return withOrg(orgId, async (tx) => {
+    const [made] = await tx
+      .insert(chatBridges)
+      .values({
+        ...fields,
+        id: newId(),
+        channelId,
+        connectionId,
+        provider: opened.provider,
+        externalChannelId,
+        createdBy: caller('user').userId,
+      })
+      .returning();
+
+    if (!made) throw new Error('the bridge was not saved');
+
+    await follow(tx, made);
+    await systemLine(tx, channelId, 'bridged', { body: opened.provider });
     await recordAudit(tx, {
       action: 'chat_bridge.created',
       targetType: 'chat_bridge',
-      targetId: id,
+      targetId: made.id,
       targetLabel: fields.name,
-      metadata: { provider: fields.provider, channelId },
+      metadata: { provider: opened.provider, channelId, connectionId },
     });
 
-    return { bridge: await bridgeById(tx, id), url: await inboundAddress(tx, id, token) };
+    return bridgeById(tx, made.id);
   });
-
-  if (fields.direction !== 'outbound') await connect(orgId, id, fields.provider, keys, url);
-
-  return { ...(await withOrg(orgId, (tx) => bridgeById(tx, bridge.id))), inboundUrl: url };
 };
 
-export const updateBridge = async ({ id, secret, inboundSecret, ...changes }: Inputs['update']) => {
+export const updateBridge = async ({ id, ...changes }: Inputs['update']) => {
   const orgId = requestOrgId();
 
   const { bridge, keys } = await withOrg(orgId, async (tx) => {
     const found = await managedBridge(tx, id);
 
-    return { bridge: found, keys: await keysOf(tx, found) };
+    const reachTo =
+      changes.externalChannelId && changes.externalChannelId !== found.externalChannelId;
+
+    return {
+      bridge: found,
+      keys: reachTo ? (await openConnection(tx, found.connectionId)).keys : null,
+    };
   });
 
-  const next = {
-    secret: secret ?? keys.secret,
-    inboundSecret: inboundSecret ?? keys.inboundSecret,
-    externalChannelId: changes.externalChannelId ?? keys.externalChannelId,
-  };
-
-  if (secret || inboundSecret || changes.externalChannelId || changes.direction)
-    await verify(bridge.provider, changes.direction ?? bridge.direction, next);
+  if (keys && bridge.provider !== 'webhook')
+    await reach(bridge.provider, keys, changes.externalChannelId ?? null);
 
   return withOrg(orgId, async (tx) => {
-    await tx
+    const [next] = await tx
       .update(chatBridges)
       .set({
         ...changes,
-        ...(secret ? { secretId: await saveSecret(tx, secret, bridge.secretId) } : {}),
-        ...(inboundSecret
-          ? { inboundSecretId: await saveSecret(tx, inboundSecret, bridge.inboundSecretId) }
-          : {}),
+        ...(bridge.provider === 'webhook' ? { externalChannelId: null } : {}),
         ...(changes.status === 'active' ? { lastError: null } : {}),
         updatedAt: new Date(),
       })
-      .where(eq(chatBridges.id, id));
+      .where(eq(chatBridges.id, id))
+      .returning();
+
+    if (next) await follow(tx, next);
+
     await recordAudit(tx, {
       action: 'chat_bridge.updated',
       targetType: 'chat_bridge',
       targetId: id,
       targetLabel: changes.name ?? bridge.name,
-      metadata: { changed: Object.keys({ ...changes, ...(secret ? { secret } : {}) }) },
+      metadata: { changed: Object.keys(changes) },
     });
 
     return bridgeById(tx, id);
   });
 };
 
-export const rotateAddress = async (id: string) => {
-  const orgId = requestOrgId();
-  const token = randomToken(24);
-
-  const { bridge, keys, url } = await withOrg(orgId, async (tx) => {
+export const removeBridge = (id: string) =>
+  withOrg(requestOrgId(), async (tx) => {
     const found = await managedBridge(tx, id);
-
-    await tx
-      .update(chatBridges)
-      .set({ inboundTokenHash: sha256(token), updatedAt: new Date() })
-      .where(eq(chatBridges.id, id));
-
-    return {
-      bridge: found,
-      keys: await keysOf(tx, found),
-      url: await inboundAddress(tx, id, token),
-    };
-  });
-
-  if (bridge.direction !== 'outbound') await connect(orgId, id, bridge.provider, keys, url);
-
-  return { ...(await withOrg(orgId, (tx) => bridgeById(tx, id))), inboundUrl: url };
-};
-
-export const removeBridge = async (id: string) => {
-  const orgId = requestOrgId();
-
-  const { bridge, keys } = await withOrg(orgId, async (tx) => {
-    const found = await managedBridge(tx, id);
-    const opened = await keysOf(tx, found);
 
     await tx.delete(chatBridges).where(eq(chatBridges.id, id));
+
+    if (found.subscriptionId) await refreshSubscriptions(tx, [found.subscriptionId]);
+
     await systemLine(tx, found.channelId, 'unbridged', { body: found.provider });
     await recordAudit(tx, {
       action: 'chat_bridge.deleted',
@@ -257,40 +293,40 @@ export const removeBridge = async (id: string) => {
       targetLabel: found.name,
     });
 
-    return { bridge: found, keys: opened };
+    return { ok: true as const };
   });
-
-  await DRIVERS[bridge.provider].disconnect?.(keys).catch((error: unknown) => {
-    log.warn({ err: error, bridgeId: id }, 'chat bridge: the app kept its webhook');
-  });
-
-  return { ok: true as const };
-};
 
 export const testBridge = async (id: string) => {
-  const orgId = requestOrgId();
-
-  const { bridge, keys } = await withOrg(orgId, async (tx) => {
+  const { bridge, keys } = await withOrg(requestOrgId(), async (tx) => {
     const found = await managedBridge(tx, id);
 
-    return { bridge: found, keys: await keysOf(tx, found) };
+    return { bridge: found, keys: (await openConnection(tx, found.connectionId)).keys };
   });
 
   if (bridge.direction === 'inbound')
     throw fail('BRIDGE_REFUSED', 'This bridge only brings messages in', { reason: 'inbound only' });
 
   await DRIVERS[bridge.provider]
-    .send(keys, {
-      text: 'erxes is connected: messages from this channel will show here.',
-      name: 'erxes',
-      avatarUrl: null,
-      replyTo: null,
-    })
+    .send(
+      { keys, externalChannelId: bridge.externalChannelId },
+      {
+        text: 'erxes is connected: messages from this channel will show here.',
+        name: 'erxes',
+        avatarUrl: null,
+        replyTo: null,
+      },
+    )
     .catch((error: unknown) => {
-      throw refused(error);
+      const reason = refusalOf(error);
+
+      if (!reason) throw error;
+
+      throw fail('BRIDGE_REFUSED', reason, { reason });
     });
 
   return { ok: true as const };
 };
 
-export { keysOf };
+/** The connection's keys for a bridge, to send over it. */
+export const bridgeKeys = (tx: Db, bridge: Pick<Bridge, 'connectionId'>) =>
+  openConnection(tx, bridge.connectionId);

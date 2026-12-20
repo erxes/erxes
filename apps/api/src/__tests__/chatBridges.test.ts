@@ -9,16 +9,24 @@ import { useTwoOrgs } from './support';
 /** What the other app's incoming webhook receives. */
 const Posted = z.object({ text: z.string(), username: z.string() });
 
-const pathOf = (inboundUrl: string) => new URL(inboundUrl).pathname;
+const pathOf = (inboundUrl: string | null) => new URL(inboundUrl ?? '').pathname;
 
-describe('chat bridges', () => {
+describe('chat bridges through Settings › Integrations', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
   let app: Server;
   let appUrl = '';
   let answer = 200;
+  let connectionId = '';
   const posted: z.infer<typeof Posted>[] = [];
+
+  const postIn = (inboundUrl: string | null, body: Record<string, unknown>) =>
+    fetch(t.url(pathOf(inboundUrl)), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
 
   beforeAll(async () => {
     app = createServer((req, res) => {
@@ -40,22 +48,48 @@ describe('chat bridges', () => {
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
     appUrl = `http://127.0.0.1:${address.port}/incoming`;
+
+    connectionId = (
+      await t.owner().integrations.connect({
+        key: 'webhook',
+        name: 'Mattermost',
+        keys: { outgoingUrl: appUrl },
+      })
+    ).id;
   });
 
   afterAll(() => app.close());
 
-  it('carries messages both ways and never echoes one back to its app', async () => {
+  it('offers the organisation’s connections, to its own members only', async () => {
+    expect((await t.member().chatBridges.connections()).data).toEqual([
+      { id: connectionId, provider: 'webhook', name: 'Mattermost' },
+    ]);
+    expect((await t.other().chatBridges.connections()).data).toEqual([]);
+  });
+
+  it('carries messages both ways through the connection, and never echoes one back', async () => {
     const channel = await t.owner().chat.create({ name: 'support' });
 
     const bridge = await t.owner().chatBridges.create({
       channelId: channel.id,
-      provider: 'webhook',
+      connectionId,
       name: 'Mattermost',
-      secret: appUrl,
     });
 
-    expect(bridge).toMatchObject({ status: 'active', hasSecret: true, direction: 'both' });
-    expect(bridge.inboundUrl).toContain(`/core/v1/chat/hooks/${bridge.id}/`);
+    expect(bridge).toMatchObject({
+      provider: 'webhook',
+      connectionName: 'Mattermost',
+      channelName: 'support',
+      status: 'active',
+      direction: 'both',
+    });
+    expect(bridge.inboundUrl).toContain('/core/v1/integrations/hooks/');
+
+    await settle();
+
+    const listed = (await t.owner().chatBridges.list({ channelId: channel.id })).data;
+
+    expect(listed).toMatchObject([{ id: bridge.id, inboundStatus: 'listening' }]);
 
     await t.owner().chatMessages.send({ channelId: channel.id, body: 'Morning, team' });
     await settle();
@@ -63,49 +97,44 @@ describe('chat bridges', () => {
     expect(posted.at(-1)).toMatchObject({ text: 'Morning, team' });
 
     const before = posted.length;
+    const said = { text: 'Hi from Mattermost', username: 'dana', id: 'mm-1' };
 
-    const incoming = await fetch(t.url(pathOf(bridge.inboundUrl)), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hi from Mattermost', username: 'dana', id: 'mm-1' }),
-    });
-
-    expect(incoming.status).toBe(200);
-
+    expect((await postIn(bridge.inboundUrl, said)).status).toBe(200);
     // The app retries: the message arrives once.
-    await fetch(t.url(pathOf(bridge.inboundUrl)), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'Hi from Mattermost', username: 'dana', id: 'mm-1' }),
-    });
+    await postIn(bridge.inboundUrl, said);
     await settle();
 
     const page = await t.owner().chatMessages.list({ channelId: channel.id });
-    const bridged = page.data.filter((message) => message.source === 'webhook');
 
-    expect(bridged).toMatchObject([
+    expect(page.data.filter((message) => message.source === 'webhook')).toMatchObject([
       { body: 'Hi from Mattermost', author: { name: 'dana' }, userId: null },
     ]);
     expect(posted.length).toBe(before);
+
+    // The connection now names the channel among what uses it, and can't go while it does.
+    const { data } = await t.owner().integrations.connections({ key: 'webhook' });
+
+    expect(data.find((row) => row.id === connectionId)?.usedBy).toContain('Chat #support');
+    await expect(
+      t.owner().integrations.remove({ key: 'webhook', id: connectionId }),
+    ).rejects.toMatchObject({ status: 409, code: 'CONNECTION_IN_USE' });
+
+    // Gone, the bridge lets go of the connection's address.
+    await t.owner().chatBridges.remove({ id: bridge.id });
+    await settle();
+
+    expect((await t.owner().integrations.subscriptions({ key: 'webhook' })).data).toEqual([]);
   });
 
-  it('refuses a wrong address and keeps tokens to the channel admins', async () => {
+  it('keeps bridges to the channel’s admins and the overview to chat.manage', async () => {
     const channel = await t.owner().chat.create({ name: 'ops', memberIds: [t.ids.member] });
 
     const bridge = await t.owner().chatBridges.create({
       channelId: channel.id,
-      provider: 'webhook',
+      connectionId,
       name: 'Inbound only',
       direction: 'inbound',
     });
-
-    const wrong = await fetch(t.url(`/core/v1/chat/hooks/${bridge.id}/${'x'.repeat(32)}`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'sneaky' }),
-    });
-
-    expect(wrong.status).toBe(404);
 
     await expect(t.member().chatBridges.list({ channelId: channel.id })).rejects.toMatchObject({
       status: 403,
@@ -113,30 +142,47 @@ describe('chat bridges', () => {
     await expect(t.member().chatBridges.remove({ id: bridge.id })).rejects.toMatchObject({
       status: 403,
     });
+    await expect(t.member().chatBridges.overview()).rejects.toMatchObject({ status: 403 });
+    expect((await t.owner().chatBridges.overview()).data.map((row) => row.id)).toContain(bridge.id);
   });
 
-  it('marks a bridge failing when its app refuses', async () => {
+  it('marks a bridge failing when its app refuses, and lists it first', async () => {
     answer = 500;
 
     const channel = await t.owner().chat.create({ name: 'flaky' });
 
     const bridge = await t.owner().chatBridges.create({
       channelId: channel.id,
-      provider: 'webhook',
+      connectionId,
       name: 'Flaky app',
-      secret: appUrl,
+      direction: 'outbound',
     });
+
+    expect(bridge.inboundUrl).toBeNull();
 
     await t.owner().chatMessages.send({ channelId: channel.id, body: 'Is anyone there?' });
     await settle();
 
-    const { data } = await t.owner().chatBridges.list({ channelId: channel.id });
+    const failing = (await t.owner().chatBridges.overview()).data[0];
 
-    const failing = data.find((row) => row.id === bridge.id);
-
-    expect(failing?.status).toBe('failing');
+    expect(failing).toMatchObject({ id: bridge.id, status: 'failing' });
     expect(failing?.lastError).toContain('500');
 
     answer = 200;
+    await t.owner().chatBridges.test({ id: bridge.id });
+  });
+
+  it('refuses a connection of another organisation', async () => {
+    const theirs = await t.other().integrations.connect({
+      key: 'webhook',
+      name: 'Theirs',
+      keys: { outgoingUrl: appUrl },
+    });
+
+    const channel = await t.owner().chat.create({ name: 'nope' });
+
+    await expect(
+      t.owner().chatBridges.create({ channelId: channel.id, connectionId: theirs.id, name: 'X' }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 });

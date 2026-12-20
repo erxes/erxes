@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { ChatBridge, ChatBridgeChanges, ChatBridgeCreated, ChatBridgeInput } from './chatShapes';
+import { ChatBridge, ChatBridgeChanges, ChatBridgeConnection, ChatBridgeInput } from './chatShapes';
 import { Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
@@ -12,15 +12,33 @@ const BridgeId = z.object({ id: Id });
 
 /**
  * Bridges carry a channel's messages to a channel of Slack, Discord, Telegram or any app with
- * webhooks, and bring that channel's messages in. A channel's owners and admins set them up.
+ * webhooks, and bring that channel's messages in, through the organisation's connections in
+ * Settings › Integrations. A channel's owners and admins set them up.
  */
 export const chatBridgesContract = {
+  connections: base
+    .route({
+      method: 'GET',
+      path: '/chat/bridge-connections',
+      summary: 'List connections to bridge through',
+      description:
+        "The organisation's active Slack, Discord, Telegram and Webhook connections a channel can be bridged through, by name",
+    })
+    .output(listOf(ChatBridgeConnection)),
+  overview: base
+    .route({
+      method: 'GET',
+      path: '/chat/bridges',
+      summary: 'List every bridge',
+      description: "Every channel's bridges, failing ones first (Settings › Chat)",
+    })
+    .output(listOf(ChatBridge)),
   list: base
     .route({
       method: 'GET',
       path: '/chat/channels/{channelId}/bridges',
       summary: "List a channel's bridges",
-      description: 'Its bridges to other apps, oldest first; their secrets stay hidden',
+      description: 'Its bridges to other apps, oldest first',
     })
     .input(z.object({ channelId: Id }))
     .output(listOf(ChatBridge)),
@@ -31,34 +49,25 @@ export const chatBridgesContract = {
       successStatus: 201,
       summary: 'Bridge a channel to another app',
       description:
-        'Saves the tokens in the vault and answers the address the app posts to, shown only now. Telegram is pointed at it at once. 400 BRIDGE_REFUSED when the app refuses the token',
+        "Through one of the organisation's connections. Telegram and Discord start bringing messages in at once; Slack and Webhook once the app posts to `inboundUrl`. 400 BRIDGE_REFUSED when the app can't be reached that way",
     })
     .input(ChatBridgeInput.extend({ channelId: Id }))
-    .output(ChatBridgeCreated),
+    .output(ChatBridge),
   update: base
     .route({
       method: 'PATCH',
       path: '/chat/bridges/{id}',
       summary: 'Change a bridge',
-      description: 'Rename it, pause or resume it, change its direction or replace its tokens',
+      description: "Rename it, pause or resume it, or change its direction or the app's channel",
     })
     .input(ChatBridgeChanges.extend({ id: Id }))
     .output(ChatBridge),
-  rotate: base
-    .route({
-      method: 'POST',
-      path: '/chat/bridges/{id}/address',
-      summary: "Renew a bridge's address",
-      description: 'The old address stops working; the new one is shown only now',
-    })
-    .input(BridgeId)
-    .output(ChatBridgeCreated),
   remove: base
     .route({
       method: 'DELETE',
       path: '/chat/bridges/{id}',
       summary: 'Remove a bridge',
-      description: 'Stops the bridge and deletes its tokens; messages that crossed it stay',
+      description: 'Stops the bridge; the connection stays, and messages that crossed it stay',
     })
     .input(BridgeId)
     .output(z.object({ ok: z.literal(true) })),

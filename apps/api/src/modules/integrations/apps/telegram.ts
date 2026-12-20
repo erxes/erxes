@@ -167,7 +167,8 @@ const TRIGGERS = [
 export const telegram = defineIntegration({
   key: 'telegram',
   name: 'Telegram',
-  summary: 'Start automations from what people send your Telegram bot.',
+  summary:
+    'Bridge chat channels to Telegram groups, and start automations from what people send your bot.',
   category: 'messaging',
   countries: [],
   permission: 'integrations.manage',

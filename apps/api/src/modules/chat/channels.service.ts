@@ -1,5 +1,5 @@
 import { caller, chatChannels, chatMembers, type Db, newId } from '@erxes/core-db';
-import { and, eq, ilike, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, ilike, isNotNull, isNull, ne } from 'drizzle-orm';
 import { callerCan } from '~/http/access';
 import { fail } from '~/http/errors';
 import { containsPattern } from '~/lib/keyset';
@@ -96,14 +96,38 @@ export const createChannel = async (client: Db, input: Inputs['create']) => {
   return channelFor(client, id);
 };
 
-export const updateChannel = async (client: Db, { id, ...changes }: Inputs['update']) => {
+/** Makes the channel the one everyone is in; members join it the next time they open chat. */
+const makeDefault = async (client: Db, id: string) => {
+  if (!callerCan(MANAGE_ALL))
+    throw fail('NOT_ALLOWED', 'Members who manage chat choose the default channel', {
+      permission: MANAGE_ALL,
+    });
+
+  await client
+    .update(chatChannels)
+    .set({ isDefault: false })
+    .where(and(eq(chatChannels.isDefault, true), ne(chatChannels.id, id)));
+  await client.update(chatChannels).set({ isDefault: true }).where(eq(chatChannels.id, id));
+};
+
+export const updateChannel = async (
+  client: Db,
+  { id, isDefault, ...changes }: Inputs['update'],
+) => {
   const channel = await managedChannel(client, id);
 
   if (channel.kind !== 'channel')
     throw fail('NOT_ALLOWED', 'Direct conversations have no settings');
 
-  if (channel.isDefault && changes.visibility === 'private')
+  const becomesDefault = isDefault && !channel.isDefault;
+
+  if (
+    (channel.isDefault || becomesDefault) &&
+    (changes.visibility ?? channel.visibility) === 'private'
+  )
     throw fail('DEFAULT_CHANNEL', 'The default channel stays public');
+
+  if (becomesDefault) await makeDefault(client, id);
 
   assertRestrictable({
     posting: changes.posting === channel.posting ? undefined : changes.posting,

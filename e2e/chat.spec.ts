@@ -80,3 +80,28 @@ test('a member opens chat from the top bar and creates a channel', async ({ page
   await toggle.click();
   await expect(dock).toBeHidden();
 });
+
+test('a channel connects to apps through Integrations, and Settings › Chat lists them', async ({
+  page,
+  api,
+}) => {
+  const name = `apps-${unique()}`;
+  const channel = await api.chat.create({ name });
+
+  await page.goto(`/chat/${channel.id}`);
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await dock.getByRole('button', { name: 'Details' }).click();
+  await dock.getByRole('tab', { name: 'Apps' }).click();
+  await dock.getByRole('button', { name: 'Connect an app' }).click();
+  await dock.getByRole('button', { name: /Discord/ }).click();
+  // Not connected yet: the way to Integrations, where the tokens go once.
+  await expect(dock.getByRole('link', { name: 'Open Discord in Integrations' })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.goto('/settings/chat');
+  await expect(page.getByRole('heading', { name: 'Connected apps' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Message history' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Every AI employee answers' })).toBeChecked();
+  await expectAccessible(page);
+});

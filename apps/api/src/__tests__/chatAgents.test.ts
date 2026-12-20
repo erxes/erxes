@@ -74,4 +74,32 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
       [t.ids.owner, 'hi'],
     ]);
   });
+
+  it('stays quiet once Settings › Chat leaves it out, and answers again once let back in', async () => {
+    model.script(() => ({ text: 'Back again.' }));
+
+    const direct = await t.owner().chat.openDirect({ userIds: [agent.userId] });
+
+    const asked = () =>
+      t.owner().chatMessages.send({ channelId: direct.id, body: 'are you there?' });
+
+    const answers = async () =>
+      (await t.owner().chatMessages.list({ channelId: direct.id })).data.filter(
+        (message) => message.userId === agent.userId,
+      ).length;
+
+    const before = await answers();
+
+    await t.owner().chat.updateSettings({ agentIds: [] });
+    await asked();
+    await settle();
+
+    expect(await answers()).toBe(before);
+
+    await t.owner().chat.updateSettings({ agentIds: null });
+    await asked();
+    await settle();
+
+    expect(await answers()).toBe(before + 1);
+  });
 });

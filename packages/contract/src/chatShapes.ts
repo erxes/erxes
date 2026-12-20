@@ -8,6 +8,7 @@ import {
   CHAT_VISIBILITIES,
   USER_KINDS,
 } from '@erxes/core-db/enums';
+import { INTEGRATION_SUBSCRIPTION_STATUSES } from '@erxes/core-db/integrationEnums';
 import { chatBridges, chatChannels, chatMembers, chatMessages } from '@erxes/core-db/schema';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -167,6 +168,7 @@ export const ChatBridge = createSelectSchema(chatBridges, {
     id: true,
     channelId: true,
     provider: true,
+    connectionId: true,
     name: true,
     direction: true,
     status: true,
@@ -178,22 +180,33 @@ export const ChatBridge = createSelectSchema(chatBridges, {
     createdAt: true,
     updatedAt: true,
   })
-  .extend({ hasSecret: z.boolean(), hasInboundSecret: z.boolean() });
+  .extend({
+    /** The connection's name in Settings › Integrations. */
+    connectionName: z.string(),
+    channelName: z.string().nullable(),
+    /**
+     * How messages come in: the connection's subscription is being set up (`syncing`), works
+     * (`listening`), or the app refused it (`broken`, `inboundError` says why); null while the
+     * bridge only sends.
+     */
+    inboundStatus: z.enum(INTEGRATION_SUBSCRIPTION_STATUSES).nullable(),
+    inboundError: z.string().nullable(),
+    /**
+     * Where the app posts its messages, for the apps where the member pastes it (Slack's Event
+     * Subscriptions, a webhook app's outgoing webhook); null for the rest, which core points.
+     */
+    inboundUrl: z.string().nullable(),
+  });
 
 export type ChatBridge = z.infer<typeof ChatBridge>;
 
-/** A new bridge, with the address its app posts to; the address holds a token shown only now. */
-export const ChatBridgeCreated = ChatBridge.extend({ inboundUrl: z.string() });
-
 export const ChatBridgeInput = z.object({
-  provider: z.enum(CHAT_BRIDGE_PROVIDERS),
+  /** One of the organisation's Slack, Discord, Telegram or Webhook connections. */
+  connectionId: Id,
   name: z.string().trim().min(1).max(80),
   direction: z.enum(CHAT_BRIDGE_DIRECTIONS).default('both'),
+  /** The app's channel or chat; a Webhook connection has none (it is one channel). */
   externalChannelId: z.string().trim().min(1).max(200).optional(),
-  /** Slack and Telegram: the bot token; Discord and webhook: the incoming-webhook address. */
-  secret: z.string().trim().min(1).max(2000).optional(),
-  /** Slack: the signing secret; Discord: the bot token that reads the channel. */
-  inboundSecret: z.string().trim().min(1).max(2000).optional(),
 });
 
 export const ChatBridgeChanges = z.object({
@@ -201,8 +214,30 @@ export const ChatBridgeChanges = z.object({
   direction: z.enum(CHAT_BRIDGE_DIRECTIONS).optional(),
   status: z.enum(CHAT_BRIDGE_STATUSES).exclude(['failing']).optional(),
   externalChannelId: z.string().trim().min(1).max(200).optional(),
-  secret: z.string().trim().min(1).max(2000).optional(),
-  inboundSecret: z.string().trim().min(1).max(2000).optional(),
+});
+
+/** A connection a channel can be bridged through. */
+export const ChatBridgeConnection = z.object({
+  id: Id,
+  provider: z.enum(CHAT_BRIDGE_PROVIDERS),
+  name: z.string(),
+});
+
+export type ChatBridgeConnection = z.infer<typeof ChatBridgeConnection>;
+
+/** Team chat's settings (Settings › Chat). */
+export const ChatSettings = z.object({
+  /** The AI employees that answer in chat; null: all of them. */
+  agentIds: z.array(Id).nullable(),
+  /** Days messages are kept; null: forever. */
+  retentionDays: z.int().nullable(),
+});
+
+export type ChatSettings = z.infer<typeof ChatSettings>;
+
+export const ChatSettingsChanges = z.object({
+  agentIds: z.array(Id).max(200).nullable().optional(),
+  retentionDays: z.int().min(30).max(3650).nullable().optional(),
 });
 
 export const ChatVisibility = z.enum(CHAT_VISIBILITIES);

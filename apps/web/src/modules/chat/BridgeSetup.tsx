@@ -1,99 +1,60 @@
-import type { ChatBridge, ChatChannel } from '@erxes/core-contract';
+import type { ChatBridge, ChatBridgeConnection, ChatChannel } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconArrowLeft } from '@tabler/icons-react';
+import { IconArrowLeft, IconExternalLink } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Label } from 'erxes-ui';
+import { Button, Input, Label, Spinner } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { OptionCards } from '~/components/OptionCards';
+import { paths } from '~/lib/paths';
 import { PROVIDER_ORDER, PROVIDERS } from './providers';
-import { useChatAction } from './useChat';
+import { useBridgeConnections, useChatAction } from './useChat';
 
 type Provider = ChatBridge['provider'];
 
 type Direction = ChatBridge['direction'];
 
-/** What each app's form asks for, and where in the app to find it. */
-const FIELDS: Record<
-  Provider,
-  { key: 'secret' | 'inboundSecret' | 'externalChannelId'; label: string; hint: string }[]
-> = {
-  slack: [
-    {
-      key: 'secret',
-      label: 'Bot token',
-      hint: 'OAuth & Permissions › Bot User OAuth Token (xoxb-…)',
-    },
-    { key: 'inboundSecret', label: 'Signing secret', hint: 'Basic Information › App Credentials' },
-    {
-      key: 'externalChannelId',
-      label: 'Channel ID',
-      hint: 'Channel details › About, at the bottom (C0…)',
-    },
-  ],
-  discord: [
-    {
-      key: 'secret',
-      label: 'Webhook URL',
-      hint: 'Channel › Edit › Integrations › Webhooks › Copy URL',
-    },
-    {
-      key: 'inboundSecret',
-      label: 'Bot token',
-      hint: 'Developer Portal › Bot › Token, with Message Content on',
-    },
-    {
-      key: 'externalChannelId',
-      label: 'Channel ID',
-      hint: 'Developer Mode on › right-click the channel › Copy ID',
-    },
-  ],
-  telegram: [
-    { key: 'secret', label: 'Bot token', hint: '@BotFather › /newbot, a bot only for this bridge' },
-    {
-      key: 'externalChannelId',
-      label: 'Chat ID',
-      hint: 'Add the bot to the group; its id starts with -100',
-    },
-  ],
-  webhook: [
-    {
-      key: 'secret',
-      label: 'Incoming webhook URL',
-      hint: 'Where erxes posts: Mattermost, Rocket.Chat, Google Chat, n8n…',
-    },
-  ],
+/** Where in the app its channel's id is; a Webhook connection is one channel and has none. */
+const CHANNEL_FIELDS: Record<Exclude<Provider, 'webhook'>, { label: string; hint: string }> = {
+  slack: { label: 'Channel ID', hint: 'Channel details › About, at the bottom (C0…)' },
+  discord: { label: 'Channel ID', hint: 'Developer Mode on › right-click the channel › Copy ID' },
+  telegram: { label: 'Chat ID', hint: 'The group’s id, which starts with -100' },
 };
 
-/** The steps each app takes, shown above its form. */
+/** What to do in the app itself, before and after connecting. */
 const STEPS: Record<Provider, string[]> = {
   slack: [
-    'Create an app at api.slack.com/apps with the bot scopes chat:write, chat:write.customize, channels:history and users:read, and install it.',
+    'The Slack app needs the bot scopes chat:write, chat:write.customize, channels:read, channels:history and users:read.',
     'Invite the app to the channel with /invite @your-app.',
-    'Save here, then paste the address erxes shows into Event Subscriptions › Request URL and subscribe to message.channels.',
+    'Once connected, paste the address erxes shows into the app’s Event Subscriptions › Request URL and subscribe to message.channels.',
   ],
   discord: [
-    'Create a webhook in the Discord channel: erxes posts through it, as each writer.',
-    'To bring messages back, add a bot with the Message Content intent to the server.',
-    'Save here: erxes listens to the channel through Discord’s gateway.',
+    'Give the bot Manage Webhooks in the channel: erxes posts through a webhook, as each writer.',
+    'Turn on the bot’s Message Content intent to bring messages back.',
   ],
   telegram: [
-    'Create a bot with @BotFather and add it to your group.',
-    'Save here: erxes points the bot’s webhook at this channel by itself.',
+    'Add the bot to the group, and turn its privacy mode off in @BotFather so it reads every message.',
   ],
   webhook: [
-    'Paste the app’s incoming webhook to send messages there.',
-    'Save here, then set the app’s outgoing webhook to the address erxes shows. It posts JSON with text and username.',
+    'Once connected, set the app’s outgoing webhook to the address erxes shows. It posts JSON with text and username.',
   ],
 };
 
-const ProviderPick = ({ onPick }: { onPick: (provider: Provider) => void }) => {
+const ProviderPick = ({
+  counts,
+  onPick,
+}: {
+  counts: Map<Provider, number>;
+  onPick: (provider: Provider) => void;
+}) => {
   const { t } = useTranslation('chat');
 
   return (
     <div className="grid grid-cols-2 gap-2">
       {PROVIDER_ORDER.map((provider) => {
         const { icon: Icon, name } = PROVIDERS[provider];
+        const count = counts.get(provider) ?? 0;
 
         return (
           <button
@@ -107,10 +68,9 @@ const ProviderPick = ({ onPick }: { onPick: (provider: Provider) => void }) => {
             </span>
             <span className="text-sm font-semibold text-foreground">{name}</span>
             <span className="text-xs text-muted-foreground">
-              {t(`provider-${provider}`, {
-                defaultValue:
-                  provider === 'webhook' ? 'Any app with webhooks' : 'Both ways, as each writer',
-              })}
+              {count
+                ? t('connections-count', '{{count}} connections', { count })
+                : t('not-connected-yet', 'Not connected yet')}
             </span>
           </button>
         );
@@ -142,30 +102,82 @@ const SetupTitle = ({ provider, onBack }: { provider: Provider; onBack: () => vo
   );
 };
 
-/** The app's steps, which way messages go, and its tokens. */
+/** No connection of the app yet: it is made once, in Settings › Integrations. */
+const NoConnection = ({ provider }: { provider: Provider }) => {
+  const { t } = useTranslation('chat');
+  const { name } = PROVIDERS[provider];
+
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-4">
+      <p className="text-sm text-foreground">
+        {t('no-connection', 'Connect {{app}} once in Settings › Integrations', { app: name })}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'no-connection-hint',
+          'Its tokens stay there, and every channel and automation can use the connection.',
+        )}
+      </p>
+      <Button variant="outline" render={<Link to={paths.settings.integration(provider)} />}>
+        <IconExternalLink />
+        {t('open-integrations', 'Open {{app}} in Integrations', { app: name })}
+      </Button>
+    </div>
+  );
+};
+
+/** The connection, the app's channel, and which way messages go. */
 const SetupFields = ({
   provider,
+  connections,
+  connectionId,
+  onConnection,
   direction,
   onDirection,
-  values,
-  onValues,
+  channelId,
+  onChannelId,
 }: {
   provider: Provider;
+  connections: ChatBridgeConnection[];
+  connectionId: string;
+  onConnection: (id: string) => void;
   direction: Direction;
   onDirection: (direction: Direction) => void;
-  values: Record<string, string>;
-  onValues: (values: Record<string, string>) => void;
+  channelId: string;
+  onChannelId: (value: string) => void;
 }) => {
   const { t } = useTranslation('chat');
   const formId = useId();
+  const field = provider === 'webhook' ? null : CHANNEL_FIELDS[provider];
 
   return (
     <>
+      <OptionCards
+        look="chip"
+        label={t('connection', 'Connection')}
+        options={connections.map((connection) => ({ key: connection.id, label: connection.name }))}
+        selected={[connectionId]}
+        onPick={onConnection}
+      />
       <ol className="flex list-decimal flex-col gap-1.5 rounded-lg bg-muted/50 py-3 pr-3 pl-8 text-xs text-muted-foreground">
         {STEPS[provider].map((step, index) => (
           <li key={step}>{t(`step-${provider}-${index}`, step)}</li>
         ))}
       </ol>
+      {field && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${formId}-channel`}>{t(`field-${provider}-channel`, field.label)}</Label>
+          <Input
+            id={`${formId}-channel`}
+            autoComplete="off"
+            value={channelId}
+            onChange={(event) => onChannelId(event.target.value)}
+          />
+          <span className="text-xs text-muted-foreground">
+            {t(`hint-${provider}-channel`, field.hint)}
+          </span>
+        </div>
+      )}
       <OptionCards
         look="chip"
         label={t('direction', 'Messages go')}
@@ -177,81 +189,80 @@ const SetupFields = ({
         selected={[direction]}
         onPick={onDirection}
       />
-      {FIELDS[provider].map((field) => (
-        <div key={field.key} className="flex flex-col gap-1.5">
-          <Label htmlFor={`${formId}-${field.key}`}>
-            {t(`field-${provider}-${field.key}`, field.label)}
-          </Label>
-          <Input
-            id={`${formId}-${field.key}`}
-            type={field.key === 'externalChannelId' ? 'text' : 'password'}
-            autoComplete="off"
-            value={values[field.key] ?? ''}
-            onChange={(event) => onValues({ ...values, [field.key]: event.target.value })}
-          />
-          <span className="text-xs text-muted-foreground">
-            {t(`hint-${provider}-${field.key}`, field.hint)}
-          </span>
-        </div>
-      ))}
     </>
   );
 };
 
-/** Connects the channel to one app: its steps, its tokens, and which way messages go. */
-export const BridgeSetup = ({
+interface SetupProps {
+  channel: ChatChannel;
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/** The app's form: its connection, its channel and which way messages go. */
+const ConnectForm = ({
   channel,
+  provider,
+  connections,
+  onBack,
   onDone,
   onCancel,
-}: {
-  channel: ChatChannel;
-  onDone: (inboundUrl: string, provider: Provider) => void;
-  onCancel: () => void;
+}: SetupProps & {
+  provider: Provider;
+  connections: ChatBridgeConnection[];
+  onBack: () => void;
 }) => {
   const { t } = useTranslation('chat');
   const { refresh } = useChatAction();
-  const [provider, setProvider] = useState<Provider | null>(null);
+  const [picked, setPicked] = useState('');
   const [direction, setDirection] = useState<Direction>('both');
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [channelId, setChannelId] = useState('');
 
   const create = useMutation(
     orpc.chatBridges.create.mutationOptions({
-      onSuccess: (bridge) => {
+      onSuccess: () => {
         void refresh();
-        onDone(bridge.inboundUrl, bridge.provider);
+        onDone();
       },
     }),
   );
 
-  if (!provider) return <ProviderPick onPick={setProvider} />;
-
-  const { name } = PROVIDERS[provider];
-  const value = (key: string) => values[key]?.trim() || undefined;
+  const connectionId = connections.some((connection) => connection.id === picked)
+    ? picked
+    : connections[0]?.id;
 
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
+
+        if (!connectionId) return;
+
         create.mutate({
           channelId: channel.id,
-          provider,
-          name: value('name') ?? `${name} · #${channel.name ?? ''}`,
+          connectionId,
+          name: `${PROVIDERS[provider].name} · #${channel.name ?? ''}`,
           direction,
-          secret: value('secret'),
-          inboundSecret: value('inboundSecret'),
-          externalChannelId: value('externalChannelId'),
+          externalChannelId: channelId.trim() || undefined,
         });
       }}
     >
-      <SetupTitle provider={provider} onBack={() => setProvider(null)} />
-      <SetupFields
-        provider={provider}
-        direction={direction}
-        onDirection={setDirection}
-        values={values}
-        onValues={setValues}
-      />
+      <SetupTitle provider={provider} onBack={onBack} />
+      {connectionId ? (
+        <SetupFields
+          provider={provider}
+          connections={connections}
+          connectionId={connectionId}
+          onConnection={setPicked}
+          direction={direction}
+          onDirection={setDirection}
+          channelId={channelId}
+          onChannelId={setChannelId}
+        />
+      ) : (
+        <NoConnection provider={provider} />
+      )}
       {create.isError && (
         <p
           role="alert"
@@ -264,10 +275,39 @@ export const BridgeSetup = ({
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t('cancel', 'Cancel')}
         </Button>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? t('checking', 'Checking…') : t('connect', 'Connect')}
-        </Button>
+        {connectionId && (
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? t('checking', 'Checking…') : t('connect', 'Connect')}
+          </Button>
+        )}
       </div>
     </form>
+  );
+};
+
+/** Bridges the channel to one app, through one of the organisation's connections to it. */
+export const BridgeSetup = (props: SetupProps) => {
+  const connections = useBridgeConnections();
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const all = connections.data?.data ?? [];
+
+  if (connections.isPending) return <Spinner className="self-center" />;
+
+  if (!provider) {
+    const counts = new Map<Provider, number>();
+
+    for (const connection of all)
+      counts.set(connection.provider, (counts.get(connection.provider) ?? 0) + 1);
+
+    return <ProviderPick counts={counts} onPick={setProvider} />;
+  }
+
+  return (
+    <ConnectForm
+      {...props}
+      provider={provider}
+      connections={all.filter((connection) => connection.provider === provider)}
+      onBack={() => setProvider(null)}
+    />
   );
 };

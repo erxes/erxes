@@ -1,5 +1,5 @@
 {
-  "id": "7d5599cf-0b92-46e6-803d-c9d64408a570",
+  "id": "3b366240-3cd3-4c46-af06-fbb51c3e388f",
   "prevId": "66ba6bef-4d4f-4ab3-8f8c-3a0cdd0016f3",
   "version": "7",
   "dialect": "postgresql",
@@ -21378,6 +21378,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "name": {
           "name": "name",
           "type": "text",
@@ -21403,24 +21415,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "secret_id": {
-          "name": "secret_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inbound_secret_id": {
-          "name": "inbound_secret_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "inbound_token_hash": {
-          "name": "inbound_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "last_error": {
           "name": "last_error",
@@ -21482,6 +21476,43 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "core_chat_bridges_subscription_idx": {
+          "name": "core_chat_bridges_subscription_idx",
+          "columns": [
+            {
+              "expression": "subscription_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core_chat_bridges\".\"subscription_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_chat_bridges_connection_idx": {
+          "name": "core_chat_bridges_connection_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -21498,30 +21529,32 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "core_chat_bridges_secret_id_fkey": {
-          "name": "core_chat_bridges_secret_id_fkey",
+        "core_chat_bridges_connection_fkey": {
+          "name": "core_chat_bridges_connection_fkey",
           "tableFrom": "core_chat_bridges",
-          "tableTo": "core_secrets",
+          "tableTo": "core_integration_connections",
           "columnsFrom": [
-            "secret_id"
+            "org_id",
+            "connection_id"
           ],
           "columnsTo": [
+            "org_id",
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "core_chat_bridges_inbound_secret_id_fkey": {
-          "name": "core_chat_bridges_inbound_secret_id_fkey",
+        "core_chat_bridges_subscription_id_fkey": {
+          "name": "core_chat_bridges_subscription_id_fkey",
           "tableFrom": "core_chat_bridges",
-          "tableTo": "core_secrets",
+          "tableTo": "core_integration_subscriptions",
           "columnsFrom": [
-            "inbound_secret_id"
+            "subscription_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "core_chat_bridges_org_id_fkey": {

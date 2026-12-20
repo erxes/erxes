@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Badge, Button, DropdownMenu, Spinner, useConfirm, useFormat, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ShownOnce } from '~/components/ShownOnce';
+import { CopyField } from '~/components/CopyField';
 import { BridgeSetup } from './BridgeSetup';
 import { PanelEmpty } from './PanelEmpty';
 import { PROVIDERS } from './providers';
@@ -13,13 +13,7 @@ import { useBridges, useChatAction } from './useChat';
 
 const STATUS_VARIANTS = { active: 'success', paused: 'secondary', failing: 'destructive' } as const;
 
-const BridgeMenu = ({
-  bridge,
-  onAddress,
-}: {
-  bridge: ChatBridge;
-  onAddress: (url: string) => void;
-}) => {
+const BridgeMenu = ({ bridge }: { bridge: ChatBridge }) => {
   const { t } = useTranslation('chat');
   const { toast } = useToast();
   const { confirm } = useConfirm();
@@ -31,13 +25,6 @@ const BridgeMenu = ({
   const test = useMutation(
     orpc.chatBridges.test.mutationOptions({
       onSuccess: () => toast({ title: t('test-sent', 'Test message sent') }),
-      onError: failed,
-    }),
-  );
-
-  const rotate = useMutation(
-    orpc.chatBridges.rotate.mutationOptions({
-      onSuccess: (done) => onAddress(done.inboundUrl),
       onError: failed,
     }),
   );
@@ -67,19 +54,16 @@ const BridgeMenu = ({
         >
           {bridge.status === 'paused' ? t('resume', 'Resume') : t('pause', 'Pause')}
         </DropdownMenu.Item>
-        {bridge.direction !== 'outbound' && bridge.provider !== 'discord' && (
-          <DropdownMenu.Item onClick={() => rotate.mutate({ id: bridge.id })}>
-            {t('new-address', 'New inbound address')}
-          </DropdownMenu.Item>
-        )}
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           variant="destructive"
           onClick={() =>
             void confirm({
-              message: t('remove-bridge-confirm', 'Disconnect {{name}}? Its tokens are deleted.', {
-                name: bridge.name,
-              }),
+              message: t(
+                'remove-bridge-confirm',
+                'Disconnect {{name}}? The connection stays in Settings › Integrations.',
+                { name: bridge.name },
+              ),
             }).then(() => remove.mutate({ id: bridge.id }))
           }
         >
@@ -90,13 +74,35 @@ const BridgeMenu = ({
   );
 };
 
-const BridgeRow = ({
-  bridge,
-  onAddress,
-}: {
-  bridge: ChatBridge;
-  onAddress: (url: string) => void;
-}) => {
+/** How messages come in: the address to paste into the app, or why they don't yet. */
+const Inbound = ({ bridge }: { bridge: ChatBridge }) => {
+  const { t } = useTranslation('chat');
+
+  if (bridge.inboundStatus === 'broken')
+    return (
+      <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive-text">
+        {t('inbound-broken', 'Messages can’t come in: {{error}}', {
+          error: bridge.inboundError ?? '',
+        })}
+      </p>
+    );
+
+  if (!bridge.inboundUrl) return null;
+
+  const label =
+    bridge.provider === 'slack'
+      ? t('inbound-slack', 'Request URL for the app’s Event Subscriptions')
+      : t('inbound-webhook', 'Address for the app’s outgoing webhook');
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-medium text-foreground">{label}</span>
+      <CopyField value={bridge.inboundUrl} label={label} />
+    </div>
+  );
+};
+
+const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
   const { t } = useTranslation('chat');
   const format = useFormat();
   const { icon: Icon, name } = PROVIDERS[bridge.provider];
@@ -116,20 +122,21 @@ const BridgeRow = ({
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-semibold text-foreground">{bridge.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {name} · {directions[bridge.direction]}
+          <span className="truncate text-xs text-muted-foreground">
+            {name} · {bridge.connectionName} · {directions[bridge.direction]}
           </span>
         </div>
         <Badge variant={STATUS_VARIANTS[bridge.status]} size="sm">
           {t(`status-${bridge.status}`, bridge.status)}
         </Badge>
-        <BridgeMenu bridge={bridge} onAddress={onAddress} />
+        <BridgeMenu bridge={bridge} />
       </div>
       {bridge.lastError && bridge.status === 'failing' && (
         <p className="rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive-text">
           {bridge.lastError}
         </p>
       )}
+      <Inbound bridge={bridge} />
       {last && (
         <span className="text-xs text-muted-foreground">
           {t('last-activity', 'Last message {{when}}', { when: format.relative(last) })}
@@ -144,62 +151,47 @@ export const BridgesTab = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
   const bridges = useBridges(channel.id, true);
   const [adding, setAdding] = useState(false);
-  const [address, setAddress] = useState<string | null>(null);
   const list = bridges.data?.data ?? [];
 
-  return (
-    <div className="flex flex-col gap-4 p-4">
-      {address && (
-        <ShownOnce
-          value={address}
-          title={t('inbound-address', 'The app’s address in erxes')}
-          description={t(
-            'inbound-address-hint',
-            'Paste it into the other app so its messages come here. It is shown only now; make a new one from the bridge’s menu if you lose it.',
-          )}
-          onClose={() => setAddress(null)}
-        />
-      )}
-      {adding ? (
+  if (adding)
+    return (
+      <div className="flex flex-col gap-4 p-4">
         <BridgeSetup
           channel={channel}
           onCancel={() => setAdding(false)}
-          onDone={(url, provider) => {
-            setAdding(false);
-
-            if (provider !== 'discord') setAddress(url);
-          }}
+          onDone={() => setAdding(false)}
         />
-      ) : (
-        <>
-          {bridges.isPending && <Spinner className="self-center" />}
-          {bridges.isError && (
-            <p role="alert" className="text-sm text-destructive-text">
-              {messageOf(bridges.error)}
-            </p>
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      {bridges.isPending && <Spinner className="self-center" />}
+      {bridges.isError && (
+        <p role="alert" className="text-sm text-destructive-text">
+          {messageOf(bridges.error)}
+        </p>
+      )}
+      {bridges.isSuccess && !list.length && (
+        <PanelEmpty
+          icon={<IconPlugConnected />}
+          title={t('no-bridges', 'Not connected to other apps')}
+          hint={t(
+            'no-bridges-hint',
+            'Bridge this channel to Slack, Discord, Telegram or any app with webhooks, through the connections in Settings › Integrations: messages cross both ways, under each writer’s name.',
           )}
-          {bridges.isSuccess && !list.length && (
-            <PanelEmpty
-              icon={<IconPlugConnected />}
-              title={t('no-bridges', 'Not connected to other apps')}
-              hint={t(
-                'no-bridges-hint',
-                'Bridge this channel to Slack, Discord, Telegram or any app with webhooks: messages cross both ways, under each writer’s name.',
-              )}
-            />
-          )}
-          <ul className="flex flex-col gap-2">
-            {list.map((bridge) => (
-              <BridgeRow key={bridge.id} bridge={bridge} onAddress={setAddress} />
-            ))}
-          </ul>
-          {!channel.archivedAt && (
-            <Button variant="outline" onClick={() => setAdding(true)}>
-              <IconPlus />
-              {t('connect-an-app', 'Connect an app')}
-            </Button>
-          )}
-        </>
+        />
+      )}
+      <ul className="flex flex-col gap-2">
+        {list.map((bridge) => (
+          <BridgeRow key={bridge.id} bridge={bridge} />
+        ))}
+      </ul>
+      {!channel.archivedAt && (
+        <Button variant="outline" onClick={() => setAdding(true)}>
+          <IconPlus />
+          {t('connect-an-app', 'Connect an app')}
+        </Button>
       )}
     </div>
   );

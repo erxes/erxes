@@ -18,9 +18,6 @@ export const CHAT_MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
 /** The roles of CHAT_MEMBER_ROLES that run a channel. */
 export const CHAT_RUNNING_ROLES = ['owner', 'admin'] as const;
 
-/** Slack message subtypes a person's own message comes as; the rest are edits, joins and bots. */
-export const SLACK_PERSON_SUBTYPES = ['thread_broadcast', 'file_share'] as const;
-
 /** What a member hears about from a channel. */
 export const CHAT_NOTIFY_LEVELS = ['all', 'mentions', 'none'] as const;
 
@@ -49,8 +46,9 @@ export const CHAT_SYSTEM_LINES = [
 export const CHAT_MESSAGE_SOURCES = ['erxes', 'slack', 'discord', 'telegram', 'webhook'] as const;
 
 /**
- * Apps a channel can be bridged to. `webhook` is any app with incoming and outgoing webhooks
- * (Mattermost, Rocket.Chat, Microsoft Teams, Google Chat, Zapier, n8n).
+ * The integrations a channel can be bridged through, by their keys in Settings › Integrations.
+ * `webhook` is any app with incoming and outgoing webhooks (Mattermost, Rocket.Chat, Microsoft
+ * Teams, Google Chat, Zapier, n8n).
  */
 export const CHAT_BRIDGE_PROVIDERS = ['slack', 'discord', 'telegram', 'webhook'] as const;
 

@@ -5,12 +5,14 @@ import {
   IconArrowBackUp,
   IconDoorExit,
   IconEyeOff,
+  IconHome,
   IconTrash,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Label, Select, Textarea, useConfirm, useFormat } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCan } from '~/modules/auth/session';
 import { useChatNav } from './chatState';
 import { channelSlug } from './CreateChannelDialog';
 import { useChatAction } from './useChat';
@@ -134,6 +136,47 @@ const NotifyChoice = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
+/** Makes a public channel the one everyone is in: for members who manage chat. */
+const MakeDefault = ({ channel }: { channel: ChatChannel }) => {
+  const { t } = useTranslation('chat');
+  const can = useCan();
+  const { confirm } = useConfirm();
+  const { refresh, failed } = useChatAction();
+
+  const update = useMutation(
+    orpc.chat.update.mutationOptions({ onSuccess: refresh, onError: failed }),
+  );
+
+  const offered =
+    channel.kind === 'channel' &&
+    channel.visibility === 'public' &&
+    !channel.isDefault &&
+    !channel.archivedAt &&
+    can('chat.manage');
+
+  if (!offered) return null;
+
+  return (
+    <Button
+      variant="ghost"
+      className="justify-start"
+      disabled={update.isPending}
+      onClick={() =>
+        void confirm({
+          message: t(
+            'make-default-confirm',
+            'Make #{{name}} the default channel? Everyone joins it the next time they open chat, and nobody can leave it.',
+            { name: channel.name },
+          ),
+        }).then(() => update.mutate({ id: channel.id, isDefault: true }))
+      }
+    >
+      <IconHome />
+      {t('make-default', 'Make it the default channel')}
+    </Button>
+  );
+};
+
 /** Leaving, hiding, archiving and deleting, each where it applies. */
 const ChannelActions = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
@@ -162,6 +205,7 @@ const ChannelActions = ({ channel }: { channel: ChatChannel }) => {
 
   return (
     <div className="flex flex-col gap-1">
+      <MakeDefault channel={channel} />
       {isChannel && channel.membership && !channel.isDefault && (
         <Button
           variant="ghost"
@@ -234,6 +278,12 @@ export const AboutTab = ({ channel }: { channel: ChatChannel }) => {
                 ? t('admins-only', 'Admins only')
                 : t('everyone', 'Everyone')}
             </dd>
+          </>
+        )}
+        {channel.isDefault && (
+          <>
+            <dt className="text-muted-foreground">{t('default-channel', 'Default channel')}</dt>
+            <dd className="text-foreground">{t('default-channel-note', 'Everyone is in it')}</dd>
           </>
         )}
         <dt className="text-muted-foreground">{t('created', 'Created')}</dt>

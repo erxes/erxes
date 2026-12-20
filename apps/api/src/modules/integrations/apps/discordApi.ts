@@ -1,0 +1,122 @@
+import { z } from 'zod';
+import {
+  GatewayError,
+  gatewayHttp,
+  json,
+  parse,
+  secret,
+  Text,
+} from '@erxes/plugin-sdk/integrations';
+
+export const keys = z.object({
+  botToken: secret(
+    'Bot token',
+    z
+      .string()
+      .trim()
+      .regex(
+        /^[\w-]{20,}\.[\w-]{4,}\.[\w-]{20,}$/,
+        "the token under the Developer Portal's Bot tab",
+      ),
+  ),
+});
+
+export type DiscordKeys = z.output<typeof keys>;
+
+const API = 'https://discord.com/api/v10';
+
+/** `GET /users/@me`: the bot itself, whose own messages are skipped. */
+export const BotUser = z.object({ id: Text, username: z.string() });
+
+const failed = (error: unknown) =>
+  error instanceof GatewayError && error.status === 401
+    ? new GatewayError('Discord did not accept the bot token', 401)
+    : error;
+
+/** A REST call as the bot. */
+export const call = async <T>(
+  { botToken }: DiscordKeys,
+  method: 'GET' | 'POST',
+  path: string,
+  result: z.ZodType<T>,
+  body?: Record<string, unknown>,
+) => {
+  const text = await gatewayHttp(
+    'Discord',
+    API,
+    {},
+  )(path, {
+    method,
+    headers: { Authorization: `Bot ${botToken}` },
+    ...(body ? { body: json(body) } : {}),
+  }).catch((error: unknown) => {
+    throw failed(error);
+  });
+
+  return parse('Discord', result, text, `an unreadable ${path} answer`);
+};
+
+const Webhook = z.object({ id: Text, name: z.string().nullable(), token: z.string().optional() });
+
+/** The channel's webhook erxes posts through, by channel; Discord keeps it until removed. */
+const webhooks = new Map<string, { id: string; token: string }>();
+
+const WEBHOOK_NAME = 'erxes';
+
+/** The channel's erxes webhook (`Manage Webhooks`), made the first time. */
+const webhookOf = async (bot: DiscordKeys, channelId: string) => {
+  const known = webhooks.get(channelId);
+
+  if (known) return known;
+
+  const listed = await call(bot, 'GET', `/channels/${channelId}/webhooks`, z.array(Webhook));
+  const found = listed.find((hook) => hook.name === WEBHOOK_NAME && hook.token);
+
+  const hook =
+    found ??
+    (await call(bot, 'POST', `/channels/${channelId}/webhooks`, Webhook, { name: WEBHOOK_NAME }));
+
+  if (!hook.token) throw new GatewayError('Discord made a webhook without a token', null);
+
+  const kept = { id: hook.id, token: hook.token };
+
+  webhooks.set(channelId, kept);
+
+  return kept;
+};
+
+const post = async (
+  hook: { id: string; token: string },
+  message: { text: string; name: string; avatarUrl: string | null },
+) => {
+  await gatewayHttp(
+    'Discord',
+    API,
+    {},
+  )(`/webhooks/${hook.id}/${hook.token}?wait=true`, {
+    method: 'POST',
+    body: json({
+      content: message.text.slice(0, 2000),
+      username: message.name.slice(0, 80),
+      ...(message.avatarUrl ? { avatar_url: message.avatarUrl } : {}),
+      allowed_mentions: { parse: [] },
+    }),
+  });
+};
+
+/** Posts in a channel under someone else's name and picture, through its erxes webhook. */
+export const postAs = async (
+  bot: DiscordKeys,
+  channelId: string,
+  message: { text: string; name: string; avatarUrl: string | null },
+) => {
+  try {
+    await post(await webhookOf(bot, channelId), message);
+  } catch (error) {
+    // Someone removed the webhook in Discord: make it again, once.
+    if (!(error instanceof GatewayError) || error.status !== 404) throw error;
+
+    webhooks.delete(channelId);
+    await post(await webhookOf(bot, channelId), message);
+  }
+};

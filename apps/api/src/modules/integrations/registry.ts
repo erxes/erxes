@@ -4,7 +4,10 @@ import { offers, platformManaged } from '~/modules/assistant/providers';
 import { facebook } from './apps/facebook';
 import { github } from './apps/github';
 import { googleSheets } from './apps/googleSheets';
+import { discord } from './apps/discord';
+import { slack } from './apps/slack';
 import { telegram } from './apps/telegram';
+import { webhookApp } from './apps/webhookApp';
 import type { ClientOptions, Integration } from './define';
 import { golomtBank, khanbankBank, tdbBank } from './banks';
 import { ebarimt } from './ebarimt';
@@ -47,6 +50,9 @@ export const INTEGRATIONS: readonly Integration[] = [
   msdynamics,
   github,
   telegram,
+  slack,
+  discord,
+  webhookApp,
   googleSheets,
   facebook,
   test,

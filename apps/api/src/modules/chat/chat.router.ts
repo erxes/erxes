@@ -1,13 +1,15 @@
 import { db } from '@erxes/core-db';
 import { audited, recordOf, scoped, unscoped } from '~/orpc';
 import {
+  bridgesOverview,
   createBridge,
   listBridges,
+  listConnections,
   removeBridge,
-  rotateAddress,
   testBridge,
   updateBridge,
 } from './bridges/bridges.service';
+import { chatSettings, updateChatSettings } from './settings.service';
 import {
   archiveChannel,
   browseChannels,
@@ -90,6 +92,10 @@ export const chatRouter = {
   ),
   markRead: scoped.chat.markRead.handler(({ input }) => markRead(db(), input)),
   typing: scoped.chat.typing.handler(({ input }) => sendTyping(db(), input.id)),
+  settings: scoped.chat.settings.handler(() => chatSettings(db())),
+  updateSettings: scoped.chat.updateSettings.handler(({ input }) =>
+    updateChatSettings(db(), input),
+  ),
 };
 
 export const chatMessagesRouter = {
@@ -109,10 +115,11 @@ export const chatMessagesRouter = {
 
 /** Bridges call the other apps, so they open short scopes of their own around the calls. */
 export const chatBridgesRouter = {
+  connections: scoped.chatBridges.connections.handler(() => listConnections(db())),
+  overview: scoped.chatBridges.overview.handler(() => bridgesOverview(db())),
   list: scoped.chatBridges.list.handler(({ input }) => listBridges(db(), input.channelId)),
   create: unscoped.chatBridges.create.handler(({ input }) => createBridge(input)),
   update: unscoped.chatBridges.update.handler(({ input }) => updateBridge(input)),
-  rotate: unscoped.chatBridges.rotate.handler(({ input }) => rotateAddress(input.id)),
   remove: unscoped.chatBridges.remove.handler(({ input }) => removeBridge(input.id)),
   test: unscoped.chatBridges.test.handler(({ input }) => testBridge(input.id)),
 };

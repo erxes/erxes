@@ -5,6 +5,7 @@ import { notify } from '~/modules/notifications/notifications.service';
 import { peopleIn } from './members.service';
 import type { SavedMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE, CHAT_BRIDGE_QUEUE, chatLink } from './names';
+import { answeringAgents } from './settings.service';
 
 interface Conversation {
   id: string;
@@ -137,7 +138,11 @@ const agentsToAsk = async (client: Db, channel: Conversation, message: Message) 
     .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
     .limit(3);
 
-  return agents.map((agent) => agent.id);
+  // Settings › Chat may keep some AI employees out of chat.
+  return answeringAgents(
+    client,
+    agents.map((agent) => agent.id),
+  );
 };
 
 /** Bridges the message goes out over: active, outbound, not the one it came in by. */

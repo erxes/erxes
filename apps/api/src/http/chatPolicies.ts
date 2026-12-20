@@ -1,4 +1,4 @@
-import { MEMBER } from './policyRules';
+import { MEMBER, needs } from './policyRules';
 
 /**
  * Team chat: every member chats. Who runs a channel (its owners and admins, or chat.manage) depends
@@ -32,11 +32,16 @@ export const CHAT_ACCESS = {
   'chatMessages.pin': MEMBER,
   'chatMessages.pinned': MEMBER,
   'chatMessages.search': MEMBER,
-  // Bridges hold other apps' tokens: the channel's owners and admins (or chat.manage) set them up.
+  // Members read the settings (who may create a channel); chat.manage changes them.
+  'chat.settings': MEMBER,
+  'chat.updateSettings': needs('chat.manage'),
+  // A channel's owners and admins (or chat.manage) bridge it, through the organisation's
+  // connections; every bridge at once is Settings › Chat's.
+  'chatBridges.connections': MEMBER,
+  'chatBridges.overview': needs('chat.manage'),
   'chatBridges.list': MEMBER,
   'chatBridges.create': MEMBER,
   'chatBridges.update': MEMBER,
-  'chatBridges.rotate': MEMBER,
   'chatBridges.remove': MEMBER,
   'chatBridges.test': MEMBER,
 } as const;

@@ -61,6 +61,12 @@ export const useBridges = (channelId: string, enabled: boolean) =>
     }),
   );
 
+/** The organisation's connections a channel can be bridged through. */
+export const useBridgeConnections = () => useQuery(orpc.chatBridges.connections.queryOptions());
+
+/** Chat's settings: the AI employees that answer, and how long messages are kept. */
+export const useChatSettings = () => useQuery(orpc.chat.settings.queryOptions());
+
 /** A mutation that refreshes chat and toasts its failure. */
 export const useChatAction = () => {
   const client = useQueryClient();

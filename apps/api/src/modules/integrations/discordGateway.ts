@@ -1,11 +1,14 @@
-import { chatBridges, withOrg, withSystem } from '@erxes/core-db';
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { integrationSubscriptions, withOrg, withSystem } from '@erxes/core-db';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { sha256 } from '~/lib/crypto';
 import { logger } from '~/logger';
-import { readSecret } from '~/modules/secrets/vault';
-import { discordIncoming, receiveBridged } from './inbound';
-import { jsonOf } from './providers';
+import type { AppEvent } from '@erxes/plugin-sdk/integrations';
+import { publishReceived } from './appHooks.http';
+import { HOOK_CHANNEL } from './apps';
+import { discord } from './apps/discord';
+import { keys } from './apps/discordApi';
+import { connectionKeys, subscriptionState } from './subscriptionState';
 
 const log = logger.child({ component: 'discord-gateway' });
 
@@ -14,7 +17,7 @@ const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
 /** GUILDS, GUILD_MESSAGES and MESSAGE_CONTENT (a privileged intent the bot must have on). */
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 15);
 
-/** How often the sessions follow bridges added, changed or removed. */
+/** How often the sessions follow connections that start or stop listening. */
 const REFRESH_MS = 60_000;
 
 const Frame = z.object({
@@ -24,13 +27,77 @@ const Frame = z.object({
   t: z.string().nullable().optional(),
 });
 
+/** A person's message: not the bot's own, nor one of a webhook (erxes's posts come back as one). */
+const Message = z.object({
+  id: z.string(),
+  channel_id: z.string(),
+  guild_id: z.string().optional(),
+  content: z.string(),
+  webhook_id: z.undefined().optional(),
+  author: z.object({
+    id: z.string(),
+    username: z.string(),
+    global_name: z.string().nullable().optional(),
+    avatar: z.string().nullable().optional(),
+    bot: z.literal(false).optional(),
+  }),
+});
+
+const eventOf = (data: unknown): AppEvent | null => {
+  const message = Message.safeParse(data).data;
+
+  if (!message) return null;
+
+  const { author } = message;
+
+  return {
+    id: message.id,
+    type: 'message',
+    payload: {
+      channelId: message.channel_id,
+      guildId: message.guild_id,
+      messageId: message.id,
+      text: message.content,
+      userId: author.id,
+      userName: author.global_name ?? author.username,
+      avatarUrl: author.avatar
+        ? `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png`
+        : undefined,
+    },
+  };
+};
+
+const jsonOf = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
+
 interface Target {
   orgId: string;
-  bridgeId: string;
-  externalChannelId: string;
+  subscriptionId: string;
 }
 
-/** One bot's gateway session, delivering the bridged channels' messages. */
+/** Publishes a message for each subscription the bot serves; another server may do so too. */
+const publish = (targets: Target[], event: AppEvent) =>
+  Promise.all(
+    targets.map((target) =>
+      withOrg(target.orgId, async (tx) => {
+        const state = await subscriptionState(tx, target.subscriptionId);
+
+        if (state) await publishReceived(tx, state, [event]);
+      }).catch((error: unknown) => {
+        log.error(
+          { err: error, subscriptionId: target.subscriptionId },
+          'discord gateway: message not published',
+        );
+      }),
+    ),
+  );
+
+/** One bot's gateway session. */
 class Session {
   targets: Target[] = [];
   private socket: WebSocket | null = null;
@@ -65,7 +132,11 @@ class Session {
     else if (frame.op === 1) this.send({ op: 1, d: this.sequence });
     else if (frame.op === 7 || frame.op === 9) this.socket?.close(4000);
     else if (frame.op === 0 && frame.t === 'READY') this.attempt = 0;
-    else if (frame.op === 0 && frame.t === 'MESSAGE_CREATE') this.deliver(frame.d);
+    else if (frame.op === 0 && frame.t === 'MESSAGE_CREATE') {
+      const event = eventOf(frame.d);
+
+      if (event) void publish(this.targets, event);
+    }
   }
 
   private hello(data: unknown) {
@@ -92,22 +163,6 @@ class Session {
     });
   }
 
-  private deliver(data: unknown) {
-    const found = discordIncoming(data);
-
-    if (!found) return;
-
-    for (const target of this.targets.filter((one) => one.externalChannelId === found.channelId))
-      receiveBridged(target.orgId, target.bridgeId, 'discord', found.incoming).catch(
-        (error: unknown) => {
-          log.error(
-            { err: error, bridgeId: target.bridgeId },
-            'discord gateway: message not saved',
-          );
-        },
-      );
-  }
-
   private onClose(code: number) {
     if (this.heartbeat) clearTimeout(this.heartbeat);
 
@@ -115,7 +170,8 @@ class Session {
 
     if (this.stopped) return;
 
-    // 4004: the token was refused; the next refresh tries again if it changes.
+    // 4004: the token was refused; 4014: the Message Content intent is off. The next refresh
+    // tries again once the connection's token changes.
     if (code === 4004 || code === 4014) {
       log.warn({ code }, 'discord gateway: the bot token or its intents were refused');
 
@@ -136,51 +192,51 @@ class Session {
   }
 }
 
-/** Each active inbound Discord bridge, with its bot token opened. */
+/** Each Discord connection something listens on (a chat bridge, an automation), with its token. */
 const loadTargets = async () => {
-  const bridges = await withSystem('discord gateway bridges', (tx) =>
+  const rows = await withSystem('discord gateway subscriptions', (tx) =>
     tx
-      .select()
-      .from(chatBridges)
+      .select({
+        orgId: integrationSubscriptions.orgId,
+        subscriptionId: integrationSubscriptions.id,
+        connectionId: integrationSubscriptions.connectionId,
+      })
+      .from(integrationSubscriptions)
       .where(
         and(
-          eq(chatBridges.provider, 'discord'),
-          ne(chatBridges.status, 'paused'),
-          ne(chatBridges.direction, 'outbound'),
-          isNotNull(chatBridges.inboundSecretId),
-          isNotNull(chatBridges.externalChannelId),
+          eq(integrationSubscriptions.app, discord.key),
+          eq(integrationSubscriptions.channel, HOOK_CHANNEL),
+          eq(integrationSubscriptions.status, 'listening'),
+          gt(sql`cardinality(${integrationSubscriptions.triggers})`, 0),
         ),
       ),
   );
 
-  return Promise.all(
-    bridges.map(async (bridge) => ({
-      orgId: bridge.orgId,
-      bridgeId: bridge.id,
-      externalChannelId: bridge.externalChannelId ?? '',
-      token: await withOrg(bridge.orgId, (tx) => readSecret(tx, bridge.inboundSecretId ?? '')),
-    })),
+  const loaded = await Promise.all(
+    rows.map(async (row) => {
+      try {
+        const opened = await withOrg(row.orgId, (tx) =>
+          connectionKeys(tx, discord, row.connectionId),
+        );
+
+        return { ...row, token: keys.parse(opened).botToken };
+      } catch (error) {
+        log.warn({ err: error, subscriptionId: row.subscriptionId }, 'discord gateway: skipped');
+
+        return null;
+      }
+    }),
   );
+
+  return loaded.flatMap((row) => (row ? [row] : []));
 };
 
 type Loaded = Awaited<ReturnType<typeof loadTargets>>[number];
 
-const byToken = (targets: Loaded[]) => {
-  const groups = new Map<string, Loaded[]>();
-
-  for (const target of targets) {
-    const key = sha256(target.token);
-
-    groups.set(key, [...(groups.get(key) ?? []), target]);
-  }
-
-  return groups;
-};
-
 /**
- * Keeps one gateway session per Discord bot whose token an inbound bridge holds, and follows
- * the bridges as they change. Every API server runs one; a message that arrives on two is saved
- * once (`core_chat_messages_external_key`).
+ * Keeps one gateway session per Discord bot that something listens on, following connections as
+ * they start and stop listening. Every API server runs one; a message that arrives on two is
+ * published once (the event's dedupe key).
  */
 class DiscordGateway {
   private sessions = new Map<string, Session>();
@@ -206,7 +262,13 @@ class DiscordGateway {
   }
 
   private async refresh() {
-    const groups = byToken(await loadTargets());
+    const groups = new Map<string, Loaded[]>();
+
+    for (const target of await loadTargets()) {
+      const key = sha256(target.token);
+
+      groups.set(key, [...(groups.get(key) ?? []), target]);
+    }
 
     for (const [key, session] of this.sessions)
       if (!groups.has(key)) {
@@ -227,7 +289,7 @@ class DiscordGateway {
         session.open();
       }
 
-      session.targets = list;
+      session.targets = list.map(({ orgId, subscriptionId }) => ({ orgId, subscriptionId }));
     }
   }
 

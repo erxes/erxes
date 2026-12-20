@@ -3,13 +3,12 @@ CREATE TABLE "core_chat_bridges" (
 	"org_id" text DEFAULT nullif(current_setting('app.org_id', true), '') NOT NULL,
 	"channel_id" text NOT NULL,
 	"provider" text NOT NULL,
+	"connection_id" text NOT NULL,
+	"subscription_id" text,
 	"name" text NOT NULL,
 	"direction" text DEFAULT 'both' NOT NULL,
 	"status" text DEFAULT 'active' NOT NULL,
 	"external_channel_id" text,
-	"secret_id" text,
-	"inbound_secret_id" text,
-	"inbound_token_hash" text NOT NULL,
 	"last_error" text,
 	"last_delivered_at" timestamp with time zone,
 	"last_received_at" timestamp with time zone,
@@ -95,8 +94,8 @@ CREATE TABLE "core_chat_reactions" (
 );
 --> statement-breakpoint
 ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "public"."core_chat_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_secret_id_fkey" FOREIGN KEY ("secret_id") REFERENCES "public"."core_secrets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_inbound_secret_id_fkey" FOREIGN KEY ("inbound_secret_id") REFERENCES "public"."core_secrets"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_connection_fkey" FOREIGN KEY ("org_id","connection_id") REFERENCES "public"."core_integration_connections"("org_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_subscription_id_fkey" FOREIGN KEY ("subscription_id") REFERENCES "public"."core_integration_subscriptions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_bridges" ADD CONSTRAINT "core_chat_bridges_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_channels" ADD CONSTRAINT "core_chat_channels_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_members" ADD CONSTRAINT "core_chat_members_channel_id_fkey" FOREIGN KEY ("channel_id") REFERENCES "public"."core_chat_channels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -111,6 +110,8 @@ ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_message_id
 ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."core_users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "core_chat_reactions" ADD CONSTRAINT "core_chat_reactions_org_id_fkey" FOREIGN KEY ("org_id") REFERENCES "public"."core_organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "core_chat_bridges_channel_idx" ON "core_chat_bridges" USING btree ("org_id","channel_id");--> statement-breakpoint
+CREATE INDEX "core_chat_bridges_subscription_idx" ON "core_chat_bridges" USING btree ("subscription_id") WHERE "core_chat_bridges"."subscription_id" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "core_chat_bridges_connection_idx" ON "core_chat_bridges" USING btree ("org_id","connection_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "core_chat_channels_org_name_key" ON "core_chat_channels" USING btree ("org_id",lower("name")) WHERE "core_chat_channels"."kind" = 'channel';--> statement-breakpoint
 CREATE UNIQUE INDEX "core_chat_channels_org_direct_key" ON "core_chat_channels" USING btree ("org_id","direct_key") WHERE "core_chat_channels"."direct_key" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "core_chat_channels_org_default_key" ON "core_chat_channels" USING btree ("org_id") WHERE "core_chat_channels"."is_default";--> statement-breakpoint
@@ -125,9 +126,6 @@ ALTER TABLE core_chat_members ADD CONSTRAINT core_chat_members_user_org_fkey
 --> statement-breakpoint
 ALTER TABLE core_chat_reactions ADD CONSTRAINT core_chat_reactions_user_org_fkey
   FOREIGN KEY (org_id, user_id) REFERENCES core_users (org_id, id) ON DELETE CASCADE;
---> statement-breakpoint
-CREATE TRIGGER core_chat_bridges_drop_secrets AFTER DELETE OR UPDATE OF secret_id, inbound_secret_id ON core_chat_bridges
-  FOR EACH ROW EXECUTE FUNCTION core_drop_secrets('secret_id', 'inbound_secret_id');
 --> statement-breakpoint
 ALTER TABLE core_chat_channels ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint

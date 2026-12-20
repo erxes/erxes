@@ -11,7 +11,7 @@ import { startJobs } from '~/modules/jobs/jobs';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
-import { discordGateway } from '~/modules/chat/bridges/discordGateway';
+import { discordGateway } from '~/modules/integrations/discordGateway';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { logger } from '~/logger';
 

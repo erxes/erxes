@@ -1799,6 +1799,26 @@
           "path": "/chat/channels/{id}/typing"
         }
       }
+    },
+    "settings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/settings"
+        }
+      }
+    },
+    "updateSettings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/chat/settings"
+        }
+      }
     }
   },
   "chatMessages": {
@@ -1904,6 +1924,26 @@
     }
   },
   "chatBridges": {
+    "connections": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/bridge-connections"
+        }
+      }
+    },
+    "overview": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/bridges"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},
@@ -1931,16 +1971,6 @@
         "route": {
           "method": "PATCH",
           "path": "/chat/bridges/{id}"
-        }
-      }
-    },
-    "rotate": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/chat/bridges/{id}/address"
         }
       }
     },

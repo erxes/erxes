@@ -84,19 +84,6 @@ const appLimits = () => ({
   }),
 });
 
-const chatHookLimits = () => [
-  rateLimit({
-    windowSeconds: 60,
-    max: 3000,
-    key: (req) => `chat-hooks:${ip(req)}`,
-  }),
-  rateLimit({
-    windowSeconds: 60,
-    max: 600,
-    key: (req) => `chat-hooks:${ip(req)}:${String(req.params.id)}`,
-  }),
-];
-
 /** The app's limits, on the database `configureDb()` set up. */
 export const createRateLimits = () => ({
   /** Sign-in and first-run setup: 20 a minute per address. */
@@ -183,8 +170,6 @@ export const createRateLimits = () => ({
       key: (req) => `app-hooks:${ip(req)}:${String(req.params.id)}`,
     }),
   ],
-  /** Bridged chat apps posting messages: 3000 a minute per address, 600 per bridge. */
-  chatHooks: chatHookLimits(),
   /** Published reports, opened by anyone with the link: 300 a minute per address. */
   publicArtifact: rateLimit({
     windowSeconds: 60,

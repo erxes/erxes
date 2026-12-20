@@ -26,7 +26,7 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
-import { secrets } from './secrets';
+import { integrationConnections, integrationSubscriptions } from './integrations';
 import { users } from './users';
 
 const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
@@ -241,11 +241,11 @@ export const chatReactions = pgTable(
 );
 
 /**
- * A channel bridged to a channel of another app. `secretId` holds what posts there (a bot token,
- * or the app's incoming-webhook address); `inboundSecretId` holds what reads or checks what the
- * app sends back (Slack's signing secret, the Discord bot's token). Messages from the app arrive
- * at `/core/v1/chat/hooks/<id>/<token>` (Discord's through its gateway), and only the token's
- * hash is kept. A message that crossed a bridge names it, so relays skip the app it came from.
+ * A channel bridged to a channel of another app, through one of the organisation's connections
+ * in Settings › Integrations (`connectionId`, of the integration `provider`): the connection
+ * holds the tokens. Messages from the app arrive as that integration's `message_received`
+ * events, on the connection's subscription (`subscriptionId`, set while the bridge brings
+ * messages in). A message that crossed a bridge names it, so relays skip the app it came from.
  */
 export const chatBridges = pgTable(
   'chat_bridges',
@@ -254,14 +254,13 @@ export const chatBridges = pgTable(
     orgId: orgIdColumn(),
     channelId: text().notNull(),
     provider: text({ enum: CHAT_BRIDGE_PROVIDERS }).notNull(),
+    connectionId: text().notNull(),
+    subscriptionId: text(),
     name: text().notNull(),
     direction: text({ enum: CHAT_BRIDGE_DIRECTIONS }).default('both').notNull(),
     status: text({ enum: CHAT_BRIDGE_STATUSES }).default('active').notNull(),
     /** The other app's channel or chat id (Slack `C0…`, a Discord channel, a Telegram chat). */
     externalChannelId: text(),
-    secretId: text(),
-    inboundSecretId: text(),
-    inboundTokenHash: text().notNull(),
     lastError: text(),
     lastDeliveredAt: timestamptz(),
     lastReceivedAt: timestamptz(),
@@ -271,21 +270,25 @@ export const chatBridges = pgTable(
   },
   (table) => [
     index('core_chat_bridges_channel_idx').on(table.orgId, table.channelId),
+    index('core_chat_bridges_subscription_idx')
+      .on(table.subscriptionId)
+      .where(sql`${table.subscriptionId} IS NOT NULL`),
+    index('core_chat_bridges_connection_idx').on(table.orgId, table.connectionId),
     foreignKey({
       columns: [table.channelId],
       foreignColumns: [chatChannels.id],
       name: 'core_chat_bridges_channel_id_fkey',
     }).onDelete('cascade'),
     foreignKey({
-      columns: [table.secretId],
-      foreignColumns: [secrets.id],
-      name: 'core_chat_bridges_secret_id_fkey',
-    }),
+      columns: [table.orgId, table.connectionId],
+      foreignColumns: [integrationConnections.orgId, integrationConnections.id],
+      name: 'core_chat_bridges_connection_fkey',
+    }).onDelete('cascade'),
     foreignKey({
-      columns: [table.inboundSecretId],
-      foreignColumns: [secrets.id],
-      name: 'core_chat_bridges_inbound_secret_id_fkey',
-    }),
+      columns: [table.subscriptionId],
+      foreignColumns: [integrationSubscriptions.id],
+      name: 'core_chat_bridges_subscription_id_fkey',
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],

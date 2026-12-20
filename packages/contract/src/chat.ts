@@ -6,6 +6,8 @@ import {
   ChatChannelMember,
   ChatMemberRole,
   ChatNotifyLevel,
+  ChatSettings,
+  ChatSettingsChanges,
 } from './chatShapes';
 import { Id, isoDate, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -79,9 +81,14 @@ export const chatContract = {
       path: '/chat/channels/{id}',
       summary: 'Change a channel',
       description:
-        "Its owners and admins rename it and change its topic, who may post and who may find it. 409 CHANNEL_ARCHIVED when it's archived",
+        "Its owners and admins rename it and change its topic, who may post and who may find it; `isDefault` makes a public channel the one everyone is in (chat.manage), members joining it the next time they open chat. 409 CHANNEL_ARCHIVED when it's archived",
     })
-    .input(ChatChannelFields.extend({ id: Id }).refine(someChange, 'nothing to update'))
+    .input(
+      ChatChannelFields.extend({ id: Id, isDefault: z.literal(true).optional() }).refine(
+        someChange,
+        'nothing to update',
+      ),
+    )
     .output(ChatChannel),
   archive: base
     .route({
@@ -204,4 +211,24 @@ export const chatContract = {
     })
     .input(ChannelId)
     .output(ok),
+  settings: base
+    .route({
+      method: 'GET',
+      path: '/chat/settings',
+      summary: "Chat's settings",
+      description: 'The AI employees that answer in chat, and how long messages are kept',
+    })
+    .output(ChatSettings),
+  updateSettings: base
+    .route({
+      method: 'PATCH',
+      path: '/chat/settings',
+      summary: "Change chat's settings",
+      description:
+        'Messages older than `retentionDays` (counting a thread from its last reply) are deleted within the hour',
+    })
+    .input(
+      ChatSettingsChanges.refine((value) => Object.keys(value).length > 0, 'nothing to update'),
+    )
+    .output(ChatSettings),
 };
