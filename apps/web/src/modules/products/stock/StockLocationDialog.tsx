@@ -65,7 +65,7 @@ const useLocationSave = (
       return;
     }
 
-    if (isApiError(error, 'INVALID_REFERENCE')) {
+    if (isApiError(error, 'INVALID_STOCK_PLACE')) {
       const field = error.data.field === 'departmentId' ? 'departmentId' : 'branchId';
 
       form.setError(field, { message: t('locations.invalid-place') });

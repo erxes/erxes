@@ -197,13 +197,15 @@ export const stockMovesContract = {
       INSUFFICIENT_STOCK: ERRORS.INSUFFICIENT_STOCK,
       SERIAL_IN_STOCK: ERRORS.SERIAL_IN_STOCK,
       INVALID_REFERENCE: ERRORS.INVALID_REFERENCE,
+      INVALID_STOCK_PLACE: ERRORS.INVALID_STOCK_PLACE,
+      EMPTY_STOCK_PLACE: ERRORS.EMPTY_STOCK_PLACE,
     })
     .route({
       method: 'POST',
       path: '/stock-moves/replace',
       summary: "Replace a document's stock moves",
       description:
-        "Replace what one of the calling plugin's documents moves, by `docType` and `docId`: the balances change by the difference, in one transaction. A version older than the last is skipped (`stale`), the same one again is `unchanged`; no lines cancels the document. The answer has the moves as stored, with the shelves and lots core picked. 400 INVALID_PRODUCT, 400 INVALID_REFERENCE (a shelf of another place), 409 INSUFFICIENT_STOCK with `requireStock`, 409 SERIAL_IN_STOCK",
+        "Replace what one of the calling plugin's documents moves, by `docType` and `docId`: the balances change by the difference, in one transaction. A version older than the last is skipped (`stale`), the same one again is `unchanged`; no lines cancels the document. The answer has the moves as stored, with the shelves and lots core picked. 400 INVALID_PRODUCT, 400 INVALID_REFERENCE (a shelf of another place), 400 INVALID_STOCK_PLACE (a `branchId` that is not a branch of the organisation, or a `departmentId` not a department), 409 EMPTY_STOCK_PLACE (goods coming in with no branch and no department while branches or departments hold stock), 409 INSUFFICIENT_STOCK with `requireStock`, 409 SERIAL_IN_STOCK",
     })
     .input(StockDocumentInput)
     .output(StockReplaceResult),

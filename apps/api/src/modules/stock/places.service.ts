@@ -4,18 +4,18 @@ import {
   caller,
   type Db,
   newId,
-  orgUnits,
   stockBalances,
   stockLocations,
   stockLots,
 } from '@erxes/core-db';
-import { and, asc, eq, gt, ilike, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
 import { keysetPage, wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { checkStockPlaces } from './placeRules';
 
 // Shelves (`stockLocations`) members set up in a place, and the lots moves make.
 
@@ -42,37 +42,6 @@ export const listLocations = async (client: Db, query: z.infer<typeof StockLocat
       .limit(limit),
   ),
 });
-
-/** 400 INVALID_REFERENCE unless the branch is a branch and the department a department. */
-const checkPlace = async (
-  client: Db,
-  place: { branchId?: string | null; departmentId?: string | null },
-) => {
-  const wanted = [
-    { kind: 'branch' as const, id: place.branchId },
-    { kind: 'department' as const, id: place.departmentId },
-  ].flatMap((unit) => (unit.id ? [{ kind: unit.kind, id: unit.id }] : []));
-
-  if (!wanted.length) return;
-
-  const found = await client
-    .select({ id: orgUnits.id, kind: orgUnits.kind })
-    .from(orgUnits)
-    .where(
-      inArray(
-        orgUnits.id,
-        wanted.map((unit) => unit.id),
-      ),
-    );
-
-  const missing = wanted.find(
-    (unit) => !found.some((row) => row.id === unit.id && row.kind === unit.kind),
-  );
-
-  if (missing) {
-    throw fail('INVALID_REFERENCE', `No such ${missing.kind}`, { field: `${missing.kind}Id` });
-  }
-};
 
 const findLocation = async (client: Db, id: string) => {
   const [row] = await client.select().from(stockLocations).where(eq(stockLocations.id, id));
@@ -106,7 +75,7 @@ export const createLocation = async (
     departmentId?: string | null;
   },
 ) => {
-  await checkPlace(client, input);
+  await checkStockPlaces(client, [input]);
 
   const row = oneRow(
     await client

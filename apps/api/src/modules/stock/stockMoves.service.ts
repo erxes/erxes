@@ -13,6 +13,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { addToPlaces, addToShelves, checkSerials, checkTaken, lockShelves } from './apply';
 import { expiredByPlace, expiredLookup, orgDay } from './expired';
+import { checkEmptyPlace, checkStockPlaces } from './placeRules';
 import { checkLocations, type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
 import {
   type Amounts,
@@ -183,6 +184,8 @@ const moveStock = async (
 
   const data = await addToPlaces(client, placeDiffs);
 
+  await checkEmptyPlace(client, placeDiffs);
+
   if (doc.requireStock) {
     const taking = [...new Set(placeDiffs.map((diff) => diff.productId))];
 
@@ -220,6 +223,7 @@ export const applyDocument = async (client: Db, source: string, input: StockDocu
     ? await checkProducts(client, [...new Set(lines.map((line) => line.productId))])
     : new Map<string, string>();
 
+  await checkStockPlaces(client, lines);
   await checkLocations(client, lines);
 
   const doc = await claimDocument(client, source, input);

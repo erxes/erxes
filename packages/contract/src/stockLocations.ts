@@ -39,7 +39,11 @@ const LocationFields = createUpdateSchema(stockLocations, {
   departmentId: () => Id,
 }).pick({ name: true, code: true, branchId: true, departmentId: true });
 
-const base = oc.errors({ ...COMMON_ERRORS, LOCATION_IN_USE: ERRORS.LOCATION_IN_USE });
+const base = oc.errors({
+  ...COMMON_ERRORS,
+  LOCATION_IN_USE: ERRORS.LOCATION_IN_USE,
+  INVALID_STOCK_PLACE: ERRORS.INVALID_STOCK_PLACE,
+});
 
 /** Shelves by place. Moves name one with `locationId`; stock on none is in the place itself. */
 export const stockLocationsContract = {
@@ -60,7 +64,7 @@ export const stockLocationsContract = {
       successStatus: 201,
       summary: 'Add a stock location',
       description:
-        'A shelf in a place. 409 TAKEN (the name in the same place, or the code anywhere); 400 INVALID_REFERENCE (an unknown branch or department)',
+        'A shelf in a place. 409 TAKEN (the name in the same place, or the code anywhere); 400 INVALID_STOCK_PLACE (a `branchId` that is not a branch of the organisation, or a `departmentId` not a department)',
     })
     .input(LocationFields.required({ name: true }))
     .output(StockLocation),

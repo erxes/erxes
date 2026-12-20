@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unique } from '~/lib/contacts';
 import { expiredByPlace, expiredLookup, orgDay } from '~/modules/stock/expired';
+import { checkManualAdjustment } from '~/modules/stock/placeRules';
 import { checkProducts } from '~/modules/stock/spots';
 import { applyDocument } from '~/modules/stock/stockMoves.service';
 
@@ -138,6 +139,8 @@ export const setInventories = async (
     }[];
   },
 ) => {
+  await checkManualAdjustment(client);
+
   const items = [...new Map(input.items.map((item) => [item.productId, item])).values()];
 
   await checkProducts(
@@ -177,7 +180,7 @@ export const setInventories = async (
  * 3.x's `increaseInventories`: adds each diff (0 when left out) as an `inventoryIncrease`
  * document's moves, so concurrent writers each add theirs. A product twice adds both lines.
  */
-export const increaseInventories = (
+export const increaseInventories = async (
   client: Db,
   input: Place & {
     items: {
@@ -188,8 +191,10 @@ export const increaseInventories = (
       diffSoonOut?: number;
     }[];
   },
-) =>
-  moveBy(
+) => {
+  await checkManualAdjustment(client);
+
+  return moveBy(
     client,
     'inventoryIncrease',
     input,
@@ -201,6 +206,7 @@ export const increaseInventories = (
       soonOut: item.diffSoonOut,
     })),
   );
+};
 
 /**
  * 3.x's `product.remainder`: the named place's amounts (null where it has none), else the sums

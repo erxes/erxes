@@ -81,9 +81,13 @@ const BATCH_MAX = 1000;
 /** Ids to sum over; `NO_PLACE` (`_`) names no branch (or no department), as 3.x's keys did. */
 const PlaceIds = IdList.optional();
 
-const { INVALID_PRODUCT } = ERRORS;
+const { INVALID_PRODUCT, INVALID_STOCK_PLACE, EMPTY_STOCK_PLACE, STOCK_KEPT_BY_ACCOUNTING } =
+  ERRORS;
 
 const base = oc.errors({ ...COMMON_ERRORS, INVALID_PRODUCT });
+
+/** What a direct write can be refused for besides an unknown product. */
+const writes = base.errors({ INVALID_STOCK_PLACE, EMPTY_STOCK_PLACE, STOCK_KEPT_BY_ACCOUNTING });
 
 /**
  * Products' stock by branch and department. The plugin that keeps the stock writes it with
@@ -120,13 +124,13 @@ export const productInventoriesContract = {
     })
     .input(z.object({ ids: IdList }))
     .output(z.object({ data: z.array(ProductStock).max(100) })),
-  set: base
+  set: writes
     .route({
       method: 'POST',
       path: '/product-inventories/set',
       summary: "Set products' stock in one place",
       description:
-        "Set products' stock in one place (3.x's `setInventories`); an amount left out or 0 is cleared. 400 INVALID_PRODUCT",
+        "Set products' stock in one place (3.x's `setInventories`); an amount left out or 0 is cleared. 400 INVALID_PRODUCT, 400 INVALID_STOCK_PLACE, 409 EMPTY_STOCK_PLACE, 403 STOCK_KEPT_BY_ACCOUNTING (the accounting plugin is installed: only it adjusts stock by hand)",
     })
     .input(
       Place.extend({
@@ -145,13 +149,13 @@ export const productInventoriesContract = {
       }),
     )
     .output(z.object({ data: z.array(ProductInventory).max(BATCH_MAX) })),
-  increase: base
+  increase: writes
     .route({
       method: 'POST',
       path: '/product-inventories/increase',
       summary: "Add to products' stock in one place",
       description:
-        "Add to products' stock in one place (3.x's `increaseInventories`); a diff left out adds 0. 400 INVALID_PRODUCT",
+        "Add to products' stock in one place (3.x's `increaseInventories`); a diff left out adds 0. 400 INVALID_PRODUCT, 400 INVALID_STOCK_PLACE, 409 EMPTY_STOCK_PLACE, 403 STOCK_KEPT_BY_ACCOUNTING (the accounting plugin is installed: only it adjusts stock by hand)",
     })
     .input(
       Place.extend({

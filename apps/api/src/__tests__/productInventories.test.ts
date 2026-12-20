@@ -34,6 +34,9 @@ describe('product stock', { timeout: 120_000 }, () => {
 
     const hr = t.hr();
 
+    // The place with neither, while no branch or department holds stock yet.
+    await hr.productInventories.set({ items: [{ productId: ids.latte, remainder: 1, cost: 500 }] });
+
     const written = await hr.productInventories.set({
       branchId: ids.ub,
       departmentId: ids.sales,
@@ -44,7 +47,9 @@ describe('product stock', { timeout: 120_000 }, () => {
     });
 
     expect(written.data).toHaveLength(2);
-    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.sales}: 4/12000.5/2/0`]);
+    expect(await rows([ids.latte], { branchId: ids.ub, departmentId: ids.sales })).toEqual([
+      `${ids.ub}.${ids.sales}: 4/12000.5/2/0`,
+    ]);
     expect(await rows([ids.tea])).toEqual([`${ids.ub}.${ids.sales}: 0/0/0/0`]);
 
     // Setting again replaces every amount; the last line of a product wins.
@@ -57,14 +62,15 @@ describe('product stock', { timeout: 120_000 }, () => {
       ],
     });
 
-    expect(await rows([ids.latte])).toEqual([`${ids.ub}.${ids.sales}: 6/0/0/1`]);
+    expect(await rows([ids.latte], { branchId: ids.ub, departmentId: ids.sales })).toEqual([
+      `${ids.ub}.${ids.sales}: 6/0/0/1`,
+    ]);
 
-    // A place without a department, and one with neither.
+    // A place without a department.
     await hr.productInventories.set({
       branchId: ids.zaisan,
       items: [{ productId: ids.latte, remainder: 3 }],
     });
-    await hr.productInventories.set({ items: [{ productId: ids.latte, remainder: 1, cost: 500 }] });
 
     const latte = await rows([ids.latte]);
 

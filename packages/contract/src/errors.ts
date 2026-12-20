@@ -198,6 +198,20 @@ export const ERRORS = {
     status: 409,
     data: z.object({ productId: z.string(), number: z.string() }),
   },
+  // A stock place names a unit that is not a branch (`branchId`) or a department
+  // (`departmentId`) of the organisation; `id` is the unit asked for.
+  INVALID_STOCK_PLACE: {
+    status: 400,
+    data: z.object({ field: z.string(), id: z.string() }),
+  },
+  // Goods coming in with no branch and no department, while the organisation keeps stock at
+  // branches or departments: the empty place is the single warehouse of an organisation with one.
+  EMPTY_STOCK_PLACE: { status: 409 },
+  // A branch or department that holds stock or shelves: move the stock out first.
+  UNIT_HOLDS_STOCK: { status: 409 },
+  // With the accounting plugin installed, stock is adjusted by hand there, not with
+  // `productInventories.set` or `increase`.
+  STOCK_KEPT_BY_ACCOUNTING: { status: 403 },
   PLUGIN_NOT_INSTALLED: { status: 400 },
 
   // Files.
