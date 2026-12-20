@@ -1,9 +1,10 @@
-import { LIST_MAX, NO_PLACE } from '@erxes/core-contract';
-import { type Db, newId, orgUnits, productInventories, products } from '@erxes/core-db';
+import { LIST_MAX, NO_PLACE, type StockMoveLine } from '@erxes/core-contract';
+import { caller, type Db, newId, orgUnits, productInventories, products } from '@erxes/core-db';
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
+import { checkProducts } from '~/modules/stock/spots';
+import { applyDocument } from '~/modules/stock/stockMoves.service';
 
 /** A branch and a department; one left out is none, as 3.x's `_` key. */
 export interface Place {
@@ -39,35 +40,6 @@ const inPlaces = (column: PgColumn, ids: string[] | undefined) => {
 const total = (column: PgColumn) =>
   sql<number>`coalesce(sum(coalesce(${column}, 0)), 0)`.mapWith(Number);
 
-/** Every given product exists (archived ones too); stock is never written for an unknown id. */
-export const checkProducts = async (client: Db, ids: string[]) => {
-  const found = await client
-    .select({ id: products.id })
-    .from(products)
-    .where(inArray(products.id, ids));
-
-  if (found.length !== ids.length) throw fail('INVALID_PRODUCT', 'Unknown product');
-};
-
-const placeColumns = (place: Place) => ({
-  branchId: place.branchId ?? null,
-  departmentId: place.departmentId ?? null,
-});
-
-/** 3.x set an amount that is not 0 and unset the rest, which reads as 0. */
-const amount = (value?: number) => (value === undefined || value === 0 ? null : value);
-
-/** The stored amount, 0 when unset, plus the one being inserted. */
-const added = (column: PgColumn, name: string) =>
-  sql`coalesce(${column}, 0) + excluded.${sql.raw(name)}`;
-
-export const PLACE_TARGET = [
-  inventory.orgId,
-  inventory.productId,
-  inventory.branchId,
-  inventory.departmentId,
-];
-
 /** The products' rows: every place, or the one named; by product, the no-branch place first. */
 export const listInventories = async (client: Db, query: Place & { productIds: string[] }) => {
   const ids = unique(query.productIds);
@@ -90,9 +62,57 @@ export const listInventories = async (client: Db, query: Place & { productIds: s
   return { data };
 };
 
+const placeColumns = (place: Place) => ({
+  branchId: place.branchId ?? null,
+  departmentId: place.departmentId ?? null,
+});
+
+/** A line of a document at one place: no shelf, no lot. */
+type PlaceLine = Pick<StockMoveLine, 'productId' | 'count' | 'cost' | 'soonIn' | 'soonOut'>;
+
+/** The place's rows of these products, made empty where there is none, locked. */
+const rowsAt = async (client: Db, place: Place, productIds: string[]) => {
+  await client
+    .insert(inventory)
+    .values(
+      productIds.map((productId) => ({
+        id: newId(),
+        productId,
+        ...placeColumns(place),
+        remainder: 0,
+        cost: 0,
+        soonIn: 0,
+        soonOut: 0,
+      })),
+    )
+    .onConflictDoNothing();
+
+  return client
+    .select()
+    .from(inventory)
+    .where(and(inArray(inventory.productId, productIds), atPlace(place)))
+    .orderBy(asc(inventory.productId))
+    .for('update');
+};
+
+/** Moves the place's stock by `lines` as one document of the calling plugin's, so a move explains it. */
+const moveBy = async (client: Db, docType: string, place: Place, lines: PlaceLine[]) => {
+  await applyDocument(client, caller('plugin').plugin, {
+    docType,
+    docId: newId(),
+    version: 0,
+    lines: lines.map((line) => ({ ...line, ...place })),
+  });
+
+  return { data: await rowsAt(client, place, [...new Set(lines.map((line) => line.productId))]) };
+};
+
+/** How far an amount moves to reach `to`; one left out goes to 0. */
+const diff = (to: number | undefined, from: number | null | undefined) => (to ?? 0) - (from ?? 0);
+
 /**
- * 3.x's `setInventories`: each amount set, or cleared when left out or 0 (3.x unset it); the
- * row stays, so the product still counts as stock-tracked. A product twice takes its last line.
+ * 3.x's `setInventories`: each amount set, an amount left out or 0 to 0. The difference is an
+ * `inventorySet` document's moves. A product twice takes its last line.
  */
 export const setInventories = async (
   client: Db,
@@ -113,40 +133,39 @@ export const setInventories = async (
     items.map((item) => item.productId),
   );
 
-  const data = await client
-    .insert(inventory)
-    .values(
-      items.map((item) => ({
-        id: newId(),
-        productId: item.productId,
-        ...placeColumns(input),
-        remainder: amount(item.remainder),
-        cost: amount(item.cost),
-        soonIn: amount(item.soonIn),
-        soonOut: amount(item.soonOut),
-      })),
-    )
-    .onConflictDoUpdate({
-      target: PLACE_TARGET,
-      set: {
-        remainder: sql`excluded.remainder`,
-        cost: sql`excluded.cost`,
-        soonIn: sql`excluded.soon_in`,
-        soonOut: sql`excluded.soon_out`,
-        updatedAt: sql`now()`,
-      },
-    })
-    .returning();
+  const before = new Map(
+    (
+      await rowsAt(
+        client,
+        input,
+        items.map((item) => item.productId),
+      )
+    ).map((row) => [row.productId, row]),
+  );
 
-  return { data };
+  return moveBy(
+    client,
+    'inventorySet',
+    input,
+    items.map((item) => {
+      const row = before.get(item.productId);
+
+      return {
+        productId: item.productId,
+        count: diff(item.remainder, row?.remainder),
+        cost: diff(item.cost, row?.cost),
+        soonIn: diff(item.soonIn, row?.soonIn),
+        soonOut: diff(item.soonOut, row?.soonOut),
+      };
+    }),
+  );
 };
 
 /**
- * 3.x's `increaseInventories`: adds each diff (0 when left out) to the amount there, an unset one
- * counting as 0, in one statement, so concurrent writers each add theirs. A product twice adds
- * both lines.
+ * 3.x's `increaseInventories`: adds each diff (0 when left out) as an `inventoryIncrease`
+ * document's moves, so concurrent writers each add theirs. A product twice adds both lines.
  */
-export const increaseInventories = async (
+export const increaseInventories = (
   client: Db,
   input: Place & {
     items: {
@@ -157,49 +176,19 @@ export const increaseInventories = async (
       diffSoonOut?: number;
     }[];
   },
-) => {
-  const sums = new Map<
-    string,
-    { remainder: number; cost: number; soonIn: number; soonOut: number }
-  >();
-
-  for (const item of input.items) {
-    const sum = sums.get(item.productId) ?? { remainder: 0, cost: 0, soonIn: 0, soonOut: 0 };
-
-    sums.set(item.productId, {
-      remainder: sum.remainder + (item.diffCount ?? 0),
-      cost: sum.cost + (item.diffCost ?? 0),
-      soonIn: sum.soonIn + (item.diffSoonIn ?? 0),
-      soonOut: sum.soonOut + (item.diffSoonOut ?? 0),
-    });
-  }
-
-  await checkProducts(client, [...sums.keys()]);
-
-  const data = await client
-    .insert(inventory)
-    .values(
-      [...sums].map(([productId, sum]) => ({
-        id: newId(),
-        productId,
-        ...placeColumns(input),
-        ...sum,
-      })),
-    )
-    .onConflictDoUpdate({
-      target: PLACE_TARGET,
-      set: {
-        remainder: added(inventory.remainder, 'remainder'),
-        cost: added(inventory.cost, 'cost'),
-        soonIn: added(inventory.soonIn, 'soon_in'),
-        soonOut: added(inventory.soonOut, 'soon_out'),
-        updatedAt: sql`now()`,
-      },
-    })
-    .returning();
-
-  return { data };
-};
+) =>
+  moveBy(
+    client,
+    'inventoryIncrease',
+    input,
+    input.items.map((item) => ({
+      productId: item.productId,
+      count: item.diffCount,
+      cost: item.diffCost,
+      soonIn: item.diffSoonIn,
+      soonOut: item.diffSoonOut,
+    })),
+  );
 
 /**
  * 3.x's `product.remainder`: the named place's amounts (null where it has none), else the sums

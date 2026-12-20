@@ -61,6 +61,8 @@ export const Product = createSelectSchema(products, {
     unit: true,
     /** Other units it is counted in: a box of 12 is `{ unit: 'box', ratio: 12 }`. */
     subUnits: true,
+    /** `lot` or `serial`: its stock moves name a lot, and sales take the ones that expire first. */
+    stockTracking: true,
     /** In the currency's smallest unit ($12.50 → 1250, ₮1,500 → 150000), like invoices. */
     price: true,
     /** ISO 4217; the organisation's currency unless set. */
@@ -151,6 +153,7 @@ const ProductFields = createUpdateSchema(products, {
     unit: true,
     /** The other units it has after the change; none is `unit`. 400 INVALID_INPUT. */
     subUnits: true,
+    stockTracking: true,
     price: true,
     currency: true,
     imageIds: true,

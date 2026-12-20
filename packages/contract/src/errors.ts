@@ -184,8 +184,19 @@ export const ERRORS = {
       productId: z.string(),
       branchId: z.string().nullable(),
       departmentId: z.string().nullable(),
+      /** The shelf and lot that ran short, when one did; null for the place as a whole. */
+      locationId: z.string().nullable().optional(),
+      lotId: z.string().nullable().optional(),
+      /** What there was to take: on hand less what others reserved. */
       remainder: z.number(),
     }),
+  },
+  // A shelf still holds stock: move it out before archiving the shelf.
+  LOCATION_IN_USE: { status: 409, data: z.object({ count: z.number() }) },
+  // A serial number in stock already came in again (`stockMoves.replace`).
+  SERIAL_IN_STOCK: {
+    status: 409,
+    data: z.object({ productId: z.string(), number: z.string() }),
   },
   PLUGIN_NOT_INSTALLED: { status: 400 },
 
