@@ -4,7 +4,12 @@ import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { unique } from '~/lib/contacts';
 import { lockStock } from '~/modules/stock/apply';
-import { expiredByPlace, expiredLookup, orgDay } from '~/modules/stock/expired';
+import {
+  type NotForSale,
+  notForSaleByPlace,
+  notForSaleLookup,
+  orgDay,
+} from '~/modules/stock/expired';
 import { checkManualAdjustment } from '~/modules/stock/placeRules';
 import { allStockRows, checkProducts, STOCK_ROWS_LIMIT } from '~/modules/stock/spots';
 import { applyDocument } from '~/modules/stock/stockMoves.service';
@@ -44,13 +49,13 @@ const inPlaces = (column: PgColumn, ids: string[] | undefined) => {
 const total = (column: PgColumn) =>
   sql<number>`coalesce(sum(coalesce(${column}, 0)), 0)`.mapWith(Number);
 
-/** What the products hold in expired lots today, by place. */
-const expiredToday = async (client: Db, ids: string[]) =>
-  expiredByPlace(client, ids, await orgDay(client));
+/** What the products hold in expired and held lots today, by place. */
+const notForSaleToday = async (client: Db, ids: string[]) =>
+  notForSaleByPlace(client, ids, await orgDay(client));
 
 /**
- * The products' rows, each with what is in expired lots: every place, or the one named; by
- * product, the no-branch place first.
+ * The products' rows, each with what is in expired and held lots: every place, or the one named;
+ * by product, the no-branch place first.
  */
 export const listInventories = async (client: Db, query: Place & { productIds: string[] }) => {
   const ids = unique(query.productIds);
@@ -68,9 +73,9 @@ export const listInventories = async (client: Db, query: Place & { productIds: s
     )
     .limit(STOCK_ROWS_LIMIT);
 
-  const expired = expiredLookup(await expiredToday(client, ids));
+  const notForSale = notForSaleLookup(await notForSaleToday(client, ids));
 
-  return { data: allStockRows(rows).map((row) => ({ ...row, expired: expired(row) })) };
+  return { data: allStockRows(rows).map((row) => ({ ...row, ...notForSale(row) })) };
 };
 
 /** Whether a place's id is among `ids` (`NO_PLACE` for none); every place when none are given. */
@@ -262,20 +267,24 @@ export const productRemainders = async (
         .where(inArray(products.id, ids))
         .groupBy(products.id);
 
-  const expired = (await expiredToday(client, ids)).filter((row) =>
+  const notForSale = (await notForSaleToday(client, ids)).filter((row) =>
     namesPlace(query)
       ? row.branchId === placeColumns(query).branchId &&
         row.departmentId === placeColumns(query).departmentId
       : amongIds(row.branchId, query.branchIds) && amongIds(row.departmentId, query.departmentIds),
   );
 
-  const expiredOf = (productId: string) =>
-    expired.reduce((sum, row) => (row.productId === productId ? sum + row.expired : sum), 0);
+  const sumOf = (productId: string, amount: keyof NotForSale) =>
+    notForSale.reduce((sum, row) => (row.productId === productId ? sum + row[amount] : sum), 0);
 
   const byId = new Map(
     rows.map((row) => [
       row.productId,
-      { ...row, expired: row.remainder === null ? null : expiredOf(row.productId) },
+      {
+        ...row,
+        expired: row.remainder === null ? null : sumOf(row.productId, 'expired'),
+        held: row.remainder === null ? null : sumOf(row.productId, 'held'),
+      },
     ]),
   );
 
@@ -285,7 +294,7 @@ export const productRemainders = async (
 /**
  * 3.x's `toProductStockView`: the total and each branch's total over its departments, with the
  * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost and
- * expired lots never show. Unknown products are left out; the rest keep the order asked.
+ * expired or held lots never show. Unknown products are left out; the rest keep the order asked.
  */
 export const productStock = async (client: Db, ids: string[]) => {
   const wanted = unique(ids);
@@ -307,15 +316,15 @@ export const productStock = async (client: Db, ids: string[]) => {
     .where(inArray(inventory.productId, wanted))
     .groupBy(inventory.productId, inventory.branchId);
 
-  const expired = await expiredToday(client, wanted);
+  const notForSale = await notForSaleToday(client, wanted);
 
-  // A customer never hears of what is in expired lots.
+  // A customer never hears of what is in expired or held lots.
   const byBranch = totals.map((row) => ({
     ...row,
-    remainder: expired.reduce(
+    remainder: notForSale.reduce(
       (left, lot) =>
         lot.productId === row.productId && lot.branchId === row.branchId
-          ? left - lot.expired
+          ? left - lot.expired - lot.held
           : left,
       row.remainder,
     ),

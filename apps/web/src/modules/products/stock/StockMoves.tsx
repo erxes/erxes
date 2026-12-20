@@ -1,4 +1,5 @@
-import type { StockMove } from '@erxes/core-contract';
+import type { StockMove, StockMoveQuery } from '@erxes/core-contract';
+import type { z } from 'zod';
 import { orpc } from '@erxes/core-contract/client';
 import { IconX } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -65,23 +66,16 @@ const MoveRow = ({ move, location }: { move: StockMove; location: string | undef
   );
 };
 
-/**
- * The moves behind a product's stock, newest first: in every place, or in `place` with a way
- * back to all. Older ones load on demand.
- */
-export const StockMoves = ({
-  productId,
-  place,
-  onAllPlaces,
-}: {
-  productId: string;
-  place: Place | null;
-  onAllPlaces: () => void;
-}) => {
+/** `stockMoves.list`'s filters: a product's moves, in a place, or a lot's. */
+type MovesFilter = Pick<
+  z.input<typeof StockMoveQuery>,
+  'productId' | 'branchId' | 'departmentId' | 'lotId'
+>;
+
+/** The moves `filter` picks, newest first; older ones load on demand. */
+export const MovesList = ({ filter }: { filter: MovesFilter }) => {
   const t = useStockT();
-  const placeName = usePlaceName();
   const locations = useStockLocations();
-  const filter = { productId, ...(place && placeFilter(place)) };
 
   const moves = useInfiniteQuery(
     orpc.stockMoves.list.infiniteOptions({
@@ -96,6 +90,53 @@ export const StockMoves = ({
     locations.data?.data.find((location) => location.id === id)?.name;
 
   return (
+    <QueryState
+      query={moves}
+      isEmpty={() => !rows.length}
+      empty={<p className="px-1 py-2 text-xs text-muted-foreground">{t('moves.empty')}</p>}
+    >
+      {() => (
+        <>
+          <ul className="divide-y px-1">
+            {rows.map((move) => (
+              <MoveRow key={move.id} move={move} location={locationName(move.locationId)} />
+            ))}
+          </ul>
+          {moves.hasNextPage && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-center"
+              disabled={moves.isFetchingNextPage}
+              onClick={() => void moves.fetchNextPage()}
+            >
+              {moves.isFetchingNextPage && <Spinner size="sm" />}
+              {t('moves.older')}
+            </Button>
+          )}
+        </>
+      )}
+    </QueryState>
+  );
+};
+
+/**
+ * The moves behind a product's stock, newest first: in every place, or in `place` with a way
+ * back to all.
+ */
+export const StockMoves = ({
+  productId,
+  place,
+  onAllPlaces,
+}: {
+  productId: string;
+  place: Place | null;
+  onAllPlaces: () => void;
+}) => {
+  const t = useStockT();
+  const placeName = usePlaceName();
+
+  return (
     <PanelSection
       title={place ? t('moves.title-in', { place: placeName(place) }) : t('moves.title')}
     >
@@ -105,33 +146,7 @@ export const StockMoves = ({
           {t('moves.all-places')}
         </Button>
       )}
-      <QueryState
-        query={moves}
-        isEmpty={() => !rows.length}
-        empty={<p className="px-1 py-2 text-xs text-muted-foreground">{t('moves.empty')}</p>}
-      >
-        {() => (
-          <>
-            <ul className="divide-y px-1">
-              {rows.map((move) => (
-                <MoveRow key={move.id} move={move} location={locationName(move.locationId)} />
-              ))}
-            </ul>
-            {moves.hasNextPage && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="self-center"
-                disabled={moves.isFetchingNextPage}
-                onClick={() => void moves.fetchNextPage()}
-              >
-                {moves.isFetchingNextPage && <Spinner size="sm" />}
-                {t('moves.older')}
-              </Button>
-            )}
-          </>
-        )}
-      </QueryState>
+      <MovesList filter={{ productId, ...(place && placeFilter(place)) }} />
     </PanelSection>
   );
 };

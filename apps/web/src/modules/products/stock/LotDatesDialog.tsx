@@ -1,11 +1,10 @@
 import type { StockLot } from '@erxes/core-contract';
-import { messageOf, orpc } from '@erxes/core-contract/client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseISO } from 'date-fns';
-import { Button, DatePicker, Dialog, Label, Spinner, toIsoDay, useToast } from 'erxes-ui';
+import { Button, DatePicker, Dialog, Label, Spinner, toIsoDay } from 'erxes-ui';
 import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useStockT } from './i18n';
+import { useLotUpdate } from './useLotUpdate';
 
 /** A day picked in the calendar, `yyyy-MM-dd`, or null when cleared. */
 const dayOf = (picked: unknown) => (picked instanceof Date ? toIsoDay(picked) : null);
@@ -40,28 +39,12 @@ type TLotDates = Pick<StockLot, 'expiresOn' | 'madeOn'>;
 
 const LotDatesForm = ({ lot, onDone }: { lot: StockLot; onDone: () => void }) => {
   const t = useStockT();
-  const { toast } = useToast();
-  const client = useQueryClient();
 
   const { control, handleSubmit } = useForm<TLotDates>({
     defaultValues: { expiresOn: lot.expiresOn, madeOn: lot.madeOn },
   });
 
-  const update = useMutation(
-    orpc.stockLots.update.mutationOptions({
-      onSuccess: () => {
-        void client.invalidateQueries({ queryKey: orpc.stockLots.key() });
-        void client.invalidateQueries({ queryKey: orpc.stockMoves.key() });
-        onDone();
-      },
-      onError: (error) =>
-        toast({
-          variant: 'destructive',
-          title: t('lots.save-failed'),
-          description: messageOf(error),
-        }),
-    }),
-  );
+  const update = useLotUpdate({ failed: t('lots.save-failed'), onDone });
 
   const save = (dates: TLotDates) => update.mutate({ id: lot.id, ...dates });
 

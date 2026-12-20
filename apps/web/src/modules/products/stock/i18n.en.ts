@@ -10,6 +10,7 @@ export const en = {
     'on-hand': 'On hand',
     reserved: 'Reserved',
     expired: 'Expired',
+    held: 'On hold',
     available: 'Available',
     'no-stock': 'No stock yet',
     'no-stock-description':
@@ -22,6 +23,7 @@ export const en = {
   lot: {
     expired: 'Expired',
     expires: 'Expires {{date}}',
+    held: 'On hold',
   },
   moves: {
     title: 'Moves',
@@ -46,6 +48,22 @@ export const en = {
     within_other: 'Within {{count}} days',
     stock: 'Stock',
     'in-stock-only': 'In stock only',
+    hold: 'Hold',
+    'held-only': 'On hold only',
+    status: 'Status',
+    'for-sale': 'For sale',
+    actions: 'Lot actions',
+    history: 'History',
+    'history-description': 'Every document that moved this lot, newest first.',
+    'put-on-hold': 'Put on hold',
+    release: 'Release',
+    'hold-description':
+      'Not for sale and never picked until you release it. An app that names the lot can still move it, for a write-off or a return to the supplier.',
+    reason: 'Reason',
+    'reason-placeholder': 'A recall, a quality check…',
+    'reason-required': 'Enter a reason',
+    released: 'Lot {{number}} is for sale again',
+    'hold-failed': 'Could not change the hold',
     'empty-title': 'No lots yet',
     'empty-description':
       'A lot is made when an app receives a product tracked by lot or serial number.',

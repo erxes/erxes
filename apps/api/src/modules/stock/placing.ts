@@ -6,7 +6,7 @@ import { type Amounts, exact, moves, placeKey, type Shelf, shelfKey, sumBy } fro
 
 // A document's lines become its moves here: each lot named gets its row, and a line that
 // takes goods without naming its shelf or lot is split over what the place holds, the lots
-// that expire first first (expired ones skipped), then the stock nobody gave a lot.
+// that expire first first (expired and held ones skipped), then the stock nobody gave a lot.
 
 /** A line as sent, its place and shelf null for none. */
 export interface Line extends Amounts {
@@ -147,10 +147,11 @@ export const lotsOf = async (client: Db, lines: Line[]) => {
   return new Map(rows.map((row) => [JSON.stringify([row.productId, row.number]), row]));
 };
 
-/** What the place holds on each shelf and in each lot, with the lot's expiry, to pick from. */
+/** What the place holds on each shelf and in each lot, with the lot's expiry and hold, to pick from. */
 interface Holding extends Shelf {
   count: number;
   expiresOn: string | null;
+  held: boolean;
   lotNumber: string | null;
   locationName: string | null;
 }
@@ -167,6 +168,7 @@ const holdingsOf = async (client: Db, productIds: string[]): Promise<Holding[]> 
       lotId: stockBalances.lotId,
       count: stockBalances.count,
       expiresOn: stockLots.expiresOn,
+      held: sql<boolean>`${stockLots.heldAt} is not null`,
       lotNumber: stockLots.number,
       locationName: stockLocations.name,
     })
@@ -283,9 +285,12 @@ export const placeLines = async (
 
     if (picking.includes(line)) {
       left = takeFrom(line, lotId, placed, left, (holding) => before.get(shelfKey(holding)) ?? 0);
-      // A lot past its last day of sale is never picked; a line that names it takes from it.
+      // A lot on hold or past its last day of sale is never picked; a line that names it takes
+      // from it (a write-off, a return to the supplier).
       left = takeFrom(line, lotId, placed, left, (holding) =>
-        lotId || !holding.expiresOn || holding.expiresOn >= context.day ? Infinity : 0,
+        lotId || (!holding.held && (!holding.expiresOn || holding.expiresOn >= context.day))
+          ? Infinity
+          : 0,
       );
     }
 

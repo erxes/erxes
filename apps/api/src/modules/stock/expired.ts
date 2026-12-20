@@ -1,5 +1,5 @@
 import { type Db, stockBalances, stockLots } from '@erxes/core-db';
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { localDay, orgTimezone } from '~/lib/orgTime';
 import { type Spot, spotKey } from './spots';
 
@@ -7,39 +7,57 @@ import { type Spot, spotKey } from './spots';
 export const orgDay = async (client: Db, at = new Date()) =>
   localDay(await orgTimezone(client), at);
 
+/** What a place holds on hand but not for sale: in lots on hold, and in lots past their day. */
+export interface NotForSale {
+  expired: number;
+  held: number;
+}
+
 /**
- * What each product holds in lots past their last day of sale on `day`, by place: on hand, but
- * not for sale. Only shelves that hold some count; one below 0 is owed, not expired.
+ * What each product holds in lots not for sale on `day`, by place: on hold (`held`), else past
+ * their last day of sale (`expired`). Only shelves that hold some count; one below 0 is owed.
  */
-export const expiredByPlace = async (
+export const notForSaleByPlace = async (
   client: Db,
   productIds: string[],
   day: string,
-): Promise<(Spot & { expired: number })[]> => {
+): Promise<(Spot & NotForSale)[]> => {
   if (!productIds.length) return [];
+
+  const held = isNotNull(stockLots.heldAt);
 
   return client
     .select({
       productId: stockBalances.productId,
       branchId: stockBalances.branchId,
       departmentId: stockBalances.departmentId,
-      expired: sql<number>`sum(${stockBalances.count})`.mapWith(Number),
+      expired:
+        sql<number>`coalesce(sum(${stockBalances.count}) filter (where not ${held}), 0)`.mapWith(
+          Number,
+        ),
+      held: sql<number>`coalesce(sum(${stockBalances.count}) filter (where ${held}), 0)`.mapWith(
+        Number,
+      ),
     })
     .from(stockBalances)
     .innerJoin(stockLots, eq(stockLots.id, stockBalances.lotId))
     .where(
       and(
         inArray(stockBalances.productId, productIds),
-        lt(stockLots.expiresOn, day),
+        or(held, lt(stockLots.expiresOn, day)),
         gt(stockBalances.count, 0),
       ),
     )
     .groupBy(stockBalances.productId, stockBalances.branchId, stockBalances.departmentId);
 };
 
-/** The expired amounts by `spotKey`: 0 for a place with none. */
-export const expiredLookup = (rows: (Spot & { expired: number })[]) => {
-  const byKey = new Map(rows.map((row) => [spotKey(row), row.expired]));
+/** The amounts not for sale by `spotKey`: 0 each for a place with none. */
+export const notForSaleLookup = (rows: (Spot & NotForSale)[]) => {
+  const byKey = new Map(rows.map((row) => [spotKey(row), row]));
 
-  return (spot: Spot) => byKey.get(spotKey(spot)) ?? 0;
+  return (spot: Spot): NotForSale => {
+    const row = byKey.get(spotKey(spot));
+
+    return { expired: row?.expired ?? 0, held: row?.held ?? 0 };
+  };
 };

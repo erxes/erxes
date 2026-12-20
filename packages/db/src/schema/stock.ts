@@ -59,6 +59,13 @@ export const stockLots = pgTable(
     /** The last day it may be sold; none never expires. */
     expiresOn: date({ mode: 'string' }),
     madeOn: date({ mode: 'string' }),
+    /**
+     * Since when it is on hold (a recall, a quality check): on hand, but not for sale and never
+     * picked, as an expired lot is. None is not held.
+     */
+    heldAt: timestamp({ withTimezone: true }),
+    /** Why it is on hold, for the team. */
+    holdReason: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -144,6 +151,8 @@ export const stockMoves = pgTable(
   },
   (table) => [
     index('core_stock_moves_org_document_idx').on(table.orgId, table.documentId),
+    // A lot's history: every document that moved it.
+    index('core_stock_moves_org_lot_idx').on(table.orgId, table.lotId, table.date),
     index('core_stock_moves_org_product_place_idx').on(
       table.orgId,
       table.productId,

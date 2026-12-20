@@ -1401,6 +1401,13 @@
       "when": 1797748611234,
       "tag": "0199_stock_lots_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797769261798,
+      "tag": "0200_lot_holds",
+      "breakpoints": true
     }
   ]
 }

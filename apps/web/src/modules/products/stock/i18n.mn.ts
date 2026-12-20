@@ -12,6 +12,7 @@ export const mn: typeof en = {
     'on-hand': 'Байгаа',
     reserved: 'Захиалагдсан',
     expired: 'Хугацаа дууссан',
+    held: 'Хоригтой',
     available: 'Боломжит',
     'no-stock': 'Үлдэгдэл алга',
     'no-stock-description':
@@ -24,6 +25,7 @@ export const mn: typeof en = {
   lot: {
     expired: 'Хугацаа дууссан',
     expires: '{{date}} хүртэл',
+    held: 'Хоригтой',
   },
   moves: {
     title: 'Хөдөлгөөн',
@@ -48,6 +50,22 @@ export const mn: typeof en = {
     within_other: '{{count}} хоногийн дотор',
     stock: 'Үлдэгдэл',
     'in-stock-only': 'Зөвхөн үлдэгдэлтэй',
+    hold: 'Хориг',
+    'held-only': 'Зөвхөн хоригтой',
+    status: 'Төлөв',
+    'for-sale': 'Зарагдана',
+    actions: 'Цувралын үйлдэл',
+    history: 'Түүх',
+    'history-description': 'Энэ цувралыг хөдөлгөсөн бүх баримт, сүүлийнх нь эхэндээ.',
+    'put-on-hold': 'Хориг тавих',
+    release: 'Хориг цуцлах',
+    'hold-description':
+      'Хоригийг цуцлах хүртэл зарагдахгүй, автоматаар сонгогдохгүй. Цувралыг нэрлэсэн апп актлах, нийлүүлэгчид буцаахад хөдөлгөж болно.',
+    reason: 'Шалтгаан',
+    'reason-placeholder': 'Эргүүлэн татах, чанарын шалгалт…',
+    'reason-required': 'Шалтгаанаа бичнэ үү',
+    released: '{{number}} цуврал дахин зарагдана',
+    'hold-failed': 'Хоригийг өөрчилж чадсангүй',
     'empty-title': 'Цуврал алга',
     'empty-description':
       'Цуврал эсвэл серийн дугаараар хянадаг барааг апп хүлээн авахад цуврал үүснэ.',

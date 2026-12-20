@@ -14,8 +14,8 @@ const LotNumber = z.string().trim().min(1).max(100);
 
 /**
  * One product's move in one place; an amount left out is 0. A `lot` or `serial` product names
- * its lot coming in; going out, core takes the lots that expire first (skipping expired ones)
- * unless the line names one. A line without a shelf takes from the place's shelves too.
+ * its lot coming in; going out, core takes the lots that expire first (skipping expired and held
+ * ones) unless the line names one. A line without a shelf takes from the place's shelves too.
  */
 export const StockMoveLine = z.object({
   productId: Id,
@@ -50,8 +50,8 @@ export const StockDocumentInput = z.object({
   date: z.iso.datetime({ offset: true }).optional(),
   /**
    * Refuse the document (409 INSUFFICIENT_STOCK, nothing written) when it takes more than is
-   * available: on hand less what other documents reserved (`soonOut`) and what is in expired
-   * lots, in the place, and on hand in each shelf and lot it takes from. Expiry goes by the
+   * available: on hand less what other documents reserved (`soonOut`) and what is in expired or
+   * held lots, in the place, and on hand in each shelf and lot it takes from. Expiry goes by the
    * organisation's day at the document's `date`. A till selling the last one twice sells it once; an order that
    * turns its own reservation into a sale always may.
    */
@@ -155,11 +155,12 @@ export const StockTotalQuery = z.object({
   asOf: AsOf.optional(),
 });
 
-/** How many of a product are on one shelf and in one lot of a place, now. */
+/** How many of a product are on one shelf and in one lot of a place, now; the lot's expiry and hold. */
 export const StockBalance = createSelectSchema(stockLots, {
   expiresOn: () => z.iso.date().nullable(),
+  heldAt: isoDate,
 })
-  .pick({ expiresOn: true })
+  .pick({ expiresOn: true, heldAt: true })
   .extend({
     productId: Id,
     branchId: Id.nullable(),

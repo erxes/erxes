@@ -3,6 +3,7 @@ import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { fail } from '~/http/errors';
+import type { NotForSale } from './expired';
 import type { Move } from './placing';
 import {
   type Amounts,
@@ -128,17 +129,18 @@ const short = (
 
 /**
  * `requireStock`: what the document takes leaves no place below what others reserved and what
- * sits in expired lots (on hand less `soonOut` and `expired`), and no shelf or lot below 0.
- * Turning its own reservation into a sale takes nothing new, so it always passes.
+ * sits in expired or held lots (on hand less `soonOut`, `expired` and `held`), and no shelf or
+ * lot below 0. Turning its own reservation into a sale takes nothing new, so it always passes.
  */
 export const checkTaken = (
-  places: { diffs: (Spot & Amounts)[]; after: Balance[]; expired: (spot: Spot) => number },
+  places: { diffs: (Spot & Amounts)[]; after: Balance[]; notForSale: (spot: Spot) => NotForSale },
   shelves: { diffs: (Shelf & Amounts)[]; after: Map<string, number> },
 ) => {
   for (const diff of places.diffs) {
     const takes = diff.count - diff.soonOut;
     const row = places.after.find((balance) => spotKey(balance) === spotKey(diff));
-    const free = (row?.remainder ?? 0) - (row?.soonOut ?? 0) - places.expired(diff);
+    const { expired, held } = places.notForSale(diff);
+    const free = (row?.remainder ?? 0) - (row?.soonOut ?? 0) - expired - held;
 
     if (takes < 0 && free < -EPSILON) short(diff, free - takes);
   }

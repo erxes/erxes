@@ -35,16 +35,18 @@ export type ProductInventory = z.infer<typeof ProductInventory>;
 
 /**
  * A place's stock as it is read: `expired` of `remainder` is in lots past their last day of sale
- * (the organisation's today), so on hand but not for sale. Available is
- * `remainder - soonOut - expired`.
+ * (the organisation's today) and `held` in lots on hold (a recall, a quality check), so on hand
+ * but not for sale. A held lot counts as held, not expired. Available is
+ * `remainder - soonOut - expired - held`.
  */
-export const PlaceInventory = ProductInventory.extend({ expired: amount() });
+export const PlaceInventory = ProductInventory.extend({ expired: amount(), held: amount() });
 
 export type PlaceInventory = z.infer<typeof PlaceInventory>;
 
 /**
  * A product's stock as 3.x's `product.remainder` answered it: one place's amounts (null when
- * that place has none), or the sums over the places asked for. `expired` as `PlaceInventory`'s.
+ * that place has none), or the sums over the places asked for. `expired` and `held` as
+ * `PlaceInventory`'s.
  */
 export const ProductRemainder = z.object({
   productId: Id,
@@ -53,13 +55,14 @@ export const ProductRemainder = z.object({
   soonIn: z.number().nullable(),
   soonOut: z.number().nullable(),
   expired: z.number().nullable(),
+  held: z.number().nullable(),
 });
 
 export type ProductRemainder = z.infer<typeof ProductRemainder>;
 
 /**
  * A product's stock as a customer may hear it (3.x's `toProductStockView`): the total and the
- * total per branch, never the cost, and never what is in expired lots. `stockTracked` is false
+ * total per branch, never the cost, and never what is in expired or held lots. `stockTracked` is false
  * for a product without stock rows, which is not the same as sold out.
  */
 export const ProductStock = z.object({
@@ -111,7 +114,7 @@ export const productInventoriesContract = {
       path: '/product-inventories',
       summary: "List products' stock rows",
       description:
-        "The products' stock rows (3.x's `product.inventories`), each with what is in expired lots: every place, or the one place `branchId` and `departmentId` name (either left out or `_` for none, so both `_` is the place with neither); by product, the no-branch place first. 400 LIMIT_EXCEEDED past 10000 rows",
+        "The products' stock rows (3.x's `product.inventories`), each with what is in expired and held lots: every place, or the one place `branchId` and `departmentId` name (either left out or `_` for none, so both `_` is the place with neither); by product, the no-branch place first. 400 LIMIT_EXCEEDED past 10000 rows",
     })
     .errors({ LIMIT_EXCEEDED })
     .input(Place.extend({ productIds: IdList }))
@@ -132,7 +135,7 @@ export const productInventoriesContract = {
       path: '/product-inventories/stock',
       summary: "Get products' stock by branch",
       description:
-        "Each product's stock in total and by branch, without cost or expired lots: `?ids=a,b`",
+        "Each product's stock in total and by branch, without cost or expired and held lots: `?ids=a,b`",
     })
     .input(z.object({ ids: IdList }))
     .output(z.object({ data: z.array(ProductStock).max(100) })),
