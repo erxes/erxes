@@ -111,6 +111,17 @@ describe('stock places', { timeout: 120_000 }, () => {
     });
 
     expect(await tea()).toEqual(['_._: 3', `${ids.ub}.${ids.sales}: 4`].toSorted());
+
+    // `_` names no branch and no department: the empty place alone.
+    const emptyPlace = await t.owner().productInventories.list({
+      productIds: ids.tea,
+      branchId: '_',
+      departmentId: '_',
+    });
+
+    expect(emptyPlace.data.map((row) => [row.branchId, row.departmentId, row.remainder])).toEqual([
+      [null, null, 3],
+    ]);
   });
 
   it('keeps a branch or department that holds stock or shelves', async () => {

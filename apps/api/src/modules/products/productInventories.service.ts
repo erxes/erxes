@@ -16,12 +16,13 @@ export interface Place {
 
 const inventory = productInventories;
 
-/** The rows of that one place. */
+/** The column is the id; none or `NO_PLACE` is a null column. */
+const atId = (column: PgColumn, id: string | undefined) =>
+  id && id !== NO_PLACE ? eq(column, id) : isNull(column);
+
+/** The rows of that one place, `NO_PLACE` naming no branch or no department. */
 const atPlace = ({ branchId, departmentId }: Place) =>
-  and(
-    branchId ? eq(inventory.branchId, branchId) : isNull(inventory.branchId),
-    departmentId ? eq(inventory.departmentId, departmentId) : isNull(inventory.departmentId),
-  );
+  and(atId(inventory.branchId, branchId), atId(inventory.departmentId, departmentId));
 
 /** A place is named when either id is: 3.x read `product.inventories[branch][department]` then. */
 const namesPlace = ({ branchId, departmentId }: Place) => Boolean(branchId || departmentId);

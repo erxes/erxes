@@ -100,7 +100,7 @@ export const productInventoriesContract = {
       path: '/product-inventories',
       summary: "List products' stock rows",
       description:
-        "The products' stock rows (3.x's `product.inventories`), each with what is in expired lots: every place, or the one place `branchId` and `departmentId` name (either left out for none); the first 1000 by product, the no-branch place first",
+        "The products' stock rows (3.x's `product.inventories`), each with what is in expired lots: every place, or the one place `branchId` and `departmentId` name (either left out or `_` for none, so both `_` is the place with neither); the first 1000 by product, the no-branch place first",
     })
     .input(Place.extend({ productIds: IdList }))
     .output(z.object({ data: z.array(PlaceInventory).max(LIST_MAX) })),
