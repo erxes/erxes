@@ -65,7 +65,8 @@
     "assistant": "Assistant",
     "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
-    "back": "Back"
+    "back": "Back",
+    "launcher": "Apps"
   },
   "core-modules": {
     "contacts": "Contacts"
@@ -578,6 +579,7 @@
     "none": "Nothing matches “{{q}}”",
     "placeholder": "Search people, companies, products and more",
     "title": "Search",
+    "workspace": "Search workspace",
     "types": {
       "company": "Companies",
       "customer": "People",

@@ -24,6 +24,7 @@ export const useModelRun = () => {
   const entries = catalog.data?.data ?? [];
 
   return {
+    connected,
     run: modelToRun({
       providers,
       preferred: settings.data ?? NO_DEFAULT,

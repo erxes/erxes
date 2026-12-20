@@ -8,6 +8,7 @@
     "plugins": "Plugins"
   },
   "composer": {
+    "limit": "Maximum {{count}} characters",
     "label": "Message",
     "placeholder": "Ask anything, @ to mention a record",
     "agent-placeholder": "Message {{name}}",

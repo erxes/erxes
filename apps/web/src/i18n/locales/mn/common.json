@@ -66,7 +66,7 @@
     "assistant-shortcut": "Туслах ({{shortcut}})",
     "assistant-unread": "Шинэ хариулт",
     "back": "Буцах",
-    "open-app": "Апп нээх",
+    "launcher": "Аппууд",
     "apps": {
       "contacts": "Харилцагчид",
       "products": "Бүтээгдэхүүнүүд",
@@ -589,6 +589,7 @@
     "none": "“{{q}}”-д тохирох зүйл алга",
     "placeholder": "Хүн, байгууллага, бүтээгдэхүүн гэх мэтийг хайх",
     "title": "Хайх",
+    "workspace": "Ажлын орчноос хайх",
     "types": {
       "company": "Байгууллагууд",
       "customer": "Хүмүүс",

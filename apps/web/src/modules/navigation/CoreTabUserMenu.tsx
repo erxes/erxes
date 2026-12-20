@@ -170,7 +170,7 @@ export const CoreTabUserMenu = () => {
             />
           }
         >
-          <Avatar corners="square" className="size-6">
+          <Avatar size="lg">
             {user.avatarUrl && <Avatar.Image src={user.avatarUrl} alt={userName} />}
             <Avatar.Fallback>{userName.charAt(0)}</Avatar.Fallback>
           </Avatar>

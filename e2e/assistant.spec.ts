@@ -4,6 +4,29 @@ import { expect, expectAccessible, test, unique } from './fixtures';
 
 test.beforeEach(connectFakeModel);
 
+test('home keeps a draft across dashboard visits and sends it to one chat', async ({ page }) => {
+  await page.goto('/');
+  const home = page.getByRole('main');
+  const message = home.getByRole('textbox', { name: 'Message' });
+  const question = `Hello there ${unique()}`;
+
+  await home.getByRole('button', { name: 'Plan', exact: true }).click();
+  await expect(message).toHaveAttribute('placeholder', 'What would you like to plan?');
+  await message.fill(question);
+  await home.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await home.getByRole('button', { name: 'Ask assistant' }).click();
+  await expect(message).toHaveValue(question);
+  await home.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expectAccessible(page);
+  await message.press('Enter');
+
+  const panel = page.getByRole('complementary', { name: 'Assistant' });
+
+  await expect(panel.getByText(question)).toHaveCount(1);
+  await expect(panel.getByText('Hello! How can I help?')).toBeVisible();
+  await expect(message).toBeHidden();
+});
+
 test('an admin connects an AI provider in Integrations, asks for a change and sees the result', async ({
   page,
   api,
