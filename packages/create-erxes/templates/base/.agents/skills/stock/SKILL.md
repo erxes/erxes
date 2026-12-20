@@ -21,6 +21,12 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - A place is core's branch and department. Keep no warehouse registry of your own beside them.
 - An organisation with one warehouse needs neither: no branch and no department is one place.
   With more than one, each names a branch or a department, and only one may name neither.
+- Core checks it: an id that is not the organisation's branch as `branchId`, or department as
+  `departmentId`, is 400 `INVALID_STOCK_PLACE` (data: `field`, `id`). Once a branch or department
+  holds stock, goods added at the empty place are 409 `EMPTY_STOCK_PLACE`; goods may still leave
+  it, so a transfer moves its stock to a named place (accounting's vouchers are exempt, as core
+  follows its ledger). A branch or department holding stock or shelves can't be deleted (409
+  `UNIT_HOLDS_STOCK`).
 - A department is a unit with people and costs. A room or shelf inside a place is a stock location
   (`locationId`), never a new department.
 - Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never
@@ -53,23 +59,6 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   as your saved rows make it, until core answers.
 - 409 `SERIAL_IN_STOCK`: a serial number already in stock came in again.
 
-## Places
-
-- A place is a branch and a department of the organisation (`units.list`), either left out. An id
-  that is not a branch of the organisation as `branchId`, or not a department as `departmentId`, is
-  400 `INVALID_STOCK_PLACE` (data: `field`, `id`).
-- No branch and no department is the organisation's single warehouse, for a small business that
-  never sets them up. Once a branch or department holds stock, goods coming in must name one:
-  `count` or `soonIn` added at the empty place is 409 `EMPTY_STOCK_PLACE`. Goods may still leave
-  it, so a transfer moves its stock to a named place. Accounting's vouchers are exempt: core's
-  balances follow its ledger. Map every warehouse or outlet of yours to a
-  branch or department once the organisation has more than one.
-- A branch or department that holds stock or shelves can't be deleted (409 `UNIT_HOLDS_STOCK`).
-- With the accounting plugin installed, counts and corrections by hand are made in accounting:
-  `productInventories.set` and `increase` from any other plugin are 403
-  `STOCK_KEPT_BY_ACCOUNTING`. Your own documents (sales, receipts, transfers) still go through
-  `stockMoves.replace`.
-
 ## Reading stock
 
 - Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, `cost`);
@@ -85,7 +74,8 @@ same record goes to accounting as a posting (`/v1/postings/upsert`) for its valu
 moves core stock for a posting, so the goods count once.
 
 - With accounting installed, a count or an opening balance goes through accounting, never
-  `productInventories.set` or `increase`, or the goods count twice.
+  `productInventories.set` or `increase`, or the goods count twice; core refuses them from any
+  other plugin (403 `STOCK_KEPT_BY_ACCOUNTING`).
 - Without accounting, `set` and `increase` are fine; they still leave moves.
 
 ## Tests
