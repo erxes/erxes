@@ -1401,6 +1401,13 @@
       "when": 1797727116248,
       "tag": "0199_agent_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1797759518130,
+      "tag": "0200_agent_files_and_subagents",
+      "breakpoints": true
     }
   ]
 }

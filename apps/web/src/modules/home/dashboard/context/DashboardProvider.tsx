@@ -11,6 +11,7 @@ import {
   newTileId,
   sameLayout,
 } from '../utils/dashboardLayout';
+import { useSession } from '~/modules/auth/session';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { DASHBOARD_WIDGETS, pluginDashboardWidget } from '../widgets/homeWidgets';
 
@@ -42,20 +43,23 @@ type TDashboardContext = {
 
 const DashboardContext = createContext<TDashboardContext | null>(null);
 
-/** Core's widgets, then those of the plugins the member may use. */
+/** Core's widgets the member may see, then those of the plugins they may use. */
 const useDashboardWidgets = () => {
   const { plugins } = usePlugins();
+  const { permissions } = useSession();
 
   return useMemo(() => {
     const available = [
-      ...DASHBOARD_WIDGETS,
+      ...DASHBOARD_WIDGETS.filter(
+        ({ permission }) => permission === undefined || permissions.includes(permission),
+      ),
       ...plugins.flatMap(({ config }) =>
         config.dashboardWidgets.map((widget) => pluginDashboardWidget(config.name, widget)),
       ),
     ];
 
     return { available, byType: new Map(available.map((widget) => [widget.type, widget])) };
-  }, [plugins]);
+  }, [plugins, permissions]);
 };
 
 export const DashboardProvider = ({ children }: { children: ReactNode }) => {

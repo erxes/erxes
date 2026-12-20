@@ -2,11 +2,12 @@ import type { TeamAgent } from '~/modules/assistant/chatAgent';
 import type { SavedAgent } from './savedAgent';
 
 /** The parts of an agent's page, one at a time; `?tab=` names the open one. */
-export type AgentMode = 'chat' | 'workflows' | 'settings' | 'about';
+export type AgentMode = 'chat' | 'files' | 'workflows' | 'settings' | 'about';
 
 /** The `?tab=` a mode opens at. */
 export const MODE_TABS: Record<AgentMode, string | null> = {
   chat: null,
+  files: 'files',
   workflows: 'workflows',
   settings: 'setup',
   about: 'about',
@@ -18,7 +19,8 @@ export const employeeOf = (saved: SavedAgent): TeamAgent | null =>
 
 /**
  * What the member may open, the first by default: the chat (a manager's test of a customer
- * agent), an AI employee's workflows, and its settings, or for who does not manage it its job.
+ * agent), an AI employee's files and workflows, and its settings, or for who does not manage it
+ * its job.
  */
 export const modesOf = (
   saved: SavedAgent,
@@ -30,18 +32,19 @@ export const modesOf = (
 
   return [
     'chat',
+    ...(employee ? (['files'] as const) : []),
     ...(employee && seesWorkflows ? (['workflows'] as const) : []),
     manages ? 'settings' : 'about',
   ];
 };
 
-/** The mode a `?tab=` opens: each tab but the workflows is one of the last mode's. */
+/** The mode a `?tab=` opens: each tab but the files and the workflows is one of the last mode's. */
 export const modeAt = (tab: string | null, modes: AgentMode[]): AgentMode => {
   const [first = 'about'] = modes;
 
   if (tab === null) return first;
 
-  if (tab === MODE_TABS.workflows) return modes.includes('workflows') ? 'workflows' : first;
+  if (tab === 'files' || tab === 'workflows') return modes.includes(tab) ? tab : first;
 
   return modes.at(-1) ?? first;
 };

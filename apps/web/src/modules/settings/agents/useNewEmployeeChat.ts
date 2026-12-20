@@ -1,13 +1,13 @@
-import { useQueryState } from 'nuqs';
-import { useFreshBlank } from '~/modules/assistant/page/usePageChat';
+import { useQueryStates } from 'nuqs';
+import { CHAT_LINKS, useFreshBlank } from '~/modules/assistant/page/usePageChat';
 
 /** Opens a blank chat with the AI employee whose page is open. */
 export const useNewEmployeeChat = () => {
-  const [, setThreadId] = useQueryState('thread');
+  const [, setLinks] = useQueryStates(CHAT_LINKS);
   const freshBlank = useFreshBlank();
 
   return () => {
     freshBlank();
-    void setThreadId(null, { history: 'push' });
+    void setLinks(null, { history: 'push' });
   };
 };

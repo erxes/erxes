@@ -14,7 +14,6 @@
   --grid-template-columns-welcome-header: 1fr auto 1fr;
   --width-welcome-steps: clamp(20rem, 37cqw, 24rem);
   --width-tile-half: calc(50% - 0.375rem);
-  --radius-bloub: 28%;
 }
 
 /* The automation canvas's world: a dot every 18px at --zoom, lined up with the flow, and half a
@@ -158,12 +157,6 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
-}
-
-/* An AI employee's frame in its avatar's own color, --bloub-tint; `rounded-bloub` shapes it. */
-@utility bloub-frame {
-  border: 1px solid color-mix(in oklch, var(--bloub-tint) 26%, transparent);
-  background-color: color-mix(in oklch, var(--bloub-tint) 13%, var(--color-background));
 }
 
 @utility on-ink {

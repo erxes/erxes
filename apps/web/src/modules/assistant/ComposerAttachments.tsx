@@ -138,8 +138,8 @@ const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) 
   );
 };
 
-/** Over the whole chat while files are dragged onto it. */
-export const DropOverlay = ({ shown }: { shown: boolean }) => {
+/** Over a whole chat, or what else takes files (`label`), while files are dragged onto it. */
+export const DropOverlay = ({ shown, label }: { shown: boolean; label?: string }) => {
   const { t } = useTranslation('assistant');
 
   if (!shown) return null;
@@ -149,7 +149,7 @@ export const DropOverlay = ({ shown }: { shown: boolean }) => {
       <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary-text">
         <IconUpload aria-hidden className="size-5" />
       </span>
-      {t('attach.drop', 'Drop files to attach them')}
+      {label ?? t('attach.drop', 'Drop files to attach them')}
     </div>
   );
 };

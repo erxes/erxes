@@ -17,6 +17,11 @@ const EmployeeChat = lazyNamed(() => import('./EmployeeChat'), 'EmployeeChat');
 
 const TryAgent = lazyNamed(() => import('./TryAgent'), 'TryAgent');
 
+const AgentFilesView = lazyNamed(
+  () => import('~/modules/assistant/files/AgentFilesView'),
+  'AgentFilesView',
+);
+
 const EmployeeWorkflows = lazyNamed(() => import('./EmployeeWorkflows'), 'EmployeeWorkflows');
 
 const AgentSettingsTabs = lazyNamed(() => import('./AgentSettingsTabs'), 'AgentSettingsTabs');
@@ -39,7 +44,7 @@ interface ModeProps {
   onTab: (tab: string) => void;
 }
 
-/** The open part of the page: a chat with it, its workflows, its settings, or its job. */
+/** The open part of the page: a chat with it, its files, workflows or settings, or its job. */
 const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) => {
   const employee = employeeOf(saved);
 
@@ -49,6 +54,9 @@ const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) 
     ) : (
       <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />
     );
+
+  if (mode === 'files' && employee)
+    return <AgentFilesView key={saved.id} actsAs={employee.userId} agentName={employee.name} />;
 
   return (
     <Scrolled>

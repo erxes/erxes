@@ -15,8 +15,9 @@ import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
 import { useEmployees, useStateCaption } from '../useEmployees';
+import { WorkingSubagents } from './WorkingSubagents';
 
-/** A row of two lines: who it is, and under it whose it is or what it does now. */
+/** An AI employee's row of two lines: its name, and under it what it does now. */
 const Person = ({ name, caption, tone }: { name: string; caption: string; tone?: string }) => (
   <span className="flex min-w-0 flex-1 flex-col">
     <span className="truncate">{name}</span>
@@ -26,28 +27,44 @@ const Person = ({ name, caption, tone }: { name: string; caption: string; tone?:
   </span>
 );
 
-const Yours = () => {
+/** What is the member's own, with no label over it: today, then their assistant. */
+const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
+  const chats = useCan()('assistant.chat');
+  const works = useGivenWorks().data ?? [];
+  const waiting = works.filter(needsMember).length;
 
   return (
     <Sidebar.Group variant="flush">
-      <Sidebar.GroupLabel>{t('rail.yours')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           <Sidebar.MenuItem>
             <Sidebar.MenuButton
-              className="h-11"
-              isActive={pathname === paths.assistant}
-              render={<Link to={paths.assistant} />}
+              isActive={pathname === paths.home}
+              render={<Link to={paths.home} />}
             >
-              {/* In a span: the row sizes a bare icon down to its own 16px. */}
-              <span className="flex size-7 shrink-0 items-center justify-center">
-                <AssistantAvatar size={24} state="idle" />
-              </span>
-              <Person name={t('rail.assistant')} caption={t('rail.private')} />
+              <IconSun />
+              <span>{t('rail.today')}</span>
             </Sidebar.MenuButton>
+            {waiting > 0 && <Sidebar.MenuBadge>{waiting}</Sidebar.MenuBadge>}
           </Sidebar.MenuItem>
+          {chats && (
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton
+                isActive={pathname === paths.assistant}
+                render={<Link to={paths.assistant} />}
+              >
+                {/* In a span: the row sizes a bare icon down to its own 16px. The margin gives
+                    the 20px face an icon's width, so the names line up. */}
+                <span className="-mx-0.5 flex size-5 shrink-0 items-center justify-center">
+                  <AssistantAvatar size={20} state="idle" />
+                </span>
+                <span>{t('rail.assistant')}</span>
+              </Sidebar.MenuButton>
+              <WorkingSubagents actsAs={null} />
+            </Sidebar.MenuItem>
+          )}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
@@ -64,10 +81,7 @@ const AiTeam = () => {
 
   return (
     <Sidebar.Group variant="flush">
-      <Sidebar.GroupLabel>
-        <span className="flex-1">{t('rail.ai-team')}</span>
-        <span className="font-normal tracking-normal normal-case">{t('rail.shared')}</span>
-      </Sidebar.GroupLabel>
+      <Sidebar.GroupLabel>{t('rail.ai-team')}</Sidebar.GroupLabel>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
           {employees.map((employee) => {
@@ -83,6 +97,7 @@ const AiTeam = () => {
                   <AgentBloub appearance={employee.look} size="sm" dot={employee.dot} />
                   <Person name={employee.name} caption={caption.text} tone={caption.tone} />
                 </Sidebar.MenuButton>
+                <WorkingSubagents actsAs={employee.id} agentId={employee.agentId} />
               </Sidebar.MenuItem>
             );
           })}
@@ -159,40 +174,16 @@ const Workspace = () => {
 };
 
 /**
- * Home's sidebar, in the order a member needs it: today, their own assistant, the AI employees
+ * Home's sidebar, in the order a member needs it: today and their own assistant, the AI employees
  * the team shares, then the apps.
  */
-export const HomeRail = () => {
-  const { t } = useTranslation(HOME_NS);
-  const { pathname } = useLocation();
-  const chats = useCan()('assistant.chat');
-  const works = useGivenWorks().data ?? [];
-  const waiting = works.filter(needsMember).length;
-
-  return (
-    <>
-      <Sidebar.Group variant="flush">
-        <Sidebar.GroupContent>
-          <Sidebar.Menu>
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton
-                isActive={pathname === paths.home}
-                render={<Link to={paths.home} />}
-              >
-                <IconSun />
-                <span>{t('rail.today')}</span>
-              </Sidebar.MenuButton>
-              {waiting > 0 && <Sidebar.MenuBadge>{waiting}</Sidebar.MenuBadge>}
-            </Sidebar.MenuItem>
-          </Sidebar.Menu>
-        </Sidebar.GroupContent>
-      </Sidebar.Group>
-      {chats && <Yours />}
-      <AiTeam />
-      <Workspace />
-    </>
-  );
-};
+export const HomeRail = () => (
+  <>
+    <Personal />
+    <AiTeam />
+    <Workspace />
+  </>
+);
 
 /**
  * Pinned at the rail's foot: what the organisation is connected to. Undefined for a member who

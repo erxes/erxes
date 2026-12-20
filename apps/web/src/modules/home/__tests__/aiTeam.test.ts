@@ -1,11 +1,24 @@
 // @vitest-environment happy-dom
 import { Sidebar } from 'erxes-ui';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { AT, automationOf, EMPLOYEE } from '~/modules/settings/__tests__/employee';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 
-const member = { manages: true };
+const member = { manages: true, chats: true };
+
+/** The grid draws its tiles once it knows its width, which happy-dom never reports. */
+class WideObserver {
+  constructor(private readonly report: (entries: { contentRect: { width: number } }[]) => void) {}
+
+  observe() {
+    this.report([{ contentRect: { width: 1152 } }]);
+  }
+
+  disconnect() {
+    return undefined;
+  }
+}
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
@@ -13,11 +26,15 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
 }));
 
 vi.mock('~/modules/auth/session', () => ({
-  useCan: () => (action: string) => action !== 'assistant.manage' || member.manages,
+  useCan: () => (action: string) => {
+    if (action === 'assistant.manage') return member.manages;
+
+    return action !== 'assistant.chat' || member.chats;
+  },
   useSession: () => ({
-    user: { id: 'u1' },
+    user: { id: 'u1', fullName: 'Bat' },
     organization: { country: 'MN', currency: 'MNT' },
-    permissions: [],
+    permissions: member.chats ? ['assistant.chat'] : [],
   }),
 }));
 
@@ -67,6 +84,7 @@ const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/users': () => ({ data: server.team }),
   '/core/v1/agents': () => ({ data: server.team.length > 0 ? AGENTS : [] }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
+  '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai', label: 'OpenAI' }] }),
   '/core/v1/assistant/works/given': () => ({ data: server.works }),
   '/core/v1/automations': () => ({
     data: [routine('r1', 'active'), routine('r2', 'active'), routine('r3', 'draft')],
@@ -75,13 +93,14 @@ const ANSWERS: Record<string, () => unknown> = {
 
 beforeAll(async () => {
   await setUpSettings();
+  vi.stubGlobal('ResizeObserver', WideObserver);
   vi.stubGlobal('fetch', async (request: Request) =>
     Response.json(ANSWERS[new URL(request.url).pathname]?.() ?? { data: [] }),
   );
 }, 30_000);
 
 beforeEach(() => {
-  member.manages = true;
+  Object.assign(member, { manages: true, chats: true });
   Object.assign(server, { team: TEAM, works: [] });
 });
 
@@ -116,20 +135,18 @@ describe('the AI team on Home', () => {
         .filter((row) => row.getAttribute('data-active') === 'true')
         .map((row) => row.textContent),
     ).toEqual(['Repeats2 routines']);
-    expect(page.querySelector('a[href="/assistant"]')?.textContent).toBe(
-      'AssistantMaster · Private',
-    );
+    expect(page.querySelector('a[href="/assistant"]')?.textContent).toBe('Assistant');
   });
 
   it('counts the same works in the rail as under "Needs you"', async () => {
     const { HomeRail } = await import('../components/HomeRail');
-    const { HomeAiWork } = await import('../components/HomeAiWork');
+    const { HomeNeedsYou } = await import('../components/HomeWorks');
 
     server.works = [...WORKS, workOf('user-12', 'blocked')];
 
     const page = await mount('/', 'Needs you2', [
       createElement(Sidebar.Provider, { key: 'rail' }, createElement(HomeRail)),
-      createElement(HomeAiWork, { key: 'work' }),
+      createElement(HomeNeedsYou, { key: 'work' }),
     ]);
 
     const today = page.querySelector('a[href="/"]')?.closest('li');
@@ -137,37 +154,86 @@ describe('the AI team on Home', () => {
     expect(today?.textContent).toBe('Today2');
   });
 
-  it('puts the team above its work, each face leading to its chat', async () => {
-    const { HomeAiWork } = await import('../components/HomeAiWork');
+  it('lists the team in its tile, each face leading to its page', async () => {
+    const { HomeAiTeam } = await import('../components/HomeAiTeam');
 
-    const page = await mount('/', '2 routines', createElement(HomeAiWork));
-    const strip = page.querySelector('[aria-label="AI team"]');
+    const page = await mount('/', '2 routines', createElement(HomeAiTeam));
 
-    expect([...(strip?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual([
+    expect([...page.querySelectorAll('li a')].map((a) => a.getAttribute('href'))).toEqual([
       '/ai-team/agent-of-user-9',
       '/ai-team/agent-of-user-10',
       '/ai-team/agent-of-user-11',
       '/ai-team/agent-of-user-12',
-      '/ai-team/new',
     ]);
-    // Nothing given yet: no empty lists under the team.
-    expect(page.textContent).not.toContain('Latest work');
+    expect(page.querySelector('header a')?.getAttribute('href')).toBe('/ai-team/new');
+  });
+
+  it('keeps what waits for the member out of the latest work', async () => {
+    const { HomeLatestWork } = await import('../components/HomeWorks');
+
+    server.works = WORKS;
+
+    const page = await mount('/', 'user-10', createElement(HomeLatestWork));
+
+    expect(page.textContent).not.toContain('user-9');
+  });
+
+  it('says so when nothing waits for the member', async () => {
+    const { HomeNeedsYou } = await import('../components/HomeWorks');
+
+    const page = await mount('/', 'Nothing waits for you.', createElement(HomeNeedsYou));
+
+    expect(page.querySelector('header')?.textContent).toBe('Needs you');
   });
 
   it('invites a manager to hire the first one, and only tells the others there is none', async () => {
-    const { HomeAiWork } = await import('../components/HomeAiWork');
+    const { HomeAiTeam } = await import('../components/HomeAiTeam');
 
     server.team = [];
 
-    const page = await mount('/', 'Build your AI team', createElement(HomeAiWork));
+    const page = await mount('/', 'Build your AI team', createElement(HomeAiTeam));
 
     expect(page.querySelector('a[href="/ai-team/new"]')?.textContent).toBe('Hire an AI employee');
     unmount();
 
     member.manages = false;
 
-    const other = await mount('/', 'No AI employees yet', createElement(HomeAiWork));
+    const other = await mount('/', 'No AI employees yet', createElement(HomeAiTeam));
 
     expect(other.querySelector('a')).toBeNull();
+  });
+});
+
+const titles = (page: Element) => [...page.querySelectorAll('h2')].map((h) => h.textContent);
+
+describe('Today', () => {
+  it('opens with a chat with the assistant, the AI team and what needs the member', async () => {
+    const { HomePage } = await import('../HomePage');
+
+    const page = await mount('/', 'How can I help?', createElement(HomePage));
+
+    expect(titles(page)).toEqual(['Assistant', 'AI team', 'Needs you']);
+    expect(page.querySelector('textarea')).not.toBeNull();
+    expect(page.textContent).toContain('Every Monday at 9:00, summarize new leads');
+    // The chat is on the page it would pick from.
+    expect(page.querySelector('[aria-label="Select part of the page"]')).toBeNull();
+  });
+
+  it('has no chat, on the page or in its catalog, for a member who may not chat', async () => {
+    const { HomePage } = await import('../HomePage');
+
+    member.chats = false;
+
+    const page = await mount('/', 'Needs you', createElement(HomePage));
+
+    expect(titles(page)).toEqual(['AI team', 'Needs you']);
+
+    const customize = [...page.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Customize',
+    );
+
+    act(() => customize?.click());
+    await vi.waitFor(() => expect(page.querySelector('aside')?.textContent).toContain('AI team'));
+    expect(page.querySelector('aside')?.textContent).not.toContain('Assistant');
   });
 });

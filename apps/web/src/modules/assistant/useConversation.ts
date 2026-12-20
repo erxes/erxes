@@ -23,6 +23,7 @@ import { transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
+import { useSubagentRefresh } from './useSubagents';
 import { conversationOptions, shownView, useThread } from './useThread';
 
 const useRunEnded = (running: boolean, onEnded: () => void) => {
@@ -105,12 +106,22 @@ const useStopReply = (threadId: string | null, sending: boolean) => {
   };
 };
 
-export const useConversation = (
-  tab: AssistantTab,
-  onThreadId: (threadId: string) => void,
-  open: boolean,
-  page: AssistantPage | null,
-) => {
+interface ConversationOptions {
+  tab: AssistantTab;
+  onThreadId: (threadId: string) => void;
+  open: boolean;
+  page: AssistantPage | null;
+  /** A question asked from the top bar search may start this chat. */
+  takesAsks: boolean;
+}
+
+export const useConversation = ({
+  tab,
+  onThreadId,
+  open,
+  page,
+  takesAsks,
+}: ConversationOptions) => {
   const model = useModelRun();
   const thread = useThread(tab.threadId);
   const watch = useQuery(conversationOptions(tab.threadId));
@@ -133,6 +144,7 @@ export const useConversation = (
   const busy = transcript.running || send.isPending;
 
   useRunRefresh(transcript, open);
+  useSubagentRefresh(transcript);
   const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
@@ -155,16 +167,14 @@ export const useConversation = (
 
   const sendMessage = (message: ComposerMessage) => sendParts(partsOf(message));
 
+  const withAssistant = !agent && !actsAs;
+  const unsent = transcript.messages.length === 0 && send.isIdle;
+  const blank = takesAsks && withAssistant && tab.threadId === null && unsent;
+
   const asked = useAtomValue(assistantAskState);
   const takeAsk = useSetAtom(takeAskAction);
-  const withAssistant = !agent && !actsAs;
-
-  const blank =
-    tab.threadId === null && withAssistant && transcript.messages.length === 0 && send.isIdle;
-
-  const sendAsked = useEffectEvent((text: string) =>
-    sendMessage({ text, mentions: [], page, files: [], selections: [] }),
-  );
+  const textMessage = (text: string) => ({ text, mentions: [], page, files: [], selections: [] });
+  const sendAsked = useEffectEvent((text: string) => sendMessage(textMessage(text)));
 
   /** A question asked from the top bar search is sent once, in a blank chat with the assistant. */
   useEffect(() => {
@@ -198,7 +208,7 @@ export const useConversation = (
       busy,
       onAction: (action: AssistantAction, label: string, files: AssistantAttachment[] = []) =>
         sendParts(actionParts(action, label, page, files)),
-      onAsk: (text: string) => sendMessage({ text, mentions: [], page, files: [], selections: [] }),
+      onAsk: (text: string) => sendMessage(textMessage(text)),
     },
   };
 };

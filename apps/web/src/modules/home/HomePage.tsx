@@ -1,12 +1,10 @@
-import { HomeAiWork } from './components/HomeAiWork';
-import { HomeAsk } from './components/HomeAsk';
 import { HomeGreeting } from './components/HomeGreeting';
 import { DashboardToolbar } from './dashboard/components/DashboardToolbar';
 import { DashboardWidgetCatalog } from './dashboard/components/DashboardWidgetCatalog';
 import { HomeDashboard } from './dashboard/components/HomeDashboard';
 import { DashboardProvider, useDashboard } from './dashboard/context/DashboardProvider';
 
-/** Today: the member's assistant, what AI employees need from them, then their widgets. */
+/** Today: a greeting over the member's own tiles, their assistant and AI team first. */
 const HomeLayout = () => {
   const { isEditing } = useDashboard();
 
@@ -19,8 +17,6 @@ const HomeLayout = () => {
             <HomeGreeting />
             <DashboardToolbar />
           </div>
-          <HomeAsk />
-          <HomeAiWork />
           <HomeDashboard />
         </div>
       </div>

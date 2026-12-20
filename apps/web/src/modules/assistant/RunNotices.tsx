@@ -1,5 +1,5 @@
 import { IconAlertTriangle, IconCoins } from '@tabler/icons-react';
-import { Alert, Button, buttonVariants } from 'erxes-ui';
+import { Alert, Button, buttonVariants, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { usePlan } from '~/modules/saas/usePlan';
 
@@ -28,15 +28,7 @@ export const ChatFailure = ({
   );
 };
 
-export type FailureAction = { label: string; onClick: () => void };
-
-export const OutOfCredits = ({
-  buyUrl,
-  resume,
-}: {
-  buyUrl: string | null;
-  resume: FailureAction | undefined;
-}) => {
+export const OutOfCredits = ({ buyUrl }: { buyUrl: string | null }) => {
   const { t } = useTranslation('assistant');
   const plan = usePlan();
   const href = buyUrl ?? plan.data?.manageUrl;
@@ -45,25 +37,16 @@ export const OutOfCredits = ({
     <Alert variant="warning">
       <IconCoins />
       <Alert.Title>{t('credits.out', 'Out of AI credits')}</Alert.Title>
-      {(href || resume) && (
+      {href && (
         <Alert.Description>
-          <div className="mt-1 flex flex-wrap gap-2">
-            {href && (
-              <a
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ size: 'sm' })}
-              >
-                {t('credits.buy', 'Buy credits')}
-              </a>
-            )}
-            {resume && (
-              <Button size="sm" variant="outline" onClick={resume.onClick}>
-                {resume.label}
-              </Button>
-            )}
-          </div>
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ size: 'sm' }), 'mt-1 self-start')}
+          >
+            {t('credits.buy', 'Buy credits')}
+          </a>
         </Alert.Description>
       )}
     </Alert>

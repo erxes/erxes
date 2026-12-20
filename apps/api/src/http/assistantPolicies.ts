@@ -9,6 +9,12 @@ export const ASSISTANT_ACCESS = {
   'assistant.send': needs('assistant.chat'),
   'assistant.watch': needs('assistant.chat'),
   'assistant.entries': needs('assistant.chat'),
+  'assistant.subagents': needs('assistant.chat'),
+  // An AI employee's files are its team's; a file from a chat is its member's, checked on the record.
+  'assistant.files': needs('assistant.chat'),
+  'assistant.fileContent': needs('assistant.chat'),
+  'assistant.saveFile': needs('assistant.chat'),
+  'assistant.deleteFile': needs('assistant.chat'),
   'assistant.updateThread': needs('assistant.chat'),
   'assistant.stopThread': needs('assistant.chat'),
   'assistant.removeThread': needs('assistant.chat'),

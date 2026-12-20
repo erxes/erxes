@@ -60,11 +60,17 @@ export const useTabTitle = (tab: AssistantTab) => {
   };
 };
 
+/** A thread's own conversation, or with `conversationId` one of its sub-agents'. */
+const inputOf = (threadId: string, conversationId: number | undefined) => ({
+  id: threadId,
+  ...(conversationId !== undefined && { conversationId }),
+});
+
 const loaderOf =
-  (threadId: string): EntryLoader =>
+  (threadId: string, conversationId: number | undefined): EntryLoader =>
   async (query, limit, context) => {
     const page = await orpc.assistant.entries.call(
-      { id: threadId, ...query, limit },
+      { ...inputOf(threadId, conversationId), ...query, limit },
       context.abortSignal ? { signal: context.abortSignal } : {},
     );
 
@@ -77,13 +83,12 @@ export interface Followed {
   view: TranscriptView;
 }
 
-const followed = (threadId: string) => (data: Followed | null, event: AssistantWatchEvent) => {
+const followed = (loader: EntryLoader) => (data: Followed | null, event: AssistantWatchEvent) => {
   const window = follow(data?.window ?? null, event);
 
   if (!window) return data;
 
-  const history =
-    data?.history ?? new ConversationTranscript(loaderOf(threadId), { pageSize: HISTORY_PAGE });
+  const history = data?.history ?? new ConversationTranscript(loader, { pageSize: HISTORY_PAGE });
 
   return { window, history, view: history.merge(window) };
 };
@@ -92,14 +97,15 @@ const followed = (threadId: string) => (data: Followed | null, event: AssistantW
  * The conversation as the server commits it: the view, changed by each event, watched again
  * while the panel shows it. Leaving aborts the watch.
  */
-export const conversationOptions = (threadId: string | null) =>
+export const conversationOptions = (threadId: string | null, conversationId?: number) =>
   queryOptions({
-    queryKey: orpc.assistant.watch.key({ input: { id: threadId ?? '' } }),
+    queryKey: orpc.assistant.watch.key({ input: inputOf(threadId ?? '', conversationId) }),
     queryFn: threadId
       ? streamedQuery<AssistantWatchEvent, Followed | null>({
-          streamFn: ({ signal }) => orpc.assistant.watch.call({ id: threadId }, { signal }),
+          streamFn: ({ signal }) =>
+            orpc.assistant.watch.call(inputOf(threadId, conversationId), { signal }),
           refetchMode: 'append',
-          reducer: followed(threadId),
+          reducer: followed(loaderOf(threadId, conversationId)),
           initialValue: null,
         })
       : skipToken,
@@ -136,10 +142,9 @@ const loadAll = async (
 
 const loadInto = async (
   client: QueryClient,
-  threadId: string,
+  { queryKey }: ReturnType<typeof conversationOptions>,
   load: (history: ConversationTranscript, view: TranscriptView) => Promise<TranscriptView>,
 ) => {
-  const { queryKey } = conversationOptions(threadId);
   const data = client.getQueryData(queryKey);
 
   if (!data) return null;
@@ -153,8 +158,8 @@ const loadInto = async (
   );
 };
 
-export const loadMoreHistory = (client: QueryClient, threadId: string) =>
-  loadInto(client, threadId, loadPage);
+export const loadMoreHistory = (client: QueryClient, threadId: string, conversationId?: number) =>
+  loadInto(client, conversationOptions(threadId, conversationId), loadPage);
 
 export const loadWholeHistory = (client: QueryClient, threadId: string) =>
-  loadInto(client, threadId, loadAll);
+  loadInto(client, conversationOptions(threadId), loadAll);

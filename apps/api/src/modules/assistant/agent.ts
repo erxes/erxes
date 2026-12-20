@@ -29,6 +29,7 @@ type Member = Extract<Caller, { type: 'user' }>;
 import { modelsFor } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
+import { trackSubagents } from './subagents.service';
 import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { showOnPage } from './tools/showOnPage';
@@ -59,6 +60,12 @@ const threadOf = async ({ orgId, key }: AgentScope) => {
 };
 
 type Thread = Awaited<ReturnType<typeof threadOf>>;
+
+const filesOfThread = ({ key }: AgentScope, { actsAs, userId }: Thread) => ({
+  agentId: actsAs,
+  userId: actsAs ? null : userId,
+  threadId: key,
+});
 
 const callerOf = async (
   orgId: string,
@@ -169,6 +176,11 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
   ];
 
   const delegate = subagentTool({
+    observer: trackSubagents(scope.orgId, {
+      id: scope.key,
+      userId: thread.userId,
+      actsAs: thread.actsAs,
+    }),
     excludedTools: () => [delegate, ...baseTools.filter((tool) => !SUBAGENT_TOOLS.has(tool.name))],
   });
 
@@ -216,6 +228,7 @@ export const assistantAgent: Agent = {
           plugins,
           apps: true,
           usedBy,
+          agentFiles: filesOfThread(scope, thread),
           references: referencesIn(scope.orgId, scope.key),
           refused: (denial) => {
             lastDenial = denial;

@@ -14,7 +14,8 @@ export type THomeRecordRow = {
   id: string;
   name: string;
   avatarUrl: string | null;
-  ai?: boolean;
+  // In place of the picture: an AI employee's own face.
+  avatar?: ReactNode;
   detail?: string | null;
   meta?: ReactNode;
   to: string;
@@ -59,12 +60,11 @@ export const HomeRecordList = ({
               className="flex h-10 min-w-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent/60"
               to={row.to}
             >
-              <UserAvatar
-                name={row.name}
-                src={row.avatarUrl}
-                ai={row.ai}
-                className="size-6 shrink-0"
-              />
+              <span className="flex size-7 shrink-0 items-center justify-center">
+                {row.avatar ?? (
+                  <UserAvatar name={row.name} src={row.avatarUrl} className="size-6 shrink-0" />
+                )}
+              </span>
               <span className="truncate font-medium">{row.name}</span>
               {row.detail && (
                 <span className="truncate text-xs text-muted-foreground">{row.detail}</span>

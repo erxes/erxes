@@ -1,13 +1,19 @@
 import type { Context } from '@earendil-works/chord/context';
 import type { ToolExecutionApi } from '@earendil-works/pi-durable';
 import { AssistantFileType } from '@erxes/core-contract';
-import { enterScope, withOrg } from '@erxes/core-db';
+import { enterScope } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
-import { type FileAccessScope, opensFiles, readOwnFile } from '~/modules/apiTools/fileAccess';
+import {
+  type FileAccessScope,
+  opensFiles,
+  readableFile,
+  readOwnFile,
+} from '~/modules/apiTools/fileAccess';
 import { refusal } from '~/modules/apiTools/results';
 import { plainText } from '~/modules/assistant/attachments';
 import { DocumentTextError } from '~/modules/assistant/documentText';
-import { readFileBytes, readyFilesOfCaller, storeServerFile } from '~/modules/files/files.service';
+import { readFileBytes, storeServerFile } from '~/modules/files/files.service';
+import { indexWorkspaceFile, unindexWorkspaceFile } from './agentFileIndex';
 import { discardQuietly, discardUnlessSaved } from './workspaceDiscard';
 import {
   entryAt,
@@ -26,6 +32,7 @@ import {
   workspaceFileName,
   workspaceQuotaError,
 } from './workspaceDoc';
+import { entryOf, workspaceView } from './workspaceView';
 
 const callerAccess = async (scope: FileAccessScope) => {
   const member = await scope.caller();
@@ -85,24 +92,10 @@ export interface WorkspaceHandle {
   remove(path: string): Promise<{ ok: true; path: string; deleted: boolean } | Refusal>;
 }
 
-const entryOf = async (
-  api: ToolExecutionApi,
-  context: Context,
-  path: string,
-): Promise<{ ok: false; error: Refusal } | { ok: true; path: string; entry: WorkspaceEntry }> => {
-  const normalized = normalizeWorkspacePath(path);
-
-  if (!normalized) return { ok: false, error: refusal('INVALID_PATH', INVALID_WORKSPACE_PATH) };
-
-  const doc = await api.snapshot(WorkspaceDoc, context);
-  const entry = entryAt(doc?.files ?? {}, normalized);
-
-  if (!entry) {
-    return { ok: false, error: refusal('FILE_UNAVAILABLE', `No workspace file at ${normalized}`) };
-  }
-
-  return { ok: true, path: normalized, entry };
-};
+const TOO_LARGE = refusal(
+  'FILE_TOO_LARGE',
+  `Workspace files can be at most ${Math.round(WORKSPACE_LIMITS.maxFileBytes / (1024 * 1024))} MB`,
+);
 
 const writeToWorkspace = async (
   scope: FileAccessScope,
@@ -124,11 +117,7 @@ const writeToWorkspace = async (
 
   if (!contentType) return refusal('INVALID_INPUT', 'Invalid content type');
 
-  if (body.length > WORKSPACE_LIMITS.maxFileBytes) {
-    const maxMb = Math.round(WORKSPACE_LIMITS.maxFileBytes / (1024 * 1024));
-
-    return refusal('FILE_TOO_LARGE', `Workspace files can be at most ${maxMb} MB`);
-  }
+  if (body.length > WORKSPACE_LIMITS.maxFileBytes) return TOO_LARGE;
 
   const before = await api.snapshot(WorkspaceDoc, context);
   const preLimit = workspaceQuotaError(before?.files ?? {}, normalized, body.length);
@@ -144,6 +133,15 @@ const writeToWorkspace = async (
     }),
   );
 
+  const entry: WorkspaceEntry = {
+    fileId: stored.id,
+    contentType: stored.contentType,
+    size: stored.size,
+    updatedAt: new Date().toISOString(),
+    summary: options?.summary?.trim() ? options.summary.trim().slice(0, 200) : null,
+    writtenBy: api.conversationId,
+  };
+
   const committed = await api
     .commit(async (tx) => {
       const doc = await tx.doc(WorkspaceDoc);
@@ -153,18 +151,11 @@ const writeToWorkspace = async (
 
       const previousFileId = entryAt(doc.files, normalized)?.fileId ?? null;
 
-      for (const [at, entry] of Object.entries(doc.files)) {
-        if (isExpired(entry)) delete doc.files[at];
+      for (const [at, kept] of Object.entries(doc.files)) {
+        if (isExpired(kept)) delete doc.files[at];
       }
 
-      doc.files[normalized] = {
-        fileId: stored.id,
-        contentType: stored.contentType,
-        size: stored.size,
-        updatedAt: new Date().toISOString(),
-        summary: options?.summary?.trim() ? options.summary.trim().slice(0, 200) : null,
-        writtenBy: api.conversationId,
-      };
+      doc.files[normalized] = entry;
 
       return { limit: null, previousFileId };
     }, context)
@@ -178,6 +169,10 @@ const writeToWorkspace = async (
     await discardQuietly(scope.orgId, stored.id, 'workspace: could not discard rejected file');
 
     return refusal('WORKSPACE_LIMIT', committed.limit);
+  }
+
+  if (scope.agentFiles) {
+    await indexWorkspaceFile(scope.orgId, scope.agentFiles, normalized, entry);
   }
 
   if (committed.previousFileId && committed.previousFileId !== stored.id) {
@@ -209,11 +204,10 @@ const listWorkspace = async (
 
   if (!access.ok) return access;
 
-  const doc = await api.snapshot(WorkspaceDoc, context);
   const cleaned = prefix ? prefix.replace(/^\/+/, '') : '';
 
-  const files = Object.entries(doc?.files ?? {})
-    .filter(([path, entry]) => !isExpired(entry) && path.startsWith(cleaned))
+  const files = [...(await workspaceView(scope, api, context))]
+    .filter(([path]) => path.startsWith(cleaned))
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([path, entry]) => listedEntry(path, entry));
 
@@ -230,7 +224,7 @@ const statWorkspace = async (
 
   if (!access.ok) return access;
 
-  const found = await entryOf(api, context, path);
+  const found = await entryOf(scope, api, context, path);
 
   if (!found.ok) return found.error;
 
@@ -247,15 +241,16 @@ const readWorkspaceBytes = async (
 
   if (!access.ok) return access;
 
-  const found = await entryOf(api, context, path);
+  const found = await entryOf(scope, api, context, path);
 
   if (!found.ok) return found.error;
 
-  const [ready] = await enterScope(access.member, scope.orgId, () =>
-    withOrg(scope.orgId, (tx) => readyFilesOfCaller(tx, [found.entry.fileId])),
-  );
+  if (!(await readableFile(scope, access.member, found.entry.fileId))) {
+    return refusal('FILE_UNAVAILABLE', `No workspace file at ${found.path}`);
+  }
 
-  if (!ready) return refusal('FILE_UNAVAILABLE', `No workspace file at ${found.path}`);
+  // The chat's own files never pass this; people can upload larger ones to the agent.
+  if (found.entry.size > WORKSPACE_LIMITS.maxFileBytes) return TOO_LARGE;
 
   try {
     const read = await readFileBytes(scope.orgId, found.entry.fileId);
@@ -291,7 +286,7 @@ const readWorkspaceText = async (
   context: Context,
   path: string,
 ) => {
-  const found = await entryOf(api, context, path);
+  const found = await entryOf(scope, api, context, path);
 
   if (!found.ok) return found.error;
 
@@ -344,6 +339,15 @@ const removeFromWorkspace = async (
 
   if (previousFileId) {
     await discardQuietly(scope.orgId, previousFileId, 'workspace: could not discard removed file');
+
+    if (scope.agentFiles) {
+      await unindexWorkspaceFile(scope.orgId, scope.agentFiles, normalized, previousFileId);
+    }
+  } else if ((await entryOf(scope, api, context, normalized)).ok) {
+    return refusal(
+      'FILE_PROTECTED',
+      `A team member uploaded ${normalized} for every chat; only people can delete it, in Files`,
+    );
   }
 
   return { ok: true as const, path: normalized, deleted: previousFileId !== null };

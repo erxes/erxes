@@ -3,6 +3,7 @@ import { Button, Collapsible, cn } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ActivityRow, intentsOf, searchLabel, stepLabel, stepNote } from './stepLabels';
+import { SubagentLink } from './SubagentLink';
 import { STATUS_TONE, ToolIcon, useConnectorIcon } from './toolMeta';
 import type { Step } from './transcriptRows';
 import { isWebStep, StepError, WebStepCard } from './WebStepCards';
@@ -180,21 +181,24 @@ const StepRow = ({
   return (
     <li className="tl-rail step-reveal" style={{ '--step-index': String(index) }}>
       <Collapsible open={open} onOpenChange={setOpen}>
-        <LineTrigger className="w-full">
-          <Node status={step.status}>
-            {failed && !step.mcp ? (
-              <IconAlertTriangle aria-hidden className="size-3" />
-            ) : (
-              <ToolIcon step={step} className="size-3" />
-            )}
-          </Node>
-          <span className={cn('min-w-0 truncate', failed && 'text-destructive-text')}>
-            {stepLabel(step, t)}
-          </span>
-          <StepDetail step={step} />
-          <Caret />
-          <Time at={step.status === 'running' ? null : step.at} startedAt={startedAt} />
-        </LineTrigger>
+        <div className="flex items-center">
+          <LineTrigger className="min-w-0 flex-1">
+            <Node status={step.status}>
+              {failed && !step.mcp ? (
+                <IconAlertTriangle aria-hidden className="size-3" />
+              ) : (
+                <ToolIcon step={step} className="size-3" />
+              )}
+            </Node>
+            <span className={cn('min-w-0 truncate', failed && 'text-destructive-text')}>
+              {stepLabel(step, t)}
+            </span>
+            <StepDetail step={step} />
+            <Caret />
+            <Time at={step.status === 'running' ? null : step.at} startedAt={startedAt} />
+          </LineTrigger>
+          <SubagentLink conversationId={step.conversationId} />
+        </div>
         <Collapsible.Panel>
           <div className="flex flex-col gap-2 pt-1 pb-2 pl-9">
             <StepError step={step} />

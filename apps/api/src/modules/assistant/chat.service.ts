@@ -1,5 +1,4 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import type { AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
 import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
@@ -22,6 +21,7 @@ import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
+import { conversationIn, stopSubagents } from './subagents.service';
 import { teamAgentOf } from './teamAgent';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
@@ -232,18 +232,34 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   return { threadId: thread.id };
 };
 
-/** The thread's conversation as it commits; see `watchConversation`. */
-export async function* watchThread(id: string, signal: AbortSignal) {
-  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
-  const { agent, scope } = threadAgent(thread);
+type Followed = Pick<AssistantEntriesQuery, 'id' | 'conversationId'>;
 
-  yield* lockedEvents(watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal));
+/** The caller's thread with the conversation of it they read: its own or a sub-agent's. */
+const followedIn = ({ id, conversationId }: Followed) =>
+  withOrg(requestOrgId(), async (tx) => {
+    const thread = await findThread(tx, id);
+
+    return {
+      ...threadAgent(thread),
+      conversationId: await conversationIn(tx, thread.id, conversationId),
+    };
+  });
+
+/** The thread's conversation, or one of its sub-agents', as it commits; see `watchConversation`. */
+export async function* watchThread(followed: Followed, signal: AbortSignal) {
+  const { agent, scope, conversationId } = await followedIn(followed);
+
+  yield* lockedEvents(watchConversation(agent, scope, conversationId, signal));
 }
 
-export const threadEntries = async ({ id, limit, ...query }: AssistantEntriesQuery) => {
-  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
-  const { agent, scope } = threadAgent(thread);
-  const page = await readConversationEntries(agent, scope, ROOT_CONVERSATION_ID, query, limit);
+export const threadEntries = async ({
+  id,
+  conversationId: asked,
+  limit,
+  ...query
+}: AssistantEntriesQuery) => {
+  const { agent, scope, conversationId } = await followedIn({ id, conversationId: asked });
+  const page = await readConversationEntries(agent, scope, conversationId, query, limit);
 
   return { entries: lockedEntries(page.entries), more: page.more };
 };
@@ -253,6 +269,7 @@ export const stopThread = async (client: Db, id: string) => {
   const { agent, scope } = threadAgent(await findThread(client, id));
 
   await stopAgent(client, agent, scope);
+  await stopSubagents(client, id);
 
   return { ok: true as const };
 };

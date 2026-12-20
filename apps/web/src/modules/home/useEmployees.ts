@@ -9,7 +9,7 @@ import { HOME_NS } from './i18n';
 
 /** The AI employees of the team, each with its face, its page and what it does now. */
 export const useEmployees = () => {
-  const team = useAiTeam().data;
+  const { data: team, isPending, isError } = useAiTeam();
   const agents = useAgents().data;
   const stateOf = useEmployeeState();
 
@@ -18,6 +18,7 @@ export const useEmployees = () => {
 
     return {
       id: member.id,
+      agentId: agent?.id,
       name: memberName(member),
       look: agentAppearance(agent),
       // Its own page for who may open one; the team list for the rest.
@@ -26,7 +27,7 @@ export const useEmployees = () => {
     };
   });
 
-  return { loading: team === undefined, employees };
+  return { loading: isPending, failed: isError, employees };
 };
 
 export type Employee = ReturnType<typeof useEmployees>['employees'][number];

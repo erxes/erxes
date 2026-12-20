@@ -9,7 +9,6 @@ import { useRefreshAgent } from '~/modules/settings/agents/savedAgent';
 import { SteadyBloub } from './AssistantAvatar';
 import { BloubPicker } from './BloubPicker';
 import type { BloubAvatarProps } from './bloub/BloubAvatar';
-import { COLORS } from './bloub/colors';
 
 type AgentLook = Pick<Agent, 'avatarBody' | 'avatarColor' | 'avatarExpression'>;
 
@@ -27,12 +26,13 @@ export const avatarOf = ({ body, color, expression }: AssistantAppearance): Agen
   avatarExpression: expression,
 });
 
+/** `corner` is where the drawn face ends: its drawing keeps a margin for the face to move in. */
 const SIZES = {
-  xs: { frame: 'size-5', avatar: 14, dot: 'size-1.5' },
-  sm: { frame: 'size-7', avatar: 20, dot: 'size-2' },
-  md: { frame: 'size-9', avatar: 26, dot: 'size-2.5' },
-  lg: { frame: 'size-12', avatar: 36, dot: 'size-3' },
-  xl: { frame: 'size-20', avatar: 60, dot: 'size-3.5' },
+  xs: { frame: 'size-5', avatar: 18, dot: 'size-1.5', corner: 'right-0 bottom-0' },
+  sm: { frame: 'size-7', avatar: 24, dot: 'size-2', corner: 'right-0.5 bottom-0.5' },
+  md: { frame: 'size-9', avatar: 32, dot: 'size-2.5', corner: 'right-1 bottom-1' },
+  lg: { frame: 'size-12', avatar: 44, dot: 'size-3', corner: 'right-1 bottom-1' },
+  xl: { frame: 'size-20', avatar: 72, dot: 'size-3.5', corner: 'right-3 bottom-3' },
 } as const;
 
 const DOTS = {
@@ -45,12 +45,11 @@ interface AgentBloubProps extends Omit<BloubAvatarProps, 'size'> {
   size: keyof typeof SIZES;
   /** What it does now, as a dot on its corner. */
   dot?: keyof typeof DOTS | null;
-  className?: string;
 }
 
 /**
- * An AI employee's face: its own avatar in a squircle of its own color, where the member's
- * assistant has a round halo. The large ones move, and the small ones only while it works.
+ * An AI employee's face: its own avatar, with nothing around it. The large ones move, and the
+ * small ones only while it works.
  */
 export const AgentBloub = ({
   appearance,
@@ -58,21 +57,13 @@ export const AgentBloub = ({
   state = 'idle',
   animated,
   dot = null,
-  className,
   ...avatar
 }: AgentBloubProps) => {
-  const { frame, avatar: avatarSize, dot: dotSize } = SIZES[size];
+  const { frame, avatar: avatarSize, dot: dotSize, corner } = SIZES[size];
   const active = state === 'thinking' || dot === 'working';
 
   return (
-    <span
-      className={cn(
-        'bloub-frame relative inline-flex shrink-0 items-center justify-center rounded-bloub',
-        frame,
-        className,
-      )}
-      style={{ '--bloub-tint': COLORS[appearance.color] }}
-    >
+    <span className={cn('relative inline-flex shrink-0 items-center justify-center', frame)}>
       <SteadyBloub
         {...avatar}
         appearance={appearance}
@@ -83,35 +74,36 @@ export const AgentBloub = ({
       {dot && (
         <span
           aria-hidden
-          className={cn(
-            'absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-background',
-            dotSize,
-            DOTS[dot],
-          )}
+          className={cn('absolute rounded-full ring-2 ring-background', corner, dotSize, DOTS[dot])}
         />
       )}
     </span>
   );
 };
 
-/** A face as a button: a ring and a pencil say it can be changed. */
+/** A face as a button: it grows a little and shows a pencil, to say it can be changed. */
 const FaceButton = ({
   'aria-label': label,
+  size,
   children,
   ...props
-}: Omit<ComponentProps<'button'>, 'type' | 'className'> & { 'aria-label': string }) => (
+}: Omit<ComponentProps<'button'>, 'type' | 'className'> &
+  Pick<AgentBloubProps, 'size'> & { 'aria-label': string }) => (
   <button
     {...props}
     type="button"
     aria-label={label}
-    className="group relative inline-flex shrink-0 cursor-pointer rounded-bloub transition-shadow outline-none hover:ring-4 hover:ring-border/60 focus-visible:shadow-focus data-popup-open:ring-4 data-popup-open:ring-border/60"
+    className="group relative inline-flex shrink-0 cursor-pointer rounded-full transition-transform outline-none hover:scale-105 focus-visible:shadow-focus motion-reduce:transition-none"
   >
     {children}
     <span
       aria-hidden
-      className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-popup-open:opacity-100"
+      className={cn(
+        'absolute grid size-4 translate-1/3 place-items-center rounded-full border bg-background text-muted-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-data-popup-open:opacity-100',
+        SIZES[size].corner,
+      )}
     >
-      <IconPencil className="size-3" />
+      <IconPencil className="size-2.5" />
     </span>
   </button>
 );
@@ -129,7 +121,9 @@ export const PickableBloub = ({
 
   return (
     <Popover>
-      <Popover.Trigger render={<FaceButton aria-label={t('edit', 'Change its look')} />}>
+      <Popover.Trigger
+        render={<FaceButton size={bloub.size} aria-label={t('edit', 'Change its look')} />}
+      >
         <AgentBloub {...bloub} appearance={look} />
       </Popover.Trigger>
       <Popover.Content

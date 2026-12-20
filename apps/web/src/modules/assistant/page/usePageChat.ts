@@ -1,9 +1,12 @@
 import { atom, useAtomValue, useSetAtom } from 'jotai';
-import { parseAsString, useQueryStates } from 'nuqs';
+import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { useState } from 'react';
 import { type AssistantTab, ChatAgentRef, wantComposerFocus } from '../assistantState';
 
-const LINKS = { thread: parseAsString, agent: parseAsString, instance: parseAsString };
+/** A chat by its thread, and with `sub` the session of a sub-agent the chat started. */
+export const CHAT_LINKS = { thread: parseAsString, sub: parseAsInteger };
+
+const LINKS = { ...CHAT_LINKS, agent: parseAsString, instance: parseAsString };
 
 const blankKeyState = atom(crypto.randomUUID());
 
@@ -64,9 +67,11 @@ export const usePageChat = () => {
 
   return {
     chat,
+    /** The sub-agent of the chat whose session the page shows in its place. */
+    sub: threadId ? links.sub : null,
     adopt: (id: string) => {
       adopt(id);
-      void setLinks({ thread: id, agent: null, instance: null }, { history: 'replace' });
+      void setLinks({ thread: id, sub: null, agent: null, instance: null }, { history: 'replace' });
     },
     newChat,
   };

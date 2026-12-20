@@ -9,7 +9,7 @@ import { IconPlayerStopFilled, IconSend2 } from '@tabler/icons-react';
 import { Button, cn, IconTip, Textarea } from 'erxes-ui';
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { takeComposerFocus } from './assistantState';
+import { type ComposerPlace, takeComposerFocus } from './assistantState';
 import { AttachButton, AttachmentTray, PickButton, PickHint } from './ComposerAttachments';
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
@@ -230,6 +230,7 @@ const composerKey = (
 
 interface ComposerProps {
   open: boolean;
+  place?: ComposerPlace;
   roomy: boolean;
   /** The member's model choice; null where the one they talk to has its own model. */
   model: ModelRunState | null;
@@ -251,6 +252,7 @@ interface ComposerProps {
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
 export const Composer = ({
   open,
+  place = 'chat',
   roomy,
   model,
   agentName,
@@ -281,8 +283,8 @@ export const Composer = ({
   const listed = mentions.open && mentions.options.length > 0;
 
   useEffect(() => {
-    if (open && takeComposerFocus()) textarea.current?.focus();
-  }, [open, textarea]);
+    if (open && takeComposerFocus(place)) textarea.current?.focus();
+  }, [open, place, textarea]);
 
   return (
     <form
@@ -308,7 +310,7 @@ export const Composer = ({
         value={draft.text}
         rows={roomy ? 4 : 2}
         maxLength={ASSISTANT_TEXT_MAX}
-        className={cn('max-h-48 min-h-14 resize-none', roomy && 'min-h-24')}
+        className={cn('max-h-48 min-h-14', roomy && 'min-h-24')}
         onPaste={onPaste}
         onChange={(event) => {
           draft.setText(event.target.value);

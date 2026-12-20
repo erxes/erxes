@@ -164,7 +164,7 @@ describe("the parts of an AI employee's page", () => {
     ];
     await open(PAGE, 'Run your job now');
 
-    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Files', 'Workflows1', 'Settings']));
 
     await press('Settings');
     await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
@@ -176,7 +176,7 @@ describe("the parts of an AI employee's page", () => {
 
     const page = await open(`${PAGE}?tab=setup`, 'It does only what its access allows.');
 
-    expect(modes()).toEqual(['Chat', 'About']);
+    expect(modes()).toEqual(['Chat', 'Files', 'About']);
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
   });

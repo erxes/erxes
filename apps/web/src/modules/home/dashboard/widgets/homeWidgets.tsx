@@ -3,16 +3,23 @@ import {
   IconApps,
   IconBuilding,
   IconChartBar,
+  IconHistory,
+  IconInbox,
   IconLayoutGrid,
+  IconMessageChatbot,
+  IconSparkles,
   IconUsers,
 } from '@tabler/icons-react';
 import type { TDashboardWidget } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { HomeAiTeam } from '../../components/HomeAiTeam';
 import { HomeApps } from '../../components/HomeApps';
+import { HomeAssistantChat } from '../../components/HomeAssistantChat';
 import { HomeContactsOverview } from '../../components/HomeContactsOverview';
 import { HomeRecentCompanies } from '../../components/HomeRecentCompanies';
 import { HomeRecentCustomers } from '../../components/HomeRecentCustomers';
 import { HomeTeamMembers } from '../../components/HomeTeamMembers';
+import { HomeLatestWork, HomeNeedsYou } from '../../components/HomeWorks';
 import { HOME_NS } from '../../i18n';
 import type { TDashboardWidgetDefinition } from '../types/dashboardTypes';
 import { LEAD_REPORT_WIDGETS } from '~/modules/reports/leads/leadWidgets';
@@ -31,6 +38,58 @@ const HomeCoreModulesWidget = () => {
 
 // Every widget the home dashboard can place, in catalog order.
 export const DASHBOARD_WIDGETS: TDashboardWidgetDefinition[] = [
+  {
+    type: 'home.assistant-chat',
+    group: 'home',
+    ns: HOME_NS,
+    labelKey: 'rail.assistant',
+    descriptionKey: 'widgets.assistant-chat-description',
+    icon: IconMessageChatbot,
+    permission: 'assistant.chat',
+    singleton: true,
+    defaultSize: { w: 7, h: 12 },
+    minSize: { w: 5, h: 8 },
+    Component: HomeAssistantChat,
+  },
+  {
+    type: 'home.ai-team',
+    group: 'home',
+    preview: 'list',
+    ns: HOME_NS,
+    labelKey: 'rail.ai-team',
+    descriptionKey: 'widgets.ai-team-description',
+    icon: IconSparkles,
+    singleton: true,
+    defaultSize: { w: 5, h: 6 },
+    minSize: { w: 4, h: 4 },
+    Component: HomeAiTeam,
+  },
+  {
+    type: 'home.needs-you',
+    group: 'home',
+    preview: 'list',
+    ns: HOME_NS,
+    labelKey: 'work.needs',
+    descriptionKey: 'widgets.needs-you-description',
+    icon: IconInbox,
+    singleton: true,
+    defaultSize: { w: 5, h: 6 },
+    minSize: { w: 4, h: 4 },
+    Component: HomeNeedsYou,
+  },
+  {
+    type: 'home.latest-work',
+    group: 'home',
+    preview: 'list',
+    ns: HOME_NS,
+    labelKey: 'work.latest',
+    descriptionKey: 'widgets.latest-work-description',
+    icon: IconHistory,
+    singleton: true,
+    defaultSize: { w: 6, h: 6 },
+    minSize: { w: 4, h: 4 },
+    Component: HomeLatestWork,
+  },
   {
     type: 'home.plugins',
     group: 'home',

@@ -23,6 +23,9 @@ export const paths = {
   notifications: '/notifications',
   assistant: '/assistant',
   assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
+  /** The live session of a temporary sub-agent a chat started. */
+  assistantSubagent: (threadId: string, conversationId: number) =>
+    `/assistant?thread=${id(threadId)}&sub=${conversationId}`,
   /** A blank chat with a plugin's agent about one of the plugin's instances. */
   assistantAgent: (agent: ChatAgentRef) =>
     `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
@@ -33,6 +36,8 @@ export const paths = {
     of: (agentId: string) => `/ai-team/${id(agentId)}`,
     tab: (agentId: string, tab: string) => `/ai-team/${id(agentId)}?tab=${id(tab)}`,
     thread: (agentId: string, threadId: string) => `/ai-team/${id(agentId)}?thread=${id(threadId)}`,
+    subagent: (agentId: string, threadId: string, conversationId: number) =>
+      `/ai-team/${id(agentId)}?thread=${id(threadId)}&sub=${conversationId}`,
   },
   contacts: {
     customers: '/contacts/customers',

@@ -9,8 +9,8 @@ import { caller, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
 import { workerGate } from '~/lib/workers';
 import type { UsedBy } from '~/modules/agents/agent';
-import { describeError, refusal } from '~/modules/apiTools/results';
-import { readFileBytes, readyFile, readyFilesOfCaller } from '~/modules/files/files.service';
+import { describeError } from '~/modules/apiTools/results';
+import { readFileBytes, readyFile } from '~/modules/files/files.service';
 import { MB, READ_TIMEOUT_MS, readOne } from './attachments';
 import { DocumentTextError } from './documentText';
 import { ocrScannedPdf } from './ocrPdf';
@@ -119,10 +119,6 @@ const readText = async (
 export const fileText = async (orgId: string, id: string) =>
   readText(orgId, await withOrg(orgId, (tx) => readyFile(tx, id)));
 
-export const ownFileText = async (orgId: string, id: string, reader: TextReader = {}) => {
-  const [file] = await withOrg(orgId, (tx) => readyFilesOfCaller(tx, [id]));
-
-  return file
-    ? readText(orgId, file, reader).catch(describeError)
-    : refusal('FILE_UNAVAILABLE', 'No file of yours has this id');
-};
+/** The text of a file the caller may read, or why it has none, as an agent's tool answers it. */
+export const heldFileText = (orgId: string, file: AssistantAttachment, reader: TextReader) =>
+  readText(orgId, file, reader).catch(describeError);

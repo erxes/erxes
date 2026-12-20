@@ -7,7 +7,8 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { assistantMemoryContract } from './agentMemory';
 import { assistantArtifactsContract } from './assistantArtifacts';
-import { assistantEntriesContract } from './assistantEntries';
+import { agentFilesContract } from './agentFiles';
+import { AssistantWatchQuery, assistantEntriesContract } from './assistantEntries';
 import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
 import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -195,11 +196,12 @@ export const assistantContract = {
       path: '/assistant/threads/{id}/watch',
       summary: 'Follow a conversation live',
       description:
-        "The conversation's view, then the changes of each commit, while this server runs it. A server that does not run it sends the view and ends; watch again a moment later",
+        "The conversation's view, then the changes of each commit, while this server runs it. A server that does not run it sends the view and ends; watch again a moment later. conversationId follows the session of one of the conversation's sub-agents; 404 when it has none with that id",
     })
-    .input(z.object({ id: Id }))
+    .input(AssistantWatchQuery)
     .output(eventIterator(AssistantWatchEvent)),
   ...assistantEntriesContract,
+  ...agentFilesContract,
   updateThread: base
     .route({
       method: 'PATCH',

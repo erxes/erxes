@@ -15,6 +15,7 @@ const useModeLabels = (): Record<AgentMode, string> => {
 
   return {
     chat: t('mode-chat', 'Chat'),
+    files: t('mode-files', 'Files'),
     workflows: t('mode-workflows', 'Workflows'),
     settings: t('mode-settings', 'Settings'),
     about: t('mode-about', 'About'),

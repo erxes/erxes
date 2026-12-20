@@ -12,7 +12,7 @@ const hire = (api: ReturnType<typeof coreClient>, name: string) =>
     avatarBody: 'squircle',
     avatarColor: 'blue',
     avatarExpression: 'attentive',
-    access: { areas: { contacts: 'read' } },
+    access: { areas: { contacts: 'read', files: 'read' } },
   });
 
 test('a manager restyles an AI employee and chats with it on its page', async ({ page, api }) => {
@@ -60,6 +60,51 @@ test('a manager restyles an AI employee and chats with it on its page', async ({
 
   await expect(rail.locator(`a[href$="thread=${own}"]`)).toBeVisible();
   await expect(rail.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
+});
+
+test('an AI employee shows the files people gave it and those its sub-agents wrote, and each session', async ({
+  page,
+  api,
+}) => {
+  const name = `Nara ${unique()}`;
+  const { id } = await hire(api, name);
+  const main = page.getByRole('main');
+  const tree = main.getByRole('navigation', { name: 'Files' });
+
+  await page.goto(`/ai-team/${id}?tab=files`);
+  await expect(main.getByText('No files yet')).toBeVisible();
+  await expectAccessible(page);
+
+  await main.locator('input[type="file"]').setInputFiles({
+    name: 'playbook.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Call the new leads first'),
+  });
+  await expect(main.getByRole('heading', { name: 'Call the new leads first' })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Chat', exact: true }).click();
+  await ask(main, `Have a subagent look up customers and try to add ${name}`);
+  await expect(main.getByText(/The subagent says: The write was refused/)).toBeVisible();
+
+  await main.getByRole('button', { name: /^Worked for / }).click();
+  await main.getByRole('link', { name: 'Open session' }).click();
+
+  const session = page.getByTestId('subagent-session');
+
+  await expect(session.getByRole('heading', { name: 'Look up customers' })).toBeVisible();
+  await expect(session.getByText('Done', { exact: true })).toBeVisible();
+  await expect(session.getByText(/Saved research\/customers\.json/)).toBeVisible();
+  await expect(session.getByRole('textbox')).toBeHidden();
+  await expectAccessible(page);
+
+  await session.getByRole('link', { name: `Back to ${name}` }).click();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
+
+  await main.getByRole('button', { name: 'Files', exact: true }).click();
+  await tree.getByRole('button', { name: /customers\.json/ }).click();
+  await expect(main.getByText('Sub-agent: Look up customers')).toBeVisible();
+  await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
+  await expectAccessible(page);
 });
 
 test('a member who manages no AI employee chats with one but cannot change it', async ({
