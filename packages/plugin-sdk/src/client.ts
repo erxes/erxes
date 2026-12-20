@@ -37,6 +37,15 @@ export class CoreTokenError extends Error {
 }
 
 /**
+ * Whether a failed core call is core's answer (a 4xx: the input, the record, the stock) rather
+ * than core not being reached (no answer, a timeout from the call's `signal`, a 5xx, or core
+ * refusing the plugin's own token). A till sells on when core is not reached and sends the
+ * document later; it never sells past core's answer.
+ */
+export const coreAnswered = (error: unknown): error is ORPCError<string, unknown> =>
+  error instanceof ORPCError && error.status >= 400 && error.status < 500 && error.status !== 401;
+
+/**
  * For `.catch()` on a core call in a plugin procedure:
  * `core.forOrg(orgId).customers.get({ id }).catch(passCoreError('customers'))`.
  * Core's answer to the request (a 4xx: `INVALID_INPUT` with its issues' paths, `NOT_FOUND`,
@@ -47,12 +56,7 @@ export class CoreTokenError extends Error {
 export const passCoreError =
   (what: string) =>
   (error: unknown): never => {
-    if (
-      error instanceof ORPCError &&
-      error.status >= 400 &&
-      error.status < 500 &&
-      error.status !== 401
-    ) {
+    if (coreAnswered(error)) {
       throw new ORPCError(error.code, {
         status: error.status,
         message: error.message,

@@ -1,4 +1,4 @@
-import { createCoreClient, passCoreError } from '@erxes/plugin-sdk';
+import { coreAnswered, createCoreClient, passCoreError } from '@erxes/plugin-sdk';
 import { createServer } from 'node:net';
 import { describe, expect, it } from 'vite-plus/test';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
@@ -21,6 +21,13 @@ const closedPort = () =>
       );
     });
   });
+
+/** What a failed call threw; undefined when it worked. */
+const failure = (call: Promise<unknown>) =>
+  call.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 
 describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
   useTestDatabase();
@@ -78,5 +85,30 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
     await expect(
       refused.forOrg(t.ids.org).customers.get({ id: 'x' }).catch(passOn),
     ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+  });
+
+  it("tells core's answer from core not being reached in time, as a till asks", async () => {
+    const core = createCoreClient({
+      coreUrl: t.url(''),
+      plugin: 'hr',
+      clientSecret: await rotatePluginSecret('hr'),
+    });
+
+    const customers = core.forOrg(t.ids.org).customers;
+
+    expect(coreAnswered(await failure(customers.get({ id: 'no-such-customer' })))).toBe(true);
+    expect(
+      coreAnswered(await failure(customers.get({ id: 'x' }, { signal: AbortSignal.abort() }))),
+    ).toBe(false);
+
+    const down = createCoreClient({
+      coreUrl: `http://127.0.0.1:${await closedPort()}`,
+      plugin: 'hr',
+      clientSecret: 'any-secret',
+    });
+
+    expect(coreAnswered(await failure(down.forOrg(t.ids.org).customers.get({ id: 'x' })))).toBe(
+      false,
+    );
   });
 });
