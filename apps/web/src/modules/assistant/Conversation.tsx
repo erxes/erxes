@@ -1,18 +1,23 @@
-import type { AssistantRecordType } from '@erxes/core-contract';
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useAtomValue } from 'jotai';
 import { use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError, messageOf } from '@erxes/core-contract/client';
-import { AgentBar, AgentDown, AgentHero, AgentOff, AgentRefused } from './AgentParts';
+import { AgentBar, AgentDown, AgentOff, AgentRefused } from './AgentParts';
 import { type AssistantTab, assistantWelcomeTabState } from './assistantState';
-import { type ChatAgent, ChatAgentContext, useChatAgent } from './chatAgent';
-import { Composer, useFileDrop } from './Composer';
+import { BlankBelow, BlankHero } from './BlankChat';
+import {
+  type ChatAgent,
+  ChatAgentContext,
+  madeChatAgent,
+  type TeamAgent,
+  useChatAgent,
+} from './chatAgent';
+import { Composer, type ComposerBlock, useFileDrop } from './Composer';
 import { DropOverlay } from './ComposerAttachments';
-import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
+import { KeyNotice } from './EmptyState';
 import { usePageContext } from './PageContextChip';
 import { Transcript, WorkingRow } from './Transcript';
-import { PageGreeting, Starters } from './page/Welcome';
 import type { TranscriptFailure } from './runFailure';
 import { ChatFailure, type FailureAction, OutOfCredits } from './RunNotices';
 import { type Attachments, useAttachments } from './useAttachments';
@@ -99,19 +104,26 @@ type PageContext = ReturnType<typeof usePageContext>;
 const ChatFoot = ({
   view,
   agent,
+  name,
+  block,
   context,
   attachments,
   empty,
   open,
   roomy,
+  canPick,
 }: {
   view: View;
   agent: ChatAgent | null;
+  /** Who the message is to, when it is not the assistant. */
+  name: string | null;
+  block: ComposerBlock;
   context: PageContext;
   attachments: Attachments;
   empty: boolean;
   open: boolean;
   roomy: boolean;
+  canPick: boolean;
 }) => (
   <div
     className={cn(
@@ -126,10 +138,11 @@ const ChatFoot = ({
       <Composer
         open={open}
         roomy={roomy}
-        model={view.model}
-        agentName={agent?.name ?? null}
+        canPick={canPick}
+        model={view.actsAs ? null : view.model}
+        agentName={name}
         busy={view.busy}
-        block={view.block}
+        block={block}
         blockShown={empty}
         page={context.page}
         attachments={attachments}
@@ -137,16 +150,6 @@ const ChatFoot = ({
         onSend={view.send}
         onStop={view.stop}
       />
-    )}
-  </div>
-);
-
-const AgentBelow = ({ noKey }: { noKey: boolean }) => (
-  <div className="flex min-h-0 flex-1 flex-col items-center px-4 pt-2 pb-6">
-    {noKey && (
-      <div className="w-full max-w-3xl">
-        <KeyNotice />
-      </div>
     )}
   </div>
 );
@@ -164,43 +167,6 @@ const Gone = ({ onPage, onGone }: { onPage: boolean; onGone: () => void }) => {
   );
 };
 
-interface BlankBelow {
-  noKey: boolean;
-  firstRun: boolean;
-  record: AssistantRecordType | null;
-  onWink: (winking: boolean) => void;
-  onPick: (text: string) => void;
-}
-
-/** A blank chat: the agent's hero, the page's greeting or the panel's, and what goes under the box. */
-const blankParts = ({
-  agent,
-  welcome,
-  winking,
-  below,
-}: {
-  agent: ChatAgent | null;
-  welcome: boolean;
-  winking: boolean;
-  below: BlankBelow;
-}) => {
-  if (agent) {
-    return { hero: <AgentHero agent={agent} />, after: <AgentBelow noKey={below.noKey} /> };
-  }
-
-  if (welcome) {
-    return {
-      hero: <PageGreeting winking={winking} />,
-      after: <Starters noKey={below.noKey} onWink={below.onWink} onPick={below.onPick} />,
-    };
-  }
-
-  return {
-    hero: <EmptyHero winking={winking} firstRun={below.firstRun} />,
-    after: <Suggestions {...below} />,
-  };
-};
-
 /** The whole chat takes dropped files; while files are dragged, report frames let the drop through. */
 const useChatDrop = (enabled: boolean) => {
   const attachments = useAttachments();
@@ -213,30 +179,55 @@ const useChatDrop = (enabled: boolean) => {
   };
 };
 
+/** An AI employee's own page is no context for it, so only a chat with the assistant sends a page. */
+const useSentPage = (teamAgent: TeamAgent | null): PageContext => {
+  const { page, hide } = usePageContext();
+
+  return { page: teamAgent ? null : page, hide };
+};
+
+/** Who the chat is with when it is not the assistant, for its transcript and its errors. */
+const useTalker = (agent: ChatAgent | null, teamAgent: TeamAgent | null) => {
+  const { t } = useTranslation('assistant');
+
+  return agent ?? (teamAgent && madeChatAgent(teamAgent, t('employee.role', 'AI employee')));
+};
+
+const keyBlock = (view: View, teamAgent: TeamAgent | null): ComposerBlock => {
+  if (!teamAgent) return view.block;
+
+  return teamAgent.runsOn ? null : 'no-key';
+};
+
 export const Conversation = ({
   tab,
   open,
   onPage,
+  teamAgent = null,
+  editableAvatar = false,
   onThreadId,
   onGone,
 }: {
   tab: AssistantTab;
   open: boolean;
-  /** On the assistant page, which greets a blank chat with its own welcome; else the side panel. */
+  /** On a page, which greets a blank chat with its own welcome; else the side panel. */
   onPage: boolean;
+  /** The AI employee the chat is with, on its page. */
+  teamAgent?: TeamAgent | null;
+  /** The member may restyle the AI employee from its greeting. */
+  editableAvatar?: boolean;
   onThreadId: (threadId: string) => void;
   onGone: () => void;
 }) => {
-  const context = usePageContext();
+  const context = useSentPage(teamAgent);
   const view = useConversation(tab, onThreadId, open, context.page);
-  const { model, transcript } = view;
+  const { transcript } = view;
   const agent = useChatAgent(view.agent);
+  const talker = useTalker(agent, teamAgent);
+  const block = keyBlock(view, teamAgent);
   const [winking, setWinking] = useState(false);
   const welcomeTab = useAtomValue(assistantWelcomeTabState);
-
-  const { attachments, over, zone } = useChatDrop(
-    view.loaded && view.block === null && !agent?.off,
-  );
+  const { attachments, over, zone } = useChatDrop(view.loaded && block === null && !agent?.off);
 
   if (isApiError(view.thread.error, 'NOT_FOUND')) return <Gone onPage={onPage} onGone={onGone} />;
 
@@ -251,25 +242,10 @@ export const Conversation = ({
   const empty =
     transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
 
-  const welcome = empty && !agent && onPage;
-  const firstRun = empty && !agent && !onPage && tab.key === welcomeTab;
-
-  const blank = blankParts({
-    agent,
-    welcome,
-    winking,
-    below: {
-      noKey: model.noKey,
-      firstRun,
-      record: context.page?.record?.type ?? null,
-      onWink: setWinking,
-      onPick: (text) =>
-        view.send({ text, mentions: [], page: context.page, files: [], selections: [] }),
-    },
-  });
+  const blank = { agent, teamAgent, onPage, firstRun: tab.key === welcomeTab };
 
   return (
-    <ChatAgentContext value={agent}>
+    <ChatAgentContext value={talker}>
       <div
         {...zone}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col data-dragging:[&_iframe]:pointer-events-none"
@@ -277,7 +253,7 @@ export const Conversation = ({
         <DropOverlay shown={over} />
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {empty ? (
-          blank.hero
+          <BlankHero {...blank} editableAvatar={editableAvatar} winking={winking} />
         ) : (
           <Transcript
             messages={transcript.messages}
@@ -289,13 +265,24 @@ export const Conversation = ({
         <ChatFoot
           view={view}
           agent={agent}
+          name={talker?.name ?? null}
+          block={block}
           context={context}
           attachments={attachments}
           empty={empty}
           open={open}
-          roomy={welcome}
+          roomy={empty && !agent && onPage}
+          canPick={!onPage}
         />
-        {empty && blank.after}
+        {empty && (
+          <BlankBelow
+            {...blank}
+            noKey={block === 'no-key'}
+            record={context.page?.record?.type ?? null}
+            onWink={setWinking}
+            onPick={view.actions.onAsk}
+          />
+        )}
       </div>
     </ChatAgentContext>
   );

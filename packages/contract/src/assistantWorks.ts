@@ -2,7 +2,7 @@ import { AGENT_ESCALATION_STATUSES, ASSISTANT_WORK_STATUSES } from '@erxes/core-
 import { PERMISSION_LACKING } from '@erxes/core-db/enums';
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { Id, isoDate } from './common';
+import { CursorQuery, cursorPageOf, Id, isoDate } from './common';
 import { COMMON_ERRORS } from './errors';
 import { PermissionAction } from './roles';
 import { TimelineTarget } from './timelines';
@@ -57,11 +57,30 @@ export const AssistantWork = z.object({
 
 export type AssistantWork = z.infer<typeof AssistantWork>;
 
+/** A work in the list of the member who gave it: the record and the AI employee by name. */
+export const AssistantWorkGiven = AssistantWork.extend({
+  recordName: z.string().nullable(),
+  link: z.string().nullable(),
+  agentName: z.string(),
+});
+
+export type AssistantWorkGiven = z.infer<typeof AssistantWorkGiven>;
+
 const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
 
 const base = oc.errors(COMMON_ERRORS);
 
 export const assistantWorksContract = {
+  given: base
+    .route({
+      method: 'GET',
+      path: '/assistant/works/given',
+      summary: 'What AI employees do for the member',
+      description:
+        "Every work the caller gave an AI employee by assigning it a record, latest change first: what waits for an answer, what runs and what ended, each with the record's name and link. Only the caller's own",
+    })
+    .input(CursorQuery)
+    .output(cursorPageOf(AssistantWorkGiven)),
   get: base
     .route({
       method: 'GET',

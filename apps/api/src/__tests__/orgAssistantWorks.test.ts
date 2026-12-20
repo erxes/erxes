@@ -127,6 +127,23 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       canAnswer: true,
     });
 
+    // Who gave the work finds it in their own list, with the record and the AI employee by name.
+    const given = await t.owner().assistantWorks.given({});
+
+    expect(given.totalCount).toBe(1);
+    expect(given.data).toMatchObject([
+      {
+        recordType: 'hr.employee',
+        recordId: 'emp-1',
+        recordName: 'Onboard Bat',
+        agentName: 'Onboarder',
+        status: 'needs_you',
+        question: { text: 'Close the task?' },
+        canAnswer: true,
+      },
+    ]);
+    expect((await t.member().assistantWorks.given({})).data).toEqual([]);
+
     const seenByMember = await workOn(t.member(), 'emp-1');
 
     expect((await t.owner().assistant.threads({})).data).toEqual([]);

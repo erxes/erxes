@@ -18,11 +18,15 @@ export const ChatAgentRef = z.object({
 
 export type ChatAgentRef = z.infer<typeof ChatAgentRef>;
 
-/** A tab: its thread once it has one, and the agent a blank one talks to (none: the assistant). */
+/**
+ * A tab: its thread once it has one, and who a blank one talks to: a plugin's agent, an AI
+ * employee (`actsAs`, its team member id), or with neither the assistant.
+ */
 const AssistantTab = z.object({
   key: z.string(),
   threadId: z.string().nullable(),
   agent: ChatAgentRef.optional(),
+  actsAs: z.string().optional(),
 });
 
 export type AssistantTab = z.infer<typeof AssistantTab>;

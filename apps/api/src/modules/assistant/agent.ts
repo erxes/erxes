@@ -33,6 +33,7 @@ import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
+import { talksWithEmployee, teamTools } from './tools/teamTools';
 import { workTools } from './works/workTools';
 import { uiProblem } from './ui';
 
@@ -42,6 +43,7 @@ const threadOf = async ({ orgId, key }: AgentScope) => {
       .select({
         userId: assistantThreads.userId,
         actsAs: assistantThreads.actsAs,
+        background: assistantThreads.background,
         workId: assistantWorks.id,
         worker: assistantWorks.answeredBy,
       })
@@ -67,8 +69,17 @@ const callerOf = async (
   return memberOf(orgId, thread.userId);
 };
 
-const agentInstructions = ({ name, instructions }: { name: string; instructions: string }) =>
-  `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`;
+const OWN_WORKFLOWS =
+  'You can work on a schedule or when something happens. When the member asks you to do something regularly, at a time or whenever something happens, or to change, pause, resume, remove or run such work, call manageMyWorkflows at once, without asking them to confirm, then say in one line what runs and when it runs next.';
+
+const agentInstructions = (
+  { name, instructions }: { name: string; instructions: string },
+  thread: Thread,
+) =>
+  [
+    `You are ${name}, an agent on the team. Your own instructions:\n\n${instructions}`,
+    ...(talksWithEmployee(thread) ? [OWN_WORKFLOWS] : []),
+  ].join('\n\n');
 
 const threadCaller = async (scope: AgentScope) => {
   const thread = await threadOf(scope);
@@ -151,6 +162,7 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
           checkMcpServer(scope.orgId, tools.caller),
           showOnPage,
         ]),
+    ...teamTools(scope.orgId, thread),
     ...webTools,
     ...mindTools,
     ...(codeMode ? [runCode(tools)] : []),
@@ -227,10 +239,19 @@ export const assistantAgent: Agent = {
           sections: [
             section(
               'erxes',
-              () => instructionsFor({ now: new Date(), codeMode, mcpLine, pluginsLine }),
+              () =>
+                instructionsFor({
+                  now: new Date(),
+                  master: !thread.actsAs,
+                  codeMode,
+                  mcpLine,
+                  pluginsLine,
+                }),
               { tag: false },
             ),
-            ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
+            ...(own
+              ? [section('agent', () => agentInstructions(own.agent, thread), { tag: false })]
+              : []),
             ...mind.sections,
           ],
           hooks: [hook(GenerationTask, { onYield: fixInterface })],

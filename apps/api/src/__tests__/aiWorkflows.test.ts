@@ -17,13 +17,14 @@ describe('AI workflows', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
   let model: Awaited<ReturnType<typeof fakeModel>>;
+  let employeeId = '';
   let agentId = '';
 
   beforeAll(async () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
-    agentId = (await teamAgent(t.owner(), 'Reporter')).userId;
+    ({ id: employeeId, userId: agentId } = await teamAgent(t.owner(), 'Reporter'));
   });
 
   afterAll(() => model.close());
@@ -77,7 +78,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(output).toEqual({
       answer: '12 customers joined this week.',
       threadId,
-      link: `/assistant?thread=${threadId}`,
+      link: `/ai-team/${employeeId}?thread=${threadId}`,
     });
 
     await expect(t.owner().assistant.thread({ id: threadId })).resolves.toMatchObject({

@@ -1,6 +1,6 @@
-import type { CursorQuery } from '@erxes/core-contract';
+import type { AssistantThreadsQuery } from '@erxes/core-contract';
 import { assistantThreads, caller, type Db, newId } from '@erxes/core-db';
-import { and, eq, ilike, sql } from 'drizzle-orm';
+import { and, eq, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { keysetPage } from '~/lib/keyset';
 import { matchEveryWord } from '~/lib/search';
@@ -11,7 +11,7 @@ export const ownThread = () =>
 
 type NewThread = Pick<
   typeof assistantThreads.$inferInsert,
-  'userId' | 'plugin' | 'agentKey' | 'instance' | 'title'
+  'userId' | 'actsAs' | 'plugin' | 'agentKey' | 'instance' | 'title'
 >;
 
 export const openThread = async (client: Db, values: NewThread) => {
@@ -37,10 +37,16 @@ export const findThread = async (client: Db, id: string) => {
   return row;
 };
 
-export const listThreads = (
-  client: Db,
-  query: CursorQuery & { pinned?: boolean; search?: string },
-) =>
+/** The chats with one AI employee, with any of them, or with none; all of them otherwise. */
+const heldWith = ({ actsAs, scope }: Pick<AssistantThreadsQuery, 'actsAs' | 'scope'>) => {
+  if (actsAs) return eq(assistantThreads.actsAs, actsAs);
+
+  if (scope === 'personal') return isNull(assistantThreads.actsAs);
+
+  return scope === 'employee' ? isNotNull(assistantThreads.actsAs) : undefined;
+};
+
+export const listThreads = (client: Db, query: AssistantThreadsQuery) =>
   keysetPage(
     client,
     {
@@ -50,6 +56,7 @@ export const listThreads = (
       scope: ownThread(),
     },
     and(
+      heldWith(query),
       query.pinned === undefined ? undefined : eq(assistantThreads.pinned, query.pinned),
       query.search
         ? matchEveryWord(query.search, (pattern) => ilike(assistantThreads.title, pattern))

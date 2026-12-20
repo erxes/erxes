@@ -27,6 +27,13 @@ export const paths = {
   assistantAgent: (agent: ChatAgentRef) =>
     `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
+  /** AI employees: each opens from Home's rail, which lists them. */
+  aiTeam: {
+    new: '/ai-team/new',
+    of: (agentId: string) => `/ai-team/${id(agentId)}`,
+    tab: (agentId: string, tab: string) => `/ai-team/${id(agentId)}?tab=${id(tab)}`,
+    thread: (agentId: string, threadId: string) => `/ai-team/${id(agentId)}?thread=${id(threadId)}`,
+  },
   contacts: {
     customers: '/contacts/customers',
     customer: (customerId: string) => `/contacts/customers/${id(customerId)}`,
@@ -52,7 +59,6 @@ export const paths = {
   },
   automations: {
     list: '/automations',
-    flowList: '/automations?kind=flow',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {
@@ -124,10 +130,6 @@ export const paths = {
     notifications: '/settings/notifications',
     appearance: '/settings/appearance',
     assistantModel: '/settings/assistant-model',
-    agents: '/settings/agents',
-    agentNew: '/settings/agents/new',
-    agentOf: (agentId: string) => `/settings/agents/${id(agentId)}`,
-    agentTab: (agentId: string, tab: string) => `/settings/agents/${id(agentId)}?tab=${id(tab)}`,
     assistantLook: '/settings/assistant-look',
     assistantConnectors: '/settings/assistant-connectors',
     assistantMemory: '/settings/assistant-memory',

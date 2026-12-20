@@ -1,4 +1,4 @@
-import type { AssistantThread, CursorQuery } from '@erxes/core-contract';
+import type { AssistantThread, AssistantThreadsQuery, CursorQuery } from '@erxes/core-contract';
 import { IconHistory, IconMessage, IconPin } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { isToday, isYesterday, subDays } from 'date-fns';
@@ -41,11 +41,17 @@ export const periodOf = (thread: AssistantThread): Period => {
   return updated > subDays(new Date(), 7) ? 'week' : 'older';
 };
 
+/** Whose conversations: one AI employee's (`actsAs`), the assistant's own, or the employees'. */
+export type ThreadFilter = Pick<AssistantThreadsQuery, 'actsAs' | 'scope'>;
+
+/** The assistant's own conversations, without those with AI employees, which open on their pages. */
+export const PERSONAL: ThreadFilter = { scope: 'personal' };
+
 /** The member's conversations, 50 a page; `search` keeps those whose title has every word. */
-export const useThreadPages = (search = '') =>
+export const useThreadPages = (search = '', filter: ThreadFilter = {}) =>
   useInfiniteQuery(
     orpc.assistant.threads.infiniteOptions({
-      input: (page: CursorQuery) => (search ? { ...page, search } : page),
+      input: (page: CursorQuery) => ({ ...page, ...filter, ...(search ? { search } : {}) }),
       ...forwardPaging(PAGE),
       ...liveOptions(['assistant'], false),
     }),
@@ -95,7 +101,7 @@ export const HistoryFailed = ({ onRetry }: { onRetry: () => void }) => {
 
 const HistoryList = ({ onOpen }: { onOpen: (id: string) => void }) => {
   const { t } = useTranslation('assistant');
-  const query = useThreadPages();
+  const query = useThreadPages('', PERSONAL);
   const threads = query.data?.pages.flatMap((page) => page.data) ?? [];
   const headings = usePeriodHeadings();
 

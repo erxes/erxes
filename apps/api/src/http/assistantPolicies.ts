@@ -31,6 +31,7 @@ export const ASSISTANT_ACCESS = {
   'assistant.listPublishedArtifacts': needs('assistant.chat'),
   'assistant.unpublishArtifact': needs('assistant.chat'),
   'assistantWorks.get': MEMBER,
+  'assistantWorks.given': MEMBER,
   'assistantWorks.answer': MEMBER,
   'assistantWorks.stop': MEMBER,
   'assistantWorks.escalate': MEMBER,

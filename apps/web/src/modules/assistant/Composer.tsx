@@ -231,7 +231,8 @@ const composerKey = (
 interface ComposerProps {
   open: boolean;
   roomy: boolean;
-  model: ModelRunState;
+  /** The member's model choice; null where the one they talk to has its own model. */
+  model: ModelRunState | null;
   agentName: string | null;
   busy: boolean;
   block: ComposerBlock;
@@ -243,6 +244,8 @@ interface ComposerProps {
   onStop: () => void;
   placeholder?: string;
   minimal?: boolean;
+  /** A page shows beside the chat, so the member can select part of it. */
+  canPick?: boolean;
 }
 
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
@@ -261,8 +264,10 @@ export const Composer = ({
   onStop,
   placeholder: customPlaceholder,
   minimal = false,
+  canPick = false,
 }: ComposerProps) => {
   const { t } = useTranslation('assistant');
+  const picks = !minimal && canPick;
   const shownBlock = blockShown ? null : block;
   const defaultPlaceholder = usePlaceholder(shownBlock, agentName);
 
@@ -289,7 +294,7 @@ export const Composer = ({
     >
       {!minimal && <MentionMenu mentions={mentions} />}
       {page && <PageContextChip page={page} onRemove={onHidePage} />}
-      <PickHint picker={draft.picker} />
+      {picks && <PickHint picker={draft.picker} />}
       <AttachmentTray attachments={draft.attachments} picker={draft.picker} />
       <Textarea
         ref={textarea}
@@ -317,14 +322,10 @@ export const Composer = ({
         }}
       />
       <div className="flex min-w-0 items-center gap-0.5">
-        {!minimal && (
-          <>
-            <AttachButton attachments={draft.attachments} disabled={locked} />
-            <PickButton picker={draft.picker} disabled={locked} />
-          </>
-        )}
+        {!minimal && <AttachButton attachments={draft.attachments} disabled={locked} />}
+        {picks && <PickButton picker={draft.picker} disabled={locked} />}
         <span className="flex-1" />
-        {agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
+        {model && agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
       </div>
     </form>

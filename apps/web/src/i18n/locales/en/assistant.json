@@ -44,6 +44,20 @@
     "out": "Out of AI credits",
     "buy": "Buy credits"
   },
+  "employee": {
+    "role": "AI employee",
+    "chats": "Chats",
+    "chats-with": "Chats with {{name}}",
+    "starters": "Jobs to give it",
+    "run": "Run your job now",
+    "run-ask": "Do your job once now and show me the result.",
+    "preview": "Preview what you would do",
+    "preview-ask": "Go through your job once and tell me what you would do, step by step. Do not change anything yet.",
+    "schedule": "Schedule every weekday at 9:00",
+    "schedule-ask": "Schedule this job to run every weekday at 09:00.",
+    "access": "What can you access?",
+    "access-ask": "Summarize what you can access and what workflows you currently run."
+  },
   "gone": "This conversation was deleted.",
   "close-tab-short": "Close tab",
   "working": "Working on it…",
@@ -118,6 +132,16 @@
     "time": "Time",
     "member-placeholder": "Choose a team member…",
     "date-placeholder": "Choose a date",
+    "agent": {
+      "active": "Active",
+      "working": "Working",
+      "needs_you": "Needs you",
+      "paused": "Paused",
+      "idle": "Idle",
+      "next-run": "Next: {{when}}",
+      "open-chat": "Open chat",
+      "workflows": "Workflows"
+    },
     "connect": {
       "connected": "Connected",
       "add-another": "Add another",
@@ -359,6 +383,7 @@
   },
   "appearance": {
     "title": "Assistant look",
+    "edit": "Change its look",
     "preview": "Preview",
     "body": "Shape",
     "color": "Color",

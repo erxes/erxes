@@ -47,7 +47,7 @@ export const HomeTeamMembers = () => {
                 {t(`status.${member.status}`)}
               </Badge>
             ),
-          to: agent ? paths.settings.agentOf(agent.id) : paths.settings.teamMembers,
+          to: agent ? paths.aiTeam.of(agent.id) : paths.settings.teamMembers,
         };
       })}
     />

@@ -234,7 +234,7 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      Detail and on customers and companies (`EveryRecordSections` in
      `apps/web/src/modules/plugins/PluginRecordSections.tsx`), and a host's `RecordExtensions`
      leaves it out, so it shows once; its `New` and `Card` go where hosts place them. The host
-     `core:agent` is a made agent's page in Settings › Agents
+     `core:agent` is a made agent's page in Home › AI team
      (`apps/web/src/modules/settings/agents/AgentPluginParts.tsx`): an extension's `Detail` shows
      under Setup and a `relationTabs` entry with that host is a tab, each given the agent's id as
      `contentId` (no contacts). A

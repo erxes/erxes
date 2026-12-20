@@ -6,6 +6,7 @@ import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { notify } from '~/modules/notifications/notifications.service';
 import type { AgentScope, UsedBy } from './agent';
+import { employeeLink } from './links';
 
 const log = logger.child({ component: 'agents' });
 
@@ -43,7 +44,7 @@ const tellMaker = (client: Db, agent: Limited) =>
       kind: 'core.assistant.limit',
       title: `${agent.name} reached its monthly token limit`,
       body: 'Nothing new starts until next month or a higher limit.',
-      link: `/settings/agents/${encodeURIComponent(agent.id)}`,
+      link: employeeLink(agent.id),
       dedupeKey: `agent-limit:${agent.id}:${new Date().toISOString().slice(0, 7)}`,
       data: { agent: agent.name },
       ...(agent.userId ? { actorUserId: agent.userId } : {}),

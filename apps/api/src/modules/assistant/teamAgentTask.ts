@@ -1,12 +1,25 @@
 import type { InputSubmissionDraft } from '@earendil-works/pi-durable';
 import { assistantThreads, type Db, enterScope, newId, withOrg } from '@erxes/core-db';
 import { fail } from '~/http/errors';
+import { logger } from '~/logger';
 import { askAgent } from '~/modules/agents/agentRun';
+import { stopAgent } from '~/modules/agents/host';
+import { employeeLink } from '~/modules/agents/links';
 import { agentNamed } from '~/modules/agents/names';
 import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
+
+const log = logger.child({ component: 'assistant' });
+
+const stopReply = (orgId: string, threadId: string) => {
+  withOrg(orgId, (tx) =>
+    stopAgent(tx, agentNamed(ASSISTANT_AGENT), { orgId, key: threadId }),
+  ).catch((error: unknown) => {
+    log.warn({ err: error, threadId }, 'assistant: could not stop an AI employee');
+  });
+};
 
 export const askTeamAgent = async (
   orgId: string,
@@ -17,8 +30,10 @@ export const askTeamAgent = async (
     content: string;
     entry: InputSubmissionDraft['entry'];
     check?: (tx: Db) => Promise<unknown>;
-    threadId?: string;
+    threadId?: string | undefined;
     background?: boolean;
+    /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
+    signal?: AbortSignal | undefined;
   },
 ) => {
   const assistant = await agentCaller(orgId, task.agentId, memberId);
@@ -56,12 +71,23 @@ export const askTeamAgent = async (
       }),
     );
 
+  const stop = () => stopReply(orgId, threadId);
+
+  task.signal?.addEventListener('abort', stop, { once: true });
+
   const reply = await askAgent(
     agentNamed(ASSISTANT_AGENT),
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
     { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
-  );
+  ).finally(() => task.signal?.removeEventListener('abort', stop));
 
-  return { answer: reply.answer, threadId, permissions: assistant.permissions };
+  return {
+    answer: reply.answer,
+    threadId,
+    permissions: assistant.permissions,
+    link: agent
+      ? employeeLink(agent.id, { thread: threadId })
+      : `/assistant?thread=${encodeURIComponent(threadId)}`,
+  };
 };

@@ -9,7 +9,6 @@ import {
   IconHistory,
   IconPlayerPause,
   IconPlayerPlay,
-  IconSparkles,
   IconTrash,
 } from '@tabler/icons-react';
 import {
@@ -25,6 +24,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AutomationMutations, useAutomationDraft } from './useAutomationEditor';
+import { useWorkflowOwner, workflowsPath } from './useWorkflowOwner';
 import { VersionsPanel } from './VersionsPanel';
 
 const EditorActions = ({
@@ -208,6 +208,20 @@ const StaleDraft = ({ draft }: { draft: Draft }) => {
   );
 };
 
+/** The way back to the list it is on: the flows, or its AI employee's workflows. */
+const useCrumbs = (automation: Automation) => {
+  const { t } = useTranslation('automations');
+  const owner = useWorkflowOwner()(automation);
+
+  if (automation.kind === 'flow')
+    return [{ label: t('title', 'Automations'), to: paths.automations.list, icon: IconBolt }];
+
+  return [
+    ...(owner ? [{ label: owner.name, to: paths.aiTeam.of(owner.id) }] : []),
+    { label: t('workflows', 'Workflows'), to: workflowsPath(owner) },
+  ];
+};
+
 /** Breadcrumb, status and unsaved marker; for editors, the save and lifecycle actions. */
 export const AutomationHeader = ({
   editable,
@@ -215,26 +229,13 @@ export const AutomationHeader = ({
 }: Parameters<typeof EditorActions>[0] & { editable: boolean }) => {
   const { t } = useTranslation('automations');
   const { relative } = useFormat();
+  const crumbs = useCrumbs(props.automation);
   const { draft } = props;
 
   return (
     <PageHeader>
       <PageHeader.Start>
-        <AppBreadcrumb
-          items={[
-            props.automation.kind === 'ai'
-              ? {
-                  label: t('ai-workflows', 'AI workflows'),
-                  to: paths.automations.list,
-                  icon: IconSparkles,
-                }
-              : {
-                  label: t('title', 'Automations'),
-                  to: paths.automations.flowList,
-                  icon: IconBolt,
-                },
-          ]}
-        />
+        <AppBreadcrumb items={crumbs} />
         <Input
           variant="secondary"
           className="w-72"

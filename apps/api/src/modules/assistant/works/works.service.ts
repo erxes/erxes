@@ -1,8 +1,9 @@
-import type { AssistantWork } from '@erxes/core-contract';
+import type { AssistantWork, CursorQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
 import { and, desc, eq, inArray } from 'drizzle-orm';
+import { keysetPage } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
 import { agentAmong, nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
@@ -11,7 +12,13 @@ import { enqueueJob } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
 import { permissionCatalog } from '~/modules/roles/roles.service';
 import { WORK_QUEUE } from '../names';
-import { escalationView, latestEscalation, mayEscalate } from './escalationView';
+import {
+  type EscalationRow,
+  escalationView,
+  latestEscalation,
+  latestEscalations,
+  mayEscalate,
+} from './escalationView';
 import type { TurnPayload } from './turnPayload';
 
 export type WorkRow = typeof assistantWorks.$inferSelect;
@@ -104,9 +111,11 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
   });
 };
 
-export const viewOf = async (tx: Db, work: WorkRow): Promise<z.input<typeof AssistantWork>> => {
+const viewWith = (
+  work: WorkRow,
+  latest: EscalationRow | undefined,
+): z.input<typeof AssistantWork> => {
   const me = caller('user');
-  const latest = await latestEscalation(tx, work.id);
   const permission = work.question?.permission;
   const hidden = work.visibleWith ? !work.visibleWith.every((action) => can(me, action)) : false;
 
@@ -130,6 +139,9 @@ export const viewOf = async (tx: Db, work: WorkRow): Promise<z.input<typeof Assi
   };
 };
 
+export const viewOf = async (tx: Db, work: WorkRow) =>
+  viewWith(work, await latestEscalation(tx, work.id));
+
 export const getWork = async (tx: Db, record: { recordType: string; recordId: string }) => {
   await assertTimelineAccess(tx, record.recordType, record.recordId);
 
@@ -141,6 +153,57 @@ export const getWork = async (tx: Db, record: { recordType: string; recordId: st
     .limit(1);
 
   return work ? viewOf(tx, work) : null;
+};
+
+/**
+ * The works the caller gave, latest change first. Each is one they were told of as it went
+ * (`announce`), so the list asks no record again whether they still see it.
+ */
+export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
+  const page = await keysetPage(
+    tx,
+    {
+      table: assistantWorks,
+      id: assistantWorks.id,
+      createdAt: assistantWorks.updatedAt,
+      scope: eq(assistantWorks.askedBy, caller('user').userId),
+    },
+    undefined,
+    query,
+    (where, orderBy, limit) =>
+      tx
+        .select()
+        .from(assistantWorks)
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(limit),
+  );
+
+  const agentIds = [...new Set(page.data.map((work) => work.agentId))];
+
+  const agents = agentIds.length
+    ? await tx
+        .select({ id: users.id, name: users.fullName })
+        .from(users)
+        .where(inArray(users.id, agentIds))
+    : [];
+
+  const names = new Map(agents.map((agent) => [agent.id, agent.name]));
+
+  const latest = await latestEscalations(
+    tx,
+    page.data.map((work) => work.id),
+  );
+
+  return {
+    ...page,
+    data: page.data.map((work) => ({
+      ...viewWith(work, latest.get(work.id)),
+      recordName: work.recordName,
+      link: work.link,
+      agentName: names.get(work.agentId) ?? 'The AI employee',
+    })),
+  };
 };
 
 export const workTarget = async (tx: Db, id: string) => {

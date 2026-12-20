@@ -1,244 +1,112 @@
-import type { AgentSettings, coreContract } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import type { InferContractRouterOutputs } from '@orpc/contract';
-import { IconRobot, IconTrash } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AppBreadcrumb,
-  Button,
-  PageContainer,
-  PageHeader,
-  ScrollArea,
-  Spinner,
-  Tabs,
-  useConfirm,
-  useToast,
-} from 'erxes-ui';
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import { PageContainer, ScrollArea, Spinner } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
-import { useNavigate, useParams } from 'react-router-dom';
+import { type ReactNode, Suspense, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
-import { providerName, useAssistantProviders, useOffered } from '~/modules/assistant/providers';
-import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { AgentAccess } from './AgentAccess';
-import { AgentFields, modeOf } from './AgentFields';
-import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
-import { AgentRuns } from './AgentRuns';
-import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
-import { NoProvider } from './NoProvider';
-import { TryAgent } from './TryAgent';
-import { useFailed } from './useFailed';
+import { useCan } from '~/modules/auth/session';
+import { AgentHeader } from './AgentHeader';
+import { type AgentMode, employeeOf, MODE_TABS, modeAt, modesOf } from './agentModes';
+import type { SavedAgent } from './savedAgent';
 
-type SavedAgent = InferContractRouterOutputs<typeof coreContract>['agents']['get'];
+// Each part loads when it opens, so the page starts with its header alone.
+const EmployeeChat = lazyNamed(() => import('./EmployeeChat'), 'EmployeeChat');
 
-const useRefresh = (id: string) => {
-  const client = useQueryClient();
+const TryAgent = lazyNamed(() => import('./TryAgent'), 'TryAgent');
 
-  return () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: orpc.agents.list.key() }),
-      client.invalidateQueries({ queryKey: orpc.agents.get.key({ input: { id } }) }),
-      client.invalidateQueries({ queryKey: orpc.users.key() }),
-    ]);
-};
+const EmployeeWorkflows = lazyNamed(() => import('./EmployeeWorkflows'), 'EmployeeWorkflows');
 
-/** The model that answers now, the organisation's default when the agent names none. */
-const RunsOn = ({ agent }: { agent: SavedAgent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { runsOn } = agent;
-  const offered = useOffered();
-  const providers = useAssistantProviders();
+const AgentSettingsTabs = lazyNamed(() => import('./AgentSettingsTabs'), 'AgentSettingsTabs');
 
-  if (!runsOn) return <NoProvider />;
+const AgentAbout = lazyNamed(() => import('./AgentAbout'), 'AgentAbout');
 
-  if (providers.data?.locked) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t('runs-on', 'Answers with {{model}}.', { model: runsOn.model })}
-      </p>
+/** A page that scrolls, for everything of an agent but its chat. */
+const Scrolled = ({ children }: { children: ReactNode }) => (
+  <ScrollArea className="min-h-0 flex-1" fitWidth>
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">{children}</div>
+  </ScrollArea>
+);
+
+interface ModeProps {
+  saved: SavedAgent;
+  mode: AgentMode;
+  manages: boolean;
+  tab: string | null;
+  tryKey: number;
+  onTab: (tab: string) => void;
+}
+
+/** The open part of the page: a chat with it, its workflows, its settings, or its job. */
+const AgentModeView = ({ saved, mode, manages, tab, tryKey, onTab }: ModeProps) => {
+  const employee = employeeOf(saved);
+
+  if (mode === 'chat')
+    return employee ? (
+      <EmployeeChat key={saved.id} agent={employee} editableAvatar={manages} />
+    ) : (
+      <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />
     );
-  }
 
   return (
-    <QueryState query={providers} loading={null} className="items-start p-0">
-      {({ data }) => {
-        const model = `${providerName(runsOn.provider, data)} · ${runsOn.model}`;
-
-        return (
-          <p className="text-sm text-muted-foreground">
-            {agent.provider && offered(agent.provider)
-              ? t('runs-on', 'Answers with {{model}}.', { model })
-              : t('runs-on-default', "Answers with {{model}}, the organization's default.", {
-                  model,
-                })}
-          </p>
-        );
-      }}
-    </QueryState>
-  );
-};
-
-const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const navigate = useNavigate();
-  const refresh = useRefresh(agent.id);
-  const { confirm } = useConfirm();
-
-  const remove = useMutation(
-    orpc.agents.remove.mutationOptions({
-      onSuccess: () => {
-        void refresh();
-        void navigate(paths.settings.agents);
-      },
-      onError: useFailed(),
-    }),
-  );
-
-  return (
-    <Button
-      variant="ghost"
-      tone="destructive"
-      disabled={remove.isPending}
-      onClick={() =>
-        void confirm({
-          message: t('remove-confirm', 'Delete {{name}}?', { name: agent.name }),
-          options: {
-            okLabel: t('remove', 'Delete'),
-            variants: { ok: 'destructive' },
-          },
-        }).then(() => remove.mutate({ id: agent.id }))
-      }
-    >
-      <IconTrash />
-      {t('remove', 'Delete')}
-    </Button>
-  );
-};
-
-const Setup = ({ agent }: { agent: SavedAgent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { toast } = useToast();
-  const refresh = useRefresh(agent.id);
-  const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
-
-  const update = useMutation(
-    orpc.agents.update.mutationOptions({
-      onSuccess: () => {
-        void refresh();
-        toast({ title: t('saved', 'Saved') });
-      },
-      onError: useFailed(),
-    }),
-  );
-
-  const { name, instructions, provider, model, portalId, web, memory, inTeam, monthlyTokenLimit } =
-    draft;
-
-  return (
-    <div className="space-y-4">
-      <RunsOn agent={agent} />
-      <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
-      <div className="flex justify-between gap-2">
-        <DeleteAgent agent={agent} />
-        <Button
-          disabled={update.isPending || !name.trim() || !instructions.trim()}
-          onClick={() =>
-            update.mutate({
-              id: agent.id,
-              name,
-              instructions,
-              provider,
-              model,
-              portalId,
-              web,
-              memory,
-              inTeam,
-              monthlyTokenLimit,
-            })
-          }
-        >
-          {update.isPending && <Spinner size="sm" />}
-          {t('save', 'Save')}
-        </Button>
-      </div>
-      <div className="pt-4">
-        <AgentPluginSections agentId={agent.id} />
-      </div>
-    </div>
-  );
-};
-
-const AgentTabs = ({ saved, onSaved }: { saved: SavedAgent; onSaved: () => void }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const pluginTabs = useAgentPluginTabs(saved.id);
-  const mindTabs = useAgentMindTabs(saved);
-  const [openTab] = useQueryState('tab');
-
-  return (
-    <Tabs defaultValue={openTab ?? 'setup'}>
-      <Tabs.List variant="underline" className="mb-4">
-        <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
-        <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
-        {mindTabs.map((tab) => tab.trigger)}
-        {pluginTabs.map((tab) => tab.trigger)}
-        <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
-      </Tabs.List>
-      <Tabs.Content value="setup">
-        <Setup key={saved.updatedAt} agent={saved} />
-      </Tabs.Content>
-      <Tabs.Content value="access">
-        <AgentAccess
-          key={String(saved.key.updatedAt)}
-          agent={saved}
-          apiKey={saved.key}
-          onSaved={onSaved}
+    <Scrolled>
+      {mode === 'workflows' && employee && <EmployeeWorkflows key={saved.id} agent={employee} />}
+      {mode === 'settings' && (
+        <AgentSettingsTabs
+          saved={saved}
+          tab={tab && tab !== MODE_TABS.about ? tab : 'setup'}
+          onTab={onTab}
         />
-      </Tabs.Content>
-      {mindTabs.map((tab) => tab.content)}
-      {pluginTabs.map((tab) => tab.content)}
-      <Tabs.Content value="try">
-        <div className="flex flex-col gap-8">
-          <TryAgent agentId={saved.id} mode={modeOf(saved)} connected={Boolean(saved.runsOn)} />
-          <AgentRuns agentId={saved.id} />
-        </div>
-      </Tabs.Content>
-    </Tabs>
+      )}
+      {mode === 'about' && <AgentAbout saved={saved} />}
+    </Scrolled>
   );
 };
 
-/** Settings › Agents › one agent: its words and model, what it may read, and a test chat. */
+/**
+ * Home › one agent, opened from the rail. It opens on a chat with the agent, drawn as the
+ * assistant's; its workflows and its settings (`?tab=`) are one click away in the header.
+ */
 export const AgentPage = () => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { id = '' } = useParams();
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id } }));
-  const refresh = useRefresh(id);
-  const { loading } = useKeyPlugins();
+  const can = useCan();
+  const manages = can('assistant.manage');
+  const [tab, setTab] = useQueryState('tab');
+  const [tryKey, setTryKey] = useState(0);
+
+  const modes = agent.data
+    ? modesOf(agent.data, { manages, seesWorkflows: can('automations.view') })
+    : [];
+
+  const mode = modeAt(tab, modes);
 
   return (
     <PageContainer>
-      <PageHeader>
-        <PageHeader.Start>
-          <AppBreadcrumb
-            items={[
-              { label: t('title', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
-              { label: agent.data?.name ?? '…', to: paths.settings.agentOf(id) },
-            ]}
-          />
-        </PageHeader.Start>
-      </PageHeader>
-      <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-4xl p-6">
-          {loading ? (
-            <Spinner className="mx-auto my-12" />
-          ) : (
-            <QueryState query={agent} gone={paths.settings.agents} className="py-12">
-              {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
-            </QueryState>
-          )}
-        </div>
-      </ScrollArea>
+      <AgentHeader
+        saved={agent.data}
+        manages={manages}
+        modes={modes}
+        mode={mode}
+        onMode={(next) => void setTab(MODE_TABS[next])}
+        onNewTry={() => setTryKey((was) => was + 1)}
+      />
+      <QueryState query={agent} gone={paths.home} className="py-12">
+        {(saved) => (
+          <Suspense fallback={<Spinner className="mx-auto my-12" />}>
+            <AgentModeView
+              saved={saved}
+              mode={mode}
+              manages={manages}
+              tab={tab}
+              tryKey={tryKey}
+              onTab={(next) => void setTab(next)}
+            />
+          </Suspense>
+        )}
+      </QueryState>
     </PageContainer>
   );
 };

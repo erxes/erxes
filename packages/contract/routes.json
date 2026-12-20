@@ -696,6 +696,16 @@
     }
   },
   "assistantWorks": {
+    "given": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/works/given"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},

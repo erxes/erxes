@@ -1,7 +1,7 @@
 import { paths } from '~/lib/paths';
 import { type Automation, AutomationStatus } from '@erxes/core-contract';
 import { IconBolt, IconSearch } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Badge,
   cn,
@@ -21,35 +21,15 @@ import { Link, useNavigate } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
-import { FlowActions, KindTabs, NewAiWorkflow, NoAutomations, useKind } from './AutomationKinds';
+import { FlowActions, NoAutomations } from './AutomationKinds';
 import { DescribeAutomation } from './DescribeAutomation';
 import { automationsQuery, catalogQuery } from './automationQueries';
 import { countSteps } from './builder/flowChecks';
 import { describeTrigger } from './builder/flowText';
 import { TriggerIcon } from './TemplatePicker';
+import { useAutomationToggle } from './useAutomationToggle';
 
 const STATUS_BADGE = { active: 'success', paused: 'warning', draft: 'secondary' } as const;
-
-/** On and off from the list: pause an active automation, turn the others on. */
-const useToggle = () => {
-  const { t } = useTranslation('automations');
-  const { toast } = useToast();
-  const client = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, status }: Pick<Automation, 'id' | 'status'>) =>
-      status === 'active'
-        ? orpc.automations.pause.call({ id })
-        : orpc.automations.activate.call({ id }),
-    onSuccess: () => client.invalidateQueries({ queryKey: orpc.automations.key() }),
-    onError: (error) =>
-      toast({
-        variant: 'destructive',
-        title: t('toggle-failed', 'Could not turn it on'),
-        description: messageOf(error),
-      }),
-  });
-};
 
 const AutomationRow = ({
   automation,
@@ -58,7 +38,7 @@ const AutomationRow = ({
 }: {
   automation: Automation;
   triggerLabel: string;
-  toggle: ReturnType<typeof useToggle> | null;
+  toggle: ReturnType<typeof useAutomationToggle> | null;
 }) => {
   const { t } = useTranslation('automations');
   const active = automation.status === 'active';
@@ -77,12 +57,10 @@ const AutomationRow = ({
         <p className="truncate font-medium">{automation.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {triggerLabel} ·{' '}
-          {automation.kind === 'ai'
-            ? t('ai-employee', 'AI employee')
-            : t('steps-count', {
-                count: countSteps(automation.definition.steps),
-                defaultValue: '{{count}} steps',
-              })}
+          {t('steps-count', {
+            count: countSteps(automation.definition.steps),
+            defaultValue: '{{count}} steps',
+          })}
         </p>
       </Link>
       <span className="hidden text-xs text-muted-foreground sm:inline">
@@ -145,7 +123,7 @@ const StatusSelect = ({
 const AutomationList = ({ automations }: { automations: Automation[] }) => {
   const { t } = useTranslation('automations');
   const canManage = useCan()('automations.manage');
-  const toggle = useToggle();
+  const toggle = useAutomationToggle();
   const catalog = useQuery(catalogQuery());
   const { timezone } = useSession().organization;
   const [q, setQ] = useState('');
@@ -203,17 +181,16 @@ const AutomationList = ({ automations }: { automations: Automation[] }) => {
   );
 };
 
-/** Automations: what each does, whether it's on, how its runs went. */
+/** Automations: what each does, whether it's on. AI workflows are on their employee's page. */
 export const AutomationsListPage = () => {
   const { t } = useTranslation('automations');
   const canManage = useCan()('automations.manage');
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [kind, setKind] = useKind();
 
   const automations = useQuery({
     ...automationsQuery(),
-    select: (list) => list.data.filter((automation) => automation.kind === kind),
+    select: (list) => list.data.filter((automation) => automation.kind === 'flow'),
   });
 
   const create = useMutation(
@@ -239,23 +216,21 @@ export const AutomationsListPage = () => {
           />
         </PageHeader.Start>
         <PageHeader.End>
-          {canManage && <DescribeAutomation ai={kind === 'ai'} />}
-          {canManage && kind === 'ai' && (
-            <NewAiWorkflow disabled={create.isPending} onCreate={create.mutate} />
-          )}
-          {canManage && kind === 'flow' && (
-            <FlowActions disabled={create.isPending} onCreate={create.mutate} />
+          {canManage && (
+            <>
+              <DescribeAutomation />
+              <FlowActions disabled={create.isPending} onCreate={create.mutate} />
+            </>
           )}
         </PageHeader.End>
       </PageHeader>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-5xl space-y-4 p-6">
-          <KindTabs kind={kind} onKind={(next) => void setKind(next)} />
           <QueryState
             query={automations}
             className="py-12"
             isEmpty={(data) => !data.length}
-            empty={<NoAutomations kind={kind} />}
+            empty={<NoAutomations />}
           >
             {(data) => <AutomationList automations={data} />}
           </QueryState>

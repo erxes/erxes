@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { automationQuery } from './automationQueries';
+import { useWorkflowOwner, workflowsPath } from './useWorkflowOwner';
 
 const UNFINISHED = new Set(['too_small', 'too_big', 'invalid_format', 'not_multiple_of', 'custom']);
 
@@ -150,6 +151,7 @@ export const useAutomationMutations = (id: string, onProblems: (problems: string
   const client = useQueryClient();
   const navigate = useNavigate();
   const settleDraft = useSettleDraft(id);
+  const ownerOf = useWorkflowOwner();
 
   const update = (next: Automation) => {
     client.setQueryData(automationQuery(id).queryKey, next);
@@ -217,10 +219,12 @@ export const useAutomationMutations = (id: string, onProblems: (problems: string
   const remove = useMutation(
     orpc.automations.remove.mutationOptions({
       onSuccess: () => {
-        const flow = client.getQueryData(automationQuery(id).queryKey)?.kind === 'flow';
+        const removed = client.getQueryData(automationQuery(id).queryKey);
 
         void client.invalidateQueries({ queryKey: orpc.automations.list.key() });
-        void navigate(flow ? paths.automations.flowList : paths.automations.list);
+        void navigate(
+          removed?.kind === 'ai' ? workflowsPath(ownerOf(removed)) : paths.automations.list,
+        );
       },
       onError,
     }),

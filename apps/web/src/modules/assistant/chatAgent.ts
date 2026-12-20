@@ -1,9 +1,10 @@
-import type { AssistantThread } from '@erxes/core-contract';
+import type { Agent, AssistantAppearance, AssistantThread } from '@erxes/core-contract';
 import { useQuery } from '@tanstack/react-query';
 import type { TAssistantAgent } from 'erxes-ui';
 import { createContext } from 'react';
 import { pluginsQuery, usePluginText, usePluginTitle } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
+import { agentAppearance } from './AgentBloub';
 import type { AssistantTab, ChatAgentRef } from './assistantState';
 
 /** A plugin's agent as the chat shows it: the manifest's words and the plugin UI's look. */
@@ -12,10 +13,37 @@ export interface ChatAgent extends ChatAgentRef {
   summary: string | null;
   pluginTitle: string;
   icon: TAssistantAgent['icon'] | null;
+  /** An agent made here has a face of its own in place of an icon. */
+  face?: AssistantAppearance;
   Card: TAssistantAgent['Card'] | null;
   /** Its plugin is not installed here, has no `agents:run`, or no longer declares it. */
   off: boolean;
 }
+
+type MadeAgent = Pick<
+  Agent,
+  'id' | 'name' | 'instructions' | 'avatarBody' | 'avatarColor' | 'avatarExpression'
+>;
+
+/** An AI employee as its chat needs it; `runsOn` is null with no AI provider connected for it. */
+export interface TeamAgent extends MadeAgent {
+  userId: string;
+  runsOn: unknown;
+}
+
+/** An agent made here, as the chat shows who it talks to; `role` says what kind it is. */
+export const madeChatAgent = (agent: MadeAgent, role: string): ChatAgent => ({
+  plugin: 'core',
+  agentKey: agent.id,
+  instance: agent.id,
+  name: agent.name,
+  summary: agent.instructions,
+  pluginTitle: role,
+  icon: null,
+  face: agentAppearance(agent),
+  Card: null,
+  off: false,
+});
 
 type ThreadAgentFields = Pick<AssistantThread, 'plugin' | 'agentKey' | 'instance'>;
 

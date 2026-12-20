@@ -136,6 +136,7 @@ export const useConversation = (
   const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
+  const actsAs = thread.data?.actsAs ?? tab.actsAs ?? null;
 
   const sendParts = (parts: AssistantMessagePart[]) => {
     armPageActions(transcript.messages.length);
@@ -143,6 +144,7 @@ export const useConversation = (
       sendRequest({
         threadId: tab.threadId,
         agent,
+        actsAs,
         parts,
         run: agent ? null : model.run,
         locked: model.locked,
@@ -155,7 +157,10 @@ export const useConversation = (
 
   const asked = useAtomValue(assistantAskState);
   const takeAsk = useSetAtom(takeAskAction);
-  const blank = tab.threadId === null && !agent && transcript.messages.length === 0 && send.isIdle;
+  const withAssistant = !agent && !actsAs;
+
+  const blank =
+    tab.threadId === null && withAssistant && transcript.messages.length === 0 && send.isIdle;
 
   const sendAsked = useEffectEvent((text: string) =>
     sendMessage({ text, mentions: [], page, files: [], selections: [] }),
@@ -175,6 +180,7 @@ export const useConversation = (
   return {
     model,
     agent,
+    actsAs,
     thread,
     watch,
     transcript,

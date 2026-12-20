@@ -1,5 +1,5 @@
 import type { User, RoleKey } from '@erxes/core-contract';
-import { IconRobot } from '@tabler/icons-react';
+import { IconSparkles } from '@tabler/icons-react';
 import {
   BotBadge,
   EntityPicker,
@@ -22,14 +22,14 @@ const AiEmployeeValue = ({ userId, panel }: { userId: string; panel: boolean }) 
 
   const label = (
     <span className="flex items-center gap-1 font-medium">
-      <IconRobot aria-hidden className="size-3.5 text-info" />
+      <IconSparkles aria-hidden className="size-3.5 text-info" />
       {t('ai-employee', 'AI employee')}
     </span>
   );
 
   const value = agent ? (
     <Link
-      to={paths.settings.agentOf(agent.id)}
+      to={paths.aiTeam.of(agent.id)}
       className="hover:underline"
       onClick={(event) => event.stopPropagation()}
     >

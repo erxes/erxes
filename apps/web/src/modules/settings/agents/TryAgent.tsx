@@ -1,117 +1,75 @@
 import type { AgentBlock } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconRefresh, IconSend } from '@tabler/icons-react';
+import { type Icon, IconHelp, IconShoppingBag } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Spinner, Textarea } from 'erxes-ui';
+import { cn } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Markdown } from '~/modules/assistant/Markdown';
+import { AgentBar, AgentHero } from '~/modules/assistant/AgentParts';
+import { ChatAgentContext, madeChatAgent } from '~/modules/assistant/chatAgent';
+import { Composer } from '~/modules/assistant/Composer';
+import { KeyNotice, StarterCard } from '~/modules/assistant/EmptyState';
+import { ChatFailure } from '~/modules/assistant/RunNotices';
+import { Transcript, WorkingRow } from '~/modules/assistant/Transcript';
+import type { TranscriptMessage } from '~/modules/assistant/transcriptRows';
+import { useAttachments } from '~/modules/assistant/useAttachments';
 import { AgentBlocks } from './AgentBlocks';
-import { type AgentMode, InfoTip } from './AgentFields';
-import { NoProvider } from './NoProvider';
+import type { SavedAgent } from './savedAgent';
 
-interface Turn {
-  id: string;
-  from: 'you' | 'agent' | 'error';
-  text: string;
+/** What an answer carries beside its text: cards, and why it handed over to a person. */
+interface AnswerExtra {
   blocks: AgentBlock[];
-  /** The model that answered, and why it handed the conversation to a person. */
-  model: string | null;
   handedOff: string | null;
 }
 
-const turnOf = (
-  from: Turn['from'],
-  text: string,
-  answered: Partial<Pick<Turn, 'blocks' | 'model' | 'handedOff'>> = {},
-): Turn => ({
-  id: crypto.randomUUID(),
-  from,
-  text,
-  blocks: answered.blocks ?? [],
-  model: answered.model ?? null,
-  handedOff: answered.handedOff ?? null,
+interface Task {
+  key: string;
+  label: string;
+  ask: string;
+  icon: Icon;
+}
+
+/** What a customer would ask, with one click, so nobody starts from an empty box. */
+const TASKS: Task[] = [
+  {
+    key: 'task-help',
+    label: 'What can you help me with?',
+    ask: 'Hi, what can you help me with?',
+    icon: IconHelp,
+  },
+  {
+    key: 'task-sell',
+    label: 'What do you offer?',
+    ask: 'What do you offer?',
+    icon: IconShoppingBag,
+  },
+];
+
+const userMessage = (text: string): TranscriptMessage => ({
+  role: 'user',
+  key: crypto.randomUUID(),
+  parts: [{ type: 'text', text }],
+  postedBy: null,
 });
 
-/** Under an answer: the model that gave it, and the hand off to a person. */
-const AnswerNote = ({ turn }: { turn: Turn }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+const answerMessage = (key: string, text: string): TranscriptMessage => ({
+  role: 'assistant',
+  key,
+  rows: [{ kind: 'text', key: `${key}-text`, text, streaming: false }],
+  startedAt: null,
+  endedAt: null,
+});
 
-  return (
-    <p className="text-xs text-muted-foreground">
-      {turn.model}
-      {turn.handedOff && (
-        <span className="text-destructive-text">
-          {' · '}
-          {t('handed-off', 'Handed to a person: {{reason}}', { reason: turn.handedOff })}
-        </span>
-      )}
-    </p>
-  );
-};
-
-/** The conversation so far: the member's messages right, the agent's answers left. */
-const Transcript = ({
-  turns,
-  pending,
-  mode,
-}: {
-  turns: Turn[];
-  pending: boolean;
-  mode: AgentMode;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-
-  return (
-    <div className="flex min-h-64 flex-col gap-3 rounded-lg border bg-background p-4">
-      {!turns.length && (
-        <p className="m-auto text-sm text-muted-foreground">
-          {mode === 'team'
-            ? t('try-empty-team', 'Give it a task, as a teammate would.')
-            : t('try-empty', 'Ask what a customer would ask.')}
-        </p>
-      )}
-      {turns.map((turn) =>
-        turn.from === 'you' ? (
-          <p
-            key={turn.id}
-            className="max-w-md self-end rounded-lg bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground"
-          >
-            {turn.text}
-          </p>
-        ) : turn.from === 'agent' ? (
-          <div key={turn.id} className="flex max-w-2xl flex-col gap-2">
-            <div className="rounded-lg bg-muted px-3 py-2">
-              <Markdown text={turn.text} streaming={false} />
-            </div>
-            <AgentBlocks blocks={turn.blocks} />
-            <AnswerNote turn={turn} />
-          </div>
-        ) : (
-          <p key={turn.id} className="text-sm text-destructive-text">
-            {turn.text}
-          </p>
-        ),
-      )}
-      {pending && <Spinner size="sm" />}
-    </div>
-  );
-};
-
-/** A conversation with the agent as it is saved, under its own access. */
-export const TryAgent = ({
-  agentId,
-  mode,
-  connected,
-}: {
-  agentId: string;
-  mode: AgentMode;
-  connected: boolean;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [text, setText] = useState('');
+/**
+ * The conversation with the agent as it is saved, under its own access. An answer comes whole, so
+ * stopping only stops waiting for it.
+ */
+const useTryChat = (agent: SavedAgent) => {
+  const [messages, setMessages] = useState<TranscriptMessage[]>([]);
+  const [extras, setExtras] = useState<Record<string, AnswerExtra>>({});
+  const [failure, setFailure] = useState<{ message: string; ask: string } | null>(null);
   const client = useQueryClient();
+  const connected = Boolean(agent.runsOn);
 
   const ask = useMutation(
     orpc.agents.try.mutationOptions({
@@ -119,106 +77,172 @@ export const TryAgent = ({
     }),
   );
 
-  const send = () => {
-    const message = text.trim();
-
-    if (!message || ask.isPending || !connected) return;
-
-    setTurns((was) => [...was, turnOf('you', message)]);
-    setText('');
-
+  const run = (text: string) => {
+    setFailure(null);
     ask.mutate(
-      { id: agentId, text: message, restart: turns.length === 0 },
+      { id: agent.id, text, restart: !messages.some((message) => message.role === 'assistant') },
       {
-        onSuccess: ({ answer, ...answered }) =>
-          setTurns((was) => [...was, turnOf('agent', answer, answered)]),
-        onError: (failure) => setTurns((was) => [...was, turnOf('error', messageOf(failure))]),
+        onSuccess: ({ answer, blocks, handedOff }) => {
+          const key = crypto.randomUUID();
+
+          setMessages((was) => [...was, answerMessage(key, answer)]);
+          setExtras((was) => ({ ...was, [key]: { blocks, handedOff } }));
+        },
+        onError: (error) => setFailure({ message: messageOf(error), ask: text }),
       },
     );
   };
 
+  // A one-click task shows as its short label; the agent gets the full ask.
+  const send = (text: string, shown = text) => {
+    if (ask.isPending || !connected) return;
+
+    setMessages((was) => [...was, userMessage(shown)]);
+    run(text);
+  };
+
+  return {
+    messages,
+    extras,
+    failure,
+    connected,
+    busy: ask.isPending,
+    send,
+    retry: () => failure && run(failure.ask),
+    stop: () => ask.reset(),
+  };
+};
+
+type TryChat = ReturnType<typeof useTryChat>;
+
+/** Under an answer: its cards, and why it handed the conversation to a person. */
+const Under = ({ extra }: { extra: AnswerExtra }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+
+  if (extra.blocks.length === 0 && !extra.handedOff) return null;
+
   return (
-    <div className="flex flex-col gap-3">
-      {!connected && <NoProvider />}
-      <div className="flex items-center justify-end gap-2">
-        <InfoTip
-          label={
-            mode === 'team'
-              ? t('try-tip-team', 'It works with only its own access.')
-              : t(
-                  'try-tip',
-                  "It answers as a visitor would see it, with the portal's guest routes.",
-                )
-          }
-        />
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!turns.length || ask.isPending}
-          onClick={() => setTurns([])}
-        >
-          <IconRefresh />
-          {t('restart', 'Start again')}
-        </Button>
-      </div>
-      <Transcript turns={turns} pending={ask.isPending} mode={mode} />
-      <Composer
-        text={text}
-        mode={mode}
-        disabled={!connected}
-        pending={ask.isPending}
-        onChange={setText}
-        onSend={send}
-      />
+    <div className="mt-3 flex flex-col gap-2">
+      <AgentBlocks blocks={extra.blocks} />
+      {extra.handedOff && (
+        <p className="text-xs text-destructive-text">
+          {t('handed-off', 'Handed to a person: {{reason}}', { reason: extra.handedOff })}
+        </p>
+      )}
     </div>
   );
 };
 
-const Composer = ({
-  text,
-  mode,
-  disabled,
-  pending,
-  onChange,
-  onSend,
-}: {
-  text: string;
-  mode: AgentMode;
-  disabled: boolean;
-  pending: boolean;
-  onChange: (text: string) => void;
-  onSend: () => void;
-}) => {
+const Footer = ({ chat }: { chat: TryChat }) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <>
+      {chat.busy && <WorkingRow label={t('working', 'Working on it…')} />}
+      {chat.failure && (
+        <ChatFailure
+          message={chat.failure.message}
+          action={{ label: t('retry', 'Try again'), onClick: chat.retry }}
+        />
+      )}
+    </>
+  );
+};
+
+/** Under the box of a blank chat: what to ask with one click, and whom it answers as. */
+const Tasks = ({ chat }: { chat: TryChat }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return (
-    <div className="flex items-end gap-2">
-      <Textarea
-        aria-label={t('try-message', 'Message')}
-        value={text}
-        rows={2}
-        disabled={disabled}
-        placeholder={
-          mode === 'team'
-            ? t('try-placeholder-team', "Summarize today's open deals")
-            : t('try-placeholder', 'Do you have this in size M?')
-        }
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            onSend();
-          }
-        }}
-      />
-      <Button
-        size="icon"
-        aria-label={t('send', 'Send')}
-        disabled={disabled || !text.trim() || pending}
-        onClick={onSend}
-      >
-        <IconSend />
-      </Button>
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pt-3 pb-6">
+      {chat.connected ? (
+        <ul
+          className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2"
+          aria-label={t('tasks', 'Tasks to give it')}
+        >
+          {TASKS.map((task) => (
+            <li key={task.key}>
+              <StarterCard
+                icon={task.icon}
+                label={t(task.key, task.label)}
+                onClick={() => chat.send(t(`${task.key}-ask`, task.ask), t(task.key, task.label))}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="w-full max-w-3xl">
+          <KeyNotice />
+        </div>
+      )}
+      <p className="max-w-2xl text-center text-xs text-muted-foreground">
+        {t('try-tip', "It answers as a visitor would see it, with the portal's guest routes.")}
+      </p>
     </div>
+  );
+};
+
+/**
+ * A test chat with a customer agent, drawn with the assistant's own chat: its hero, its message
+ * box, its starter cards and its transcript. An AI employee has the real chat (`EmployeeChat`).
+ */
+export const TryAgent = ({ agent }: { agent: SavedAgent }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const chat = useTryChat(agent);
+  const chatAgent = madeChatAgent(agent, t('mode-customers', 'Customer agent'));
+  const attachments = useAttachments();
+  const empty = chat.messages.length === 0;
+
+  return (
+    <ChatAgentContext value={chatAgent}>
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        {empty ? (
+          <AgentHero agent={chatAgent} />
+        ) : (
+          <>
+            <AgentBar agent={chatAgent} threadId={null} />
+            <Transcript
+              messages={chat.messages}
+              footer={<Footer chat={chat} />}
+              under={Object.fromEntries(
+                Object.entries(chat.extras).map(([key, extra]) => [
+                  key,
+                  <Under key={key} extra={extra} />,
+                ]),
+              )}
+              actions={{
+                busy: chat.busy,
+                onAsk: chat.send,
+                onAction: (_action, label) => chat.send(label),
+              }}
+            />
+          </>
+        )}
+        <div
+          className={cn(
+            'relative px-3 pb-3',
+            !empty &&
+              'before:pointer-events-none before:absolute before:inset-x-0 before:-top-8 before:h-8 before:bg-linear-to-t before:from-background before:to-transparent',
+          )}
+        >
+          <Composer
+            open
+            minimal
+            roomy={empty}
+            model={null}
+            agentName={agent.name}
+            busy={chat.busy}
+            block={chat.connected ? null : 'no-key'}
+            blockShown={empty}
+            page={null}
+            attachments={attachments}
+            onHidePage={() => undefined}
+            onSend={({ text }) => chat.send(text)}
+            onStop={chat.stop}
+          />
+        </div>
+        {empty && <Tasks chat={chat} />}
+      </div>
+    </ChatAgentContext>
   );
 };

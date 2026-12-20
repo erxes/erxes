@@ -1394,6 +1394,13 @@
       "when": 1797576877721,
       "tag": "0198_shared_barcodes",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1797727116248,
+      "tag": "0199_agent_avatars",
+      "breakpoints": true
     }
   ]
 }

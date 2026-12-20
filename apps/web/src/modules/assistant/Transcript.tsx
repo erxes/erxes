@@ -190,11 +190,14 @@ export const Transcript = ({
   actions,
   footer,
   history,
+  under,
 }: {
   messages: TranscriptMessage[];
   actions: TranscriptActions;
   footer?: React.ReactNode;
   history?: TranscriptHistory;
+  /** What a reply carries beside its text, drawn under it, by the message's key. */
+  under?: Record<string, React.ReactNode>;
 }) => {
   const { scroller, list, onScroll, away, toLatest } = useFollowBottom(messages, history);
 
@@ -218,6 +221,7 @@ export const Transcript = ({
                   actions={actions}
                 />
               )}
+              {under?.[message.key]}
             </li>
           ))}
           {footer && <li>{footer}</li>}

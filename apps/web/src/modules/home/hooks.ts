@@ -74,5 +74,15 @@ export const useRecentCompanies = () =>
     }),
   );
 
+/** The AI employees in the team. Every member sees them, as they see the team. */
+export const useAiTeam = () =>
+  useQuery(
+    orpc.users.list.queryOptions({
+      input: { limit: 20, status: 'active', kind: 'agent' },
+      select: (page) => page.data,
+      staleTime: STALE_TIME,
+    }),
+  );
+
 export const useHomeTeamMembers = () =>
   useQuery(orpc.users.list.queryOptions({ input: { limit: 20 }, staleTime: STALE_TIME }));

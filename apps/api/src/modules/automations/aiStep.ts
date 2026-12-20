@@ -47,7 +47,7 @@ export const askEmployee = async (
 ) => {
   const task = goal.trim();
 
-  const { answer, threadId } = await askTeamAgent(orgId, caller('user').userId, {
+  const { answer, link, threadId } = await askTeamAgent(orgId, caller('user').userId, {
     agentId: step.agentId,
     title: workflow.name,
     content: unattended(workflow.name, task, context),
@@ -60,5 +60,5 @@ export const askEmployee = async (
     },
   });
 
-  return { answer, link: `/assistant?thread=${threadId}`, threadId };
+  return { answer, link, threadId };
 };

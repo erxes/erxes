@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
+import { AgentBloub } from './AgentBloub';
 import type { ChatAgent } from './chatAgent';
 
 const TILE = {
@@ -22,16 +23,20 @@ const TILE = {
 
 const GLYPH = { sm: 'size-3', md: 'size-4', lg: 'size-8' };
 
-/** The agent's square icon tile; the assistant keeps its own avatar. */
+const FACE = { sm: 'xs', md: 'sm', lg: 'xl' } as const;
+
+/** A plugin agent's square icon tile, or the face of an agent made here. */
 export const AgentTile = ({
   agent,
   size,
   className,
 }: {
-  agent: Pick<ChatAgent, 'icon'>;
+  agent: Pick<ChatAgent, 'icon' | 'face'>;
   size: keyof typeof TILE;
   className?: string;
 }) => {
+  if (agent.face) return <AgentBloub appearance={agent.face} size={FACE[size]} />;
+
   const Glyph = agent.icon ?? IconRobot;
 
   return (
@@ -97,7 +102,9 @@ export const AgentHero = ({ agent }: { agent: ChatAgent }) => (
         {agent.name}
       </h2>
       <Badge variant="muted">{agent.pluginTitle}</Badge>
-      {agent.summary && <p className="max-w-md text-sm text-muted-foreground">{agent.summary}</p>}
+      {agent.summary && (
+        <p className="line-clamp-4 max-w-md text-sm text-muted-foreground">{agent.summary}</p>
+      )}
     </div>
     <div className="w-full max-w-3xl text-left">
       <AgentCard agent={agent} threadId={null} />

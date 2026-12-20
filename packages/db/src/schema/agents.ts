@@ -9,7 +9,13 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { AGENT_TEMPLATES, AI_USAGE_SOURCES } from '../assistantEnums';
+import {
+  AGENT_TEMPLATES,
+  AI_USAGE_SOURCES,
+  ASSISTANT_AVATAR_BODIES,
+  ASSISTANT_AVATAR_COLORS,
+  ASSISTANT_AVATAR_EXPRESSIONS,
+} from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
@@ -41,6 +47,9 @@ export const agents = pgTable(
     userId: text(),
     /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
     monthlyTokenLimit: integer(),
+    avatarBody: text({ enum: ASSISTANT_AVATAR_BODIES }).default('squircle').notNull(),
+    avatarColor: text({ enum: ASSISTANT_AVATAR_COLORS }).default('blue').notNull(),
+    avatarExpression: text({ enum: ASSISTANT_AVATAR_EXPRESSIONS }).default('attentive').notNull(),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -55,6 +64,12 @@ export const agents = pgTable(
     check(
       'core_agents_monthly_token_limit_check',
       sql`${table.monthlyTokenLimit} IS NULL OR ${table.monthlyTokenLimit} > 0`,
+    ),
+    check('core_agents_avatar_body_check', inList(table.avatarBody, ASSISTANT_AVATAR_BODIES)),
+    check('core_agents_avatar_color_check', inList(table.avatarColor, ASSISTANT_AVATAR_COLORS)),
+    check(
+      'core_agents_avatar_expression_check',
+      inList(table.avatarExpression, ASSISTANT_AVATAR_EXPRESSIONS),
     ),
     check(
       'core_agents_provider_check',

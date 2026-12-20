@@ -166,7 +166,7 @@ export const assistantContract = {
       path: '/assistant/threads',
       summary: 'List my conversations',
       description:
-        "The signed-in member's conversations, most recently active first; `search` keeps those whose title has every word",
+        "The signed-in member's conversations, most recently active first. `search` keeps those whose title has every word. `actsAs` (an AI employee's team member id) keeps those with that AI employee; else `scope` personal keeps the assistant's own, employee those with any AI employee, and all (the default) both",
     })
     .input(AssistantThreadsQuery)
     .output(cursorPageOf(AssistantThread)),
@@ -185,7 +185,7 @@ export const assistantContract = {
       path: '/assistant/send',
       summary: 'Send a message to the assistant',
       description:
-        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
+        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. actsAs, alone, starts a conversation with an AI employee by its team member id: it answers on its own model unless provider or model is given, and 404 when it is not active on the team. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
     })
     .input(AssistantSendRequest)
     .output(z.object({ threadId: Id })),

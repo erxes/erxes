@@ -5,7 +5,7 @@ import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntrie
 import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { fail } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
 import { removeAgent, stopAgent } from '~/modules/agents/host';
@@ -21,7 +21,7 @@ import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
-import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
+import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
 import { teamAgentOf } from './teamAgent';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
@@ -38,8 +38,13 @@ const StoredParts = z.array(z.json());
 
 type Thread = typeof assistantThreads.$inferSelect;
 
-const createThread = async (client: Db, { plugin, agentKey, instance }: AssistantSendRequest) => {
+const createThread = async (
+  client: Db,
+  { plugin, agentKey, instance, actsAs }: AssistantSendRequest,
+) => {
   const userId = caller('user').userId;
+
+  if (actsAs) return openThread(client, { userId, actsAs });
 
   if (!plugin || !agentKey || !instance) return openThread(client, { userId });
 
@@ -64,10 +69,29 @@ const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string)
     : { source: 'assistant', userId };
 };
 
-const threadEmployee = async (client: Db, threadId: string) => {
-  const { actsAs } = await findThread(client, threadId);
+/**
+ * The AI employee the message goes to, if any. A new chat needs one that is active; a chat with
+ * one who left goes on, and its run says they are gone.
+ */
+const employeeOf = async (client: Db, { threadId, actsAs }: AssistantSendRequest) => {
+  const userId = threadId ? (await findThread(client, threadId)).actsAs : actsAs;
+  const found = userId ? await teamAgentOf(client, userId) : undefined;
 
-  return actsAs ? (await teamAgentOf(client, actsAs))?.agent : undefined;
+  if (!threadId && userId && !found) throw notFound('Agent');
+
+  return found?.agent;
+};
+
+type Employee = Awaited<ReturnType<typeof employeeOf>>;
+
+/** The model the member picked, else the AI employee's own while its provider is offered. */
+const modelAsked = ({ provider, model }: AssistantSendRequest, employee: Employee) => {
+  const own = employee?.provider && !offers(employee.provider) ? undefined : employee;
+
+  return {
+    provider: provider ?? own?.provider ?? undefined,
+    model: model ?? (provider ? undefined : (own?.model ?? undefined)),
+  };
 };
 
 const cleanTitle = (text: string) =>
@@ -137,19 +161,14 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
   const { threadId } = request;
-  const employee = threadId && (await withOrg(orgId, (tx) => threadEmployee(tx, threadId)));
+  const employee = await withOrg(orgId, (tx) => employeeOf(tx, request));
 
   if (employee) await refuseOverLimit(orgId, { ...employee, inTeam: true });
 
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
-    const ran = threadUsedBy(row, employee ? employee.id : undefined);
-
-    const usable = await pickedModelKey(tx, {
-      provider: request.provider,
-      model: request.model,
-      usedBy: ran,
-    });
+    const ran = threadUsedBy(row, employee?.id);
+    const usable = await pickedModelKey(tx, { ...modelAsked(request, employee), usedBy: ran });
 
     await tx
       .update(assistantThreads)

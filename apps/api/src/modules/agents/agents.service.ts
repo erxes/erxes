@@ -30,6 +30,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
+import { pickAvatar } from './avatar';
 import { threadConversations } from '~/modules/assistant/appearance.service';
 import { evictConversations } from './host';
 import { onTeam, usedThisMonth } from './usage';
@@ -161,6 +162,8 @@ export const createAgent = async (client: Db, input: NewAgent) => {
     { forAgent: true },
   );
 
+  const look = await pickAvatar(client);
+
   const [row] = await client
     .insert(agents)
     .values({
@@ -175,6 +178,9 @@ export const createAgent = async (client: Db, input: NewAgent) => {
       web: input.web,
       memory: input.memory,
       monthlyTokenLimit: input.monthlyTokenLimit,
+      avatarBody: input.avatarBody ?? look.avatarBody,
+      avatarColor: input.avatarColor ?? look.avatarColor,
+      avatarExpression: input.avatarExpression ?? look.avatarExpression,
       createdBy: me.userId,
     })
     .returning();

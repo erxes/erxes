@@ -15,7 +15,6 @@ import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT, FILE_ICONS, sizeLabel, typeLabel } from './attachments';
 import { IconAction } from './IconAction';
 import type { Attachments, Upload } from './useAttachments';
-import { useOnAssistantPage } from './useOnAssistantPage';
 import type { PagePicker, Picked, PickTarget } from './usePagePicker';
 
 const TILE =
@@ -227,10 +226,7 @@ export const AttachButton = ({
 
 export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
-  const onAssistantPage = useOnAssistantPage();
   const label = t('select.start', 'Select part of the page');
-
-  if (onAssistantPage) return null;
 
   return (
     <IconTip label={label}>

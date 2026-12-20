@@ -23,6 +23,7 @@ import {
 import { z } from 'zod';
 import { AskApi, FileDropApi, OPTION_ICONS, PLAN_STATUSES, PlanApi } from './asking';
 import {
+  AgentCardApi,
   BadgeApi,
   CalloutApi,
   ChartApi,
@@ -103,6 +104,7 @@ export {
   PLAN_STATUSES,
   RECORD_KINDS,
   CONNECT_KINDS,
+  AgentCardApi,
   BadgeApi,
   CalloutApi,
   ChartApi,
@@ -157,13 +159,14 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   AskApi,
   PlanApi,
   FileDropApi,
+  AgentCardApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
 
 Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.
 
-Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), and RecordPicker or MemberPicker when the answer is a record or a team member.
+Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, and Badge for a status. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.
 
 Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.
 

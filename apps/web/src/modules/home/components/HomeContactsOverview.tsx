@@ -3,7 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import {
   IconAddressBook,
   IconBuilding,
-  IconRobot,
+  IconSparkles,
   IconUserPlus,
   IconUsers,
   type TablerIcon,
@@ -85,7 +85,7 @@ export const HomeContactsOverview = () => {
           extra={
             aiCount > 0 && (
               <Badge variant="info" size="sm" title={t('kpi.ai-employees')}>
-                <IconRobot />
+                <IconSparkles />
                 {aiCount}
               </Badge>
             )
