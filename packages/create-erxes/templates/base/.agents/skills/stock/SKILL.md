@@ -47,7 +47,8 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   lines; a cancel sends `[]`. A line is `productId`, the place (`branchId`, `departmentId`, which is
   how your warehouse, outlet or branch maps to core), optionally `locationId` (a shelf),
   `lotNumber`/`expiresOn` (goods coming in for a `lot` or `serial` product), and the amounts:
-  `count` (in above 0, out below), `cost`, `soonIn`, `soonOut` (a reservation).
+  `count` (in above 0, out below), `soonIn`, `soonOut` (a reservation). No money: core keeps
+  no cost.
 - Leave the lot out when goods go out: core takes the lots that expire first (skipping expired
   ones and those on hold) and answers the stored `moves`; keep them if you print or return lots. A
   new version takes again from the lots the last one took, so an edit never moves an unchanged
@@ -80,8 +81,8 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 ## Reading stock
 
-- Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, `cost`,
-  and `expired` and `held`, on hand but not for sale); per shelf and lot: `stockMoves.balances`
+- Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, and
+  `expired` and `held`, on hand but not for sale); per shelf and lot: `stockMoves.balances`
   (`expiresOn`, `heldAt`); the moves behind a number or a lot: `stockMoves.list`; a balance
   as of a day or one plugin's share: `stockMoves.totals`. These answer at most 10000 rows; past
   that they refuse (400 `LIMIT_EXCEEDED`) rather than cut the list, so ask for fewer products or
@@ -91,8 +92,9 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 ## Money
 
-Stock is quantities. Each record has one writer: you send your own documents to core, and the
-same record goes to accounting as a posting (`/v1/postings/upsert`) for its value. Accounting never
+Stock is quantities; core keeps no cost. Each record has one writer: you send your own documents
+to core, and the same record goes to accounting as a posting (`/v1/postings/upsert`) for its
+value, so what stock is worth is asked of accounting. Accounting never
 moves core stock for a posting, so the goods count once.
 
 - With accounting installed, a count or an opening balance goes through accounting, never

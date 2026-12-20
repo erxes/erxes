@@ -1422,6 +1422,13 @@
       "when": 1797787819366,
       "tag": "0202_chat_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797789512228,
+      "tag": "0203_stock_no_cost",
+      "breakpoints": true
     }
   ]
 }
