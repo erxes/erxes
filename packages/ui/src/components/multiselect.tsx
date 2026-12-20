@@ -21,6 +21,8 @@ type MultipleSelectorProps = {
   creatable?: boolean;
   emptyIndicator?: React.ReactNode;
   disabled?: boolean;
+  /** Values that stay picked: their badges have no remove button, and Clear all leaves them. */
+  fixed?: string[];
   /** The input's id, for a label's htmlFor. */
   id?: string;
   className?: string;
@@ -33,14 +35,16 @@ const SelectorField = ({
   placeholder,
   hidePlaceholderWhenSelected,
   disabled,
+  fixed,
   id,
   className,
-}: Required<Pick<MultipleSelectorProps, 'value' | 'placeholder'>> &
+}: Required<Pick<MultipleSelectorProps, 'value' | 'placeholder' | 'fixed'>> &
   Pick<MultipleSelectorProps, 'hidePlaceholderWhenSelected' | 'disabled' | 'id' | 'className'> & {
     fieldRef: RefObject<HTMLDivElement | null>;
   }) => {
   const { t } = useTranslation('ui', { keyPrefix: 'multiselect' });
   const empty = value.length === 0;
+  const removable = value.some((option) => !fixed.includes(option.value));
   const field = useFieldControl();
 
   return (
@@ -55,20 +59,29 @@ const SelectorField = ({
       )}
     >
       <div className="flex flex-wrap gap-1 w-full">
-        {value.map((option) => (
-          <Combobox.Chip
-            key={option.value}
-            className="relative inline-flex h-7 cursor-default items-center rounded-md border border-solid bg-background pe-7 pl-2 ps-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-background data-disabled:cursor-not-allowed data-disabled:opacity-50"
-          >
-            {option.label}
-            <Combobox.ChipRemove
-              aria-label={t('remove', 'Remove {{name}}', { name: option.label })}
-              className="absolute -inset-y-px -end-px flex size-7 items-center justify-center rounded-e-lg border border-transparent p-0 text-muted-foreground/80 outline-0 transition-colors hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring/70"
+        {value.map((option) => {
+          const kept = fixed.includes(option.value);
+
+          return (
+            <Combobox.Chip
+              key={option.value}
+              className={cn(
+                'relative inline-flex h-7 cursor-default items-center rounded-md border border-solid bg-background pl-2 ps-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-background data-disabled:cursor-not-allowed data-disabled:opacity-50',
+                kept ? 'pe-2' : 'pe-7',
+              )}
             >
-              <IconX size={14} strokeWidth={2} aria-hidden="true" />
-            </Combobox.ChipRemove>
-          </Combobox.Chip>
-        ))}
+              {option.label}
+              {!kept && (
+                <Combobox.ChipRemove
+                  aria-label={t('remove', 'Remove {{name}}', { name: option.label })}
+                  className="absolute -inset-y-px -end-px flex size-7 items-center justify-center rounded-e-lg border border-transparent p-0 text-muted-foreground/80 outline-0 transition-colors hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring/70"
+                >
+                  <IconX size={14} strokeWidth={2} aria-hidden="true" />
+                </Combobox.ChipRemove>
+              )}
+            </Combobox.Chip>
+          );
+        })}
         <div className="flex items-center bg-background min-w-0 flex-1 basis-32 rounded-lg overflow-hidden">
           <Combobox.Input
             {...field}
@@ -84,7 +97,7 @@ const SelectorField = ({
           aria-label={t('clear-all', 'Clear all')}
           className={cn(
             'absolute end-0 top-0 flex size-9 items-center justify-center rounded-lg border border-transparent text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring/70',
-            (disabled === true || empty) && 'hidden',
+            (disabled === true || !removable) && 'hidden',
           )}
         >
           <IconX size={16} strokeWidth={2} aria-hidden="true" />
@@ -136,7 +149,13 @@ const has = (list: MultiSelectOption[], key: string) => list.some((item) => item
 // One empty list for both defaults, so a selector given neither keeps the same props.
 const NONE: MultiSelectOption[] = [];
 
-/** Picks several options from a list, shown as removable badges; picked options leave the list. */
+// One empty list for `fixed`'s default, so a selector given none keeps the same props.
+const NO_FIXED: string[] = [];
+
+/**
+ * Picks several options from a list, shown as removable badges (except `fixed` ones); picked
+ * options leave the list.
+ */
 export const MultipleSelector = ({
   value = NONE,
   onChange,
@@ -145,6 +164,7 @@ export const MultipleSelector = ({
   creatable,
   emptyIndicator,
   disabled,
+  fixed = NO_FIXED,
   ...fieldProps
 }: MultipleSelectorProps) => {
   const { t } = useTranslation('ui', { keyPrefix: 'multiselect' });
@@ -169,12 +189,14 @@ export const MultipleSelector = ({
       items={choices}
       value={value}
       onValueChange={(next: Choice[]) =>
-        onChange?.(
-          next.map((item) => ({
+        onChange?.([
+          // Backspace or Clear all never takes a fixed value off.
+          ...value.filter((item) => fixed.includes(item.value) && !has(next, item.value)),
+          ...next.map((item) => ({
             value: item.value,
             label: item.created ? item.value : item.label,
           })),
-        )
+        ])
       }
       inputValue={query}
       onInputValueChange={setQuery}
@@ -187,6 +209,7 @@ export const MultipleSelector = ({
         value={value}
         placeholder={placeholder ?? t('search', 'Search')}
         disabled={disabled}
+        fixed={fixed}
         {...fieldProps}
       />
       <SelectorPopup fieldRef={fieldRef} emptyIndicator={emptyIndicator} />

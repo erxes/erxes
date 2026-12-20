@@ -71,14 +71,17 @@ export const checkImages = async (client: Db, ids: string[] | undefined) => {
 };
 
 /**
- * The plugins that use a product, as the caller sets them. Members name
- * installed plugins (400 PLUGIN_NOT_INSTALLED). Plugins never set the list
- * (403 FORBIDDEN): they call `products.use` for themselves, and the one that
- * creates a product uses it.
+ * The plugins that use a product, as the caller sets them. Members add installed plugins (400
+ * PLUGIN_NOT_INSTALLED) but never take an active one off (409 PLUGIN_USES_PRODUCT): its records
+ * may name the product, so only the plugin stops using it, with `products.use`. The name of a
+ * plugin no longer installed (uninstalled: disabled) may go. Plugins never set the list (403
+ * NOT_ALLOWED): they call `products.use` for themselves, and the one that creates a product uses
+ * it. `before`: the plugins the product has.
  */
 export const pluginsFor = async (
   client: Db,
   requested: string[] | undefined,
+  before: string[] = [],
 ): Promise<string[] | undefined> => {
   if (caller().type === 'plugin') {
     if (requested) {
@@ -91,18 +94,33 @@ export const pluginsFor = async (
   if (!requested) return undefined;
 
   const wanted = unique(requested);
+  const dropped = before.filter((name) => !wanted.includes(name));
+  const named = [...wanted, ...dropped];
 
-  if (!wanted.length) return wanted;
+  if (!named.length) return wanted;
 
-  const installed = await client
-    .select({ plugin: pluginInstallations.plugin })
+  const rows = await client
+    .select({ plugin: pluginInstallations.plugin, status: pluginInstallations.status })
     .from(pluginInstallations)
-    .where(inArray(pluginInstallations.plugin, wanted));
+    .where(inArray(pluginInstallations.plugin, named));
 
-  const missing = wanted.filter((name) => !installed.some((row) => row.plugin === name));
+  const installed = new Set(rows.map((row) => row.plugin));
+  const active = new Set(rows.filter((row) => row.status === 'active').map((row) => row.plugin));
+
+  const missing = wanted.filter((name) => !installed.has(name));
 
   if (missing.length) {
     throw fail('PLUGIN_NOT_INSTALLED', `Not installed: ${missing.join(', ')}`);
+  }
+
+  const stillUsing = dropped.filter((name) => active.has(name));
+
+  if (stillUsing.length) {
+    throw fail(
+      'PLUGIN_USES_PRODUCT',
+      `Only the plugin stops using the product: ${stillUsing.join(', ')}`,
+      { plugins: stillUsing },
+    );
   }
 
   return wanted;

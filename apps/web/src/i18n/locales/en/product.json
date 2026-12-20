@@ -47,7 +47,8 @@
     "invalid-category": "This category no longer exists. Pick another.",
     "invalid-file": "An image did not finish uploading. Add it again.",
     "invalid-parent": "Pick another parent: this one is gone or under this category.",
-    "plugin-not-installed": "A chosen plugin is not installed here."
+    "plugin-not-installed": "A chosen plugin is not installed here.",
+    "plugin-uses-product": "An app that uses this product stays: only the app itself stops using it."
   },
   "fields": {
     "barcodes": "Barcodes",

@@ -28,7 +28,8 @@ chain: at runtime they pass `coreRoutes` (`routes.json`) to `OpenAPILink` and im
 
 - A procedure is `base.route({ method, path, successStatus?, summary, description? })`, `.input()`
   and `.output()`, where the module's `base` is `oc.errors({ ...COMMON_ERRORS, ...its own })`. Every
-  code, with its status and `data` schema, lives once in `ERRORS` (`src/errors.ts`); a new failure
+  code, with its status and `data` schema, lives once in `ERRORS` (`src/errors.ts`, which spreads
+  products' and stock's from `src/productErrors.ts`); a new failure
   gets a new code there. Paths are relative to `/core/v1`. Input is one object: path params, query
   and body merged (`{ id, ...changes }`). The summary is a short title that starts with a verb
   (`Add a product`), shown in API key pickers and the assistant's API search (lint

@@ -34,6 +34,16 @@ export const productFieldError = (error: unknown, t: Translate): ProductFieldErr
     };
   }
 
+  if (isApiError(error, 'PLUGIN_USES_PRODUCT')) {
+    return {
+      field: 'plugins',
+      message: t(
+        'errors.plugin-uses-product',
+        'An app that uses this product stays: only the app itself stops using it.',
+      ),
+    };
+  }
+
   if (isApiError(error, 'INVALID_FILE')) {
     return {
       field: 'imageIds',
