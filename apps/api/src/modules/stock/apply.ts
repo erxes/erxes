@@ -95,7 +95,6 @@ export const addToPlaces = async (client: Db, diffs: (Spot & Amounts)[]) => {
           branchId: diff.branchId,
           departmentId: diff.departmentId,
           remainder: diff.count,
-          cost: diff.cost,
           soonIn: diff.soonIn,
           soonOut: diff.soonOut,
         })),
@@ -104,7 +103,6 @@ export const addToPlaces = async (client: Db, diffs: (Spot & Amounts)[]) => {
       target: PLACE_TARGET,
       set: {
         remainder: added(inventory.remainder, 'remainder'),
-        cost: added(inventory.cost, 'cost'),
         soonIn: added(inventory.soonIn, 'soon_in'),
         soonOut: added(inventory.soonOut, 'soon_out'),
         updatedAt: sql`now()`,

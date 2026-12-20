@@ -140,8 +140,6 @@ export const stockMoves = pgTable(
     lotId: text(),
     /** In above 0, out below, in the product's unit. */
     count: doublePrecision().default(0).notNull(),
-    /** The cost it adds or takes, in the organisation's currency. */
-    cost: doublePrecision().default(0).notNull(),
     /** Ordered in or promised out (a reservation), not yet moved. */
     soonIn: doublePrecision().default(0).notNull(),
     soonOut: doublePrecision().default(0).notNull(),
@@ -191,7 +189,7 @@ export const stockMoves = pgTable(
 /**
  * How many of a product are on each shelf and in each lot of a place: the sum of the moves'
  * counts there. A place's rows add up to its `core_product_inventories` remainder, which keeps
- * the cost and the reservations.
+ * the reservations.
  */
 export const stockBalances = pgTable(
   'stock_balances',

@@ -23,12 +23,11 @@ export interface Shelf extends Spot {
 /** The amounts a move or a balance carries. */
 export interface Amounts {
   count: number;
-  cost: number;
   soonIn: number;
   soonOut: number;
 }
 
-const zero = (): Amounts => ({ count: 0, cost: 0, soonIn: 0, soonOut: 0 });
+const zero = (): Amounts => ({ count: 0, soonIn: 0, soonOut: 0 });
 
 /** Decimal places core keeps of an amount, as accounting does: 0.3 − 0.1 − 0.2 is 0, not 3e-17. */
 const PLACES = 1e6;
@@ -58,7 +57,7 @@ export const placeKey = (place: Place) => JSON.stringify([place.branchId, place.
 
 /** Whether any amount is not 0. */
 export const moves = (amounts: Amounts) =>
-  Boolean(amounts.count || amounts.cost || amounts.soonIn || amounts.soonOut);
+  Boolean(amounts.count || amounts.soonIn || amounts.soonOut);
 
 /** Sums the rows by `key`, each amount times `sign`, onto `sums`. */
 export const sumBy = <Row extends Partial<Amounts>>(
@@ -73,7 +72,6 @@ export const sumBy = <Row extends Partial<Amounts>>(
     sums.set(key(row), {
       ...sum,
       count: exact(sum.count + sign * (row.count ?? 0)),
-      cost: exact(sum.cost + sign * (row.cost ?? 0)),
       soonIn: exact(sum.soonIn + sign * (row.soonIn ?? 0)),
       soonOut: exact(sum.soonOut + sign * (row.soonOut ?? 0)),
     });
