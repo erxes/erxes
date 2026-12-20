@@ -1,6 +1,7 @@
 import { stored } from 'erxes-ui';
-import { atom, useAtom } from 'jotai';
+import { atom, useAtom, useAtomValue } from 'jotai';
 import { z } from 'zod';
+import { assistantOpenState } from '~/modules/assistant/assistantState';
 
 /** The tabs of a conversation's details. */
 export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
@@ -36,7 +37,7 @@ type ChatView = z.infer<typeof ChatView>;
 
 const HOME: ChatView = { channelId: null, thread: null, details: null };
 
-const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
+export const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
 
 /** Where chat is, and the ways to move in it. */
 export const useChatNav = () => {
@@ -51,4 +52,20 @@ export const useChatNav = () => {
     showDetails: (details: DetailsTab | null) =>
       setView((now) => ({ ...now, thread: null, details })),
   };
+};
+
+/** Chat and the assistant share the panel's place: the one opened last shows. */
+export const useChatShown = () => {
+  const open = useAtomValue(chatOpenState);
+  const assistant = useAtomValue(assistantOpenState);
+
+  return open && !assistant;
+};
+
+/** The conversation the member has in front of them: chat showing it in a focused window. */
+export const useChatInFront = () => {
+  const shown = useChatShown();
+  const { channelId } = useAtomValue(chatViewState);
+
+  return (id: string) => shown && channelId === id && document.hasFocus();
 };

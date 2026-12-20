@@ -4,12 +4,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useChatInFront } from '~/modules/chat/chatState';
 import { pluginTranslationsReady } from '~/modules/plugins/pluginText';
 import { watchArrivals } from './arrivals';
 import { useNotificationText } from './notificationText';
 import { useNotificationSettings } from './useNotifications';
 
 export const desktopSupported = () => typeof window !== 'undefined' && 'Notification' in window;
+
+/** Chat's notifications, and the conversation each is about (`/chat/<id>?thread=`). */
+const CHAT_KINDS = new Set(['core.chat.mentioned', 'core.chat.direct']);
+
+const chatOf = (item: InboxItem) =>
+  CHAT_KINDS.has(item.kind) ? /^\/chat\/([^/?]+)/.exec(item.link ?? '')?.[1] : undefined;
 
 /** One inbox item as a desktop popup. Clicking it runs `open` and closes it, until `signal` aborts. */
 const popUp = (
@@ -37,7 +44,8 @@ const popUp = (
 
 /**
  * Desktop notifications (Settings › Notifications › Browser): new inbox items
- * pop up while erxes isn't the tab in front. The list refetches on the live
+ * pop up while erxes isn't the tab in front. A chat mention or message pops up
+ * in front too, unless chat is showing that conversation. The list refetches on the live
  * inbox signal; the tag is the notification's id, so several open tabs show
  * it once. Clicking opens it. Signing out or turning them off closes the open ones.
  */
@@ -53,6 +61,17 @@ export const useDesktopNotifications = () => {
   const text = useNotificationText();
   // The member's language now, not the one in use when the popups were turned on.
   const shown = useEffectEvent(text);
+
+  const inFront = useChatInFront();
+
+  // Whether an arrival is news to the member: one already reading its conversation isn't told.
+  const unseen = useEffectEvent((item: InboxItem) => {
+    if (document.visibilityState !== 'visible') return true;
+
+    const chat = chatOf(item);
+
+    return chat !== undefined && !inFront(chat);
+  });
 
   // The latest navigate, so moving between pages keeps the popups open.
   const open = useEffectEvent((link: string) => {
@@ -81,7 +100,7 @@ export const useDesktopNotifications = () => {
     };
 
     const unsubscribe = watchArrivals(client, (item) => {
-      if (document.visibilityState === 'visible') return;
+      if (!unseen(item)) return;
 
       // A popup's words can't change once shown, so a plugin's wait for its translations.
       void tell(item, item.source !== 'core');

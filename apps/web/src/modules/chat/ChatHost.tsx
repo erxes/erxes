@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react';
 import { CrashBoundary } from '~/components/CrashBoundary';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { useChatShown } from './ChatButton';
+import { useChatShown } from './chatState';
 
 // Chat's words load beside its code: its system lines and setup steps are keys, not English.
 const ChatDock = lazyNamed(async () => {

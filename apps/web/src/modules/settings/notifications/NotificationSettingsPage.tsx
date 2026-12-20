@@ -12,12 +12,12 @@ import {
   Select,
   Spinner,
   Switch,
-  useToast,
   AppBreadcrumb,
 } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
+import { useBrowserPermission } from '~/modules/notifications/useBrowserPermission';
 import { desktopSupported } from '~/modules/notifications/useDesktopNotifications';
 import { useNotificationSettings } from '~/modules/notifications/useNotifications';
 
@@ -128,37 +128,11 @@ type SettingsUpdate = ReturnType<typeof useNotificationSettings>['update'];
 /** The browser channel: its permission, the note under it, and the switch's handler. */
 const useBrowserChannel = (update: SettingsUpdate) => {
   const { t } = useTranslation('common', { keyPrefix: 'notifications.settings' });
-  const { toast } = useToast();
 
-  const [permission, setPermission] = useState(() =>
-    desktopSupported() ? Notification.permission : 'denied',
+  const { permission, setBrowser: toggleBrowser } = useBrowserPermission(
+    update,
+    t('browser', 'Browser'),
   );
-
-  const askPermission = async () => {
-    try {
-      const answer = await Notification.requestPermission();
-
-      setPermission(answer);
-
-      if (answer === 'granted') update.mutate({ browser: true });
-    } catch (failure) {
-      toast({
-        variant: 'destructive',
-        title: t('browser', 'Browser'),
-        description: messageOf(failure),
-      });
-    }
-  };
-
-  const toggleBrowser = (on: boolean) => {
-    if (!on || !desktopSupported() || Notification.permission === 'granted') {
-      update.mutate({ browser: on });
-
-      return;
-    }
-
-    void askPermission();
-  };
 
   const browserNote = !desktopSupported()
     ? t('browser-unsupported', "This browser can't show desktop notifications.")

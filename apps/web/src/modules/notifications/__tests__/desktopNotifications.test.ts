@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { getDefaultStore } from 'jotai';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { orpc } from '@erxes/core-contract/client';
 import { i18n, i18nReady } from '~/i18n';
+import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
 import { useDesktopNotifications } from '../useDesktopNotifications';
 
 const popups: { title: string; body?: string }[] = [];
@@ -126,4 +128,57 @@ describe('desktop notifications', () => {
       expect(popups).toEqual([{ title: 'RS-000123 захиалга баталгаажлаа', body: undefined }]),
     );
   });
+
+  it('pops chat up with erxes in front, except the conversation chat is showing', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    popups.length = 0;
+
+    // Chat open on #general, as the member left it.
+    getDefaultStore().set(chatOpenState, true);
+    getDefaultStore().set(chatViewState, { channelId: 'general', thread: null, details: null });
+
+    const client = new QueryClient();
+    const reads = inboxReads;
+
+    root = createRoot(document.createElement('div'));
+
+    await act(async () =>
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(MemoryRouter, null, createElement(Popups)),
+        ),
+      ),
+    );
+
+    await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
+
+    inbox = [
+      chat('m1', 'core.chat.mentioned', '/chat/general', 'in the open conversation'),
+      chat('m2', 'core.chat.mentioned', '/chat/sales?thread=t1', 'in another channel'),
+      chat('m3', 'core.chat.direct', '/chat/dm1', 'a direct message'),
+      { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
+    ];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+
+    await vi.waitFor(() =>
+      expect(popups.map((popup) => popup.body)).toEqual(['in another channel', 'a direct message']),
+    );
+
+    visibility.mockReturnValue('hidden');
+  });
+});
+
+/** A core notification about a chat message, or (`core.note.mentioned`) not about chat. */
+const chat = (id: string, kind: string, link: string, body: string) => ({
+  id,
+  source: 'core',
+  kind,
+  title: 'Batzorig mentioned you',
+  body,
+  link,
+  data: {},
 });
