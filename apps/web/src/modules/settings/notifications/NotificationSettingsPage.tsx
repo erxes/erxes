@@ -17,8 +17,10 @@ import {
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
-import { useBrowserPermission } from '~/modules/notifications/useBrowserPermission';
-import { desktopSupported } from '~/modules/notifications/useDesktopNotifications';
+import {
+  desktopSupported,
+  useBrowserPermission,
+} from '~/modules/notifications/useBrowserPermission';
 import { useNotificationSettings } from '~/modules/notifications/useNotifications';
 
 type Group = NotificationSettings['groups'][number];

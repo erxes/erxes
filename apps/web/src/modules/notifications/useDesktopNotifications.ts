@@ -8,9 +8,8 @@ import { useChatInFront } from '~/modules/chat/chatState';
 import { pluginTranslationsReady } from '~/modules/plugins/pluginText';
 import { watchArrivals } from './arrivals';
 import { useNotificationText } from './notificationText';
+import { useNotificationPermission } from './useBrowserPermission';
 import { useNotificationSettings } from './useNotifications';
-
-export const desktopSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
 /** Chat's notifications, and the conversation each is about (`/chat/<id>?thread=`). */
 const CHAT_KINDS = new Set(['core.chat.mentioned', 'core.chat.direct']);
@@ -54,8 +53,8 @@ export const useDesktopNotifications = () => {
   const client = useQueryClient();
   const { settings } = useNotificationSettings();
 
-  const enabled =
-    Boolean(settings?.browser) && desktopSupported() && Notification.permission === 'granted';
+  const permission = useNotificationPermission();
+  const enabled = Boolean(settings?.browser) && permission === 'granted';
 
   const { i18n } = useTranslation();
   const text = useNotificationText();
