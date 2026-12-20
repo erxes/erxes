@@ -73,9 +73,12 @@ export const checkStockPlaces = async (
  * 409 EMPTY_STOCK_PLACE when the differences bring goods (on hand or coming) to the place with
  * no branch and no department while a named place holds or expects goods. Taking goods out of
  * it stays open, so its stock can move to a named place. Checked after the balances changed, so
- * the document's own named lines count.
+ * the document's own named lines count. Accounting's vouchers are exempt: core's balances follow
+ * its ledger, whose older vouchers may name no place beside ones that do.
  */
-export const checkEmptyPlace = async (client: Db, diffs: (Spot & Amounts)[]) => {
+export const checkEmptyPlace = async (client: Db, source: string, diffs: (Spot & Amounts)[]) => {
+  if (source === ACCOUNTING) return;
+
   const adds = diffs.some(
     (diff) =>
       diff.branchId === null &&

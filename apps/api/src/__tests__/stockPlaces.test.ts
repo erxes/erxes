@@ -190,6 +190,26 @@ describe('stock places', { timeout: 120_000 }, () => {
 
     expect(await tea()).toContain('_._: 11');
 
+    // Once a branch holds stock, only accounting's vouchers still reach the empty place: core
+    // follows its ledger, whose older vouchers may name no place beside ones that do.
+    const shop = (await t.owner().units.create({ kind: 'branch', name: 'Shop' })).id;
+
+    await receipt('r-4', [{ branchId: shop, count: 1 }]);
+    await expect(receipt('r-5', [{ count: 1 }])).rejects.toMatchObject({
+      code: 'EMPTY_STOCK_PLACE',
+    });
+    expect(
+      (
+        await accounting.stockMoves.replace({
+          docType: 'voucher',
+          docId: 'v-1',
+          version: 1,
+          lines: [{ productId: ids.tea, count: 1 }],
+        })
+      ).result,
+    ).toBe('applied');
+    expect(await tea()).toContain('_._: 12');
+
     // Turned off, it no longer keeps the stock.
     await adminDb()
       .update(pluginInstallations)

@@ -150,7 +150,7 @@ const documentBalances = async (client: Db, documentId: string) => {
 /** Takes the document's old moves out and puts `lines` in, with what each place and shelf has after. */
 const moveStock = async (
   client: Db,
-  doc: { id: string; date: Date; day: string; requireStock?: boolean },
+  doc: { id: string; source: string; date: Date; day: string; requireStock?: boolean },
   lines: Line[],
   tracking: Map<string, string>,
 ) => {
@@ -184,7 +184,7 @@ const moveStock = async (
 
   const data = await addToPlaces(client, placeDiffs);
 
-  await checkEmptyPlace(client, placeDiffs);
+  await checkEmptyPlace(client, doc.source, placeDiffs);
 
   if (doc.requireStock) {
     const taking = [...new Set(placeDiffs.map((diff) => diff.productId))];
@@ -240,7 +240,13 @@ export const applyDocument = async (client: Db, source: string, input: StockDocu
 
   const { data, diffs } = await moveStock(
     client,
-    { id: doc.id, date, day: await orgDay(client, date), requireStock: input.requireStock },
+    {
+      id: doc.id,
+      source,
+      date,
+      day: await orgDay(client, date),
+      requireStock: input.requireStock,
+    },
     lines,
     tracking,
   );

@@ -61,7 +61,8 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 - No branch and no department is the organisation's single warehouse, for a small business that
   never sets them up. Once a branch or department holds stock, goods coming in must name one:
   `count` or `soonIn` added at the empty place is 409 `EMPTY_STOCK_PLACE`. Goods may still leave
-  it, so a transfer moves its stock to a named place. Map every warehouse or outlet of yours to a
+  it, so a transfer moves its stock to a named place. Accounting's vouchers are exempt: core's
+  balances follow its ledger. Map every warehouse or outlet of yours to a
   branch or department once the organisation has more than one.
 - A branch or department that holds stock or shelves can't be deleted (409 `UNIT_HOLDS_STOCK`).
 - With the accounting plugin installed, counts and corrections by hand are made in accounting:
