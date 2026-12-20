@@ -1,5 +1,5 @@
 import { stored } from 'erxes-ui';
-import { atom, useAtom, useAtomValue } from 'jotai';
+import { atom, useAtom, useAtomValue, useStore } from 'jotai';
 import { z } from 'zod';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 
@@ -62,10 +62,16 @@ export const useChatShown = () => {
   return open && !assistant;
 };
 
-/** The conversation the member has in front of them: chat showing it in a focused window. */
+/**
+ * Whether the member has conversation `id` in front of them: chat showing it in a focused window.
+ * Read when asked, not subscribed, so the layout that asks doesn't redraw as chat opens and closes.
+ */
 export const useChatInFront = () => {
-  const shown = useChatShown();
-  const { channelId } = useAtomValue(chatViewState);
+  const store = useStore();
 
-  return (id: string) => shown && channelId === id && document.hasFocus();
+  return (id: string) =>
+    store.get(chatOpenState) &&
+    !store.get(assistantOpenState) &&
+    store.get(chatViewState).channelId === id &&
+    document.hasFocus();
 };
