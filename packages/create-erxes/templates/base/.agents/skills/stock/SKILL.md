@@ -16,6 +16,16 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - Follow `core.product.*` events to refresh what you copied; `stockTracking` (`none`, `lot`,
   `serial`) says whether its moves name a lot.
 
+## Places and units
+
+- A place is core's branch and department. Keep no warehouse registry of your own beside them.
+- An organisation with one warehouse needs neither: no branch and no department is one place.
+  With more than one, each names a branch or a department, and only one may name neither.
+- A department is a unit with people and costs. A room or shelf inside a place is a stock location
+  (`locationId`), never a new department.
+- Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never
+  round a count.
+
 ## Moving goods: one document, sent whole
 
 Every record that moves goods (an order, a receipt, a return, a transfer, a count) is one core
@@ -53,9 +63,13 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 ## Money
 
-Stock is quantities. The value goes to accounting as postings (`/v1/postings/upsert`); a posting
-for goods whose stock you already sent to core says `keepsStock: true`, so accounting does not move
-them a second time.
+Stock is quantities. Each record has one writer: you send your own documents to core, and the
+same record goes to accounting as a posting (`/v1/postings/upsert`) for its value. Accounting never
+moves core stock for a posting, so the goods count once.
+
+- With accounting installed, a count or an opening balance goes through accounting, never
+  `productInventories.set` or `increase`, or the goods count twice.
+- Without accounting, `set` and `increase` are fine; they still leave moves.
 
 ## Tests
 
