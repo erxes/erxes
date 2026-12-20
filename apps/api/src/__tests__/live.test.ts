@@ -140,7 +140,7 @@ describe('live updates (/core/v1/stream)', () => {
     await Promise.all([member.close(), owner.close(), other.close()]);
   });
 
-  it('tells only the owner when one of their assistant conversations changes', async () => {
+  it('tells the owner when their assistant conversation changes, the team when a shared one does', async () => {
     const owner = await stream();
     const member = await stream(t.ids.member);
 
@@ -154,6 +154,11 @@ describe('live updates (/core/v1/stream)', () => {
     await owner.hears('assistant');
 
     expect(heard(member.events)).not.toContain('assistant');
+
+    await adminDb()
+      .insert(assistantThreads)
+      .values({ id: newId(), orgId: t.ids.org, userId: t.ids.owner, actsAs: t.ids.owner });
+    await member.hears('assistant');
 
     await Promise.all([owner.close(), member.close()]);
   });

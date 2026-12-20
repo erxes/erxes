@@ -30,6 +30,9 @@ export const paths = {
   assistantAgent: (agent: ChatAgentRef) =>
     `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
+  /** A channel of the team's chat on its own page, with one of its threads open beside it. */
+  channel: (channelId: string, threadId: string | null = null) =>
+    `/channels/${id(channelId)}${threadId ? `?thread=${id(threadId)}` : ''}`,
   /** AI employees: each opens from Home's rail, which lists them. */
   aiTeam: {
     new: '/ai-team/new',

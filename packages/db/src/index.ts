@@ -29,6 +29,7 @@ export {
   assistantReferences,
   assistantSettings,
   assistantSubagents,
+  assistantThreadMembers,
   assistantThreads,
   assistantWorks,
   apiKeys,

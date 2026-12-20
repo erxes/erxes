@@ -213,11 +213,12 @@ describe("an agent's files", () => {
       expect.objectContaining({ ok: false, code: 'FILE_PROTECTED' }),
     ]);
 
-    // The chat's own copy is over the uploaded one for its member, and no one else sees it.
-    expect((await t.owner().assistant.files({ actsAs })).data).toEqual([saved]);
-    expect((await t.member().assistant.files({ actsAs })).data).toEqual([
-      expect.objectContaining({ path: 'notes/targets.md', size: 8 }),
-    ]);
+    // The chat's own copy is newer than the uploaded one, and the team shares the chat.
+    for (const api of [t.member(), t.owner()]) {
+      expect((await api.assistant.files({ actsAs })).data).toEqual([
+        expect.objectContaining({ path: 'notes/targets.md', size: 8 }),
+      ]);
+    }
 
     await t.owner().assistant.deleteFile({ id: saved.id });
   });

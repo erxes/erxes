@@ -28,6 +28,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { saveFile } from '~/lib/files';
 import { useAssistantSettingsPath, useMemoryPath } from './settingsPath';
 import { threadMarkdown } from './exportMarkdown';
+import { useMayDelete } from './sharedChat';
 import { transcriptOf } from './transcriptRows';
 import {
   conversationOptions,
@@ -112,6 +113,7 @@ export const ThreadMenuItems = ({
   children?: React.ReactNode;
 }) => {
   const { t } = useTranslation('assistant');
+  const mayDelete = useMayDelete();
 
   return (
     <>
@@ -128,11 +130,15 @@ export const ThreadMenuItems = ({
         {t('export', 'Export as Markdown')}
       </Menu.Item>
       {children}
-      <Menu.Separator />
-      <Menu.Item variant="destructive" onClick={() => actions.remove(thread)}>
-        <IconTrash />
-        {t('delete', 'Delete')}
-      </Menu.Item>
+      {mayDelete(thread) && (
+        <>
+          <Menu.Separator />
+          <Menu.Item variant="destructive" onClick={() => actions.remove(thread)}>
+            <IconTrash />
+            {t('delete', 'Delete')}
+          </Menu.Item>
+        </>
+      )}
     </>
   );
 };

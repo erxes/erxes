@@ -139,6 +139,57 @@ test("the panel beside an AI employee's chat shows its files and each sub-agent'
   await expect(sheet).toBeHidden();
 });
 
+test('two people write in one chat with an AI employee, and it says who wrote what', async ({
+  page,
+  browser,
+  api,
+  baseURL,
+}) => {
+  const name = `Tuya ${unique()}`;
+  const { id } = await hire(api, name);
+  const main = page.getByRole('main');
+
+  await page.goto(`/ai-team/${id}`);
+  await ask(main, 'Hello there');
+  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
+  await expect(page).toHaveURL(/\?thread=/);
+
+  const teammate = await signInAsNewMember(browser, api);
+  const theirs = teammate.getByRole('main');
+
+  await expect(teammate.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
+  await coreClient(teammate.request, baseURL).auth.onboarded();
+  await teammate.goto(`/ai-team/${id}`);
+  await theirs.getByRole('button', { name: 'Chats', exact: true }).click();
+  await teammate.getByRole('dialog').locator('a[href*="thread="]').click();
+  await expect(theirs.getByText('Hello there')).toBeVisible();
+  await expect(theirs.getByText('You', { exact: true })).toBeHidden();
+
+  // What a teammate writes shows on the owner's screen without a reload.
+  await ask(theirs, 'And hello from me');
+  await expect(theirs.getByText('You', { exact: true })).toBeVisible();
+  await expect(main.getByText('And hello from me')).toBeVisible();
+  await expect(main.getByText('Mia Member', { exact: true })).toBeVisible();
+  await expect(main.getByText('Hello! How can I help?')).toHaveCount(2);
+  await expectAccessible(page);
+
+  await main.getByRole('button', { name: 'Who chatted: 2 people' }).click();
+
+  const people = page.getByRole('dialog', { name: 'Who chatted' });
+
+  await expect(people.getByText('AI employee')).toBeVisible();
+  await expect(people.getByRole('listitem').filter({ hasText: 'Mia Member' })).toContainText(
+    '1 message',
+  );
+  await expectAccessible(page);
+
+  // Who did not start the chat, and manages no AI employee, cannot delete it.
+  await theirs.getByRole('button', { name: 'Chats', exact: true }).click();
+  await teammate.getByRole('dialog').locator('a[href*="thread="]').click({ button: 'right' });
+  await expect(teammate.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+  await expect(teammate.getByRole('menuitem', { name: 'Delete' })).toBeHidden();
+});
+
 test('a member who manages no AI employee chats with one but cannot change it', async ({
   browser,
   api,

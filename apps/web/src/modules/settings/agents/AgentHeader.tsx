@@ -17,6 +17,7 @@ import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
 import { type AgentMode, employeeOf } from './agentModes';
 import { EmployeeChatsSheet } from './EmployeeChatsSheet';
 import type { SavedAgent } from './savedAgent';
+import { ThreadParticipants } from './ThreadParticipants';
 import { useNewEmployeeChat } from './useNewEmployeeChat';
 
 const useModeLabels = (): Record<AgentMode, string> => {
@@ -74,7 +75,7 @@ const ModeTabs = ({
   );
 };
 
-/** The chat's own buttons: an AI employee's earlier chats, and a fresh one. */
+/** The chat's own buttons: who wrote in it, an AI employee's earlier chats, and a fresh one. */
 const ChatActions = ({ saved, onNewTry }: { saved: SavedAgent; onNewTry: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const newChat = useNewEmployeeChat();
@@ -82,6 +83,7 @@ const ChatActions = ({ saved, onNewTry }: { saved: SavedAgent; onNewTry: () => v
 
   return (
     <div className="flex items-center gap-1">
+      {employee && <ThreadParticipants agent={employee} />}
       {employee && <EmployeeChatsSheet agent={employee} />}
       <Button
         variant="ghost"

@@ -16,9 +16,9 @@ import { Button, IconTip, Skeleton } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserAvatar } from '~/components/UserAvatar';
-import { ChannelIcon } from './ChannelIntro';
+import { ChannelIcon } from './ChannelIcon';
 import { chatFullscreenState, type DetailsTab } from './chatState';
+import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
 import { channelTitle, useChatAction } from './useChat';
 
@@ -56,11 +56,10 @@ const PeopleButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () =>
         {shown.length > 0 && (
           <span className="flex -space-x-1.5">
             {shown.map((person) => (
-              <UserAvatar
+              <PersonAvatar
                 key={person.id}
-                name={person.name ?? person.email ?? ''}
-                src={person.avatarUrl}
-                ai={person.kind === 'agent'}
+                person={person}
+                face="xs"
                 ring="sm"
                 className="size-5"
               />
@@ -117,7 +116,8 @@ const FullscreenToggle = () => {
 /**
  * A conversation's title bar: its name and topic, its people, bridges, pins and details; a skeleton
  * while the conversation loads. While the panel is too narrow for the list beside it, it has the
- * way back to the list and the panel's close button.
+ * way back to the list and the panel's close button. On a page of its own (`onClose` null) it has
+ * nothing to close or to widen.
  */
 export const ChannelHeader = ({
   channel,
@@ -128,14 +128,17 @@ export const ChannelHeader = ({
   channel: ChatChannel | undefined;
   onDetails: (tab: DetailsTab) => void;
   onBack: () => void;
-  onClose: () => void;
+  onClose: (() => void) | null;
 }) => {
   const { t } = useTranslation('chat');
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2">
       <div className="contents @2xl/record-panel:hidden">
-        <HeaderAction label={t('all-conversations', 'All conversations')} onClick={onBack}>
+        <HeaderAction
+          label={onClose ? t('all-conversations', 'All conversations') : t('back', 'Back')}
+          onClick={onBack}
+        >
           <IconChevronLeft />
         </HeaderAction>
       </div>
@@ -144,12 +147,16 @@ export const ChannelHeader = ({
       ) : (
         <Skeleton className="mr-auto h-4 w-40" />
       )}
-      <FullscreenToggle />
-      <div className="contents @2xl/record-panel:hidden">
-        <HeaderAction label={t('close', 'Close')} onClick={onClose}>
-          <IconX />
-        </HeaderAction>
-      </div>
+      {onClose && (
+        <>
+          <FullscreenToggle />
+          <div className="contents @2xl/record-panel:hidden">
+            <HeaderAction label={t('close', 'Close')} onClick={onClose}>
+              <IconX />
+            </HeaderAction>
+          </div>
+        </>
+      )}
     </header>
   );
 };

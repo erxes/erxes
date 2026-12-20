@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
@@ -18,13 +18,25 @@ vi.mock('~/modules/auth/session', () => ({
   useCan: () => (action: string) => action !== 'assistant.manage' || member.manages,
   useSession: () => ({
     organization: { country: 'MN', currency: 'MNT' },
-    user: { fullName: 'Saraa Bold' },
+    user: { id: 'user-1', fullName: 'Saraa Bold' },
     permissions: [],
   }),
 }));
 
+const SARAA = { id: 'user-1', name: 'Saraa Bold', email: 'saraa@acme.mn', avatarUrl: null };
+
+const OLIVIA = { id: 'user-2', name: 'Olivia Owner', email: 'olivia@acme.mn', avatarUrl: null };
+
+/** The chats with the employee, which Olivia started and both wrote in. */
+const PEOPLE = [
+  { ...OLIVIA, messageCount: 2, lastMessageAt: AT },
+  { ...SARAA, messageCount: 1, lastMessageAt: AT },
+];
+
 const threadOf = (id: string, actsAs: string | null, updatedAt = AT) => ({
   id,
+  userId: actsAs ? OLIVIA.id : SARAA.id,
+  participants: actsAs ? PEOPLE : [],
   title: 'Unpaid invoices',
   actsAs,
   plugin: null,
@@ -42,24 +54,36 @@ const server = {
   saved: [] as unknown[],
 };
 
-/** A conversation where the member asked and the employee answered. */
+const wrote = (id: number, text: string, sender?: typeof SARAA) => ({
+  id,
+  conversationId: 0,
+  kind: 'assistant.user',
+  data: [...(sender ? [{ type: 'data-sender', data: sender }] : []), { type: 'text', text }],
+});
+
+const answered = (id: number, text: string) => ({
+  id,
+  conversationId: 0,
+  kind: 'pi.assistant',
+  model: [{ role: 'assistant', content: [{ type: 'text', text }] }],
+});
+
+/** Two people ask and the employee answers; the first message is from before chats were shared. */
 const WATCHED = {
   value: {
     conversation: { id: 0 },
     entries: [
-      { id: 1, conversationId: 0, kind: 'assistant.user', data: [{ type: 'text', text: 'Go' }] },
-      {
-        id: 2,
-        conversationId: 0,
-        kind: 'pi.assistant',
-        model: [{ role: 'assistant', content: [{ type: 'text', text: 'Three are unpaid' }] }],
-      },
+      wrote(1, 'Go'),
+      answered(2, 'Three are unpaid'),
+      wrote(3, 'Which ones?', SARAA),
+      answered(4, 'Numbers 4, 8 and 15'),
     ],
     docs: {},
   },
 };
 
 const ANSWERS: Record<string, () => unknown> = {
+  '/core/v1/agents': () => ({ data: [server.agent] }),
   '/core/v1/agents/agent-1': () => server.agent,
   '/core/v1/plugins': () => ({ data: [] }),
   '/core/v1/permissions': () => ({ data: [] }),
@@ -157,6 +181,30 @@ const open = async (path: string, text: string) => {
   );
 };
 
+/** Whether the menu of a chat Olivia started offers to delete it. */
+const deletable = async () => {
+  await open('/ai-team/agent-1?thread=t1', '2 people');
+  await press('Chats');
+  await vi.waitFor(() => expect(button('Conversation actions')).toBeDefined());
+  await press('Conversation actions');
+
+  return vi.waitFor(() => {
+    const items = [...document.querySelectorAll('[role="menuitem"]')];
+
+    expect(items.length).toBeGreaterThan(0);
+
+    return items.some((item) => item.textContent === 'Delete');
+  });
+};
+
+/** The button with everyone's faces, which shows their initials before its name. */
+const pressFaces = () =>
+  act(async () =>
+    [...document.querySelectorAll('button')]
+      .find((each) => each.textContent?.includes('Who chatted: 2 people'))
+      ?.click(),
+  );
+
 describe("an AI employee's chat", () => {
   it('greets a member who manages nothing, with its job and no way to restyle it', async () => {
     const page = await open('/ai-team/agent-1', 'Run your job now');
@@ -213,6 +261,46 @@ describe("an AI employee's chat", () => {
       expect.stringMatching(/^\d{1,2}:\d{2} [AP]M$/),
       expect.stringMatching(/^Dec 19, \d{1,2}:\d{2} [AP]M$/),
     ]);
+  });
+
+  it('says who wrote each message, and names the employee over its answers', async () => {
+    const page = await open('/ai-team/agent-1?thread=t1', 'Numbers 4, 8 and 15');
+    const transcript = [...page.querySelectorAll('ol')].at(-1);
+    const turns = [...(transcript?.children ?? [])].map((turn) => turn.textContent);
+
+    // The last row is for what the employee does now, which is nothing.
+    expect(turns.slice(0, -1)).toEqual([
+      expect.stringMatching(/Olivia Owner.*Go$/),
+      expect.stringMatching(/^Desk.*Three are unpaid/),
+      expect.stringMatching(/Saraa Bold.*You.*Which ones\?$/),
+      expect.stringMatching(/^Desk.*Numbers 4, 8 and 15/),
+    ]);
+  });
+
+  it('lists who chatted, with how much each wrote', async () => {
+    await open('/ai-team/agent-1?thread=t1', '2 people');
+    await pressFaces();
+
+    const list = await vi.waitFor(() => {
+      const rows = document.querySelectorAll('[role="dialog"] li');
+
+      expect(rows).toHaveLength(3);
+
+      return [...rows].map((row) => row.textContent);
+    });
+
+    expect(list).toEqual([
+      'DeskAI employee',
+      expect.stringMatching(/Olivia Owner.*olivia@acme\.mn2 messages/),
+      expect.stringMatching(/Saraa BoldYou.*saraa@acme\.mn1 message/),
+    ]);
+  });
+
+  it('offers to delete a chat only to who started it and to managers', async () => {
+    await expect(deletable()).resolves.toBe(false);
+    unmount();
+    member.manages = true;
+    await expect(deletable()).resolves.toBe(true);
   });
 
   it("leaves a chat that is not this employee's to the assistant's page", async () => {

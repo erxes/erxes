@@ -15,6 +15,7 @@ const BUDGET_KB: Record<string, number> = {
   'auth/ConnectAppPage': 745,
   'automations/AutomationsRoutes': 825,
   'broadcasts/BroadcastsRoutes': 775,
+  'chat/ChannelPage': 775,
   'contacts/ContactsRoutes': 855,
   'dataExtensions/records/ObjectsRoutes': 780,
   'home/HomePage': 780,

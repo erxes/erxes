@@ -21,6 +21,7 @@ import {
 import { discardFile, readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
 import { oneRow } from '~/lib/rows';
 import { teamAgentOf } from './teamAgent';
+import { sharedThread } from './threads.service';
 
 const PREVIEW_BYTES = 256 * 1024;
 
@@ -44,8 +45,9 @@ const ownerOf = async (client: Db, actsAs: string | null | undefined): Promise<A
 };
 
 /**
- * Stored still, and either uploaded for every chat or written in a chat of the caller's: an AI
- * employee's chats are private to the member who has them, and so are the files made in one.
+ * Stored still, and either uploaded for every chat or written in one the caller reads: the team
+ * shares an AI employee's chats, and the files made in one. The assistant's stay its member's, as do
+ * those of an AI employee's work and replies.
  */
 const openToCaller = () =>
   and(
@@ -53,7 +55,7 @@ const openToCaller = () =>
     or(
       isNull(agentFiles.threadId),
       and(
-        eq(assistantThreads.userId, caller('user').userId),
+        or(eq(assistantThreads.userId, caller('user').userId), sharedThread()),
         sql`${agentFiles.updatedAt} > now() - make_interval(days => ${WORKSPACE_FILES.days})`,
       ),
     ),

@@ -1,11 +1,14 @@
 import { isApiError, messageOf } from '@erxes/core-contract/client';
+import { cn } from 'erxes-ui';
 import { use } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { AgentDown, AgentRefused } from './AgentParts';
 import { ChatAgentContext } from './chatAgent';
 import { KeyNotice } from './EmptyState';
 import { ChatFailure, OutOfCredits } from './RunNotices';
 import type { TranscriptFailure } from './runFailure';
+import { useSharedChat } from './sharedChat';
 import { WorkingRow } from './Transcript';
 import type { useConversation } from './useConversation';
 
@@ -50,11 +53,15 @@ type FooterView = Pick<
 export const TranscriptFooter = ({ view }: { view: FooterView }) => {
   const { t } = useTranslation('assistant');
   const { transcript, watch } = view;
+  const shared = useSharedChat();
 
   return (
     <>
       {view.busy && transcript.messages.at(-1)?.role !== 'assistant' && (
-        <WorkingRow label={t('working', 'Working on it…')} />
+        <div className={cn('flex flex-col gap-2', shared && BESIDE_FACE)}>
+          <AgentByline />
+          <WorkingRow label={t('working', 'Working on it…')} />
+        </div>
       )}
       {transcript.failure && <RunFailure failure={transcript.failure} />}
       {view.sendError && <SendFailure error={view.sendError} onRetry={view.retry} />}

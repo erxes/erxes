@@ -15,6 +15,7 @@ import {
   usePeriodHeadings,
   useThreadPages,
 } from '../HistoryDialog';
+import { ParticipantFaces } from '../ParticipantFaces';
 import {
   type ThreadActionsApi,
   ThreadMenuItems,
@@ -123,6 +124,9 @@ const ChatRow = ({
           >
             {agent && <AgentTile agent={agent} size="sm" />}
             <span className="min-w-0 flex-1 truncate">{title}</span>
+            {thread.participants.length > 0 && (
+              <ParticipantFaces people={thread.participants} max={3} className="size-4" />
+            )}
             {showTime && <ChatTime at={thread.updatedAt} />}
           </Link>
         </ContextMenu.Trigger>
@@ -165,7 +169,7 @@ export interface ChatListProps {
   onOpen: () => void;
 }
 
-/** The member's chats, grouped by when they were last active, or the matches of a search. */
+/** The chats `filter` keeps of those the member sees, grouped by when they were last active, or the matches of a search. */
 export const ChatList = ({
   search,
   filter,

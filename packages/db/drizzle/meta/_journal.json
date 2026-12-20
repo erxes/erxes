@@ -1429,6 +1429,13 @@
       "when": 1797787508977,
       "tag": "0203_agent_files_and_subagents",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797788327498,
+      "tag": "0204_shared_employee_threads",
+      "breakpoints": true
     }
   ]
 }

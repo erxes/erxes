@@ -26,12 +26,17 @@ const useSidepanelState = (opensOnFiles: boolean) => {
   const state =
     docked && threadId !== null && sub !== null ? withTab(kept, subagentTab(threadId, sub)) : kept;
 
-  const active = activeBeside(state, threadId);
+  /** Whether the panel shows the tab: on a narrow screen a session has the chat's place instead. */
+  const fits = (tab: SidepanelTab) => docked || tab.kind !== 'subagent';
+
+  const front = activeBeside(state, threadId);
+  const active = front && fits(front) ? front : null;
   const tabs = tabsBeside(state, threadId);
 
   const change = (next: SidepanelState) => {
-    const front = activeBeside(next, threadId);
-    const nextSub = front?.kind === 'subagent' ? front.conversationId : null;
+    const nextFront = activeBeside(next, threadId);
+
+    const nextSub = docked && nextFront?.kind === 'subagent' ? nextFront.conversationId : null;
 
     setKept(next);
 
@@ -59,8 +64,15 @@ const useSidepanelState = (opensOnFiles: boolean) => {
     close: () => change({ ...state, open: false }),
     /** Closes the panel, or opens it where it was: on the files the first time. */
     toggle: () => {
-      if (active) change({ ...state, open: false });
-      else change(tabs.length ? { ...state, open: true } : withTab(state, FILES_TAB));
+      if (active) {
+        change({ ...state, open: false });
+
+        return;
+      }
+
+      const last = activeBeside({ ...state, open: true }, threadId);
+
+      change(withTab(state, last && fits(last) ? last : (tabs.findLast(fits) ?? FILES_TAB)));
     },
   };
 };

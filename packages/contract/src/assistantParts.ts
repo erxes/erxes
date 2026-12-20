@@ -128,6 +128,19 @@ export const AssistantAutomation = z.object({
 
 export type AssistantAutomation = z.infer<typeof AssistantAutomation>;
 
+/**
+ * Who wrote a message in a chat the team shares (`data-sender`). Core adds it, so it is not one of
+ * `ASSISTANT_DATA_PARTS`: a message that arrives with one is refused.
+ */
+export const AssistantSender = z.object({
+  id: Id,
+  name: z.string(),
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+});
+
+export type AssistantSender = z.infer<typeof AssistantSender>;
+
 export const ASSISTANT_DATA_PARTS = {
   mentions: AssistantMentions,
   page: AssistantPage,

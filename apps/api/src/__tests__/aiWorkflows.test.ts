@@ -64,7 +64,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     expect(data.filter((item) => item.id !== id).every((item) => item.kind === 'flow')).toBe(true);
   });
 
-  it('has the AI employee do the goal as the member, in a chat of theirs', async () => {
+  it('has the AI employee do the goal as the member, in a chat the team sees', async () => {
     model.script(() => ({ text: '12 customers joined this week.' }));
 
     const { id } = await aiWorkflow('Weekly customers');
@@ -81,10 +81,11 @@ describe('AI workflows', { timeout: 120_000 }, () => {
       link: `/ai-team/${employeeId}?thread=${threadId}`,
     });
 
-    await expect(t.owner().assistant.thread({ id: threadId })).resolves.toMatchObject({
-      title: 'Weekly customers',
-    });
-    await expect(t.member().assistant.thread({ id: threadId })).rejects.toMatchObject({
+    const shown = { title: 'Weekly customers', userId: t.ids.owner };
+
+    await expect(t.owner().assistant.thread({ id: threadId })).resolves.toMatchObject(shown);
+    await expect(t.member().assistant.thread({ id: threadId })).resolves.toMatchObject(shown);
+    await expect(t.other().assistant.thread({ id: threadId })).rejects.toMatchObject({
       status: 404,
     });
 

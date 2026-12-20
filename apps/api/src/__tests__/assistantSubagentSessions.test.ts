@@ -172,9 +172,20 @@ describe('sub-agent sessions', () => {
       15_000,
     );
 
-    expect((await t.owner().assistant.subagents({ threadId })).data).toEqual([
-      expect.objectContaining({ actsAs: employee.userId, title: 'Gather orders' }),
-    ]);
+    // The team shares the chat, and the sub-agent's session with it.
+    for (const api of [t.owner(), t.member()]) {
+      const { data } = await api.assistant.subagents({ threadId });
+
+      expect(data).toEqual([
+        expect.objectContaining({ actsAs: employee.userId, title: 'Gather orders' }),
+      ]);
+
+      const conversationId = data[0]?.conversationId;
+      const { entries } = await api.assistant.entries({ id: threadId, conversationId });
+
+      expect(JSON.stringify(entries)).toContain('Gathered.');
+    }
+
     expect((await t.owner().agents.list({})).data).toHaveLength(team);
 
     await t.owner().assistant.removeThread({ id: threadId });

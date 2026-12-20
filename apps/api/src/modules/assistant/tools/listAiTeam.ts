@@ -8,14 +8,14 @@ import { agentTool } from '~/modules/agents/tool';
 import { listAutomations } from '~/modules/automations/automations.service';
 import { asMember, clipped, selectEmployees, type TeamScope } from './aiTeam';
 import { aiStepOf } from './employeeWorkflows';
-import { ownThread } from '../threads.service';
+import { sharedThread } from '../threads.service';
 
 /** The newest chats and works of each employee it answers. */
 const RECENT = 5;
 
 const TEXT_MAX = 600;
 
-/** The member's newest chats with each of these AI employees. */
+/** The team's newest chats with each of these AI employees. */
 const recentChats = async (tx: Db, employeeIds: string[]) => {
   const { id, title, actsAs, updatedAt } = assistantThreads;
 
@@ -30,7 +30,7 @@ const recentChats = async (tx: Db, employeeIds: string[]) => {
       ),
     })
     .from(assistantThreads)
-    .where(and(ownThread(), inArray(actsAs, employeeIds)))
+    .where(and(sharedThread(), inArray(actsAs, employeeIds)))
     .as('ranked');
 
   return tx.select().from(ranked).where(lte(ranked.rank, RECENT)).orderBy(desc(ranked.updatedAt));
@@ -122,7 +122,7 @@ const teamOf = async (tx: Db, memberId: string, seesWorkflows: boolean) => {
 export const listAiTeam = (team: TeamScope) =>
   agentTool({
     name: 'listAiTeam',
-    description: `The organisation's active AI employees: what each is told to do, its AI workflows (null when the member may not see automations) with their next runs in UTC, and the member's ${RECENT} newest chats and record works with it. Call it before you pick, schedule or hand work to an AI employee.`,
+    description: `The organisation's active AI employees: what each is told to do, its AI workflows (null when the member may not see automations) with their next runs in UTC, the team's ${RECENT} newest chats with it and the ${RECENT} newest record works the member gave it. Call it before you pick, schedule or hand work to an AI employee.`,
     input: z.object({}),
     replay: 'safe',
     outputLimits: { maxBytes: 256 * 1024 },

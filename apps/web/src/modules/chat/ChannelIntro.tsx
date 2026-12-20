@@ -1,24 +1,9 @@
 import type { ChatChannel } from '@erxes/core-contract';
-import { IconHash, IconLock, IconSpeakerphone } from '@tabler/icons-react';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { UserAvatar } from '~/components/UserAvatar';
+import { ChannelIcon } from './ChannelIcon';
+import { PersonAvatar } from './PersonAvatar';
 import { channelTitle } from './useChat';
-
-/** The mark of a channel: private, announcement, or a plain #. */
-export const ChannelIcon = ({
-  channel,
-  className,
-}: {
-  channel: Pick<ChatChannel, 'visibility' | 'posting'>;
-  className?: string;
-}) => {
-  if (channel.visibility === 'private') return <IconLock className={className} />;
-
-  if (channel.posting === 'admins') return <IconSpeakerphone className={className} />;
-
-  return <IconHash className={className} />;
-};
 
 /** What the top of a conversation says before its first message. */
 export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
@@ -31,14 +16,7 @@ export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
       <div className="flex flex-col gap-3 px-5 pt-10 pb-6">
         <div className="flex -space-x-2">
           {channel.people.slice(0, 4).map((person) => (
-            <UserAvatar
-              key={person.id}
-              name={person.name ?? person.email ?? ''}
-              src={person.avatarUrl}
-              ai={person.kind === 'agent'}
-              ring="lg"
-              className="size-14"
-            />
+            <PersonAvatar key={person.id} person={person} face="lg" ring="lg" className="size-14" />
           ))}
         </div>
         <h2 className="text-xl font-semibold text-foreground">{channelTitle(channel)}</h2>

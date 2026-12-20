@@ -10,6 +10,7 @@ import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
 import { agentCaller, teamAgentOf } from './teamAgent';
+import { noteMessage } from './threadMembers.service';
 
 const log = logger.child({ component: 'assistant' });
 
@@ -32,6 +33,8 @@ export const askTeamAgent = async (
     check?: (tx: Db) => Promise<unknown>;
     threadId?: string | undefined;
     background?: boolean;
+    /** The member sends it in a chat the team shares, which counts it as theirs. */
+    fromMember?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
   },
@@ -60,16 +63,18 @@ export const askTeamAgent = async (
 
   const threadId = task.threadId ?? newId();
 
-  if (!task.threadId)
-    await withOrg(orgId, (tx) =>
-      tx.insert(assistantThreads).values({
+  await withOrg(orgId, async (tx) => {
+    if (!task.threadId)
+      await tx.insert(assistantThreads).values({
         id: threadId,
         userId: memberId,
         actsAs: task.agentId,
         title: task.title,
         background: task.background ?? false,
-      }),
-    );
+      });
+
+    if (task.fromMember) await noteMessage(tx, threadId, memberId);
+  });
 
   const stop = () => stopReply(orgId, threadId);
 

@@ -33,7 +33,9 @@ export const assistantThreads = pgTable(
   {
     id: text().primaryKey(),
     orgId: orgIdColumn(),
+    /** Who started it. */
     userId: text().notNull(),
+    /** The AI employee it is with: the whole team shares the chat. Null: the member's own assistant. */
     actsAs: text(),
     plugin: text(),
     agentKey: text(),
@@ -63,6 +65,10 @@ export const assistantThreads = pgTable(
       table.updatedAt.desc(),
       table.id.desc(),
     ),
+    // The team's chats with one AI employee, whoever started them.
+    index('core_assistant_threads_acts_as_updated_idx')
+      .on(table.orgId, table.actsAs, table.updatedAt.desc(), table.id.desc())
+      .where(sql`${table.actsAs} IS NOT NULL AND NOT ${table.background}`),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],

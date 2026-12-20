@@ -58,6 +58,16 @@
     "access": "Чи юунд хандаж чадах вэ?",
     "access-ask": "Юунд хандаж чадахаа болон одоо ямар ажлын урсгал ажиллуулж байгаагаа товчил."
   },
+  "participants": {
+    "title": "Хэн бичсэн бэ",
+    "count_one": "{{count}} хүн",
+    "count_other": "{{count}} хүн",
+    "messages_one": "{{count}} мессеж",
+    "messages_other": "{{count}} мессеж",
+    "started": "Ярилцлагыг эхлүүлсэн",
+    "you": "Та",
+    "teammate": "Багийн гишүүн"
+  },
   "workflow-run": {
     "label": "Ажлын урсгал ажилласан",
     "prompt": "Заавар"

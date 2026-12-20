@@ -62,7 +62,7 @@ export const agentFilesContract = {
       method: 'GET',
       path: '/assistant/files',
       summary: "List an agent's files",
-      description: `The files of an AI employee (actsAs, its team member id; 404 when it is not active), or without actsAs of the signed-in member's assistant, the latest ${AGENT_FILES_MAX} first. Those uploaded for every chat (threadId null) and those its chats with the member wrote; a path written more than once gives its latest file. writtenBySubagent is the title of the sub-agent that wrote the file`,
+      description: `The files of an AI employee (actsAs, its team member id; 404 when it is not active), or without actsAs of the signed-in member's assistant, the latest ${AGENT_FILES_MAX} first. Those uploaded for every chat (threadId null) and those written in its chats, which the team shares for an AI employee; a path written more than once gives its latest file. writtenBySubagent is the title of the sub-agent that wrote the file`,
     })
     .input(Owner)
     .output(z.object({ data: z.array(AgentFile).max(AGENT_FILES_MAX) })),

@@ -178,6 +178,27 @@ describe('the panel beside a chat', () => {
     await vi.waitFor(() => expect(window.location.search).toBe('?thread=chat-1'));
   });
 
+  it('does not cover the chat with a session once the screen is narrow', async () => {
+    const page = await open('?thread=chat-1');
+    const { paths } = await import('~/lib/paths');
+
+    await press('Side panel');
+    await add('Sub-agents');
+    await seen(page, 'Score leads');
+    await act(async () =>
+      page.querySelectorAll<HTMLElement>('ul[aria-label="Sub-agents"] button')[1]?.click(),
+    );
+    await seen(page, 'Session 21 is done.');
+    await vi.waitFor(() => expect(window.location.search).toBe('?thread=chat-1&sub=21'));
+
+    server.wide = false;
+    await go(paths.aiTeam.thread('agent-1', 'chat-1'));
+    expect(tabsOf()).toEqual([]);
+
+    await press('Side panel');
+    await vi.waitFor(() => expect(tabsOf()).toEqual(['Files', '[Sub-agents]', 'Score leads']));
+  });
+
   it("leaves another chat's sub-agent out, and shows it again beside its own chat", async () => {
     const page = await open('?thread=chat-1&sub=21');
     const { paths } = await import('~/lib/paths');

@@ -1,5 +1,6 @@
 import { stored } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
+import { createContext, use } from 'react';
 import { z } from 'zod';
 
 /** The tabs of a conversation's details. */
@@ -34,21 +35,32 @@ const ChatView = z.object({
 
 type ChatView = z.infer<typeof ChatView>;
 
+export interface ChatNav extends ChatView {
+  home: () => void;
+  openChannel: (channelId: string, thread?: string | null) => void;
+  openThread: (thread: string | null) => void;
+  showDetails: (details: DetailsTab | null) => void;
+}
+
 const HOME: ChatView = { channelId: null, thread: null, details: null };
 
 const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
 
+/** What moves a conversation on its own page, which its address names; null in the chat panel. */
+export const ChatNavContext = createContext<ChatNav | null>(null);
+
 /** Where chat is, and the ways to move in it. */
-export const useChatNav = () => {
+export const useChatNav = (): ChatNav => {
+  const page = use(ChatNavContext);
   const [view, setView] = useAtom(chatViewState);
 
-  return {
-    ...view,
-    home: () => setView(HOME),
-    openChannel: (channelId: string, thread: string | null = null) =>
-      setView({ channelId, thread, details: null }),
-    openThread: (thread: string | null) => setView((now) => ({ ...now, thread, details: null })),
-    showDetails: (details: DetailsTab | null) =>
-      setView((now) => ({ ...now, thread: null, details })),
-  };
+  return (
+    page ?? {
+      ...view,
+      home: () => setView(HOME),
+      openChannel: (channelId, thread = null) => setView({ channelId, thread, details: null }),
+      openThread: (thread) => setView((now) => ({ ...now, thread, details: null })),
+      showDetails: (details) => setView((now) => ({ ...now, thread: null, details })),
+    }
+  );
 };

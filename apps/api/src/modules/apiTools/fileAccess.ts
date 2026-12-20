@@ -2,7 +2,7 @@ import type { ModelRef } from '@earendil-works/pi-durable';
 import { type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import { decideKeyCall } from '~/http/access';
-import type { UsedBy } from '~/modules/agents/agent';
+import { type UsedByNow, usedByNow } from '~/modules/agents/agent';
 import {
   type AgentFilesOfThread,
   uploadedFilesOf,
@@ -16,7 +16,7 @@ export type FileAccessMember = Extract<Caller, { type: 'user' }>;
 export interface FileAccessScope {
   caller: () => Promise<FileAccessMember | null>;
   orgId: string;
-  usedBy?: UsedBy;
+  usedBy?: UsedByNow;
   stopped?: AbortSignal | undefined;
   runsOn?: (() => Promise<ModelRef | undefined>) | undefined;
   /** The agent whose files the chat reads with its own workspace's, and lists its own among. */
@@ -53,7 +53,11 @@ export const readOwnFile = async (scope: FileAccessScope, id: string) => {
 
   if (!file) return UNAVAILABLE;
 
-  return enterScope(member, scope.orgId, () => heldFileText(scope.orgId, file, scope));
+  const usedBy = scope.usedBy && (await usedByNow(scope.usedBy));
+
+  return enterScope(member, scope.orgId, () =>
+    heldFileText(scope.orgId, file, { ...scope, usedBy }),
+  );
 };
 
 export const readOwnFileBytes = async (scope: FileAccessScope, id: string, maxBytes?: number) => {

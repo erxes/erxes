@@ -30,7 +30,9 @@ const imagesIn = (content: ChatRequest['messages'][number]['content']) =>
 /** What the fake model was asked last, and what the tools have answered since. */
 export const turnOf = (request: ChatRequest) => {
   const start = request.messages.findLastIndex((message) => message.role === 'user');
-  const [asked = '', ...context] = textsOf(request.messages[start]?.content ?? null);
+  const texts = textsOf(request.messages[start]?.content ?? null);
+  // In a shared chat a line that names the sender comes before the words.
+  const [asked = '', ...context] = texts[0]?.startsWith('[From: ') ? texts.slice(1) : texts;
   const after = request.messages.slice(start + 1);
 
   const results = after

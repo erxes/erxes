@@ -27,13 +27,13 @@ import { readRecord, UNAVAILABLE } from './records';
 import { findReference } from './references.service';
 import { getSettings, updateSettings } from './settings.service';
 import { listSubagents } from './subagents.service';
-import { findThread, listThreads, updateThread } from './threads.service';
+import { listThreads, readThread, updateThread } from './threads.service';
 
 export const assistantRouter = {
   providers: scoped.assistant.providers.handler(() => listProviders(db())),
   models: unscoped.assistant.models.handler(() => listModels()),
   threads: scoped.assistant.threads.handler(({ input }) => listThreads(db(), input)),
-  thread: scoped.assistant.thread.handler(({ input }) => findThread(db(), input.id)),
+  thread: scoped.assistant.thread.handler(({ input }) => readThread(db(), input.id)),
   send: unscoped.assistant.send.handler(({ input }) => sendMessage(input)),
   watch: unscoped.assistant.watch.handler(({ input, signal, context }) => {
     // An event stream: the web image's nginx would buffer it under /core/ (apps/web/deploy).

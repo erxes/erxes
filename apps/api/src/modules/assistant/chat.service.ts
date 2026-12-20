@@ -1,5 +1,5 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
-import type { AssistantSendRequest } from '@erxes/core-contract';
+import type { AssistantMessagePart, AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
 import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -23,7 +23,8 @@ import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
 import { conversationIn, stopSubagents } from './subagents.service';
 import { teamAgentOf } from './teamAgent';
-import { findThread, openThread, removeThread } from './threads.service';
+import { isShared, noteMessage, senderOf, senderPart } from './threadMembers.service';
+import { findThread, openThread, removableThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
 const TITLE_INSTRUCTIONS =
@@ -61,7 +62,10 @@ const threadAgent = ({ id, orgId, plugin, agentKey, instance }: Thread) =>
       }
     : { agent: agentNamed(ASSISTANT_AGENT), scope: { orgId, key: id } };
 
-const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+/** The tokens count for the member who sends the message, in a shared chat too. */
+const threadUsedBy = ({ plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+  const { userId } = caller('user');
+
   if (employeeId) return { source: 'agent', agentId: employeeId, userId };
 
   return plugin && agentKey
@@ -175,11 +179,15 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       .set({ updatedAt: sql`now()` })
       .where(eq(assistantThreads.id, row.id));
 
+    const sender: AssistantMessagePart[] = isShared(row)
+      ? [senderPart(await senderOf(tx, caller('user').userId))]
+      : [];
+
     return {
       thread: row,
       usedBy: ran,
       picked: usable,
-      parts: await withTurnContext(tx, row.id, request.message.parts, turn),
+      parts: [...sender, ...(await withTurnContext(tx, row.id, request.message.parts, turn))],
     };
   });
 
@@ -215,6 +223,9 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     throw error;
   });
+
+  if (isShared(thread))
+    await withOrg(orgId, (tx) => noteMessage(tx, thread.id, caller('user').userId));
 
   if (thread.title === null) {
     const prompt = parts
@@ -276,7 +287,7 @@ export const stopThread = async (client: Db, id: string) => {
 
 /** Deletes a thread with its conversation. */
 export const deleteThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await findThread(client, id));
+  const { agent, scope } = threadAgent(await removableThread(client, id));
 
   await removeAgent(client, agent, scope);
 

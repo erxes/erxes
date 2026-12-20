@@ -70,6 +70,16 @@ const AgentPage = lazyNamed(
   'AgentPage',
 );
 
+// Chat's words load beside its code, as they do for its panel.
+const ChannelPage = lazyNamed(async () => {
+  const [page] = await Promise.all([
+    import('~/modules/chat/ChannelPage'),
+    i18n.loadNamespaces('chat'),
+  ]);
+
+  return page;
+}, 'ChannelPage');
+
 const NotificationsPage = lazyNamed(
   () => import('~/modules/notifications/NotificationsPage'),
   'NotificationsPage',
@@ -125,6 +135,7 @@ export const AppRoutes = () => (
         <Route index element={<StartRoute home={<HomePage />} />} />
         <Route path="ai-team/new" element={<NewAgentPage />} />
         <Route path="ai-team/:id" element={<AgentPage />} />
+        <Route path="channels/:channelId" element={<ChannelPage />} />
       </Route>
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />

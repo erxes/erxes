@@ -14,6 +14,8 @@ import { CopyButton } from './CopyButton';
 import { MessageAttachments } from './MessageAttachments';
 import { MessageText } from './MessageText';
 import { RecordChip } from './RecordChip';
+import { senderOf, useSharedChat } from './sharedChat';
+import { TeamMessage } from './TeamMessage';
 import { userText } from './transcriptRows';
 import { pickedRecord } from './ui/components/values';
 import { WorkflowRunBanner } from './WorkflowRunBanner';
@@ -115,8 +117,22 @@ export const UserMessage = ({
 }) => {
   const text = userText(parts);
   const automation = automationOf(parts);
+  const shared = useSharedChat();
 
   if (automation) return <WorkflowRunBanner automation={automation} prompt={text} />;
+
+  if (shared && !postedBy) {
+    return (
+      <TeamMessage
+        sender={senderOf(parts) ?? shared.starter}
+        parts={parts}
+        text={text}
+        words={<MessageText text={text} mentions={mentionsOf(parts)} />}
+      >
+        <ActionValues parts={parts} />
+      </TeamMessage>
+    );
+  }
 
   return (
     <div className="flex flex-col items-end gap-1.5">

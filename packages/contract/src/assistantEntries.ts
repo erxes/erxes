@@ -82,8 +82,8 @@ export const assistantEntriesContract = {
     .route({
       method: 'GET',
       path: '/assistant/subagents',
-      summary: 'List my sub-agents',
-      description: `The temporary sub-agents that work, or worked, on tasks delegated in the signed-in member's conversations, the latest first, at most ${ASSISTANT_SUBAGENTS_MAX}. threadId keeps one conversation's, and status one status: working when neither is given. actsAs is the AI employee that delegated, null for the assistant`,
+      summary: 'List sub-agents',
+      description: `The temporary sub-agents that work, or worked, on tasks delegated in the conversations the signed-in member sees (their own with the assistant, everyone's with the AI employees), the latest first, at most ${ASSISTANT_SUBAGENTS_MAX}. threadId keeps one conversation's, and status one status: working when neither is given. actsAs is the AI employee that delegated, null for the assistant`,
     })
     .input(AssistantSubagentsQuery)
     .output(z.object({ data: z.array(AssistantSubagent).max(ASSISTANT_SUBAGENTS_MAX) })),

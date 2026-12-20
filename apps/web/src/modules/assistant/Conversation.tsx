@@ -17,6 +17,7 @@ import { CompactWelcome } from './CompactWelcome';
 import { Composer, type ComposerBlock, useFileDrop } from './Composer';
 import { DropOverlay } from './ComposerAttachments';
 import { usePageContext } from './PageContextChip';
+import { SharedChatContext, useChatSharing } from './sharedChat';
 import { SubagentSessions } from './SubagentLink';
 import { Transcript } from './Transcript';
 import { TranscriptFooter } from './TranscriptFooter';
@@ -168,6 +169,7 @@ export const Conversation = ({
   const { transcript } = view;
   const agent = useChatAgent(view.agent);
   const talker = useTalker(agent, teamAgent);
+  const shared = useChatSharing(view.thread.data, teamAgent);
   const block = keyBlock(view, teamAgent);
   const [winking, setWinking] = useState(false);
   const welcomeTab = useAtomValue(assistantWelcomeTabState);
@@ -199,12 +201,14 @@ export const Conversation = ({
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {!empty && (
           <SubagentSessions threadId={tab.threadId} agentId={teamAgent?.id}>
-            <Transcript
-              messages={transcript.messages}
-              history={view.history}
-              footer={<TranscriptFooter view={view} />}
-              actions={view.actions}
-            />
+            <SharedChatContext value={shared}>
+              <Transcript
+                messages={transcript.messages}
+                history={view.history}
+                footer={<TranscriptFooter view={view} />}
+                actions={view.actions}
+              />
+            </SharedChatContext>
           </SubagentSessions>
         )}
         {empty && compact && <CompactWelcome {...starters} winking={winking} />}

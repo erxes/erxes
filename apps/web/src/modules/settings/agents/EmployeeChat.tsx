@@ -11,9 +11,10 @@ import { useThread } from '~/modules/assistant/useThread';
 import { useNewEmployeeChat } from './useNewEmployeeChat';
 
 /**
- * A member's chat with an AI employee: the assistant's own chat, acting as the employee. The
- * address names it (`?thread=<id>`), and without one it is blank; `&sub=<conversation>` shows the
- * session of a sub-agent the chat started in the panel beside it, or on a narrow screen in its place.
+ * The team's chat with an AI employee: the assistant's own chat, acting as the employee, where any
+ * member may read and write. The address names it (`?thread=<id>`), and without one it is blank;
+ * `&sub=<conversation>` shows the session of a sub-agent the chat started in the panel beside it, or
+ * on a narrow screen in its place.
  */
 export const EmployeeChat = ({
   agent,
@@ -28,7 +29,7 @@ export const EmployeeChat = ({
   const { docked } = useSidepanel();
   const { key, adopt } = useChatKey(threadId, (blankKey) => `${blankKey}:${agent.id}`);
 
-  // Someone else's chat in this one's address: the assistant's page shows any of them.
+  // A chat with someone else in this one's address: the assistant's page shows any of them.
   if (threadId && thread && thread.actsAs !== agent.userId) {
     const shown =
       sub === null ? paths.assistantThread(threadId) : paths.assistantSubagent(threadId, sub);

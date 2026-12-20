@@ -10,7 +10,8 @@ export const ASSISTANT_ACCESS = {
   'assistant.watch': needs('assistant.chat'),
   'assistant.entries': needs('assistant.chat'),
   'assistant.subagents': needs('assistant.chat'),
-  // An AI employee's files are its team's; a file from a chat is its member's, checked on the record.
+  // An AI employee's chats and files are the team's; the assistant's are its member's, checked on
+  // the record. So is who deletes a shared chat: its creator or assistant.manage.
   'assistant.files': needs('assistant.chat'),
   'assistant.fileContent': needs('assistant.chat'),
   'assistant.saveFile': needs('assistant.chat'),

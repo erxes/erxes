@@ -2,13 +2,22 @@ import type { ChatChannel } from '@erxes/core-contract';
 import { memberQueries, orpc } from '@erxes/core-contract/client';
 import { IconCompass, IconPlus, IconUsersGroup } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { cn, IconTip, isAiMember, memberName, Sidebar } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { cn, IconTip, memberName, Sidebar } from 'erxes-ui';
+import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
-import { ChannelIcon } from './ChannelIntro';
+import { ChannelIcon } from './ChannelIcon';
 import { useChatNav } from './chatState';
+import { PersonAvatar } from './PersonAvatar';
+import { isUnread, UnreadBadge } from './UnreadBadge';
 import { channelTitle, useChatAction } from './useChat';
+
+/** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */
+const PersonMark = ({ person }: { person: ComponentProps<typeof PersonAvatar>['person'] }) => (
+  <span className="flex size-4 shrink-0 items-center justify-center">
+    <PersonAvatar person={person} face="xs" className="size-4" />
+  </span>
+);
 
 const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
   if (channel.kind === 'channel') return <ChannelIcon channel={channel} />;
@@ -17,13 +26,10 @@ const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
 
   const person = channel.people[0];
 
-  return (
-    <UserAvatar
-      name={person?.name ?? person?.email ?? '?'}
-      src={person?.avatarUrl}
-      ai={person?.kind === 'agent'}
-      className="size-4"
-    />
+  return person ? (
+    <PersonMark person={person} />
+  ) : (
+    <UserAvatar name="?" className="size-4 shrink-0" />
   );
 };
 
@@ -37,7 +43,7 @@ const ConversationRow = ({
   onOpen: () => void;
 }) => {
   const { t } = useTranslation('chat');
-  const unread = channel.unreadCount > 0 || channel.mentionCount > 0;
+  const unread = isUnread(channel);
   const title = channelTitle(channel) || t('just-you', 'Just you');
 
   return (
@@ -59,18 +65,7 @@ const ConversationRow = ({
           {title}
         </span>
       </Sidebar.MenuButton>
-      {channel.mentionCount > 0 && (
-        <Sidebar.MenuBadge>
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-semibold text-destructive-foreground">
-            {channel.mentionCount}
-          </span>
-        </Sidebar.MenuBadge>
-      )}
-      {channel.mentionCount === 0 && channel.unreadCount > 0 && (
-        <Sidebar.MenuBadge>
-          <span className="size-2 rounded-full bg-primary" />
-        </Sidebar.MenuBadge>
-      )}
+      <UnreadBadge channel={channel} />
     </Sidebar.MenuItem>
   );
 };
@@ -124,12 +119,7 @@ const AgentsSection = () => {
       {agents.map((agent) => (
         <Sidebar.MenuItem key={agent.id}>
           <Sidebar.MenuButton onClick={() => open.mutate({ userIds: [agent.id] })}>
-            <UserAvatar
-              name={memberName(agent)}
-              src={agent.avatarUrl}
-              ai={isAiMember(agent)}
-              className="size-4"
-            />
+            <PersonMark person={{ ...agent, name: memberName(agent) }} />
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               {memberName(agent)}
             </span>

@@ -15,6 +15,7 @@ import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
 import { useEmployees, useStateCaption } from '../useEmployees';
+import { RailChannels } from './RailChannels';
 import { WorkingSubagents } from './WorkingSubagents';
 
 /** An AI employee's row of two lines: its name, and under it what it does now. */
@@ -174,12 +175,13 @@ const Workspace = () => {
 };
 
 /**
- * Home's sidebar, in the order a member needs it: today and their own assistant, the AI employees
- * the team shares, then the apps.
+ * Home's sidebar, in the order a member needs it: today and their own assistant, the team's
+ * channels, the AI employees it shares, then the apps.
  */
 export const HomeRail = () => (
   <>
     <Personal />
+    <RailChannels />
     <AiTeam />
     <Workspace />
   </>

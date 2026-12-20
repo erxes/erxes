@@ -5,7 +5,7 @@ import { and, eq, gte, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { notify } from '~/modules/notifications/notifications.service';
-import type { AgentScope, UsedBy } from './agent';
+import { type AgentScope, type UsedBy, type UsedByNow, usedByNow } from './agent';
 import { employeeLink } from './links';
 
 const log = logger.child({ component: 'agents' });
@@ -110,13 +110,13 @@ export const recordUsage = async ({ orgId, key }: AgentScope, usedBy: UsedBy, re
   });
 };
 
-export const usageHook = (scope: AgentScope, usedBy: UsedBy) =>
+export const usageHook = (scope: AgentScope, usedBy: UsedByNow) =>
   hook(GenerationTask, {
-    afterResponse: (message) =>
-      recordUsage(scope, usedBy, message).catch((error: unknown) => {
-        log.error(
-          { err: error, ...scope, source: usedBy.source },
-          "agents: could not record a reply's tokens",
-        );
-      }),
+    afterResponse: async (message) => {
+      try {
+        await recordUsage(scope, await usedByNow(usedBy), message);
+      } catch (error) {
+        log.error({ err: error, ...scope }, "agents: could not record a reply's tokens");
+      }
+    },
   });

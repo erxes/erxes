@@ -123,7 +123,10 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(await listed({ scope: 'employee' })).toEqual([withReporter.threadId]);
       expect(await listed({ scope: 'personal' })).toEqual([own.threadId]);
       expect(await listed({})).toEqual([own.threadId, withReporter.threadId]);
-      expect((await t.member().assistant.threads({ actsAs: reporter.userId })).data).toEqual([]);
+
+      const team = (await t.member().assistant.threads({})).data.map((thread) => thread.id);
+
+      expect(team).toEqual([withReporter.threadId]);
     });
 
     it('starts no thread past the employee’s monthly limit, or with one who left', async () => {
@@ -237,7 +240,7 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
   });
 
   describe('delegateTask and readEmployeeSessions', () => {
-    it('has an employee work in a chat the member sees, and reads it back', async () => {
+    it('has an employee work in a chat the team sees, and reads it back', async () => {
       model.script(
         byAgent(
           inSteps(
@@ -259,25 +262,27 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(await t.owner().assistant.thread({ id: threadId })).toMatchObject({
         title: 'Count leads',
         actsAs: reporter.userId,
+        participants: [{ id: t.ids.owner, messageCount: 1 }],
       });
 
       const read = async (api: CoreClient, input: Record<string, unknown>) =>
         (await useTool(api, 'readEmployeeSessions', { agentId: reporter.id, ...input })).result;
 
-      expect(await read(t.owner(), { limit: 1 })).toMatchObject({
-        ok: true,
-        threads: [{ id: threadId, title: 'Count leads', link }],
-      });
-      expect(await read(t.owner(), { threadId })).toMatchObject({
-        ok: true,
-        turns: [
-          { role: 'member', text: 'Count the leads.' },
-          { role: 'employee', text: 'There are 7 leads.' },
-        ],
-      });
+      for (const api of [t.owner(), t.member()]) {
+        expect(await read(api, { limit: 1 })).toMatchObject({
+          ok: true,
+          threads: [{ id: threadId, title: 'Count leads', link }],
+          works: [],
+        });
+        expect(await read(api, { threadId })).toMatchObject({
+          ok: true,
+          turns: [
+            { role: 'member', text: '[From: owner@acme.mn]\nCount the leads.' },
+            { role: 'employee', text: 'There are 7 leads.' },
+          ],
+        });
+      }
 
-      expect(await read(t.member(), {})).toMatchObject({ ok: true, threads: [], works: [] });
-      expect(await read(t.member(), { threadId })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
       expect(await read(t.other(), {})).toMatchObject({ ok: false, code: 'NOT_FOUND' });
       expect(await read(t.other(), { threadId })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
     });

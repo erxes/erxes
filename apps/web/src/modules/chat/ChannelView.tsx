@@ -113,10 +113,17 @@ const Missing = ({ error, onBack }: { error: unknown; onBack: () => void }) => {
 };
 
 /**
- * One conversation in the chat panel, with its thread or details beside it when the panel is wide
- * enough, or over it when it is not.
+ * One conversation in the chat panel, or on a page of its own, with its thread or details beside it
+ * when there is room, or over it when there is not.
  */
-export const ChannelView = ({ channelId, onClose }: { channelId: string; onClose: () => void }) => {
+export const ChannelView = ({
+  channelId,
+  onClose,
+}: {
+  channelId: string;
+  /** Closes the panel; null on a page. */
+  onClose: (() => void) | null;
+}) => {
   const nav = useChatNav();
   const channel = useChannel(channelId);
   const data = channel.data;

@@ -81,6 +81,54 @@ test('a member opens chat from the top bar and creates a channel', async ({ page
   await expect(dock).toBeHidden();
 });
 
+test("a channel opens on its own page from Home's rail, where a new one starts too", async ({
+  page,
+  api,
+}) => {
+  const name = `rail-${unique()}`;
+  const channel = await api.chat.create({ name, description: 'Opened from the rail' });
+  const main = page.getByRole('main');
+
+  await page.goto('/');
+  await page.getByRole('link', { name }).click();
+  await expect(page).toHaveURL(`/channels/${channel.id}`);
+  await expect(main.getByRole('heading', { name: `Welcome to #${name}` })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Close' })).toBeHidden();
+  await expect(main.getByRole('button', { name: 'Full screen' })).toBeHidden();
+  await expectAccessible(page);
+
+  const composer = main.getByRole('textbox', { name: `Message #${name}` });
+
+  await composer.fill('Plans for Friday');
+  await composer.press('Enter');
+
+  const message = main.locator('[id^="message-"]').filter({ hasText: 'Plans for Friday' });
+
+  await message.hover();
+  await message.getByRole('button', { name: 'Reply in thread' }).click();
+  await expect(main.getByRole('complementary', { name: 'Thread' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/channels/${channel.id}\\?thread=`));
+  await expectAccessible(page);
+
+  // The page keeps its place to itself: the chat panel still opens on its list.
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await expect(dock.getByRole('button', { name: 'Browse channels' })).toBeVisible();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+
+  await page.getByRole('button', { name: 'New channel' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Create a channel' });
+
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(`${name}-b`);
+  await dialog.getByRole('button', { name: 'Create channel' }).click();
+  await expect(main.getByRole('heading', { name: `Welcome to #${name}-b` })).toBeVisible();
+  await expect(page.getByRole('link', { name: `${name}-b` })).toBeVisible();
+  await expect(dock).toBeHidden();
+});
+
 test('a channel connects to apps through Integrations, and Settings › Chat lists them', async ({
   page,
   api,

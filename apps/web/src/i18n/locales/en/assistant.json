@@ -58,6 +58,16 @@
     "access": "What can you access?",
     "access-ask": "Summarize what you can access and what workflows you currently run."
   },
+  "participants": {
+    "title": "Who chatted",
+    "count_one": "{{count}} person",
+    "count_other": "{{count}} people",
+    "messages_one": "{{count}} message",
+    "messages_other": "{{count}} messages",
+    "started": "Started the chat",
+    "you": "You",
+    "teammate": "A teammate"
+  },
   "workflow-run": {
     "label": "Workflow run",
     "prompt": "Prompt"

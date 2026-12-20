@@ -9,7 +9,7 @@ import type { TeamAgent } from '~/modules/assistant/chatAgent';
 import { ChatBrowser } from '~/modules/assistant/page/ChatBrowser';
 import { useNewEmployeeChat } from './useNewEmployeeChat';
 
-/** The member's chats with an AI employee, its workflows' runs among them, from the page's header. */
+/** The team's chats with an AI employee, its workflows' runs among them, from the page's header. */
 export const EmployeeChatsSheet = ({ agent }: { agent: TeamAgent }) => {
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);

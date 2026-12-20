@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { ASSISTANT_SUBAGENT_STATUSES } from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { assistantThreads } from './assistant';
@@ -7,6 +15,48 @@ import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { files } from './platform';
 import { users } from './users';
+
+/**
+ * Who wrote in a chat the team shares with an AI employee, and how much: a row for each member
+ * from their first message on. A member's own chat with the assistant has none.
+ */
+export const assistantThreadMembers = pgTable(
+  'assistant_thread_members',
+  {
+    orgId: orgIdColumn(),
+    threadId: text().notNull(),
+    userId: text().notNull(),
+    messageCount: integer().default(1).notNull(),
+    firstMessageAt: createdAt(),
+    lastMessageAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orgId, table.threadId, table.userId],
+      name: 'core_assistant_thread_members_pkey',
+    }),
+    index('core_assistant_thread_members_thread_idx').on(
+      table.orgId,
+      table.threadId,
+      table.lastMessageAt.desc(),
+    ),
+    foreignKey({
+      columns: [table.threadId],
+      foreignColumns: [assistantThreads.id],
+      name: 'core_assistant_thread_members_thread_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: 'core_assistant_thread_members_user_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_assistant_thread_members_org_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
 
 /**
  * A temporary sub-agent: the child conversation a chat's `runSubagent` call works in, for as long

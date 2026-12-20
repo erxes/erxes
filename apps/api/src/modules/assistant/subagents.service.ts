@@ -9,7 +9,7 @@ import { notFound } from '~/http/errors';
 import { newestFirst } from '~/lib/keyset';
 import { logger } from '~/logger';
 import type { SubagentObserver } from '~/modules/agents/subagent';
-import { ownThread } from './threads.service';
+import { visibleThread } from './threads.service';
 
 const log = logger.child({ component: 'assistant' });
 
@@ -65,7 +65,7 @@ export const trackSubagents = (
   };
 };
 
-/** The sub-agents of the member's own chats: one chat's, or the working ones of them all. */
+/** The sub-agents of the chats the member sees: one chat's, or the working ones of them all. */
 export const listSubagents = async (
   client: Db,
   { threadId, status = threadId ? undefined : 'working' }: AssistantSubagentsQuery,
@@ -76,7 +76,7 @@ export const listSubagents = async (
     .innerJoin(assistantThreads, eq(assistantThreads.id, assistantSubagents.threadId))
     .where(
       and(
-        ownThread(),
+        visibleThread(),
         threadId ? eq(assistantSubagents.threadId, threadId) : undefined,
         status ? eq(assistantSubagents.status, status) : undefined,
       ),
