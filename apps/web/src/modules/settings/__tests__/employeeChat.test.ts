@@ -206,12 +206,12 @@ describe("an AI employee's chat", () => {
     );
     expect(server.lists.map((query) => query.get('actsAs'))).toEqual(['user-9']);
 
-    // Chats of one name are told apart by when they were: the time today, the day before that.
+    // Chats of one name are told apart by when they were: the time, after the day unless today.
     const times = [...document.querySelectorAll('[role="dialog"] time')];
 
     expect(times.map((time) => time.textContent)).toEqual([
       expect.stringMatching(/^\d{1,2}:\d{2} [AP]M$/),
-      'Dec 19',
+      expect.stringMatching(/^Dec 19, \d{1,2}:\d{2} [AP]M$/),
     ]);
   });
 

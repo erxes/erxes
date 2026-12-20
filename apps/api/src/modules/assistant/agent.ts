@@ -123,7 +123,7 @@ const fixInterface: OnYield = async (answer, api, context) => {
   if (!problem || (await askedForFix(api, context))) return undefined;
 
   return {
-    continue: `${UI_CHECK} The panel could not draw an interface block in your last reply: ${problem} Reply with only the corrected <a2ui> block and no other text; the member already has the rest of the reply.`,
+    continue: `${UI_CHECK} The panel could not draw an interface block in your last reply: ${problem} Reply with only the corrected interface, whole, in one <a2ui> block and no other text: it takes the place of every block in that reply, and the member already has the rest of it.`,
   };
 };
 

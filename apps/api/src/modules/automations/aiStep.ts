@@ -4,6 +4,7 @@ import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { teamAgentOf } from '~/modules/assistant/teamAgent';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { text } from './actions/context';
+import { tellFinished } from './aiNotice';
 import type { RunContext } from './runs';
 import { renderInput } from './stepInput';
 
@@ -46,8 +47,9 @@ export const askEmployee = async (
   context: RunContext,
 ) => {
   const task = goal.trim();
+  const { userId } = caller('user');
 
-  const { answer, link, threadId } = await askTeamAgent(orgId, caller('user').userId, {
+  const { answer, link, threadId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
     content: unattended(workflow.name, task, context),
@@ -59,6 +61,8 @@ export const askEmployee = async (
       ],
     },
   });
+
+  await tellFinished(orgId, userId, { workflow, agentId: step.agentId, threadId, link, answer });
 
   return { answer, link, threadId };
 };

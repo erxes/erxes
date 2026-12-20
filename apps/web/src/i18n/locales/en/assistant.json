@@ -58,6 +58,10 @@
     "access": "What can you access?",
     "access-ask": "Summarize what you can access and what workflows you currently run."
   },
+  "workflow-run": {
+    "label": "Workflow run",
+    "prompt": "Prompt"
+  },
   "subagent": {
     "open": "Open session",
     "back": "Back to {{name}}",

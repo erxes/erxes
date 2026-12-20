@@ -21,9 +21,13 @@ const STATUSES = {
   idle: { label: 'Idle', variant: 'secondary', dot: null },
 } as const;
 
+/** A "Next:" or "Next run" the model wrote before the time: the card says it itself. */
+const NEXT = /^next\b(?!\s+(?:week|month|year)\b)(?:\s+run)?\s*[:\-–—]?\s*/i;
+
 /** When it works: its schedule, and after it the next run. */
-const Times = ({ schedule, next }: { schedule?: string; next?: string }) => {
+const Times = ({ schedule, nextRun }: { schedule?: string; nextRun?: string }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.agent' });
+  const next = nextRun?.trim().replace(NEXT, '');
 
   if (!schedule && !next) return null;
 
@@ -69,7 +73,7 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
           </Badge>
         )}
       </div>
-      <Times schedule={optionalText(props.schedule)} next={optionalText(props.nextRun)} />
+      <Times schedule={optionalText(props.schedule)} nextRun={optionalText(props.nextRun)} />
       <div className="flex flex-wrap gap-2 border-t pt-3">
         <Button
           size="sm"

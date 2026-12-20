@@ -1,5 +1,14 @@
-import { IconChevronLeft, IconPlus } from '@tabler/icons-react';
-import { Badge, Breadcrumb, Button, buttonVariants, cn, PageHeader, ToggleGroup } from 'erxes-ui';
+import {
+  IconBolt,
+  IconChevronLeft,
+  IconFolder,
+  IconInfoCircle,
+  IconMessageCircle,
+  IconPlus,
+  IconSettings,
+  type TablerIcon,
+} from '@tabler/icons-react';
+import { Badge, Breadcrumb, Button, buttonVariants, cn, PageHeader, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
@@ -22,7 +31,15 @@ const useModeLabels = (): Record<AgentMode, string> => {
   };
 };
 
-const ModeSwitch = ({
+const MODE_ICONS: Record<AgentMode, TablerIcon> = {
+  chat: IconMessageCircle,
+  files: IconFolder,
+  workflows: IconBolt,
+  settings: IconSettings,
+  about: IconInfoCircle,
+};
+
+const ModeTabs = ({
   modes,
   mode,
   routines,
@@ -37,25 +54,30 @@ const ModeSwitch = ({
   const labels = useModeLabels();
 
   return (
-    <ToggleGroup
-      variant="outline"
-      aria-label={t('modes', 'Parts of this page')}
-      value={[mode]}
-      onValueChange={([next]) => {
-        if (next) onMode(next);
-      }}
-    >
-      {modes.map((item) => (
-        <ToggleGroup.Item key={item} value={item}>
-          {labels[item]}
-          {item === 'workflows' && routines > 0 && (
-            <Badge variant="success" size="sm">
-              {routines}
-            </Badge>
-          )}
-        </ToggleGroup.Item>
-      ))}
-    </ToggleGroup>
+    <div className="border-b bg-background">
+      {/* Scrolls where the labels don't fit a phone; the pixel keeps the open tab's line on the rule. */}
+      <div className="-mb-px flex items-center overflow-x-auto px-3 pb-px hide-scroll sm:px-4">
+        <Tabs value={mode} onValueChange={onMode}>
+          <Tabs.List variant="flush" aria-label={t('modes', 'Parts of this page')} className="h-9">
+            {modes.map((item) => {
+              const Icon = MODE_ICONS[item];
+
+              return (
+                <Tabs.Trigger key={item} value={item}>
+                  <Icon aria-hidden />
+                  {labels[item]}
+                  {item === 'workflows' && routines > 0 && (
+                    <Badge variant="success" size="sm">
+                      {routines}
+                    </Badge>
+                  )}
+                </Tabs.Trigger>
+              );
+            })}
+          </Tabs.List>
+        </Tabs>
+      </div>
+    </div>
   );
 };
 
@@ -139,28 +161,20 @@ export const AgentHeader = ({
 }) => {
   const { dot, routines } = useEmployeeState()(saved?.userId ?? '');
 
-  const modeSwitch = saved && modes.length > 1 && (
-    <ModeSwitch modes={modes} mode={mode} routines={routines} onMode={onMode} />
-  );
-
   return (
     <>
       <PageHeader>
         <PageHeader.Start className="min-w-0 flex-initial">
           <Who saved={saved} manages={manages} dot={dot} />
         </PageHeader.Start>
-        {saved && (
+        {saved && mode === 'chat' && (
           <PageHeader.End>
-            {mode === 'chat' && <ChatActions saved={saved} onNewTry={onNewTry} />}
-            {modeSwitch && <div className="hidden sm:flex">{modeSwitch}</div>}
+            <ChatActions saved={saved} onNewTry={onNewTry} />
           </PageHeader.End>
         )}
       </PageHeader>
-      {/* A phone's header has no room for the modes: they get a bar of their own. */}
-      {modeSwitch && (
-        <div className="flex items-center border-b bg-background px-3 py-1.5 sm:hidden">
-          {modeSwitch}
-        </div>
+      {saved && modes.length > 1 && (
+        <ModeTabs modes={modes} mode={mode} routines={routines} onMode={onMode} />
       )}
     </>
   );

@@ -82,7 +82,7 @@ test('an AI employee shows the files people gave it and those its sub-agents wro
   });
   await expect(main.getByRole('heading', { name: 'Call the new leads first' })).toBeVisible();
 
-  await main.getByRole('button', { name: 'Chat', exact: true }).click();
+  await main.getByRole('tab', { name: 'Chat', exact: true }).click();
   await ask(main, `Have a subagent look up customers and try to add ${name}`);
   await expect(main.getByText(/The subagent says: The write was refused/)).toBeVisible();
 
@@ -100,7 +100,7 @@ test('an AI employee shows the files people gave it and those its sub-agents wro
   await session.getByRole('link', { name: `Back to ${name}` }).click();
   await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
 
-  await main.getByRole('button', { name: 'Files', exact: true }).click();
+  await main.getByRole('tab', { name: 'Files', exact: true }).click();
   await tree.getByRole('button', { name: /customers\.json/ }).click();
   await expect(main.getByText('Sub-agent: Look up customers')).toBeVisible();
   await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
@@ -127,7 +127,8 @@ test('a member who manages no AI employee chats with one but cannot change it', 
   await page.goto(`/ai-team/${id}`);
   await expect(main.getByRole('heading', { name })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Change its look' })).toBeHidden();
-  await expect(main.getByRole('button', { name: 'Settings', exact: true })).toBeHidden();
+  await expect(main.getByRole('tab', { name: 'About', exact: true })).toBeVisible();
+  await expect(main.getByRole('tab', { name: 'Settings', exact: true })).toBeHidden();
 
   await main.getByRole('textbox', { name: 'Message' }).fill('Hello there');
   await main.getByRole('textbox', { name: 'Message' }).press('Enter');

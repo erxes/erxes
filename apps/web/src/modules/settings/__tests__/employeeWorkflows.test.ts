@@ -148,11 +148,13 @@ const field = (label: string) => {
   return document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id="${id}"]`);
 };
 
-/** The header's modes. A phone's bar under it repeats them; CSS shows one of the two. */
+/** The tabs under the page's header: one bar, on a phone too. */
 const modes = () => {
-  const group = document.querySelector('header [aria-label="Parts of this page"]');
+  const bars = [...document.querySelectorAll('[role="tablist"][aria-label="Parts of this page"]')];
 
-  return [...(group?.querySelectorAll('button') ?? [])].map((each) => each.textContent);
+  return bars.flatMap((bar) =>
+    [...bar.querySelectorAll('[role="tab"]')].map((each) => each.textContent),
+  );
 };
 
 describe("the parts of an AI employee's page", () => {

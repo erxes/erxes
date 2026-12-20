@@ -85,6 +85,15 @@ export const delegatedIn = (live: unknown) =>
     }),
   );
 
+const ChangedRecords = z.object({ changed: z.literal(true) });
+
+/** A delegated task that was allowed to change records, whether or not it did. */
+const DelegatedChanges = z.object({ mayHaveChanged: z.literal(true) });
+
+export const changesRecords = ({ tool, output }: Step) =>
+  (tool === 'callApi' && ChangedRecords.safeParse(output).success) ||
+  (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success);
+
 const parseJson = (text: string): unknown => {
   try {
     const value: unknown = JSON.parse(text);

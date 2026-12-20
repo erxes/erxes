@@ -184,6 +184,20 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(data.map((thread) => thread.title)).toEqual(['Daily customers']);
       expect(textOf(await follow(t.owner(), data[0]?.id ?? ''))).toBe('3 customers joined.');
 
+      const told = await t.owner().notifications.list({ kind: 'core.automation.finished' });
+
+      expect(told.data).toMatchObject([
+        {
+          title: 'Daily customers',
+          body: '3 customers joined.',
+          link: `/ai-team/${employee.id}?thread=${data[0]?.id}`,
+          entityType: 'automation',
+          entityId: workflow.id,
+          actorType: 'user',
+          actorId: employee.userId,
+        },
+      ]);
+
       const [after] = await adminDb()
         .select({ nextRunAt: automations.nextRunAt })
         .from(automations)

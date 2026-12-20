@@ -99,6 +99,45 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     );
   });
 
+  const toldOf = async (id: string) =>
+    (await t.owner().notifications.list({ kind: 'core.automation.finished' })).data.filter(
+      (notification) => notification.entityId === id,
+    );
+
+  it('tells the member it finished with the start of the answer as plain text', async () => {
+    const answer = [
+      '## Weekly report',
+      '',
+      '**12 customers** joined, see [the list](/contacts) and `total_count`.',
+      '- Top one: [[ref:k2Xp9aQ0vB7LmN4rT]] Bold',
+      '',
+      '| Source | New |',
+      '| --- | ---: |',
+      '| Website | 9 |',
+      '',
+      '<a2ui>\nroot = Stat("New customers", "12")\n</a2ui>',
+      '',
+      'Most came from the website. '.repeat(10),
+    ].join('\n');
+
+    model.script(() => ({ text: answer }));
+
+    const { id } = await aiWorkflow('Plain notice');
+
+    expect((await runOnce(id)).run.status).toBe('succeeded');
+
+    const [told, ...more] = await toldOf(id);
+
+    expect(more).toEqual([]);
+    expect(told?.body).toMatch(
+      /^Weekly report 12 customers joined, see the list and total_count\. Top one: Bold Source New Website 9 Most came from the website\. .*…$/,
+    );
+    expect(told?.body?.length).toBeLessThanOrEqual(180);
+    expect(
+      (await t.member().notifications.list({ kind: 'core.automation.finished' })).data,
+    ).toEqual([]);
+  });
+
   it('fails the run on the first failed answer instead of asking the model again', async () => {
     model.script(() => ({ status: 500, error: 'model is down' }));
 
@@ -106,6 +145,7 @@ describe('AI workflows', { timeout: 120_000 }, () => {
     const { run } = await runOnce(id);
 
     expect(run.status).toBe('failed');
+    expect(await toldOf(id)).toEqual([]);
   });
 
   it('turns on only with an active AI employee on the team', async () => {

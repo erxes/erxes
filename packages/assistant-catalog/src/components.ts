@@ -246,7 +246,7 @@ export const AgentCardApi = {
         'Short schedule or trigger label, e.g. "Every Mon · 09:00".',
       ),
       nextRun: CommonSchemas.DynamicString.optional().describe(
-        'When it runs next, e.g. "Tomorrow, 09:00".',
+        'When it runs next, the time alone with no "Next:" before it, e.g. "Mon 09:00 UTC".',
       ),
       threadId: z.string().optional().describe('Optional chat thread id to open directly.'),
       avatarBody: z.string().optional().describe('avatarBody as the tool returned it.'),

@@ -145,8 +145,13 @@ const agentRoutes = async () => {
   );
 };
 
+/** The settings' own tabs, not those of the page's parts above them. */
 const tabs = (container: Element) =>
-  [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+  [
+    ...container.querySelectorAll(
+      '[role="tablist"]:not([aria-label="Parts of this page"]) [role="tab"]',
+    ),
+  ].map((tab) => tab.textContent);
 
 describe("a made agent's page", () => {
   it("shows a plugin's Setup section and tab for the agent, and nothing of a plugin that declares none", async () => {

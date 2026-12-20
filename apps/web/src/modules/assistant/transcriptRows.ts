@@ -5,6 +5,7 @@ import { memberSide } from './memberSide';
 import { failureOf, RunFailure } from './runFailure';
 import {
   type CallOutcomes,
+  changesRecords,
   delegatedIn,
   type Step,
   stepOf,
@@ -13,15 +14,11 @@ import {
   ToolResult,
 } from './toolSteps';
 import { withoutUi } from './ui/blocks';
+import { asksForFix, withFix } from './uiFix';
 
 export type { Step } from './toolSteps';
 
 const Timestamp = z.number().optional();
-
-const ChangedRecords = z.object({ changed: z.literal(true) });
-
-/** A delegated task that was allowed to change records, whether or not it did. */
-const DelegatedChanges = z.object({ mayHaveChanged: z.literal(true) });
 
 const Content = z.discriminatedUnion('type', [
   TextPart,
@@ -161,7 +158,14 @@ type Item =
       at: number | null;
       postedBy: string | null;
     }
-  | { role: 'assistant'; key: string; messages: ReplyMessage[]; endedAt: number | null };
+  | {
+      role: 'assistant';
+      key: string;
+      messages: ReplyMessage[];
+      /** How many messages it had when core asked for its interface again (`withFix`). */
+      checkedAt: number | null;
+      endedAt: number | null;
+    };
 
 const replyParts = (messages: ReplyMessage[]) =>
   messages.flatMap(({ id, content, streaming, at }) =>
@@ -189,6 +193,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       role: 'assistant',
       key: `reply-${last?.key ?? 'start'}`,
       messages: [],
+      checkedAt: null,
       endedAt: null,
     };
 
@@ -205,6 +210,8 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
       items.push({ role: 'user', key: entry.id, ...side });
     } else if (entry) {
       for (const [index, message] of (entry.model ?? []).entries()) {
+        if (asksForFix(message)) reply().checkedAt = reply().messages.length;
+
         const parsed = ModelMessage.safeParse(message).data;
 
         if (!parsed) continue;
@@ -234,15 +241,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
 const changedRecords = (message: TranscriptMessage | undefined) =>
   message?.role === 'assistant' &&
-  message.rows.some(
-    (row) =>
-      row.kind === 'steps' &&
-      row.steps.some(
-        (step) =>
-          (step.tool === 'callApi' && ChangedRecords.safeParse(step.output).success) ||
-          (step.tool === 'runSubagent' && DelegatedChanges.safeParse(step.output).success),
-      ),
-  );
+  message.rows.some((row) => row.kind === 'steps' && row.steps.some(changesRecords));
 
 /**
  * A conversation view as the panel draws it: the member's messages, and one reply for each run of
@@ -269,7 +268,7 @@ export const transcriptOf = (view: ViewLike) => {
       return [{ role: 'user', key: item.key, parts: item.parts, postedBy: item.postedBy }];
     }
 
-    const rows = rowsOf(replyParts(item.messages), outcomes);
+    const rows = rowsOf(replyParts(withFix(item.messages, item.checkedAt)), outcomes);
     const { key, endedAt } = item;
 
     return rows.length ? [{ role: 'assistant', key, rows, startedAt: askedAt, endedAt }] : [];

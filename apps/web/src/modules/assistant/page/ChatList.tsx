@@ -25,7 +25,7 @@ import { threadTitle } from '../useThread';
 import { RailSkeleton } from './RailSkeleton';
 import { RenameInput } from './RenameInput';
 
-/** When a chat was last active: the time today, the day before that. Its row's menu covers it. */
+/** When a chat was last active: the time, after the day unless today. Its row's menu covers it. */
 const ChatTime = ({ at }: { at: string }) => {
   const { time, date } = useFormat();
 
@@ -34,7 +34,7 @@ const ChatTime = ({ at }: { at: string }) => {
       dateTime={at}
       className="shrink-0 text-2xs text-muted-foreground tabular-nums transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 group-has-data-popup-open/row:opacity-0"
     >
-      {isToday(new Date(at)) ? time(at) : date(at, 'MMM d')}
+      {isToday(new Date(at)) ? time(at) : date(at, 'MMM d, p')}
     </time>
   );
 };
