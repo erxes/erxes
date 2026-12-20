@@ -43,6 +43,9 @@ oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
   check it with `verifyPublicCall` (`@erxes/plugin-sdk`'s overview has the route).
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `ui-patterns` for any page (lists, filters, forms, record
-  details look like core's), `verify` before calling a change done.__migrationSkill__
+  details look like core's), `stock` for products and anything that moves goods, `verify`
+  before calling a change done.__migrationSkill__
+- Products and stock are core's: read products from core, send every record that moves goods
+  to core's `stockMoves.replace`, and never keep a product or balance table of your own.
 - What core promises plugins, and what counts as a breaking change, is core's
   `plugin-contract` skill (erxes repo, branch `postgre`).
