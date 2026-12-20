@@ -19,22 +19,12 @@ import { agentRefOf } from './chatAgent';
 import type { ComposerBlock, ComposerMessage } from './Composer';
 import { sendRequest } from './modelChoice';
 import { withPageMap } from './pageMap';
-import { transcriptOf } from './transcriptRows';
+import { replyEnded, type Sent } from './replyEnded';
+import { type TranscriptMessage, transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
 import { conversationOptions, shownView, useThread } from './useThread';
-
-const useRunEnded = (running: boolean, onEnded: () => void) => {
-  const previous = useRef(running);
-  const ended = useEffectEvent(onEnded);
-
-  useEffect(() => {
-    if (previous.current && !running) ended();
-
-    previous.current = running;
-  }, [running]);
-};
 
 const partsOf = ({
   text,
@@ -62,23 +52,57 @@ const actionParts = (
   ...(files.length ? [{ type: 'data-files', data: { files } }] : []),
 ];
 
-/** When a reply ends: marks it unread in a closed panel and refreshes what it may have changed. */
-const useRunRefresh = (transcript: ReturnType<typeof transcriptOf>, open: boolean) => {
+/**
+ * When a reply ends: marks it unread in a closed panel and refreshes what it may have changed.
+ * Call the returned function on each send, so a reply that ends before the panel sees it run counts.
+ */
+const useRunRefresh = (
+  transcript: ReturnType<typeof transcriptOf>,
+  open: boolean,
+  threadId: string | null,
+) => {
   const client = useQueryClient();
   const setUnread = useSetAtom(assistantUnreadState);
+  const previous = useRef(transcript.running);
+  const sent = useRef<Sent | null>(null);
+  const { running, messages } = transcript;
 
-  useRunEnded(transcript.running, () => {
-    if (!open) setUnread(true);
+  const looked = useEffectEvent(
+    (now: boolean, shown: TranscriptMessage[], watched: string | null) => {
+      const wasRunning = previous.current;
 
-    void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
-    void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
+      previous.current = now;
 
-    if (transcript.changed) {
-      void client.invalidateQueries({
-        predicate: (query) => !matchQuery({ queryKey: orpc.assistant.key() }, query),
+      const ended = replyEnded({
+        running: now,
+        wasRunning,
+        messages: shown,
+        threadId: watched,
+        sent: sent.current,
       });
-    }
-  });
+
+      if (!ended) return;
+
+      sent.current = null;
+
+      if (!open) setUnread(true);
+
+      void client.invalidateQueries({ queryKey: orpc.assistant.thread.key() });
+      void client.invalidateQueries({ queryKey: orpc.assistant.threads.key() });
+
+      if (transcript.changed) {
+        void client.invalidateQueries({
+          predicate: (query) => !matchQuery({ queryKey: orpc.assistant.key() }, query),
+        });
+      }
+    },
+  );
+
+  useEffect(() => looked(running, messages, threadId), [running, messages, threadId]);
+
+  return (from: number) => {
+    sent.current = { threadId, from };
+  };
 };
 
 /** Stops a reply; a stop pressed before the thread exists is sent once the thread is known. */
@@ -132,12 +156,13 @@ export const useConversation = (
 
   const busy = transcript.running || send.isPending;
 
-  useRunRefresh(transcript, open);
+  const armRefresh = useRunRefresh(transcript, open, tab.threadId);
   const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
 
   const sendParts = (parts: AssistantMessagePart[]) => {
+    armRefresh(transcript.messages.length);
     armPageActions(transcript.messages.length);
     send.mutate(
       sendRequest({
