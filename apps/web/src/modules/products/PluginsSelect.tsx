@@ -5,7 +5,8 @@ import { pluginTitle, useInstalledPlugins } from './useCatalogContext';
 
 /**
  * Picks installed plugins by name, as a product's "Used by" and a loyalty programme's plugins
- * do. A name no longer installed still shows, so it can be taken off.
+ * do. A name no longer installed still shows, so it can be taken off. With `keepInstalled`, an
+ * installed plugin once picked stays: only the plugin itself lets go (a product's "Used by").
  */
 export const PluginsSelect = ({
   id,
@@ -13,15 +14,22 @@ export const PluginsSelect = ({
   onChange,
   placeholder,
   disabled,
+  keepInstalled,
 }: {
   id?: string;
   value: string[];
   onChange: (plugins: string[]) => void;
   placeholder: string;
   disabled?: boolean;
+  keepInstalled?: boolean;
 }) => {
   const { t } = useTranslation('product');
+
   const { plugins, error } = useInstalledPlugins();
+
+  const fixed = keepInstalled
+    ? value.filter((name) => plugins.some((plugin) => plugin.name === name))
+    : undefined;
 
   return (
     <>
@@ -31,6 +39,7 @@ export const PluginsSelect = ({
         onChange={(chosen) => onChange(chosen.map((option) => option.value))}
         options={plugins.map((plugin) => ({ value: plugin.name, label: plugin.title }))}
         disabled={disabled}
+        fixed={fixed}
         placeholder={placeholder}
         emptyIndicator={
           <p className="p-2 text-center text-sm text-muted-foreground">

@@ -1,9 +1,18 @@
-import { LIST_MAX, NO_PLACE } from '@erxes/core-contract';
-import { type Db, newId, orgUnits, productInventories, products } from '@erxes/core-db';
+import { NO_PLACE, type StockMoveLine } from '@erxes/core-contract';
+import { caller, type Db, newId, orgUnits, productInventories, products } from '@erxes/core-db';
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
+import { lockStock } from '~/modules/stock/apply';
+import {
+  type NotForSale,
+  notForSaleByPlace,
+  notForSaleLookup,
+  orgDay,
+} from '~/modules/stock/expired';
+import { checkManualAdjustment } from '~/modules/stock/placeRules';
+import { allStockRows, checkProducts, STOCK_ROWS_LIMIT } from '~/modules/stock/spots';
+import { applyDocument } from '~/modules/stock/stockMoves.service';
 
 /** A branch and a department; one left out is none, as 3.x's `_` key. */
 export interface Place {
@@ -13,12 +22,13 @@ export interface Place {
 
 const inventory = productInventories;
 
-/** The rows of that one place. */
+/** The column is the id; none or `NO_PLACE` is a null column. */
+const atId = (column: PgColumn, id: string | undefined) =>
+  id && id !== NO_PLACE ? eq(column, id) : isNull(column);
+
+/** The rows of that one place, `NO_PLACE` naming no branch or no department. */
 const atPlace = ({ branchId, departmentId }: Place) =>
-  and(
-    branchId ? eq(inventory.branchId, branchId) : isNull(inventory.branchId),
-    departmentId ? eq(inventory.departmentId, departmentId) : isNull(inventory.departmentId),
-  );
+  and(atId(inventory.branchId, branchId), atId(inventory.departmentId, departmentId));
 
 /** A place is named when either id is: 3.x read `product.inventories[branch][department]` then. */
 const namesPlace = ({ branchId, departmentId }: Place) => Boolean(branchId || departmentId);
@@ -39,60 +49,91 @@ const inPlaces = (column: PgColumn, ids: string[] | undefined) => {
 const total = (column: PgColumn) =>
   sql<number>`coalesce(sum(coalesce(${column}, 0)), 0)`.mapWith(Number);
 
-/** Every given product exists (archived ones too); stock is never written for an unknown id. */
-export const checkProducts = async (client: Db, ids: string[]) => {
-  const found = await client
-    .select({ id: products.id })
-    .from(products)
-    .where(inArray(products.id, ids));
+/** What the products hold in expired and held lots today, by place. */
+const notForSaleToday = async (client: Db, ids: string[]) =>
+  notForSaleByPlace(client, ids, await orgDay(client));
 
-  if (found.length !== ids.length) throw fail('INVALID_PRODUCT', 'Unknown product');
-};
-
-const placeColumns = (place: Place) => ({
-  branchId: place.branchId ?? null,
-  departmentId: place.departmentId ?? null,
-});
-
-/** 3.x set an amount that is not 0 and unset the rest, which reads as 0. */
-const amount = (value?: number) => (value === undefined || value === 0 ? null : value);
-
-/** The stored amount, 0 when unset, plus the one being inserted. */
-const added = (column: PgColumn, name: string) =>
-  sql`coalesce(${column}, 0) + excluded.${sql.raw(name)}`;
-
-export const PLACE_TARGET = [
-  inventory.orgId,
-  inventory.productId,
-  inventory.branchId,
-  inventory.departmentId,
-];
-
-/** The products' rows: every place, or the one named; by product, the no-branch place first. */
+/**
+ * The products' rows, each with what is in expired and held lots: every place, or the one named;
+ * by product, the no-branch place first.
+ */
 export const listInventories = async (client: Db, query: Place & { productIds: string[] }) => {
   const ids = unique(query.productIds);
 
-  const data = ids.length
-    ? await client
-        .select()
-        .from(inventory)
-        .where(
-          and(inArray(inventory.productId, ids), namesPlace(query) ? atPlace(query) : undefined),
-        )
-        .orderBy(
-          asc(inventory.productId),
-          sql`${inventory.branchId} asc nulls first`,
-          sql`${inventory.departmentId} asc nulls first`,
-        )
-        .limit(LIST_MAX)
-    : [];
+  if (!ids.length) return { data: [] };
 
-  return { data };
+  const rows = await client
+    .select()
+    .from(inventory)
+    .where(and(inArray(inventory.productId, ids), namesPlace(query) ? atPlace(query) : undefined))
+    .orderBy(
+      asc(inventory.productId),
+      sql`${inventory.branchId} asc nulls first`,
+      sql`${inventory.departmentId} asc nulls first`,
+    )
+    .limit(STOCK_ROWS_LIMIT);
+
+  const notForSale = notForSaleLookup(await notForSaleToday(client, ids));
+
+  return { data: allStockRows(rows).map((row) => ({ ...row, ...notForSale(row) })) };
 };
 
+/** Whether a place's id is among `ids` (`NO_PLACE` for none); every place when none are given. */
+const amongIds = (id: string | null, ids: string[] | undefined) =>
+  !ids?.length || ids.includes(id ?? NO_PLACE);
+
+/** The place's columns: an id left out or `NO_PLACE` is null. */
+const placeColumns = (place: Place) => ({
+  branchId: place.branchId && place.branchId !== NO_PLACE ? place.branchId : null,
+  departmentId: place.departmentId && place.departmentId !== NO_PLACE ? place.departmentId : null,
+});
+
+/** A line of a document at one place: no shelf, no lot. */
+type PlaceLine = Pick<StockMoveLine, 'productId' | 'count' | 'cost' | 'soonIn' | 'soonOut'>;
+
+/** The place's rows of these products, made empty where there is none, locked. */
+const rowsAt = async (client: Db, place: Place, productIds: string[]) => {
+  await client
+    .insert(inventory)
+    .values(
+      productIds.map((productId) => ({
+        id: newId(),
+        productId,
+        ...placeColumns(place),
+        remainder: 0,
+        cost: 0,
+        soonIn: 0,
+        soonOut: 0,
+      })),
+    )
+    .onConflictDoNothing();
+
+  return client
+    .select()
+    .from(inventory)
+    .where(and(inArray(inventory.productId, productIds), atPlace(place)))
+    .orderBy(asc(inventory.productId))
+    .for('update');
+};
+
+/** Moves the place's stock by `lines` as one document of the calling plugin's, so a move explains it. */
+const moveBy = async (client: Db, docType: string, place: Place, lines: PlaceLine[]) => {
+  await applyDocument(client, caller('plugin').plugin, {
+    docType,
+    docId: newId(),
+    version: 0,
+    lines: lines.map((line) => ({ ...line, ...place })),
+  });
+
+  return { data: await rowsAt(client, place, [...new Set(lines.map((line) => line.productId))]) };
+};
+
+/** How far an amount moves to reach `to`; one left out goes to 0. */
+const diff = (to: number | undefined, from: number | null | undefined) => (to ?? 0) - (from ?? 0);
+
 /**
- * 3.x's `setInventories`: each amount set, or cleared when left out or 0 (3.x unset it); the
- * row stays, so the product still counts as stock-tracked. A product twice takes its last line.
+ * 3.x's `setInventories`: each amount set, an amount left out or 0 to 0. The difference is an
+ * `inventorySet` document's moves. A product twice takes its last line.
  */
 export const setInventories = async (
   client: Db,
@@ -106,45 +147,51 @@ export const setInventories = async (
     }[];
   },
 ) => {
+  await checkManualAdjustment(client);
+
   const items = [...new Map(input.items.map((item) => [item.productId, item])).values()];
 
   await checkProducts(
     client,
     items.map((item) => item.productId),
   );
+  // Before the rows: a document takes the same locks first, so the two never wait on each other.
+  await lockStock(
+    client,
+    items.map((item) => item.productId),
+  );
 
-  const data = await client
-    .insert(inventory)
-    .values(
-      items.map((item) => ({
-        id: newId(),
+  const before = new Map(
+    (
+      await rowsAt(
+        client,
+        input,
+        items.map((item) => item.productId),
+      )
+    ).map((row) => [row.productId, row]),
+  );
+
+  return moveBy(
+    client,
+    'inventorySet',
+    input,
+    items.map((item) => {
+      const row = before.get(item.productId);
+
+      return {
         productId: item.productId,
-        ...placeColumns(input),
-        remainder: amount(item.remainder),
-        cost: amount(item.cost),
-        soonIn: amount(item.soonIn),
-        soonOut: amount(item.soonOut),
-      })),
-    )
-    .onConflictDoUpdate({
-      target: PLACE_TARGET,
-      set: {
-        remainder: sql`excluded.remainder`,
-        cost: sql`excluded.cost`,
-        soonIn: sql`excluded.soon_in`,
-        soonOut: sql`excluded.soon_out`,
-        updatedAt: sql`now()`,
-      },
-    })
-    .returning();
-
-  return { data };
+        count: diff(item.remainder, row?.remainder),
+        cost: diff(item.cost, row?.cost),
+        soonIn: diff(item.soonIn, row?.soonIn),
+        soonOut: diff(item.soonOut, row?.soonOut),
+      };
+    }),
+  );
 };
 
 /**
- * 3.x's `increaseInventories`: adds each diff (0 when left out) to the amount there, an unset one
- * counting as 0, in one statement, so concurrent writers each add theirs. A product twice adds
- * both lines.
+ * 3.x's `increaseInventories`: adds each diff (0 when left out) as an `inventoryIncrease`
+ * document's moves, so concurrent writers each add theirs. A product twice adds both lines.
  */
 export const increaseInventories = async (
   client: Db,
@@ -158,47 +205,20 @@ export const increaseInventories = async (
     }[];
   },
 ) => {
-  const sums = new Map<
-    string,
-    { remainder: number; cost: number; soonIn: number; soonOut: number }
-  >();
+  await checkManualAdjustment(client);
 
-  for (const item of input.items) {
-    const sum = sums.get(item.productId) ?? { remainder: 0, cost: 0, soonIn: 0, soonOut: 0 };
-
-    sums.set(item.productId, {
-      remainder: sum.remainder + (item.diffCount ?? 0),
-      cost: sum.cost + (item.diffCost ?? 0),
-      soonIn: sum.soonIn + (item.diffSoonIn ?? 0),
-      soonOut: sum.soonOut + (item.diffSoonOut ?? 0),
-    });
-  }
-
-  await checkProducts(client, [...sums.keys()]);
-
-  const data = await client
-    .insert(inventory)
-    .values(
-      [...sums].map(([productId, sum]) => ({
-        id: newId(),
-        productId,
-        ...placeColumns(input),
-        ...sum,
-      })),
-    )
-    .onConflictDoUpdate({
-      target: PLACE_TARGET,
-      set: {
-        remainder: added(inventory.remainder, 'remainder'),
-        cost: added(inventory.cost, 'cost'),
-        soonIn: added(inventory.soonIn, 'soon_in'),
-        soonOut: added(inventory.soonOut, 'soon_out'),
-        updatedAt: sql`now()`,
-      },
-    })
-    .returning();
-
-  return { data };
+  return moveBy(
+    client,
+    'inventoryIncrease',
+    input,
+    input.items.map((item) => ({
+      productId: item.productId,
+      count: item.diffCount,
+      cost: item.diffCost,
+      soonIn: item.diffSoonIn,
+      soonOut: item.diffSoonOut,
+    })),
+  );
 };
 
 /**
@@ -247,15 +267,34 @@ export const productRemainders = async (
         .where(inArray(products.id, ids))
         .groupBy(products.id);
 
-  const byId = new Map(rows.map((row) => [row.productId, row]));
+  const notForSale = (await notForSaleToday(client, ids)).filter((row) =>
+    namesPlace(query)
+      ? row.branchId === placeColumns(query).branchId &&
+        row.departmentId === placeColumns(query).departmentId
+      : amongIds(row.branchId, query.branchIds) && amongIds(row.departmentId, query.departmentIds),
+  );
+
+  const sumOf = (productId: string, amount: keyof NotForSale) =>
+    notForSale.reduce((sum, row) => (row.productId === productId ? sum + row[amount] : sum), 0);
+
+  const byId = new Map(
+    rows.map((row) => [
+      row.productId,
+      {
+        ...row,
+        expired: row.remainder === null ? null : sumOf(row.productId, 'expired'),
+        held: row.remainder === null ? null : sumOf(row.productId, 'held'),
+      },
+    ]),
+  );
 
   return { data: ids.flatMap((id) => byId.get(id) ?? []) };
 };
 
 /**
  * 3.x's `toProductStockView`: the total and each branch's total over its departments, with the
- * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost never
- * shows. Unknown products are left out; the rest keep the order asked.
+ * branch's name ('' once it is gone); stock with no branch counts only in the total. Cost and
+ * expired or held lots never show. Unknown products are left out; the rest keep the order asked.
  */
 export const productStock = async (client: Db, ids: string[]) => {
   const wanted = unique(ids);
@@ -267,7 +306,7 @@ export const productStock = async (client: Db, ids: string[]) => {
     .from(products)
     .where(inArray(products.id, wanted));
 
-  const byBranch = await client
+  const totals = await client
     .select({
       productId: inventory.productId,
       branchId: inventory.branchId,
@@ -276,6 +315,20 @@ export const productStock = async (client: Db, ids: string[]) => {
     .from(inventory)
     .where(inArray(inventory.productId, wanted))
     .groupBy(inventory.productId, inventory.branchId);
+
+  const notForSale = await notForSaleToday(client, wanted);
+
+  // A customer never hears of what is in expired or held lots.
+  const byBranch = totals.map((row) => ({
+    ...row,
+    remainder: notForSale.reduce(
+      (left, lot) =>
+        lot.productId === row.productId && lot.branchId === row.branchId
+          ? left - lot.expired - lot.held
+          : left,
+      row.remainder,
+    ),
+  }));
 
   const branchIds = unique(byBranch.map((row) => row.branchId));
 

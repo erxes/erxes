@@ -65,6 +65,10 @@
     "assistant": "Assistant",
     "assistant-shortcut": "Assistant ({{shortcut}})",
     "assistant-unread": "New reply",
+    "chat": "Chat",
+    "chat-mentions_one": "Chat, {{count}} mention",
+    "chat-mentions_other": "Chat, {{count}} mentions",
+    "chat-unread": "Unread messages",
     "back": "Back"
   },
   "core-modules": {
@@ -147,6 +151,7 @@
     "assistant-look": "Assistant look",
     "assistant-connectors": "Connectors",
     "email-sending": "Organization email",
+    "chat": "Chat",
     "integrations": "Integrations",
     "exchange-rates": "Exchange Rates"
   },
@@ -602,6 +607,7 @@
     "activity": "Activity",
     "fields": "Fields",
     "points": "Points",
+    "stock": "Stock",
     "untitled": "Untitled",
     "extension-not-saved": "{{title}} was not saved",
     "chat": {

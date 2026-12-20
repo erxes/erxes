@@ -1,0 +1,107 @@
+import type { ChatExternalAuthor, Db } from '@erxes/core-db';
+import { caller, chatChannels, chatMembers, chatMessages, newId } from '@erxes/core-db';
+import type { CHAT_MESSAGE_SOURCES } from '@erxes/core-db/enums';
+import { and, eq, sql } from 'drizzle-orm';
+import { activePeople } from './members.service';
+
+/** Active members and AI employees among the mentioned ids; the rest are dropped. */
+export const mentionable = async (client: Db, ids: string[]) =>
+  (await activePeople(client, [...new Set(ids)])).map((person) => person.id);
+
+export interface NewMessage {
+  channelId: string;
+  threadId?: string | null;
+  body: string;
+  mentions?: string[];
+  fileIds?: string[];
+  /** A message from a bridged app: no writer in erxes. */
+  bridged?: {
+    bridgeId: string;
+    source: (typeof CHAT_MESSAGE_SOURCES)[number];
+    externalId: string;
+    author: ChatExternalAuthor;
+  };
+}
+
+/**
+ * Saves a message and what follows from it in the conversation: the thread's count, the
+ * conversation's last activity, closed direct conversations reopened, and the writer's read
+ * mark. Answers null when a bridged message already arrived.
+ */
+export const insertMessage = async (client: Db, input: NewMessage) => {
+  const userId = input.bridged ? null : caller('user').userId;
+
+  const [message] = await client
+    .insert(chatMessages)
+    .values({
+      id: newId(),
+      channelId: input.channelId,
+      threadId: input.threadId ?? null,
+      userId,
+      body: input.body,
+      mentions: input.mentions ?? [],
+      fileIds: input.fileIds ?? [],
+      source: input.bridged?.source ?? 'erxes',
+      bridgeId: input.bridged?.bridgeId,
+      externalId: input.bridged?.externalId,
+      author: input.bridged?.author,
+    })
+    .onConflictDoNothing()
+    .returning();
+
+  if (!message) return null;
+
+  if (message.threadId)
+    await client
+      .update(chatMessages)
+      .set({
+        replyCount: sql`${chatMessages.replyCount} + 1`,
+        lastReplyAt: message.createdAt,
+      })
+      .where(eq(chatMessages.id, message.threadId));
+
+  await client
+    .update(chatChannels)
+    .set({ lastMessageAt: message.createdAt })
+    .where(eq(chatChannels.id, message.channelId));
+  await client
+    .update(chatMembers)
+    .set({ hidden: false })
+    .where(and(eq(chatMembers.channelId, message.channelId), eq(chatMembers.hidden, true)));
+
+  if (userId && !message.threadId)
+    await client
+      .update(chatMembers)
+      .set({ lastReadAt: message.createdAt })
+      .where(and(eq(chatMembers.channelId, message.channelId), eq(chatMembers.userId, userId)));
+
+  return message;
+};
+
+export type SavedMessage = NonNullable<Awaited<ReturnType<typeof insertMessage>>>;
+
+/**
+ * Deletes a message: gone, or, while a thread hangs on it, kept as "deleted" so the thread
+ * stays readable.
+ */
+export const dropMessage = async (
+  client: Db,
+  message: { id: string; threadId: string | null; replyCount: number },
+) => {
+  if (message.replyCount > 0) {
+    await client
+      .update(chatMessages)
+      .set({ body: '', fileIds: [], mentions: [], deletedAt: new Date(), pinnedAt: null })
+      .where(eq(chatMessages.id, message.id));
+
+    return;
+  }
+
+  await client.delete(chatMessages).where(eq(chatMessages.id, message.id));
+
+  if (message.threadId)
+    await client
+      .update(chatMessages)
+      .set({ replyCount: sql`greatest(${chatMessages.replyCount} - 1, 0)` })
+      .where(eq(chatMessages.id, message.threadId));
+};

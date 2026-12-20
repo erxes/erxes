@@ -89,7 +89,7 @@ const writable = async (
 
   const imageIds = input.imageIds ? await checkImages(client, input.imageIds) : undefined;
 
-  const plugins = await pluginsFor(client, input.plugins);
+  const plugins = await pluginsFor(client, input.plugins, before?.plugins);
 
   return {
     columns: {

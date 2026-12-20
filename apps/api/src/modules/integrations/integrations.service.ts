@@ -263,7 +263,7 @@ export const removeConnection = async (client: Db, key: string, id: string) => {
   if (listening.length)
     throw fail(
       'CONNECTION_IN_USE',
-      `Automations listen on ${row.name}: pause ${listening.join(', ')} first`,
+      `${listening.join(', ')} use ${row.name}: pause the automations and disconnect the chat channels first`,
       { automations: listening },
     );
 

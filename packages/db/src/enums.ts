@@ -74,6 +74,9 @@ export const ORG_UNIT_KINDS = ['branch', 'department'] as const;
 export const PRODUCT_KINDS = ['goods', 'service'] as const;
 export const PRODUCT_STATUSES = ['active', 'archived'] as const;
 
+/** How a product's stock is told apart: not at all, by lot (a batch with its expiry), or by serial (one unit each). */
+export const STOCK_TRACKINGS = ['none', 'lot', 'serial'] as const;
+
 /** What global search finds in core: people (customers and leads), companies, products, team members, branches and departments. */
 export const SEARCH_RECORD_TYPES = ['customer', 'company', 'product', 'member', 'unit'] as const;
 
@@ -419,7 +422,7 @@ export const FILE_GRANT_OPS = ['put', 'get'] as const;
 /** How a browser gets live updates: a stream, or polling when streams are off. */
 export const LIVE_MODES = ['live', 'polling'] as const;
 
-export const STREAM_TOPICS = ['inbox', 'assistant', 'automations.catalog'] as const;
+export const STREAM_TOPICS = ['inbox', 'assistant', 'automations.catalog', 'chat'] as const;
 
 export const NOTIFICATION_PRIORITIES = ['normal', 'high'] as const;
 
@@ -520,6 +523,8 @@ export const EMAIL_DRIVERS = ['smtp', 'log'] as const;
 export * from './automationEnums';
 
 export * from './bankEnums';
+
+export * from './chatEnums';
 
 export * from './ebarimtEnums';
 

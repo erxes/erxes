@@ -1,6 +1,7 @@
 import { CONNECTION_CONTENT_TYPE } from 'erxes-ui';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
+import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { NotFoundPage } from '~/modules/app/NotFoundPage';
 import { usePlan } from '~/modules/saas/usePlan';
@@ -108,6 +109,16 @@ const LoyaltyProgramPage = lazyNamed(
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
+// Chat's words load beside its page: its connected apps and settings are in the chat namespace.
+const ChatSettingsPage = lazyNamed(async () => {
+  const [page] = await Promise.all([
+    import('~/modules/chat/settings/ChatSettingsPage'),
+    i18n.loadNamespaces('chat'),
+  ]);
+
+  return page;
+}, 'ChatSettingsPage');
+
 const IntegrationPage = lazyNamed(
   () => import('./integrations/IntegrationPage'),
   'IntegrationPage',
@@ -149,6 +160,7 @@ export const SettingsRoutes = () => (
       <Route path="loyalty-programs/new" element={<LoyaltyProgramPage />} />
       <Route path="loyalty-programs/:id" element={<LoyaltyProgramPage />} />
       <Route path="email" element={<EmailSettingsPage />} />
+      <Route path="chat" element={<ChatSettingsPage />} />
       <Route path="integrations" element={<IntegrationsSettingsPage />} />
       <Route path="integrations/:key" element={<IntegrationPage />} />
       <Route

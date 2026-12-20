@@ -3,6 +3,8 @@ import { AiMark, Avatar, type AvatarProps, cn } from 'erxes-ui';
 export const initials = (name: string) =>
   name
     .split(/[\s@._-]+/)
+    // `Nomin (Agency)` reads NA: brackets and other marks are no one's initial.
+    .map((part) => part.replace(/[^\p{L}\p{N}]/gu, ''))
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())

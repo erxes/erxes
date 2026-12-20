@@ -1,0 +1,161 @@
+import type { ChatChannel, ChatMessage } from '@erxes/core-contract';
+import { messageOf } from '@erxes/core-contract/client';
+import { Button, Spinner, useFormat } from 'erxes-ui';
+import { isSameDay, isToday, isYesterday } from 'date-fns';
+import { Fragment, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ChannelIntro } from './ChannelIntro';
+import { MessageItem } from './MessageItem';
+import { useMemberMap } from './Reactions';
+import { oldestFirst, useMarkRead, useMessages } from './useChat';
+
+/** Messages this close together from the same writer read as one block. */
+const GROUP_MS = 5 * 60_000;
+
+/** How near the top (px) the reader gets before older messages load. */
+const LOAD_OLDER_AT = 400;
+
+const writerKey = (message: ChatMessage) =>
+  message.userId ?? `${message.source}:${message.author?.name ?? ''}`;
+
+const followsOn = (previous: ChatMessage | undefined, message: ChatMessage) =>
+  Boolean(
+    previous &&
+    previous.kind === 'message' &&
+    message.kind === 'message' &&
+    writerKey(previous) === writerKey(message) &&
+    isSameDay(new Date(previous.createdAt), new Date(message.createdAt)) &&
+    new Date(message.createdAt).getTime() - new Date(previous.createdAt).getTime() < GROUP_MS,
+  );
+
+const DayDivider = ({ at }: { at: string }) => {
+  const { t } = useTranslation('chat');
+  const format = useFormat();
+  const date = new Date(at);
+  let label = format.date(date, 'EEEE, MMMM d');
+
+  if (isToday(date)) label = t('today', 'Today');
+  else if (isYesterday(date)) label = t('yesterday', 'Yesterday');
+
+  return (
+    <div className="relative flex items-center justify-center py-3">
+      <span className="absolute inset-x-5 top-1/2 h-px bg-border" />
+      <span className="relative rounded-full border bg-background px-3 py-0.5 text-xs font-medium text-foreground shadow-xs">
+        {label}
+      </span>
+    </div>
+  );
+};
+
+const NewDivider = () => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <div className="flex items-center gap-2 px-5 py-1">
+      <span className="h-px flex-1 bg-destructive/60" />
+      <span className="text-2xs font-semibold tracking-wide text-destructive-text uppercase">
+        {t('new-messages', 'New')}
+      </span>
+    </div>
+  );
+};
+
+/** Marks the conversation read when its newest message changes while it is open. */
+const useReadMark = (channel: ChatChannel, newestId: string | undefined) => {
+  const markRead = useMarkRead();
+  const joined = Boolean(channel.membership);
+  const { mutate } = markRead;
+
+  useEffect(() => {
+    if (joined && newestId) mutate({ id: channel.id });
+  }, [channel.id, joined, newestId, mutate]);
+};
+
+/** A conversation's messages, newest at the bottom, older ones loading as the reader scrolls up. */
+export const MessageList = ({
+  channel,
+  highlightId,
+  onOpenThread,
+}: {
+  channel: ChatChannel;
+  highlightId: string | null;
+  onOpenThread: (id: string) => void;
+}) => {
+  const { t } = useTranslation('chat');
+  const members = useMemberMap();
+  const query = useMessages(channel.id);
+  const messages = oldestFirst(query.data?.pages);
+  // Where "new" starts: the last read as the conversation was opened, kept while it stays open.
+  const [readUpTo] = useState(() => channel.membership?.lastReadAt ?? null);
+
+  const firstUnread = readUpTo
+    ? messages.find(
+        (message) =>
+          message.createdAt > readUpTo && message.kind === 'message' && message.userId !== null,
+      )?.id
+    : undefined;
+
+  useReadMark(channel, messages.at(-1)?.id);
+
+  const onScroll = (element: HTMLDivElement) => {
+    const fromTop = element.scrollHeight - element.clientHeight + element.scrollTop;
+
+    if (fromTop < LOAD_OLDER_AT && query.hasNextPage && !query.isFetchingNextPage)
+      void query.fetchNextPage();
+  };
+
+  if (query.isError)
+    return (
+      <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
+        <p className="text-sm text-destructive-text">{messageOf(query.error)}</p>
+        <Button variant="outline" onClick={() => void query.refetch()}>
+          {t('retry', 'Try again')}
+        </Button>
+      </div>
+    );
+
+  return (
+    <div
+      className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
+      onScroll={(event) => onScroll(event.currentTarget)}
+      role="log"
+      aria-live="polite"
+      aria-label={t('messages', 'Messages')}
+    >
+      <div className="flex flex-col pb-4">
+        {query.isPending && (
+          <div className="flex justify-center p-10">
+            <Spinner />
+          </div>
+        )}
+        {query.isFetchingNextPage && (
+          <div className="flex justify-center p-3">
+            <Spinner />
+          </div>
+        )}
+        {!query.isPending && !query.hasNextPage && <ChannelIntro channel={channel} />}
+        {messages.map((message, index) => {
+          const previous = messages[index - 1];
+
+          const newDay =
+            !previous || !isSameDay(new Date(previous.createdAt), new Date(message.createdAt));
+
+          return (
+            <Fragment key={message.id}>
+              {newDay && <DayDivider at={message.createdAt} />}
+              {message.id === firstUnread && <NewDivider />}
+              <MessageItem
+                message={message}
+                grouped={!newDay && message.id !== firstUnread && followsOn(previous, message)}
+                members={members}
+                canManage={channel.canManage}
+                highlighted={message.id === highlightId}
+                onOpenThread={onOpenThread}
+              />
+            </Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

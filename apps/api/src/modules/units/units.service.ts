@@ -4,6 +4,7 @@ import { actorOf, caller, type Db, newId, orgUnitMembers, orgUnits } from '@erxe
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { unique } from '~/lib/contacts';
+import { checkUnitHoldsNoStock } from '~/modules/stock/placeRules';
 import { assertRoom, assertTeam, findUnit, publishUnitEvents, setMembers } from './unitRows';
 import { assertChildrenFit, assertPlacement, findType, typeForUnit } from './unitTypes.service';
 
@@ -128,9 +129,14 @@ export const updateUnit = async (client: Db, id: string, { memberIds, ...fields 
   return findUnit(client, id);
 };
 
-/** Deletes the unit and its memberships; the units under it move up to its parent. */
+/**
+ * Deletes the unit and its memberships; the units under it move up to its parent. A unit that
+ * holds stock or shelves stays (409 UNIT_HOLDS_STOCK).
+ */
 export const removeUnit = async (client: Db, id: string) => {
   const unit = await findUnit(client, id);
+
+  await checkUnitHoldsNoStock(client, id);
 
   const children = await client
     .update(orgUnits)

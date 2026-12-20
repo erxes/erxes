@@ -58,8 +58,10 @@ export const paths = {
   products: {
     list: '/products',
     product: (productId: string) => `/products/${id(productId)}`,
+    lots: '/products/lots',
     settings: productSettings,
     categories: `${productSettings}/categories`,
+    stockLocations: `${productSettings}/stock-locations`,
     tags: `${productSettings}/tags`,
   },
   automations: {
@@ -101,6 +103,7 @@ export const paths = {
     loyaltyPrograms: '/settings/loyalty-programs',
     loyaltyProgramNew: '/settings/loyalty-programs/new',
     loyaltyProgramOf: (programId: string) => `/settings/loyalty-programs/${id(programId)}`,
+    chat: '/settings/chat',
     integrations: '/settings/integrations',
     integration: (key: string) => `/settings/integrations/${id(key)}`,
     integrationTab: (key: string, tab: string) =>

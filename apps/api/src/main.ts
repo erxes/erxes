@@ -11,6 +11,7 @@ import { startJobs } from '~/modules/jobs/jobs';
 import { JOBS } from '~/modules/jobs/registry';
 import { fetchLicense } from '~/modules/license/activation';
 import { liveHub } from '~/modules/live/hub';
+import { discordGateway } from '~/modules/integrations/discordGateway';
 import { syncPluginSecrets } from '~/modules/plugins/plugins.service';
 import { logger } from '~/logger';
 
@@ -70,6 +71,7 @@ const start = async () => {
   });
 
   liveHub.start();
+  discordGateway.start();
 
   // createApp registered the agents: what this server ran before a restart goes on now.
   recoverAgents().catch((error: unknown) => {
@@ -82,7 +84,11 @@ const start = async () => {
   const shutdown = (signal: string) => {
     log.info({ signal }, 'shutting down');
     stopServing(server)
-      .then(() => Promise.all([closeDb(), stopTracing()]))
+      .then(() => {
+        discordGateway.stop();
+
+        return Promise.all([closeDb(), stopTracing()]);
+      })
       .then(() => log.info('stopped'))
       .catch((error: unknown) => {
         log.error({ err: error }, 'shutdown failed');

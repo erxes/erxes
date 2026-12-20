@@ -43,6 +43,19 @@ describe('a plugin record in core’s side panel', () => {
     expect([...crumbs].map((a) => a.textContent).join(' › ')).toBe('Sales › Deal');
   });
 
+  it('opens a record’s page on its page tab, leaving its panel-only tabs to the panel', async () => {
+    const container = await render('/sales/invoices?panel=/detail/sales:invoice/i1');
+
+    await vi.waitFor(() => expect(panel(container)).toContain('i1 in the panel'));
+    expect(tabNames(container)).toEqual(['Detail', 'Summary', 'Notes', 'Terms']);
+
+    await click(container.querySelector('[data-record-side-panel] button[aria-expanded]'));
+
+    await vi.waitFor(() => expect(address(container)).toBe('/sales/invoices/i1'));
+    await vi.waitFor(() => expect(tabNames(container)).toEqual(['Summary', 'Notes']));
+    expect(selectedTab(container)).toBe('Summary');
+  });
+
   it.each([
     ['the list its page names', '/sales/pipelines/p1/deals/d1', '/sales/pipelines/p1'],
     ['the plugin’s first page without one', '/sales/deals/d1', '/sales'],

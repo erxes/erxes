@@ -82,11 +82,13 @@ The row goes in the module's commit.
    erxes-ui's `SelectMember` and `MemberInline`, `ui/AGENTS.md`);
    `plugin-owned` lives in this plugin's tables or code; `drop` is left out on
    purpose (segments, the client portal, brands): port none of it, and tick it
-   once nothing new calls it. Core has no departments or branches: a plugin
-   that used them gets its own `__id___teams` and `__id___team_members`,
-   drafted with their import from old core's `departments`, `branches` and the
-   members' `departmentIds` and `branchIds`. The ids stay the same, so the old
-   records' `departmentIds` still match.
+   once nothing new calls it. Old products, product categories and any stock
+   or remainder tables are core's: read products from core and send each
+   record that moves goods to `stockMoves.replace`, as the `stock` skill says;
+   old balances come over as one count document per place, never as a table of
+   your own. Branches and departments are core's org units (`units.*`), which
+   keep old core's ids, so the old records' `branchIds` and `departmentIds`
+   still match and a stock place is a core branch and department.
 5. Pages. One per UI route, under `ui/src/modules/<module>/`. No old screen
    is copied. The old screen shows what the feature does, and the new one
    follows core's screens through the `ui-patterns` skill and

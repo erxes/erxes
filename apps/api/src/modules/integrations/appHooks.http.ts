@@ -7,7 +7,7 @@ import { forwardedHeaders, SANDBOXED_ANSWER } from '~/http/forwarded';
 import { safeEqual } from '~/lib/crypto';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { publishedEvents } from './apps';
-import { type Delivery, DeliveryRefused } from '@erxes/plugin-sdk/integrations';
+import { type AppEvent, type Delivery, DeliveryRefused } from '@erxes/plugin-sdk/integrations';
 import { connectionOn, delivered, subscriptionState } from './subscriptionState';
 import { hookSignature } from './subscriptionSync';
 
@@ -65,27 +65,37 @@ const deliveryOf = (req: Request): Delivery => {
   return { method: req.method, headers, query: req.query, raw, body };
 };
 
+type State = NonNullable<Awaited<ReturnType<typeof subscriptionState>>>;
+
+/**
+ * Publishes what the app delivered for one subscription, as the events of its triggers, while
+ * its connection is on: an address it posts to, or a gateway it keeps open (Discord).
+ */
+export const publishReceived = async (tx: Db, state: State, received: AppEvent[]) => {
+  const { app, subscription } = state;
+
+  if (!(await connectionOn(tx, subscription.connectionId))) return 0;
+
+  const events = received.flatMap((event) => publishedEvents(app, subscription, event));
+
+  await publishCoreEvents(tx, events);
+
+  if (received.length) await delivered(tx, subscription.id);
+
+  return events.length;
+};
+
 const deliver = async (tx: Db, id: string, delivery: Delivery) => {
   const state = await subscriptionState(tx, id);
   const hooks = state?.app.hooks;
 
   if (!state || !hooks) throw noHook();
 
-  const { app, subscription } = state;
-  const on = await connectionOn(tx, subscription.connectionId);
-
   try {
     const received = hooks.receive(delivery, state.secret);
+    const published = await publishReceived(tx, state, received.events);
 
-    const events = on
-      ? received.events.flatMap((event) => publishedEvents(app, subscription, event))
-      : [];
-
-    await publishCoreEvents(tx, events);
-
-    if (on && received.events.length) await delivered(tx, id);
-
-    return { reply: received.reply ?? null, refused: null, published: events.length };
+    return { reply: received.reply ?? null, refused: null, published };
   } catch (error) {
     if (error instanceof DeliveryRefused)
       return { reply: null, refused: error.message, published: 0 };

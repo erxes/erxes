@@ -45,6 +45,7 @@ const Terms = ({ contentId }: TRecordSlotProps) =>
 
 const termsTab = { value: 'terms', label: 'Terms', icon: Icon, component: Terms };
 const notesTab = { value: 'notes', label: 'Notes', icon: Icon, component: () => 'Deal notes' };
+const summaryTab = { value: 'summary', label: 'Summary', icon: Icon, component: () => 'Summary' };
 
 const Broken = () => {
   throw new Error('deal exploded');
@@ -112,6 +113,14 @@ export const CONFIGS: Record<string, unknown> = {
         contentType: 'sales:contract',
         detailPath: (id: string) => `/sales/contracts/${id}`,
         tabs: [termsTab],
+      },
+      // Its page opens on Summary and leaves Terms to the panel.
+      {
+        ...deal,
+        contentType: 'sales:invoice',
+        detailPath: (id: string) => `/sales/invoices/${id}`,
+        tabs: [notesTab, { ...termsTab, panelOnly: true }, summaryTab],
+        pageTab: 'summary',
       },
       // Not the plugin's own type, and a page outside the plugin's: both left out.
       { ...deal, contentType: 'shop:order' },
@@ -229,6 +238,10 @@ const DealsList = () => {
 const DealPage = () =>
   createElement(RecordPage, { contentType: 'sales:deal', contentId: useParams().id ?? '' });
 
+/** The plugin's route for an invoice's own page. */
+const InvoicePage = () =>
+  createElement(RecordPage, { contentType: 'sales:invoice', contentId: useParams().id ?? '' });
+
 /** A deal's page in its pipeline: closing it goes back to that pipeline's deals. */
 const PipelineDealPage = () => {
   const { pipelineId = '', id = '' } = useParams();
@@ -266,6 +279,10 @@ export const render = async (url: string) => {
           Routes,
           null,
           createElement(Route, { path: '/sales/deals/:id', element: createElement(DealPage) }),
+          createElement(Route, {
+            path: '/sales/invoices/:id',
+            element: createElement(InvoicePage),
+          }),
           createElement(Route, {
             path: '/sales/pipelines/:pipelineId/deals/:id',
             element: createElement(PipelineDealPage),

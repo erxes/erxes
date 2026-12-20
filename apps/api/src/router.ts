@@ -1,4 +1,5 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
+import { chatBridgesRouter, chatMessagesRouter, chatRouter } from '~/modules/chat/chat.router';
 import { agentsRouter } from '~/modules/agents/agents.router';
 import { pluginAgentsRouter } from '~/modules/agents/pluginAgents.router';
 import { assistantRouter } from '~/modules/assistant/assistant.router';
@@ -26,9 +27,13 @@ import { ebarimtRouter } from '~/modules/ebarimt/ebarimt.router';
 import {
   productCategoriesRouter,
   productInventoriesRouter,
-  stockMovesRouter,
   productsRouter,
 } from '~/modules/products/products.router';
+import {
+  stockLocationsRouter,
+  stockLotsRouter,
+  stockMovesRouter,
+} from '~/modules/stock/stock.router';
 import { banksRouter } from '~/modules/banks/banks.router';
 import { integrationsRouter } from '~/modules/integrations/integrations.router';
 import { githubAppRouter } from '~/modules/integrations/githubApp.router';
@@ -99,6 +104,8 @@ export const coreRouter = unscoped.router({
   ebarimt: ebarimtRouter,
   productCategories: productCategoriesRouter,
   productInventories: productInventoriesRouter,
+  stockLocations: stockLocationsRouter,
+  stockLots: stockLotsRouter,
   stockMoves: stockMovesRouter,
   products: productsRouter,
   webhooks: webhooksRouter,
@@ -133,6 +140,9 @@ export const coreRouter = unscoped.router({
   search: searchRouter,
   supportAccess: supportAccessRouter,
   tags: tagsRouter,
+  chat: chatRouter,
+  chatMessages: chatMessagesRouter,
+  chatBridges: chatBridgesRouter,
   units: unitsRouter,
   unitTypes: unitTypesRouter,
   recordTypes: recordTypesRouter,

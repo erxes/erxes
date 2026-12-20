@@ -100,6 +100,8 @@ export type TRecordTab = {
   after?: 'detail' | 'activity';
   /** Show this tab only when the record is expanded. */
   expandedOnly?: boolean;
+  /** Show this tab only in the side panel: the record's own page shows it in another tab. */
+  panelOnly?: boolean;
   component: React.ComponentType<TRecordSlotProps>;
 };
 
@@ -192,6 +194,11 @@ export type TPanelRecordType = {
   /** The Detail tab: `PanelSection`s of `PanelField` rows. */
   Detail: React.ComponentType<TRecordSlotProps>;
   tabs?: TRecordTab[];
+  /**
+   * One of its `tabs` that the record's own page opens on and lists first, beside Detail, as an
+   * issue's page opens on its description. Without it the page opens on Activity.
+   */
+  pageTab?: string;
   /** A record not created yet; without it, the type has no drafts. */
   New?: React.ComponentType<TRecordDraftProps>;
   /**

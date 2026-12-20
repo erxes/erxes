@@ -1,4 +1,5 @@
 import { ASSISTANT_ACCESS } from './assistantPolicies';
+import { CHAT_ACCESS } from './chatPolicies';
 import { AUTH_ACCESS } from './authPolicies';
 import { MESSAGING_ACCESS } from './messagingPolicies';
 import { MEMBER, needs, type Policy, type ProcedurePath, PUBLIC } from './policyRules';
@@ -58,6 +59,7 @@ export const ACCESS = {
   'agents.pluginRestart': { plugin: 'agents:run' },
   ...ASSISTANT_ACCESS,
   ...MESSAGING_ACCESS,
+  ...CHAT_ACCESS,
   // Each member's own keys; api_keys.manage reaches everyone's (apiKeys.service).
   'apiKeys.list': MEMBER,
   'apiKeys.create': needs('api_keys.create'),
@@ -299,6 +301,15 @@ export const ACCESS = {
   'productInventories.increase': { plugin: 'inventories:write' },
   'stockMoves.replace': { plugin: 'inventories:write' },
   'stockMoves.list': { member: 'any', plugin: 'products:read' },
+  'stockMoves.totals': { member: 'any', plugin: 'products:read' },
+  'stockMoves.balances': { member: 'any', plugin: 'products:read' },
+  'stockLocations.list': { member: 'any', plugin: 'products:read' },
+  'stockLocations.create': { member: 'products.manage', plugin: 'inventories:write' },
+  'stockLocations.update': { member: 'products.manage', plugin: 'inventories:write' },
+  'stockLocations.archive': { member: 'products.manage', plugin: 'inventories:write' },
+  'stockLocations.restore': { member: 'products.manage', plugin: 'inventories:write' },
+  'stockLots.list': { member: 'any', plugin: 'products:read' },
+  'stockLots.update': { member: 'products.manage', plugin: 'inventories:write' },
   'productCategories.list': { member: 'any', plugin: 'products:read' },
   'productCategories.create': { member: 'products.manage', plugin: 'products:write' },
   'productCategories.update': { member: 'products.manage', plugin: 'products:write' },

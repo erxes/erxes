@@ -115,6 +115,7 @@ const RecordTab = z.object({
   label: z.string().min(1),
   icon: TabIcon,
   expandedOnly: z.boolean().optional(),
+  panelOnly: z.boolean().optional(),
   after: z
     .custom<TRecordTab['after']>((value) => value === 'detail' || value === 'activity')
     .optional(),
@@ -228,6 +229,7 @@ const recordTypeSchema = (name: string, bases: string[]) =>
     Actions: component<TRecordSlotProps>().optional(),
     Detail: component<TRecordSlotProps>(),
     tabs: z.array(RecordTab).optional(),
+    pageTab: z.string().min(1).optional(),
     New: component<TRecordDraftProps>().optional(),
     contacts: z
       .custom<(contentId: string) => UseQueryOptions<TRecordContacts, Error, TRecordContacts>>(

@@ -1,5 +1,6 @@
-import { type Product, ProductKind } from '@erxes/core-contract';
+import { type Product, ProductKind, ProductStockTracking } from '@erxes/core-contract';
 import {
+  IconBarcode,
   IconCategory,
   IconHash,
   IconLetterCase,
@@ -67,37 +68,50 @@ export const ProductPanelName = ({ product }: { product: Product }) => {
   );
 };
 
-/** Goods or service. */
-export const ProductKindRow = ({ product }: { product: Product }) => {
-  const { t } = useTranslation('product');
-  const edit = useProductEdit();
+/** One of a few values, picked from a list in place; `onPick` runs only for a change. */
+const ChoiceRow = <T extends string>({
+  product,
+  code,
+  icon,
+  label,
+  options,
+  value,
+  labelOf,
+  onPick,
+}: {
+  product: Product;
+  code: string;
+  icon: typeof IconTag;
+  label: string;
+  options: readonly T[];
+  value: T;
+  labelOf: (option: T) => string;
+  onPick: (option: T) => void;
+}) => {
   const [open, setOpen] = useState(false);
 
-  const label = (kind: ProductKind) =>
-    kind === 'goods' ? t('kind.goods', 'Goods') : t('kind.service', 'Service');
-
   return (
-    <PanelField icon={IconTag} label={t('fields.kind', 'Kind')}>
+    <PanelField icon={icon} label={label}>
       <PopoverScoped
-        scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.kind`}
+        scope={`${PRODUCT_PANEL_SCOPE}.${product.id}.${code}`}
         open={open}
         onOpenChange={setOpen}
       >
-        <PanelFieldTrigger>{label(product.kind)}</PanelFieldTrigger>
+        <PanelFieldTrigger>{labelOf(value)}</PanelFieldTrigger>
         <RecordTableInlineCell.Content>
           <Command>
             <Command.List>
-              {ProductKind.options.map((kind) => (
+              {options.map((option) => (
                 <Command.Item
-                  key={kind}
-                  value={kind}
+                  key={option}
+                  value={option}
                   onSelect={() => {
-                    if (kind !== product.kind) edit.mutate({ id: product.id, kind });
+                    if (option !== value) onPick(option);
                     setOpen(false);
                   }}
                 >
-                  {label(kind)}
-                  <Combobox.Check checked={kind === product.kind} />
+                  {labelOf(option)}
+                  <Combobox.Check checked={option === value} />
                 </Command.Item>
               ))}
             </Command.List>
@@ -105,6 +119,67 @@ export const ProductKindRow = ({ product }: { product: Product }) => {
         </RecordTableInlineCell.Content>
       </PopoverScoped>
     </PanelField>
+  );
+};
+
+/** Goods or service. */
+export const ProductKindRow = ({ product }: { product: Product }) => {
+  const { t } = useTranslation('product');
+  const edit = useProductEdit();
+
+  return (
+    <ChoiceRow
+      product={product}
+      code="kind"
+      icon={IconTag}
+      label={t('fields.kind', 'Kind')}
+      options={ProductKind.options}
+      value={product.kind}
+      labelOf={(kind) =>
+        kind === 'goods' ? t('kind.goods', 'Goods') : t('kind.service', 'Service')
+      }
+      onPick={(kind) => edit.mutate({ id: product.id, kind })}
+    />
+  );
+};
+
+/** How stock is counted, in the member's words: in total, by lot or by serial number. */
+export const useStockTrackingLabel = () => {
+  const { t } = useTranslation('product');
+
+  return (tracking: ProductStockTracking) =>
+    ({
+      none: t('stock-tracking.none', 'None'),
+      lot: t('stock-tracking.lot', 'By lot'),
+      serial: t('stock-tracking.serial', 'By serial number'),
+    })[tracking];
+};
+
+/** Whether the goods' stock is counted by lot (with expiry) or serial number, and what that means. */
+export const ProductStockTrackingRow = ({ product }: { product: Product }) => {
+  const { t } = useTranslation('product');
+  const edit = useProductEdit();
+  const labelOf = useStockTrackingLabel();
+
+  return (
+    <>
+      <ChoiceRow
+        product={product}
+        code="stockTracking"
+        icon={IconBarcode}
+        label={t('fields.stock-tracking', 'Stock tracking')}
+        options={ProductStockTracking.options}
+        value={product.stockTracking}
+        labelOf={labelOf}
+        onPick={(stockTracking) => edit.mutate({ id: product.id, stockTracking })}
+      />
+      <p className="px-1 pb-1 text-xs text-muted-foreground">
+        {t(
+          'stock-tracking.help',
+          'Lots keep an expiry and sell the first to expire; a serial number is one unit.',
+        )}
+      </p>
+    </>
   );
 };
 
@@ -210,7 +285,10 @@ export const ProductTagsRow = ({ product }: { product: Product }) => {
   );
 };
 
-/** "Used by": the installed plugins that list the product. */
+/**
+ * "Used by": the installed plugins that list the product. A member adds one; an installed one
+ * stays until the plugin itself stops using the product (its records may name it).
+ */
 export const ProductPluginsRow = ({ product }: { product: Product }) => {
   const { t } = useTranslation('product');
   const manage = useCanManageProducts();
@@ -229,6 +307,7 @@ export const ProductPluginsRow = ({ product }: { product: Product }) => {
         value={product.plugins}
         onChange={(plugins) => edit.mutate({ id: product.id, plugins })}
         disabled={!manage}
+        keepInstalled
         placeholder={t('form.plugins-placeholder', 'Choose the apps that sell or use it')}
       />
     </PanelField>

@@ -79,7 +79,7 @@ const useRecordTabs = (
   const relationTabs = usePluginRelationTabs({ ...record, contacts });
   const dataTabs = useDataValuesTab(record.contentType, record.contentId);
   const text = usePluginText();
-  const own = type.tabs?.filter((tab) => expanded || !tab.expandedOnly) ?? [];
+  const own = type.tabs?.filter((tab) => (expanded ? !tab.panelOnly : !tab.expandedOnly)) ?? [];
   const dataFields = dataFieldsOf(plugin, type);
 
   const ownTab = (tab: TRecordTab): IRecordSidePanelTab => ({
@@ -242,6 +242,7 @@ const PluginRecordPanel = ({
         overviewHeader={<h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>}
         expandedDefaultTab={
           (
+            tabs.find((entry) => entry.value === type.pageTab) ??
             tabs.find((entry) => entry.value === ACTIVITY_TAB) ??
             tabs.find((entry) => entry.value !== DETAIL_TAB)
           )?.value

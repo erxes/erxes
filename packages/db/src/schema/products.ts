@@ -1,4 +1,4 @@
-import { PRODUCT_KINDS, PRODUCT_STATUSES } from '../enums';
+import { PRODUCT_KINDS, PRODUCT_STATUSES, STOCK_TRACKINGS } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -97,6 +97,8 @@ export const products = pgTable(
     unit: text().default('pcs').notNull(),
     /** Other units it is counted in, each with how many of `unit` one holds. */
     subUnits: jsonb().$type<ProductSubUnit[]>().default([]).notNull(),
+    /** `lot` and `serial` stock moves name a lot (a batch with its expiry, or one unit's serial). */
+    stockTracking: text({ enum: STOCK_TRACKINGS }).default('none').notNull(),
     price: bigint({ mode: 'number' }).default(0).notNull(),
     /** ISO 4217; the organisation's currency when the product was made. */
     currency: text().notNull(),
@@ -161,6 +163,7 @@ export const products = pgTable(
     check('core_products_parent_check', sql`${table.parentId} <> ${table.id}`),
     check('core_products_kind_check', inList(table.kind, PRODUCT_KINDS)),
     check('core_products_status_check', inList(table.status, PRODUCT_STATUSES)),
+    check('core_products_stock_tracking_check', inList(table.stockTracking, STOCK_TRACKINGS)),
     check('core_products_price_check', sql`${table.price} >= 0`),
     check(
       'core_products_size_check',

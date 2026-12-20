@@ -171,7 +171,7 @@ describe('stock moves', { timeout: 120_000 }, () => {
       departmentId: ids.sales,
     });
 
-    // A direct write has no document.
-    expect(page.data.some((event) => event.payload.docType === null)).toBe(true);
+    // A direct write is a document of its own.
+    expect(page.data.some((event) => event.payload.docType === 'inventoryIncrease')).toBe(true);
   });
 });

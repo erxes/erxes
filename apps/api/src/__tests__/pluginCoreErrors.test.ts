@@ -1,4 +1,5 @@
-import { createCoreClient, passCoreError } from '@erxes/plugin-sdk';
+import { coreAnswered, createCoreClient, passCoreError } from '@erxes/plugin-sdk';
+import { createServer as createHttpServer, type ServerResponse } from 'node:http';
 import { createServer } from 'node:net';
 import { describe, expect, it } from 'vite-plus/test';
 import { rotatePluginSecret } from '~/modules/plugins/plugins.service';
@@ -21,6 +22,13 @@ const closedPort = () =>
       );
     });
   });
+
+/** What a failed call threw; undefined when it worked. */
+const failure = (call: Promise<unknown>) =>
+  call.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 
 describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
   useTestDatabase();
@@ -78,5 +86,61 @@ describe("core's errors as a plugin passes them on (@erxes/plugin-sdk)", () => {
     await expect(
       refused.forOrg(t.ids.org).customers.get({ id: 'x' }).catch(passOn),
     ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+  });
+
+  it("tells core's answer from core not being reached in time, as a till asks", async () => {
+    const core = createCoreClient({
+      coreUrl: t.url(''),
+      plugin: 'hr',
+      clientSecret: await rotatePluginSecret('hr'),
+    });
+
+    const customers = core.forOrg(t.ids.org).customers;
+
+    expect(coreAnswered(await failure(customers.get({ id: 'no-such-customer' })))).toBe(true);
+    expect(
+      coreAnswered(await failure(customers.get({ id: 'x' }, { signal: AbortSignal.abort() }))),
+    ).toBe(false);
+
+    const down = createCoreClient({
+      coreUrl: `http://127.0.0.1:${await closedPort()}`,
+      plugin: 'hr',
+      clientSecret: 'any-secret',
+    });
+
+    expect(coreAnswered(await failure(down.forOrg(t.ids.org).customers.get({ id: 'x' })))).toBe(
+      false,
+    );
+  });
+
+  it("keeps a till's deadline while a fresh client still waits for its token", async () => {
+    // A core that takes every request and answers none, the token request included.
+    const held = new Set<ServerResponse>();
+    const slow = createHttpServer((_, response) => held.add(response));
+
+    await new Promise<void>((resolve) => slow.listen(0, '127.0.0.1', resolve));
+
+    const address = slow.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+
+    try {
+      const core = createCoreClient({
+        coreUrl: `http://127.0.0.1:${port}`,
+        plugin: 'hr',
+        clientSecret: 'any-secret',
+      });
+
+      const started = Date.now();
+
+      const error = await failure(
+        core.forOrg(t.ids.org).customers.get({ id: 'x' }, { signal: AbortSignal.timeout(300) }),
+      );
+
+      expect(coreAnswered(error)).toBe(false);
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      for (const response of held) response.destroy();
+      await new Promise((resolve) => slow.close(resolve));
+    }
   });
 });

@@ -1,12 +1,29 @@
+import { ProductStockTracking } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import { IconCategory, IconCheck, IconCurrencyDollar, IconHash } from '@tabler/icons-react';
+import {
+  IconBarcode,
+  IconCategory,
+  IconCheck,
+  IconCurrencyDollar,
+  IconHash,
+} from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { amountStep, Button, Form, fromAmountInput, IconTip, Input, PanelFormRow } from 'erxes-ui';
+import {
+  amountStep,
+  Button,
+  Form,
+  fromAmountInput,
+  IconTip,
+  Input,
+  PanelFormRow,
+  Select,
+} from 'erxes-ui';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { CurrencySelect } from '~/components/RegionSelect';
 import { CategoryPicker } from '../categories/CategoryPicker';
+import { useStockTrackingLabel } from './ProductPanelFields';
 
 type Translate = (key: string, defaultValue: string) => string;
 
@@ -39,6 +56,7 @@ export const newProductSchema = (t: Translate) =>
       currency: z.string(),
       code: z.string().trim().max(100, t('form.too-long', 'Too long')),
       categoryId: z.string().nullable(),
+      stockTracking: ProductStockTracking,
     })
     .refine((values) => isPrice(values.price, values.currency), {
       path: ['price'],
@@ -65,6 +83,43 @@ export const CategoryRow = () => {
             variant="bordered"
             className="h-7"
           />
+        )}
+      />
+    </PanelFormRow>
+  );
+};
+
+/** How the goods' stock is counted: in total, by lot or by serial number. */
+export const StockTrackingRow = () => {
+  const { t } = useTranslation('product');
+  const { control } = useFormContext<TNewProduct>();
+  const labelOf = useStockTrackingLabel();
+
+  return (
+    <PanelFormRow
+      icon={IconBarcode}
+      label={t('fields.stock-tracking', 'Stock tracking')}
+      hint={t(
+        'stock-tracking.help',
+        'Lots keep an expiry and sell the first to expire; a serial number is one unit.',
+      )}
+    >
+      <Form.Field
+        control={control}
+        name="stockTracking"
+        render={({ field }) => (
+          <Select value={field.value} onValueChange={field.onChange}>
+            <Select.Trigger variant="bordered">
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Content align="start">
+              {ProductStockTracking.options.map((tracking) => (
+                <Select.Item key={tracking} value={tracking} className="h-7">
+                  {labelOf(tracking)}
+                </Select.Item>
+              ))}
+            </Select.Content>
+          </Select>
         )}
       />
     </PanelFormRow>

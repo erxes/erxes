@@ -94,6 +94,9 @@ export const TELEGRAM_ALBUM_KINDS = ['photo', 'video', 'document', 'audio'] as c
 
 export const TELEGRAM_JOIN_DECISIONS = ['approve', 'decline'] as const;
 
+/** Slack message subtypes a person's own message comes as; the rest are edits, joins and bots. */
+export const SLACK_PERSON_SUBTYPES = ['thread_broadcast', 'file_share'] as const;
+
 // ─── Microsoft Dynamics (an organisation's ERP) ─────────────────────────────
 
 /** A paid invoice's sales order in Microsoft Dynamics: being sent, sent, or refused. */
