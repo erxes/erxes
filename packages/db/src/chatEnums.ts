@@ -21,6 +21,9 @@ export const CHAT_RUNNING_ROLES = ['owner', 'admin'] as const;
 /** What a member hears about from a channel. */
 export const CHAT_NOTIFY_LEVELS = ['all', 'mentions', 'none'] as const;
 
+/** What chat tells the apps of (`core.chat.notified`): a mention, or a direct or group message. */
+export const CHAT_NOTIFIED_KINDS = ['mentioned', 'direct'] as const;
+
 /** `system`: core's own line in a channel (someone joined, the topic changed). */
 export const CHAT_MESSAGE_KINDS = ['message', 'system'] as const;
 

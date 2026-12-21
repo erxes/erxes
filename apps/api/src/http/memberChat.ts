@@ -7,13 +7,22 @@ import { callerOfRow, memberRow } from '~/http/members';
 import { verifyJwt } from '~/lib/signing';
 import { MEMBER_CHAT_TYP } from '~/modules/plugins/memberChat';
 
+/** A message's files: start and finish an upload, read files by id. Never delete one. */
+const opensFiles = (method: string, path: string) =>
+  method === 'GET'
+    ? /^\/files(\/[^/]+)?$/.test(path)
+    : method === 'POST' && /^\/files(\/[^/]+\/complete)?$/.test(path);
+
 /**
- * What a member chat token opens: conversations, their people and messages, and the live stream
- * that says they changed. Bridges and chat's settings stay on the web.
+ * What a member chat token opens: conversations, their people and messages, the member's own
+ * categories, the live stream that says they changed, and the files messages carry. Bridges and
+ * chat's settings stay on the web.
  */
-const opensChat = (path: string) =>
+const opensChat = (method: string, path: string) =>
   path === '/stream' ||
-  (/^\/chat\/(channels|direct|messages|search)(\/|$)/.test(path) && !path.endsWith('/bridges'));
+  (/^\/chat\/(channels|direct|messages|search|categories)(\/|$)/.test(path) &&
+    !path.endsWith('/bridges')) ||
+  opensFiles(method, path);
 
 const MemberChatClaims = z.object({
   sub: z.string(),
@@ -71,7 +80,8 @@ export const resolveMemberChat = async (
 
   if (!claims) throw fail('UNAUTHORIZED', 'Sign in to continue');
 
-  if (!opensChat(req.path)) throw fail('MEMBERS_ONLY', 'This token opens team chat only');
+  if (!opensChat(req.method, req.path))
+    throw fail('MEMBERS_ONLY', 'This token opens team chat only');
 
   const member =
     (await chatGranted(claims.plugin, claims.org)) &&

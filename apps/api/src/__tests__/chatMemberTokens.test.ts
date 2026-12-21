@@ -1,4 +1,5 @@
-import { newId, pluginInstallations, users } from '@erxes/core-db';
+import { CHAT_NOTIFIED_EVENT } from '@erxes/core-contract';
+import { events, newId, pluginInstallations, users } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
@@ -19,8 +20,8 @@ describe("a plugin's app chatting as a member", () => {
   const tokenFor = async (userId: string) => (await t.hr().plugins.memberToken({ userId })).token;
 
   /** A raw call with a member chat token: the status and error code it answers with. */
-  const raw = async (token: string, path: string) => {
-    const response = await fetch(t.url(`/core/v1${path}`), { headers: t.headers(token) });
+  const raw = async (token: string, path: string, method = 'GET') => {
+    const response = await fetch(t.url(`/core/v1${path}`), { method, headers: t.headers(token) });
     const body: unknown = await response.json().catch(() => null);
 
     return {
@@ -94,9 +95,66 @@ describe("a plugin's app chatting as a member", () => {
 
     stop.abort();
 
+    expect(await raw(token, '/chat/categories')).toMatchObject({ status: 200 });
+    // A message's files open by id; deleting one, or the organisation's file settings, don't.
+    expect(await raw(token, `/files/${newId()}`)).toMatchObject({ status: 404 });
+    expect(await raw(token, `/files/${newId()}`, 'DELETE')).toEqual({
+      status: 403,
+      code: 'MEMBERS_ONLY',
+    });
+    expect(await raw(token, '/settings/files')).toEqual({ status: 403, code: 'MEMBERS_ONLY' });
+
     expect(await raw(token, '/users')).toEqual({ status: 403, code: 'MEMBERS_ONLY' });
     expect(await raw(token, '/chat/bridges')).toEqual({ status: 403, code: 'MEMBERS_ONLY' });
     expect(await raw(token, '/chat/settings')).toEqual({ status: 403, code: 'MEMBERS_ONLY' });
+  });
+
+  it('tells the apps who a mention or a direct message notified, never the words', async () => {
+    await grant(['chat:members']);
+
+    const member = t.client(await tokenFor(t.ids.member));
+    const general = (await member.chat.channels()).data.find((channel) => channel.isDefault);
+
+    if (!general) throw new Error('no default channel');
+
+    const mention = await member.chatMessages.send({
+      channelId: general.id,
+      body: 'Ачаа ирлээ',
+      mentions: [appOnly],
+    });
+
+    const direct = await member.chat.openDirect({ userIds: [appOnly] });
+    const message = await member.chatMessages.send({ channelId: direct.id, body: 'Хаана байна?' });
+
+    const told = await adminDb()
+      .select({ entityId: events.entityId, payload: events.payload })
+      .from(events)
+      .where(and(eq(events.orgId, t.ids.org), eq(events.type, CHAT_NOTIFIED_EVENT)));
+
+    expect(told).toEqual(
+      expect.arrayContaining([
+        {
+          entityId: mention.id,
+          payload: {
+            kind: 'mentioned',
+            userIds: [appOnly],
+            channelId: general.id,
+            threadId: null,
+            messageId: mention.id,
+          },
+        },
+        {
+          entityId: message.id,
+          payload: {
+            kind: 'direct',
+            userIds: [appOnly],
+            channelId: direct.id,
+            threadId: null,
+            messageId: message.id,
+          },
+        },
+      ]),
+    );
   });
 
   it("gives no token for a disabled member or another organisation's", async () => {
