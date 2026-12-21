@@ -24,9 +24,11 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - Core checks it: an id that is not the organisation's branch as `branchId`, or department as
   `departmentId`, is 400 `INVALID_STOCK_PLACE` (data: `field`, `id`). Once a branch or department
   holds stock, goods added at the empty place are 409 `EMPTY_STOCK_PLACE`; goods may still leave
-  it, so a transfer moves its stock to a named place (accounting's vouchers are exempt, as core
-  follows its ledger). A branch or department holding stock can't be deleted (409
-  `UNIT_HOLDS_STOCK`).
+  it, so a transfer moves its stock to a named place, and a document may give back what it took
+  there itself: a sale cancelled or lowered after the move is sent under its own `docId`. A
+  return under a new `docId` brings goods in, so it names a branch or department (accounting's
+  vouchers are exempt, as core follows its ledger). A branch or department holding stock can't
+  be deleted (409 `UNIT_HOLDS_STOCK`).
 - A department is a unit with people and costs, never a room or a shelf. Core keeps no shelves or
   bins: a plugin whose work needs them keeps them itself, beside core's count of the place.
 - Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never

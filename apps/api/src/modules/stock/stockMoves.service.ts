@@ -144,7 +144,7 @@ const moveStock = async (
 
   const data = await addToPlaces(client, placeDiffs);
 
-  await checkEmptyPlace(client, doc.source, placeDiffs);
+  await checkEmptyPlace(client, doc.source, { moved: placed, diffs: placeDiffs });
 
   if (doc.requireStock) {
     const taking = [...new Set(placeDiffs.map((diff) => diff.productId))];
