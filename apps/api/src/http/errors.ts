@@ -98,6 +98,10 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'A company with this name already exists',
   },
   core_tags_org_type_name_key: { field: 'name', message: 'A tag with this name already exists' },
+  core_chat_categories_user_name_key: {
+    field: 'name',
+    message: 'You have a category with this name already',
+  },
   core_ebarimt_product_groups_main_key: {
     field: 'mainProductId',
     message: 'This product is the main product of another group',

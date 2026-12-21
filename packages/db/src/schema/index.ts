@@ -105,3 +105,7 @@ export * from './publishedArtifacts';
 export * from './chat';
 
 export type * from './chatValues';
+
+export * from './chatCategories';
+
+export * from './chatReactions';

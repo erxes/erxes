@@ -44,4 +44,10 @@ export const CHAT_ACCESS = {
   'chatBridges.update': MEMBER,
   'chatBridges.remove': MEMBER,
   'chatBridges.test': MEMBER,
+  // A member's own categories: the service keeps each to its owner.
+  'chatCategories.list': MEMBER,
+  'chatCategories.create': MEMBER,
+  'chatCategories.update': MEMBER,
+  'chatCategories.reorder': MEMBER,
+  'chatCategories.remove': MEMBER,
 } as const;

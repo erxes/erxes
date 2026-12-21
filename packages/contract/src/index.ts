@@ -202,6 +202,8 @@ export * from './chat';
 
 export * from './chatBridges';
 
+export * from './chatCategories';
+
 export * from './chatMessages';
 
 export * from './chatShapes';
