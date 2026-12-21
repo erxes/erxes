@@ -105,3 +105,42 @@ test('a channel connects to apps through Integrations, and Settings › Chat lis
   await expect(page.getByRole('switch', { name: 'Every AI employee answers' })).toBeChecked();
   await expectAccessible(page);
 });
+
+test('a member files a channel under a category of their own, and folds it', async ({
+  page,
+  api,
+}) => {
+  const name = `deal-${unique()}`;
+  const category = `Clients ${unique()}`;
+
+  await api.chat.create({ name });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await dock.getByRole('button', { name: 'New category' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New category' });
+
+  await dialog.getByRole('textbox', { name: 'Name' }).fill(category);
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Create category' }).click();
+
+  const row = dock.getByRole('listitem').filter({ hasText: name });
+
+  await row.hover();
+  await row.getByRole('button', { name: 'Conversation menu' }).click();
+  await page.getByRole('menuitem', { name: category }).click();
+
+  // Filed: the channel sits under the category, which folds it away.
+  const header = dock.getByRole('button', { name: category, exact: true });
+
+  const section = dock
+    .locator('[data-sidebar="group"]')
+    .filter({ has: page.getByRole('button', { name: category, exact: true }) });
+
+  await expect(section.getByRole('button', { name, exact: true })).toBeVisible();
+  await header.click();
+  await expect(header).toHaveAttribute('aria-expanded', 'false');
+  await expect(dock.getByRole('button', { name, exact: true })).toBeHidden();
+  await expectAccessible(page);
+});

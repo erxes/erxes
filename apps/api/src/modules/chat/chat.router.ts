@@ -9,6 +9,13 @@ import {
   testBridge,
   updateBridge,
 } from './bridges/bridges.service';
+import {
+  createCategory,
+  listCategories,
+  removeCategory,
+  reorderCategories,
+  updateCategory,
+} from './categories.service';
 import { chatSettings, updateChatSettings } from './settings.service';
 import {
   archiveChannel,
@@ -122,4 +129,13 @@ export const chatBridgesRouter = {
   update: unscoped.chatBridges.update.handler(({ input }) => updateBridge(input)),
   remove: unscoped.chatBridges.remove.handler(({ input }) => removeBridge(input.id)),
   test: unscoped.chatBridges.test.handler(({ input }) => testBridge(input.id)),
+};
+
+/** A member's own categories in the chat list. */
+export const chatCategoriesRouter = {
+  list: scoped.chatCategories.list.handler(() => listCategories(db())),
+  create: scoped.chatCategories.create.handler(({ input }) => createCategory(db(), input)),
+  update: scoped.chatCategories.update.handler(({ input }) => updateCategory(db(), input)),
+  reorder: scoped.chatCategories.reorder.handler(({ input }) => reorderCategories(db(), input)),
+  remove: scoped.chatCategories.remove.handler(({ input }) => removeCategory(db(), input.id)),
 };

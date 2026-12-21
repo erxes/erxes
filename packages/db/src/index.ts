@@ -42,6 +42,7 @@ export {
   broadcasts,
   chatBridgePosts,
   chatBridges,
+  chatCategories,
   chatChannels,
   chatMembers,
   chatMessages,

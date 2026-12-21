@@ -89,6 +89,7 @@ const selectChannels = (client: Db) => {
         lastReadAt: mine.lastReadAt,
         starred: mine.starred,
         hidden: mine.hidden,
+        categoryId: mine.categoryId,
         joinedAt: mine.joinedAt,
       },
       memberCount: sql<number>`(SELECT count(*)::int FROM ${chatMembers} ${counted} WHERE ${counted.channelId} = ${chatChannels.id})`,

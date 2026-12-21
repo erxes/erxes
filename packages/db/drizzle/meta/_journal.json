@@ -1443,6 +1443,13 @@
       "when": 1797819096513,
       "tag": "0205_drop_stock_locations",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797837981545,
+      "tag": "0206_chat_categories",
+      "breakpoints": true
     }
   ]
 }

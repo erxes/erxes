@@ -39,6 +39,7 @@ export const ChatMembership = createSelectSchema(chatMembers, {
   lastReadAt: true,
   starred: true,
   hidden: true,
+  categoryId: true,
   joinedAt: true,
 });
 
