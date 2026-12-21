@@ -29,7 +29,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  stubbed.hasPassword = false;
   unmount();
 });
 

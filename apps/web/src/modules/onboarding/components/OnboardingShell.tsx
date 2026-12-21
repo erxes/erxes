@@ -1,5 +1,5 @@
 import { IconArrowRight } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, cn, Spinner } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '@erxes/core-contract/client';
@@ -12,15 +12,25 @@ import { WorkspacePreview } from './WorkspacePreview';
 
 type Finish = ReturnType<typeof useFinishOnboarding>;
 
-const Stepper = ({ step }: { step: OnboardingStep }) => {
+type WelcomeStep = OnboardingStep | 'password';
+
+const Stepper = ({ step, hasPasswordStep }: { step: WelcomeStep; hasPasswordStep: boolean }) => {
   const { t } = useTranslation(ONBOARDING_NS);
-  const { steps, labels } = useOnboardingFlow();
+  const { steps: questions, labels } = useOnboardingFlow();
+
+  const steps: readonly WelcomeStep[] = hasPasswordStep
+    ? ['language', 'password', ...questions.slice(1)]
+    : questions;
+
   const current = steps.indexOf(step);
 
   return (
     <ol
       aria-label={t('steps', { step: current + 1, count: steps.length })}
-      className="col-span-2 row-start-2 mx-auto flex w-full max-w-96 @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:w-welcome-steps"
+      className={cn(
+        'col-span-2 row-start-2 mx-auto flex w-full @3xl:col-span-1 @3xl:col-start-2 @3xl:row-start-1',
+        hasPasswordStep ? 'max-w-md @3xl:w-96' : 'max-w-96 @3xl:w-welcome-steps',
+      )}
     >
       {steps.map((key, index) => (
         <li
@@ -33,8 +43,13 @@ const Stepper = ({ step }: { step: OnboardingStep }) => {
           <span className="flex size-5 items-center justify-center rounded-full border-2 border-muted-foreground/25 bg-background group-data-current/step:border-primary-text group-data-current/step:ring-4 group-data-current/step:ring-primary/15 group-data-done/step:border-primary-text group-data-done/step:bg-primary-text">
             <span className="size-1.5 rounded-full bg-muted-foreground/25 group-data-current/step:bg-primary-text group-data-done/step:bg-background" />
           </span>
-          <span className="text-xs whitespace-nowrap text-muted-foreground group-data-current/step:font-semibold group-data-current/step:text-foreground group-data-done/step:text-foreground">
-            {t(labels[key])}
+          <span
+            className={cn(
+              'text-xs whitespace-nowrap text-muted-foreground group-data-current/step:font-semibold group-data-current/step:text-foreground group-data-done/step:text-foreground',
+              hasPasswordStep && index !== current && '@max-sm:sr-only',
+            )}
+          >
+            {t(key === 'password' ? key : labels[key])}
           </span>
         </li>
       ))}
@@ -44,13 +59,17 @@ const Stepper = ({ step }: { step: OnboardingStep }) => {
 
 export const OnboardingShell = ({
   step,
+  hasPasswordStep,
+  canSkip,
   name,
   goal,
   finish,
   busy,
   children,
 }: {
-  step: OnboardingStep;
+  step: WelcomeStep;
+  hasPasswordStep: boolean;
+  canSkip: boolean;
   name: string;
   goal: string | null;
   finish: Finish;
@@ -65,18 +84,20 @@ export const OnboardingShell = ({
       aside={<WorkspacePreview name={name} goal={goal} onTeam={step === 'last'} />}
       header={
         <>
-          <Stepper step={step} />
-          <Button
-            variant="ghost"
-            size="sm"
-            tone="muted"
-            className="col-start-2 row-start-1 justify-self-end @3xl:col-start-3"
-            disabled={finish.isPending || busy}
-            onClick={() => finish.mutate({ via: 'skip' })}
-          >
-            {t('skip')}
-            {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
-          </Button>
+          <Stepper step={step} hasPasswordStep={hasPasswordStep} />
+          {canSkip && (
+            <Button
+              variant="ghost"
+              size="sm"
+              tone="muted"
+              className="col-start-2 row-start-1 justify-self-end @3xl:col-start-3"
+              disabled={finish.isPending || busy}
+              onClick={() => finish.mutate({ via: 'skip' })}
+            >
+              {t('skip')}
+              {skipping ? <Spinner size="sm" /> : <IconArrowRight />}
+            </Button>
+          )}
         </>
       }
     >

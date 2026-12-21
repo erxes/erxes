@@ -90,17 +90,20 @@ const Step = ({
   );
 };
 
-const GuidedOnboarding = () => {
+const GuidedOnboarding = ({ needsPassword }: { needsPassword: boolean }) => {
   usePluginTranslations();
 
   const { user } = useSession();
   const [name, setName] = useState(() => startingName(user));
   const [goal, setGoal] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
   const { registry } = usePlugins();
   const { steps } = useOnboardingFlow();
   const plan = usePlan();
   const [stored, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = steps.includes(stored) ? stored : 'profile';
+  const waitingForPassword = needsPassword && !passwordSaved;
+  const passwordStep = waitingForPassword && step !== 'language';
   const index = steps.indexOf(step);
   const finish = useFinishOnboarding();
   const savingProfile = useIsMutating({ mutationKey: orpc.users.update.mutationKey() }) > 0;
@@ -114,22 +117,31 @@ const GuidedOnboarding = () => {
 
   return (
     <OnboardingShell
-      step={step}
+      step={passwordStep ? 'password' : step}
+      hasPasswordStep={needsPassword || passwordSaved}
+      canSkip={!waitingForPassword}
       name={name}
       goal={goal}
       finish={finish}
       busy={savingProfile || savingGoal}
     >
       <LookupFailed queries={[plan, registry]} />
-      <Step
-        step={step}
-        name={name}
-        onName={setName}
-        goal={goal}
-        onGoal={setGoal}
-        finish={finish}
-        move={move}
-      />
+      {passwordStep ? (
+        <PasswordSection
+          onBack={() => setStep('language')}
+          onContinue={() => setPasswordSaved(true)}
+        />
+      ) : (
+        <Step
+          step={step}
+          name={name}
+          onName={setName}
+          goal={goal}
+          onGoal={setGoal}
+          finish={finish}
+          move={move}
+        />
+      )}
     </OnboardingShell>
   );
 };
@@ -156,10 +168,12 @@ export const MainOnboarding = () => {
     return (
       <Alone>
         <LookupFailed queries={[plan]} />
-        <PasswordSection onContinue={() => undefined} />
+        <PasswordSection />
       </Alone>
     );
   }
 
-  return <GuidedOnboarding key={user.id} />;
+  const needsPassword = !hasPassword && user.role === 'owner';
+
+  return <GuidedOnboarding key={user.id} needsPassword={needsPassword} />;
 };
