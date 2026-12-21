@@ -9,9 +9,9 @@ import {
   type Amounts,
   EPSILON,
   exactSum,
+  lotKey,
+  type LotSpot,
   PLACE_TARGET,
-  type Shelf,
-  shelfKey,
   type Spot,
   spotKey,
   sumBy,
@@ -36,11 +36,9 @@ export const lockStock = async (client: Db, productIds: string[]) => {
   );
 };
 
-/** Adds the moves' counts, times `sign`, to their shelves; answers the shelves' counts after. */
-export const addToShelves = async (client: Db, rows: Move[], sign: 1 | -1) => {
-  const sums = [...sumBy<Move>(new Map(), rows, shelfKey, sign).values()].filter(
-    (sum) => sum.count,
-  );
+/** Adds the moves' counts, times `sign`, to their lots; answers the lots' counts after. */
+export const addToLots = async (client: Db, rows: Move[], sign: 1 | -1) => {
+  const sums = [...sumBy<Move>(new Map(), rows, lotKey, sign).values()].filter((sum) => sum.count);
 
   if (!sums.length) return [];
 
@@ -48,13 +46,12 @@ export const addToShelves = async (client: Db, rows: Move[], sign: 1 | -1) => {
     .insert(stockBalances)
     .values(
       sums
-        .toSorted((a, b) => shelfKey(a).localeCompare(shelfKey(b)))
+        .toSorted((a, b) => lotKey(a).localeCompare(lotKey(b)))
         .map((sum) => ({
           id: newId(),
           productId: sum.productId,
           branchId: sum.branchId,
           departmentId: sum.departmentId,
-          locationId: sum.locationId,
           lotId: sum.lotId,
           count: sum.count,
         })),
@@ -65,7 +62,6 @@ export const addToShelves = async (client: Db, rows: Move[], sign: 1 | -1) => {
         stockBalances.productId,
         stockBalances.branchId,
         stockBalances.departmentId,
-        stockBalances.locationId,
         stockBalances.lotId,
       ],
       set: {
@@ -111,15 +107,11 @@ export const addToPlaces = async (client: Db, diffs: (Spot & Amounts)[]) => {
     .returning();
 };
 
-const short = (
-  spot: Spot & Partial<Pick<Shelf, 'locationId' | 'lotId'>>,
-  remainder: number,
-): never => {
+const short = (spot: Spot & Partial<Pick<LotSpot, 'lotId'>>, remainder: number): never => {
   throw fail('INSUFFICIENT_STOCK', 'Not enough in stock', {
     productId: spot.productId,
     branchId: spot.branchId,
     departmentId: spot.departmentId,
-    locationId: spot.locationId ?? null,
     lotId: spot.lotId ?? null,
     remainder,
   });
@@ -127,12 +119,12 @@ const short = (
 
 /**
  * `requireStock`: what the document takes leaves no place below what others reserved and what
- * sits in expired or held lots (on hand less `soonOut`, `expired` and `held`), and no shelf or
- * lot below 0. Turning its own reservation into a sale takes nothing new, so it always passes.
+ * sits in expired or held lots (on hand less `soonOut`, `expired` and `held`), and no lot below
+ * 0. Turning its own reservation into a sale takes nothing new, so it always passes.
  */
 export const checkTaken = (
   places: { diffs: (Spot & Amounts)[]; after: Balance[]; notForSale: (spot: Spot) => NotForSale },
-  shelves: { diffs: (Shelf & Amounts)[]; after: Map<string, number> },
+  lots: { diffs: (LotSpot & Amounts)[]; after: Map<string, number> },
 ) => {
   for (const diff of places.diffs) {
     const takes = diff.count - diff.soonOut;
@@ -143,8 +135,8 @@ export const checkTaken = (
     if (takes < 0 && free < -EPSILON) short(diff, free - takes);
   }
 
-  for (const diff of shelves.diffs) {
-    const count = shelves.after.get(shelfKey(diff)) ?? 0;
+  for (const diff of lots.diffs) {
+    const count = lots.after.get(lotKey(diff)) ?? 0;
 
     if (diff.count < 0 && count < -EPSILON) short(diff, count - diff.count);
   }

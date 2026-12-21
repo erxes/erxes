@@ -270,7 +270,7 @@ export const unitsContract = {
       path: '/units/{id}',
       summary: 'Delete a branch or department',
       description:
-        'Delete a unit; the units under it move up to its parent. 409 UNIT_HOLDS_STOCK while stock (on hand or reserved) or a shelf is in a place it names',
+        'Delete a unit; the units under it move up to its parent. 409 UNIT_HOLDS_STOCK while stock (on hand or reserved) is in a place it names',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),

@@ -1,5 +1,5 @@
-import { caller, type Db, orgUnits, productInventories, stockLocations } from '@erxes/core-db';
-import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { caller, type Db, orgUnits, productInventories } from '@erxes/core-db';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { installedPlugin } from '~/modules/plugins/installedPlugin';
 import { type Amounts, EPSILON, type Spot } from './spots';
@@ -99,7 +99,7 @@ export const checkEmptyPlace = async (client: Db, source: string, diffs: (Spot &
   }
 };
 
-/** 409 UNIT_HOLDS_STOCK while a place naming the unit holds or expects goods, or has a shelf. */
+/** 409 UNIT_HOLDS_STOCK while a place naming the unit holds or expects goods. */
 export const checkUnitHoldsNoStock = async (client: Db, id: string) => {
   const [stock] = await client
     .select({ id: inventory.id })
@@ -107,26 +107,8 @@ export const checkUnitHoldsNoStock = async (client: Db, id: string) => {
     .where(and(or(eq(inventory.branchId, id), eq(inventory.departmentId, id)), holding))
     .limit(1);
 
-  const [shelf] = stock
-    ? []
-    : await client
-        .select({ id: stockLocations.id })
-        .from(stockLocations)
-        .where(
-          and(
-            or(eq(stockLocations.branchId, id), eq(stockLocations.departmentId, id)),
-            isNull(stockLocations.archivedAt),
-          ),
-        )
-        .limit(1);
-
-  if (stock || shelf) {
-    throw fail(
-      'UNIT_HOLDS_STOCK',
-      stock
-        ? 'Stock is kept here: move it to another place first'
-        : 'Shelves are kept here: archive them first',
-    );
+  if (stock) {
+    throw fail('UNIT_HOLDS_STOCK', 'Stock is kept here: move it to another place first');
   }
 };
 

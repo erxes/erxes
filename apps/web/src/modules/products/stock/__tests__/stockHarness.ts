@@ -1,11 +1,4 @@
-import type {
-  PlaceInventory,
-  StockBalance,
-  StockLocation,
-  StockLot,
-  StockMove,
-  Unit,
-} from '@erxes/core-contract';
+import type { PlaceInventory, StockBalance, StockLot, StockMove, Unit } from '@erxes/core-contract';
 import { answers, reset } from '~/modules/loyalty/__tests__/loyaltyHarness';
 
 // Core's stock as the product pages read it: one pharmacy in Ulaanbaatar, a product kept by lot,
@@ -62,8 +55,6 @@ export const balance = (fields: Partial<StockBalance> = {}): StockBalance => ({
   productId: PRODUCT_ID,
   branchId: UB_ID,
   departmentId: PHARMACY_ID,
-  locationId: null,
-  locationName: null,
   lotId: null,
   lotNumber: null,
   expiresOn: null,
@@ -77,7 +68,6 @@ export const move = (fields: Partial<StockMove> = {}): StockMove => ({
   productId: PRODUCT_ID,
   branchId: UB_ID,
   departmentId: PHARMACY_ID,
-  locationId: null,
   lotId: null,
   lotNumber: null,
   expiresOn: null,
@@ -90,17 +80,6 @@ export const move = (fields: Partial<StockMove> = {}): StockMove => ({
   docType: 'receipt',
   docId: 'RC-1001',
   version: 1,
-  ...fields,
-});
-
-export const location = (fields: Partial<StockLocation> = {}): StockLocation => ({
-  id: 'location-shelf-a1',
-  branchId: UB_ID,
-  departmentId: PHARMACY_ID,
-  name: 'Shelf A1',
-  code: 'A-1',
-  createdAt: NOW,
-  archivedAt: null,
   ...fields,
 });
 

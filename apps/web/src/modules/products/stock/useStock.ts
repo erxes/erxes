@@ -1,5 +1,5 @@
 import { NO_PLACE } from '@erxes/core-contract';
-import { orpc, unitQueries } from '@erxes/core-contract/client';
+import { unitQueries } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { zonedDay } from '~/lib/timeZones';
 import { useMinuteClock } from '~/lib/useMinuteClock';
@@ -39,10 +39,6 @@ export const usePlaceName = () => {
       .filter(Boolean)
       .join(' · ');
 };
-
-/** The organisation's stock locations, archived ones too (old moves name them). */
-export const useStockLocations = () =>
-  useQuery(orpc.stockLocations.list.queryOptions({ input: { archived: true } }));
 
 /** Today in the organisation's time zone, `yyyy-MM-dd`, as lots' expiry days are kept. */
 export const useOrgToday = () => {

@@ -15,14 +15,12 @@ const LotNumber = z.string().trim().min(1).max(100);
 /**
  * One product's move in one place; an amount left out is 0. A `lot` or `serial` product names
  * its lot coming in; going out, core takes the lots that expire first (skipping expired and held
- * ones) unless the line names one. A line without a shelf takes from the place's shelves too.
+ * ones) unless the line names one.
  */
 export const StockMoveLine = z.object({
   productId: Id,
   branchId: Id.optional(),
   departmentId: Id.optional(),
-  /** A shelf of the place (`stockLocations`). */
-  locationId: Id.optional(),
   /** The lot or serial number; core makes the lot the first time it comes in. */
   lotNumber: LotNumber.optional(),
   /** The lot's last day of sale and the day it was made, kept on the lot when given. */
@@ -50,7 +48,7 @@ export const StockDocumentInput = z.object({
   /**
    * Refuse the document (409 INSUFFICIENT_STOCK, nothing written) when it takes more than is
    * available: on hand less what other documents reserved (`soonOut`) and what is in expired or
-   * held lots, in the place, and on hand in each shelf and lot it takes from. Expiry goes by the
+   * held lots, in the place, and on hand in each lot it takes from. Expiry goes by the
    * organisation's day at the document's `date`. A till selling the last one twice sells it once; an order that
    * turns its own reservation into a sale always may.
    */
@@ -70,7 +68,6 @@ const MoveRow = createSelectSchema(stockMoves, { date: isoDate, createdAt: isoDa
   productId: true,
   branchId: true,
   departmentId: true,
-  locationId: true,
   lotId: true,
   count: true,
   soonIn: true,
@@ -84,7 +81,7 @@ const LotFields = z.object({
   expiresOn: z.iso.date().nullable(),
 });
 
-/** A move as core stored it: a line split by shelf and lot where core picked them. */
+/** A move as core stored it: a line split by lot where core picked them. */
 export const StockPlacedMove = MoveRow.extend(LotFields.shape);
 
 export type StockPlacedMove = z.infer<typeof StockPlacedMove>;
@@ -93,7 +90,7 @@ export const StockReplaceResult = z.object({
   result: z.enum(STOCK_REPLACE_RESULTS),
   /** The balances of the places and products the document moves now or moved before. */
   data: z.array(ProductInventory).max(LINES_MAX * 2),
-  /** The document's moves now, with the shelves and lots core picked (for a receipt). */
+  /** The document's moves now, with the lots core picked (for a receipt). */
   moves: z.array(StockPlacedMove).max(LINES_MAX * 10),
 });
 
@@ -119,7 +116,6 @@ export const StockMoveQuery = CursorQuery.extend({
   /** `_` for none. */
   branchId: Id.optional(),
   departmentId: Id.optional(),
-  locationId: Id.optional(),
   lotId: Id.optional(),
   source: z.string().max(64).optional(),
   docType: z.string().max(60).optional(),
@@ -152,7 +148,7 @@ export const StockTotalQuery = z.object({
   asOf: AsOf.optional(),
 });
 
-/** How many of a product are on one shelf and in one lot of a place, now; the lot's expiry and hold. */
+/** How many of a product are in one lot of a place, now; the lot's expiry and hold. */
 export const StockBalance = createSelectSchema(stockLots, {
   expiresOn: () => z.iso.date().nullable(),
   heldAt: isoDate,
@@ -162,8 +158,6 @@ export const StockBalance = createSelectSchema(stockLots, {
     productId: Id,
     branchId: Id.nullable(),
     departmentId: Id.nullable(),
-    locationId: Id.nullable(),
-    locationName: z.string().nullable(),
     lotId: Id.nullable(),
     lotNumber: LotNumber.nullable(),
     count: z.number(),
@@ -176,7 +170,6 @@ export const StockBalanceQuery = z.object({
   /** `_` for none. */
   branchId: Id.optional(),
   departmentId: Id.optional(),
-  locationId: Id.optional(),
   lotId: Id.optional(),
   /** Rows at 0 too (a lot sold out); left out shows what is there or owed. */
   withEmpty: QueryBoolean.optional(),
@@ -195,7 +188,6 @@ export const stockMovesContract = {
       INSUFFICIENT_STOCK: ERRORS.INSUFFICIENT_STOCK,
       SERIAL_IN_STOCK: ERRORS.SERIAL_IN_STOCK,
       SERIAL_NUMBER_REQUIRED: ERRORS.SERIAL_NUMBER_REQUIRED,
-      INVALID_REFERENCE: ERRORS.INVALID_REFERENCE,
       INVALID_STOCK_PLACE: ERRORS.INVALID_STOCK_PLACE,
       EMPTY_STOCK_PLACE: ERRORS.EMPTY_STOCK_PLACE,
     })
@@ -204,7 +196,7 @@ export const stockMovesContract = {
       path: '/stock-moves/replace',
       summary: "Replace a document's stock moves",
       description:
-        "Replace what one of the calling plugin's documents moves, by `docType` and `docId`: the balances change by the difference, in one transaction. A version older than the last is skipped (`stale`), the same one again is `unchanged`; no lines cancels the document. The answer has the moves as stored, with the shelves and lots core picked. 400 INVALID_PRODUCT, 400 INVALID_REFERENCE (a shelf of another place), 400 INVALID_STOCK_PLACE (a `branchId` that is not a branch of the organisation, or a `departmentId` not a department), 409 EMPTY_STOCK_PLACE (goods coming in with no branch and no department while branches or departments hold stock), 409 INSUFFICIENT_STOCK with `requireStock`, 409 SERIAL_IN_STOCK",
+        "Replace what one of the calling plugin's documents moves, by `docType` and `docId`: the balances change by the difference, in one transaction. A version older than the last is skipped (`stale`), the same one again is `unchanged`; no lines cancels the document. The answer has the moves as stored, with the lots core picked. 400 INVALID_PRODUCT, 400 INVALID_STOCK_PLACE (a `branchId` that is not a branch of the organisation, or a `departmentId` not a department), 409 EMPTY_STOCK_PLACE (goods coming in with no branch and no department while branches or departments hold stock), 409 INSUFFICIENT_STOCK with `requireStock`, 409 SERIAL_IN_STOCK",
     })
     .input(StockDocumentInput)
     .output(StockReplaceResult),
@@ -233,9 +225,9 @@ export const stockMovesContract = {
     .route({
       method: 'GET',
       path: '/stock-moves/balances',
-      summary: 'List stock by shelf and lot',
+      summary: 'List stock by place and lot',
       description:
-        'What is on each shelf and in each lot now, by products (at most 100), place, shelf or lot, lots that expire first first; 400 LIMIT_EXCEEDED past 10000 rows',
+        'What is in each lot of each place now, by products (at most 100), place or lot, lots that expire first first; 400 LIMIT_EXCEEDED past 10000 rows',
     })
     .errors({ LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED })
     .input(StockBalanceQuery)
