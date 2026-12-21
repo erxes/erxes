@@ -18,7 +18,7 @@ import { keysetPage } from '~/lib/keyset';
 import { postOutbound } from '~/lib/outbound';
 import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
-import { isAddressed } from '~/modules/events/addressed';
+import { isPluginOnly } from '~/modules/events/addressed';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { describeError, defineJob } from '~/modules/jobs/jobs';
 import { openSecret } from '~/modules/secrets/vault';
@@ -299,7 +299,7 @@ export const redeliver = async (client: Db, deliveryId: string) => {
 export const webhooksConsumer: EventConsumer = {
   name: 'core.webhooks',
   async handle(tx, event) {
-    if (isAddressed(event.type)) return;
+    if (isPluginOnly(event.type)) return;
 
     const endpoints = await tx
       .select({ id: webhooks.id, eventTypes: webhooks.eventTypes })

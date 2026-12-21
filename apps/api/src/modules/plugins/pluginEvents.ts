@@ -1,4 +1,4 @@
-import { CoreEvent } from '@erxes/core-contract';
+import { CHAT_NOTIFIED_EVENT, CoreEvent } from '@erxes/core-contract';
 import {
   type Db,
   events,
@@ -59,8 +59,8 @@ const namedBy = async (tx: Db, event: Pick<EventRow, 'type' | 'payload'>) => {
  * of the programmes that name it (`named`), with `loyalty:read`; customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
  * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`) and a bot's notification
- * (`core.notification.created`): the plugin it belongs to;
- * anything else from core or other plugins: `events:read`.
+ * (`core.notification.created`): the plugin it belongs to; who chat notified
+ * (`core.chat.notified`): `chat:members`, whose apps chat as them; anything else from core or other plugins: `events:read`.
  */
 const pluginMaySee = (
   plugin: string,
@@ -69,6 +69,8 @@ const pluginMaySee = (
   named: readonly string[],
 ) => {
   if (event.source === plugin) return false;
+
+  if (event.type === CHAT_NOTIFIED_EVENT) return scopes.includes('chat:members');
 
   // An agent's runs go only to the plugin that talks in the conversation, or whose agent it is.
   if (isAddressed(event.type)) {
