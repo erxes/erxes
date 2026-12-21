@@ -36,6 +36,7 @@ import {
   unmount,
   waitForGreeting,
 } from './onboardingHarness';
+import { stubbed } from './sessionStub';
 
 vi.mock('~/modules/auth/session', async () => (await import('./sessionStub')).sessionModule);
 
@@ -43,7 +44,10 @@ beforeAll(setUp);
 
 beforeEach(reset);
 
-afterEach(unmount);
+afterEach(() => {
+  stubbed.hasPassword = true;
+  unmount();
+});
 
 const toTeam = async (who = 'Store') => {
   await toGoal(who);
@@ -51,7 +55,7 @@ const toTeam = async (who = 'Store') => {
   await vi.waitFor(() => expect(heading()).toBe('Invite your team'));
 };
 
-describe('a SaaS owner arriving without a password', () => {
+describe('a SaaS owner arriving with a password', () => {
   it('picks the language first, then fills a profile of one name field and the theme', async () => {
     await render();
 
@@ -81,6 +85,7 @@ describe('a SaaS owner arriving without a password', () => {
 
 describe('a self-hosted member without a password', () => {
   it('sets a password first', async () => {
+    stubbed.hasPassword = false;
     state.saas = false;
     await render();
 

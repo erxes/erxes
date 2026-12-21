@@ -36,16 +36,22 @@ const emailInput = () => document.querySelector('input[inputmode="email"]');
 
 describe('when the plan lookup fails', () => {
   it('shows the error with a retry instead of the password form', async () => {
+    stubbed.hasPassword = false;
     state.failing.add('/core/v1/plan');
-    await render();
 
-    await vi.waitFor(() => expect(button('Try again')).toBeDefined());
-    expect(document.querySelector('input[type="password"]')).toBeNull();
+    try {
+      await render();
 
-    state.failing.clear();
-    await click('Try again');
+      await vi.waitFor(() => expect(button('Try again')).toBeDefined());
+      expect(document.querySelector('input[type="password"]')).toBeNull();
 
-    await vi.waitFor(() => expect(text()).toContain('Choose your language'));
+      state.failing.clear();
+      await click('Try again');
+
+      await vi.waitFor(() => expect(text()).toContain('Choose your language'));
+    } finally {
+      stubbed.hasPassword = true;
+    }
   });
 });
 

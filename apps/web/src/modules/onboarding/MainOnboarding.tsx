@@ -102,7 +102,8 @@ const GuidedOnboarding = ({ needsPassword }: { needsPassword: boolean }) => {
   const plan = usePlan();
   const [stored, setStep] = useAtom(onboardingStepState(useOnboardingScope()));
   const step = steps.includes(stored) ? stored : 'profile';
-  const passwordStep = needsPassword && step !== 'language';
+  const waitingForPassword = needsPassword && !passwordSaved;
+  const passwordStep = waitingForPassword && step !== 'language';
   const index = steps.indexOf(step);
   const finish = useFinishOnboarding();
   const savingProfile = useIsMutating({ mutationKey: orpc.users.update.mutationKey() }) > 0;
@@ -118,7 +119,7 @@ const GuidedOnboarding = ({ needsPassword }: { needsPassword: boolean }) => {
     <OnboardingShell
       step={passwordStep ? 'password' : step}
       hasPasswordStep={needsPassword || passwordSaved}
-      canSkip={!needsPassword}
+      canSkip={!waitingForPassword}
       name={name}
       goal={goal}
       finish={finish}

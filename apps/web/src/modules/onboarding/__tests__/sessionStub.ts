@@ -1,5 +1,5 @@
 export const stubbed = {
-  hasPassword: false,
+  hasPassword: true,
   fullName: null as string | null,
   username: null as string | null,
   role: 'owner',
