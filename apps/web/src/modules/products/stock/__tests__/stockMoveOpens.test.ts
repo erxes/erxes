@@ -64,7 +64,6 @@ it('opens the record a move’s document is, by its title in the plugin', async 
       },
     ],
   }));
-  answers.set('GET /stock-locations', () => ({ data: [] }));
   answers.set('GET /product-inventories', () => ({ data: [inventory({ remainder: 1 })] }));
   answers.set('GET /stock-moves/balances', () => ({ data: [] }));
   answers.set('GET /stock-moves', () =>
@@ -80,6 +79,8 @@ it('opens the record a move’s document is, by its title in the plugin', async 
       createElement(StockTab, { productId: PRODUCT_ID }),
     ),
   );
+  // The row reads the same before the plugin's config loads; only then is it a button.
+  await vi.waitFor(() => expect(control('Counter sale')).toBeDefined());
   await click(control('Counter sale'));
 
   expect(open).toHaveBeenCalledWith({

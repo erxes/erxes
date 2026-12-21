@@ -15,7 +15,7 @@ export interface NotForSale {
 
 /**
  * What each product holds in lots not for sale on `day`, by place: on hold (`held`), else past
- * their last day of sale (`expired`). Only shelves that hold some count; one below 0 is owed.
+ * their last day of sale (`expired`). Only lots that hold some count; one below 0 is owed.
  */
 export const notForSaleByPlace = async (
   client: Db,

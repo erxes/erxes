@@ -1436,6 +1436,13 @@
       "when": 1797817961115,
       "tag": "0204_stock_empty_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1797819096513,
+      "tag": "0205_drop_stock_locations",
+      "breakpoints": true
     }
   ]
 }

@@ -14,9 +14,8 @@ export interface Spot extends Place {
   productId: string;
 }
 
-/** A product on a shelf and in a lot of a place, null for none. */
-export interface Shelf extends Spot {
-  locationId: string | null;
+/** A product in a lot of a place, null for stock in no lot. */
+export interface LotSpot extends Spot {
   lotId: string | null;
 }
 
@@ -44,14 +43,8 @@ export const exactSum = (a: SQL, b: SQL) => sql`round((${a} + ${b})::numeric, 6)
 export const spotKey = (spot: Spot) =>
   JSON.stringify([spot.productId, spot.branchId, spot.departmentId]);
 
-export const shelfKey = (shelf: Shelf) =>
-  JSON.stringify([
-    shelf.productId,
-    shelf.branchId,
-    shelf.departmentId,
-    shelf.locationId,
-    shelf.lotId,
-  ]);
+export const lotKey = (spot: LotSpot) =>
+  JSON.stringify([spot.productId, spot.branchId, spot.departmentId, spot.lotId]);
 
 export const placeKey = (place: Place) => JSON.stringify([place.branchId, place.departmentId]);
 

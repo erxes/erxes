@@ -141,11 +141,6 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
-  core_stock_locations_org_place_name_key: {
-    field: 'name',
-    message: 'Another shelf in this place has this name',
-  },
-  core_stock_locations_org_code_key: { field: 'code', message: 'Another shelf has this code' },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',

@@ -4,14 +4,7 @@ import {
   type StockMoveQuery,
   type StockTotalQuery,
 } from '@erxes/core-contract';
-import {
-  type Db,
-  stockBalances,
-  stockDocuments,
-  stockLocations,
-  stockLots,
-  stockMoves,
-} from '@erxes/core-db';
+import { type Db, stockBalances, stockDocuments, stockLots, stockMoves } from '@erxes/core-db';
 import { and, asc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
@@ -30,7 +23,6 @@ const movesWithDocuments = (client: Db) =>
       productId: stockMoves.productId,
       branchId: stockMoves.branchId,
       departmentId: stockMoves.departmentId,
-      locationId: stockMoves.locationId,
       lotId: stockMoves.lotId,
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
@@ -49,7 +41,7 @@ const movesWithDocuments = (client: Db) =>
     .leftJoin(stockLots, eq(stockLots.id, stockMoves.lotId))
     .as('moves');
 
-/** Stock moves, newest first, by product, place, shelf, lot, plugin or document. */
+/** Stock moves, newest first, by product, place, lot, plugin or document. */
 export const listStockMoves = (client: Db, query: z.infer<typeof StockMoveQuery>) => {
   const rows = movesWithDocuments(client);
 
@@ -57,7 +49,6 @@ export const listStockMoves = (client: Db, query: z.infer<typeof StockMoveQuery>
     query.productId ? eq(rows.productId, query.productId) : undefined,
     atId(rows.branchId, query.branchId),
     atId(rows.departmentId, query.departmentId),
-    atId(rows.locationId, query.locationId),
     atId(rows.lotId, query.lotId),
     query.source ? eq(rows.source, query.source) : undefined,
     query.docType ? eq(rows.docType, query.docType) : undefined,
@@ -118,15 +109,13 @@ export const stockTotals = async (client: Db, query: z.infer<typeof StockTotalQu
   return { data: allStockRows(data) };
 };
 
-/** What is on each shelf and in each lot now, the lots that expire first first. */
+/** What is in each lot of each place now, the lots that expire first first. */
 export const listStockBalances = async (client: Db, query: z.infer<typeof StockBalanceQuery>) => {
   const data = await client
     .select({
       productId: stockBalances.productId,
       branchId: stockBalances.branchId,
       departmentId: stockBalances.departmentId,
-      locationId: stockBalances.locationId,
-      locationName: stockLocations.name,
       lotId: stockBalances.lotId,
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
@@ -135,13 +124,11 @@ export const listStockBalances = async (client: Db, query: z.infer<typeof StockB
     })
     .from(stockBalances)
     .leftJoin(stockLots, eq(stockLots.id, stockBalances.lotId))
-    .leftJoin(stockLocations, eq(stockLocations.id, stockBalances.locationId))
     .where(
       and(
         query.productIds?.length ? inArray(stockBalances.productId, query.productIds) : undefined,
         atId(stockBalances.branchId, query.branchId),
         atId(stockBalances.departmentId, query.departmentId),
-        atId(stockBalances.locationId, query.locationId),
         atId(stockBalances.lotId, query.lotId),
         query.withEmpty ? undefined : ne(stockBalances.count, 0),
       ),
@@ -151,7 +138,6 @@ export const listStockBalances = async (client: Db, query: z.infer<typeof StockB
       sql`${stockBalances.branchId} asc nulls first`,
       sql`${stockBalances.departmentId} asc nulls first`,
       sql`${stockLots.expiresOn} asc nulls last`,
-      sql`${stockLocations.name} asc nulls first`,
       sql`${stockLots.number} asc nulls last`,
     )
     .limit(STOCK_ROWS_LIMIT);

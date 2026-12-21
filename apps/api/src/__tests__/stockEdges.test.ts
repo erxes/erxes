@@ -43,7 +43,7 @@ describe('stock at its edges', { timeout: 120_000 }, () => {
     expect((await owner.productInventories.list({ productIds: rice, ...place() })).data).toEqual([
       expect.objectContaining({ remainder: 0 }),
     ]);
-    // Nothing is left on the place's shelves either, so the place can close.
+    // Nothing is left in the place's lots either, so the place can close.
     expect((await owner.stockMoves.balances({ productIds: rice })).data).toEqual([]);
   });
 
@@ -90,25 +90,17 @@ describe('stock at its edges', { timeout: 120_000 }, () => {
     ).toEqual(['L0:-1', 'L1:-2']);
   });
 
-  it('writes off an expired lot on a shelf by its number, and keeps its date', async () => {
+  it('writes off an expired lot by its number, and keeps its date', async () => {
     const owner = t.owner();
     const hr = t.hr();
     const syrup = await goods('Syrup', 'lot');
-    const shelf = (await owner.stockLocations.create({ ...place(), name: 'S1' })).id;
 
     await hr.stockMoves.replace({
       docType: 'receipt',
       docId: 'syrup-in',
       version: 1,
       lines: [
-        {
-          productId: syrup,
-          ...place(),
-          locationId: shelf,
-          count: 5,
-          lotNumber: 'OLD',
-          expiresOn: '2020-01-31',
-        },
+        { productId: syrup, ...place(), count: 5, lotNumber: 'OLD', expiresOn: '2020-01-31' },
       ],
     });
 
@@ -187,28 +179,36 @@ describe('stock at its edges', { timeout: 120_000 }, () => {
     });
   });
 
-  it('brings no goods to an archived shelf, but lets them leave it', async () => {
-    const owner = t.owner();
+  it('takes a lot one line names before another line picks from what is left', async () => {
     const hr = t.hr();
-    const soap = await goods('Soap');
-    const shelf = (await owner.stockLocations.create({ ...place(), name: 'Old shelf' })).id;
+    const soap = await goods('Soap', 'lot');
 
-    const onShelf = (docId: string, count: number) =>
-      hr.stockMoves.replace({
-        docType: 'move',
-        docId,
-        version: 1,
-        lines: [{ productId: soap, ...place(), locationId: shelf, count }],
-      });
-
-    await onShelf('soap-in', 2);
-    await onShelf('soap-out', -2);
-    await owner.stockLocations.archive({ id: shelf });
-
-    await expect(onShelf('soap-again', 1)).rejects.toMatchObject({
-      status: 400,
-      code: 'INVALID_REFERENCE',
+    await hr.stockMoves.replace({
+      docType: 'receipt',
+      docId: 'soap-in',
+      version: 1,
+      lines: [
+        { productId: soap, ...place(), count: 3, lotNumber: 'S1', expiresOn: '2099-01-31' },
+        { productId: soap, ...place(), count: 3, lotNumber: 'S2', expiresOn: '2099-06-30' },
+      ],
     });
+
+    const sale = await hr.stockMoves.replace({
+      docType: 'order',
+      docId: 'soap-out',
+      version: 1,
+      requireStock: true,
+      lines: [
+        { productId: soap, ...place(), count: -2, lotNumber: 'S1' },
+        { productId: soap, ...place(), count: -2 },
+      ],
+    });
+
+    expect(sale.moves.map((move) => `${move.lotNumber}:${move.count}`).toSorted()).toEqual([
+      'S1:-1',
+      'S1:-2',
+      'S2:-1',
+    ]);
   });
 
   it('announces a lot whose last day of sale changed, where it is', async () => {

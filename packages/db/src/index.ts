@@ -136,7 +136,6 @@ export {
   serverLicense,
   stockBalances,
   stockDocuments,
-  stockLocations,
   stockLots,
   stockMoves,
   supportVisits,

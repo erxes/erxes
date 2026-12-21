@@ -88,7 +88,7 @@ const placeColumns = (place: Place) => ({
   departmentId: place.departmentId && place.departmentId !== NO_PLACE ? place.departmentId : null,
 });
 
-/** A line of a document at one place: no shelf, no lot. */
+/** A line of a document at one place, in no lot. */
 type PlaceLine = Pick<StockMoveLine, 'productId' | 'count' | 'soonIn' | 'soonOut'>;
 
 /** The place's rows of these products, made empty where there is none, locked. */

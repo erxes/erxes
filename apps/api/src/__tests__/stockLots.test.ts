@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vite-plus/test';
 import { useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
-describe('stock lots, shelves and reservations', { timeout: 120_000 }, () => {
+describe('stock lots and reservations', { timeout: 120_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
 
-  const ids = { pill: '', phone: '', soap: '', ub: '', store: '', shelfA: '', shelfB: '' };
+  const ids = { pill: '', phone: '', soap: '', ub: '', store: '' };
 
   const place = () => ({ branchId: ids.ub, departmentId: ids.store });
 
   /** What each lot of the product holds, as `number:count`, the soonest expiry first. */
   const lots = async (productId: string) =>
     (await t.owner().stockMoves.balances({ productIds: productId })).data.map(
-      (row) => `${row.lotNumber ?? '-'}@${row.locationName ?? '-'}:${row.count}`,
+      (row) => `${row.lotNumber ?? '-'}:${row.count}`,
     );
 
   it('takes the lots that expire first, skipping expired ones', async () => {
@@ -49,7 +49,7 @@ describe('stock lots, shelves and reservations', { timeout: 120_000 }, () => {
     });
 
     expect(sale.moves.map((move) => `${move.lotNumber}:${move.count}`)).toEqual(['A:-3', 'B:-1']);
-    expect(await lots(ids.pill)).toEqual(['OLD@-:2', 'B@-:4']);
+    expect(await lots(ids.pill)).toEqual(['OLD:2', 'B:4']);
 
     // The same order sent again picks the same lots.
     const again = await hr.stockMoves.replace({
@@ -185,70 +185,7 @@ describe('stock lots, shelves and reservations', { timeout: 120_000 }, () => {
       lines: [{ productId: ids.phone, ...place(), count: 1, lotNumber: 'IMEI-1' }],
     });
 
-    expect(await lots(ids.phone)).toEqual(['IMEI-1@-:1']);
-  });
-
-  it('moves goods on shelves, and takes from them when a sale names none', async () => {
-    const owner = t.owner();
-    const hr = t.hr();
-
-    ids.shelfA = (await owner.stockLocations.create({ ...place(), name: 'A1', code: 'A-1' })).id;
-    ids.shelfB = (await owner.stockLocations.create({ ...place(), name: 'B1' })).id;
-
-    await expect(owner.stockLocations.create({ ...place(), name: 'A1' })).rejects.toMatchObject({
-      status: 409,
-      code: 'TAKEN',
-      data: { field: 'name' },
-    });
-
-    const tea = (await owner.products.create({ kind: 'goods', name: 'Tea' })).id;
-
-    await hr.stockMoves.replace({
-      docType: 'receipt',
-      docId: 'tea-1',
-      version: 1,
-      lines: [
-        { productId: tea, ...place(), locationId: ids.shelfA, count: 2 },
-        { productId: tea, ...place(), locationId: ids.shelfB, count: 5 },
-      ],
-    });
-
-    const sale = await hr.stockMoves.replace({
-      docType: 'order',
-      docId: 'tea-sale',
-      version: 1,
-      requireStock: true,
-      lines: [{ productId: tea, ...place(), count: -3 }],
-    });
-
-    expect(
-      sale.moves.map((move) => `${move.locationId === ids.shelfA ? 'A' : 'B'}:${move.count}`),
-    ).toEqual(['A:-2', 'B:-1']);
-    expect(await lots(tea)).toEqual(['-@B1:4']);
-
-    // A shelf of another place is refused; a shelf with stock stays.
-    await expect(
-      hr.stockMoves.replace({
-        docType: 'receipt',
-        docId: 'tea-2',
-        version: 1,
-        lines: [{ productId: tea, branchId: ids.ub, locationId: ids.shelfA, count: 1 }],
-      }),
-    ).rejects.toMatchObject({
-      status: 400,
-      code: 'INVALID_REFERENCE',
-      data: { field: 'locationId' },
-    });
-
-    await expect(owner.stockLocations.archive({ id: ids.shelfB })).rejects.toMatchObject({
-      status: 409,
-      code: 'LOCATION_IN_USE',
-    });
-
-    const archived = await owner.stockLocations.archive({ id: ids.shelfA });
-
-    expect(archived.archivedAt).not.toBeNull();
-    expect((await owner.stockLocations.list({})).data.map((row) => row.name)).toEqual(['B1']);
+    expect(await lots(ids.phone)).toEqual(['IMEI-1:1']);
   });
 
   it('sums moves as of a day and by plugin', async () => {

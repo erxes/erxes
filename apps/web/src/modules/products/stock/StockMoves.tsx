@@ -10,7 +10,7 @@ import { pluginTitle, useInstalledPlugins } from '../useCatalogContext';
 import { useStockT } from './i18n';
 import { LotExpiry } from './LotExpiry';
 import { MoveDocument } from './MoveDocument';
-import { type Place, placeFilter, usePlaceName, useStockLocations } from './useStock';
+import { type Place, placeFilter, usePlaceName } from './useStock';
 
 /** A count with its sign: "+5", "-2". */
 const useSigned = () => {
@@ -20,18 +20,10 @@ const useSigned = () => {
 };
 
 /**
- * One move: the plugin and its document, the count; then where (place, location, lot) and
- * when. A move that only reserves or expects goods says so instead of a count.
+ * One move: the plugin and its document, the count; then where (place, lot) and when. A move that
+ * only reserves or expects goods says so instead of a count.
  */
-const MoveRow = ({
-  move,
-  location,
-  onOpen,
-}: {
-  move: StockMove;
-  location: string | undefined;
-  onOpen?: () => void;
-}) => {
+const MoveRow = ({ move, onOpen }: { move: StockMove; onOpen?: () => void }) => {
   const t = useStockT();
   const fmt = useFormat();
   const signed = useSigned();
@@ -43,7 +35,7 @@ const MoveRow = ({
     move.soonIn !== 0 && t('moves.coming', { count: signed(move.soonIn) }),
   ].filter(Boolean);
 
-  const where = [placeName(move), location, move.lotNumber].filter(Boolean).join(' · ');
+  const where = [placeName(move), move.lotNumber].filter(Boolean).join(' · ');
 
   return (
     <li className="flex flex-col gap-0.5 py-2 text-xs">
@@ -88,7 +80,6 @@ type MovesFilter = Pick<
  */
 export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: () => void }) => {
   const t = useStockT();
-  const locations = useStockLocations();
 
   const moves = useInfiniteQuery(
     orpc.stockMoves.list.infiniteOptions({
@@ -98,9 +89,6 @@ export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: ()
   );
 
   const rows = moves.data?.pages.flatMap((page) => page.data) ?? [];
-
-  const locationName = (id: string | null) =>
-    locations.data?.data.find((location) => location.id === id)?.name;
 
   return (
     <QueryState
@@ -112,12 +100,7 @@ export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: ()
         <>
           <ul className="divide-y px-1">
             {rows.map((move) => (
-              <MoveRow
-                key={move.id}
-                move={move}
-                location={locationName(move.locationId)}
-                onOpen={onOpen}
-              />
+              <MoveRow key={move.id} move={move} onOpen={onOpen} />
             ))}
           </ul>
           {moves.hasNextPage && (
