@@ -144,3 +144,45 @@ test('a member files a channel under a category of their own, and folds it', asy
   await expect(dock.getByRole('button', { name, exact: true })).toBeHidden();
   await expectAccessible(page);
 });
+
+test('a member sends a part of the page, and opening it goes back to that part', async ({
+  page,
+  api,
+}) => {
+  const name = `deals-${unique()}`;
+  const customer = `Nomin ${unique()}`;
+  const channel = await api.chat.create({ name });
+
+  await api.customers.create({ firstName: customer });
+  await page.goto('/contacts/customers');
+  const row = page.getByRole('row').filter({ hasText: customer });
+
+  await expect(row).toBeVisible();
+  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  const dock = page.getByRole('complementary', { name: 'Chat', exact: true });
+
+  await dock.getByRole('button', { name: channel.name ?? name, exact: true }).click();
+
+  // Picked from chat: the customer's row, by its left edge (the panel covers the right).
+  await dock.getByRole('button', { name: 'Select part of the page' }).click();
+  await row.click({ position: { x: 16, y: 16 } });
+  const tray = dock.getByRole('list', { name: 'Parts of the page to send' });
+
+  await expect(tray.getByRole('listitem', { name: customer })).toBeVisible();
+  await expect(tray.getByRole('img')).toBeVisible();
+  await dock.getByRole('button', { name: 'Send', exact: true }).click();
+
+  const card = dock
+    .getByRole('list', { name: 'Parts of the page', exact: true })
+    .getByRole('button', { name: customer });
+
+  await expect(card).toBeVisible();
+  await expectAccessible(page);
+
+  // From another page, the card goes back to Contacts and outlines the row.
+  await page.getByRole('link', { name: 'E2E Org' }).click();
+  await expect(page).not.toHaveURL(/\/contacts/);
+  await card.click();
+  await expect(page).toHaveURL(/\/contacts\/customers/);
+  await expect(page.locator('[data-section-outline]')).toBeVisible();
+});

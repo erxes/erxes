@@ -76,6 +76,7 @@ export const sendMessage = async (client: Db, input: Inputs['send']) => {
     body: input.body,
     mentions: await mentionable(client, input.mentions),
     fileIds: input.fileIds,
+    sections: input.sections,
   });
 
   if (!message) throw fail('NOT_FOUND', 'Conversation not found');

@@ -1,6 +1,6 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { ChatMessage, ChatMessageBody } from './chatShapes';
+import { CHAT_SECTIONS_MAX, ChatMessage, ChatMessageBody, ChatSection } from './chatShapes';
 import { CursorQuery, cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
@@ -47,7 +47,7 @@ export const chatMessagesContract = {
       successStatus: 201,
       summary: 'Send a message',
       description:
-        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee answers in the thread) and uploaded `fileIds`. With `threadId`, a reply in that message's thread. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
+        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee answers in the thread) and uploaded `fileIds`, and `sections`: parts of erxes pages it points to. With `threadId`, a reply in that message's thread. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
     })
     .input(
       z.object({
@@ -56,6 +56,7 @@ export const chatMessagesContract = {
         threadId: Id.optional(),
         mentions: z.array(Id).max(50).default([]),
         fileIds: z.array(Id).max(10).default([]),
+        sections: z.array(ChatSection).max(CHAT_SECTIONS_MAX).default([]),
       }),
     )
     .output(ChatMessage),

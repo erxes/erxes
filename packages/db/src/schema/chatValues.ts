@@ -6,6 +6,24 @@ export interface ChatExternalAuthor {
   avatarUrl?: string;
 }
 
+/**
+ * A part of an erxes page a member picked and sent: where it is (`path`), how to find it there
+ * again (`locator`), its words and a picture of it (`snapshot`, a file id), so whoever opens it
+ * lands on that part, and sees it even when the page has changed since.
+ */
+export interface ChatSection {
+  id: string;
+  title: string;
+  /** The page's address in erxes, with its query (`/contacts?tag=vip`). */
+  path: string;
+  text: string;
+  snapshot: string;
+  width: number;
+  height: number;
+  /** Child positions from the page's `main` down to the part, and the label it had there. */
+  locator: { steps: number[]; label: string };
+}
+
 /** A file an AI employee made with its answer: a report, a CSV table or a Markdown document. */
 export interface ChatArtifact {
   format: (typeof ASSISTANT_ARTIFACT_FORMATS)[number];
