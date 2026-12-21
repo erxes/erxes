@@ -31,6 +31,7 @@
   "browse-none": "No channels found",
   "browse-none-hint": "Start one for your team.",
   "browse-search": "Search channels",
+  "browser-notify-blocked": "Your browser blocks notifications from this site. Allow them in the site settings, beside the web address.",
   "browser-notify-hint": "Get a browser notification when someone mentions you or sends you a message, even on another tab.",
   "browser-notify-later": "Not now",
   "browser-notify-title": "Chat notifications",

@@ -7,8 +7,29 @@ type SettingsUpdate = ReturnType<typeof useNotificationSettings>['update'];
 
 export const desktopSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
-/** The browser's answer when it was asked here: the browser itself tells no one when it changes. */
+/** The browser's latest answer: asked here, or changed in the site's settings. */
 const answerState = atom<NotificationPermission | null>(null);
+
+answerState.onMount = (setAnswer) => {
+  if (typeof navigator === 'undefined' || !navigator.permissions) return;
+
+  const watching = new AbortController();
+
+  const watch = async () => {
+    const status = await navigator.permissions.query({ name: 'notifications' });
+
+    status.addEventListener(
+      'change',
+      () => setAnswer(status.state === 'prompt' ? 'default' : status.state),
+      { signal: watching.signal },
+    );
+  };
+
+  // A browser that can't be asked about notifications keeps the answer it gives on load.
+  watch().catch(() => undefined);
+
+  return () => watching.abort();
+};
 
 /** Whether this browser may show erxes's notifications; an answer given in erxes shows at once. */
 export const useNotificationPermission = () => {
