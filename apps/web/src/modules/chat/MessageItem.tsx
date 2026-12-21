@@ -10,6 +10,7 @@ import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
 import { Reactions } from './Reactions';
 import { SystemLine } from './SystemLine';
+import { type Typer, TypingNote } from './TypingLine';
 import { useMessageActions } from './useChat';
 
 /** Who wrote a message: a member or AI employee, or a person in a bridged app. */
@@ -174,6 +175,7 @@ export const MessageItem = ({
   members,
   canManage,
   inThread = false,
+  typers,
   highlighted = false,
   onOpenThread,
 }: {
@@ -182,6 +184,7 @@ export const MessageItem = ({
   members: Map<string, User>;
   canManage: boolean;
   inThread?: boolean;
+  typers?: Typer[];
   highlighted?: boolean;
   onOpenThread: (id: string) => void;
 }) => {
@@ -225,6 +228,7 @@ export const MessageItem = ({
         {!inThread && message.replyCount > 0 && (
           <ThreadSummary message={message} onOpen={() => onOpenThread(message.id)} />
         )}
+        {typers && typers.length > 0 && <TypingNote typers={typers} className="px-1.5" />}
       </div>
       {!editing && !message.deletedAt && (
         <MessageActions

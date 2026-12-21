@@ -173,7 +173,7 @@ export const chatContract = {
       path: '/chat/channels/{id}/members/{userId}',
       summary: 'Remove someone from a channel',
       description:
-        'Owners and admins remove members; only owners remove an admin. 409 DEFAULT_CHANNEL for the default channel',
+        'Owners and admins remove members; only owners remove an admin. 409 DEFAULT_CHANNEL for a member of the default channel (its AI employees may go)',
     })
     .input(ChannelId.extend({ userId: Id }))
     .output(ok),
@@ -207,9 +207,9 @@ export const chatContract = {
       path: '/chat/channels/{id}/typing',
       summary: "Say I'm typing",
       description:
-        "Tells the conversation's other people, for about 5 seconds; nothing is stored. Send it again while typing goes on",
+        "Tells the conversation's other people, for about 5 seconds; nothing is stored. Send it again while typing goes on, with `threadId` while replying in a thread",
     })
-    .input(ChannelId)
+    .input(ChannelId.extend({ threadId: Id.optional() }))
     .output(ok),
   settings: base
     .route({

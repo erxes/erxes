@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ChannelIntro } from './ChannelIntro';
 import { MessageItem } from './MessageItem';
 import { useMemberMap } from './Reactions';
+import { useTyping } from './TypingLine';
 import { oldestFirst, useMarkRead, useMessages } from './useChat';
 
 /** Messages this close together from the same writer read as one block. */
@@ -83,6 +84,7 @@ export const MessageList = ({
 }) => {
   const { t } = useTranslation('chat');
   const members = useMemberMap();
+  const typers = useTyping(channel.id);
   const query = useMessages(channel.id);
   const messages = oldestFirst(query.data?.pages);
   // Where "new" starts: the last read as the conversation was opened, kept while it stays open.
@@ -149,6 +151,7 @@ export const MessageList = ({
                 grouped={!newDay && message.id !== firstUnread && followsOn(previous, message)}
                 members={members}
                 canManage={channel.canManage}
+                typers={typers.filter((typer) => typer.threadId === message.id)}
                 highlighted={message.id === highlightId}
                 onOpenThread={onOpenThread}
               />

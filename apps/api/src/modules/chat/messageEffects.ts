@@ -112,37 +112,26 @@ const notifyDirect = async (client: Db, channel: Conversation, message: Message)
   });
 };
 
+const MAX_ASKED = 3;
+
 /**
- * AI employees answer: those mentioned, and the one in a direct conversation. Only a member's
- * message asks them, never another AI employee's or a bridged app's.
+ * AI employees answer: those mentioned, and the one in a direct conversation, while they are in
+ * the conversation and Settings › Chat lets them. Only a member's message asks them, never another
+ * AI employee's or a bridged app's.
  */
 const agentsToAsk = async (client: Db, channel: Conversation, message: Message) => {
   const who = caller();
 
   if (!message.userId || who.type !== 'user' || who.assistant) return [];
 
-  const inDirect =
-    channel.kind === 'direct'
-      ? (await peopleIn(client, channel.id))
-          .filter((person) => person.kind === 'agent')
-          .map((person) => person.userId)
-      : [];
+  const roster = (await peopleIn(client, channel.id))
+    .filter((person) => person.kind === 'agent')
+    .map((person) => person.userId);
 
-  const ids = [...new Set([...message.mentions, ...inDirect])];
+  const asked = channel.kind === 'direct' ? [...message.mentions, ...roster] : message.mentions;
+  const ids = [...new Set(asked)].filter((id) => roster.includes(id));
 
-  if (!ids.length) return [];
-
-  const agents = await client
-    .select({ id: users.id })
-    .from(users)
-    .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
-    .limit(3);
-
-  // Settings › Chat may keep some AI employees out of chat.
-  return answeringAgents(
-    client,
-    agents.map((agent) => agent.id),
-  );
+  return (await answeringAgents(client, ids)).slice(0, MAX_ASKED);
 };
 
 /** Bridges the message goes out over: active, outbound, not the one it came in by. */

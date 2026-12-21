@@ -18,6 +18,10 @@ export const StreamChanged = z.object({ topics: z.array(StreamTopic) });
 export type StreamChanged = z.infer<typeof StreamChanged>;
 
 /** `typing`: someone is writing in a conversation the listener is in (for about 5 seconds). */
-export const StreamTyping = z.object({ channelId: z.string(), userId: z.string() });
+export const StreamTyping = z.object({
+  channelId: z.string(),
+  userId: z.string(),
+  threadId: z.string().optional(),
+});
 
 export type StreamTyping = z.infer<typeof StreamTyping>;

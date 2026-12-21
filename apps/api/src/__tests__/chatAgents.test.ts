@@ -27,7 +27,9 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
   it('answers in the thread of the message that mentions it, with the conversation as context', async () => {
     model.script(() => ({ text: 'The release is on **Friday**.' }));
 
-    const channel = await t.owner().chat.create({ name: 'releases', memberIds: [t.ids.member] });
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'releases', memberIds: [t.ids.member, agent.userId] });
 
     await t
       .member()
@@ -76,7 +78,9 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
       ),
     );
 
-    const channel = await t.owner().chat.create({ name: 'finance', memberIds: [t.ids.member] });
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'finance', memberIds: [t.ids.member, agent.userId] });
 
     const asked = await t.owner().chatMessages.send({
       channelId: channel.id,

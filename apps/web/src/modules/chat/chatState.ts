@@ -20,6 +20,27 @@ export const chatOpenState = stored({
 /** Chat over the whole window instead of beside the page, until the member turns it back. */
 export const chatFullscreenState = atom(false);
 
+export const chatAddingState = atom<'member' | 'agent' | null>(null);
+
+interface MentionAsk {
+  channelId: string;
+  userId: string;
+}
+
+const mentionListeners = new Set<(ask: MentionAsk) => void>();
+
+export const askToMention = (ask: MentionAsk) => {
+  for (const listener of mentionListeners) listener(ask);
+};
+
+export const onMentionAsked = (listener: (ask: MentionAsk) => void) => {
+  mentionListeners.add(listener);
+
+  return () => {
+    mentionListeners.delete(listener);
+  };
+};
+
 export const chatWidthState = stored({
   key: 'erxes:chat:width',
   schema: z.number(),

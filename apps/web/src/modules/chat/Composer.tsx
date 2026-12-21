@@ -1,36 +1,25 @@
-import type { User } from '@erxes/core-contract';
+import type { ChatChannel } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, IconTip, isAiMember, memberName } from 'erxes-ui';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { Button, IconTip, memberName } from 'erxes-ui';
+import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/NoteComposer';
 import { useMentions } from '~/modules/activity/useMentions';
+import { AddAgentChips, MentionOption, useChannelMentions } from './ChannelMentions';
+import { onMentionAsked } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
+import { useMemberMap } from './Reactions';
 import { TypingLine } from './TypingLine';
-import { useSendMessage } from './useChat';
+import { useChatAction, useSendMessage } from './useChat';
 
 /** Typing goes out at most this often while someone writes. */
 const TYPING_EVERY_MS = 3000;
 
-const personOption = (member: User) => (
-  <>
-    <UserAvatar
-      name={memberName(member)}
-      src={member.avatarUrl}
-      ai={isAiMember(member)}
-      className="size-5"
-    />
-    <span className="min-w-0 flex-1 truncate">{memberName(member)}</span>
-    {isAiMember(member) && <span className="text-2xs text-muted-foreground">AI</span>}
-  </>
-);
-
 /** Tells the conversation the member is typing, at most every few seconds. */
-const useTypingSignal = (channelId: string) => {
+const useTypingSignal = (channelId: string, threadId: string | undefined) => {
   const typing = useMutation(orpc.chat.typing.mutationOptions({ onError: () => undefined }));
   const last = useRef(0);
 
@@ -40,39 +29,94 @@ const useTypingSignal = (channelId: string) => {
     if (now - last.current < TYPING_EVERY_MS) return;
 
     last.current = now;
-    typing.mutate({ id: channelId });
+    typing.mutate({ id: channelId, threadId });
   };
 };
 
-/** The draft: its text, mentions and files, sending it, and inserting at the caret. */
-const useDraft = (channelId: string, threadId: string | undefined) => {
+const useText = () => {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState('');
-  const mentions = useMentions({ body, setBody, initial: [], textarea });
+
+  const place = (next: string, caret: number) => {
+    setBody(next);
+    requestAnimationFrame(() => {
+      textarea.current?.focus();
+      textarea.current?.setSelectionRange(caret, caret);
+    });
+  };
+
+  const insert = (text: string) => {
+    const at = textarea.current?.selectionStart ?? body.length;
+
+    place(`${body.slice(0, at)}${text}${body.slice(at)}`, at + text.length);
+  };
+
+  const append = (text: string) => {
+    const next = `${body}${body && !body.endsWith(' ') ? ' ' : ''}${text}`;
+
+    place(next, next.length);
+  };
+
+  return { textarea, body, setBody, insert, append };
+};
+
+/** The draft: its text, mentions and files, sending it, and inserting at the caret. */
+const useDraft = (channel: ChatChannel, threadId: string | undefined) => {
+  const typed = useText();
+  const { textarea, body, setBody } = typed;
+  const roster = useChannelMentions(channel);
+
+  const mentions = useMentions({
+    body,
+    setBody,
+    initial: [],
+    textarea,
+    suggest: roster.suggest,
+    onPick: roster.onPick,
+  });
+
   const attachments = useAttachments();
   const send = useSendMessage();
+  const { failed } = useChatAction();
+  const addMembers = useMutation(orpc.chat.addMembers.mutationOptions({ onError: failed }));
+  const pending = send.isPending || addMembers.isPending;
   const ready = (body.trim().length > 0 || attachments.files.length > 0) && !attachments.uploading;
 
-  const submit = () => {
-    if (!ready || send.isPending) return;
-
-    const text = body.trim() || attachments.files.map((file) => file.name).join(', ');
-
+  const deliver = (text: string, mentioned: string[]) =>
     send.mutate(
       {
-        channelId,
+        channelId: channel.id,
         threadId,
         body: text,
-        mentions: mentions.mentionsIn(text),
+        mentions: mentioned,
         fileIds: attachments.files.map((file) => file.id),
       },
       {
         onSuccess: () => {
           setBody('');
           mentions.reset();
+          roster.reset();
           attachments.reset();
         },
       },
+    );
+
+  const submit = () => {
+    if (!ready || pending) return;
+
+    const text = body.trim() || attachments.files.map((file) => file.name).join(', ');
+    const mentioned = mentions.mentionsIn(text);
+    const joining = roster.toAdd(mentioned);
+
+    if (!joining.length) {
+      deliver(text, mentioned);
+
+      return;
+    }
+
+    addMembers.mutate(
+      { id: channel.id, userIds: joining },
+      { onSuccess: () => deliver(text, mentioned) },
     );
   };
 
@@ -85,28 +129,7 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
     }
   };
 
-  const insert = (text: string) => {
-    const at = textarea.current?.selectionStart ?? body.length;
-
-    setBody(`${body.slice(0, at)}${text}${body.slice(at)}`);
-    requestAnimationFrame(() => {
-      textarea.current?.focus();
-      textarea.current?.setSelectionRange(at + text.length, at + text.length);
-    });
-  };
-
-  return {
-    textarea,
-    body,
-    setBody,
-    mentions,
-    attachments,
-    ready,
-    pending: send.isPending,
-    submit,
-    onKeyDown,
-    insert,
-  };
+  return { ...typed, mentions, roster, attachments, ready, pending, submit, onKeyDown };
 };
 
 type Draft = ReturnType<typeof useDraft>;
@@ -152,20 +175,21 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
  * sends, Shift+Enter breaks the line.
  */
 export const Composer = ({
-  channelId,
+  channel,
   threadId,
   placeholder,
   focusOnOpen = false,
 }: {
-  channelId: string;
+  channel: ChatChannel;
   threadId?: string;
   placeholder: string;
   focusOnOpen?: boolean;
 }) => {
   const { t } = useTranslation('chat');
-  const draft = useDraft(channelId, threadId);
-  const { textarea, mentions, attachments } = draft;
-  const signalTyping = useTypingSignal(channelId);
+  const draft = useDraft(channel, threadId);
+  const { textarea, mentions, roster, attachments } = draft;
+  const signalTyping = useTypingSignal(channel.id, threadId);
+  const team = useMemberMap();
 
   // The conversation (or thread) just opened is where the member came to write; it remounts
   // for each one (keyed by its id).
@@ -173,10 +197,28 @@ export const Composer = ({
     if (focusOnOpen) textarea.current?.focus();
   }, [focusOnOpen, textarea]);
 
+  const mentionAsked = useEffectEvent(
+    ({ channelId, userId }: { channelId: string; userId: string }) => {
+      const member = team.get(userId);
+
+      if (threadId || channelId !== channel.id || !member) return;
+
+      draft.append(`@${memberName(member)} `);
+      mentions.remember(member.id);
+    },
+  );
+
+  useEffect(() => onMentionAsked(mentionAsked), []);
+
   return (
     <div className="@container flex flex-col gap-1 px-5 pb-4">
-      <TypingLine channelId={channelId} />
+      <TypingLine channelId={channel.id} threadId={threadId} />
       <div className="relative rounded-xl border bg-background shadow-xs transition-colors focus-within:border-primary/50 focus-within:shadow-sm">
+        <AddAgentChips
+          channel={channel}
+          mentions={roster}
+          mentioned={mentions.mentionsIn(draft.body)}
+        />
         <textarea
           ref={textarea}
           value={draft.body}
@@ -199,9 +241,10 @@ export const Composer = ({
             highlight={mentions.highlight}
             placement="above"
             label={t('mention', 'Mention someone')}
+            groupOf={roster.groupOf}
             onPick={mentions.pick}
           >
-            {personOption}
+            {(member) => <MentionOption member={member} place={roster.placeOf(member)} />}
           </MentionSuggestions>
         )}
         {(attachments.files.length > 0 || attachments.uploading > 0) && (

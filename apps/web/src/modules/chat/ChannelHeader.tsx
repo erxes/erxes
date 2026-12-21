@@ -7,20 +7,21 @@ import {
   IconInfoCircle,
   IconPin,
   IconPlugConnected,
+  IconSparkles,
   IconStar,
   IconStarFilled,
   IconX,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, Skeleton } from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChannelIcon } from './ChannelIcon';
-import { chatFullscreenState, type DetailsTab } from './chatState';
+import { chatAddingState, chatFullscreenState, type DetailsTab } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
-import { channelTitle, useChatAction } from './useChat';
+import { channelTitle, mayAddPeople, useChatAction } from './useChat';
 
 /** An icon button in the title bar, named by its tooltip. */
 export const HeaderAction = ({
@@ -67,6 +68,51 @@ const PeopleButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () =>
           </span>
         )}
         <span className="tabular-nums">{channel.memberCount}</span>
+      </button>
+    </IconTip>
+  );
+};
+
+const SHOWN_AGENTS = 3;
+
+const AgentsButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () => void }) => {
+  const { t } = useTranslation('chat');
+  const setAdding = useSetAtom(chatAddingState);
+
+  if (channel.kind !== 'channel') return null;
+
+  if (!channel.agents.length)
+    return (
+      mayAddPeople(channel) && (
+        <HeaderAction
+          label={t('add-agent', 'Add AI employee')}
+          onClick={() => {
+            setAdding('agent');
+            onOpen();
+          }}
+        >
+          <IconSparkles />
+        </HeaderAction>
+      )
+    );
+
+  const extra = channel.agents.length - SHOWN_AGENTS;
+  const names = channel.agents.map((agent) => agent.name ?? agent.email ?? '').join(', ');
+
+  return (
+    <IconTip label={names}>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={t('agent-count', '{{count}} AI employees', { count: channel.agents.length })}
+        className="flex h-7 items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground hover:bg-accent"
+      >
+        <span className="flex -space-x-1.5">
+          {channel.agents.slice(0, SHOWN_AGENTS).map((agent) => (
+            <PersonAvatar key={agent.id} person={agent} face="xs" className="size-5" />
+          ))}
+        </span>
+        {extra > 0 && <span className="tabular-nums">+{extra}</span>}
       </button>
     </IconTip>
   );
@@ -206,6 +252,7 @@ const HeaderContent = ({
             );
           })}
         </div>
+        <AgentsButton channel={channel} onOpen={() => onDetails('members')} />
         <PeopleButton channel={channel} onOpen={() => onDetails('members')} />
         <div className="hidden @xl/record-panel:contents">
           <HeaderAction

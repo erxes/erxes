@@ -111,7 +111,7 @@ export const ThreadPanel = ({
           </div>
           {channel.membership && !channel.archivedAt && (
             <Composer
-              channelId={channel.id}
+              channel={channel}
               threadId={thread.data.root.id}
               placeholder={t('reply-placeholder', 'Reply…')}
               focusOnOpen

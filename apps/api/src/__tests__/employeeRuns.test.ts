@@ -141,7 +141,10 @@ describe('what an AI employee may use on each kind of run', { timeout: 120_000 }
   it('adds an employee to the channels it already answered in, and to no other', async () => {
     answer({ text: 'On it.' });
 
-    const answered = await t.owner().chat.create({ name: 'releases', memberIds: [t.ids.member] });
+    const answered = await t
+      .owner()
+      .chat.create({ name: 'releases', memberIds: [t.ids.member, agent.userId] });
+
     const quiet = await t.owner().chat.create({ name: 'random', memberIds: [t.ids.member] });
 
     await t.owner().chatMessages.send({
@@ -150,6 +153,7 @@ describe('what an AI employee may use on each kind of run', { timeout: 120_000 }
       mentions: [agent.userId],
     });
     await settle();
+    await t.owner().chat.removeMember({ id: answered.id, userId: agent.userId });
 
     const memberOf = async (channelId: string) =>
       (

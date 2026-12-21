@@ -41,6 +41,21 @@ const Picked = ({ people, onRemove }: { people: User[]; onRemove: (id: string) =
   );
 };
 
+const NobodyToPick = ({ kind }: { kind: 'member' | 'agent' | undefined }) => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+      {kind === 'agent'
+        ? t('no-agents-to-add', 'No AI employees to add')
+        : t(
+            'no-teammates',
+            'Nobody else is on the team yet. Invite teammates in Settings › Team and roles.',
+          )}
+    </p>
+  );
+};
+
 /**
  * Picks teammates and AI employees from the active team: a search box, the picked ones as chips
  * and the rest as a list. `exclude` leaves out people already there.
@@ -50,19 +65,31 @@ export const PeoplePicker = ({
   onValueChange,
   exclude = [],
   max,
+  kind,
 }: {
   value: string[];
   onValueChange: (ids: string[]) => void;
   exclude?: string[];
   max?: number;
+  kind?: 'member' | 'agent';
 }) => {
   const { t } = useTranslation('chat');
   const { user } = useSession();
   const team = useQuery(memberQueries.team);
 
   const everyone = (team.data?.data ?? []).filter(
-    (person) => person.id !== user.id && !exclude.includes(person.id) && person.kind !== 'bot',
+    (person) =>
+      person.id !== user.id &&
+      !exclude.includes(person.id) &&
+      person.kind !== 'bot' &&
+      (!kind || person.kind === kind),
   );
+
+  const placeholder = {
+    member: t('find-teammates', 'Find teammates'),
+    agent: t('find-agents', 'Find AI employees'),
+    all: t('find-people', 'Find teammates and AI employees'),
+  }[kind ?? 'all'];
 
   const picked = everyone.filter((person) => value.includes(person.id));
   const full = max !== undefined && value.length >= max;
@@ -71,21 +98,13 @@ export const PeoplePicker = ({
     onValueChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id]);
 
   // Nobody to pick: a note, not an empty list.
-  if (team.isSuccess && !everyone.length)
-    return (
-      <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
-        {t(
-          'no-teammates',
-          'Nobody else is on the team yet. Invite teammates in Settings › Team and roles.',
-        )}
-      </p>
-    );
+  if (team.isSuccess && !everyone.length) return <NobodyToPick kind={kind} />;
 
   return (
     <div className="overflow-hidden rounded-lg border">
       <Command>
         <Picked people={picked} onRemove={toggle} />
-        <Command.Input placeholder={t('find-people', 'Find teammates and AI employees')} />
+        <Command.Input placeholder={placeholder} />
         <Command.List className="max-h-64">
           <Command.Empty>
             {team.isPending ? t('loading', 'Loading…') : t('no-people', 'Nobody matches')}

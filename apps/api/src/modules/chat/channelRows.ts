@@ -70,6 +70,15 @@ const people = () =>
       ORDER BY ${person.fullName} NULLS LAST LIMIT 9) p
   ), '[]'::json) END`;
 
+const agentsIn = () =>
+  sql<ChatPerson[]>`coalesce((
+    SELECT json_agg(${personJson(person)} ORDER BY ${person.fullName} NULLS LAST, ${person.id})
+    FROM ${chatMembers} ${others}
+    JOIN ${users} ${person} ON ${person.id} = ${others.userId}
+    WHERE ${others.channelId} = ${chatChannels.id}
+      AND ${person.kind} = 'agent' AND ${person.status} = 'active'
+  ), '[]'::json)`;
+
 const bridgeProviders = () =>
   sql<(typeof CHAT_BRIDGE_PROVIDERS)[number][]>`coalesce((
     SELECT array_agg(DISTINCT ${chatBridges.provider}) FROM ${chatBridges}
@@ -95,6 +104,7 @@ const selectChannels = (client: Db) => {
       unreadCount: unread(false),
       mentionCount: unread(true),
       people: people(),
+      agents: agentsIn(),
       bridges: bridgeProviders(),
       canManage,
       canPost: sql<boolean>`(${chatChannels.archivedAt} IS NULL AND ${mine.userId} IS NOT NULL

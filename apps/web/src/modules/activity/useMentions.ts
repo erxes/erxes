@@ -90,16 +90,26 @@ export const useMentionInput = <T>({
  * `@` mentions in a note: suggests active teammates for the word at the
  * caret, inserts the picked name and remembers whom the note mentions.
  */
+export const mentionMatches = (member: User, query: string) =>
+  `${memberName(member)} ${member.email}`.toLowerCase().includes(query);
+
+const firstMatches = (members: User[], query: string) =>
+  members.filter((member) => mentionMatches(member, query)).slice(0, 6);
+
 export const useMentions = ({
   body,
   setBody,
   initial,
   textarea,
+  suggest,
+  onPick,
 }: {
   body: string;
   setBody: (body: string) => void;
   initial: string[];
   textarea: RefObject<HTMLTextAreaElement | null>;
+  suggest?: (members: User[], query: string) => User[];
+  onPick?: (member: User) => boolean;
 }) => {
   const team = useQuery(memberQueries.team);
   const members = team.data?.data ?? [];
@@ -107,16 +117,16 @@ export const useMentions = ({
   const input = useMentionInput<User>({ body, setBody, textarea });
   const query = input.query?.toLowerCase();
 
-  const suggestions =
-    query === undefined
-      ? []
-      : members
-          .filter((member) => `${memberName(member)} ${member.email}`.toLowerCase().includes(query))
-          .slice(0, 6);
+  const suggestions = query === undefined ? [] : (suggest ?? firstMatches)(members, query);
+
+  const remember = (id: string) =>
+    setMentions((current) => (current.includes(id) ? current : [...current, id]));
 
   const pick = (member: User) => {
+    if (onPick && !onPick(member)) return;
+
     input.pick(memberName(member));
-    setMentions((current) => (current.includes(member.id) ? current : [...current, member.id]));
+    remember(member.id);
   };
 
   return {
@@ -134,6 +144,7 @@ export const useMentions = ({
 
         return member ? text.includes(`@${memberName(member)}`) : false;
       }),
+    remember,
     reset: () => setMentions([]),
   };
 };

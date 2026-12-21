@@ -75,6 +75,7 @@ export const ChatChannel = createSelectSchema(chatChannels, {
     mentionCount: z.int(),
     /** A direct or group conversation's other people (up to 9). */
     people: z.array(ChatPerson).max(9),
+    agents: z.array(ChatPerson),
     /** Active bridges to other apps. */
     bridges: z.array(z.enum(CHAT_BRIDGE_PROVIDERS)),
     /** The caller may change it, add and remove people, and bridge it. */

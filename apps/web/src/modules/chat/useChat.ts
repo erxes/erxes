@@ -117,6 +117,13 @@ export const useMessageActions = () => {
 export const useMarkRead = () =>
   useMutation(orpc.chat.markRead.mutationOptions({ onError: () => undefined }));
 
+export const mayAddPeople = (
+  channel: Pick<ChatChannel, 'archivedAt' | 'kind' | 'canManage' | 'visibility' | 'membership'>,
+) =>
+  !channel.archivedAt &&
+  channel.kind !== 'direct' &&
+  (channel.canManage || (channel.visibility === 'public' && Boolean(channel.membership)));
+
 /** How a conversation reads in lists: `#name`, or the people in it. */
 export const channelTitle = (channel: Pick<ChatChannel, 'kind' | 'name' | 'people'>) => {
   if (channel.kind === 'channel') return channel.name ?? '';

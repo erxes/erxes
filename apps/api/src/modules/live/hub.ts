@@ -26,6 +26,7 @@ const LiveSignal = z.discriminatedUnion('k', [
     k: z.literal('typing'),
     c: z.string(),
     w: z.string(),
+    h: z.string().optional(),
     u: z.array(z.string()).optional(),
   }),
   /** Many records changed at once (merge, import): refetch everything. */

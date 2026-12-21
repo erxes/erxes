@@ -5,8 +5,12 @@ import { and, eq, sql } from 'drizzle-orm';
 import { activePeople } from './members.service';
 
 /** Active members and AI employees among the mentioned ids; the rest are dropped. */
-export const mentionable = async (client: Db, ids: string[]) =>
-  (await activePeople(client, [...new Set(ids)])).map((person) => person.id);
+export const mentionable = async (client: Db, ids: string[]) => {
+  const unique = [...new Set(ids)];
+  const found = new Set((await activePeople(client, unique)).map((person) => person.id));
+
+  return unique.filter((id) => found.has(id));
+};
 
 export interface NewMessage {
   channelId: string;

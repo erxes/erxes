@@ -1,7 +1,7 @@
 import type { NoteInput, User } from '@erxes/core-contract';
 import { IconCommand, IconCornerDownLeft } from '@tabler/icons-react';
 import { Button, cn, isAiMember, memberName, Spinner, Textarea } from 'erxes-ui';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { Fragment, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { UserAvatar } from '~/components/UserAvatar';
@@ -25,6 +25,7 @@ export const MentionSuggestions = <T,>({
   placement = 'below',
   onPick,
   onHighlight,
+  groupOf,
   children,
 }: {
   id?: string;
@@ -35,6 +36,7 @@ export const MentionSuggestions = <T,>({
   placement?: keyof typeof PLACEMENT;
   onPick: (item: T) => void;
   onHighlight?: (index: number) => void;
+  groupOf?: (item: T) => string;
   children: (item: T) => React.ReactNode;
 }) => (
   <div
@@ -47,27 +49,42 @@ export const MentionSuggestions = <T,>({
     aria-label={label}
     tabIndex={-1}
   >
-    {items.map((item, index) => (
-      <div
-        key={keyOf(item)}
-        id={id ? `${id}-${index}` : undefined}
-        role="option"
-        tabIndex={-1}
-        aria-selected={index === highlight}
-        className={cn(
-          'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm',
-          index === highlight && 'bg-accent',
-        )}
-        // Mouse down, not click: the textarea keeps focus (and the caret) while picking.
-        onMouseDown={(event) => {
-          event.preventDefault();
-          onPick(item);
-        }}
-        onMouseEnter={() => onHighlight?.(index)}
-      >
-        {children(item)}
-      </div>
-    ))}
+    {items.map((item, index) => {
+      const group = groupOf?.(item);
+      const previous = items[index - 1];
+      const opens = group !== undefined && (!previous || groupOf?.(previous) !== group);
+
+      return (
+        <Fragment key={keyOf(item)}>
+          {opens && (
+            <div
+              role="presentation"
+              className="px-2 pt-1.5 pb-0.5 text-2xs font-medium text-muted-foreground"
+            >
+              {group}
+            </div>
+          )}
+          <div
+            id={id ? `${id}-${index}` : undefined}
+            role="option"
+            tabIndex={-1}
+            aria-selected={index === highlight}
+            className={cn(
+              'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm',
+              index === highlight && 'bg-accent',
+            )}
+            // Mouse down, not click: the textarea keeps focus (and the caret) while picking.
+            onMouseDown={(event) => {
+              event.preventDefault();
+              onPick(item);
+            }}
+            onMouseEnter={() => onHighlight?.(index)}
+          >
+            {children(item)}
+          </div>
+        </Fragment>
+      );
+    })}
   </div>
 );
 

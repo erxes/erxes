@@ -1,9 +1,50 @@
 import type { ChatChannel } from '@erxes/core-contract';
-import { useFormat } from 'erxes-ui';
+import { IconPlus } from '@tabler/icons-react';
+import { Button, useFormat } from 'erxes-ui';
+import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { ChannelIcon } from './ChannelIcon';
+import { askToMention, chatAddingState, useChatNav } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
-import { channelTitle } from './useChat';
+import { channelTitle, mayAddPeople } from './useChat';
+
+const ChannelAgents = ({ channel }: { channel: ChatChannel }) => {
+  const { t } = useTranslation('chat');
+  const nav = useChatNav();
+  const setAdding = useSetAtom(chatAddingState);
+  const canAdd = mayAddPeople(channel);
+
+  if (!channel.agents.length && !canAdd) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {channel.agents.map((agent) => (
+        <Button
+          key={agent.id}
+          variant="outline"
+          size="sm"
+          onClick={() => askToMention({ channelId: channel.id, userId: agent.id })}
+        >
+          <PersonAvatar person={agent} face="xs" className="size-5" />
+          {agent.name ?? agent.email}
+        </Button>
+      ))}
+      {canAdd && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setAdding('agent');
+            nav.showDetails('members');
+          }}
+        >
+          <IconPlus />
+          {t('add-agent', 'Add AI employee')}
+        </Button>
+      )}
+    </div>
+  );
+};
 
 /** What the top of a conversation says before its first message. */
 export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
@@ -22,11 +63,9 @@ export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
         <h2 className="text-xl font-semibold text-foreground">{channelTitle(channel)}</h2>
         <p className="max-w-xl text-sm text-muted-foreground">
           {agent
-            ? t(
-                'intro-agent',
-                'This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.',
-                { name: channelTitle(channel) },
-              )
+            ? t('intro-agent', 'Ask {{name}} anything about your work.', {
+                name: channelTitle(channel),
+              })
             : t('intro-direct', 'This is the start of your conversation with {{name}}.', {
                 name: channelTitle(channel),
               })}
@@ -49,6 +88,7 @@ export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
             date: format.date(channel.createdAt),
           })}
       </p>
+      <ChannelAgents channel={channel} />
       {channel.posting === 'admins' && (
         <p className="w-fit rounded-md bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
           {t(

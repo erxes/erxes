@@ -42,7 +42,9 @@ const joinDefault = async (client: Db) => {
 };
 
 export const listChannels = async (client: Db) => {
-  const { userId } = caller('user');
+  const { userId, assistant } = caller('user');
+
+  if (assistant) return { data: await listMyChannels(client) };
 
   const [inDefault] = await client
     .select({ userId: chatMembers.userId })

@@ -160,15 +160,17 @@ export const updateMember = async (client: Db, input: Inputs['updateMember']) =>
 export const removeMember = async (client: Db, { id, userId }: Inputs['removeMember']) => {
   const channel = await managedChannel(client, id);
 
-  if (channel.isDefault) throw fail('DEFAULT_CHANNEL', 'Everyone stays in the default channel');
-
   if (channel.kind === 'direct') throw fail('NOT_ALLOWED', 'Nobody leaves a direct conversation');
 
   const [target] = await client
-    .select({ role: chatMembers.role })
+    .select({ role: chatMembers.role, kind: users.kind })
     .from(chatMembers)
+    .innerJoin(users, eq(users.id, chatMembers.userId))
     .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, userId)))
     .limit(1);
+
+  if (channel.isDefault && target?.kind !== 'agent')
+    throw fail('DEFAULT_CHANNEL', 'Everyone stays in the default channel');
 
   if (!target) throw fail('NOT_FOUND', 'They are not in the channel');
 

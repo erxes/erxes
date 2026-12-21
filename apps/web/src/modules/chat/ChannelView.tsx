@@ -69,7 +69,7 @@ const Footer = ({ channel }: { channel: ChatChannel }) => {
   return (
     <Composer
       key={channel.id}
-      channelId={channel.id}
+      channel={channel}
       placeholder={t('message-placeholder', 'Message {{name}}', { name: title })}
       focusOnOpen
     />

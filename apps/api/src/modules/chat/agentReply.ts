@@ -1,5 +1,7 @@
 import { CHAT_ARTIFACTS_MAX } from '@erxes/core-contract';
 import {
+  assistantThreads,
+  type Caller,
   type ChatArtifact,
   chatChannels,
   chatMembers,
@@ -9,16 +11,21 @@ import {
   users,
   withOrg,
 } from '@erxes/core-db';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { ORPCError } from '@orpc/server';
 import { and, desc, eq, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
+import { logger } from '~/logger';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
-import { insertMessage } from './messageWrites';
+import { insertMessage, type NewMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE } from './names';
+import { signalTyping } from './typing';
+
+const log = logger.child({ component: 'chat-agent' });
 
 const Payload = z.object({ messageId: z.string(), agentId: z.string(), askerId: z.string() });
 
@@ -49,6 +56,10 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
       users,
       and(eq(users.id, agentId), eq(users.kind, 'agent'), eq(users.status, 'active')),
     )
+    .innerJoin(
+      chatMembers,
+      and(eq(chatMembers.channelId, chatChannels.id), eq(chatMembers.userId, users.id)),
+    )
     .where(
       and(
         eq(chatMessages.id, messageId),
@@ -62,6 +73,12 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
 };
 
 type Asked = NonNullable<Awaited<ReturnType<typeof askedMessage>>>;
+
+interface Found {
+  asked: Asked;
+  lines: string;
+  threadId: string | undefined;
+}
 
 /** The thread the message is in, or the conversation's lines up to it, oldest first. */
 const transcript = async (tx: Db, asked: Asked) => {
@@ -105,9 +122,34 @@ type Answer = { body: string; artifacts: ChatArtifact[] };
 const answeredIn = (asked: Asked) =>
   asked.channel.kind === 'direct' && !asked.threadId ? null : (asked.threadId ?? asked.id);
 
-const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string): Promise<Answer> =>
-  askTeamAgent(orgId, payload.askerId, {
+const earlierRun = async (tx: Db, payload: Payload, asked: Asked) => {
+  const rootId = answeredIn(asked);
+
+  if (!rootId) return undefined;
+
+  const [row] = await tx
+    .select({ id: assistantThreads.id })
+    .from(assistantThreads)
+    .where(
+      and(
+        eq(assistantThreads.chatChannelId, asked.channel.id),
+        eq(assistantThreads.chatRootMessageId, rootId),
+        eq(assistantThreads.actsAs, payload.agentId),
+        eq(assistantThreads.userId, payload.askerId),
+      ),
+    )
+    .orderBy(desc(assistantThreads.createdAt))
+    .limit(1);
+
+  return row?.id;
+};
+
+const answerOf = (orgId: string, payload: Payload, found: Found): Promise<Answer> => {
+  const { asked, lines } = found;
+
+  return askTeamAgent(orgId, payload.askerId, {
     agentId: payload.agentId,
+    threadId: found.threadId,
     title: asked.body.slice(0, 80),
     background: true,
     purpose: 'channel',
@@ -139,26 +181,63 @@ const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string):
       throw error;
     },
   );
+};
 
-/** Posts the answer as the AI employee: in the thread, or straight back in its direct chat. */
-const postAnswer = (orgId: string, payload: Payload, asked: Asked, answer: Answer) =>
-  withOrg(orgId, (tx) =>
-    enterScope(
-      { type: 'user', userId: payload.agentId, role: 'member', permissions: [], assistant: 'org' },
-      orgId,
-      async () => {
-        const message = await insertMessage(tx, {
-          channelId: asked.channel.id,
-          threadId: answeredIn(asked),
-          body: answer.body || '…',
-          artifacts: answer.artifacts,
-          mentions: asked.channel.kind === 'channel' ? [payload.askerId] : [],
-        });
+const asEmployee = (payload: Payload): Caller => ({
+  type: 'user',
+  userId: payload.agentId,
+  role: 'member',
+  permissions: [],
+  assistant: 'org',
+});
 
-        if (message) await afterSend(tx, asked.channel, message);
-      },
-    ),
-  );
+const postAs = async (
+  tx: Db,
+  orgId: string,
+  payload: Payload,
+  reply: Pick<NewMessage, 'body' | 'artifacts' | 'mentions'>,
+) => {
+  const asked = await askedMessage(tx, payload);
+
+  if (!asked) return;
+
+  await enterScope(asEmployee(payload), orgId, async () => {
+    const message = await insertMessage(tx, {
+      channelId: asked.channel.id,
+      threadId: answeredIn(asked),
+      ...reply,
+    });
+
+    if (message) await afterSend(tx, asked.channel, message);
+  });
+};
+
+const THINKING_EVERY_MS = 3000;
+
+const thinking = (orgId: string, payload: Payload, asked: Asked) => {
+  const signal = () =>
+    withOrg(orgId, (tx) =>
+      signalTyping(tx, {
+        orgId,
+        channelId: asked.channel.id,
+        userId: payload.agentId,
+        threadId: answeredIn(asked),
+      }),
+    ).catch((error: unknown) => {
+      log.warn({ err: error, channelId: asked.channel.id }, 'chat: could not say it is thinking');
+    });
+
+  const done = new AbortController();
+
+  const beat = (): Promise<void> =>
+    signal()
+      .then(() => sleep(THINKING_EVERY_MS, undefined, { signal: done.signal }))
+      .then(beat, () => undefined);
+
+  void beat();
+
+  return () => done.abort();
+};
 
 export const chatAgentJob = defineJob({
   queue: CHAT_AGENT_QUEUE,
@@ -169,34 +248,32 @@ export const chatAgentJob = defineJob({
     const found = await withOrg(orgId, async (tx) => {
       const asked = await askedMessage(tx, payload);
 
-      return asked ? { asked, lines: await transcript(tx, asked) } : null;
+      if (!asked) return null;
+
+      return {
+        asked,
+        lines: await transcript(tx, asked),
+        threadId: await earlierRun(tx, payload, asked),
+      };
     });
 
     if (!found) return;
 
-    const answer = await answerOf(orgId, payload, found.asked, found.lines);
+    const stop = thinking(orgId, payload, found.asked);
 
-    await postAnswer(orgId, payload, found.asked, answer);
+    const answer = await answerOf(orgId, payload, found).finally(stop);
+
+    await withOrg(orgId, (tx) =>
+      postAs(tx, orgId, payload, {
+        body: answer.body || '…',
+        artifacts: answer.artifacts,
+        mentions: found.asked.channel.kind === 'channel' ? [payload.askerId] : [],
+      }),
+    );
   },
   async onDead({ orgId, payload }, _error, tx) {
-    const asked = await askedMessage(tx, payload);
-
-    if (asked)
-      await enterScope(
-        {
-          type: 'user',
-          userId: payload.agentId,
-          role: 'member',
-          permissions: [],
-          assistant: 'org',
-        },
-        orgId,
-        () =>
-          insertMessage(tx, {
-            channelId: asked.channel.id,
-            threadId: asked.threadId ?? asked.id,
-            body: "I couldn't answer this time. Mention me again to try once more.",
-          }),
-      );
+    await postAs(tx, orgId, payload, {
+      body: "I couldn't answer this time. Mention me again to try once more.",
+    });
   },
 });
