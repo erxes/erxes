@@ -4,7 +4,11 @@ import { type ReactNode, Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { ArtifactCanvasContext, ArtifactThreadContext } from '../artifacts/canvasContext';
+import {
+  ArtifactCanvasContext,
+  ArtifactThreadContext,
+  ChatArtifactsContext,
+} from '../artifacts/canvasContext';
 import { useSidepanel } from '../sidepanel/sidepanelContext';
 import { artifactTab } from '../sidepanel/sidepanelTabs';
 import type { SidepanelChat } from '../sidepanel/WorkspaceSidepanel';
@@ -138,9 +142,11 @@ export const CanvasLayout = ({
 
   return (
     <ArtifactThreadContext value={threadId}>
-      <ArtifactCanvasContext value={control}>
-        <Layout chat={chat}>{children}</Layout>
-      </ArtifactCanvasContext>
+      <ChatArtifactsContext value={artifacts}>
+        <ArtifactCanvasContext value={control}>
+          <Layout chat={chat}>{children}</Layout>
+        </ArtifactCanvasContext>
+      </ChatArtifactsContext>
     </ArtifactThreadContext>
   );
 };

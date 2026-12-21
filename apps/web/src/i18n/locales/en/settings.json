@@ -1922,6 +1922,11 @@
     "rate-positive": "Rate must be greater than 0"
   },
   "agents": {
+    "channels": "Channels",
+    "add-channel": "Add to a channel",
+    "find-channel": "Find a channel",
+    "no-channel": "No channel matches",
+    "remove-channel": "Remove from #{{name}}",
     "usage": "Usage",
     "monthly-tokens": "Monthly tokens",
     "no-limit": "No limit",

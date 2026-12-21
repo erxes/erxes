@@ -21,4 +21,5 @@ export const runKindOf = ({ purpose, actsAs, background, workId }: ThreadOfRun):
 
 export const isInteractive = (kind: RunKind) => kind === 'personal' || kind === 'employee_chat';
 
-export const delegates = (kind: RunKind) => kind !== 'channel' && kind !== 'note';
+export const delegates = (kind: RunKind) =>
+  kind === 'employee_chat' || kind === 'work' || kind === 'workflow';

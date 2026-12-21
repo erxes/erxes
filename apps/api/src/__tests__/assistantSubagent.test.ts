@@ -7,6 +7,7 @@ import { chat, follow, resultsOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { type ChatRequest, connectProvider, fakeModel, textOf } from './fakeModel';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0093';
 
@@ -47,12 +48,20 @@ describe('assistant durable subagents', () => {
 
   const t = useTwoOrgs();
   let model: Awaited<ReturnType<typeof fakeModel>>;
+  let actsAs = '';
 
   beforeAll(async () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
     await t.owner().assistant.updateSettings({ codeMode: true });
+
+    const { id, userId } = await teamAgent(t.owner(), 'Contact keeper', {
+      areas: { contacts: 'write', files: 'read' },
+    });
+
+    await t.owner().agents.update({ id, web: true });
+    actsAs = userId;
   });
 
   afterAll(() => model.close());
@@ -71,7 +80,7 @@ describe('assistant durable subagents', () => {
         if (done === 0) {
           return {
             tool: 'callApi',
-            input: { procedure: 'tags.create', input: { type: 'customer', name: 'Blocked' } },
+            input: { procedure: 'customers.create', input: { firstName: 'Blocked' } },
           };
         }
 
@@ -80,7 +89,7 @@ describe('assistant durable subagents', () => {
             tool: 'runCode',
             input: {
               code: `
-                const write = await callApi('tags.create', { type: 'customer', name: 'BlockedCode' });
+                const write = await callApi('customers.create', { firstName: 'BlockedCode' });
                 await workspace.writeJson('analysis/summary.json', { blocked: write.code });
                 return write.code;
               `,
@@ -97,8 +106,8 @@ describe('assistant durable subagents', () => {
         return {
           tool: 'runSubagent',
           input: {
-            title: 'Audit tags',
-            task: 'Try creating a tag and save analysis/summary.json.',
+            title: 'Audit contacts',
+            task: 'Try creating a customer and save analysis/summary.json.',
           },
         };
       }
@@ -115,7 +124,7 @@ describe('assistant durable subagents', () => {
 
     const { view } = await chat(
       t.owner(),
-      { model: 'kimi-k3', message: userMessage('Delegate audit') },
+      { actsAs, model: 'kimi-k3', message: userMessage('Delegate audit') },
       undefined,
       30_000,
     );
@@ -135,14 +144,14 @@ describe('assistant durable subagents', () => {
 
     const [audit] = Delegated.parse(resultsOf(view, 'runSubagent'));
 
-    expect(audit).toMatchObject({ title: 'Audit tags', answer: 'Saved analysis summary.' });
+    expect(audit).toMatchObject({ title: 'Audit contacts', answer: 'Saved analysis summary.' });
     expect(audit?.writtenFiles.map((file) => file.path)).toEqual(['analysis/summary.json']);
     expect(JSON.stringify(resultsOf(view, 'readFile'))).toContain('CHANGES_DATA');
 
-    const tags = await t.owner().tags.list({ type: 'customer' });
+    const customers = await t.owner().customers.list({});
 
-    expect(tags.data.map((tag) => tag.name)).not.toContain('Blocked');
-    expect(tags.data.map((tag) => tag.name)).not.toContain('BlockedCode');
+    expect(customers.data.map(({ firstName }) => firstName)).not.toContain('Blocked');
+    expect(customers.data.map(({ firstName }) => firstName)).not.toContain('BlockedCode');
 
     const afterUsage = (await adminDb().select().from(aiUsage).where(eq(aiUsage.orgId, t.ids.org)))
       .length;
@@ -160,7 +169,7 @@ describe('assistant durable subagents', () => {
           if (done === 0) {
             return {
               tool: 'callApi',
-              input: { procedure: 'tags.create', input: { type: 'customer', name: 'SubagentTag' } },
+              input: { procedure: 'customers.create', input: { firstName: 'Delegated' } },
             };
           }
 
@@ -191,7 +200,7 @@ describe('assistant durable subagents', () => {
               tool: 'runSubagent',
               input: {
                 title: 'Task A',
-                task: 'Task A: create tag and write parallel/a.txt',
+                task: 'Task A: create a customer and write parallel/a.txt',
                 allowWrites: true,
               },
             },
@@ -208,7 +217,7 @@ describe('assistant durable subagents', () => {
 
     const { view } = await chat(
       t.owner(),
-      { model: 'kimi-k3', message: userMessage('Run A and B') },
+      { actsAs, model: 'kimi-k3', message: userMessage('Run A and B') },
       undefined,
       30_000,
     );
@@ -223,9 +232,9 @@ describe('assistant durable subagents', () => {
     expect(taskA?.mayHaveChanged).toBe(true);
     expect(taskB?.mayHaveChanged).toBeUndefined();
 
-    const tags = await t.owner().tags.list({ type: 'customer' });
+    const customers = await t.owner().customers.list({});
 
-    expect(tags.data.map((tag) => tag.name)).toContain('SubagentTag');
+    expect(customers.data.map(({ firstName }) => firstName)).toContain('Delegated');
   });
 
   it('bounds looping subagents with maxTurns and fails the child without failing the parent', async () => {
@@ -244,7 +253,7 @@ describe('assistant durable subagents', () => {
 
     const { view } = await chat(
       t.owner(),
-      { model: 'kimi-k3', message: userMessage('Run looping child') },
+      { actsAs, model: 'kimi-k3', message: userMessage('Run looping child') },
       undefined,
       30_000,
     );
@@ -268,6 +277,7 @@ describe('assistant durable subagents', () => {
     const before = model.chats().length;
 
     const { threadId } = await t.owner().assistant.send({
+      actsAs,
       model: 'kimi-k3',
       message: userMessage('Start slow child'),
     });

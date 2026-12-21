@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import { scannedPdf } from '../apps/api/src/__tests__/scannedPdf';
 import { ask, connectFakeModel, openAssistant } from './assistantPanel';
-import { expect, expectAccessible, test, unique } from './fixtures';
+import { type coreClient, expect, expectAccessible, test, unique } from './fixtures';
 
 test.beforeEach(connectFakeModel);
 
@@ -83,12 +84,25 @@ test('a scanned PDF reaches the model as page images, and reading it returns the
   await expect(panel.getByText(/The scan starts with: INVOICE No\. 4471\./)).toBeVisible();
 });
 
-test('a delegated task cannot change records, saves its findings in the chat and names itself in the steps', async ({
+const openEmployee = async (page: Page, api: ReturnType<typeof coreClient>) => {
+  const { id } = await api.agents.create({
+    name: `Contact keeper ${unique()}`,
+    instructions: 'Keep the customer list complete.',
+    inTeam: true,
+    access: { areas: { contacts: 'write', files: 'read' } },
+  });
+
+  await page.goto(`/ai-team/${id}`);
+
+  return page.getByRole('main');
+};
+
+test("an employee's delegated task cannot change records, saves its findings in the chat and names itself in the steps", async ({
   page,
   api,
 }) => {
   const name = `Refused ${unique()}`;
-  const panel = await openAssistant(page);
+  const panel = await openEmployee(page, api);
 
   await ask(panel, `Have a subagent look up customers and try to add ${name}`);
   await expect(
@@ -105,14 +119,14 @@ test('a delegated task cannot change records, saves its findings in the chat and
   expect((await api.customers.list({ search: name })).data).toEqual([]);
 });
 
-test('a delegated task that may change records adds the customer, and the open list shows it', async ({
+test("an employee's delegated task that may change records adds the customer", async ({
   page,
+  api,
 }) => {
   const name = `Delegated ${unique()}`;
-  const panel = await openAssistant(page, '/contacts/customers');
+  const panel = await openEmployee(page, api);
 
-  await expect(page.getByRole('columnheader', { name: 'NAME' })).toBeVisible();
   await ask(panel, `Have a subagent add a customer named ${name}`);
   await expect(panel.getByText(`The subagent says: Added ${name} as a customer.`)).toBeVisible();
-  await expect(page.getByRole('button', { name: `Name ${name}` })).toBeVisible();
+  expect((await api.customers.list({ search: name })).data).toHaveLength(1);
 });

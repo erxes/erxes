@@ -63,7 +63,6 @@ const Personal = () => {
                 </span>
                 <span>{t('rail.assistant')}</span>
               </Sidebar.MenuButton>
-              <WorkingSubagents actsAs={null} />
             </Sidebar.MenuItem>
           )}
         </Sidebar.Menu>

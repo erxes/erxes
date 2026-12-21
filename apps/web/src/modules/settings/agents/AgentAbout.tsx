@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
 import { draftOf, type Preset } from '../developer/keys/keyDraft';
 import { useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { AgentChannels } from './AgentChannels';
+import { employeeOf } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
 /** How much it may do, as a member would say it. */
@@ -37,6 +39,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
 export const AgentAbout = ({ saved }: { saved: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { loading } = useKeyPlugins();
+  const employee = employeeOf(saved);
 
   if (loading) return <Spinner className="mx-auto my-12" />;
 
@@ -56,6 +59,7 @@ export const AgentAbout = ({ saved }: { saved: SavedAgent }) => {
       <Fact label={t('its-job', 'What it does')}>
         <p className="text-sm whitespace-pre-wrap">{saved.instructions}</p>
       </Fact>
+      {employee && <AgentChannels userId={employee.userId} className="border-t pt-5" />}
       <Fact label={t('tab-access', 'Access')}>
         <Can agent={saved} />
       </Fact>

@@ -67,6 +67,15 @@ next = Suggestions(["Run it now", "Send it on Fridays too"])
 </a2ui>`,
 ];
 
+export const HAND_OFF_EXAMPLE = `## Lead count
+
+<a2ui>
+surface("send-lead-count")
+root = Ask("Send this to Lead Reporter?", task, send)
+task = Callout("Lead Reporter · your team can read it", "Count last week's new leads by source. Answer with a table and the total.")
+send = Button(Text("Send to Lead Reporter"), "primary", Event("confirm_delegate", {agentId: "m4Tz8rW1yH6JpKq3C", title: "Lead count"}))
+</a2ui>`;
+
 export const uiFormat = () => processor().promptSnippet;
 
 /**

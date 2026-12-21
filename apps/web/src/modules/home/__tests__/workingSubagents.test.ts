@@ -109,14 +109,8 @@ describe('the sub-agents at work in the rail', () => {
       ['Read the orders', '/ai-team/agent-9?thread=chat-user-9&sub=22'],
     ]);
 
-    const mine = trigger(page, '1 sub-agent working…');
-
-    expect(mine?.closest('li')?.textContent).toContain('Assistant');
-    await act(async () => mine?.click());
-    expect(sessions(page)).toContainEqual([
-      'Find the invoice',
-      '/assistant?thread=chat-mine&sub=31',
-    ]);
+    expect(trigger(page, '1 sub-agent working…')).toBeUndefined();
+    expect(page.textContent).toContain('Assistant');
   });
 
   it('marks the session that is open', async () => {

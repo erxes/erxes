@@ -83,6 +83,33 @@ describe('what an AI employee may use on each kind of run', { timeout: 120_000 }
     );
   });
 
+  it('gives a member’s own assistant its tools without sub-agents, which only employees start', async () => {
+    await t.owner().assistant.updateSettings({ codeMode: true });
+    answer({ text: 'Hi.' });
+    await chat(t.owner(), { message: userMessage('hi') });
+
+    const personal = toolsOf(seen[0]);
+
+    answer({ text: 'Hi.' });
+    await chat(t.owner(), { actsAs: agent.userId, message: userMessage('hi') });
+
+    const employee = toolsOf(seen[0]);
+
+    await t.owner().assistant.updateSettings({ codeMode: false });
+
+    expect(personal).toEqual(
+      expect.arrayContaining([
+        'runCode',
+        'createArtifact',
+        'webSearch',
+        'remember',
+        'delegateTask',
+      ]),
+    );
+    expect(personal).not.toContain('runSubagent');
+    expect(employee).toContain('runSubagent');
+  });
+
   it('answers in the team chat with a read-only mind, no record links and only its own conversation', async () => {
     await t.owner().customers.create({ firstName: 'Bat', primaryEmail: 'bat@acme.mn' });
 

@@ -133,6 +133,19 @@ describe('step labels', () => {
     expect(stepNote(step('done', { tool: 'webSearch', input: { content: 'x' } }))).toBeNull();
   });
 
+  it('tells a hand-off waiting for the member from one that was sent', () => {
+    const handOff = { tool: 'delegateTask', name: 'delegateTask' };
+
+    expect(labels(handOff)).toEqual([
+      'Handing off the work',
+      'Handed off the work',
+      'Could not hand off the work',
+    ]);
+    expect(labels({ ...handOff, output: { ok: false, needsConfirmation: true } })[1]).toBe(
+      'Prepared the hand-off',
+    );
+  });
+
   it('gives workspace and delegated task steps plain labels and honors subagent titles', () => {
     expect(labels({ tool: 'runSubagent', name: 'runSubagent', title: 'Audit invoices' })).toEqual([
       'Audit invoices',

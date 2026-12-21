@@ -1998,6 +1998,11 @@
     "rate-positive": "Ханш 0-ээс их байх ёстой"
   },
   "agents": {
+    "channels": "Сувгууд",
+    "add-channel": "Сувагт нэмэх",
+    "find-channel": "Суваг хайх",
+    "no-channel": "Тохирох суваг алга",
+    "remove-channel": "#{{name}} сувгаас хасах",
     "usage": "Хэрэглээ",
     "monthly-tokens": "Сарын токен",
     "no-limit": "Хязгааргүй",

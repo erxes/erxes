@@ -1,16 +1,29 @@
 import { act } from 'react';
 import { expect, vi } from 'vite-plus/test';
 
-/** A chat with the AI employee Desk on a page, its side panel and the button that opens it. */
-export const chatBeside = async ({ threadId }: { threadId: string | null }) => {
+/**
+ * A chat on a page, its side panel and the button that opens it: with the AI employee Desk, or the
+ * member's own assistant when `personal`.
+ */
+export const chatBeside = async ({
+  threadId,
+  personal = false,
+}: {
+  threadId: string | null;
+  personal?: boolean;
+}) => {
   const { SidepanelProvider } = await import('../sidepanel/sidepanelContext');
   const { SidepanelToggle } = await import('../sidepanel/SidepanelToggle');
   const { CanvasLayout } = await import('../page/CanvasLayout');
 
   return (
-    <SidepanelProvider>
-      <SidepanelToggle />
-      <CanvasLayout threadId={threadId} actsAs="user-9" agentName="Desk">
+    <SidepanelProvider personal={personal}>
+      <CanvasLayout
+        threadId={threadId}
+        actsAs={personal ? undefined : 'user-9'}
+        agentName={personal ? 'Assistant' : 'Desk'}
+      >
+        <SidepanelToggle />
         <p>The chat</p>
       </CanvasLayout>
     </SidepanelProvider>

@@ -16,6 +16,7 @@ import {
 import { ChatsRail, RailContent, type RailProps } from './page/ChatsRail';
 import { usePageChat } from './page/usePageChat';
 import { SidepanelProvider } from './sidepanel/sidepanelContext';
+import { useThread } from './useThread';
 
 const cameFrom = z.object({ from: z.string().startsWith('/') });
 
@@ -47,6 +48,7 @@ export const AssistantPage = () => {
   const { t } = useTranslation('assistant');
   const pageChat = usePageChat();
   const { chat } = pageChat;
+  const thread = useThread(chat.threadId).data;
   const wide = useMediaQuery('(min-width: 768px)');
   const [sheetOpen, setSheetOpen] = useState(false);
   const back = useBack(chat);
@@ -89,7 +91,7 @@ export const AssistantPage = () => {
           </div>
         }
       >
-        <SidepanelProvider>
+        <SidepanelProvider personal={!thread?.actsAs}>
           <ChatArea
             key={chat.key}
             chat={chat}

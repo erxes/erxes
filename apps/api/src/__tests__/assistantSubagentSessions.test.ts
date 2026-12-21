@@ -1,4 +1,4 @@
-import { assistantSubagents } from '@erxes/core-db';
+import { assistantSubagents, assistantThreads } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -34,39 +34,52 @@ describe('sub-agent sessions', () => {
 
   const t = useTwoOrgs();
   let model: Awaited<ReturnType<typeof fakeModel>>;
+  let actsAs = '';
 
   beforeAll(async () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
+    actsAs = (await teamAgent(t.owner(), 'Lead counter')).userId;
   });
 
   afterAll(() => model.close());
 
   const working = async () => (await t.owner().assistant.subagents({})).data;
 
+  const delegated = async (title: string, text: string) => {
+    model.script(delegating(title, { text }));
+
+    const { threadId, view } = await chat(
+      t.owner(),
+      { actsAs, model: 'kimi-k3', message: userMessage('Delegate') },
+      undefined,
+      15_000,
+    );
+
+    return {
+      threadId,
+      conversationId: Results.parse(resultsOf(view, 'runSubagent'))[0]?.conversationId ?? 0,
+    };
+  };
+
   it('lists a working sub-agent, streams its conversation, and marks it done', async () => {
     model.script(delegating('Count the leads', { text: 'Twelve leads.', delayMs: 1500 }));
 
     const { threadId } = await t.owner().assistant.send({
+      actsAs,
       model: 'kimi-k3',
       message: userMessage('Delegate the count'),
     });
 
-    await expect.poll(working).toEqual([
-      expect.objectContaining({
-        threadId,
-        title: 'Count the leads',
-        status: 'working',
-        actsAs: null,
-      }),
-    ]);
+    await expect
+      .poll(working)
+      .toEqual([
+        expect.objectContaining({ threadId, title: 'Count the leads', status: 'working', actsAs }),
+      ]);
 
     const [row] = await working();
     const conversationId = row?.conversationId ?? 0;
-
-    expect((await t.member().assistant.subagents({})).data).toEqual([]);
-
     const parent = await follow(t.owner(), threadId, undefined, 15_000);
 
     expect(Results.parse(resultsOf(parent, 'runSubagent'))[0]?.conversationId).toBe(conversationId);
@@ -95,25 +108,38 @@ describe('sub-agent sessions', () => {
     expect(JSON.stringify(entries)).toContain('Twelve leads.');
   });
 
-  it('opens only a sub-agent of the thread, and only for the member who has the thread', async () => {
-    model.script(delegating('Private work', { text: 'Secret.' }));
-
-    const { threadId, view } = await chat(
-      t.owner(),
-      { model: 'kimi-k3', message: userMessage('Delegate privately') },
-      undefined,
-      15_000,
-    );
-
-    const conversationId = Results.parse(resultsOf(view, 'runSubagent'))[0]?.conversationId ?? 0;
+  it('opens only a sub-agent of the thread, and only inside the organisation', async () => {
+    const { threadId, conversationId } = await delegated('Team work', 'Shared.');
     const asked = { id: threadId, conversationId, limit: 20 };
 
-    await expect(t.owner().assistant.entries(asked)).resolves.toBeDefined();
-    await expect(t.member().assistant.entries(asked)).rejects.toMatchObject({ status: 404 });
+    await expect(t.member().assistant.entries(asked)).resolves.toBeDefined();
     await expect(t.other().assistant.entries(asked)).rejects.toMatchObject({ status: 404 });
     await expect(
       t.owner().assistant.entries({ ...asked, conversationId: conversationId + 1000 }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('still opens the sub-agents of an old personal chat, for its member only', async () => {
+    const { threadId, conversationId } = await delegated('Private work', 'Secret.');
+    const asked = { id: threadId, conversationId, limit: 20 };
+
+    await adminDb()
+      .update(assistantThreads)
+      .set({ actsAs: null })
+      .where(eq(assistantThreads.id, threadId));
+    await adminDb()
+      .update(assistantSubagents)
+      .set({ actsAs: null })
+      .where(eq(assistantSubagents.threadId, threadId));
+
+    expect((await t.owner().assistant.subagents({ threadId })).data).toEqual([
+      expect.objectContaining({ title: 'Private work', status: 'done', actsAs: null }),
+    ]);
+    expect(JSON.stringify((await t.owner().assistant.entries(asked)).entries)).toContain('Secret.');
+
+    const chatItself = await t.owner().assistant.entries({ id: threadId, limit: 20 });
+
+    expect(JSON.stringify(chatItself.entries)).toContain('All done.');
 
     const strangers = async () => {
       for await (const event of await t
@@ -126,6 +152,7 @@ describe('sub-agent sessions', () => {
     };
 
     await expect(strangers()).rejects.toMatchObject({ status: 404 });
+    await expect(t.member().assistant.entries(asked)).rejects.toMatchObject({ status: 404 });
     expect((await t.member().assistant.subagents({ threadId })).data).toEqual([]);
   });
 
@@ -134,7 +161,7 @@ describe('sub-agent sessions', () => {
 
     const looped = await chat(
       t.owner(),
-      { model: 'kimi-k3', message: userMessage('Loop') },
+      { actsAs, model: 'kimi-k3', message: userMessage('Loop') },
       undefined,
       15_000,
     );
@@ -146,6 +173,7 @@ describe('sub-agent sessions', () => {
     model.script(delegating('Slow', { text: 'Never.', delayMs: 10_000 }));
 
     const { threadId } = await t.owner().assistant.send({
+      actsAs,
       model: 'kimi-k3',
       message: userMessage('Start slowly'),
     });

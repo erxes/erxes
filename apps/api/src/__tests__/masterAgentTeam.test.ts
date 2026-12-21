@@ -246,7 +246,12 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
           inSteps(
             {
               tool: 'delegateTask',
-              input: { agentId: reporter.id, title: 'Count leads', task: 'Count the leads.' },
+              input: {
+                agentId: reporter.id,
+                title: 'Count leads',
+                task: 'Count the leads.',
+                confirmed: true,
+              },
             },
             { text: 'Reporter counted 7.' },
           ),

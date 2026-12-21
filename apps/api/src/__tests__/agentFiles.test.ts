@@ -270,7 +270,14 @@ describe("an agent's files", () => {
   });
 
   it('shares the files with a sub-agent and lists what it wrote under its title', async () => {
-    const saved = await save(t.owner(), 'leads.csv', 'name\nBat', { contentType: 'text/csv' });
+    const { userId: actsAs } = await teamAgent(t.owner(), 'Lead scorer', {
+      areas: { files: 'read' },
+    });
+
+    const saved = await save(t.owner(), 'leads.csv', 'name\nBat', {
+      actsAs,
+      contentType: 'text/csv',
+    });
 
     const child = inSteps(
       { tool: 'readFile', input: { path: 'leads.csv' } },
@@ -289,7 +296,7 @@ describe("an agent's files", () => {
 
     const { threadId, view } = await chat(
       t.owner(),
-      { model: 'kimi-k3', message: userMessage('Score them') },
+      { actsAs, model: 'kimi-k3', message: userMessage('Score them') },
       undefined,
       25_000,
     );
@@ -298,7 +305,7 @@ describe("an agent's files", () => {
     expect(JSON.stringify(resultsOf(view, 'readFile'))).toContain('Bat');
 
     const byPath = new Map(
-      (await t.owner().assistant.files({})).data.map((file) => [file.path, file]),
+      (await t.owner().assistant.files({ actsAs })).data.map((file) => [file.path, file]),
     );
 
     expect(byPath.get('analysis/scored.json')).toMatchObject({
@@ -325,13 +332,13 @@ describe("an agent's files", () => {
     });
 
     expect(JSON.stringify(resultsOf(later.view, 'listWorkspace'))).not.toContain('scored.json');
-    expect(await pathsOf(t.owner())).toEqual(['leads.csv']);
+    expect(await pathsOf(t.owner(), actsAs)).toEqual(['leads.csv']);
 
     await t.owner().assistant.removeThread({ id: threadId });
 
     expect(
       await adminDb().select().from(agentFiles).where(eq(agentFiles.threadId, threadId)),
     ).toEqual([]);
-    expect(await pathsOf(t.owner())).toEqual([saved.path]);
+    expect(await pathsOf(t.owner(), actsAs)).toEqual([saved.path]);
   });
 });

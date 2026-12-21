@@ -14,14 +14,14 @@ const Dot = () => (
 );
 
 /**
- * Under the assistant (`actsAs` null) or an AI employee in the rail: the temporary sub-agents at
- * work in the member's chats with it, each opening its live session. Gone once all have ended.
+ * Under an AI employee in the rail: the temporary sub-agents at work in the member's chats with
+ * it, each opening its live session. Gone once all have ended.
  */
 export const WorkingSubagents = ({
   actsAs,
   agentId,
 }: {
-  actsAs: string | null;
+  actsAs: string;
   /** The AI employee whose page a session opens on; the assistant's page without one. */
   agentId?: string | undefined;
 }) => {

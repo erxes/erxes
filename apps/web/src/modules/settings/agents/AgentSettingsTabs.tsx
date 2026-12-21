@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
 import { AgentAccess } from './AgentAccess';
+import { AgentChannels } from './AgentChannels';
+import { employeeOf } from './agentModes';
 import { useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
 import { AgentSetup } from './AgentSetup';
@@ -47,6 +49,7 @@ export const AgentSettingsTabs = ({
   const pluginTabs = useAgentPluginTabs(saved.id);
   const mindTabs = useAgentMindTabs(saved);
   const { loading } = useKeyPlugins();
+  const employee = employeeOf(saved);
 
   if (loading) return <Spinner className="mx-auto my-12" />;
 
@@ -60,6 +63,7 @@ export const AgentSettingsTabs = ({
         <Tabs.Trigger value="activity">{t('tab-activity', 'Activity')}</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="setup">
+        {employee && <AgentChannels userId={employee.userId} className="mb-5" />}
         <AgentSetup key={formKey(saved)} agent={saved} />
       </Tabs.Content>
       <Tabs.Content value="access">

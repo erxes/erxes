@@ -5,7 +5,7 @@ import { can } from '~/http/access';
 import { fail } from '~/http/errors';
 import { AREA_PERMISSIONS } from '~/http/keyRules';
 import { createAgent } from '~/modules/agents/agents.service';
-import { employeeOrThrow, EmployeeRef } from './aiTeam';
+import { employeeOrThrow, EmployeeRef, faceOf } from './aiTeam';
 
 const { name, instructions, web, avatarBody, avatarColor, avatarExpression } = AgentSettings.shape;
 const { areas, pluginAccess, integrations, mcpServers } = NewAgent.shape.access.shape;
@@ -40,7 +40,7 @@ const NewEmployee = z.object({
 export const WorkerInput = z.object({
   agentId: EmployeeRef.optional(),
   newEmployee: NewEmployee.optional().describe(
-    'Hires this AI employee at once, when nobody on the team fits. Leave out agentId then',
+    'Hires this AI employee for the work, when nobody on the team fits. Leave out agentId then',
   ),
 });
 
@@ -72,13 +72,26 @@ const hire = async (tx: Db, employee: z.infer<typeof NewEmployee>) => {
   return { ...(await employeeOrThrow(tx, agent.id)), created: true };
 };
 
+const nobodyNamed = () => {
+  const message = 'Give agentId, an AI employee from listAiTeam, or newEmployee to hire one';
+
+  return fail('INVALID_INPUT', message, { issues: [{ path: ['agentId'], message }] });
+};
+
+export const workerPreview = async (tx: Db, { agentId, newEmployee }: WorkerInput) => {
+  if (agentId)
+    return { employee: faceOf(await employeeOrThrow(tx, agentId)), willHire: false as const };
+
+  if (newEmployee) return { employee: { name: newEmployee.name }, willHire: true as const };
+
+  throw nobodyNamed();
+};
+
 /** The AI employee a tool names, or the one it hires. */
 export const workerOf = async (tx: Db, { agentId, newEmployee }: WorkerInput) => {
   if (agentId) return { ...(await employeeOrThrow(tx, agentId)), created: false };
 
   if (newEmployee) return hire(tx, newEmployee);
 
-  const message = 'Give agentId, an AI employee from listAiTeam, or newEmployee to hire one';
-
-  throw fail('INVALID_INPUT', message, { issues: [{ path: ['agentId'], message }] });
+  throw nobodyNamed();
 };

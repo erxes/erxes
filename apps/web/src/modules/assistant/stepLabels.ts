@@ -175,6 +175,17 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
   }),
 };
 
+const Unsent = z.object({ needsConfirmation: z.literal(true) });
+
+const handOffLabel = (step: Step, t: TFunction<'assistant'>) =>
+  byStatus(step.status, {
+    running: t('step.hand-off-running', 'Handing off the work'),
+    done: Unsent.safeParse(step.output).success
+      ? t('step.hand-off-ready', 'Prepared the hand-off')
+      : t('step.hand-off-done', 'Handed off the work'),
+    failed: t('step.hand-off-failed', 'Could not hand off the work'),
+  });
+
 const callLabel = (step: Step, t: TFunction<'assistant'>) => {
   const name = step.title ?? (step.mcp ? sentenceCase(step.mcp.tool) : procedureLabel(step.name));
 
@@ -203,6 +214,8 @@ export const stepLabel = (step: Step, t: TFunction<'assistant'>) => {
       return readPageLabel(step, t);
     case 'createArtifact':
       return artifactLabel(step, t);
+    case 'delegateTask':
+      return handOffLabel(step, t);
     case 'loadSkill':
       return skillLabel(step, t);
     case 'callApi':

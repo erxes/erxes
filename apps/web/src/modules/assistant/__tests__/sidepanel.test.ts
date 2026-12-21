@@ -17,9 +17,48 @@ const subagent = (conversationId: number, title: string, status: string) => ({
   updatedAt: AT,
 });
 
-const server = { wide: true, subagents: [] as ReturnType<typeof subagent>[] };
+const server = { wide: true, subagents: [] as ReturnType<typeof subagent>[], reports: 0 };
 
-/** What a sub-agent answered, or the chat itself, which has said nothing. */
+const madeReport = (at: number) => [
+  {
+    id: at * 2,
+    conversationId: 0,
+    kind: 'pi.assistant',
+    model: [
+      {
+        role: 'assistant',
+        content: [{ type: 'toolCall', id: `c${at}`, name: 'createArtifact', arguments: {} }],
+        stopReason: 'toolUse',
+      },
+    ],
+  },
+  {
+    id: at * 2 + 1,
+    conversationId: 0,
+    kind: 'pi.toolResult',
+    model: [
+      {
+        role: 'toolResult',
+        toolCallId: `c${at}`,
+        toolName: 'createArtifact',
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              format: 'csv',
+              title: `Report ${at}`,
+              filename: `report-${at}.csv`,
+              content: 'Customer\nAda',
+            }),
+          },
+        ],
+        isError: false,
+      },
+    ],
+  },
+];
+
+/** What a sub-agent answered, or the chat itself, which has only made its reports. */
 const viewOf = (conversationId: string | null) => ({
   conversation: { id: Number(conversationId) },
   entries: conversationId
@@ -38,7 +77,7 @@ const viewOf = (conversationId: string | null) => ({
           ],
         },
       ]
-    : [],
+    : Array.from({ length: server.reports }, (_, at) => madeReport(at + 1)).flat(),
   docs: {},
 });
 
@@ -76,6 +115,7 @@ beforeAll(async () => {
 beforeEach(() => {
   Object.assign(server, {
     wide: true,
+    reports: 0,
     subagents: [subagent(22, 'Draft the brief', 'working'), subagent(21, 'Score leads', 'done')],
   });
 });
@@ -212,5 +252,58 @@ describe('the panel beside a chat', () => {
 
     await go(paths.aiTeam.thread('agent-1', 'chat-1'));
     await vi.waitFor(() => expect(tabsOf()).toEqual(['Score leads', '[Files]']));
+  });
+});
+
+const openOwn = async (search: string) =>
+  mount(
+    `/assistant${search}`,
+    'The chat',
+    await chatBeside({ threadId: 'chat-1', personal: true }),
+  );
+
+const labelled = (name: string) => document.querySelector(`button[aria-label="${name}"]`);
+
+describe("the panel beside the member's own assistant", () => {
+  it('has no button while the chat has made nothing', async () => {
+    await openOwn('?thread=chat-1');
+
+    expect(labelled('Side panel')).toBeNull();
+  });
+
+  it('opens the newest report, and adds only artifacts', async () => {
+    server.reports = 1;
+    await openOwn('?thread=chat-1');
+    await vi.waitFor(() => expect(labelled('Side panel')).not.toBeNull());
+
+    await press('Side panel');
+    await vi.waitFor(() => expect(tabsOf()).toEqual(['[Report 1]']));
+    expect(labelled('Add a panel')).toBeNull();
+
+    await press('Side panel');
+    expect(tabsOf()).toEqual([]);
+  });
+
+  it('offers a report that is not open yet, with no files or sub-agents beside it', async () => {
+    server.reports = 1;
+
+    const page = await openOwn('?thread=chat-1&sub=21');
+
+    await seen(page, 'Session 21 is done.');
+    await vi.waitFor(() => expect(labelled('Add a panel')).not.toBeNull());
+    await press('Add a panel');
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent),
+      ).toEqual(['Artifacts']),
+    );
+  });
+
+  it('still opens the sub-agent an old chat links to', async () => {
+    const page = await openOwn('?thread=chat-1&sub=21');
+
+    await seen(page, 'Session 21 is done.');
+    await vi.waitFor(() => expect(tabsOf()).toEqual(['[Score leads]']));
+    expect(labelled('Add a panel')).toBeNull();
   });
 });
