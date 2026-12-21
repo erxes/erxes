@@ -1,11 +1,21 @@
-import { chatBridgePosts, chatBridges, chatMessages, files, users, withOrg } from '@erxes/core-db';
+import {
+  type ChatArtifact,
+  chatBridgePosts,
+  chatBridges,
+  chatMessages,
+  type Db,
+  files,
+  users,
+  withOrg,
+} from '@erxes/core-db';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { appLink } from '~/modules/email/email';
 import { readFileBytes } from '~/modules/files/files.service';
 import { defineJob } from '~/modules/jobs/jobs';
 import { inOrder } from '~/lib/sequence';
-import { CHAT_BRIDGE_QUEUE } from '../names';
+import { CHAT_BRIDGE_QUEUE, chatLink } from '../names';
 import { bridgeKeys } from './bridges.service';
 import { DRIVERS, type Outgoing, type OutgoingFile, type Provider, refusalOf } from './senders';
 
@@ -40,7 +50,7 @@ const outgoingOf = (
     replyTo: string | null;
   },
   attached: Attached[],
-): Omit<Outgoing, 'files' | 'notedFiles'> => {
+): Omit<Outgoing, 'files' | 'notedFiles' | 'threadExternalId' | 'links'> => {
   const via = row.source === 'erxes' ? '' : ` (${SOURCE_NAMES[row.source]})`;
 
   // A message of files alone says their names, which the files themselves show.
@@ -55,20 +65,73 @@ const outgoingOf = (
   };
 };
 
+const ATTACHED_TYPES: Partial<Record<ChatArtifact['format'], string>> = {
+  csv: 'text/csv',
+  markdown: 'text/markdown',
+};
+
+const artifactsFor = async (
+  tx: Db,
+  provider: Provider,
+  row: { channelId: string; threadId: string | null; artifacts: ChatArtifact[] },
+  messageId: string,
+) => {
+  const max = DRIVERS[provider].fileMaxBytes ?? 0;
+  const attachments: OutgoingFile[] = [];
+  const named: ChatArtifact[] = [];
+
+  for (const artifact of row.artifacts) {
+    const body = Buffer.from(artifact.content, 'utf8');
+    const contentType = ATTACHED_TYPES[artifact.format];
+
+    if (contentType && body.length <= max)
+      attachments.push({ name: artifact.filename, contentType, body });
+    else named.push(artifact);
+  }
+
+  const url = named.length
+    ? await appLink(tx, chatLink(row.channelId, row.threadId ?? messageId))
+    : '';
+
+  return { attachments, links: named.map((artifact) => ({ title: artifact.title, url })) };
+};
+
+const threadExternalIdOf = async (
+  tx: Db,
+  bridgeId: string,
+  row: { rootId: string | null; rootBridgeId: string | null; rootExternalId: string | null },
+) => {
+  if (!row.rootId) return null;
+
+  const [post] = await tx
+    .select({ externalId: chatBridgePosts.externalId })
+    .from(chatBridgePosts)
+    .where(and(eq(chatBridgePosts.bridgeId, bridgeId), eq(chatBridgePosts.messageId, row.rootId)))
+    .limit(1);
+
+  return post?.externalId ?? (row.rootBridgeId === bridgeId ? row.rootExternalId : null);
+};
+
 /** The message as it goes out over the bridge, with the bridge's keys; null when it can't. */
 export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typeof Payload>) =>
   withOrg(orgId, async (tx) => {
     const [row] = await tx
       .select({
         bridge: chatBridges,
+        channelId: chatMessages.channelId,
+        threadId: chatMessages.threadId,
         body: chatMessages.body,
         fileIds: chatMessages.fileIds,
+        artifacts: chatMessages.artifacts,
         source: chatMessages.source,
         author: chatMessages.author,
         name: users.fullName,
         email: users.email,
         avatarUrl: users.avatarUrl,
         replyTo: root.body,
+        rootId: root.id,
+        rootBridgeId: root.bridgeId,
+        rootExternalId: root.externalId,
       })
       .from(chatMessages)
       .innerJoin(chatBridges, eq(chatBridges.channelId, chatMessages.channelId))
@@ -83,7 +146,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
       )
       .limit(1);
 
-    if (!row || (!row.body && !row.fileIds.length)) return null;
+    if (!row || (!row.body && !row.fileIds.length && !row.artifacts.length)) return null;
 
     const attached = row.fileIds.length
       ? await tx
@@ -97,6 +160,8 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
           .where(and(inArray(files.id, row.fileIds), eq(files.status, 'ready')))
       : [];
 
+    const made = await artifactsFor(tx, row.bridge.provider, row, messageId);
+
     return {
       provider: row.bridge.provider,
       bridged: {
@@ -104,7 +169,12 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
         externalChannelId: row.bridge.externalChannelId,
       },
       attached,
-      outgoing: outgoingOf(row, attached),
+      made: made.attachments,
+      outgoing: {
+        ...outgoingOf(row, attached),
+        threadExternalId: await threadExternalIdOf(tx, bridgeId, row),
+        links: made.links,
+      },
     };
   });
 
@@ -188,9 +258,12 @@ export const chatBridgeJob = defineJob({
 
     if (!found) return;
 
+    const read = await filesFor(orgId, found.provider, found.attached);
+
     const outgoing: Outgoing = {
       ...found.outgoing,
-      ...(await filesFor(orgId, found.provider, found.attached)),
+      files: [...read.files, ...found.made].slice(0, MAX_FILES),
+      notedFiles: read.notedFiles,
     };
 
     const externalId = await DRIVERS[found.provider]

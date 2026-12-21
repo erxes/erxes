@@ -95,7 +95,12 @@ export const slackPerson = async (bot: SlackKeys, userId: string) => {
 export const postAs = async (
   bot: SlackKeys,
   channelId: string,
-  message: { text: string; name: string; avatarUrl: string | null },
+  message: {
+    text: string;
+    name: string;
+    avatarUrl: string | null;
+    threadExternalId: string | null;
+  },
 ) =>
   (
     await call(bot, 'chat.postMessage', z.object({ ts: z.string() }), {
@@ -104,8 +109,11 @@ export const postAs = async (
       username: message.name,
       unfurl_links: 'false',
       ...(message.avatarUrl ? { icon_url: message.avatarUrl } : {}),
+      ...(message.threadExternalId ? { thread_ts: message.threadExternalId } : {}),
     })
   ).ts;
+
+export const botUserId = async (bot: SlackKeys) => (await call(bot, 'auth.test', Identity)).user_id;
 
 /** Changes the text of a message the app posted (its `ts`). */
 export const editPosted = (bot: SlackKeys, channelId: string, ts: string, text: string) =>

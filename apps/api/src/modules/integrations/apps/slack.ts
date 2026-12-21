@@ -22,6 +22,9 @@ const Envelope = z.union([
     event_id: z.string(),
     team_id: z.string(),
     event: z.unknown(),
+    authorizations: z
+      .array(z.object({ user_id: z.string(), is_bot: z.boolean().optional() }))
+      .optional(),
   }),
 ]);
 
@@ -139,6 +142,7 @@ const hooks: AppHooks<SlackKeys> = {
             text: message.text,
             messageTs: message.ts,
             threadTs: message.thread_ts,
+            botUserId: envelope.authorizations?.find((who) => who.is_bot)?.user_id,
           },
         },
       ],

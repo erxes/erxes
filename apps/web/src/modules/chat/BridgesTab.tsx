@@ -6,6 +6,7 @@ import { Badge, Button, DropdownMenu, Spinner, useConfirm, useFormat, useToast }
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyField } from '~/components/CopyField';
+import { AsksAsLine, AsksAsMenu } from './BridgeAsker';
 import { BridgeSetup } from './BridgeSetup';
 import { PanelEmpty } from './PanelEmpty';
 import { PROVIDERS } from './providers';
@@ -54,6 +55,7 @@ const BridgeMenu = ({ bridge }: { bridge: ChatBridge }) => {
         >
           {bridge.status === 'paused' ? t('resume', 'Resume') : t('pause', 'Pause')}
         </DropdownMenu.Item>
+        {bridge.direction !== 'outbound' && <AsksAsMenu bridge={bridge} />}
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           variant="destructive"
@@ -102,7 +104,7 @@ const Inbound = ({ bridge }: { bridge: ChatBridge }) => {
   );
 };
 
-const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
+const BridgeRow = ({ bridge, channel }: { bridge: ChatBridge; channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
   const format = useFormat();
   const { icon: Icon, name } = PROVIDERS[bridge.provider];
@@ -137,6 +139,7 @@ const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
         </p>
       )}
       <Inbound bridge={bridge} />
+      <AsksAsLine bridge={bridge} channel={channel} />
       {last && (
         <span className="text-xs text-muted-foreground">
           {t('last-activity', 'Last message {{when}}', { when: format.relative(last) })}
@@ -184,7 +187,7 @@ export const BridgesTab = ({ channel }: { channel: ChatChannel }) => {
       )}
       <ul className="flex flex-col gap-2">
         {list.map((bridge) => (
-          <BridgeRow key={bridge.id} bridge={bridge} />
+          <BridgeRow key={bridge.id} bridge={bridge} channel={channel} />
         ))}
       </ul>
       {!channel.archivedAt && (

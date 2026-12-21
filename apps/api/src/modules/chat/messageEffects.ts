@@ -2,7 +2,7 @@ import { caller, chatBridges, type Db, requestOrgId, users } from '@erxes/core-d
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { enqueueJobs } from '~/modules/jobs/jobs';
 import { notify } from '~/modules/notifications/notifications.service';
-import { peopleIn } from './members.service';
+import { isMemberIn, peopleIn } from './members.service';
 import type { SavedMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE, CHAT_BRIDGE_QUEUE, chatLink } from './names';
 import { answeringAgents } from './settings.service';
@@ -114,16 +114,32 @@ const notifyDirect = async (client: Db, channel: Conversation, message: Message)
 
 const MAX_ASKED = 3;
 
-/**
- * AI employees answer: those mentioned, and the one in a direct conversation, while they are in
- * the conversation and Settings › Chat lets them. Only a member's message asks them, never another
- * AI employee's or a bridged app's.
- */
-const agentsToAsk = async (client: Db, channel: Conversation, message: Message) => {
+const bridgeAsker = async (client: Db, channel: Conversation, bridgeId: string) => {
+  const [bridge] = await client
+    .select({ asksAs: chatBridges.asksAs })
+    .from(chatBridges)
+    .where(eq(chatBridges.id, bridgeId))
+    .limit(1);
+
+  return bridge?.asksAs && (await isMemberIn(client, channel.id, bridge.asksAs))
+    ? bridge.asksAs
+    : null;
+};
+
+const askerOf = (client: Db, channel: Conversation, message: Message) => {
   const who = caller();
 
-  if (!message.userId || who.type !== 'user' || who.assistant) return [];
+  if (message.bridgeId)
+    return who.type === 'system' ? bridgeAsker(client, channel, message.bridgeId) : null;
 
+  return message.userId && who.type === 'user' && !who.assistant ? who.userId : null;
+};
+
+/**
+ * AI employees answer: those mentioned, and the one in a direct conversation, while they are in
+ * the conversation and Settings › Chat lets them.
+ */
+const agentsToAsk = async (client: Db, channel: Conversation, message: Message) => {
   const roster = (await peopleIn(client, channel.id))
     .filter((person) => person.kind === 'agent')
     .map((person) => person.userId);
@@ -155,14 +171,15 @@ export const afterSend = async (client: Db, channel: Conversation, message: Mess
   if (channel.kind !== 'channel') await notifyDirect(client, channel, message);
 
   const orgId = requestOrgId();
-  const agents = await agentsToAsk(client, channel, message);
+  const askerId = await askerOf(client, channel, message);
+  const agents = askerId ? await agentsToAsk(client, channel, message) : [];
   const bridges = channel.kind === 'channel' ? await outboundBridges(client, message) : [];
 
   await enqueueJobs(client, [
     ...agents.map((agentId) => ({
       orgId,
       queue: CHAT_AGENT_QUEUE,
-      payload: { messageId: message.id, agentId, askerId: caller('user').userId },
+      payload: { messageId: message.id, agentId, askerId },
       dedupeKey: `${CHAT_AGENT_QUEUE}:${message.id}:${agentId}`,
     })),
     ...bridges.map((bridge) => ({

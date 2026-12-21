@@ -1,5 +1,6 @@
 import type { ChatExternalAuthor } from '@erxes/core-db';
 import {
+  chatBridgePosts,
   chatBridges,
   chatChannels,
   chatMessages,
@@ -8,14 +9,21 @@ import {
   system,
   withOrg,
 } from '@erxes/core-db';
-import { Text } from '@erxes/plugin-sdk/integrations';
+import { GatewayError, Text } from '@erxes/plugin-sdk/integrations';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import { keys as slackKeys, slackPerson } from '~/modules/integrations/apps/slackApi';
+import {
+  botUserId,
+  keys as slackKeys,
+  type SlackKeys,
+  slackPerson,
+} from '~/modules/integrations/apps/slackApi';
+import { slackPlainText, slackUserIds } from '~/modules/integrations/apps/slackText';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from '../messageEffects';
 import { insertMessage } from '../messageWrites';
 import { CHAT_INBOUND_QUEUE } from '../names';
+import { asked, sendChoices, threadOf } from './bridgedAsks';
 import { bridgeKeys } from './bridges.service';
 import { copyFiles, RemoteFile } from './inboundFiles';
 import type { Provider } from './senders';
@@ -26,7 +34,11 @@ interface Incoming {
   text: string;
   author: ChatExternalAuthor;
   files: RemoteFile[];
+  threadExternalId: string | null;
+  mentionsBot: boolean;
 }
+
+const UNTHREADED = { threadExternalId: null, mentionsBot: false };
 
 /** What chat keeps of it: its text, and its files once copied into erxes. */
 interface Received {
@@ -67,11 +79,20 @@ const receiveBridged = (
 
       const text = received.text.trim().slice(0, MAX_TEXT);
 
-      if (!found || !text) return false;
+      if (!found || !text) return [];
+
+      const { mentions, choices } = await asked(tx, found.channel.id, {
+        text,
+        mentionsBot: incoming.mentionsBot,
+      });
+
+      const threadId = await threadOf(tx, found.bridge, incoming.threadExternalId);
 
       const message = await insertMessage(tx, {
         channelId: found.channel.id,
+        threadId,
         body: text,
+        mentions,
         fileIds: received.fileIds,
         bridged: {
           bridgeId,
@@ -86,9 +107,14 @@ const receiveBridged = (
         .set({ lastReceivedAt: new Date() })
         .where(eq(chatBridges.id, bridgeId));
 
+      if (message && incoming.threadExternalId && !threadId)
+        await tx
+          .insert(chatBridgePosts)
+          .values({ bridgeId, messageId: message.id, externalId: incoming.threadExternalId });
+
       if (message) await afterSend(tx, found.channel, message);
 
-      return Boolean(message);
+      return message && found.bridge.asksAs && found.bridge.direction === 'both' ? choices : [];
     }),
   );
 
@@ -99,7 +125,44 @@ const SlackPayload = z.object({
   userId: z.string(),
   text: z.string(),
   messageTs: z.string(),
+  threadTs: z.string().optional(),
+  botUserId: z.string().optional(),
 });
+
+const MAX_NAMED = 20;
+
+const theBot = (bot: SlackKeys, message: z.output<typeof SlackPayload>) =>
+  message.botUserId
+    ? Promise.resolve(message.botUserId)
+    : botUserId(bot).catch((error: unknown) => {
+        if (error instanceof GatewayError) return null;
+
+        throw error;
+      });
+
+const slackIncoming = async (message: z.output<typeof SlackPayload>, bot: SlackKeys) => {
+  const named = slackUserIds(message.text);
+  const ids = [...new Set([message.userId, ...named.slice(0, MAX_NAMED)])];
+
+  const people = new Map(
+    await Promise.all(ids.map(async (id) => [id, await slackPerson(bot, id)] as const)),
+  );
+
+  const botId = named.length ? await theBot(bot, message) : null;
+
+  return {
+    externalId: message.messageTs,
+    text: slackPlainText(
+      message.text,
+      new Map([...people].map(([id, person]) => [id, person.name])),
+    ),
+    author: people.get(message.userId) ?? { name: message.userId },
+    files: [],
+    threadExternalId:
+      message.threadTs && message.threadTs !== message.messageTs ? message.threadTs : null,
+    mentionsBot: botId !== null && named.includes(botId),
+  };
+};
 
 const DiscordPayload = z.object({
   channelId: z.string(),
@@ -157,16 +220,8 @@ const incomingOf = async (
   payload: unknown,
   keys: () => Promise<unknown>,
 ): Promise<Incoming | null> => {
-  if (provider === 'slack') {
-    const message = SlackPayload.parse(payload);
-
-    return {
-      externalId: message.messageTs,
-      text: message.text,
-      author: await slackPerson(slackKeys.parse(await keys()), message.userId),
-      files: [],
-    };
-  }
+  if (provider === 'slack')
+    return slackIncoming(SlackPayload.parse(payload), slackKeys.parse(await keys()));
 
   if (provider === 'discord') {
     const message = DiscordPayload.parse(payload);
@@ -176,6 +231,7 @@ const incomingOf = async (
       text: message.text,
       author: { name: message.userName, ...picture(message.avatarUrl) },
       files: message.attachments,
+      ...UNTHREADED,
     };
   }
 
@@ -188,6 +244,7 @@ const incomingOf = async (
           text: message.text,
           author: { name: telegramName(message) },
           files: [],
+          ...UNTHREADED,
         }
       : null;
   }
@@ -199,6 +256,7 @@ const incomingOf = async (
     text: message.text,
     author: { name: message.userName, ...picture(message.avatarUrl) },
     files: [],
+    ...UNTHREADED,
   };
 };
 
@@ -263,9 +321,12 @@ export const chatInboundJob = defineJob({
 
     const { fileIds, missed } = await copyFiles(orgId, incoming.files);
 
-    await receiveBridged(orgId, bridge.id, bridge.provider, incoming, {
+    const choices = await receiveBridged(orgId, bridge.id, bridge.provider, incoming, {
       text: textOf(incoming, missed),
       fileIds,
     });
+
+    if (choices.length)
+      await sendChoices(orgId, bridge, incoming.threadExternalId ?? incoming.externalId, choices);
   },
 });

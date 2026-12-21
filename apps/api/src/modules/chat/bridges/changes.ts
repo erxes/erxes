@@ -43,7 +43,7 @@ export const relayChange = async (
     .where(and(eq(chatBridgePosts.messageId, message.id), ne(chatBridges.status, 'paused')));
 
   const changes = copies
-    .filter((copy) => copy.bridgeId !== exceptBridgeId)
+    .filter((copy) => copy.bridgeId !== exceptBridgeId && copy.bridgeId !== message.bridgeId)
     .map((copy) => ({ ...copy, theirs: false }));
 
   if (action === 'delete' && message.bridgeId && message.externalId)

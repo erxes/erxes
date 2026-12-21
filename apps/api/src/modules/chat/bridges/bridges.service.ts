@@ -24,6 +24,7 @@ import {
 import { hookUrl } from '~/modules/integrations/subscriptionSync';
 import { managedChannel } from '../channelRows';
 import type { ChatInputs } from '../inputs';
+import { isMemberIn } from '../members.service';
 import { systemLine } from '../systemLines';
 import { DRIVERS, type Provider, refusalOf } from './senders';
 
@@ -161,6 +162,15 @@ const reach = async (provider: Provider, keys: unknown, externalChannelId: strin
   });
 };
 
+const NOT_AN_ASKER = 'AI employees answer as an active person in this channel';
+
+const assertAsker = async (tx: Db, channelId: string, asksAs: string | null | undefined) => {
+  if (asksAs && !(await isMemberIn(tx, channelId, asksAs)))
+    throw fail('INVALID_INPUT', NOT_AN_ASKER, {
+      issues: [{ path: ['asksAs'], message: NOT_AN_ASKER }],
+    });
+};
+
 const bringsIn = (bridge: Pick<Bridge, 'direction' | 'status'>) =>
   bridge.direction !== 'outbound' && bridge.status !== 'paused';
 
@@ -194,6 +204,8 @@ export const createBridge = async ({ channelId, connectionId, ...fields }: Input
     const channel = await managedChannel(tx, channelId);
 
     if (channel.kind !== 'channel') throw fail('NOT_ALLOWED', 'Only channels are bridged');
+
+    await assertAsker(tx, channelId, fields.asksAs);
 
     return openConnection(tx, connectionId);
   });
@@ -238,6 +250,8 @@ export const updateBridge = async ({ id, ...changes }: Inputs['update']) => {
 
   const { bridge, keys } = await withOrg(orgId, async (tx) => {
     const found = await managedBridge(tx, id);
+
+    await assertAsker(tx, found.channelId, changes.asksAs);
 
     const reachTo =
       changes.externalChannelId && changes.externalChannelId !== found.externalChannelId;
@@ -314,8 +328,10 @@ export const testBridge = async (id: string) => {
         name: 'erxes',
         avatarUrl: null,
         replyTo: null,
+        threadExternalId: null,
         files: [],
         notedFiles: [],
+        links: [],
       },
     )
     .catch((error: unknown) => {

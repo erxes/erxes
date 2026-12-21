@@ -34,7 +34,7 @@ export const ChatAgentsSetting = ({
           <p className="text-sm text-muted-foreground">
             {t(
               'ai-employees-answer-hint',
-              'When mentioned in a channel, and in their direct conversations. Turn off to pick which ones.',
+              'When mentioned in a channel they are in, and in their direct conversations. Turn off to pick which ones.',
             )}
           </p>
         </div>

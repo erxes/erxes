@@ -4,6 +4,7 @@ import { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
 import { Text } from '@erxes/plugin-sdk/integrations';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { slackPlainText } from '~/modules/integrations/apps/slackText';
 import { dropMessage } from '../messageWrites';
 import { relayChange } from './changes';
 import type { Provider } from './senders';
@@ -77,7 +78,8 @@ export const applyChange = async (
     return;
   }
 
-  const text = change.text?.trim();
+  const raw = change.text?.trim();
+  const text = raw && provider === 'slack' ? slackPlainText(raw, new Map()) : raw;
 
   if (!text) return;
 

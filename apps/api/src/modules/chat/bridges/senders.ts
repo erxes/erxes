@@ -40,26 +40,45 @@ export interface Outgoing {
   avatarUrl: string | null;
   /** Set for a reply: the first words of the message it answers. */
   replyTo: string | null;
+  threadExternalId: string | null;
   /** Attached in the app (`fileMaxBytes`). */
   files: OutgoingFile[];
   /** The rest, named in the text to open in erxes. */
   notedFiles: string[];
+  links: OutgoingLink[];
+}
+
+interface OutgoingLink {
+  title: string;
+  url: string;
 }
 
 /** The app refused, or could not be reached: what it said, for the bridge's `lastError`. */
 export const refusalOf = (error: unknown) =>
   error instanceof GatewayError || error instanceof OutboundError ? error.message : null;
 
+const plainLink = (link: OutgoingLink) => `${link.title}: ${link.url}`;
+
 /** The text as the app shows it: the reply's quote above, the files left in erxes below. */
-const quoted = (message: Outgoing) => {
+const quoted = (message: Outgoing, linkOf = plainLink) => {
   const text = message.replyTo
     ? `> ${message.replyTo.replaceAll('\n', ' ').slice(0, 80)}\n${message.text}`
     : message.text;
 
   const noted = message.notedFiles.length ? `\n📎 ${message.notedFiles.join(', ')} (in erxes)` : '';
+  const links = message.links.map((link) => `\n📎 ${linkOf(link)}`).join('');
 
-  return `${text}${noted}`.trim();
+  return `${text}${noted}${links}`.trim();
 };
+
+const slackEscaped = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+const slackText = (message: Outgoing) =>
+  quoted(
+    message.threadExternalId ? { ...message, replyTo: null } : message,
+    (link) => `<${link.url}|${slackEscaped(link.title)}>`,
+  );
 
 const channelOf = (externalChannelId: string | null) => {
   if (!externalChannelId) throw new GatewayError("The bridge doesn't say which channel", null);
@@ -105,14 +124,14 @@ export const DRIVERS: Record<Provider, Driver> = {
     send: ({ keys, externalChannelId }, message) =>
       slackPost(slackKeys.parse(keys), channelOf(externalChannelId), {
         ...message,
-        text: quoted(message),
+        text: slackText(message),
       }),
     reach: ({ keys, externalChannelId }) =>
       slackCall(slackKeys.parse(keys), 'conversations.info', z.unknown(), {
         channel: channelOf(externalChannelId),
       }),
     edit: ({ keys, externalChannelId }, ts, message) =>
-      slackEdit(slackKeys.parse(keys), channelOf(externalChannelId), ts, quoted(message)),
+      slackEdit(slackKeys.parse(keys), channelOf(externalChannelId), ts, slackText(message)),
     // A bot deletes only its own messages in Slack.
     remove: ({ keys, externalChannelId }, ts, theirs) =>
       theirs

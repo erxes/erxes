@@ -184,6 +184,7 @@ export const ChatBridge = createSelectSchema(chatBridges, {
     lastError: true,
     lastDeliveredAt: true,
     lastReceivedAt: true,
+    asksAs: true,
     createdBy: true,
     createdAt: true,
     updatedAt: true,
@@ -208,6 +209,10 @@ export const ChatBridge = createSelectSchema(chatBridges, {
 
 export type ChatBridge = z.infer<typeof ChatBridge>;
 
+const BridgeAsker = Id.nullable().describe(
+  "A member of the channel whose access AI employees answer the app's messages with; null: they don't answer them",
+);
+
 export const ChatBridgeInput = z.object({
   /** One of the organisation's Slack, Discord, Telegram or Webhook connections. */
   connectionId: Id,
@@ -215,6 +220,7 @@ export const ChatBridgeInput = z.object({
   direction: z.enum(CHAT_BRIDGE_DIRECTIONS).default('both'),
   /** The app's channel or chat; a Webhook connection has none (it is one channel). */
   externalChannelId: z.string().trim().min(1).max(200).optional(),
+  asksAs: BridgeAsker.optional(),
 });
 
 export const ChatBridgeChanges = z.object({
@@ -222,6 +228,7 @@ export const ChatBridgeChanges = z.object({
   direction: z.enum(CHAT_BRIDGE_DIRECTIONS).optional(),
   status: z.enum(CHAT_BRIDGE_STATUSES).exclude(['failing']).optional(),
   externalChannelId: z.string().trim().min(1).max(200).optional(),
+  asksAs: BridgeAsker.optional(),
 });
 
 /** A connection a channel can be bridged through. */

@@ -6,7 +6,9 @@ import { organizations } from './organizations';
 
 /**
  * A message erxes posted over a bridge, and its id in the other app (a Discord message, Slack's
- * `ts`, a Telegram message id), so an edit or a delete in erxes reaches the copy there.
+ * `ts`, a Telegram message id), so an edit or a delete in erxes reaches the copy there. For a
+ * message that came in by the same bridge: the app's thread it was written in, when erxes never
+ * got that thread's first message.
  */
 export const chatBridgePosts = pgTable(
   'chat_bridge_posts',

@@ -40,6 +40,7 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
       id: chatMessages.id,
       body: chatMessages.body,
       threadId: chatMessages.threadId,
+      bridgeId: chatMessages.bridgeId,
       createdAt: chatMessages.createdAt,
       channel: {
         id: chatChannels.id,
@@ -267,7 +268,8 @@ export const chatAgentJob = defineJob({
       postAs(tx, orgId, payload, {
         body: answer.body || '…',
         artifacts: answer.artifacts,
-        mentions: found.asked.channel.kind === 'channel' ? [payload.askerId] : [],
+        mentions:
+          found.asked.channel.kind === 'channel' && !found.asked.bridgeId ? [payload.askerId] : [],
       }),
     );
   },

@@ -234,3 +234,17 @@ export const peopleIn = (client: Db, channelId: string) =>
         isNull(chatChannels.archivedAt),
       ),
     );
+
+export const isMemberIn = async (client: Db, channelId: string, userId: string) => {
+  const [row] = await client
+    .select({ userId: chatMembers.userId })
+    .from(chatMembers)
+    .innerJoin(
+      users,
+      and(eq(users.id, chatMembers.userId), eq(users.kind, 'member'), eq(users.status, 'active')),
+    )
+    .where(and(eq(chatMembers.channelId, channelId), eq(chatMembers.userId, userId)))
+    .limit(1);
+
+  return Boolean(row);
+};

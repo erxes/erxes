@@ -49,7 +49,7 @@ export const chatBridgesContract = {
       successStatus: 201,
       summary: 'Bridge a channel to another app',
       description:
-        "Through one of the organisation's connections. Telegram and Discord start bringing messages in at once; Slack and Webhook once the app posts to `inboundUrl`. 400 BRIDGE_REFUSED when the app can't be reached that way",
+        "Through one of the organisation's connections. Telegram and Discord start bringing messages in at once; Slack and Webhook once the app posts to `inboundUrl`. 400 BRIDGE_REFUSED when the app can't be reached that way, 400 INVALID_INPUT when `asksAs` is not a member of the channel",
     })
     .input(ChatBridgeInput.extend({ channelId: Id }))
     .output(ChatBridge),
@@ -58,7 +58,8 @@ export const chatBridgesContract = {
       method: 'PATCH',
       path: '/chat/bridges/{id}',
       summary: 'Change a bridge',
-      description: "Rename it, pause or resume it, or change its direction or the app's channel",
+      description:
+        "Rename it, pause or resume it, or change its direction, the app's channel or who AI employees answer as. 400 INVALID_INPUT when `asksAs` is not a member of the channel",
     })
     .input(ChatBridgeChanges.extend({ id: Id }))
     .output(ChatBridge),

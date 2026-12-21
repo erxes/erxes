@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useTestDatabase } from './db';
 import { settle } from './settle';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 /** What the other app's incoming webhook receives. */
 const Posted = z.object({ text: z.string(), username: z.string() });
@@ -144,6 +145,41 @@ describe('chat bridges through Settings › Integrations', () => {
     });
     await expect(t.member().chatBridges.overview()).rejects.toMatchObject({ status: 403 });
     expect((await t.owner().chatBridges.overview()).data.map((row) => row.id)).toContain(bridge.id);
+  });
+
+  it('answers as a person in the channel, or not at all', async () => {
+    const agent = await teamAgent(t.owner(), 'Ops desk');
+
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'asks', memberIds: [t.ids.member, agent.userId] });
+
+    const outsider = await t.owner().chat.create({ name: 'asks-outside' });
+
+    const make = (channelId: string, asksAs: string | null) =>
+      t.owner().chatBridges.create({ channelId, connectionId, name: 'Asks', asksAs });
+
+    const bridge = await make(channel.id, t.ids.member);
+
+    expect(bridge.asksAs).toBe(t.ids.member);
+
+    await Promise.all(
+      [
+        make(channel.id, agent.userId),
+        make(outsider.id, t.ids.member),
+        t.owner().chatBridges.update({ id: bridge.id, asksAs: agent.userId }),
+        t.owner().chatBridges.update({ id: bridge.id, asksAs: t.ids.disabled }),
+      ].map((refused) =>
+        expect(refused).rejects.toMatchObject({ status: 400, code: 'INVALID_INPUT' }),
+      ),
+    );
+
+    expect(await t.owner().chatBridges.update({ id: bridge.id, asksAs: null })).toMatchObject({
+      asksAs: null,
+    });
+    expect(
+      await t.owner().chatBridges.update({ id: bridge.id, asksAs: t.ids.owner }),
+    ).toMatchObject({ asksAs: t.ids.owner });
   });
 
   it('marks a bridge failing when its app refuses, and lists it first', async () => {
