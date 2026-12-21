@@ -219,7 +219,7 @@ describe('Slack threads and AI employees over a bridge', { timeout: 180_000 }, (
     expect(posts).toHaveLength(sent);
   });
 
-  it('answers an employee named in Slack, in that Slack thread, with the bridge’s access', async () => {
+  it('answers in the Slack channel when named there, with the bridge’s access', async () => {
     model.script(
       inSteps(
         {
@@ -238,17 +238,15 @@ describe('Slack threads and AI employees over a bridge', { timeout: 180_000 }, (
 
     await say(external, '3.0', '@ops desk send me revenue, mail ops@ops desk.mn');
 
-    const asked = (await messages(channelId)).find((message) => message.source === 'slack');
-    const thread = await t.owner().chatMessages.thread({ id: asked?.id ?? '' });
-
-    expect(asked?.mentions).toEqual([opsDesk.userId]);
-    expect(thread.replies).toMatchObject([
-      { userId: opsDesk.userId, body: 'Here is the revenue.', mentions: [] },
+    expect(await messages(channelId)).toMatchObject([
+      { userId: opsDesk.userId, threadId: null, body: 'Here is the revenue.', mentions: [] },
+      { source: 'slack', mentions: [opsDesk.userId], replyCount: 0 },
     ]);
 
     const answer = posts.at(-1);
 
-    expect(answer).toMatchObject({ channel: external, username: 'Ops desk', thread_ts: '3.0' });
+    expect(answer).toMatchObject({ channel: external, username: 'Ops desk' });
+    expect(answer?.thread_ts).toBeUndefined();
     expect(answer?.text).toMatch(/^Here is the revenue\.\n📎 <http.+\|Revenue by month>$/);
 
     const [run] = await adminDb()
@@ -259,6 +257,43 @@ describe('Slack threads and AI employees over a bridge', { timeout: 180_000 }, (
     expect(run?.userId).toBe(t.ids.member);
   });
 
+  it('answers in the Slack thread when named there, and goes on from its earlier run', async () => {
+    model.script(() => ({ text: 'Two left.' }));
+
+    const { channelId, external } = await bridged([t.ids.member, opsDesk.userId], t.ids.member);
+
+    await say(external, '7.0', 'Release blockers');
+    await say(external, '7.1', '@Ops desk how many?', '7.0');
+
+    expect(posts.at(-1)).toMatchObject({
+      username: 'Ops desk',
+      text: 'Two left.',
+      thread_ts: '7.0',
+    });
+
+    model.script(() => ({ text: 'One left.' }));
+    await say(external, '7.2', '@Ops desk and now?', '7.0');
+
+    expect(posts.at(-1)).toMatchObject({ text: 'One left.', thread_ts: '7.0' });
+
+    const [root, ...others] = await messages(channelId);
+
+    expect(others).toEqual([]);
+    expect((await t.owner().chatMessages.thread({ id: root?.id ?? '' })).replies).toMatchObject([
+      { body: '@Ops desk how many?' },
+      { userId: opsDesk.userId, threadId: root?.id, body: 'Two left.' },
+      { body: '@Ops desk and now?' },
+      { userId: opsDesk.userId, threadId: root?.id, body: 'One left.' },
+    ]);
+
+    const runs = await adminDb()
+      .select({ rootId: assistantThreads.chatRootMessageId })
+      .from(assistantThreads)
+      .where(eq(assistantThreads.chatChannelId, channelId));
+
+    expect(runs).toEqual([{ rootId: root?.id }]);
+  });
+
   it('asks the only employee when the app is mentioned, or lists them when there are several', async () => {
     model.script(() => ({ text: 'All green.' }));
 
@@ -267,25 +302,39 @@ describe('Slack threads and AI employees over a bridge', { timeout: 180_000 }, (
     await say(single.external, '4.0', '<@UBOT> status?');
 
     expect(posts.at(-1)).toMatchObject({ username: 'Ops desk', text: 'All green.' });
+    expect(posts.at(-1)?.thread_ts).toBeUndefined();
 
     const short = await teamAgent(t.owner(), 'Aria');
     const several = await bridged([t.ids.member, short.userId, aria.userId], t.ids.member);
     const calls = model.chats().length;
 
+    const listed = /^Mention an AI employee by name: (@Aria, @Aria Chen|@Aria Chen, @Aria)$/;
+
     await say(several.external, '4.1', '<@UBOT> status?');
 
+    expect(posts.at(-1)?.channel).toBe(several.external);
+    expect(posts.at(-1)?.text).toMatch(listed);
+    expect(posts.at(-1)?.thread_ts).toBeUndefined();
+
+    await say(several.external, '4.2', '<@UBOT> and here?', '4.1');
+
+    expect(posts.at(-1)?.text).toMatch(listed);
+    expect(posts.at(-1)?.thread_ts).toBe('4.1');
+
+    await say(several.external, '4.4', '<@UBOT> and in this old one?', '4.3');
+
+    expect(posts.at(-1)?.text).toMatch(listed);
+    expect(posts.at(-1)?.thread_ts).toBe('4.3');
     expect(model.chats().length).toBe(calls);
-    expect(posts.at(-1)).toMatchObject({ channel: several.external, thread_ts: '4.1' });
-    expect(posts.at(-1)?.text).toMatch(
-      /^Mention an AI employee by name: (@Aria, @Aria Chen|@Aria Chen, @Aria)$/,
-    );
 
-    await say(several.external, '4.2', 'thanks @ARIA CHEN!');
+    await say(several.external, '4.5', 'thanks @ARIA CHEN!');
 
-    const [last] = await messages(several.channelId);
+    const [answer, asked] = await messages(several.channelId);
 
-    expect(last).toMatchObject({ body: 'thanks @ARIA CHEN!', mentions: [aria.userId] });
-    expect(posts.at(-1)).toMatchObject({ username: 'Aria Chen', thread_ts: '4.2' });
+    expect(asked).toMatchObject({ body: 'thanks @ARIA CHEN!', mentions: [aria.userId] });
+    expect(answer).toMatchObject({ userId: aria.userId, threadId: null });
+    expect(posts.at(-1)).toMatchObject({ username: 'Aria Chen', text: 'All green.' });
+    expect(posts.at(-1)?.thread_ts).toBeUndefined();
   });
 
   it('stays quiet without a sponsor in the channel, or for an employee outside it', async () => {

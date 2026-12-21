@@ -34,10 +34,12 @@ const MAX_TEXT = 8000;
 const choicesFor = async (
   tx: Db,
   bridge: typeof chatBridges.$inferSelect,
-  message: SavedMessage,
+  { message, inThread }: { message: SavedMessage; inThread: boolean },
   names: string[],
 ) => {
   if (!names.length || !bridge.asksAs || bridge.direction !== 'both') return null;
+
+  if (!inThread) return { names, threadExternalId: null, replyTo: null };
 
   const threads = await externalThreadsOf(tx, message.threadId ?? message.id);
 
@@ -116,7 +118,9 @@ const receiveBridged = (
 
       await afterSend(tx, found.channel, message);
 
-      return choicesFor(tx, found.bridge, message, choices);
+      const inThread = Boolean(threadId ?? incoming.threadExternalId);
+
+      return choicesFor(tx, found.bridge, { message, inThread }, choices);
     }),
   );
 

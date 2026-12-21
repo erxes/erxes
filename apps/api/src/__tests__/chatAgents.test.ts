@@ -24,7 +24,7 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
 
   afterAll(() => model.close());
 
-  it('answers in the thread of the message that mentions it, with the conversation as context', async () => {
+  it('answers in the channel when mentioned there, with the conversation as context', async () => {
     model.script(() => ({ text: 'The release is on **Friday**.' }));
 
     const channel = await t
@@ -43,22 +43,61 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
 
     await settle();
 
-    const thread = await t.owner().chatMessages.thread({ id: asked.id });
+    const page = await t.owner().chatMessages.list({ channelId: channel.id });
 
-    expect(thread.replies).toMatchObject([
-      {
-        userId: agent.userId,
-        body: 'The release is on **Friday**.',
-        person: { kind: 'agent', name: 'Ops desk' },
-        mentions: [t.ids.owner],
-      },
-    ]);
+    expect(page.data[0]).toMatchObject({
+      userId: agent.userId,
+      threadId: null,
+      body: 'The release is on **Friday**.',
+      person: { kind: 'agent', name: 'Ops desk' },
+      mentions: [t.ids.owner],
+    });
+    expect((await t.owner().chatMessages.thread({ id: asked.id })).replies).toEqual([]);
 
     expect(userTextOf(model.chats().at(-1))).toContain('We froze the branch today');
 
     const { data } = await t.owner().notifications.list({ kind: 'core.chat.mentioned' });
 
     expect(data[0]).toMatchObject({ title: 'Ops desk mentioned you in #releases' });
+  });
+
+  it('answers in the thread when mentioned there, with only the thread as context', async () => {
+    model.script(() => ({ text: 'Two are left.' }));
+
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'blockers', memberIds: [t.ids.member, agent.userId] });
+
+    const root = await t
+      .member()
+      .chatMessages.send({ channelId: channel.id, body: 'Blockers for the release' });
+
+    await t.member().chatMessages.send({ channelId: channel.id, body: 'Lunch is here' });
+
+    const asked = await t.owner().chatMessages.send({
+      channelId: channel.id,
+      threadId: root.id,
+      body: '@Ops desk how many are left?',
+      mentions: [agent.userId],
+    });
+
+    await settle();
+
+    const thread = await t.owner().chatMessages.thread({ id: root.id });
+
+    expect(thread.replies).toMatchObject([
+      { id: asked.id },
+      { userId: agent.userId, threadId: root.id, body: 'Two are left.', mentions: [t.ids.owner] },
+    ]);
+
+    const page = await t.owner().chatMessages.list({ channelId: channel.id });
+
+    expect(page.data.some((message) => message.userId === agent.userId)).toBe(false);
+
+    const read = userTextOf(model.chats().at(-1));
+
+    expect(read).toContain('Blockers for the release');
+    expect(read).not.toContain('Lunch is here');
   });
 
   it('attaches the files it makes to its answer, for everyone in the conversation', async () => {
@@ -82,7 +121,7 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
       .owner()
       .chat.create({ name: 'finance', memberIds: [t.ids.member, agent.userId] });
 
-    const asked = await t.owner().chatMessages.send({
+    await t.owner().chatMessages.send({
       channelId: channel.id,
       body: '@Ops desk make me a revenue table',
       mentions: [agent.userId],
@@ -90,22 +129,21 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
 
     await settle();
 
-    const thread = await t.member().chatMessages.thread({ id: asked.id });
+    const page = await t.member().chatMessages.list({ channelId: channel.id });
 
-    expect(thread.replies).toMatchObject([
-      {
-        userId: agent.userId,
-        body: 'Revenue by month is attached.',
-        artifacts: [
-          {
-            format: 'csv',
-            title: 'Revenue by month',
-            filename: 'Revenue-by-month.csv',
-            content: table,
-          },
-        ],
-      },
-    ]);
+    expect(page.data[0]).toMatchObject({
+      userId: agent.userId,
+      threadId: null,
+      body: 'Revenue by month is attached.',
+      artifacts: [
+        {
+          format: 'csv',
+          title: 'Revenue by month',
+          filename: 'Revenue-by-month.csv',
+          content: table,
+        },
+      ],
+    });
 
     expect(userTextOf(model.chats().at(-1))).toContain('createArtifact');
   });

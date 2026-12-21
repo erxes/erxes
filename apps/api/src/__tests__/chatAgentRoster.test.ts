@@ -2,6 +2,7 @@ import { assistantThreads, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
 import { config } from '~/config';
 import { CHAT_AGENT_QUEUE } from '~/modules/chat/names';
 import { enqueueJobs } from '~/modules/jobs/jobs';
@@ -12,6 +13,13 @@ import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-chat-roster-tests';
+
+const Typing = z.object({
+  k: z.literal('typing'),
+  c: z.string(),
+  w: z.string(),
+  h: z.string().nullable().default(null),
+});
 
 describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
   useTestDatabase();
@@ -34,6 +42,53 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
       (reply) => reply.person?.kind === 'agent',
     );
 
+  const answersIn = async (channelId: string) =>
+    (await t.owner().chatMessages.list({ channelId })).data.filter(
+      (message) => message.kind === 'message' && message.person?.kind === 'agent',
+    );
+
+  const thoughtIn = async (channelId: string, threadId?: string) => {
+    const listener = new Client({ connectionString: testDatabaseUrl() });
+    const places = new Set<string | null>();
+
+    await listener.connect();
+    listener.on('notification', (message) => {
+      const signal = Typing.safeParse(JSON.parse(message.payload ?? '{}')).data;
+
+      if (signal?.c === channelId && signal.w === agent.userId) places.add(signal.h);
+    });
+    await listener.query('LISTEN core_live');
+
+    try {
+      await ask(channelId, [agent.userId], threadId);
+      await settle();
+    } finally {
+      await listener.end();
+    }
+
+    return [...places];
+  };
+
+  const failAnswering = async (input: { channelId: string; threadId?: string }) => {
+    await t.owner().chat.updateSettings({ agentIds: [] });
+
+    const asked = await ask(input.channelId, [agent.userId], input.threadId);
+
+    await t.owner().chat.updateSettings({ agentIds: null });
+    await withOrg(t.ids.org, (tx) =>
+      enqueueJobs(tx, [
+        {
+          orgId: t.ids.org,
+          queue: `${CHAT_AGENT_QUEUE}.dead`,
+          payload: { messageId: asked.id, agentId: agent.userId, askerId: t.ids.owner },
+        },
+      ]),
+    );
+    await settle();
+
+    return asked;
+  };
+
   const ask = (channelId: string, mentions: string[], threadId?: string) =>
     t.owner().chatMessages.send({ channelId, threadId, body: '@Ops desk status?', mentions });
 
@@ -48,6 +103,7 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
     await settle();
 
     expect(await repliesTo(outside.id)).toEqual([]);
+    expect(await answersIn(channel.id)).toEqual([]);
     expect(model.chats().length).toBe(calls);
 
     await t.owner().chat.addMembers({ id: channel.id, userIds: [agent.userId] });
@@ -56,8 +112,9 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
 
     await settle();
 
-    expect(await repliesTo(inside.id)).toMatchObject([
-      { userId: agent.userId, body: 'All green.', threadId: inside.id },
+    expect(await repliesTo(inside.id)).toEqual([]);
+    expect(await answersIn(channel.id)).toMatchObject([
+      { userId: agent.userId, body: 'All green.', threadId: null },
     ]);
 
     const seen = await t.member().chat.channel({ id: channel.id });
@@ -75,13 +132,14 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
     const ids = team.map((member) => member.userId).toReversed();
 
     const channel = await t.owner().chat.create({ name: 'crowd', memberIds: ids });
-    const asked = await ask(channel.id, ids);
 
+    await ask(channel.id, ids);
     await settle();
 
-    const answered = new Set((await repliesTo(asked.id)).map((reply) => reply.userId));
+    const answers = await answersIn(channel.id);
 
-    expect(answered).toEqual(new Set(ids.slice(0, 3)));
+    expect(answers).toHaveLength(3);
+    expect(new Set(answers.map((answer) => answer.userId))).toEqual(new Set(ids.slice(0, 3)));
   });
 
   it('goes on from its earlier run when mentioned again in the same thread', async () => {
@@ -94,8 +152,12 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
     });
 
     const channel = await t.owner().chat.create({ name: 'ship', memberIds: [agent.userId] });
-    const root = await ask(channel.id, [agent.userId]);
 
+    const root = await t
+      .owner()
+      .chatMessages.send({ channelId: channel.id, body: 'Release planning' });
+
+    await ask(channel.id, [agent.userId], root.id);
     await settle();
     await ask(channel.id, [agent.userId], root.id);
     await settle();
@@ -124,34 +186,17 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
       'Shipping Friday.',
       'Still Friday.',
     ]);
+    expect(await answersIn(channel.id)).toEqual([]);
   });
 
-  it('says it is thinking in the thread while it works', async () => {
+  it('says it is thinking where it was mentioned, in the channel or in the thread', async () => {
     model.script(() => ({ text: 'Thought about it.', delayMs: 800 }));
 
-    const listener = new Client({ connectionString: testDatabaseUrl() });
-    const signals: unknown[] = [];
-
-    await listener.connect();
-    listener.on('notification', (message) => {
-      const signal: unknown = JSON.parse(message.payload ?? '{}');
-
-      signals.push(signal);
-    });
-    await listener.query('LISTEN core_live');
-
     const channel = await t.owner().chat.create({ name: 'think', memberIds: [agent.userId] });
-    const asked = await ask(channel.id, [agent.userId]);
+    const root = await ask(channel.id, []);
 
-    try {
-      await settle();
-    } finally {
-      await listener.end();
-    }
-
-    expect(signals).toContainEqual(
-      expect.objectContaining({ k: 'typing', c: channel.id, w: agent.userId, h: asked.id }),
-    );
+    expect(await thoughtIn(channel.id)).toEqual([null]);
+    expect(await thoughtIn(channel.id, root.id)).toEqual([root.id]);
   });
 
   it('leaves #general when removed, while members stay', async () => {
@@ -177,12 +222,11 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
 
     model.script(() => ({ text: 'Too late.' }));
 
-    const before = await ask(channel.id, [agent.userId]);
-
+    await ask(channel.id, [agent.userId]);
     await t.owner().chat.removeMember({ id: channel.id, userId: agent.userId });
     await settle();
 
-    expect(await repliesTo(before.id)).toEqual([]);
+    expect(await answersIn(channel.id)).toEqual([]);
 
     await t.owner().chat.addMembers({ id: channel.id, userIds: [agent.userId] });
 
@@ -194,13 +238,12 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
       return { text: 'Too late.', delayMs: 1500 };
     });
 
-    const during = await ask(channel.id, [agent.userId]);
-
+    await ask(channel.id, [agent.userId]);
     await settle();
     await removing;
 
     expect(removing).toBeDefined();
-    expect(await repliesTo(during.id)).toEqual([]);
+    expect(await answersIn(channel.id)).toEqual([]);
   });
 
   it('neither answers nor reads a private channel it is not in', async () => {
@@ -215,11 +258,11 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
     await t.member().chatMessages.send({ channelId: secret.id, body: 'Salaries go up 5%' });
 
     const calls = model.chats().length;
-    const asked = await ask(secret.id, [agent.userId]);
 
+    await ask(secret.id, [agent.userId]);
     await settle();
 
-    expect(await repliesTo(asked.id)).toEqual([]);
+    expect(await answersIn(secret.id)).toEqual([]);
     expect(
       model
         .chats()
@@ -231,21 +274,7 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
   it('says a failed answer in its direct chat itself, and tells the member', async () => {
     const direct = await t.owner().chat.openDirect({ userIds: [agent.userId] });
 
-    await t.owner().chat.updateSettings({ agentIds: [] });
-
-    const asked = await t.owner().chatMessages.send({ channelId: direct.id, body: 'hi' });
-
-    await t.owner().chat.updateSettings({ agentIds: null });
-    await withOrg(t.ids.org, (tx) =>
-      enqueueJobs(tx, [
-        {
-          orgId: t.ids.org,
-          queue: `${CHAT_AGENT_QUEUE}.dead`,
-          payload: { messageId: asked.id, agentId: agent.userId, askerId: t.ids.owner },
-        },
-      ]),
-    );
-    await settle();
+    await failAnswering({ channelId: direct.id });
 
     const page = await t.owner().chatMessages.list({ channelId: direct.id });
 
@@ -258,5 +287,19 @@ describe('which AI employees answer in a channel', { timeout: 180_000 }, () => {
     const { data } = await t.owner().notifications.list({ kind: 'core.chat.direct' });
 
     expect(data[0]).toMatchObject({ title: 'Ops desk sent you a message' });
+  });
+
+  it('says a failed answer where it was mentioned, in the channel or in the thread', async () => {
+    const body = "I couldn't answer this time. Mention me again to try once more.";
+    const channel = await t.owner().chat.create({ name: 'failing', memberIds: [agent.userId] });
+    const asked = await failAnswering({ channelId: channel.id });
+
+    expect(await answersIn(channel.id)).toMatchObject([{ body, threadId: null }]);
+    expect(await repliesTo(asked.id)).toEqual([]);
+
+    await failAnswering({ channelId: channel.id, threadId: asked.id });
+
+    expect(await answersIn(channel.id)).toHaveLength(1);
+    expect(await repliesTo(asked.id)).toMatchObject([{ body, threadId: asked.id }]);
   });
 });

@@ -63,7 +63,7 @@ export const asked = async (
 export const sendChoices = async (
   orgId: string,
   bridge: typeof chatBridges.$inferSelect,
-  choices: { names: string[]; threadExternalId: string | null; replyTo: string },
+  choices: { names: string[]; threadExternalId: string | null; replyTo: string | null },
 ) => {
   const keys = await withOrg(orgId, async (tx) => (await bridgeKeys(tx, bridge)).keys);
 

@@ -47,7 +47,7 @@ export const chatMessagesContract = {
       successStatus: 201,
       summary: 'Send a message',
       description:
-        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee in the conversation answers in the thread, the first three mentioned) and uploaded `fileIds`. With `threadId`, a reply in that message's thread. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
+        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee in the conversation answers where it was mentioned, in the conversation or in the thread, the first three mentioned) and uploaded `fileIds`. With `threadId`, a reply in that message's thread. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
     })
     .input(
       z.object({

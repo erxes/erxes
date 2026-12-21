@@ -3,6 +3,7 @@ import {
   assistantThreads,
   type Caller,
   type ChatArtifact,
+  chatBridgePosts,
   chatChannels,
   chatMembers,
   chatMessages,
@@ -13,7 +14,7 @@ import {
 } from '@erxes/core-db';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ORPCError } from '@orpc/server';
-import { and, desc, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { logger } from '~/logger';
@@ -39,7 +40,9 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
     .select({
       id: chatMessages.id,
       body: chatMessages.body,
-      threadId: chatMessages.threadId,
+      threadId: sql<
+        string | null
+      >`coalesce(${chatMessages.threadId}, ${chatBridgePosts.messageId})`,
       bridgeId: chatMessages.bridgeId,
       createdAt: chatMessages.createdAt,
       channel: {
@@ -60,6 +63,13 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
     .innerJoin(
       chatMembers,
       and(eq(chatMembers.channelId, chatChannels.id), eq(chatMembers.userId, users.id)),
+    )
+    .leftJoin(
+      chatBridgePosts,
+      and(
+        eq(chatBridgePosts.messageId, chatMessages.id),
+        eq(chatBridgePosts.bridgeId, chatMessages.bridgeId),
+      ),
     )
     .where(
       and(
@@ -120,8 +130,7 @@ const task = (asked: Asked, lines: string) => {
 
 type Answer = { body: string; artifacts: ChatArtifact[] };
 
-const answeredIn = (asked: Asked) =>
-  asked.channel.kind === 'direct' && !asked.threadId ? null : (asked.threadId ?? asked.id);
+const answeredIn = (asked: Asked) => asked.threadId;
 
 const earlierRun = async (tx: Db, payload: Payload, asked: Asked) => {
   const rootId = answeredIn(asked);
