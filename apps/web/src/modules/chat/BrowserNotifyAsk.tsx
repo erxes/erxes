@@ -19,7 +19,7 @@ const browserNotifyAskedState = stored({
 /**
  * Asks once, above the conversations, to turn on browser notifications, so mentions and direct
  * messages reach the member on another tab or app. A browser asks for its permission only from a
- * click, so the card is the click.
+ * click, so the card is the click. A browser that blocks this site says where to allow it.
  */
 export const BrowserNotifyAsk = () => {
   const { t } = useTranslation('chat');
@@ -28,9 +28,11 @@ export const BrowserNotifyAsk = () => {
   const title = t('browser-notify-title', 'Chat notifications');
   const { permission, setBrowser } = useBrowserPermission(update, title);
 
-  if (asked || !settings || !desktopSupported() || permission === 'denied') return null;
+  if (asked || !settings || !desktopSupported()) return null;
 
   if (settings.browser && permission === 'granted') return null;
+
+  const blocked = permission === 'denied';
 
   return (
     <section
@@ -42,10 +44,15 @@ export const BrowserNotifyAsk = () => {
         <div className="flex flex-col gap-0.5">
           <h3 className="text-sm font-medium text-foreground">{title}</h3>
           <p className="text-xs text-muted-foreground">
-            {t(
-              'browser-notify-hint',
-              'Get a browser notification when someone mentions you or sends you a message, even on another tab.',
-            )}
+            {blocked
+              ? t(
+                  'browser-notify-blocked',
+                  'Your browser blocks notifications from this site. Allow them in the site settings, beside the web address.',
+                )
+              : t(
+                  'browser-notify-hint',
+                  'Get a browser notification when someone mentions you or sends you a message, even on another tab.',
+                )}
           </p>
         </div>
       </div>
@@ -53,9 +60,11 @@ export const BrowserNotifyAsk = () => {
         <Button size="sm" variant="ghost" onClick={() => setAsked(true)}>
           {t('browser-notify-later', 'Not now')}
         </Button>
-        <Button size="sm" disabled={update.isPending} onClick={() => setBrowser(true)}>
-          {t('browser-notify-turn-on', 'Turn on')}
-        </Button>
+        {!blocked && (
+          <Button size="sm" disabled={update.isPending} onClick={() => setBrowser(true)}>
+            {t('browser-notify-turn-on', 'Turn on')}
+          </Button>
+        )}
       </div>
     </section>
   );
