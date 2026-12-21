@@ -149,6 +149,7 @@ export type {
   BroadcastStatus,
   ChatArtifact,
   ChatExternalAuthor,
+  ChatSection,
   EmailMark,
   EmailNode,
   RepeatState,

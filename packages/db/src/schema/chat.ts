@@ -25,7 +25,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { chatCategories } from './chatCategories';
-import type { ChatArtifact, ChatExternalAuthor } from './chatValues';
+import type { ChatArtifact, ChatExternalAuthor, ChatSection } from './chatValues';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { integrationConnections, integrationSubscriptions } from './integrations';
@@ -159,6 +159,7 @@ export const chatMessages = pgTable(
     mentions: textList(),
     fileIds: textList(),
     artifacts: jsonb().$type<ChatArtifact[]>().default([]).notNull(),
+    sections: jsonb().$type<ChatSection[]>().default([]).notNull(),
     replyCount: integer().default(0).notNull(),
     lastReplyAt: timestamptz(),
     pinnedAt: timestamptz(),

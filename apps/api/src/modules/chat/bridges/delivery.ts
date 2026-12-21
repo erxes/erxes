@@ -1,4 +1,14 @@
-import { chatBridgePosts, chatBridges, chatMessages, files, users, withOrg } from '@erxes/core-db';
+import type { ChatSection } from '@erxes/core-db';
+import {
+  chatBridgePosts,
+  chatBridges,
+  chatMessages,
+  files,
+  organizations,
+  users,
+  withOrg,
+} from '@erxes/core-db';
+import { config } from '~/config';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
@@ -29,8 +39,16 @@ const publicPicture = (url: string | null | undefined) =>
 
 type Attached = Pick<typeof files.$inferSelect, 'id' | 'name' | 'contentType' | 'size'>;
 
+/**
+ * Where a picked part of a page opens in erxes, for the app's readers: the page, scrolled to
+ * the part (they sign in to erxes first).
+ */
+const sectionLink = (subdomain: string, messageId: string, sectionId: string) =>
+  `${config.app.url.replace('{subdomain}', subdomain)}/chat/section/${messageId}/${encodeURIComponent(sectionId)}`;
+
 const outgoingOf = (
   row: {
+    id: string;
     body: string;
     source: keyof typeof SOURCE_NAMES | 'erxes';
     author: { name: string; avatarUrl?: string } | null;
@@ -38,17 +56,28 @@ const outgoingOf = (
     email: string | null;
     avatarUrl: string | null;
     replyTo: string | null;
+    fileIds: string[];
+    sections: ChatSection[];
+    subdomain: string;
   },
   attached: Attached[],
 ): Omit<Outgoing, 'files' | 'notedFiles'> => {
   const via = row.source === 'erxes' ? '' : ` (${SOURCE_NAMES[row.source]})`;
 
-  // A message of files alone says their names, which the files themselves show.
-  const namesOnly =
-    attached.length > 0 && row.body === attached.map((file) => file.name).join(', ');
+  // A message of files and picked parts alone says their names, which they show themselves.
+  const names = [
+    ...attached.filter((file) => row.fileIds.includes(file.id)).map((file) => file.name),
+    ...row.sections.map((section) => section.title),
+  ];
+
+  const namesOnly = names.length > 0 && row.body === names.join(', ');
+
+  const links = row.sections.map(
+    (section) => `📍 ${section.title}: ${sectionLink(row.subdomain, row.id, section.id)}`,
+  );
 
   return {
-    text: namesOnly ? '' : row.body,
+    text: [namesOnly ? '' : row.body, ...links].filter(Boolean).join('\n'),
     name: `${row.author?.name ?? row.name ?? row.email ?? 'erxes'}${via}`,
     avatarUrl: publicPicture(row.author?.avatarUrl ?? row.avatarUrl),
     replyTo: row.replyTo,
@@ -61,8 +90,11 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
     const [row] = await tx
       .select({
         bridge: chatBridges,
+        id: chatMessages.id,
         body: chatMessages.body,
         fileIds: chatMessages.fileIds,
+        sections: chatMessages.sections,
+        subdomain: organizations.subdomain,
         source: chatMessages.source,
         author: chatMessages.author,
         name: users.fullName,
@@ -72,6 +104,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
       })
       .from(chatMessages)
       .innerJoin(chatBridges, eq(chatBridges.channelId, chatMessages.channelId))
+      .innerJoin(organizations, eq(organizations.id, chatMessages.orgId))
       .leftJoin(users, eq(users.id, chatMessages.userId))
       .leftJoin(root, eq(root.id, chatMessages.threadId))
       .where(
@@ -85,7 +118,10 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
 
     if (!row || (!row.body && !row.fileIds.length)) return null;
 
-    const attached = row.fileIds.length
+    // The picked parts' pictures go with the files.
+    const fileIds = [...row.fileIds, ...row.sections.map((section) => section.snapshot)];
+
+    const attached = fileIds.length
       ? await tx
           .select({
             id: files.id,
@@ -94,7 +130,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
             size: files.size,
           })
           .from(files)
-          .where(and(inArray(files.id, row.fileIds), eq(files.status, 'ready')))
+          .where(and(inArray(files.id, fileIds), eq(files.status, 'ready')))
       : [];
 
     return {
