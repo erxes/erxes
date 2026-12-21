@@ -114,6 +114,7 @@ const planOf = async (
       organizationStatus: 'active',
       plugins: [],
       manageUrl: null,
+      bugReportUrl: config.bugReport?.url ?? null,
       checkedAt: null,
     };
   }
@@ -155,6 +156,7 @@ const planOf = async (
       };
     }),
     manageUrl: manageUrl(orgId),
+    bugReportUrl: config.bugReport?.url ?? null,
     checkedAt: row && row.fetchedAt.getTime() > 0 ? row.fetchedAt.toISOString() : null,
   };
 };

@@ -43,6 +43,14 @@ describe('step labels', () => {
     ]);
   });
 
+  it('says the erxes team was told only once the report was accepted', () => {
+    expect(labels({ tool: 'reportBug', name: 'reportBug' })).toEqual([
+      'Telling the erxes team',
+      'Told the erxes team',
+      'Bug report not sent',
+    ]);
+  });
+
   it('names the web search by its query', () => {
     expect(labels({ tool: 'webSearch', name: 'webSearch', query: 'naadam 2026' })).toEqual([
       'Searching the web',

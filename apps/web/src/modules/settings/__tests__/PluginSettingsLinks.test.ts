@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
   links,
   member,
+  plan,
   renderSettings,
   resetSettings,
   setUpSettings,
@@ -142,6 +143,27 @@ describe('plugins in core’s settings', () => {
     const without = await renderSettings();
 
     expect(links(without).map(([, href]) => href)).not.toContain('/settings/loyalty-programs');
+  });
+
+  it('opens the bug report form in a new tab from Account, only where core has one', async () => {
+    plan.bugReportUrl = 'https://office.example.com/plugins/frontline/forms/key/code';
+
+    const container = await renderSettings('/settings/general', 'Bug report');
+
+    const account = [...container.querySelectorAll('[data-sidebar="group"]')].find((element) =>
+      element.textContent?.startsWith('Account'),
+    );
+
+    const link = account?.querySelector(`a[href="${plan.bugReportUrl}"]`);
+
+    expect(link?.textContent).toBe('Bug report');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+
+    unmount();
+    plan.bugReportUrl = null;
+
+    expect((await renderSettings()).textContent).not.toContain('Bug report');
   });
 
   it('sends a member to the catalog from an integration core does not list them', async () => {

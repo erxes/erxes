@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
   baseUrl,
+  bugReportFields,
+  bugReportForm,
   customProviders,
   flag,
   list,
@@ -170,6 +172,8 @@ const Env = z
     ASSISTANT_TYPESAFE_URL: overrideUrl,
     ASSISTANT_CUSTOM_PROVIDERS: customProviders,
     ARTIFACTS_PUBLIC_URL: overrideUrl,
+    BUG_REPORT_ENDPOINT: bugReportForm,
+    BUG_REPORT_FIELDS: bugReportFields,
     // QPay QuickQR's vendor account: the names erxes 3.x used, so its settings carry over.
     QUICK_QR_URL: baseUrl('https://quickqr.qpay.mn'),
     QUICK_QR_USERNAME: text,
@@ -271,6 +275,13 @@ const Env = z
       ctx.addIssue({
         code: 'custom',
         message: 'SAAS=true needs SAAS_PLATFORM_TOKEN (≥ 32 characters) and SAAS_STRIPE_SECRET_KEY',
+      });
+    }
+
+    if (!env.BUG_REPORT_ENDPOINT !== !env.BUG_REPORT_FIELDS) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Set BUG_REPORT_ENDPOINT and BUG_REPORT_FIELDS together',
       });
     }
 

@@ -61,6 +61,11 @@ const githubApp =
       }
     : null;
 
+const bugReport =
+  env.BUG_REPORT_ENDPOINT && env.BUG_REPORT_FIELDS
+    ? { ...env.BUG_REPORT_ENDPOINT, fields: env.BUG_REPORT_FIELDS }
+    : null;
+
 /** SES's API for its domains: the region's own endpoint unless `endpoint` is set. */
 const sesApi: { endpoint?: string } = {};
 
@@ -240,6 +245,7 @@ export const config = {
      */
     artifactsUrl: env.ARTIFACTS_PUBLIC_URL ?? '',
   },
+  bugReport,
   compute: {
     /**
      * The compute runner (`node dist/compute.js`), which runs programs and reads documents away

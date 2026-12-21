@@ -113,6 +113,8 @@ export const listing = {
   joined: false,
 };
 
+export const plan: { bugReportUrl: string | null } = { bugReportUrl: null };
+
 export const QPAY_SHOP: VaultConnection = {
   id: 'qpayMainShop00001',
   key: 'qpay',
@@ -234,6 +236,8 @@ export const setUpSettings = async () => {
 
     if (pathname === '/core/v1/secrets/holdings') return Response.json({ data: [] });
 
+    if (pathname === '/core/v1/plan') return Response.json(plan);
+
     if (pathname !== '/core/v1/integrations') throw new Error('offline');
 
     await listing.ready;
@@ -254,6 +258,7 @@ export const setUpSettings = async () => {
 /** Back to a member who manages integrations but not payments, and a list core answers at once. */
 export const resetSettings = () => {
   member.can = ALL_BUT_PAYMENTS;
+  plan.bugReportUrl = null;
   listing.ready = Promise.resolve();
   listing.nothingSetUp = false;
   listing.qpay = false;

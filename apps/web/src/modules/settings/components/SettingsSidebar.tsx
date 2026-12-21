@@ -39,6 +39,7 @@ import { useCan } from '~/modules/auth/session';
 import { usePluginSettingsLinks } from '~/modules/plugins/pluginSettingsLinks';
 import { usePlan } from '~/modules/saas/usePlan';
 import { useMayOpenIntegrations } from '../integrations/catalog';
+import { BugReportLink } from './BugReportLink';
 import { useSettingsAssistantPaths } from './assistantPaths';
 import { useSettingsDataModelPaths } from './dataModelPaths';
 import { settingsReturnTo } from './settingsReturn';
@@ -287,6 +288,7 @@ export function SettingsSidebar() {
           {account.map((item) => (
             <NavigationMenuLinkItem key={item.to} to={item.to} name={item.name} icon={item.icon} />
           ))}
+          <BugReportLink />
         </SettingsNavigationGroup>
         <SettingsNavigationGroup name={t('workspace')}>
           {workspace.map((item) => (
