@@ -26,7 +26,9 @@ export const LotHistorySheet = ({
           <Sheet.Description>{t('lots.history-description')}</Sheet.Description>
           <Sheet.Close />
         </Sheet.Header>
-        <Sheet.Content>{lot && <MovesList filter={{ lotId: lot.id }} />}</Sheet.Content>
+        <Sheet.Content>
+          {lot && <MovesList filter={{ lotId: lot.id }} onOpen={onClose} />}
+        </Sheet.Content>
       </Sheet.View>
     </Sheet>
   );

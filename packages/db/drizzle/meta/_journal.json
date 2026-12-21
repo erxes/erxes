@@ -1429,6 +1429,13 @@
       "when": 1797789512228,
       "tag": "0203_stock_no_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797817961115,
+      "tag": "0204_stock_empty_moves",
+      "breakpoints": true
     }
   ]
 }

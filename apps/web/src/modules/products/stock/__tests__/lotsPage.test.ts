@@ -203,14 +203,14 @@ describe('Products › Lots', { timeout: 20_000 }, () => {
   it('opens a lot’s history: the moves that name it', async () => {
     serveLots();
     answers.set('GET /stock-moves', () =>
-      page([move({ lotId: OLD.id, lotNumber: 'OLD-1', count: 5, docId: 'RC-7' })]),
+      page([move({ lotId: OLD.id, lotNumber: 'OLD-1', count: 5 })]),
     );
 
     await lots('OLD-1');
     await click(control('OLD-1'));
 
     await shows('History · OLD-1');
-    await shows('RC-7');
+    await shows('accounting · Receipt');
     expect(callsTo('GET', '/stock-moves').at(-1)?.query.get('lotId')).toBe(OLD.id);
   });
 
