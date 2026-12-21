@@ -8,7 +8,7 @@ import { publishReceived } from './appHooks.http';
 import { HOOK_CHANNEL } from './apps';
 import { discord } from './apps/discord';
 import { keys } from './apps/discordApi';
-import { DISPATCHES } from './apps/discordEvents';
+import { DiscordEvents } from './apps/discordEvents';
 import { connectionKeys, subscriptionState } from './subscriptionState';
 
 const log = logger.child({ component: 'discord-gateway' });
@@ -69,6 +69,7 @@ class Session {
   private sequence: number | null = null;
   private stopped = false;
   private attempt = 0;
+  private readonly events = new DiscordEvents();
 
   constructor(private readonly token: string) {}
 
@@ -97,7 +98,7 @@ class Session {
     else if (frame.op === 7 || frame.op === 9) this.socket?.close(4000);
     else if (frame.op === 0 && frame.t === 'READY') this.attempt = 0;
     else if (frame.op === 0) {
-      const event = frame.t ? DISPATCHES[frame.t]?.(frame.d) : null;
+      const event = frame.t ? this.events.read(frame.t, frame.d) : null;
 
       if (event) void publish(this.targets, event);
     }

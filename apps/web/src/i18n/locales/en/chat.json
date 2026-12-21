@@ -210,7 +210,7 @@
   "status-active": "Active",
   "status-failing": "Failing",
   "status-paused": "Paused",
-  "step-discord-0": "Give the bot Manage Webhooks in the channel: erxes posts through a webhook, as each writer.",
+  "step-discord-0": "Give the bot Manage Webhooks and Create Public Threads in the channel: erxes posts through a webhook, as each writer, and replies in threads.",
   "step-discord-1": "Turn on the bot’s Message Content intent to bring messages back.",
   "step-slack-0": "The Slack app needs the bot scopes chat:write, chat:write.customize, channels:read, channels:history and users:read.",
   "step-slack-1": "Invite the app to the channel with /invite @your-app.",

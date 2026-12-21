@@ -32,8 +32,10 @@ const hooks: AppHooks<DiscordKeys> = {
 
 const MESSAGE_OUTPUTS: DataField[] = [
   { key: 'channelId', label: 'Channel id', type: 'text' },
+  { key: 'threadId', label: 'Thread id', type: 'text' },
   { key: 'guildId', label: 'Server id', type: 'text' },
   { key: 'messageId', label: 'Message id', type: 'text' },
+  { key: 'replyToMessageId', label: 'Replied message id', type: 'text' },
   { key: 'text', label: 'Text', type: 'text' },
   { key: 'userId', label: 'Sender id', type: 'text' },
   { key: 'userName', label: 'Sender name', type: 'text' },
@@ -42,6 +44,7 @@ const MESSAGE_OUTPUTS: DataField[] = [
 
 const CHANGE_OUTPUTS: DataField[] = [
   { key: 'channelId', label: 'Channel id', type: 'text' },
+  { key: 'threadId', label: 'Thread id', type: 'text' },
   { key: 'messageId', label: 'Message id', type: 'text' },
   { key: 'text', label: 'Text', type: 'text' },
 ];

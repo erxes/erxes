@@ -8,6 +8,7 @@ import { CHAT_CHANGE_QUEUE } from '../names';
 import { bridgeKeys } from './bridges.service';
 import { loadOutgoing, settle } from './delivery';
 import { DRIVERS, refusalOf } from './senders';
+import { externalThreadsOf } from './threads';
 
 const log = logger.child({ component: 'chat-bridge-changes' });
 
@@ -21,6 +22,7 @@ const Payload = z.object({
   action: z.enum(CHANGES),
   /** The message's id in the app. */
   externalId: z.string(),
+  threadExternalId: z.string().nullable(),
   /** Written in the app, not a copy erxes posted. */
   theirs: z.boolean(),
 });
@@ -32,7 +34,12 @@ const Payload = z.object({
  */
 export const relayChange = async (
   tx: Db,
-  message: { id: string; bridgeId: string | null; externalId: string | null },
+  message: {
+    id: string;
+    threadId: string | null;
+    bridgeId: string | null;
+    externalId: string | null;
+  },
   action: Change,
   exceptBridgeId?: string,
 ) => {
@@ -50,11 +57,26 @@ export const relayChange = async (
     if (message.bridgeId !== exceptBridgeId)
       changes.push({ bridgeId: message.bridgeId, externalId: message.externalId, theirs: true });
 
+  if (!changes.length) return;
+
+  const threads = await externalThreadsOf(tx, message.threadId ?? message.id);
+
+  const threadExternalIdOf = (change: { bridgeId: string; externalId: string }) => {
+    const thread = threads.get(change.bridgeId);
+
+    return thread && thread !== change.externalId ? thread : null;
+  };
+
   await chatChangeJob.enqueueAll(
     tx,
     changes.map((change) => ({
       orgId: requestOrgId(),
-      payload: { ...change, messageId: message.id, action },
+      payload: {
+        ...change,
+        threadExternalId: threadExternalIdOf(change),
+        messageId: message.id,
+        action,
+      },
     })),
   );
 };
@@ -99,7 +121,7 @@ export const chatChangeJob = defineJob({
 
     const run = async () => {
       if (payload.action === 'delete') {
-        await driver.remove?.(found.bridged, payload.externalId, payload.theirs);
+        await driver.remove?.(found.bridged, payload);
 
         return;
       }

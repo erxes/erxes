@@ -34,9 +34,26 @@ const Message = z.object({
       }),
     )
     .default([]),
+  message_reference: z
+    .object({
+      message_id: z.string().optional(),
+      channel_id: z.string().optional(),
+      guild_id: z.string().optional(),
+    })
+    .optional(),
 });
 
-type Mentioned = z.output<typeof Message>['mentions'];
+type ParentOf = (channelId: string) => string | undefined;
+
+const placeOf = (channelId: string, parentOf: ParentOf) => {
+  const parent = parentOf(channelId);
+
+  return parent ? { channelId: parent, threadId: channelId } : { channelId };
+};
+
+type Said = z.output<typeof Message>;
+
+type Mentioned = Said['mentions'];
 
 /** `<@123…>` as `@Name`: the people the message mentions, by the name Discord shows. */
 const named = (content: string, mentions: Mentioned) =>
@@ -46,7 +63,10 @@ const named = (content: string, mentions: Mentioned) =>
     return person ? `@${person.global_name ?? person.username}` : code;
   });
 
-const eventOf = (data: unknown): AppEvent | null => {
+const repliedTo = ({ channel_id: channelId, message_reference: reference }: Said) =>
+  (reference?.channel_id ?? channelId) === channelId ? reference?.message_id : undefined;
+
+const eventOf = (data: unknown, parentOf: ParentOf): AppEvent | null => {
   const message = Message.safeParse(data).data;
 
   if (!message) return null;
@@ -57,9 +77,11 @@ const eventOf = (data: unknown): AppEvent | null => {
     id: message.id,
     type: 'message',
     payload: {
-      channelId: message.channel_id,
+      ...placeOf(message.channel_id, parentOf),
       guildId: message.guild_id,
       messageId: message.id,
+      replyToMessageId: repliedTo(message),
+      mentionedUserIds: message.mentions.map((mention) => mention.id),
       text: named(message.content, message.mentions),
       // Discord's links to them expire within a day: whoever keeps them copies the bytes.
       attachments: message.attachments.map((file) => ({
@@ -88,7 +110,7 @@ const Edit = z.object({
   mentions: Message.shape.mentions,
 });
 
-const editOf = (data: unknown): AppEvent | null => {
+const editOf = (data: unknown, parentOf: ParentOf): AppEvent | null => {
   const edit = Edit.safeParse(data).data;
 
   return edit
@@ -96,7 +118,7 @@ const editOf = (data: unknown): AppEvent | null => {
         id: `${edit.id}:${edit.edited_timestamp}`,
         type: 'message_edited',
         payload: {
-          channelId: edit.channel_id,
+          ...placeOf(edit.channel_id, parentOf),
           messageId: edit.id,
           text: named(edit.content, edit.mentions),
         },
@@ -106,21 +128,47 @@ const editOf = (data: unknown): AppEvent | null => {
 
 const Deleted = z.object({ id: z.string(), channel_id: z.string() });
 
-const deletedOf = (data: unknown): AppEvent | null => {
+const deletedOf = (data: unknown, parentOf: ParentOf): AppEvent | null => {
   const deleted = Deleted.safeParse(data).data;
 
   return deleted
     ? {
         id: `${deleted.id}:deleted`,
         type: 'message_deleted',
-        payload: { channelId: deleted.channel_id, messageId: deleted.id },
+        payload: { ...placeOf(deleted.channel_id, parentOf), messageId: deleted.id },
       }
     : null;
 };
 
 /** The gateway's message events, as the Discord app's events. */
-export const DISPATCHES: Record<string, (data: unknown) => AppEvent | null> = {
+const DISPATCHES: Record<string, (data: unknown, parentOf: ParentOf) => AppEvent | null> = {
   MESSAGE_CREATE: eventOf,
   MESSAGE_UPDATE: editOf,
   MESSAGE_DELETE: deletedOf,
 };
+
+const Thread = z.object({ id: z.string(), parent_id: z.string().nullish() });
+
+const Threads = z.object({ threads: z.array(Thread) });
+
+const THREADS_IN: Record<string, (data: unknown) => z.output<typeof Thread>[]> = {
+  GUILD_CREATE: (data) => Threads.safeParse(data).data?.threads ?? [],
+  THREAD_LIST_SYNC: (data) => Threads.safeParse(data).data?.threads ?? [],
+  THREAD_CREATE: (data) => [Thread.safeParse(data).data ?? []].flat(),
+  THREAD_UPDATE: (data) => [Thread.safeParse(data).data ?? []].flat(),
+};
+
+const Gone = z.object({ id: z.string() });
+
+export class DiscordEvents {
+  private readonly parents = new Map<string, string>();
+
+  read(type: string, data: unknown) {
+    for (const thread of THREADS_IN[type]?.(data) ?? [])
+      if (thread.parent_id) this.parents.set(thread.id, thread.parent_id);
+
+    if (type === 'THREAD_DELETE') this.parents.delete(Gone.safeParse(data).data?.id ?? '');
+
+    return DISPATCHES[type]?.(data, (channelId) => this.parents.get(channelId)) ?? null;
+  }
+}

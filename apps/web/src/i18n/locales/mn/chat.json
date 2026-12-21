@@ -210,7 +210,7 @@
   "status-active": "Идэвхтэй",
   "status-failing": "Алдаатай",
   "status-paused": "Түр зогссон",
-  "step-discord-0": "Ботод сувагт Manage Webhooks эрх өгнө үү: erxes вебхүүкээр дамжуулан бичсэн хүн бүрийн нэрээр нийтэлнэ.",
+  "step-discord-0": "Ботод сувагт Manage Webhooks болон Create Public Threads эрх өгнө үү: erxes вебхүүкээр дамжуулан бичсэн хүн бүрийн нэрээр нийтэлж, хариуг thread дотор бичнэ.",
   "step-discord-1": "Мессеж хүлээж авахын тулд ботын Message Content intent-ийг асаана уу.",
   "step-slack-0": "Slack апп нь chat:write, chat:write.customize, channels:read, channels:history, users:read бот эрхтэй байх ёстой.",
   "step-slack-1": "Аппыг /invite @your-app командаар суваг руу урина уу.",

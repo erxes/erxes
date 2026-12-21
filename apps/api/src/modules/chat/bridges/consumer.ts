@@ -1,11 +1,13 @@
 import { appEventType } from '@erxes/core-contract';
 import { chatBridges } from '@erxes/core-db';
 import { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
 import type { EventConsumer } from '~/modules/events/consumers';
 import { CHAT_TRIGGER } from '~/modules/integrations/subscriptions';
-import { channelOfMessage, chatInboundJob } from './inbound';
+import { chatInboundJob } from './inbound';
 import { applyChange, CHANGE_OF } from './inboundChanges';
+import { channelsOfMessage } from './incoming';
+import { holdsThread } from './threads';
 
 /** `app.slack.message_received` and the like: the events chat bridges listen for, by app. */
 const PROVIDER_OF = new Map(
@@ -36,28 +38,30 @@ export const chatBridgesConsumer: EventConsumer = {
 
     if (!provider) return;
 
-    const channel = channelOfMessage(provider, event.payload);
+    const channels = channelsOfMessage(provider, event.payload);
 
-    if (channel === undefined) return;
+    if (channels?.length === 0) return;
 
     const bridges = await tx
-      .select({ id: chatBridges.id, externalChannelId: chatBridges.externalChannelId })
+      .select({ id: chatBridges.id })
       .from(chatBridges)
       .where(
         and(
           eq(chatBridges.subscriptionId, event.entityId),
           ne(chatBridges.status, 'paused'),
           ne(chatBridges.direction, 'outbound'),
+          channels
+            ? or(
+                inArray(chatBridges.externalChannelId, channels),
+                provider === 'discord' ? holdsThread(tx, channels) : undefined,
+              )
+            : undefined,
         ),
       );
 
-    const matching = bridges.filter(
-      (bridge) => channel === null || bridge.externalChannelId === channel,
-    );
-
     await chatInboundJob.enqueueAll(
       tx,
-      matching.map((bridge) => ({
+      bridges.map((bridge) => ({
         orgId: event.orgId,
         payload: { eventId: event.id, bridgeId: bridge.id },
         dedupeKey: `chat-inbound:${event.id}:${bridge.id}`,

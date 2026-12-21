@@ -18,6 +18,7 @@ import { inOrder } from '~/lib/sequence';
 import { CHAT_BRIDGE_QUEUE, chatLink } from '../names';
 import { bridgeKeys } from './bridges.service';
 import { DRIVERS, type Outgoing, type OutgoingFile, type Provider, refusalOf } from './senders';
+import { externalThreadsOf } from './threads';
 
 const Payload = z.object({ messageId: z.string(), bridgeId: z.string() });
 
@@ -96,22 +97,6 @@ const artifactsFor = async (
   return { attachments, links: named.map((artifact) => ({ title: artifact.title, url })) };
 };
 
-const threadExternalIdOf = async (
-  tx: Db,
-  bridgeId: string,
-  row: { rootId: string | null; rootBridgeId: string | null; rootExternalId: string | null },
-) => {
-  if (!row.rootId) return null;
-
-  const [post] = await tx
-    .select({ externalId: chatBridgePosts.externalId })
-    .from(chatBridgePosts)
-    .where(and(eq(chatBridgePosts.bridgeId, bridgeId), eq(chatBridgePosts.messageId, row.rootId)))
-    .limit(1);
-
-  return post?.externalId ?? (row.rootBridgeId === bridgeId ? row.rootExternalId : null);
-};
-
 /** The message as it goes out over the bridge, with the bridge's keys; null when it can't. */
 export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typeof Payload>) =>
   withOrg(orgId, async (tx) => {
@@ -129,9 +114,6 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
         email: users.email,
         avatarUrl: users.avatarUrl,
         replyTo: root.body,
-        rootId: root.id,
-        rootBridgeId: root.bridgeId,
-        rootExternalId: root.externalId,
       })
       .from(chatMessages)
       .innerJoin(chatBridges, eq(chatBridges.channelId, chatMessages.channelId))
@@ -161,6 +143,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
       : [];
 
     const made = await artifactsFor(tx, row.bridge.provider, row, messageId);
+    const threads = row.threadId ? await externalThreadsOf(tx, row.threadId) : null;
 
     return {
       provider: row.bridge.provider,
@@ -172,7 +155,7 @@ export const loadOutgoing = (orgId: string, { messageId, bridgeId }: z.infer<typ
       made: made.attachments,
       outgoing: {
         ...outgoingOf(row, attached),
-        threadExternalId: await threadExternalIdOf(tx, bridgeId, row),
+        threadExternalId: threads?.get(bridgeId) ?? null,
         links: made.links,
       },
     };

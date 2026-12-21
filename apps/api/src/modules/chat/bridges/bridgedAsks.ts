@@ -1,5 +1,4 @@
-import { chatBridgePosts, type chatBridges, chatMessages, type Db, withOrg } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { type chatBridges, type Db, withOrg } from '@erxes/core-db';
 import { logger } from '~/logger';
 import { peopleIn } from '../members.service';
 import { bridgeKeys } from './bridges.service';
@@ -61,44 +60,10 @@ export const asked = async (
   };
 };
 
-export const threadOf = async (
-  tx: Db,
-  bridge: { id: string; channelId: string },
-  externalId: string | null,
-) => {
-  if (!externalId) return null;
-
-  const [own] = await tx
-    .select({ id: chatMessages.id, threadId: chatMessages.threadId })
-    .from(chatMessages)
-    .where(
-      and(
-        eq(chatMessages.channelId, bridge.channelId),
-        eq(chatMessages.bridgeId, bridge.id),
-        eq(chatMessages.externalId, externalId),
-      ),
-    )
-    .limit(1);
-
-  const [root] = own
-    ? [own]
-    : await tx
-        .select({ id: chatMessages.id, threadId: chatMessages.threadId })
-        .from(chatBridgePosts)
-        .innerJoin(chatMessages, eq(chatMessages.id, chatBridgePosts.messageId))
-        .where(
-          and(eq(chatBridgePosts.bridgeId, bridge.id), eq(chatBridgePosts.externalId, externalId)),
-        )
-        .limit(1);
-
-  return root ? (root.threadId ?? root.id) : null;
-};
-
 export const sendChoices = async (
   orgId: string,
   bridge: typeof chatBridges.$inferSelect,
-  threadExternalId: string,
-  names: string[],
+  choices: { names: string[]; threadExternalId: string | null; replyTo: string },
 ) => {
   const keys = await withOrg(orgId, async (tx) => (await bridgeKeys(tx, bridge)).keys);
 
@@ -106,11 +71,11 @@ export const sendChoices = async (
     .send(
       { keys, externalChannelId: bridge.externalChannelId },
       {
-        text: `Mention an AI employee by name: ${names.map((name) => `@${name}`).join(', ')}`,
+        text: `Mention an AI employee by name: ${choices.names.map((name) => `@${name}`).join(', ')}`,
         name: 'erxes',
         avatarUrl: null,
-        replyTo: null,
-        threadExternalId,
+        replyTo: choices.replyTo,
+        threadExternalId: choices.threadExternalId,
         files: [],
         notedFiles: [],
         links: [],

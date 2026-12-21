@@ -2,12 +2,16 @@ import type { CHAT_BRIDGE_PROVIDERS } from '@erxes/core-db/enums';
 import { GatewayError } from '@erxes/plugin-sdk/integrations';
 import { z } from 'zod';
 import { OutboundError } from '~/lib/outbound';
+import { logger } from '~/logger';
 import {
+  cannotReach,
   DISCORD_FILE_MAX_BYTES,
   call as discordCall,
   deletePosted as discordDelete,
   deleteTheirs as discordDeleteTheirs,
   editPosted as discordEdit,
+  ensureThread,
+  forgetThread,
   keys as discordKeys,
   postAs as discordPost,
 } from '~/modules/integrations/apps/discordApi';
@@ -23,6 +27,8 @@ import {
   keys as telegramKeys,
 } from '~/modules/integrations/apps/telegramApi';
 import { keys as webhookKeys, postToApp } from '~/modules/integrations/apps/webhookApp';
+
+const log = logger.child({ component: 'chat-bridge-senders' });
 
 export type Provider = (typeof CHAT_BRIDGE_PROVIDERS)[number];
 
@@ -74,9 +80,11 @@ const quoted = (message: Outgoing, linkOf = plainLink) => {
 const slackEscaped = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
+const unquoted = (message: Outgoing) => ({ ...message, replyTo: null });
+
 const slackText = (message: Outgoing) =>
   quoted(
-    message.threadExternalId ? { ...message, replyTo: null } : message,
+    message.threadExternalId ? unquoted(message) : message,
     (link) => `<${link.url}|${slackEscaped(link.title)}>`,
   );
 
@@ -108,8 +116,33 @@ interface Driver {
    * Deletes a message in the app: the copy erxes posted, or (`theirs`) one written there,
    * where the connection may delete other people's messages.
    */
-  remove?(bridge: Bridged, externalId: string, theirs: boolean): Promise<unknown>;
+  remove?(bridge: Bridged, removed: Removed): Promise<unknown>;
 }
+
+interface Removed {
+  externalId: string;
+  threadExternalId: string | null;
+  theirs: boolean;
+}
+
+const inThreadOrChannel = async <T>(
+  { channelId, threadExternalId }: { channelId: string; threadExternalId: string | null },
+  inThread: (threadId: string) => Promise<T>,
+  inChannel: () => Promise<T>,
+) => {
+  if (!threadExternalId) return inChannel();
+
+  try {
+    return await inThread(threadExternalId);
+  } catch (error) {
+    if (!cannotReach(error)) throw error;
+
+    log.info({ err: error, channelId, threadExternalId }, 'chat bridge: not in the Discord thread');
+    forgetThread(channelId, threadExternalId);
+
+    return inChannel();
+  }
+};
 
 /** Telegram's text: the writer's name above it, as a bot can't post under another name. */
 const telegramText = (message: Outgoing) => `${message.name}:\n${quoted(message)}`.slice(0, 4096);
@@ -133,17 +166,28 @@ export const DRIVERS: Record<Provider, Driver> = {
     edit: ({ keys, externalChannelId }, ts, message) =>
       slackEdit(slackKeys.parse(keys), channelOf(externalChannelId), ts, slackText(message)),
     // A bot deletes only its own messages in Slack.
-    remove: ({ keys, externalChannelId }, ts, theirs) =>
+    remove: ({ keys, externalChannelId }, { externalId, theirs }) =>
       theirs
         ? Promise.resolve()
-        : slackDelete(slackKeys.parse(keys), channelOf(externalChannelId), ts),
+        : slackDelete(slackKeys.parse(keys), channelOf(externalChannelId), externalId),
   },
   discord: {
-    send: ({ keys, externalChannelId }, message) =>
-      discordPost(discordKeys.parse(keys), channelOf(externalChannelId), {
-        ...message,
-        text: quoted(message),
-      }),
+    send: ({ keys, externalChannelId }, message) => {
+      const bot = discordKeys.parse(keys);
+      const channelId = channelOf(externalChannelId);
+
+      return inThreadOrChannel(
+        { channelId, threadExternalId: message.threadExternalId },
+        async (root) =>
+          discordPost(
+            bot,
+            channelId,
+            { ...message, text: quoted(unquoted(message)) },
+            await ensureThread(bot, channelId, root, message.replyTo ?? ''),
+          ),
+        () => discordPost(bot, channelId, { ...message, text: quoted(message) }),
+      );
+    },
     fileMaxBytes: DISCORD_FILE_MAX_BYTES,
     reach: ({ keys, externalChannelId }) =>
       discordCall(
@@ -152,14 +196,30 @@ export const DRIVERS: Record<Provider, Driver> = {
         `/channels/${encodeURIComponent(channelOf(externalChannelId))}`,
         z.unknown(),
       ),
-    edit: ({ keys, externalChannelId }, id, message) =>
-      discordEdit(discordKeys.parse(keys), channelOf(externalChannelId), id, quoted(message)),
-    remove: ({ keys, externalChannelId }, id, theirs) =>
-      (theirs ? discordDeleteTheirs : discordDelete)(
-        discordKeys.parse(keys),
-        channelOf(externalChannelId),
-        id,
-      ),
+    edit: ({ keys, externalChannelId }, messageId, message) => {
+      const bot = discordKeys.parse(keys);
+      const channelId = channelOf(externalChannelId);
+
+      return inThreadOrChannel(
+        { channelId, threadExternalId: message.threadExternalId },
+        (threadId) =>
+          discordEdit(bot, { channelId, threadId, messageId }, quoted(unquoted(message))),
+        () => discordEdit(bot, { channelId, threadId: null, messageId }, quoted(message)),
+      );
+    },
+    remove: ({ keys, externalChannelId }, { externalId, threadExternalId, theirs }) => {
+      const bot = discordKeys.parse(keys);
+      const channelId = channelOf(externalChannelId);
+
+      const removeIn = (threadId: string | null) =>
+        (theirs ? discordDeleteTheirs : discordDelete)(bot, {
+          channelId,
+          threadId,
+          messageId: externalId,
+        });
+
+      return inThreadOrChannel({ channelId, threadExternalId }, removeIn, () => removeIn(null));
+    },
   },
   telegram: {
     send: async ({ keys, externalChannelId }, message) =>
@@ -181,10 +241,10 @@ export const DRIVERS: Record<Provider, Driver> = {
         text: telegramText(message),
       }),
     // A group's admin bot deletes anyone's messages; otherwise only its own.
-    remove: ({ keys, externalChannelId }, id) =>
+    remove: ({ keys, externalChannelId }, { externalId }) =>
       telegramCall(telegramKeys.parse(keys), 'deleteMessage', z.unknown(), {
         chat_id: channelOf(externalChannelId),
-        message_id: telegramId(id),
+        message_id: telegramId(externalId),
       }),
   },
   webhook: {

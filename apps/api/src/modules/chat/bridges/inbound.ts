@@ -1,44 +1,27 @@
-import type { ChatExternalAuthor } from '@erxes/core-db';
 import {
   chatBridgePosts,
   chatBridges,
   chatChannels,
   chatMessages,
+  type Db,
   enterScope,
   events,
+  integrationSubscriptions,
   system,
   withOrg,
 } from '@erxes/core-db';
-import { GatewayError, Text } from '@erxes/plugin-sdk/integrations';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import {
-  botUserId,
-  keys as slackKeys,
-  type SlackKeys,
-  slackPerson,
-} from '~/modules/integrations/apps/slackApi';
-import { slackPlainText, slackUserIds } from '~/modules/integrations/apps/slackText';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from '../messageEffects';
-import { insertMessage } from '../messageWrites';
+import { insertMessage, type SavedMessage } from '../messageWrites';
 import { CHAT_INBOUND_QUEUE } from '../names';
-import { asked, sendChoices, threadOf } from './bridgedAsks';
+import { asked, sendChoices } from './bridgedAsks';
 import { bridgeKeys } from './bridges.service';
-import { copyFiles, RemoteFile } from './inboundFiles';
+import { type Incoming, incomingOf } from './incoming';
+import { copyFiles } from './inboundFiles';
 import type { Provider } from './senders';
-
-/** A message another app sent over a bridge. */
-interface Incoming {
-  externalId: string;
-  text: string;
-  author: ChatExternalAuthor;
-  files: RemoteFile[];
-  threadExternalId: string | null;
-  mentionsBot: boolean;
-}
-
-const UNTHREADED = { threadExternalId: null, mentionsBot: false };
+import { externalThreadsOf, threadOf } from './threads';
 
 /** What chat keeps of it: its text, and its files once copied into erxes. */
 interface Received {
@@ -47,6 +30,19 @@ interface Received {
 }
 
 const MAX_TEXT = 8000;
+
+const choicesFor = async (
+  tx: Db,
+  bridge: typeof chatBridges.$inferSelect,
+  message: SavedMessage,
+  names: string[],
+) => {
+  if (!names.length || !bridge.asksAs || bridge.direction !== 'both') return null;
+
+  const threads = await externalThreadsOf(tx, message.threadId ?? message.id);
+
+  return { names, threadExternalId: threads.get(bridge.id) ?? null, replyTo: message.body };
+};
 
 /**
  * Saves a bridged app's message in its channel and relays it to the channel's other bridges.
@@ -79,14 +75,18 @@ const receiveBridged = (
 
       const text = received.text.trim().slice(0, MAX_TEXT);
 
-      if (!found || !text) return [];
+      if (!found || !text) return null;
 
       const { mentions, choices } = await asked(tx, found.channel.id, {
         text,
         mentionsBot: incoming.mentionsBot,
       });
 
-      const threadId = await threadOf(tx, found.bridge, incoming.threadExternalId);
+      const threadId = await threadOf(
+        tx,
+        found.bridge,
+        incoming.threadExternalId ?? incoming.replyToExternalId,
+      );
 
       const message = await insertMessage(tx, {
         channelId: found.channel.id,
@@ -107,158 +107,18 @@ const receiveBridged = (
         .set({ lastReceivedAt: new Date() })
         .where(eq(chatBridges.id, bridgeId));
 
-      if (message && incoming.threadExternalId && !threadId)
+      if (!message) return null;
+
+      if (incoming.threadExternalId && !threadId)
         await tx
           .insert(chatBridgePosts)
           .values({ bridgeId, messageId: message.id, externalId: incoming.threadExternalId });
 
-      if (message) await afterSend(tx, found.channel, message);
+      await afterSend(tx, found.channel, message);
 
-      return message && found.bridge.asksAs && found.bridge.direction === 'both' ? choices : [];
+      return choicesFor(tx, found.bridge, message, choices);
     }),
   );
-
-const picture = (url: string | undefined) => (url ? { avatarUrl: url } : {});
-
-const SlackPayload = z.object({
-  channelId: z.string(),
-  userId: z.string(),
-  text: z.string(),
-  messageTs: z.string(),
-  threadTs: z.string().optional(),
-  botUserId: z.string().optional(),
-});
-
-const MAX_NAMED = 20;
-
-const theBot = (bot: SlackKeys, message: z.output<typeof SlackPayload>) =>
-  message.botUserId
-    ? Promise.resolve(message.botUserId)
-    : botUserId(bot).catch((error: unknown) => {
-        if (error instanceof GatewayError) return null;
-
-        throw error;
-      });
-
-const slackIncoming = async (message: z.output<typeof SlackPayload>, bot: SlackKeys) => {
-  const named = slackUserIds(message.text);
-  const ids = [...new Set([message.userId, ...named.slice(0, MAX_NAMED)])];
-
-  const people = new Map(
-    await Promise.all(ids.map(async (id) => [id, await slackPerson(bot, id)] as const)),
-  );
-
-  const botId = named.length ? await theBot(bot, message) : null;
-
-  return {
-    externalId: message.messageTs,
-    text: slackPlainText(
-      message.text,
-      new Map([...people].map(([id, person]) => [id, person.name])),
-    ),
-    author: people.get(message.userId) ?? { name: message.userId },
-    files: [],
-    threadExternalId:
-      message.threadTs && message.threadTs !== message.messageTs ? message.threadTs : null,
-    mentionsBot: botId !== null && named.includes(botId),
-  };
-};
-
-const DiscordPayload = z.object({
-  channelId: z.string(),
-  messageId: z.string(),
-  text: z.string(),
-  userName: z.string(),
-  avatarUrl: z.string().optional(),
-  attachments: z.array(RemoteFile).default([]),
-});
-
-const TelegramPayload = z.object({
-  chatId: Text,
-  messageId: Text,
-  text: z.string().optional(),
-  fromIsBot: z.boolean().optional(),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-  fromUsername: z.string().optional(),
-  authorSignature: z.string().optional(),
-  chatTitle: z.string().optional(),
-});
-
-const WebhookPayload = z.object({
-  messageId: Text,
-  text: z.string(),
-  userName: z.string(),
-  avatarUrl: z.string().optional(),
-});
-
-/** The app's channel a message was written in; null for a Webhook connection, which is one. */
-export const channelOfMessage = (provider: Provider, payload: unknown) => {
-  if (provider === 'slack') return SlackPayload.safeParse(payload).data?.channelId;
-
-  if (provider === 'discord') return DiscordPayload.safeParse(payload).data?.channelId;
-
-  if (provider === 'telegram') {
-    const message = TelegramPayload.safeParse(payload).data;
-
-    return message && !message.fromIsBot ? message.chatId : undefined;
-  }
-
-  return null;
-};
-
-const telegramName = (message: z.output<typeof TelegramPayload>) =>
-  [message.firstName, message.lastName].filter(Boolean).join(' ') ||
-  message.fromUsername ||
-  message.authorSignature ||
-  message.chatTitle ||
-  'Telegram';
-
-/** The message as chat keeps it; Slack is asked who wrote it (`users:read`). */
-const incomingOf = async (
-  provider: Provider,
-  payload: unknown,
-  keys: () => Promise<unknown>,
-): Promise<Incoming | null> => {
-  if (provider === 'slack')
-    return slackIncoming(SlackPayload.parse(payload), slackKeys.parse(await keys()));
-
-  if (provider === 'discord') {
-    const message = DiscordPayload.parse(payload);
-
-    return {
-      externalId: message.messageId,
-      text: message.text,
-      author: { name: message.userName, ...picture(message.avatarUrl) },
-      files: message.attachments,
-      ...UNTHREADED,
-    };
-  }
-
-  if (provider === 'telegram') {
-    const message = TelegramPayload.parse(payload);
-
-    return message.text
-      ? {
-          externalId: `${message.chatId}:${message.messageId}`,
-          text: message.text,
-          author: { name: telegramName(message) },
-          files: [],
-          ...UNTHREADED,
-        }
-      : null;
-  }
-
-  const message = WebhookPayload.parse(payload);
-
-  return {
-    externalId: message.messageId,
-    text: message.text,
-    author: { name: message.userName, ...picture(message.avatarUrl) },
-    files: [],
-    ...UNTHREADED,
-  };
-};
 
 /** Whether the message already came in (an app's retry, or this job's): its files aren't copied again. */
 const alreadyIn = (orgId: string, bridge: { channelId: string }, provider: Provider, id: string) =>
@@ -300,9 +160,17 @@ export const chatInboundJob = defineJob({
   async handle({ orgId, payload }) {
     const found = await withOrg(orgId, async (tx) => {
       const [row] = await tx
-        .select({ payload: events.payload, bridge: chatBridges })
+        .select({
+          payload: events.payload,
+          bridge: chatBridges,
+          botUserId: integrationSubscriptions.externalId,
+        })
         .from(events)
         .innerJoin(chatBridges, eq(chatBridges.id, payload.bridgeId))
+        .leftJoin(
+          integrationSubscriptions,
+          eq(integrationSubscriptions.id, chatBridges.subscriptionId),
+        )
         .where(eq(events.id, payload.eventId))
         .limit(1);
 
@@ -311,9 +179,9 @@ export const chatInboundJob = defineJob({
 
     if (!found) return;
 
-    const { bridge } = found;
+    const { bridge, botUserId } = found;
 
-    const incoming = await incomingOf(bridge.provider, found.payload, async () =>
+    const incoming = await incomingOf({ ...bridge, botUserId }, found.payload, async () =>
       withOrg(orgId, async (tx) => (await bridgeKeys(tx, bridge)).keys),
     );
 
@@ -326,7 +194,6 @@ export const chatInboundJob = defineJob({
       fileIds,
     });
 
-    if (choices.length)
-      await sendChoices(orgId, bridge, incoming.threadExternalId ?? incoming.externalId, choices);
+    if (choices) await sendChoices(orgId, bridge, choices);
   },
 });
