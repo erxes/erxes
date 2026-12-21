@@ -154,20 +154,37 @@ describe('Product › Stock tab', { timeout: 20_000 }, () => {
   it('lists the moves behind the stock, newest first, with their plugin, document and place', async () => {
     serveStock();
 
-    await tab('RC-1001');
+    await tab('Accounting · Receipt');
 
     expect(callsTo('GET', '/stock-moves')[0]?.query.get('productId')).toBe(PRODUCT_ID);
-    expect(document.body.textContent).toContain('Accounting · receipt RC-1001');
     expect(document.body.textContent).toContain('+10');
     expect(document.body.textContent).toContain('Ulaanbaatar · Pharmacy · Shelf A1 · L2099-03');
-    expect(document.body.textContent).toContain('ecommerce · order ORD-78');
+    expect(document.body.textContent).toContain('ecommerce · Order');
+    // A record's id says nothing to a member.
+    expect(document.body.textContent).not.toMatch(/RC-1001|ORD-78/);
     expect(document.body.textContent).toContain('reserved +2');
+  });
+
+  it('names core’s own documents, and one it has no word for, without raw types', async () => {
+    serveStock();
+    answers.set('GET /stock-moves', () =>
+      page([
+        move({ id: 'move-opening-0001', source: 'core', docType: 'opening', count: 12 }),
+        move({ id: 'move-set-00000001', docType: 'inventorySet', count: 1 }),
+        move({ id: 'move-custom-00001', docType: 'scrap_note', count: -1 }),
+      ]),
+    );
+
+    await tab('erxes · Opening stock');
+
+    expect(document.body.textContent).toContain('Accounting · Stock set');
+    expect(document.body.textContent).toContain('Accounting · Scrap note');
   });
 
   it('shows one place’s moves, the place with no branch by `_`, and goes back to all', async () => {
     serveStock();
 
-    await tab('RC-1001');
+    await tab('Accounting · Receipt');
     await vi.waitFor(() => expect(buttonsNamed('Moves here')).toHaveLength(2));
 
     const [pharmacy, none] = buttonsNamed('Moves here');
