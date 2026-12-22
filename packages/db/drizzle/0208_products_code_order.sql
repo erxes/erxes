@@ -1,1 +1,1 @@
-CREATE INDEX IF NOT EXISTS "core_products_org_code_idx" ON "core_products" USING btree ("org_id","code" collate "C","id");
+CREATE INDEX IF NOT EXISTS "core_products_org_code_idx" ON "core_products" USING btree ("org_id",(("code" collate "C") is null),"code" collate "C","id");

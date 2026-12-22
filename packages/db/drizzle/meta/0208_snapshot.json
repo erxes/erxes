@@ -1,5 +1,5 @@
 {
-  "id": "cf07516b-b157-467f-9d39-943487b513bc",
+  "id": "8456c9cd-e135-4ccf-82c7-328ee5fe0455",
   "prevId": "a7851945-f2a2-466f-acf0-42147bb90cf7",
   "version": "7",
   "dialect": "postgresql",
@@ -9319,6 +9319,12 @@
               "expression": "org_id",
               "isExpression": false,
               "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "((\"code\" collate \"C\") is null)",
+              "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {

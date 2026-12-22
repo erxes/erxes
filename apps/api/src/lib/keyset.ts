@@ -4,7 +4,7 @@ import type { SQL, Subquery } from 'drizzle-orm';
 import { and, count, eq, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { fail } from '~/http/errors';
-import { sortedWalk } from './sortedWalk';
+import { blankSort, type SortedCursor, sortedWalk } from './sortedWalk';
 
 export interface KeysetSource {
   /** A table, or a subquery whose `id` and `createdAt` are its own fields. */
@@ -61,7 +61,7 @@ export const wholeList = async <Row>(fetch: (limit: number) => Promise<Row[]>) =
  * `sort`. Newest first reads its exact reverse going backward, so the page comes from the index
  * either way.
  */
-const walkOf = (source: KeysetSource, query: CursorQuery, cursor: string | undefined) => {
+const walkOf = (source: KeysetSource, query: CursorQuery, cursor: SortedCursor | undefined) => {
   const { table, id, createdAt, sort } = source;
 
   if (sort) {
@@ -76,7 +76,7 @@ const walkOf = (source: KeysetSource, query: CursorQuery, cursor: string | undef
   const inclusive = query.cursorMode === 'inclusive';
 
   const position = (operator: '<' | '<=' | '>' | '>=') =>
-    sql`(${createdAt}, ${id}) ${sql.raw(operator)} (select ${createdAt}, ${id} from ${table} where ${id} = ${cursor})`;
+    sql`(${createdAt}, ${id}) ${sql.raw(operator)} (select ${createdAt}, ${id} from ${table} where ${id} = ${cursor?.id})`;
 
   const pageSide = forward ? (inclusive ? '<=' : '<') : inclusive ? '>=' : '>';
   const otherSide = forward ? (inclusive ? '>' : '>=') : inclusive ? '<' : '<=';
@@ -109,6 +109,24 @@ const countRows = async (
         )
       ).rows
     : client.select({ total: count() }).from(source.table).where(where);
+};
+
+/**
+ * The cursor's record as a sorted walk needs it: whether it has no sort value, which picks the
+ * walk's condition. Newest first and a missing record need nothing read.
+ */
+const cursorOf = async (
+  client: Db,
+  source: KeysetSource,
+  cursor: string,
+): Promise<SortedCursor> => {
+  if (!source.sort) return { id: cursor, blank: false };
+
+  const { rows } = await client.execute<{ blank: boolean }>(
+    sql`select ${blankSort(source.sort.expr)} as blank from ${source.table} where ${source.id} = ${cursor}`,
+  );
+
+  return { id: cursor, blank: rows[0]?.blank ?? false };
 };
 
 /**
@@ -147,7 +165,7 @@ export const keysetPage = async <Row extends { id: string }>(
   const forward = query.direction === 'forward';
   const inclusive = query.cursorMode === 'inclusive';
 
-  let cursor = query.cursor;
+  let cursor = query.cursor ? await cursorOf(client, source, query.cursor) : undefined;
 
   // Rows on the other side of the cursor: the page has a neighbour that way.
   let before = false;
@@ -156,7 +174,7 @@ export const keysetPage = async <Row extends { id: string }>(
     const around = await aroundCursor(
       client,
       table,
-      and(scope, eq(sql`${id}`, cursor)),
+      and(scope, eq(sql`${id}`, cursor.id)),
       and(where, walkOf(source, query, cursor).back),
     );
 

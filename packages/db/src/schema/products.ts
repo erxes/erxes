@@ -135,8 +135,14 @@ export const products = pgTable(
       .where(sql`${table.code} IS NOT NULL`),
     // Newest first, as search reads products, so a page reads it instead of sorting.
     index('core_products_org_created_idx').on(table.orgId, table.createdAt.desc(), table.id.desc()),
-    // In the list's order (by code in code point order, then id), so a page reads it instead of sorting.
-    index('core_products_org_code_idx').on(table.orgId, sql`${table.code} collate "C"`, table.id),
+    // In the list's order (those without a code last, by code in code point order, then id), so a
+    // page reads its range instead of sorting or skipping the rows before it.
+    index('core_products_org_code_idx').on(
+      table.orgId,
+      sql`((${table.code} collate "C") is null)`,
+      sql`${table.code} collate "C"`,
+      table.id,
+    ),
     // Search: "contains" on the names and the code. Each branch of the search has an index, so
     // Postgres ORs them instead of reading every product.
     index('core_products_name_trgm_idx').using('gin', table.name.op('gin_trgm_ops')),
