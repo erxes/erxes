@@ -54,8 +54,8 @@ export const EBARIMT_PAPER_SIZES = ['58mm', '80mm', 'a4'] as const;
 export const EBARIMT_TAXPAYER_URL = 'https://ebarimt-bridge.erkhet.biz';
 
 /**
- * The tax office's sign-in (ITC's Keycloak realm) and eBarimt API a config's purchases come from:
- * the live ones, and the test ones with the tax office's test user and key.
+ * The tax office's sign-in (ITC's Keycloak realm) and eBarimt API a config's purchases and sales
+ * come from: the live ones, and the test ones with the tax office's test user and key.
  */
 export const EBARIMT_ITC_ENVIRONMENTS = {
   production: {
@@ -71,5 +71,8 @@ export const EBARIMT_ITC_ENVIRONMENTS = {
 /** The zone eBarimt writes its dates and counts its days in. */
 export const EBARIMT_TIME_ZONE = 'Asia/Ulaanbaatar';
 
-/** A purchase fetch: still asking eBarimt, done, or stopped by an error. */
-export const EBARIMT_PURCHASE_FETCH_STATUSES = ['running', 'done', 'failed'] as const;
+/**
+ * Which of a company's sales bills eBarimt lists (`getSalesTotalData`'s `status`, by position):
+ * every bill, the ones to businesses, to people (with a lottery), invoices, and batch heads.
+ */
+export const EBARIMT_ITC_SALE_KINDS = ['all', 'b2b', 'b2c', 'invoice', 'batch'] as const;

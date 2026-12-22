@@ -1187,7 +1187,7 @@
       "programs": "Programs",
       "product-rules": "Product rules",
       "product-groups": "Product groups",
-      "purchases": "Purchases"
+      "itc": "ITC"
     },
     "name": {
       "ebarimt": "eBarimt",
@@ -1412,8 +1412,8 @@
         "removed-config": "Removed config",
         "empty": "No rules: every product is taxed as its config says."
       },
-      "purchases": {
-        "help": "The bills other merchants issued to the company, as eBarimt holds them. Pick the days and fetch: new bills are added and known ones updated.",
+      "itc": {
+        "help": "Link the company’s eBarimt user at the tax office (ITC). Plugins then read the bills other merchants issued to it and the ones it issued from any system: accounting matches them to its entries.",
         "config": "Config",
         "environment": "Environment",
         "production": "Live",
@@ -1431,29 +1431,9 @@
         "cancel": "Cancel",
         "change": "Change",
         "unlink": "Unlink",
-        "unlink-confirm": "Forget the eBarimt user? The purchases fetched stay.",
+        "unlink-confirm": "Forget the eBarimt user? Plugins stop reading purchases and sales; what they read stays.",
         "not-linked": "Someone who sets integrations up links the company’s eBarimt user first.",
-        "linked-as": "Fetched as {{username}}",
-        "days": "Days",
-        "fetch": "Fetch from eBarimt",
-        "fetch-failed": "Could not fetch",
-        "running": "Fetching {{days}}: {{count}} bills so far",
-        "failed": "Fetching {{days}} stopped: {{error}}",
-        "done": "Fetched {{count}} bills for {{days}}, {{when}}",
-        "empty": "No purchases for these days",
-        "empty-description": "Fetch them from eBarimt to see the bills sellers issued to the company.",
-        "search": "Bill, seller number or name",
-        "count_one": "{{count}} bill",
-        "count_other": "{{count}} bills",
-        "date": "Date",
-        "seller": "Seller",
-        "seller-reg-no": "Seller number",
-        "bill": "Bill (ДДТД)",
-        "type": "Type",
-        "vat": "VAT",
-        "city-tax": "City tax",
-        "total": "Total",
-        "more": "Show more"
+        "linked-as": "Read as {{username}}"
       },
       "product-groups": {
         "help": "A main product sold with its sub product goes on the receipt as one line: as many pairs as both lines hold, priced together. What is left of either stays on its own line. Groups apply in order.",

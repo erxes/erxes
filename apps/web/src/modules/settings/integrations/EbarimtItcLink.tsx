@@ -1,18 +1,22 @@
-import type { EbarimtPurchaseLink } from '@erxes/core-contract';
+import type { EbarimtItcLink, EbarimtSettings } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { EBARIMT_ITC_ENVIRONMENTS } from '@erxes/core-contract/ebarimtValues';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Select, Spinner, useConfirm, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
+import { useCan } from '~/modules/auth/session';
 import { Field } from './EbarimtRuleFields';
 
 type Environment = keyof typeof EBARIMT_ITC_ENVIRONMENTS;
 
 const ENVIRONMENTS = ['production', 'staging'] as const satisfies Environment[];
 
+const KEYS = { keyPrefix: 'integrations.ebarimt.itc' } as const;
+
 /** The tax office's environment a link's addresses are, else the live one. */
-const environmentOf = (link: EbarimtPurchaseLink | null): Environment =>
+const environmentOf = (link: EbarimtItcLink | null): Environment =>
   link?.authUrl === EBARIMT_ITC_ENVIRONMENTS.staging.authUrl ? 'staging' : 'production';
 
 /** A text input with its label and hint; `secret` hides what is typed. */
@@ -51,7 +55,7 @@ const EnvironmentField = ({
   value: Environment;
   onChange: (value: Environment) => void;
 }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt.purchases' });
+  const { t } = useTranslation('settings', KEYS);
   const id = useId();
 
   return (
@@ -76,14 +80,14 @@ const EnvironmentField = ({
 };
 
 const useLinkChanged = (ebarimtId: string, onDone: () => void) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt.purchases' });
+  const { t } = useTranslation('settings', KEYS);
   const { toast } = useToast();
   const client = useQueryClient();
 
   return {
     onSuccess: () => {
       void client.invalidateQueries({
-        queryKey: orpc.ebarimt.purchaseLink.key({ input: { ebarimtId } }),
+        queryKey: orpc.ebarimt.itcLink.key({ input: { ebarimtId } }),
       });
       onDone();
     },
@@ -106,10 +110,10 @@ const LinkForm = ({
   onDone,
 }: {
   ebarimtId: string;
-  link: EbarimtPurchaseLink | null;
+  link: EbarimtItcLink | null;
   onDone: () => void;
 }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt.purchases' });
+  const { t } = useTranslation('settings', KEYS);
   const [environment, setEnvironment] = useState(() => environmentOf(link));
   const [username, setUsername] = useState(link?.username ?? '');
   const [password, setPassword] = useState('');
@@ -117,7 +121,7 @@ const LinkForm = ({
   const [regNo, setRegNo] = useState(link?.regNo ?? '');
 
   const save = useMutation(
-    orpc.ebarimt.savePurchaseLink.mutationOptions(useLinkChanged(ebarimtId, onDone)),
+    orpc.ebarimt.saveItcLink.mutationOptions(useLinkChanged(ebarimtId, onDone)),
   );
 
   const kept = link ? t('kept', 'Leave empty to keep the saved one') : undefined;
@@ -178,13 +182,13 @@ const LinkForm = ({
   );
 };
 
-/** Forgets the eBarimt user, after asking; the purchases fetched stay. */
+/** Forgets the eBarimt user, after asking; what plugins fetched stays theirs. */
 const Unlink = ({ ebarimtId }: { ebarimtId: string }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt.purchases' });
+  const { t } = useTranslation('settings', KEYS);
   const { confirm } = useConfirm();
 
   const remove = useMutation(
-    orpc.ebarimt.removePurchaseLink.mutationOptions(useLinkChanged(ebarimtId, () => undefined)),
+    orpc.ebarimt.removeItcLink.mutationOptions(useLinkChanged(ebarimtId, () => undefined)),
   );
 
   return (
@@ -194,7 +198,10 @@ const Unlink = ({ ebarimtId }: { ebarimtId: string }) => {
       disabled={remove.isPending}
       onClick={() =>
         void confirm({
-          message: t('unlink-confirm', 'Forget the eBarimt user? The purchases fetched stay.'),
+          message: t(
+            'unlink-confirm',
+            'Forget the eBarimt user? Plugins stop reading purchases and sales; what they read stays.',
+          ),
         }).then(() => remove.mutate({ ebarimtId }))
       }
     >
@@ -203,17 +210,17 @@ const Unlink = ({ ebarimtId }: { ebarimtId: string }) => {
   );
 };
 
-/** Who the purchases are fetched as; staff who set integrations up link or change the user. */
-export const PurchaseLinkSection = ({
+/** Who the company's data is read as; staff who set integrations up link or change the user. */
+const LinkSection = ({
   ebarimtId,
   link,
   canManage,
 }: {
   ebarimtId: string;
-  link: EbarimtPurchaseLink | null;
+  link: EbarimtItcLink | null;
   canManage: boolean;
 }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'integrations.ebarimt.purchases' });
+  const { t } = useTranslation('settings', KEYS);
   const [editing, setEditing] = useState(false);
 
   if (canManage && (!link || editing)) {
@@ -234,7 +241,7 @@ export const PurchaseLinkSection = ({
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border px-4 py-3 text-sm">
       <span className="min-w-0 flex-1 truncate">
-        {t('linked-as', 'Fetched as {{username}}', { username: link.username })}
+        {t('linked-as', 'Read as {{username}}', { username: link.username })}
         {environmentOf(link) === 'staging' && ` · ${t('staging', 'Test (staging)')}`}
         {link.regNo && ` · ${t('reg-no', 'Registration number')} ${link.regNo}`}
       </span>
@@ -246,6 +253,56 @@ export const PurchaseLinkSection = ({
           <Unlink ebarimtId={ebarimtId} />
         </>
       )}
+    </div>
+  );
+};
+
+/** One config's link, read as it is saved. */
+const ConfigLink = ({ ebarimtId }: { ebarimtId: string }) => {
+  const canManage = useCan()('integrations.manage');
+  const link = useQuery(orpc.ebarimt.itcLink.queryOptions({ input: { ebarimtId } }));
+
+  return (
+    <QueryState query={link}>
+      {(data) => <LinkSection ebarimtId={ebarimtId} link={data} canManage={canManage} />}
+    </QueryState>
+  );
+};
+
+/**
+ * The company's eBarimt user at the tax office's API (ITC), per config: plugins read the
+ * company's purchases and sales through it (accounting matches them to its entries).
+ */
+export const EbarimtItc = ({ configs }: { configs: EbarimtSettings[] }) => {
+  const { t } = useTranslation('settings', KEYS);
+
+  const [picked, setPicked] = useState(
+    () => (configs.find((config) => config.isDefault) ?? configs[0])?.id ?? '',
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        {t(
+          'help',
+          'Link the company’s eBarimt user at the tax office (ITC). Plugins then read the bills other merchants issued to it and the ones it issued from any system: accounting matches them to its entries.',
+        )}
+      </p>
+      {configs.length > 1 && (
+        <Select value={picked} onValueChange={setPicked}>
+          <Select.Trigger className="w-72" aria-label={t('config', 'Config')}>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Content>
+            {configs.map((config) => (
+              <Select.Item key={config.id} value={config.id}>
+                {config.name} · {config.companyName}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
+      {picked && <ConfigLink key={picked} ebarimtId={picked} />}
     </div>
   );
 };

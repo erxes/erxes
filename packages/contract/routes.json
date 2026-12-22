@@ -4254,53 +4254,53 @@
         }
       }
     },
-    "purchaseLink": {
+    "itcLink": {
       "~orpc": {
         "errorMap": {},
         "meta": {},
         "route": {
           "method": "GET",
-          "path": "/ebarimt/configs/{ebarimtId}/purchase-link"
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
         }
       }
     },
-    "savePurchaseLink": {
+    "saveItcLink": {
       "~orpc": {
         "errorMap": {},
         "meta": {},
         "route": {
           "method": "PUT",
-          "path": "/ebarimt/configs/{ebarimtId}/purchase-link"
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
         }
       }
     },
-    "removePurchaseLink": {
+    "removeItcLink": {
       "~orpc": {
         "errorMap": {},
         "meta": {},
         "route": {
           "method": "DELETE",
-          "path": "/ebarimt/configs/{ebarimtId}/purchase-link"
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
         }
       }
     },
-    "fetchPurchases": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/ebarimt/configs/{ebarimtId}/purchases/fetch"
-        }
-      }
-    },
-    "purchases": {
+    "itcPurchases": {
       "~orpc": {
         "errorMap": {},
         "meta": {},
         "route": {
           "method": "GET",
-          "path": "/ebarimt/configs/{ebarimtId}/purchases"
+          "path": "/ebarimt/configs/{ebarimtId}/itc/purchases"
+        }
+      }
+    },
+    "itcSales": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/sales"
         }
       }
     },

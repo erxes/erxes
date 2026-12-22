@@ -80,7 +80,7 @@ export * from './broadcastSchedules';
 
 export * from './ebarimt';
 
-export * from './ebarimtPurchases';
+export * from './ebarimtItc';
 
 export * from './msdynamics';
 

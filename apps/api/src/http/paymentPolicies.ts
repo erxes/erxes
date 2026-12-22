@@ -66,11 +66,11 @@ export const PAYMENT_ACCESS = {
   'ebarimt.removeProductGroup': needs('integrations.manage'),
   // A plugin taxes its sale's lines as it makes the sale, and keeps the answer.
   'ebarimt.taxInfo': { member: 'any', plugin: 'payments:read' },
-  // The company's purchases: linking its eBarimt user is setting the integration up; fetching
-  // and reading them is seeing its receipts. No plugin reaches them.
-  'ebarimt.purchaseLink': needs('ebarimt.view'),
-  'ebarimt.savePurchaseLink': needs('integrations.manage'),
-  'ebarimt.removePurchaseLink': needs('integrations.manage'),
-  'ebarimt.fetchPurchases': needs('ebarimt.view'),
-  'ebarimt.purchases': needs('ebarimt.view'),
+  // The company's data at ITC: linking its eBarimt user is setting the integration up; reading a
+  // day's purchases or sales is seeing its receipts, and a plugin (accounting) keeps them.
+  'ebarimt.itcLink': { member: 'ebarimt.view', plugin: 'payments:read' },
+  'ebarimt.saveItcLink': needs('integrations.manage'),
+  'ebarimt.removeItcLink': needs('integrations.manage'),
+  'ebarimt.itcPurchases': { member: 'ebarimt.view', plugin: 'payments:read' },
+  'ebarimt.itcSales': { member: 'ebarimt.view', plugin: 'payments:read' },
 } as const;

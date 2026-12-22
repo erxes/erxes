@@ -160,8 +160,8 @@ const PROCEDURE_RULES: Partial<Record<ProcedurePath, KeyNeed['area'] | null>> = 
   'ebarimt.resetPrintTemplate': 'settings',
   'ebarimt.previewPrint': 'settings',
   // The eBarimt user's password and key are entered by a member, never sent by a key.
-  'ebarimt.savePurchaseLink': null,
-  'ebarimt.removePurchaseLink': 'settings',
+  'ebarimt.saveItcLink': null,
+  'ebarimt.removeItcLink': 'settings',
   'users.setPassword': null,
   'users.update': null,
   // Webhooks carry the events' data: where they send it and what is a signed-in member's call.

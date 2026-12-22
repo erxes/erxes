@@ -21,12 +21,12 @@ import {
   updateProductRule,
 } from '~/modules/ebarimt/products.service';
 import {
-  listPurchases,
-  purchaseLink,
-  removePurchaseLink,
-  requestPurchaseFetch,
-  savePurchaseLink,
-} from '~/modules/ebarimt/purchases.service';
+  itcLink,
+  itcPurchases,
+  itcSales,
+  removeItcLink,
+  saveItcLink,
+} from '~/modules/ebarimt/itc.service';
 import { recordReceipt } from '~/modules/ebarimt/recordReceipt.service';
 import { taxInfo } from '~/modules/ebarimt/taxInfo.service';
 import {
@@ -89,15 +89,9 @@ export const ebarimtRouter = {
   removeProductGroup: scoped.ebarimt.removeProductGroup.handler(({ input }) =>
     removeProductGroup(db(), input.id),
   ),
-  purchaseLink: scoped.ebarimt.purchaseLink.handler(({ input }) => purchaseLink(db(), input)),
-  savePurchaseLink: unscoped.ebarimt.savePurchaseLink.handler(({ input }) =>
-    savePurchaseLink(input),
-  ),
-  removePurchaseLink: scoped.ebarimt.removePurchaseLink.handler(({ input }) =>
-    removePurchaseLink(db(), input),
-  ),
-  fetchPurchases: scoped.ebarimt.fetchPurchases.handler(({ input }) =>
-    requestPurchaseFetch(db(), input),
-  ),
-  purchases: scoped.ebarimt.purchases.handler(({ input }) => listPurchases(db(), input)),
+  itcLink: scoped.ebarimt.itcLink.handler(({ input }) => itcLink(db(), input)),
+  saveItcLink: unscoped.ebarimt.saveItcLink.handler(({ input }) => saveItcLink(input)),
+  removeItcLink: scoped.ebarimt.removeItcLink.handler(({ input }) => removeItcLink(db(), input)),
+  itcPurchases: unscoped.ebarimt.itcPurchases.handler(({ input }) => itcPurchases(input)),
+  itcSales: unscoped.ebarimt.itcSales.handler(({ input }) => itcSales(input)),
 };
