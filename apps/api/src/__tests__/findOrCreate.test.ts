@@ -38,6 +38,47 @@ describe('customers for plugins (find or create)', () => {
     expect(audit.data[0]).toMatchObject({ actorType: 'plugin', actorId: 'hr', source: 'hr' });
   });
 
+  it('finds a Mongolian phone with or without +976, the exact spelling first', async () => {
+    const hr = t.hr();
+    const byPhone = (primaryPhone: string) => hr.customers.findOrCreate({ primaryPhone });
+
+    await t.owner().organizations.update({ country: 'MN' });
+
+    const imported = await t.owner().customers.create({ firstName: 'Bold', phones: ['88112233'] });
+
+    const typed = await t
+      .owner()
+      .customers.create({ firstName: 'Saraa', phones: ['+97688445566'] });
+
+    for (const phone of ['88112233', '+976 8811-2233', '97688112233'])
+      expect(await byPhone(phone)).toMatchObject({ created: false, customer: { id: imported.id } });
+
+    expect(await byPhone('88445566')).toMatchObject({ created: false, customer: { id: typed.id } });
+
+    const [one, two] = await Promise.all([byPhone('88990011'), byPhone('+97688990011')]);
+
+    expect(one.customer.id).toBe(two.customer.id);
+    expect([one.created, two.created]).toContain(false);
+
+    const exact = await t.owner().customers.create({ firstName: 'Dorj', phones: ['+97688112233'] });
+
+    expect((await byPhone('+97688112233')).customer.id).toBe(exact.id);
+    expect((await byPhone('88112233')).customer.id).toBe(imported.id);
+
+    expect((await byPhone('+97788112233')).created).toBe(true);
+    expect((await byPhone('8811223')).created).toBe(true);
+  });
+
+  it('keeps +976 and local numbers apart outside Mongolia, where they are other people', async () => {
+    await t.owner().organizations.update({ country: 'DK' });
+
+    const dane = await t.owner().customers.create({ firstName: 'Mette', phones: ['77112233'] });
+    const caller = await t.hr().customers.findOrCreate({ primaryPhone: '+97677112233' });
+
+    expect(caller.created).toBe(true);
+    expect(caller.customer.id).not.toBe(dane.id);
+  });
+
   it('creates a customer known only by name each time, as create does', async () => {
     const hr = t.hr();
 
