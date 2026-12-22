@@ -1186,7 +1186,8 @@
       "keys": "Keys",
       "programs": "Programs",
       "product-rules": "Product rules",
-      "product-groups": "Product groups"
+      "product-groups": "Product groups",
+      "itc": "ITC"
     },
     "name": {
       "ebarimt": "eBarimt",
@@ -1410,6 +1411,29 @@
         "every-config": "Every config",
         "removed-config": "Removed config",
         "empty": "No rules: every product is taxed as its config says."
+      },
+      "itc": {
+        "help": "Link the company’s eBarimt user at the tax office (ITC). Plugins then read the bills other merchants issued to it and the ones it issued from any system: accounting matches them to its entries.",
+        "config": "Config",
+        "environment": "Environment",
+        "production": "Live",
+        "staging": "Test (staging)",
+        "username": "eBarimt user",
+        "username-hint": "The user the company signs in to eBarimt with",
+        "password": "Password",
+        "api-key": "API key",
+        "api-key-hint": "The tax office issues it on a letter from the company",
+        "kept": "Leave empty to keep the saved one",
+        "reg-no": "Registration number",
+        "reg-no-hint": "Only when the user signs in for several companies",
+        "link": "Sign in and save",
+        "link-failed": "Could not link the eBarimt user",
+        "cancel": "Cancel",
+        "change": "Change",
+        "unlink": "Unlink",
+        "unlink-confirm": "Forget the eBarimt user? Plugins stop reading purchases and sales; what they read stays.",
+        "not-linked": "Someone who sets integrations up links the company’s eBarimt user first.",
+        "linked-as": "Read as {{username}}"
       },
       "product-groups": {
         "help": "A main product sold with its sub product goes on the receipt as one line: as many pairs as both lines hold, priced together. What is left of either stays on its own line. Groups apply in order.",

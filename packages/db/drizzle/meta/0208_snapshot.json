@@ -1,5 +1,5 @@
 {
-  "id": "8456c9cd-e135-4ccf-82c7-328ee5fe0455",
+  "id": "3f00f235-93c3-4847-94d0-0581d5a3fd6f",
   "prevId": "a7851945-f2a2-466f-acf0-42147bb90cf7",
   "version": "7",
   "dialect": "postgresql",
@@ -9312,39 +9312,6 @@
           "method": "btree",
           "with": {}
         },
-        "core_products_org_code_idx": {
-          "name": "core_products_org_code_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "((\"code\" collate \"C\") is null)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "\"code\" collate \"C\"",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "core_products_name_trgm_idx": {
           "name": "core_products_name_trgm_idx",
           "columns": [
@@ -18332,6 +18299,135 @@
           "value": "\"core_ebarimt_settings\".\"vat_percent\" >= 0 AND \"core_ebarimt_settings\".\"vat_percent\" <= 100 AND \"core_ebarimt_settings\".\"city_tax_percent\" >= 0 AND \"core_ebarimt_settings\".\"city_tax_percent\" <= 100"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.core_ebarimt_itc_links": {
+      "name": "core_ebarimt_itc_links",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "settings_id": {
+          "name": "settings_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth_url": {
+          "name": "auth_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'https://auth.itc.gov.mn/auth/realms/ITC'"
+        },
+        "api_url": {
+          "name": "api_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'https://api.ebarimt.mn'"
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reg_no": {
+          "name": "reg_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "secret_id": {
+          "name": "secret_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "core_ebarimt_itc_links_org_id_fkey": {
+          "name": "core_ebarimt_itc_links_org_id_fkey",
+          "tableFrom": "core_ebarimt_itc_links",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_ebarimt_itc_links_settings_fkey": {
+          "name": "core_ebarimt_itc_links_settings_fkey",
+          "tableFrom": "core_ebarimt_itc_links",
+          "tableTo": "core_ebarimt_settings",
+          "columnsFrom": [
+            "org_id",
+            "settings_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_ebarimt_itc_links_secret_id_fkey": {
+          "name": "core_ebarimt_itc_links_secret_id_fkey",
+          "tableFrom": "core_ebarimt_itc_links",
+          "tableTo": "core_secrets",
+          "columnsFrom": [
+            "secret_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "core_ebarimt_itc_links_pkey": {
+          "name": "core_ebarimt_itc_links_pkey",
+          "columns": [
+            "org_id",
+            "settings_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.core_msd_orders": {
