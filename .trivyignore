@@ -1,0 +1,5 @@
+# Vulnerabilities the image scan in ci.yml skips: each with why, and when to drop it.
+
+# parse5 7.3.0, through cheerio 1.2.0 (core's own and juice's), which needs parse5 ^7. The fix is
+# only in parse5 8.1.1. Drop it once a cheerio release takes parse5 8.
+CVE-2026-133245
