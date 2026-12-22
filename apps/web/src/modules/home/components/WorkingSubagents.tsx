@@ -17,14 +17,7 @@ const Dot = () => (
  * Under the assistant (`actsAs` null) or an AI employee in the rail: the temporary sub-agents at
  * work in the member's chats with it, each opening its live session. Gone once all have ended.
  */
-export const WorkingSubagents = ({
-  actsAs,
-  agentId,
-}: {
-  actsAs: string | null;
-  /** The AI employee whose page a session opens on; the assistant's page without one. */
-  agentId?: string | undefined;
-}) => {
+export const WorkingSubagents = ({ actsAs }: { actsAs: string | null }) => {
   const { t } = useTranslation(HOME_NS);
   const { pathname, search } = useLocation();
   const working = (useActiveSubagents().data ?? []).filter((row) => row.actsAs === actsAs);
@@ -44,10 +37,7 @@ export const WorkingSubagents = ({
       <Collapsible.Panel>
         <Sidebar.Sub ruled>
           {working.map(({ id, threadId, conversationId, title }) => {
-            const to =
-              agentId === undefined
-                ? paths.assistantSubagent(threadId, conversationId)
-                : paths.aiTeam.subagent(agentId, threadId, conversationId);
+            const to = paths.assistantSubagent(threadId, conversationId);
 
             return (
               <Sidebar.SubItem key={id}>

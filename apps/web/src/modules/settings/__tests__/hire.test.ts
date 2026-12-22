@@ -56,7 +56,7 @@ const open = async () => {
       createElement(Route, { path: '/ai-team/new', element: createElement(NewAgentPage) }),
       createElement(Route, {
         path: '/ai-team/:id',
-        element: createElement('p', null, 'Its chat'),
+        element: createElement('p', null, 'Its profile'),
       }),
     ),
   );
@@ -69,11 +69,11 @@ const hireOwn = () =>
   );
 
 describe('hiring an AI employee', () => {
-  it('hires a ready role with its own name and face, and opens its chat', async () => {
+  it('hires a ready role with its own name and face, and opens its profile', async () => {
     const page = await open();
 
     await press('Hire Sales assistant');
-    await vi.waitFor(() => expect(page.textContent).toBe('Its chat'));
+    await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
     expect(window.location.pathname).toBe(`/ai-team/${EMPLOYEE.id}`);
     expect(hired).toEqual([
@@ -98,7 +98,7 @@ describe('hiring an AI employee', () => {
     await vi.waitFor(() => expect(button('Violet')).toBeDefined());
     await press('Violet');
     await act(async () => hireOwn()?.click());
-    await vi.waitFor(() => expect(page.textContent).toContain('Its chat'));
+    await vi.waitFor(() => expect(page.textContent).toContain('Its profile'));
 
     expect(hired).toEqual([
       expect.objectContaining({

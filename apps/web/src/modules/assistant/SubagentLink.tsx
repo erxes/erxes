@@ -9,24 +9,17 @@ type SessionPath = (conversationId: number) => string;
 
 const SessionPathContext = createContext<SessionPath | null>(null);
 
-/** Says where the sessions of a chat's sub-agents open: on its AI employee's page, or the assistant's. */
 export const SubagentSessions = ({
   threadId,
-  agentId,
   children,
 }: {
   threadId: string | null;
-  /** The AI employee whose page the chat is on. */
-  agentId: string | undefined;
   children?: ReactNode;
 }) => {
   const pathOf: SessionPath | null =
     threadId === null
       ? null
-      : (conversationId) =>
-          agentId === undefined
-            ? paths.assistantSubagent(threadId, conversationId)
-            : paths.aiTeam.subagent(agentId, threadId, conversationId);
+      : (conversationId) => paths.assistantSubagent(threadId, conversationId);
 
   return <SessionPathContext value={pathOf}>{children}</SessionPathContext>;
 };

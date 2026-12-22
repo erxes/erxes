@@ -98,7 +98,7 @@ const AiTeam = () => {
                   <AgentBloub appearance={employee.look} size="sm" dot={employee.dot} />
                   <Person name={employee.name} caption={caption.text} tone={caption.tone} />
                 </Sidebar.MenuButton>
-                <WorkingSubagents actsAs={employee.id} agentId={employee.agentId} />
+                <WorkingSubagents actsAs={employee.id} />
               </Sidebar.MenuItem>
             );
           })}

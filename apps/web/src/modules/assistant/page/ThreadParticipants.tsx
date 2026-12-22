@@ -1,12 +1,10 @@
 import type { AssistantThreadParticipant } from '@erxes/core-contract';
 import { Button, Popover, useFormat } from 'erxes-ui';
-import { useQueryState } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
-import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
-import type { TeamAgent } from '~/modules/assistant/chatAgent';
-import { ParticipantFaces } from '~/modules/assistant/ParticipantFaces';
-import { useThread } from '~/modules/assistant/useThread';
+import { AgentBloub, agentAppearance } from '../AgentBloub';
+import type { TeamAgent } from '../chatAgent';
+import { ParticipantFaces } from '../ParticipantFaces';
 import { useSession } from '~/modules/auth/session';
 
 /** How many faces the button shows; the rest are in the list it opens. */
@@ -48,14 +46,16 @@ const PersonRow = ({ person }: { person: AssistantThreadParticipant }) => {
 };
 
 /** Who wrote in the open chat with an AI employee: their faces, and a list on a click. */
-export const ThreadParticipants = ({ agent }: { agent: TeamAgent }) => {
+export const ThreadParticipants = ({
+  agent,
+  people,
+}: {
+  agent: TeamAgent;
+  people: AssistantThreadParticipant[];
+}) => {
   const { t } = useTranslation('assistant');
-  const [threadId] = useQueryState('thread');
-  const thread = useThread(threadId).data;
 
-  if (!thread?.participants.length || thread.actsAs !== agent.userId) return null;
-
-  const people = thread.participants;
+  if (!people.length) return null;
   const title = t('participants.title', 'Who chatted');
   const count = t('participants.count', '{{count}} people', { count: people.length });
 

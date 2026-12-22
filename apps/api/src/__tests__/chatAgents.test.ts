@@ -24,10 +24,12 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
 
   afterAll(() => model.close());
 
-  it('answers in the thread of the message that mentions it, with the conversation as context', async () => {
+  it('answers a channel mention inline, with the conversation as context', async () => {
     model.script(() => ({ text: 'The release is on **Friday**.' }));
 
-    const channel = await t.owner().chat.create({ name: 'releases', memberIds: [t.ids.member] });
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'releases', memberIds: [t.ids.member, agent.userId] });
 
     await t
       .member()
@@ -41,22 +43,55 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
 
     await settle();
 
-    const thread = await t.owner().chatMessages.thread({ id: asked.id });
-
-    expect(thread.replies).toMatchObject([
-      {
-        userId: agent.userId,
-        body: 'The release is on **Friday**.',
-        person: { kind: 'agent', name: 'Ops desk' },
-        mentions: [t.ids.owner],
-      },
-    ]);
-
+    const page = await t.member().chatMessages.list({ channelId: channel.id });
+    expect(page.data[0]).toMatchObject({
+      userId: agent.userId,
+      body: 'The release is on **Friday**.',
+      person: { kind: 'agent', name: 'Ops desk' },
+      threadId: null,
+      mentions: [],
+    });
+    expect(page.data[1]).toMatchObject({ id: asked.id, replyCount: 0 });
     expect(userTextOf(model.chats().at(-1))).toContain('We froze the branch today');
 
     const { data } = await t.owner().notifications.list({ kind: 'core.chat.mentioned' });
+    expect(data).toEqual([]);
+  });
 
-    expect(data[0]).toMatchObject({ title: 'Ops desk mentioned you in #releases' });
+  it('respects membership, role limits, posting restrictions and removal before a queued reply', async () => {
+    const api = t.owner();
+    const ids = [agent.userId];
+    const restricted = { allowedRoles: ['admin'] };
+    await expect(
+      api.chat.create({ name: 'invalid', memberIds: ids, ...restricted }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    const limited = await api.chat.create({ name: 'limited', ...restricted });
+    await expect(api.chat.addMembers({ id: limited.id, userIds: ids })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    const room = await api.chat.create({ name: 'private', visibility: 'private' });
+
+    const ask = () =>
+      api.chatMessages.send({ channelId: room.id, body: '@Ops desk status?', mentions: ids });
+
+    const before = model.chats().length;
+    await ask();
+    await settle();
+    await api.chat.addMembers({ id: room.id, userIds: ids });
+    await ask();
+    await api.chat.removeMember({ id: room.id, userId: agent.userId });
+    await settle();
+    await api.chat.update({ id: room.id, posting: 'admins' });
+    await api.chat.addMembers({ id: room.id, userIds: ids });
+    await ask();
+    await settle();
+    expect(model.chats()).toHaveLength(before);
+    await api.chat.updateMember({ id: room.id, userId: agent.userId, role: 'admin' });
+    await ask();
+    await settle();
+    expect((await api.chatMessages.list({ channelId: room.id })).data[0]?.userId).toBe(
+      agent.userId,
+    );
   });
 
   it('attaches the files it makes to its answer, for everyone in the conversation', async () => {
@@ -76,10 +111,17 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
       ),
     );
 
-    const channel = await t.owner().chat.create({ name: 'finance', memberIds: [t.ids.member] });
+    const channel = await t
+      .owner()
+      .chat.create({ name: 'finance', posting: 'admins', memberIds: [t.ids.member, agent.userId] });
 
-    const asked = await t.owner().chatMessages.send({
+    const asked = await t
+      .owner()
+      .chatMessages.send({ channelId: channel.id, body: 'Finance reports' });
+
+    await t.member().chatMessages.send({
       channelId: channel.id,
+      threadId: asked.id,
       body: '@Ops desk make me a revenue table',
       mentions: [agent.userId],
     });
@@ -89,7 +131,9 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
     const thread = await t.member().chatMessages.thread({ id: asked.id });
 
     expect(thread.replies).toMatchObject([
+      { userId: t.ids.member },
       {
+        threadId: asked.id,
         userId: agent.userId,
         body: 'Revenue by month is attached.',
         artifacts: [

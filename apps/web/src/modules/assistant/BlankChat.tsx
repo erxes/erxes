@@ -1,32 +1,19 @@
 import type { AssistantRecordType } from '@erxes/core-contract';
 import { AgentHero } from './AgentParts';
-import type { ChatAgent, TeamAgent } from './chatAgent';
-import { EmployeeGreeting, EmployeeStarters } from './EmployeeWelcome';
+import type { ChatAgent } from './chatAgent';
 import { EmptyHero, KeyNotice, Suggestions } from './EmptyState';
 import { PageGreeting, Starters } from './page/Welcome';
 
 /** Who a blank chat is with, and where: the assistant's page greets, its side panel asks. */
 interface Blank {
   agent: ChatAgent | null;
-  teamAgent: TeamAgent | null;
   onPage: boolean;
   firstRun: boolean;
 }
 
-/** Above the box of a blank chat: the agent, the AI employee or the assistant's greeting. */
-export const BlankHero = ({
-  agent,
-  teamAgent,
-  onPage,
-  firstRun,
-  editableAvatar,
-  winking,
-}: Blank & { editableAvatar: boolean; winking: boolean }) => {
+/** Above the box of a blank chat: the plugin agent or the assistant's greeting. */
+export const BlankHero = ({ agent, onPage, firstRun, winking }: Blank & { winking: boolean }) => {
   if (agent) return <AgentHero agent={agent} />;
-
-  if (teamAgent) {
-    return <EmployeeGreeting agent={teamAgent} editable={editableAvatar} winking={winking} />;
-  }
 
   return onPage ? (
     <PageGreeting winking={winking} />
@@ -38,7 +25,6 @@ export const BlankHero = ({
 /** Under the box of a blank chat: what to ask with one click, or how to connect a provider. */
 export const BlankBelow = ({
   agent,
-  teamAgent,
   onPage,
   firstRun,
   noKey,
@@ -64,8 +50,6 @@ export const BlankBelow = ({
       </div>
     );
   }
-
-  if (teamAgent) return <EmployeeStarters {...starters} />;
 
   return onPage ? (
     <Starters {...starters} />

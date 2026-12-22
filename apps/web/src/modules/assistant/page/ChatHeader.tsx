@@ -4,24 +4,25 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
 import { AssistantAlerts } from '../AssistantAlerts';
-import type { AssistantTab } from '../assistantState';
+import type { TeamAgent } from '../chatAgent';
 import { SidepanelToggle } from '../sidepanel/SidepanelToggle';
 import { ThreadActions, useThreadActions } from '../ThreadActions';
-import { useTabTitle, useThread } from '../useThread';
+import type { useTabTitle } from '../useThread';
+import { ThreadParticipants } from './ThreadParticipants';
 import { RenameInput } from './RenameInput';
 
 interface ChatHeaderProps {
-  chat: AssistantTab;
+  info: ReturnType<typeof useTabTitle>;
+  employee: TeamAgent | null;
   onShowChats: (() => void) | null;
   onDeleted: (threadId: string) => void;
 }
 
 /** The open chat's title, renamed in place, its pin and its menu; on a phone, the way to the chats. */
-export const ChatHeader = ({ chat, onShowChats, onDeleted }: ChatHeaderProps) => {
+export const ChatHeader = ({ info, employee, onShowChats, onDeleted }: ChatHeaderProps) => {
   const { t } = useTranslation('assistant');
   const actions = useThreadActions(onDeleted);
-  const { title, agent } = useTabTitle(chat);
-  const thread = useThread(chat.threadId).data;
+  const { title, agent, thread } = info;
   const [editing, setEditing] = useState(false);
   const pinLabel = thread?.pinned ? t('unpin', 'Unpin') : t('pin', 'Pin');
 
@@ -81,9 +82,10 @@ export const ChatHeader = ({ chat, onShowChats, onDeleted }: ChatHeaderProps) =>
           </IconTip>
         )}
       </div>
+      {employee && thread && <ThreadParticipants agent={employee} people={thread.participants} />}
       <AssistantAlerts />
       <ThreadActions
-        threadId={chat.threadId}
+        threadId={thread?.id ?? null}
         onRename={() => setEditing(true)}
         onDeleted={onDeleted}
       />

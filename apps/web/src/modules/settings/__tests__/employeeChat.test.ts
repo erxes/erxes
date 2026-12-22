@@ -163,6 +163,7 @@ afterEach(unmount);
 const open = async (path: string, text: string) => {
   const { i18n } = await import('~/i18n');
   const { AgentPage } = await import('../agents/AgentPage');
+  const { AssistantPage } = await import('~/modules/assistant/AssistantPage');
 
   await i18n.loadNamespaces('assistant');
 
@@ -175,7 +176,7 @@ const open = async (path: string, text: string) => {
       createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
       createElement(Route, {
         path: '/assistant',
-        element: createElement('p', null, 'The assistant page'),
+        element: createElement(AssistantPage),
       }),
     ),
   );
@@ -183,8 +184,8 @@ const open = async (path: string, text: string) => {
 
 /** Whether the menu of a chat Olivia started offers to delete it. */
 const deletable = async () => {
-  await open('/ai-team/agent-1?thread=t1', '2 people');
-  await press('Chats');
+  await open('/ai-team/agent-1', 'Past sessions');
+  await press('Past sessions');
   await vi.waitFor(() => expect(button('Conversation actions')).toBeDefined());
   await press('Conversation actions');
 
@@ -205,57 +206,55 @@ const pressFaces = () =>
       ?.click(),
   );
 
-describe("an AI employee's chat", () => {
-  it('greets a member who manages nothing, with its job and no way to restyle it', async () => {
-    const page = await open('/ai-team/agent-1', 'Run your job now');
+describe("an AI employee's profile and past sessions", () => {
+  it('shows the job without a separate chat or management controls', async () => {
+    const page = await open('/ai-team/agent-1', EMPLOYEE.instructions);
 
     expect(page.querySelector('h1')?.textContent).toBe('Desk');
     expect(page.textContent).toContain('Checks unpaid invoices each morning.');
-    expect(page.querySelector('textarea')?.placeholder).toBe('Message Desk');
+    expect(page.querySelector('textarea')).toBeNull();
+    expect(button('Chat')).toBeUndefined();
+    expect(button('New chat')).toBeUndefined();
     expect(page.querySelector('[aria-label^="Model:"]')).toBeNull();
     expect(button('Change its look')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
   });
 
   it('attaches files but selects no part of a page, as none shows beside it', async () => {
-    await open('/ai-team/agent-1', 'Run your job now');
+    await open('/ai-team/agent-1?thread=t1', 'Numbers 4, 8 and 15');
 
     expect(button('Attach files')).toBeDefined();
     expect(button('Select part of the page')).toBeUndefined();
   });
 
-  it('sends a starter to the employee, then follows its thread in place', async () => {
-    const page = await open('/ai-team/agent-1', 'Run your job now');
-
-    await press('Run your job now');
-
+  it('keeps new work in team chat and opens an existing session in the assistant', async () => {
+    const page = await open('/ai-team/agent-1', 'Past sessions');
+    await press('Past sessions');
+    await vi.waitFor(() =>
+      expect(page.querySelector('a[href="/assistant?thread=t1"]')).not.toBeNull(),
+    );
+    expect(button('Run your job now')).toBeUndefined();
+    expect(button('New chat')).toBeUndefined();
+    await act(async () =>
+      page.querySelector<HTMLAnchorElement>('a[href="/assistant?thread=t1"]')?.click(),
+    );
     await vi.waitFor(() => expect(page.textContent).toContain('Three are unpaid'));
-    expect(server.sent).toEqual([
-      {
-        actsAs: 'user-9',
-        message: {
-          parts: [{ type: 'text', text: 'Do your job once now and show me the result.' }],
-        },
-      },
-    ]);
+    expect(window.location.pathname).toBe('/assistant');
     expect(window.location.search).toBe('?thread=t1');
-
-    await press('New chat');
-    await vi.waitFor(() => expect(page.textContent).toContain('Run your job now'));
-    await vi.waitFor(() => expect(window.location.search).toBe(''));
+    expect(server.sent).toEqual([]);
   });
 
-  it('lists only the chats with this employee, each opening on its page', async () => {
-    await open('/ai-team/agent-1', 'Run your job now');
-    await press('Chats');
+  it('lists only the chats with this employee, each opening in the assistant', async () => {
+    await open('/ai-team/agent-1', EMPLOYEE.instructions);
+    await press('Past sessions');
 
     await vi.waitFor(() =>
-      expect(document.querySelector('a[href="/ai-team/agent-1?thread=t1"]')).not.toBeNull(),
+      expect(document.querySelector('a[href="/assistant?thread=t1"]')).not.toBeNull(),
     );
     expect(server.lists.map((query) => query.get('actsAs'))).toEqual(['user-9']);
 
     // Chats of one name are told apart by when they were: the time, after the day unless today.
-    const times = [...document.querySelectorAll('[role="dialog"] time')];
+    const times = [...document.querySelectorAll('time')];
 
     expect(times.map((time) => time.textContent)).toEqual([
       expect.stringMatching(/^\d{1,2}:\d{2} [AP]M$/),
@@ -304,7 +303,7 @@ describe("an AI employee's chat", () => {
   });
 
   it("leaves a chat that is not this employee's to the assistant's page", async () => {
-    await open('/ai-team/agent-1?thread=mine', 'The assistant page');
+    await open('/ai-team/agent-1?thread=mine', 'Unpaid invoices');
 
     expect(`${window.location.pathname}${window.location.search}`).toBe('/assistant?thread=mine');
   });
@@ -314,14 +313,14 @@ describe("an AI employee's chat", () => {
 
     const page = await open('/ai-team/agent-1', 'Ask an admin to connect an AI provider');
 
-    expect(page.querySelector('textarea')?.disabled).toBe(true);
+    expect(page.querySelector('textarea')).toBeNull();
     expect(page.textContent).not.toContain('Run your job now');
   });
 
   it('lets a manager restyle it, saving each pick', async () => {
     member.manages = true;
 
-    await open('/ai-team/agent-1', 'Run your job now');
+    await open('/ai-team/agent-1', EMPLOYEE.instructions);
     await press('Change its look');
     await vi.waitFor(() => expect(button('Violet')).toBeDefined());
     await press('Violet');

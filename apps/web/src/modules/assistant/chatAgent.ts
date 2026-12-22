@@ -25,10 +25,9 @@ type MadeAgent = Pick<
   'id' | 'name' | 'instructions' | 'avatarBody' | 'avatarColor' | 'avatarExpression'
 >;
 
-/** An AI employee as its chat needs it; `runsOn` is null with no AI provider connected for it. */
+/** A team employee has a member id. */
 export interface TeamAgent extends MadeAgent {
   userId: string;
-  runsOn: unknown;
 }
 
 /** An agent made here, as the chat shows who it talks to; `role` says what kind it is. */

@@ -184,7 +184,7 @@ const Tasks = ({ chat }: { chat: TryChat }) => {
 
 /**
  * A test chat with a customer agent, drawn with the assistant's own chat: its hero, its message
- * box, its starter cards and its transcript. An AI employee has the real chat (`EmployeeChat`).
+ * box, its starter cards and its transcript.
  */
 export const TryAgent = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });

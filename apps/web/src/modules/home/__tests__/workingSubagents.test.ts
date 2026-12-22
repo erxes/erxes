@@ -105,8 +105,8 @@ describe('the sub-agents at work in the rail', () => {
 
     await act(async () => desk?.click());
     expect(sessions(page)).toEqual([
-      ['Score the leads', '/ai-team/agent-9?thread=chat-user-9&sub=21'],
-      ['Read the orders', '/ai-team/agent-9?thread=chat-user-9&sub=22'],
+      ['Score the leads', '/assistant?thread=chat-user-9&sub=21'],
+      ['Read the orders', '/assistant?thread=chat-user-9&sub=22'],
     ]);
 
     const mine = trigger(page, '1 sub-agent working…');
@@ -122,7 +122,7 @@ describe('the sub-agents at work in the rail', () => {
   it('marks the session that is open', async () => {
     server.subagents = [subagent(21, 'Score the leads', 'user-9')];
 
-    const page = await rail('/ai-team/agent-9?thread=chat-user-9&sub=21', '1 sub-agent working…');
+    const page = await rail('/assistant?thread=chat-user-9&sub=21', '1 sub-agent working…');
 
     await act(async () => trigger(page, '1 sub-agent working…')?.click());
     expect(page.querySelector('a[href*="sub="]')?.getAttribute('data-active')).toBe('true');

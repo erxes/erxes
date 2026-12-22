@@ -156,7 +156,7 @@
   "new-message": "New message",
   "new-message-hint": "Pick one person for a direct conversation, or up to eight for a group.",
   "new-messages": "New",
-  "no-ai-employees": "No AI employees yet. Add them in Settings › AI employees.",
+  "no-ai-employees": "No AI employees yet. Add them from Home › AI team.",
   "no-bridges": "Not connected to other apps",
   "no-bridges-anywhere": "Connect an app from a channel’s details › Apps; it shows here.",
   "no-bridges-hint": "Bridge this channel to Slack, Discord, Telegram or any app with webhooks, through the connections in Settings › Integrations: messages cross both ways, under each writer’s name.",

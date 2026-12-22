@@ -79,12 +79,10 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
           size="sm"
           nativeButton={false}
           render={
-            <Link
-              to={threadId ? paths.aiTeam.thread(agentId, threadId) : paths.aiTeam.of(agentId)}
-            />
+            <Link to={threadId ? paths.assistantThread(threadId) : paths.aiTeam.of(agentId)} />
           }
         >
-          {t('open-chat', 'Open chat')}
+          {threadId ? t('open-chat', 'Open chat') : t('open-profile', 'Open profile')}
         </Button>
         <Button
           size="sm"

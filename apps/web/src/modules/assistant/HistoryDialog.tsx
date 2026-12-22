@@ -44,7 +44,7 @@ export const periodOf = (thread: AssistantThread): Period => {
 /** Whose conversations: one AI employee's (`actsAs`), the assistant's own, or the employees'. */
 export type ThreadFilter = Pick<AssistantThreadsQuery, 'actsAs' | 'scope'>;
 
-/** The assistant's own conversations, without those with AI employees, which open on their pages. */
+/** The assistant's own conversations, separate from shared employee sessions. */
 export const PERSONAL: ThreadFilter = { scope: 'personal' };
 
 /** The member's conversations, 50 a page; `search` keeps those whose title has every word. */

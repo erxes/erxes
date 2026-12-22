@@ -83,7 +83,7 @@ beforeEach(() => {
 afterEach(unmount);
 
 const open = async (search: string) =>
-  mount(`/ai-team/agent-1${search}`, 'The chat', await chatBeside({ threadId: 'chat-1' }));
+  mount(`/assistant${search}`, 'The chat', await chatBeside({ threadId: 'chat-1' }));
 
 const go = (to: string) =>
   act(async () => {
@@ -192,7 +192,7 @@ describe('the panel beside a chat', () => {
     await vi.waitFor(() => expect(window.location.search).toBe('?thread=chat-1&sub=21'));
 
     server.wide = false;
-    await go(paths.aiTeam.thread('agent-1', 'chat-1'));
+    await go(paths.assistantThread('chat-1'));
     expect(tabsOf()).toEqual([]);
 
     await press('Side panel');
@@ -207,10 +207,10 @@ describe('the panel beside a chat', () => {
     await add('Files');
     await vi.waitFor(() => expect(tabsOf()).toEqual(['Score leads', '[Files]']));
 
-    await go(paths.aiTeam.thread('agent-1', 'chat-2'));
+    await go(paths.assistantThread('chat-2'));
     await vi.waitFor(() => expect(tabsOf()).toEqual(['[Files]']));
 
-    await go(paths.aiTeam.thread('agent-1', 'chat-1'));
+    await go(paths.assistantThread('chat-1'));
     await vi.waitFor(() => expect(tabsOf()).toEqual(['Score leads', '[Files]']));
   });
 });

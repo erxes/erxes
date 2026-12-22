@@ -173,6 +173,6 @@ describe('the next run on an AI employee’s card', () => {
       said(2, card('one', nextRun)),
     ]);
 
-    await vi.waitFor(() => expect(chat.textContent).toContain(`·${shown}Open chat`));
+    await vi.waitFor(() => expect(chat.textContent).toContain(`·${shown}Open profile`));
   });
 });

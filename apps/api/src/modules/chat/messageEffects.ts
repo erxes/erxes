@@ -1,5 +1,5 @@
 import { CHAT_NOTIFIED_EVENT, ChatNotified } from '@erxes/core-contract';
-import { caller, chatBridges, type Db, requestOrgId, users } from '@erxes/core-db';
+import { caller, chatBridges, chatMembers, type Db, requestOrgId, users } from '@erxes/core-db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { enqueueJobs } from '~/modules/jobs/jobs';
@@ -179,6 +179,10 @@ const agentsToAsk = async (client: Db, channel: Conversation, message: Message) 
   const agents = await client
     .select({ id: users.id })
     .from(users)
+    .innerJoin(
+      chatMembers,
+      and(eq(chatMembers.channelId, channel.id), eq(chatMembers.userId, users.id)),
+    )
     .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
     .limit(3);
 

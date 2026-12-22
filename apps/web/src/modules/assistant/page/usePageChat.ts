@@ -14,7 +14,7 @@ const blankKeyState = atom(crypto.randomUUID());
  * The key a page's chat is drawn under. A blank chat that gets its thread keeps the blank's key
  * (`adopt`), so it carries on in place while the address starts naming it.
  */
-export const useChatKey = (threadId: string | null, blankOf = (blankKey: string) => blankKey) => {
+const useChatKey = (threadId: string | null, blankOf = (blankKey: string) => blankKey) => {
   const blankKey = useAtomValue(blankKeyState);
   const [adopted, setAdopted] = useState<Record<string, string>>({});
   const key = threadId ? (adopted[threadId] ?? threadId) : blankOf(blankKey);
@@ -26,7 +26,7 @@ export const useChatKey = (threadId: string | null, blankOf = (blankKey: string)
 };
 
 /** Makes the page's next blank chat a fresh one, with the cursor in its box. */
-export const useFreshBlank = () => {
+const useFreshBlank = () => {
   const setBlankKey = useSetAtom(blankKeyState);
 
   return () => {

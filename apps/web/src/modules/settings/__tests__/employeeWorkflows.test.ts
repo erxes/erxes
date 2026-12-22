@@ -162,15 +162,15 @@ const modes = () => {
 };
 
 describe("the parts of an AI employee's page", () => {
-  it('gives a manager its chat, workflows and settings, with how many workflows are on', async () => {
+  it('gives a manager its profile, workflows and settings, with how many workflows are on', async () => {
     server.automations = [
       automationOf(),
       automationOf({ id: 'flow-2', status: 'paused' }),
       automationOf({ id: 'flow-3', kind: 'flow' }),
     ];
-    await open(PAGE, 'Run your job now');
+    await open(PAGE, EMPLOYEE.instructions);
 
-    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['About', 'Workflows1', 'Settings']));
 
     await press('Settings');
     await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
@@ -182,20 +182,21 @@ describe("the parts of an AI employee's page", () => {
 
     const page = await open(`${PAGE}?tab=setup`, 'It does only what its access allows.');
 
-    expect(modes()).toEqual(['Chat', 'About']);
+    expect(button('Chat')).toBeUndefined();
+    expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
   });
 
-  it('opens an old link to its files on the chat, with the files in the side panel', async () => {
-    await open(`${PAGE}?tab=files`, 'Run your job now');
+  it('opens an old link to its files on the profile, with the files in the side panel', async () => {
+    await open(`${PAGE}?tab=files`, EMPLOYEE.instructions);
 
     await vi.waitFor(() => expect(tabsOf()).toEqual(['[Files]']));
     expect(
       [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
         (tab) => tab.textContent,
       ),
-    ).toEqual(['Chat', 'Chat']);
+    ).toEqual(['About', 'About']);
   });
 });
 

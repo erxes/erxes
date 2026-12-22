@@ -15,10 +15,7 @@ import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
 import { SidepanelToggle } from '~/modules/assistant/sidepanel/SidepanelToggle';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
 import { type AgentMode, employeeOf } from './agentModes';
-import { EmployeeChatsSheet } from './EmployeeChatsSheet';
 import type { SavedAgent } from './savedAgent';
-import { ThreadParticipants } from './ThreadParticipants';
-import { useNewEmployeeChat } from './useNewEmployeeChat';
 
 const useModeLabels = (): Record<AgentMode, string> => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -75,26 +72,15 @@ const ModeTabs = ({
   );
 };
 
-/** The chat's own buttons: who wrote in it, an AI employee's earlier chats, and a fresh one. */
-const ChatActions = ({ saved, onNewTry }: { saved: SavedAgent; onNewTry: () => void }) => {
+/** Restart a customer agent's test session. */
+const NewTry = ({ onNewTry }: { onNewTry: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const newChat = useNewEmployeeChat();
-  const employee = employeeOf(saved);
 
   return (
-    <div className="flex items-center gap-1">
-      {employee && <ThreadParticipants agent={employee} />}
-      {employee && <EmployeeChatsSheet agent={employee} />}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={t('new-chat', 'New chat')}
-        onClick={employee ? newChat : onNewTry}
-      >
-        <IconPlus />
-        <span className="hidden lg:inline">{t('new-chat', 'New chat')}</span>
-      </Button>
-    </div>
+    <Button variant="ghost" size="sm" onClick={onNewTry}>
+      <IconPlus />
+      {t('new-chat', 'New chat')}
+    </Button>
   );
 };
 
@@ -169,9 +155,9 @@ export const AgentHeader = ({
         </PageHeader.Start>
         {saved && (
           <PageHeader.End className="shrink-0">
-            {mode === 'chat' && <ChatActions saved={saved} onNewTry={onNewTry} />}
+            {mode === 'chat' && <NewTry onNewTry={onNewTry} />}
             {modeTabs && <div className="hidden sm:flex">{modeTabs}</div>}
-            {mode === 'chat' && employeeOf(saved) && <SidepanelToggle />}
+            {mode === 'about' && employeeOf(saved) && <SidepanelToggle />}
           </PageHeader.End>
         )}
       </PageHeader>

@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import type { AssistantTab } from '../assistantState';
 import { Conversation } from '../Conversation';
+import { useChatEmployee } from '../sharedChat';
 import { useSidepanel } from '../sidepanel/sidepanelContext';
 import { SubagentSessionView } from '../SubagentSessionView';
-import { useTabTitle, useThread } from '../useThread';
+import { useTabTitle } from '../useThread';
 import { CanvasLayout } from './CanvasLayout';
 import { ChatHeader } from './ChatHeader';
 import type { PageChat } from './usePageChat';
@@ -28,8 +29,9 @@ export const ChatArea = ({
 }) => {
   const { t } = useTranslation('assistant');
   const { docked } = useSidepanel();
-  const { agent } = useTabTitle(chat);
-  const actsAs = useThread(chat.threadId).data?.actsAs ?? undefined;
+  const info = useTabTitle(chat);
+  const actsAs = info.thread?.actsAs ?? undefined;
+  const employee = useChatEmployee(actsAs);
   const assistant = t('title', 'Assistant');
 
   if (!docked && chat.threadId && pageChat.sub !== null) {
@@ -38,18 +40,22 @@ export const ChatArea = ({
         key={pageChat.sub}
         threadId={chat.threadId}
         conversationId={pageChat.sub}
-        parent={{ name: agent?.name ?? assistant, path: paths.assistantThread(chat.threadId) }}
+        parent={{
+          name: employee?.name ?? info.agent?.name ?? assistant,
+          path: paths.assistantThread(chat.threadId),
+        }}
       />
     );
   }
 
   return (
-    <CanvasLayout
-      threadId={chat.threadId}
-      actsAs={actsAs}
-      agentName={(actsAs && agent?.name) || assistant}
-    >
-      <ChatHeader chat={chat} onShowChats={wide ? null : onShowChats} onDeleted={onDeleted} />
+    <CanvasLayout threadId={chat.threadId} actsAs={actsAs} agentName={employee?.name ?? assistant}>
+      <ChatHeader
+        info={info}
+        employee={employee}
+        onShowChats={wide ? null : onShowChats}
+        onDeleted={onDeleted}
+      />
       <Conversation tab={chat} open onPage onThreadId={pageChat.adopt} onGone={pageChat.newChat} />
     </CanvasLayout>
   );

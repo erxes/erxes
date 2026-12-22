@@ -4,8 +4,8 @@ import { signInAsNewMember } from './newMember';
 
 test.beforeEach(connectFakeModel);
 
-const hire = (api: ReturnType<typeof coreClient>, name: string) =>
-  api.agents.create({
+const hire = async (api: ReturnType<typeof coreClient>, name: string) => {
+  const agent = await api.agents.create({
     name,
     instructions: 'Check new leads each morning and flag the ones to call first.',
     inTeam: true,
@@ -15,40 +15,67 @@ const hire = (api: ReturnType<typeof coreClient>, name: string) =>
     access: { areas: { contacts: 'read', files: 'read' } },
   });
 
-test('a manager restyles an AI employee and chats with it on its page', async ({ page, api }) => {
-  const name = `Sara ${unique()}`;
+  if (!agent.userId) throw new Error('Missing employee team member');
+
+  return { id: agent.id, userId: agent.userId };
+};
+
+const pastSession = (api: ReturnType<typeof coreClient>, actsAs: string) =>
+  api.assistant.send({
+    actsAs,
+    provider: 'kimi',
+    model: 'kimi-k3',
+    message: { parts: [{ type: 'text', text: 'Hello there' }] },
+  });
+
+test('a manager restyles a teammate, adds them to a channel and gets an inline reply', async ({
+  page,
+  api,
+}) => {
+  const name = `Sara${unique()}`;
   const { id } = await hire(api, name);
   const main = page.getByRole('main');
 
   await page.goto(`/ai-team/${id}`);
   await expect(main.getByRole('heading', { name })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Attach files' })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Attach files' })).toBeHidden();
   await expect(main.getByRole('button', { name: 'Select part of the page' })).toBeHidden();
   await expectAccessible(page);
 
-  // Its face is in the header and in the greeting; both open the picker.
-  await main.getByRole('button', { name: 'Change its look' }).first().click();
+  await main.getByRole('button', { name: 'Change its look' }).click();
   await page.getByRole('button', { name: 'Violet' }).click();
   await expect.poll(async () => (await api.agents.get({ id })).avatarColor).toBe('violet');
   await expectAccessible(page);
   await page.keyboard.press('Escape');
 
-  await main.getByRole('button', { name: 'Run your job now' }).click();
-  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/ai-team/${id}\\?thread=`));
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeHidden();
+  const channel = await api.chat.create({ name: `ops-${unique()}` });
+  await page.goto(`/channels/${channel.id}`);
+  await main.getByRole('button', { name: /1 member/ }).click();
+  await page.getByRole('button', { name: 'Add people' }).click();
+  await page.getByRole('option', { name: new RegExp(name) }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(main.getByRole('button', { name: '2 members' })).toBeVisible();
+  await main.getByRole('button', { name: 'Close', exact: true }).click();
+
+  const composer = main.getByRole('textbox', { name: `Message #${channel.name}` });
+  await composer.fill(`@${name}`);
+  await page.getByRole('option', { name: new RegExp(name) }).click();
+  await page.keyboard.insertText('Hello there');
+  await composer.press('Enter');
+  const reply = main.getByText('Hello! How can I help?');
+  await expect(reply).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Thread' })).toBeHidden();
+  await expect(page).toHaveURL(`/channels/${channel.id}`);
   await expectAccessible(page);
-
-  const thread = new URL(page.url()).searchParams.get('thread') ?? '';
-
   await page.reload();
-  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
+  await expect(reply).toBeVisible();
+});
 
-  await main.getByRole('button', { name: 'Chats', exact: true }).click();
-
-  const chats = page.getByRole('dialog', { name: `Chats with ${name}` });
-
-  await expect(chats.locator(`a[href$="thread=${thread}"]`)).toBeVisible();
-  await expectAccessible(page);
+test('the assistant keeps employee sessions out of personal history', async ({ page, api }) => {
+  const { userId } = await hire(api, `Dana ${unique()}`);
+  const { threadId: thread } = await pastSession(api, userId);
+  const main = page.getByRole('main');
 
   // The assistant's own list leaves the employee's chats out.
   await page.goto('/assistant');
@@ -62,12 +89,12 @@ test('a manager restyles an AI employee and chats with it on its page', async ({
   await expect(rail.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
 });
 
-test("the panel beside an AI employee's chat shows its files and each sub-agent's session", async ({
+test("an employee's files and sub-agent sessions are accessible from old chat links", async ({
   page,
   api,
 }) => {
   const name = `Nara ${unique()}`;
-  const { id } = await hire(api, name);
+  const { id, userId } = await hire(api, name);
   const main = page.getByRole('main');
   const tabs = main.getByRole('list', { name: 'Open in the side panel' });
   const tree = main.getByRole('navigation', { name: 'Files' });
@@ -92,6 +119,10 @@ test("the panel beside an AI employee's chat shows its files and each sub-agent'
     'true',
   );
 
+  const { threadId } = await pastSession(api, userId);
+  await page.goto(`/ai-team/${id}?thread=${threadId}`);
+  await expect(page).toHaveURL(`/assistant?thread=${threadId}`);
+  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
   await ask(main, `Have a subagent look up customers and try to add ${name}`);
   await expect(main.getByText(/The subagent says: The write was refused/)).toBeVisible();
 
@@ -107,7 +138,8 @@ test("the panel beside an AI employee's chat shows its files and each sub-agent'
   await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expectAccessible(page);
 
-  await tabs.getByRole('button', { name: 'Files', exact: true }).click();
+  await main.getByRole('button', { name: 'Add a panel' }).click();
+  await page.getByRole('menuitem', { name: 'Files', exact: true }).click();
   await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
   await tree.getByRole('button', { name: /customers\.json/ }).click();
   await expect(main.getByText('Sub-agent: Look up customers')).toBeVisible();
@@ -146,11 +178,11 @@ test('two people write in one chat with an AI employee, and it says who wrote wh
   baseURL,
 }) => {
   const name = `Tuya ${unique()}`;
-  const { id } = await hire(api, name);
+  const { id, userId } = await hire(api, name);
   const main = page.getByRole('main');
 
-  await page.goto(`/ai-team/${id}`);
-  await ask(main, 'Hello there');
+  const { threadId } = await pastSession(api, userId);
+  await page.goto(`/assistant?thread=${threadId}`);
   await expect(main.getByText('Hello! How can I help?')).toBeVisible();
   await expect(page).toHaveURL(/\?thread=/);
 
@@ -160,8 +192,8 @@ test('two people write in one chat with an AI employee, and it says who wrote wh
   await expect(teammate.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
   await coreClient(teammate.request, baseURL).auth.onboarded();
   await teammate.goto(`/ai-team/${id}`);
-  await theirs.getByRole('button', { name: 'Chats', exact: true }).click();
-  await teammate.getByRole('dialog').locator('a[href*="thread="]').click();
+  await theirs.getByRole('button', { name: 'Past sessions' }).click();
+  await theirs.locator(`a[href$="thread=${threadId}"]`).click();
   await expect(theirs.getByText('Hello there')).toBeVisible();
   await expect(theirs.getByText('You', { exact: true })).toBeHidden();
 
@@ -184,8 +216,9 @@ test('two people write in one chat with an AI employee, and it says who wrote wh
   await expectAccessible(page);
 
   // Who did not start the chat, and manages no AI employee, cannot delete it.
-  await theirs.getByRole('button', { name: 'Chats', exact: true }).click();
-  await teammate.getByRole('dialog').locator('a[href*="thread="]').click({ button: 'right' });
+  await teammate.goto(`/ai-team/${id}`);
+  await theirs.getByRole('button', { name: 'Past sessions' }).click();
+  await theirs.locator(`a[href$="thread=${threadId}"]`).click({ button: 'right' });
   await expect(teammate.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
   await expect(teammate.getByRole('menuitem', { name: 'Delete' })).toBeHidden();
 });
@@ -196,7 +229,7 @@ test('a member who manages no AI employee chats with one but cannot change it', 
   baseURL,
 }) => {
   const name = `Bat ${unique()}`;
-  const { id } = await hire(api, name);
+  const { id, userId } = await hire(api, name);
   const page = await signInAsNewMember(browser, api);
   const main = page.getByRole('main');
 
@@ -210,11 +243,14 @@ test('a member who manages no AI employee chats with one but cannot change it', 
   await page.goto(`/ai-team/${id}`);
   await expect(main.getByRole('heading', { name })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Change its look' })).toBeHidden();
-  await expect(main.getByRole('tab', { name: 'About', exact: true })).toBeVisible();
+  await expect(main.getByRole('textbox', { name: 'Message' })).toBeHidden();
   await expect(main.getByRole('tab', { name: 'Settings', exact: true })).toBeHidden();
 
-  await main.getByRole('textbox', { name: 'Message' }).fill('Hello there');
-  await main.getByRole('textbox', { name: 'Message' }).press('Enter');
+  const direct = await member.chat.openDirect({ userIds: [userId] });
+  await page.goto(`/channels/${direct.id}`);
+  const composer = main.getByRole('textbox', { name: `Message ${name}` });
+  await composer.fill('Hello there');
+  await composer.press('Enter');
   await expect(main.getByText('Hello! How can I help?')).toBeVisible();
   await expectAccessible(page);
 });

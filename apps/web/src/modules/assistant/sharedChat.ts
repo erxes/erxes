@@ -20,18 +20,16 @@ export const SharedChatContext = createContext<SharedChat | null>(null);
 
 export const useSharedChat = () => use(SharedChatContext);
 
-/**
- * What a chat with an AI employee shows of its people: `teamAgent` on the employee's page, and
- * elsewhere the employee the chat's thread names.
- */
+export const useChatEmployee = (userId: string | null | undefined) => {
+  const agent = useAgents().data?.find((row) => row.userId === userId);
+
+  return agent && userId ? { ...agent, userId } : null;
+};
+
 export const useChatSharing = (
   thread: AssistantThread | undefined,
-  teamAgent: TeamAgent | null,
+  agent: SharedChat['agent'] | null,
 ): SharedChat | null => {
-  const agents = useAgents().data;
-  const actsAs = thread?.actsAs;
-  const agent = teamAgent ?? (actsAs && agents?.find((row) => row.userId === actsAs));
-
   if (!agent) return null;
 
   return {

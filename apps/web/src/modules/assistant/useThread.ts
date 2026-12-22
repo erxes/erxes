@@ -55,6 +55,7 @@ export const useTabTitle = (tab: AssistantTab) => {
 
   return {
     title: tab.threadId === null ? blank : threadTitle(thread, t),
+    thread,
     pinned: thread?.pinned === true,
     agent,
   };

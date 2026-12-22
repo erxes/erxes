@@ -14,6 +14,9 @@ import { and, desc, eq, isNull, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { callerOfRow, memberRow } from '~/http/members';
+import { visibleChannel } from './channelRows';
+import { answeringAgents } from './settings.service';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
@@ -27,7 +30,18 @@ type Payload = z.infer<typeof Payload>;
 /** Lines of the conversation the AI employee reads before answering. */
 const CONTEXT_LINES = 20;
 
+/** Read the writer's team role each time we check the channel's posting rules. */
+const chatWriter = async (orgId: string, agentId: string) => {
+  const row = await memberRow(orgId, agentId);
+
+  if (row?.kind !== 'agent' || row.status !== 'active') return null;
+
+  return { ...callerOfRow(row), assistant: 'org' as const };
+};
+
 const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
+  if (!(await answeringAgents(tx, [agentId])).length) return;
+
   const [row] = await tx
     .select({
       id: chatMessages.id,
@@ -35,13 +49,7 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
       sections: chatMessages.sections,
       threadId: chatMessages.threadId,
       createdAt: chatMessages.createdAt,
-      channel: {
-        id: chatChannels.id,
-        kind: chatChannels.kind,
-        name: chatChannels.name,
-        visibility: chatChannels.visibility,
-        topic: chatChannels.topic,
-      },
+      channelId: chatMessages.channelId,
       agentName: users.fullName,
     })
     .from(chatMessages)
@@ -59,7 +67,13 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
     )
     .limit(1);
 
-  return row;
+  if (!row) return;
+
+  const channel = await visibleChannel(tx, row.channelId);
+
+  if (!channel?.membership || (!row.threadId && !channel.canPost)) return;
+
+  return { ...row, channel };
 };
 
 type Asked = NonNullable<Awaited<ReturnType<typeof askedMessage>>>;
@@ -143,28 +157,21 @@ const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string):
     },
   );
 
-/** Posts the answer as the AI employee: in the thread, or straight back in its direct chat. */
-const postAnswer = (orgId: string, payload: Payload, asked: Asked, answer: Answer) =>
-  withOrg(orgId, (tx) =>
-    enterScope(
-      { type: 'user', userId: payload.agentId, role: 'member', permissions: [], assistant: 'org' },
-      orgId,
-      async () => {
-        const threadId =
-          asked.channel.kind === 'direct' && !asked.threadId ? null : (asked.threadId ?? asked.id);
+/** Recheck access after the model finishes. A normal message stays in the conversation. */
+const postAnswer = async (tx: Db, payload: Payload, answer: Answer) => {
+  const asked = await askedMessage(tx, payload);
 
-        const message = await insertMessage(tx, {
-          channelId: asked.channel.id,
-          threadId,
-          body: answer.body || '…',
-          artifacts: answer.artifacts,
-          mentions: asked.channel.kind === 'channel' ? [payload.askerId] : [],
-        });
+  if (!asked) return;
 
-        if (message) await afterSend(tx, asked.channel, message);
-      },
-    ),
-  );
+  const message = await insertMessage(tx, {
+    channelId: asked.channelId,
+    threadId: asked.threadId,
+    body: answer.body || '…',
+    artifacts: answer.artifacts,
+  });
+
+  if (message) await afterSend(tx, asked.channel, message);
+};
 
 export const chatAgentJob = defineJob({
   queue: CHAT_AGENT_QUEUE,
@@ -172,37 +179,37 @@ export const chatAgentJob = defineJob({
   retry: { attempts: 1 },
   timeoutSeconds: 600,
   async handle({ orgId, payload }) {
-    const found = await withOrg(orgId, async (tx) => {
-      const asked = await askedMessage(tx, payload);
+    const employee = await chatWriter(orgId, payload.agentId);
 
-      return asked ? { asked, lines: await transcript(tx, asked) } : null;
-    });
+    if (!employee) return;
+
+    const found = await enterScope(employee, orgId, () =>
+      withOrg(orgId, async (tx) => {
+        const asked = await askedMessage(tx, payload);
+
+        return asked ? { asked, lines: await transcript(tx, asked) } : null;
+      }),
+    );
 
     if (!found) return;
 
     const answer = await answerOf(orgId, payload, found.asked, found.lines);
+    const current = await chatWriter(orgId, payload.agentId);
 
-    await postAnswer(orgId, payload, found.asked, answer);
+    if (current)
+      await enterScope(current, orgId, () =>
+        withOrg(orgId, (tx) => postAnswer(tx, payload, answer)),
+      );
   },
   async onDead({ orgId, payload }, _error, tx) {
-    const asked = await askedMessage(tx, payload);
+    const employee = await chatWriter(orgId, payload.agentId);
 
-    if (asked)
-      await enterScope(
-        {
-          type: 'user',
-          userId: payload.agentId,
-          role: 'member',
-          permissions: [],
-          assistant: 'org',
-        },
-        orgId,
-        () =>
-          insertMessage(tx, {
-            channelId: asked.channel.id,
-            threadId: asked.threadId ?? asked.id,
-            body: "I couldn't answer this time. Mention me again to try once more.",
-          }),
+    if (employee)
+      await enterScope(employee, orgId, () =>
+        postAnswer(tx, payload, {
+          body: "I couldn't answer this time. Mention me again to try once more.",
+          artifacts: [],
+        }),
       );
   },
 });

@@ -82,12 +82,12 @@ const open = async (text: string) => {
   const { SubagentSessionView } = await import('../SubagentSessionView');
 
   return mount(
-    '/ai-team/agent-9?thread=chat-1&sub=21',
+    '/assistant?thread=chat-1&sub=21',
     text,
     createElement(SubagentSessionView, {
       threadId: 'chat-1',
       conversationId: 21,
-      parent: { name: 'Desk', path: '/ai-team/agent-9?thread=chat-1' },
+      parent: { name: 'Desk', path: '/assistant?thread=chat-1' },
     }),
   );
 };
@@ -111,7 +111,7 @@ describe("a sub-agent's session", () => {
       (link) => link.textContent === 'Back to Desk',
     );
 
-    expect(back?.getAttribute('href')).toBe('/ai-team/agent-9?thread=chat-1');
+    expect(back?.getAttribute('href')).toBe('/assistant?thread=chat-1');
   });
 
   it.each([
@@ -190,11 +190,11 @@ describe('the step that started a sub-agent', () => {
     const rows = stepsOf(view);
 
     const page = await mount(
-      '/ai-team/agent-9?thread=chat-1',
+      '/assistant?thread=chat-1',
       'Score the leads',
       createElement(
         SubagentSessions,
-        { threadId: 'chat-1', agentId: 'agent-9' },
+        { threadId: 'chat-1' },
         createElement(RunTrace, { rows, live: true, startedAt: null, endedAt: null }),
       ),
     );
@@ -204,7 +204,7 @@ describe('the step that started a sub-agent', () => {
     if (!sessions().length) await act(async () => page.querySelector('button')?.click());
 
     expect(sessions().map((link) => link.getAttribute('href'))).toEqual([
-      '/ai-team/agent-9?thread=chat-1&sub=21',
+      '/assistant?thread=chat-1&sub=21',
     ]);
   });
 });

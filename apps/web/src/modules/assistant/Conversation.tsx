@@ -17,12 +17,13 @@ import { CompactWelcome } from './CompactWelcome';
 import { Composer, type ComposerBlock, useFileDrop } from './Composer';
 import { DropOverlay } from './ComposerAttachments';
 import { usePageContext } from './PageContextChip';
-import { SharedChatContext, useChatSharing } from './sharedChat';
+import { SharedChatContext, useChatEmployee, useChatSharing } from './sharedChat';
 import { SubagentSessions } from './SubagentLink';
 import { Transcript } from './Transcript';
 import { TranscriptFooter } from './TranscriptFooter';
 import { type Attachments, useAttachments } from './useAttachments';
 import { useConversation } from './useConversation';
+import { useThread } from './useThread';
 
 const Centered = ({ children }: { children: React.ReactNode }) => (
   <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
@@ -133,12 +134,6 @@ const useTalker = (agent: ChatAgent | null, teamAgent: TeamAgent | null) => {
   return agent ?? (teamAgent && madeChatAgent(teamAgent, t('employee.role', 'AI employee')));
 };
 
-const keyBlock = (view: View, teamAgent: TeamAgent | null): ComposerBlock => {
-  if (!teamAgent) return view.block;
-
-  return teamAgent.runsOn ? null : 'no-key';
-};
-
 interface ConversationProps {
   tab: AssistantTab;
   open: boolean;
@@ -146,10 +141,6 @@ interface ConversationProps {
   onPage: boolean;
   /** In a tile of a page: a short welcome, the box always at the foot, and no page picker. */
   compact?: boolean;
-  /** The AI employee the chat is with, on its page. */
-  teamAgent?: TeamAgent | null;
-  /** The member may restyle the AI employee from its greeting. */
-  editableAvatar?: boolean;
   onThreadId: (threadId: string) => void;
   onGone: () => void;
 }
@@ -159,18 +150,18 @@ export const Conversation = ({
   open,
   onPage,
   compact = false,
-  teamAgent = null,
-  editableAvatar = false,
   onThreadId,
   onGone,
 }: ConversationProps) => {
+  const thread = useThread(tab.threadId);
+  const teamAgent = useChatEmployee(thread.data?.actsAs);
   const context = useSentPage(teamAgent, compact);
   const view = useConversation({ tab, onThreadId, open, page: context.page, takesAsks: !compact });
   const { transcript } = view;
   const agent = useChatAgent(view.agent);
   const talker = useTalker(agent, teamAgent);
   const shared = useChatSharing(view.thread.data, teamAgent);
-  const block = keyBlock(view, teamAgent);
+  const block = view.block;
   const [winking, setWinking] = useState(false);
   const welcomeTab = useAtomValue(assistantWelcomeTabState);
   const { attachments, over, zone } = useChatDrop(view.loaded && block === null && !agent?.off);
@@ -188,7 +179,7 @@ export const Conversation = ({
   const empty =
     transcript.messages.length === 0 && !view.busy && !view.sendError && !view.watch.error;
 
-  const blank = { agent, teamAgent, onPage, firstRun: tab.key === welcomeTab };
+  const blank = { agent, onPage, firstRun: tab.key === welcomeTab };
   const starters = { noKey: block === 'no-key', onWink: setWinking, onPick: view.actions.onAsk };
 
   return (
@@ -200,7 +191,7 @@ export const Conversation = ({
         <DropOverlay shown={over} />
         {!empty && agent && <AgentBar agent={agent} threadId={tab.threadId} />}
         {!empty && (
-          <SubagentSessions threadId={tab.threadId} agentId={teamAgent?.id}>
+          <SubagentSessions threadId={tab.threadId}>
             <SharedChatContext value={shared}>
               <Transcript
                 messages={transcript.messages}
@@ -212,9 +203,7 @@ export const Conversation = ({
           </SubagentSessions>
         )}
         {empty && compact && <CompactWelcome {...starters} winking={winking} />}
-        {empty && !compact && (
-          <BlankHero {...blank} editableAvatar={editableAvatar} winking={winking} />
-        )}
+        {empty && !compact && <BlankHero {...blank} winking={winking} />}
         <ChatFoot
           view={view}
           agent={agent}
