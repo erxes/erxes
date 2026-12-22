@@ -32,7 +32,7 @@ export const queue = () => {
 };
 
 /** pg-boss's statements on the caller's transaction (enqueue, settle, retry in one commit). */
-export const inTransaction = (client: Db) => ({ db: fromDrizzle(client, sql) });
+export const inTransaction = (client: Pick<Db, 'execute'>) => ({ db: fromDrizzle(client, sql) });
 
 /** 30 s, 1 min, 2 min … up to 6 hours: about four hours over 8 attempts. */
 const DEFAULT_RETRY: JobRetry = { attempts: 8, delay: 30, maxDelay: 6 * 3600 };
@@ -98,7 +98,7 @@ export interface EnqueueInput {
  * Adds jobs in the caller's transaction: they exist only if it commits.
  * Returns the ids of those added (a taken `dedupeKey` adds nothing).
  */
-export const enqueueJobs = async (client: Db, inputs: EnqueueInput[]) => {
+export const enqueueJobs = async (client: Pick<Db, 'execute'>, inputs: EnqueueInput[]) => {
   const names = [...new Set(inputs.map((input) => input.queue))];
 
   const ids = await Promise.all(
@@ -122,7 +122,7 @@ export const enqueueJobs = async (client: Db, inputs: EnqueueInput[]) => {
 };
 
 /** Adds one job; its id, or null when its `dedupeKey` is taken. */
-export const enqueueJob = async (client: Db, input: EnqueueInput) =>
+export const enqueueJob = async (client: Pick<Db, 'execute'>, input: EnqueueInput) =>
   (await enqueueJobs(client, [input]))[0] ?? null;
 
 /** An error's message and up to three of its causes (Drizzle's "Failed query" hides why). */
@@ -262,9 +262,10 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
   return {
     queue: name,
     queues,
-    enqueue: (client: Db, input: Input) => enqueueJob(client, { ...input, queue: name }),
+    enqueue: (client: Pick<Db, 'execute'>, input: Input) =>
+      enqueueJob(client, { ...input, queue: name }),
     /** Many in one insert. */
-    enqueueAll: (client: Db, inputs: Input[]) =>
+    enqueueAll: (client: Pick<Db, 'execute'>, inputs: Input[]) =>
       enqueueJobs(
         client,
         inputs.map((input) => ({ ...input, queue: name })),

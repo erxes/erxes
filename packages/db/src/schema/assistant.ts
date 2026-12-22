@@ -11,10 +11,12 @@ import {
 import type { PERMISSION_LACKING } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
   index,
+  integer,
   jsonb,
   primaryKey,
   text,
@@ -24,9 +26,44 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
+import { secrets } from './secrets';
 import { users } from './users';
 
 type PermissionLacking = (typeof PERMISSION_LACKING)[number];
+
+/** One native Assistant installation. A replacement registration invalidates queued deliveries. */
+export const assistantDevices = pgTable(
+  'assistant_devices',
+  {
+    id: text().primaryKey(),
+    orgId: orgIdColumn(),
+    userId: text().notNull(),
+    sessionVersion: integer().notNull(),
+    sessionId: text().notNull(),
+    tokenDigest: text().notNull(),
+    tokenSecretId: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('core_assistant_devices_token_key').on(table.orgId, table.tokenDigest),
+    foreignKey({
+      columns: [table.tokenSecretId],
+      foreignColumns: [secrets.id],
+      name: 'core_assistant_devices_token_secret_id_fkey',
+    }),
+    index('core_assistant_devices_user_idx').on(table.orgId, table.userId),
+    foreignKey({
+      columns: [table.orgId],
+      foreignColumns: [organizations.id],
+      name: 'core_assistant_devices_org_id_fkey',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: 'core_assistant_devices_user_id_fkey',
+    }).onDelete('cascade'),
+  ],
+);
 
 export const assistantThreads = pgTable(
   'assistant_threads',
@@ -39,6 +76,8 @@ export const assistantThreads = pgTable(
     agentKey: text(),
     instance: text(),
     title: text(),
+    /** Highest completed reply the owner saw in a focused conversation. */
+    seenReply: bigint({ mode: 'number' }).default(0).notNull(),
     pinned: boolean().default(false).notNull(),
     /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
     background: boolean().default(false).notNull(),

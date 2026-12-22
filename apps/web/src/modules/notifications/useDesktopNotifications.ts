@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { readingReply } from '~/modules/assistant/useSeenReply';
 import { useChatInFront } from '~/modules/chat/chatState';
 import { pluginTranslationsReady } from '~/modules/plugins/pluginText';
 import { watchArrivals } from './arrivals';
@@ -43,8 +44,8 @@ const popUp = (
 
 /**
  * Desktop notifications (Settings › Notifications › Browser): new inbox items
- * pop up while erxes isn't the tab in front. A chat mention or message pops up
- * in front too, unless chat is showing that conversation. The list refetches on the live
+ * pop up while erxes is in the background. Assistant alerts and chat messages
+ * from other conversations also pop up in front. The list refetches on the live
  * inbox signal; the tag is the notification's id, so several open tabs show
  * it once. Clicking opens it. Signing out or turning them off closes the open ones.
  */
@@ -66,6 +67,11 @@ export const useDesktopNotifications = () => {
   // Whether an arrival is news to the member: one already reading its conversation isn't told.
   const unseen = useEffectEvent((item: InboxItem) => {
     if (document.visibilityState !== 'visible') return true;
+
+    if (item.source === 'core' && item.kind.startsWith('core.assistant.'))
+      return (
+        item.kind !== 'core.assistant.reply' || !readingReply(item.entityId, item.data['answer'])
+      );
 
     const chat = chatOf(item);
 

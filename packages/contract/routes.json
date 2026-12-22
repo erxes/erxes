@@ -424,6 +424,16 @@
         }
       }
     },
+    "seenReply": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/threads/{id}/seen"
+        }
+      }
+    },
     "stopThread": {
       "~orpc": {
         "errorMap": {},
@@ -3726,6 +3736,16 @@
     }
   },
   "notifications": {
+    "assistantDevice": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/notifications/assistant-device"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},

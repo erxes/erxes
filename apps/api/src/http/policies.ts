@@ -173,6 +173,7 @@ export const ACCESS = {
   'notifications.list': MEMBER,
   'notifications.unreadCount': MEMBER,
   'notifications.markRead': MEMBER,
+  'notifications.assistantDevice': MEMBER,
   'notifications.remove': MEMBER,
   'notifications.settings': MEMBER,
   'notifications.updateSettings': MEMBER,

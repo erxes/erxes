@@ -1,8 +1,10 @@
+import { users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { loggedEmails } from '~/modules/email/email';
 import { settle } from './settle';
 
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
 /** Plugin notifications, each member's inboxes, their settings and core's own notices. */
@@ -129,6 +131,18 @@ describe('notifications', () => {
 
     expect(important.data.map((item) => item.kind)).toEqual(['hr.onboarding.started']);
     expect((await t.member().notifications.list({ kind: 'hr.onboarding.' })).totalCount).toBe(1);
+  });
+
+  it('keeps preferences unknown to this API across unrelated settings updates', async () => {
+    await t.owner().notifications.updateSettings({ groups: { futuregroup: 'off' } });
+    await t.owner().notifications.updateSettings({ email: true });
+
+    const [row] = await adminDb()
+      .select({ settings: users.notificationSettings })
+      .from(users)
+      .where(eq(users.id, t.ids.owner));
+
+    expect(row?.settings.groups?.['futuregroup']).toBe('off');
   });
 
   it('lets members choose per group (inbox and email, inbox, off), never for security', async () => {

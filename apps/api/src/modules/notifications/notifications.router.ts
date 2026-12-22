@@ -11,8 +11,18 @@ import {
   updateNotificationSettings,
 } from '~/modules/notifications/settings.service';
 import { scoped } from '~/orpc';
+import { assistantDevice } from './assistantPush';
 
 export const notificationsRouter = {
+  assistantDevice: scoped.notifications.assistantDevice.handler(({ input, context }) =>
+    assistantDevice(
+      db(),
+      input,
+      context.req?.sessionVersion,
+      context.req?.sessionId,
+      context.req?.sessionExpiresAt,
+    ),
+  ),
   list: scoped.notifications.list.handler(({ input }) => listNotifications(db(), input)),
   unreadCount: scoped.notifications.unreadCount.handler(({ input }) =>
     unreadCount(db(), input.source),

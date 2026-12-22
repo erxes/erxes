@@ -1,5 +1,7 @@
 import { MAINTENANCE } from '~/lib/maintenance';
 import { mentionReplyJob } from '~/modules/assistant/mentionReply';
+import { replyJob } from '~/modules/assistant/replyAlerts';
+import { assistantPushJob } from '~/modules/notifications/assistantPush';
 import { chatAgentJob } from '~/modules/chat/agentReply';
 import { chatBridgeJob } from '~/modules/chat/bridges/delivery';
 import { chatChangeJob } from '~/modules/chat/bridges/changes';
@@ -43,6 +45,8 @@ export const JOBS = [
   callJob,
   slowCallJob,
   mentionReplyJob,
+  replyJob,
+  assistantPushJob,
   chatAgentJob,
   chatBridgeJob,
   chatInboundJob,

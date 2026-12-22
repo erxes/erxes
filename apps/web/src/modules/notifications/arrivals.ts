@@ -14,26 +14,34 @@ export const watchArrivals = (client: QueryClient, onNew: (item: Notification) =
   const latest = new QueryObserver(
     client,
     orpc.notifications.list.queryOptions({
-      input: { limit: 5, unread: 'true', direction: 'forward', cursorMode: 'exclusive' },
+      // Read rows from other devices must not displace unread alerts from this page.
+      input: { unread: 'true', limit: 20, direction: 'forward', cursorMode: 'exclusive' },
       ...liveOptions(['inbox']),
+      // A hidden workspace still needs desktop alerts when the live stream falls back to polling.
+      refetchIntervalInBackground: true,
     }),
   );
 
-  let seen: Set<string> | undefined;
+  const initial = latest.getCurrentResult().data;
+  let seen = initial && new Set(initial.data.map((item) => item.id));
+  let oldest = initial?.pageInfo.hasNextPage ? initial.data.at(-1)?.createdAt : undefined;
 
   return latest.subscribe(({ data }) => {
     if (!data) return;
 
     if (!seen) {
       seen = new Set(data.data.map((item) => item.id));
+      oldest = data.pageInfo.hasNextPage ? data.data.at(-1)?.createdAt : undefined;
 
       return;
     }
 
     for (const item of data.data) {
-      if (seen.has(item.id)) continue;
+      // Only a paginated baseline can hide older items that surface as newer ones are read or deleted.
+      if (seen.has(item.id) || (oldest && item.createdAt < oldest)) continue;
       seen.add(item.id);
-      onNew(item);
+
+      if (!item.readAt) onNew(item);
     }
   });
 };
