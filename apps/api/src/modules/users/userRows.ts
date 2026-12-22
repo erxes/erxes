@@ -42,6 +42,10 @@ export const lockTeam = async <T>(tx: Db, fn: () => Promise<T>) => {
     throw fail('UNAUTHORIZED', 'Sign in to continue');
   }
 
+  // A key may already be restricted by its maker, the employee and the requesting member.
+  if (me.key)
+    return runAs({ ...me, permissions: me.permissions.filter((action) => can(row, action)) }, fn);
+
   return runAs({ ...me, role: row.role, permissions: row.permissions }, fn);
 };
 

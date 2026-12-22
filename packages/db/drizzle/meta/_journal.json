@@ -1482,22 +1482,29 @@
     {
       "idx": 211,
       "version": "7",
-      "when": 1797973894215,
-      "tag": "0211_agent_avatars",
+      "when": 1797976660810,
+      "tag": "0211_role_grants",
       "breakpoints": true
     },
     {
       "idx": 212,
       "version": "7",
-      "when": 1797973894236,
-      "tag": "0212_agent_files_and_subagents",
+      "when": 1797976660811,
+      "tag": "0212_agent_avatars",
       "breakpoints": true
     },
     {
       "idx": 213,
       "version": "7",
-      "when": 1797973894257,
-      "tag": "0213_shared_employee_threads",
+      "when": 1797976660812,
+      "tag": "0213_agent_files_and_subagents",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797976660813,
+      "tag": "0214_shared_employee_threads",
       "breakpoints": true
     }
   ]

@@ -13,6 +13,8 @@ import {
 } from '@erxes/core-db';
 import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
+import { findUser } from '~/modules/users/userRows';
+import { assertAssignable, assertNotAbove } from '~/modules/roles/roles.service';
 import { wholeList } from '~/lib/keyset';
 import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
@@ -78,6 +80,13 @@ const placeInTeam = async (
   inTeam: boolean,
 ) => {
   if (agent.userId) {
+    const current = await findUser(client, agent.userId, true);
+
+    if (inTeam === (current.status === 'active')) return;
+
+    if (inTeam) await assertAssignable(client, current.role);
+    else await assertNotAbove(client, current.role);
+
     await client
       .update(users)
       .set({ status: inTeam ? 'active' : 'disabled', updatedAt: sql`now()` })
@@ -87,6 +96,8 @@ const placeInTeam = async (
   }
 
   if (!inTeam) return;
+
+  await assertAssignable(client, 'member');
 
   const userId = newId();
 

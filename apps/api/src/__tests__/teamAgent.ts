@@ -16,3 +16,10 @@ export const teamAgent = async (
 
   return { id: agent.id, userId: agent.userId };
 };
+
+/** Arrange a team role as well as key access for tasks beyond the default Member role. */
+export const giveEmployeeRole = async (api: CoreClient, id: string, permissions: string[]) => {
+  const role = await api.roles.create({ name: 'Employee duties', permissions });
+
+  return api.users.update({ id, role: role.key });
+};
