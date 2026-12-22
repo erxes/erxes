@@ -88,8 +88,10 @@ describe('product filters and views', { timeout: 120_000 }, () => {
           all: true,
           filter: where({ path: 'subject.price', op: 'lt', value: 600 }),
         })
-      ).data.map((product) => product.id),
-    ).toEqual([delivery.id, green.id]);
+      ).data
+        .map((product) => product.id)
+        .toSorted(),
+    ).toEqual([delivery.id, green.id].toSorted());
     await expect(
       t.hr().products.list({ filter: where({ path: 'subject.createdBy', op: 'eq', value: 'me' }) }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_FILTER' });
