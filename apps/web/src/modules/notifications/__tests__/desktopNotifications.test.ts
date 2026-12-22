@@ -76,7 +76,17 @@ const core = async (input: RequestInfo | URL) => {
 
   inboxReads += 1;
 
-  return Response.json({ data: inbox, totalCount: inbox.length, pageInfo: { hasNextPage } });
+  const unread = new URL(url, 'http://localhost').searchParams.get('unread') === 'true';
+
+  const data = unread
+    ? inbox.filter((row) => !(row && typeof row === 'object' && 'readAt' in row && row.readAt))
+    : inbox;
+
+  return Response.json({
+    data: data.slice(0, 20),
+    totalCount: data.length,
+    pageInfo: { hasNextPage },
+  });
 };
 
 const Popups = () => {
@@ -190,6 +200,20 @@ describe('desktop notifications', () => {
     inbox = [reply('new', '2026-01-03T00:00:00.000Z'), reply('old', '2026-01-01T00:00:00.000Z')];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
     await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['new']));
+  });
+
+  it('finds an unread alert behind a page of notifications read on another device', async () => {
+    inbox = [];
+    const client = await mountPopups();
+    inbox = [
+      ...Array.from({ length: 20 }, (_, i) => ({
+        ...reply('read' + i, '2026-01-03T00:00:00.000Z'),
+        readAt: '2026-01-04T00:00:00.000Z',
+      })),
+      reply('missed', '2026-01-02T00:00:00.000Z'),
+    ];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['missed']));
   });
 
   it('announces an earlier transaction that commits after an unpaginated baseline', async () => {

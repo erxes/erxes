@@ -1,5 +1,5 @@
 {
-  "id": "823137db-0e67-4c3e-a68e-e99db545448b",
+  "id": "09bbc0c4-e9cb-49ca-9806-5d1921ef5bea",
   "prevId": "a7851945-f2a2-466f-acf0-42147bb90cf7",
   "version": "7",
   "dialect": "postgresql",
@@ -13487,6 +13487,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reply_due_at": {
+          "name": "reply_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -13501,6 +13507,34 @@
         }
       },
       "indexes": {
+        "core_agent_submissions_reply_due_idx": {
+          "name": "core_agent_submissions_reply_due_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "storage_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reply_due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core_agent_submissions\".\"reply_due_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "core_agent_submissions_request_idx": {
           "name": "core_agent_submissions_request_idx",
           "columns": [

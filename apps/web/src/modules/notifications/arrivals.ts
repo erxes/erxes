@@ -14,8 +14,8 @@ export const watchArrivals = (client: QueryClient, onNew: (item: Notification) =
   const latest = new QueryObserver(
     client,
     orpc.notifications.list.queryOptions({
-      // Keep read rows on the page. Reading an alert must not pull older unread items into view.
-      input: { limit: 20, direction: 'forward', cursorMode: 'exclusive' },
+      // Read rows from other devices must not displace unread alerts from this page.
+      input: { unread: 'true', limit: 20, direction: 'forward', cursorMode: 'exclusive' },
       ...liveOptions(['inbox']),
       // A hidden workspace still needs desktop alerts when the live stream falls back to polling.
       refetchIntervalInBackground: true,
@@ -37,7 +37,7 @@ export const watchArrivals = (client: QueryClient, onNew: (item: Notification) =
     }
 
     for (const item of data.data) {
-      // Only a paginated baseline can hide older items that surface on deletion.
+      // Only a paginated baseline can hide older items that surface as newer ones are read or deleted.
       if (seen.has(item.id) || (oldest && item.createdAt < oldest)) continue;
       seen.add(item.id);
 

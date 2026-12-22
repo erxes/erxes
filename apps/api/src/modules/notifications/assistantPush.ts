@@ -37,15 +37,15 @@ export const assistantDevice = async (
   input: { token: string; enabled: boolean },
   sessionVersion: number | undefined,
   sessionId: string | undefined,
+  expiresAt: Date | undefined,
 ) => {
   const { userId } = caller('user');
 
-  if (sessionVersion === undefined || !sessionId)
+  if (sessionVersion === undefined || !sessionId || !expiresAt)
     throw notAllowed('session', 'Sign in to register a phone');
   const tokenDigest = sha256(input.token);
 
   if (input.enabled) {
-    const expiresAt = new Date(Date.now() + config.auth.sessionHours * 3600000);
     const tokenSecretId = await saveSecret(tx, input.token);
     const row = { userId, sessionVersion, sessionId, expiresAt, tokenSecretId };
     await tx
@@ -124,7 +124,9 @@ export const assistantPushJob = defineJob({
 
 export const queueAssistantPushes = async (
   orgId: string,
-  rows: Pick<typeof notifications.$inferSelect, 'id' | 'source' | 'kind' | 'userId'>[],
+  rows: (Pick<typeof notifications.$inferSelect, 'id' | 'source' | 'kind' | 'userId'> & {
+    sessionVersion: number | undefined;
+  })[],
 ) => {
   if (!config.assistantFirebaseCredentials) return;
   const alerts = rows.filter((row) => row.source === 'core' && messages.has(row.kind));
@@ -133,23 +135,18 @@ export const queueAssistantPushes = async (
 
   // A phone queue outage must not undo the inbox, usage accounting or an escalation.
   await savepoint(async (tx) => {
+    // Recipients were already checked in bulk. Recheck the live member in the delivery worker.
+    const versions = new Map(alerts.map((row) => [row.userId, row.sessionVersion]));
+
     const phones = await tx
-      .select({ id: devices.id, userId: devices.userId })
+      .select({ id: devices.id, userId: devices.userId, sessionVersion: devices.sessionVersion })
       .from(devices)
-      .innerJoin(users, eq(users.id, devices.userId))
-      .where(
-        and(
-          active(),
-          inArray(
-            devices.userId,
-            alerts.map((row) => row.userId),
-          ),
-        ),
-      );
+      .where(and(gt(devices.expiresAt, sql`now()`), inArray(devices.userId, [...versions.keys()])));
 
     const byMember = new Map<string, string[]>();
 
-    for (const { id, userId } of phones) {
+    for (const { id, userId, sessionVersion } of phones) {
+      if (versions.get(userId) !== sessionVersion) continue;
       const ids = byMember.get(userId);
 
       if (ids) ids.push(id);

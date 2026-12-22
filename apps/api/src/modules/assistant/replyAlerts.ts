@@ -1,6 +1,16 @@
-import { assistantThreads, type Db, notifications, runAs, system } from '@erxes/core-db';
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import {
+  assistantThreads,
+  type Db,
+  notifications,
+  runAs,
+  schema,
+  system,
+  withSystem,
+} from '@erxes/core-db';
+import { and, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import type { Tx } from '~/modules/agents/durable/database';
+import { SubmissionText } from '~/modules/agents/durable/records';
 import { defineJob } from '~/modules/jobs/jobs';
 import { mine } from '~/modules/notifications/inbox.service';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -42,6 +52,46 @@ export const replyJob = defineJob({
     );
   },
 });
+
+/** Clear the durable marker only in the transaction that creates its job. A crashed
+ * process or queue outage leaves it available to the next dispatch. */
+export const dispatchReplies = async (tx: Pick<Tx, 'select' | 'update' | 'execute'>) => {
+  const { agentSubmissions: submissions } = schema;
+
+  const pending = await tx
+    .select()
+    .from(submissions)
+    .where(isNotNull(submissions.replyDueAt))
+    .orderBy(submissions.replyDueAt)
+    .limit(200)
+    .for('update', { skipLocked: true });
+
+  if (!pending.length) return;
+  await replyJob.enqueueAll(
+    tx,
+    pending.map((row) => {
+      const threadId = row.storageKey.split(':').at(-1);
+      const value = SubmissionText.parse(row.record);
+
+      if (!threadId || !row.replyDueAt || value.type !== 'input' || value.status !== 'done')
+        throw new Error('Invalid pending Assistant reply');
+
+      return {
+        orgId: row.orgId,
+        payload: { threadId, answer: value.answer },
+        runAt: row.replyDueAt,
+      };
+    }),
+  );
+
+  const keys = pending.map((row) => sql`(${row.storageKey}, ${row.id})`);
+  await tx
+    .update(submissions)
+    .set({ replyDueAt: null })
+    .where(sql`(${submissions.storageKey}, ${submissions.id}) in (${sql.join(keys, sql`, `)})`);
+};
+
+export const recoverReplies = () => withSystem('Assistant reply recovery', dispatchReplies);
 
 export const seenReply = async (tx: Db, id: string, answer: number) => {
   const updated = await tx

@@ -4,8 +4,10 @@ import { assistantPushJob } from '~/modules/notifications/assistantPush';
 import { notify } from '~/modules/notifications/notifications.service';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
+import { accessClaimsOf, signAccessToken } from '~/http/session';
+import { recoverReplies, replyJob } from '~/modules/assistant/replyAlerts';
 import * as firebase from '~/modules/notifications/firebase';
-import { chat, userMessage } from './assistantChat';
+import { chat, textOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel } from './fakeModel';
 import { makeDue, settle } from './settle';
@@ -62,6 +64,51 @@ describe('Assistant alerts', () => {
 
     return { id: threadId, answer };
   };
+
+  it('commits the answer during a queue outage and dispatches once on recovery', async () => {
+    const enqueue = vi.spyOn(replyJob, 'enqueueAll').mockImplementationOnce(async (tx) => {
+      await tx.execute(sql`select 1/0`);
+
+      return [];
+    });
+
+    try {
+      model.script(() => ({ text: 'Recovered answer' }));
+
+      const { threadId, view } = await chat(t.owner(), {
+        message: userMessage('Will this finish?'),
+        model: 'kimi-k3',
+      });
+
+      expect(textOf(view)).toBe('Recovered answer');
+      await vi.waitFor(() => expect(enqueue).toHaveBeenCalledOnce());
+      await vi.waitFor(async () => {
+        await recoverReplies();
+        expect(enqueue).toHaveBeenCalledTimes(2);
+      });
+      await recoverReplies();
+      expect(enqueue).toHaveBeenCalledTimes(2);
+      await drain();
+      const inbox = await t.owner().notifications.list({ kind, unread: 'true' });
+      expect(inbox.data).toMatchObject([{ entityId: threadId }]);
+      await t
+        .owner()
+        .notifications.markRead({ ids: inbox.data.map((item) => item.id), read: true });
+    } finally {
+      enqueue.mockRestore();
+    }
+  });
+
+  it('expires a phone with its bearer and retires it at bearer sign-out', async () => {
+    const bearer = await signAccessToken(t.ids.owner, t.ids.org, { ttlSeconds: 60 });
+    const phone = t.client(bearer);
+    await phone.notifications.assistantDevice({ token, enabled: true });
+    const claims = await accessClaimsOf(bearer);
+    const [row] = await adminDb().select().from(assistantDevices);
+    expect(row?.expiresAt.getTime()).toBe((claims?.exp ?? 0) * 1000);
+    await phone.auth.signOut({});
+    expect(await adminDb().select().from(assistantDevices)).toHaveLength(0);
+  });
 
   it('only registers signed-in members, removes one phone and isolates workspaces', async () => {
     const register = { token, enabled: true };

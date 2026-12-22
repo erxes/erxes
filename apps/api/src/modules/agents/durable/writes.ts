@@ -3,7 +3,6 @@ import { schema } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
-import { replyJob } from '~/modules/assistant/replyAlerts';
 import { readEntry } from './reads';
 import type { DocumentAction, DocumentActions, RecordType } from './checks';
 import type { Tx } from './database';
@@ -25,6 +24,12 @@ const claim = (tx: Tx, id: number, recordType: RecordType) =>
     .insert(ids)
     .values({ id, recordType })
     .onConflictDoNothing({ target: [ids.storageKey, ids.id] });
+
+export const isReply = (write: StorageWrite) =>
+  write.type === 'submission' &&
+  write.value.type === 'input' &&
+  write.value.status === 'done' &&
+  write.value.requestId?.startsWith('assistant-reply:');
 
 /** Stores one record write; document writes go through `writeDocument`. */
 const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
@@ -79,8 +84,16 @@ const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
     case 'submission': {
       const { value } = write;
 
+      // Plugins can choose request ids. Only a member's own chat has this entry kind.
+      const reply =
+        isReply(write) &&
+        value.type === 'input' &&
+        value.status === 'done' &&
+        (await readEntry(tx, value.entry))?.entry.kind === MEMBER_ENTRY;
+
       const row = {
         conversationId: value.conversationId,
+        replyDueAt: reply ? new Date(Date.now() + 5000) : null,
         requestId: value.requestId === undefined ? null : encodeIndexed(value.requestId),
         status: value.status,
         record: encodeJson(value),
@@ -88,32 +101,10 @@ const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
 
       await claim(tx, value.id, 'submission');
 
-      const [storage] = await tx
+      await tx
         .insert(submissions)
         .values({ id: value.id, ...row })
-        .onConflictDoUpdate({ target: [submissions.storageKey, submissions.id], set: row })
-        .returning({ orgId: submissions.orgId, key: submissions.storageKey });
-
-      // Commit the delayed alert with the answer, including when another server recovered the run.
-      if (
-        storage &&
-        value.type === 'input' &&
-        value.status === 'done' &&
-        value.requestId?.startsWith('assistant-reply:')
-      ) {
-        const threadId = storage.key.split(':').at(-1);
-        const input = await readEntry(tx, value.entry);
-
-        // A plugin can supply a request id, but only a member chat writes this entry kind.
-        if (threadId && input?.entry.kind === MEMBER_ENTRY) {
-          await replyJob.enqueue(tx, {
-            orgId: storage.orgId,
-            payload: { threadId, answer: value.answer },
-            runAt: new Date(Date.now() + 5000),
-          });
-        }
-      }
-
+        .onConflictDoUpdate({ target: [submissions.storageKey, submissions.id], set: row });
       break;
     }
 

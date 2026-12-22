@@ -102,7 +102,7 @@ export const authRouter = {
     regenerateRecoveryCodes(db(), input.password),
   ),
   signOut: unscoped.auth.signOut.handler(async ({ context }) => {
-    const session = await sessionClaims(httpOf(context).req);
+    const session = await sessionClaims(httpOf(context).req, { signOut: true });
 
     const member = session && (await memberOf(session.orgId, session.userId));
 

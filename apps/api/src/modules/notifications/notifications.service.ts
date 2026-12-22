@@ -80,6 +80,7 @@ const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) =
       id: users.id,
       email: users.email,
       status: users.status,
+      sessionVersion: users.sessionVersion,
       plugin: users.plugin,
       settings: users.notificationSettings,
       // erxes support hears nothing once the visit ends.
@@ -133,6 +134,7 @@ const recipientsOf = async (client: Db, source: string, inputs: NotifyInput[]) =
       input,
       wanted: wanted.length,
       recipients,
+      members,
       bots,
       emails,
       actorType: actorUserId ? ('user' as const) : actor.actorType,
@@ -295,6 +297,7 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
       .map((userId) => ({
         input: plan.input,
         email: plan.emails.get(userId),
+        sessionVersion: plan.members.get(userId)?.sessionVersion,
         row: {
           id: newId(),
           userId,
@@ -352,7 +355,7 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
   created.push(...(await insert(plain.flatMap(rowsOf))));
   await queueAssistantPushes(
     orgId,
-    created.map(({ row }) => row),
+    created.map(({ row, sessionVersion }) => ({ ...row, sessionVersion })),
   );
 
   // New notifications only (a collapsed change was already announced).

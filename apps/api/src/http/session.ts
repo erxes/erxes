@@ -33,6 +33,7 @@ const AccessClaims = z.object({
   sv: z.number(),
   sid: z.string().optional(),
   iat: z.number(),
+  exp: z.number(),
   /** When the member signed in; tokens from before renewal existed have only `iat`. */
   auth_time: z.number().optional(),
 });
@@ -110,7 +111,8 @@ export const renewSession = async (req: Request, res: Response, claims: AccessCl
   const now = nowSeconds();
   const signedInAt = claims.auth_time ?? claims.iat;
 
-  if (now - claims.iat < RENEW_AFTER_SECONDS || now - signedInAt >= MAX_SESSION_SECONDS) return;
+  if (now - claims.iat < RENEW_AFTER_SECONDS || now - signedInAt >= MAX_SESSION_SECONDS)
+    return claims.exp;
 
   await startSession(req, res, {
     userId: claims.sub,
@@ -119,4 +121,6 @@ export const renewSession = async (req: Request, res: Response, claims: AccessCl
     sessionId: claims.sid,
     signedInAt,
   });
+
+  return Math.min(now + config.auth.sessionHours * 3600, signedInAt + MAX_SESSION_SECONDS);
 };

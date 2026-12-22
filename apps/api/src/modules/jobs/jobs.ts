@@ -265,7 +265,7 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
     enqueue: (client: Pick<Db, 'execute'>, input: Input) =>
       enqueueJob(client, { ...input, queue: name }),
     /** Many in one insert. */
-    enqueueAll: (client: Db, inputs: Input[]) =>
+    enqueueAll: (client: Pick<Db, 'execute'>, inputs: Input[]) =>
       enqueueJobs(
         client,
         inputs.map((input) => ({ ...input, queue: name })),
