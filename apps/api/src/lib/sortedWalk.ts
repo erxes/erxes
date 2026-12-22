@@ -35,7 +35,7 @@ const beyond = (source: SortedSource, anchor: string, walk: '<' | '>', nullsAhea
  */
 export const sortedWalk = (source: SortedSource, query: CursorQuery, cursor?: string) => {
   const forward = query.direction === 'forward';
-  const ahead = forward === source.descending ? '<' : '>';
+  const ahead = source.descending ? '<' : '>';
   const walk = forward ? ahead : ahead === '<' ? '>' : '<';
   const direction = sql.raw(walk === '<' ? 'desc' : 'asc');
   const nulls = sql.raw(forward ? 'nulls last' : 'nulls first');
@@ -44,10 +44,11 @@ export const sortedWalk = (source: SortedSource, query: CursorQuery, cursor?: st
   if (!cursor) return { order, page: undefined, back: undefined };
 
   const page = beyond(source, cursor, walk, forward);
+  const back = beyond(source, cursor, walk === '<' ? '>' : '<', !forward);
+  const withCursor = (side: SQL) => sql`(${side} or ${source.id} = ${cursor})`;
 
-  return {
-    order,
-    page: query.cursorMode === 'inclusive' ? sql`(${page} or ${source.id} = ${cursor})` : page,
-    back: beyond(source, cursor, walk === '<' ? '>' : '<', !forward),
-  };
+  // The cursor's own record is on the page when inclusive, else on the other side, as newest first has it.
+  return query.cursorMode === 'inclusive'
+    ? { order, page: withCursor(page), back }
+    : { order, page, back: withCursor(back) };
 };

@@ -7,6 +7,8 @@ import { useTwoOrgs } from './support';
 
 const phone = { kind: 'goods' as const, name: 'Phone X', code: 'PX-1', price: 1_200_000_00 };
 
+const codes = (page: { data: { code: string | null }[] }) => page.data.map((p) => p.code);
+
 describe('products', { timeout: 120_000 }, () => {
   useTestDatabase();
 
@@ -36,6 +38,41 @@ describe('products', { timeout: 120_000 }, () => {
 
     return t.client((await token(t.ids.org)).access_token);
   };
+
+  it('lists products by code in code point order, those without a code last, page by page', async () => {
+    for (const code of ['B-2', null, 'A-10', 'a-1', 'A-9']) {
+      const { id } = await t.owner().products.create({ kind: 'goods', name: `Item ${code}`, code });
+
+      onTestFinished(async () => {
+        await t.owner().products.archive({ id });
+      });
+    }
+
+    const first = await t.owner().products.list({ limit: 2 });
+
+    const second = await t
+      .owner()
+      .products.list({ limit: 2, cursor: first.pageInfo.endCursor ?? undefined });
+
+    const third = await t
+      .owner()
+      .products.list({ limit: 2, cursor: second.pageInfo.endCursor ?? undefined });
+
+    expect([codes(first), codes(second), codes(third)]).toEqual([
+      ['A-10', 'A-9'],
+      ['B-2', 'a-1'],
+      [null],
+    ]);
+
+    const back = await t.owner().products.list({
+      limit: 2,
+      cursor: third.pageInfo.startCursor ?? undefined,
+      direction: 'backward',
+    });
+
+    expect(codes(back)).toEqual(['B-2', 'a-1']);
+    expect(back.pageInfo).toMatchObject({ hasPreviousPage: true, hasNextPage: true });
+  });
 
   it("keeps a category's own code unique whatever its case, and the name of one without", async () => {
     const drinks = await t.owner().productCategories.create({ name: 'Drinks', code: 'DR-1' });
