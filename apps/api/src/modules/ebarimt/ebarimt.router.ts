@@ -20,6 +20,13 @@ import {
   updateProductGroup,
   updateProductRule,
 } from '~/modules/ebarimt/products.service';
+import {
+  itcLink,
+  itcPurchases,
+  itcSales,
+  removeItcLink,
+  saveItcLink,
+} from '~/modules/ebarimt/itc.service';
 import { recordReceipt } from '~/modules/ebarimt/recordReceipt.service';
 import { taxInfo } from '~/modules/ebarimt/taxInfo.service';
 import {
@@ -82,4 +89,9 @@ export const ebarimtRouter = {
   removeProductGroup: scoped.ebarimt.removeProductGroup.handler(({ input }) =>
     removeProductGroup(db(), input.id),
   ),
+  itcLink: scoped.ebarimt.itcLink.handler(({ input }) => itcLink(db(), input)),
+  saveItcLink: unscoped.ebarimt.saveItcLink.handler(({ input }) => saveItcLink(input)),
+  removeItcLink: scoped.ebarimt.removeItcLink.handler(({ input }) => removeItcLink(db(), input)),
+  itcPurchases: unscoped.ebarimt.itcPurchases.handler(({ input }) => itcPurchases(input)),
+  itcSales: unscoped.ebarimt.itcSales.handler(({ input }) => itcSales(input)),
 };

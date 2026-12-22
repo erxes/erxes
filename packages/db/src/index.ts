@@ -100,6 +100,7 @@ export {
   ebarimtProductGroups,
   ebarimtReceipts,
   ebarimtPrintTemplates,
+  ebarimtItcLinks,
   msdOrders,
   msdSyncLogs,
   mcpServers,

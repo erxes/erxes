@@ -14,7 +14,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import { containsPattern, keysetPage } from '~/lib/keyset';
-import { orgTimezone } from '~/lib/orgTime';
+import { dayStartSql, orgTimezone } from '~/lib/orgTime';
 import { compileRecordFilter } from '~/modules/views/recordFilter';
 import { RECEIPT_CURRENCY } from './plan';
 
@@ -62,10 +62,6 @@ const whoseIs = (column: Whose, value: string) =>
       ),
     ),
   );
-
-/** Midnight starting a day in the organisation's time zone. */
-const dayStart = (day: string, timeZone: string, after = 0) =>
-  sql`((${day}::date + ${after}::int)::timestamp at time zone ${timeZone})`;
 
 /** The words found as typed in a bill, a buyer or the plugin's record; a name by its part. */
 const searchWhere = (search: string) =>
@@ -136,7 +132,7 @@ export const receiptDays = async (
   const asked = or(
     ...input.days.map(
       (one) =>
-        sql`(${ebarimtReceipts.createdAt} >= ${dayStart(one, timeZone)} and ${ebarimtReceipts.createdAt} < ${dayStart(one, timeZone, 1)})`,
+        sql`(${ebarimtReceipts.createdAt} >= ${dayStartSql(one, timeZone)} and ${ebarimtReceipts.createdAt} < ${dayStartSql(one, timeZone, 1)})`,
     ),
   );
 
