@@ -344,6 +344,12 @@ describe('assistant plugin contributions', () => {
       pluginAccess: { hr: 'read' },
     });
 
+    const leaveRole = await t
+      .owner()
+      .roles.create({ name: 'Leave reader', permissions: ['hr.leave.view'] });
+
+    await t.owner().users.update({ id: reader.userId, role: leaveRole.key });
+
     const automator = await t.owner().roles.create({
       name: 'Automator',
       permissions: ['automations.view', 'automations.manage'],

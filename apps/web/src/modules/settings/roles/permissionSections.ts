@@ -13,7 +13,7 @@ export type PermissionSection = {
   actions: string[];
 };
 
-export type GrantFilter = 'all' | 'granted' | 'not-granted';
+export type GrantFilter = 'all' | 'granted' | 'not-granted' | 'giving';
 
 const matches = (permission: PermissionInfo, words: string[]) => {
   const text =
@@ -22,8 +22,10 @@ const matches = (permission: PermissionInfo, words: string[]) => {
   return words.every((word) => text.includes(word));
 };
 
-const keeps = (filter: GrantFilter, granted: Set<string>, action: string) =>
-  filter === 'all' || (filter === 'granted') === granted.has(action);
+const keeps = (filter: GrantFilter, granted: Set<string>, giving: Set<string>, action: string) =>
+  filter === 'giving'
+    ? giving.has(action)
+    : filter === 'all' || (filter === 'granted') === granted.has(action);
 
 /**
  * The catalog by source, core first and then the plugins by title, each by area in the
@@ -65,6 +67,7 @@ export const filterSections = (
   query: string,
   filter: GrantFilter,
   granted: Set<string>,
+  giving = new Set<string>(),
 ): PermissionSection[] => {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
@@ -74,7 +77,8 @@ export const filterSections = (
     const groups = section.groups.flatMap((group) => {
       const permissions = group.permissions.filter(
         (permission) =>
-          (titled || matches(permission, words)) && keeps(filter, granted, permission.action),
+          (titled || matches(permission, words)) &&
+          keeps(filter, granted, giving, permission.action),
       );
 
       return permissions.length ? [{ ...group, permissions }] : [];

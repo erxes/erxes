@@ -6,7 +6,7 @@ import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0012';
 
@@ -99,6 +99,8 @@ describe('A member’s own assistant and an app only the organisation connects',
 
   const askAgent = async (access: Parameters<typeof teamAgent>[2]) => {
     const agent = await teamAgent(t.owner(), 'Bookkeeper', access);
+
+    await giveEmployeeRole(t.owner(), agent.userId, ['payments.manage']);
 
     model.script((request) =>
       lastToolResult(request) === null ? { tool: 'callApi', input: CUSTOMERS } : { text: 'Done.' },

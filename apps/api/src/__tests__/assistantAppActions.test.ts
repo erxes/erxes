@@ -7,7 +7,7 @@ import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
 
@@ -163,6 +163,8 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       integrations: ['github'],
     });
 
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
+
     model.script(callThen(CREATE));
 
     const { run } = await askThroughAutomation(
@@ -207,6 +209,8 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       integrations: ['github'],
     });
 
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
+
     const role = await t.owner().roles.create({
       name: 'Automations, no apps',
       permissions: ['automations.view', 'automations.manage', 'contacts.view'],
@@ -233,6 +237,8 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       integrations: ['telegram'],
     });
 
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
+
     model.script(
       callThen({ procedure: 'telegram.send_message', input: { chatId: '1', text: 'hi' } }),
     );
@@ -245,9 +251,14 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
   });
 
   it('gives an agent only the apps its maker may manage, and drops one once they no longer may', async () => {
+    const member = (await t.owner().roles.list({})).data.find((role) => role.key === 'member');
+
+    if (!member) throw new Error('Missing Member role');
+
     const maker = await t.owner().roles.create({
       name: 'Agent maker',
-      permissions: ['assistant.manage', 'contacts.view', 'integrations.manage'],
+      permissions: ['assistant.manage', 'integrations.manage', ...member.permissions],
+      grantablePermissions: member.permissions,
     });
 
     const noApps = await t.owner().roles.create({
@@ -278,6 +289,8 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     });
 
     const agent = await make('Member made', ['github']);
+
+    await giveEmployeeRole(t.owner(), agent.userId ?? '', ['integrations.manage']);
     const opened = issueAuth().length;
 
     model.script(callThen(CREATE));

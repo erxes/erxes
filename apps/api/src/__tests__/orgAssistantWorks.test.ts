@@ -13,7 +13,7 @@ import {
 } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0043';
 
@@ -78,6 +78,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     agent = await teamAgent(t.owner(), 'Onboarder', {
       areas: { contacts: 'read', automations: 'read' },
     });
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'automations.view']);
   });
 
   afterAll(() => model.close());

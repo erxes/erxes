@@ -16,7 +16,8 @@ import { AddInviteRowButton } from './AddInviteRow';
 import { InviteMemberContext } from './InviteMemberContext';
 import { InviteRow } from './InviteRow';
 import { InviteHeaderCheckbox } from './InviteRowCheckbox';
-import { INVITE_ROW_DEFAULTS, type TUserForm, USER_SUBMIT_SCHEMA } from './inviteSchema';
+import { useInviteRoles } from '../../roles/useRoles';
+import { inviteRow, type TUserForm, USER_SUBMIT_SCHEMA } from './inviteSchema';
 import { InviteRowRemoveButton } from './RemoveButton';
 
 /** Sends every row's invitation; a taken email marks its row. */
@@ -110,13 +111,26 @@ const InviteTable = ({ form }: { form: UseFormReturn<TUserForm> }) => {
 };
 
 /** A row per member, sent together. */
-export function InviteForm({ setIsOpen }: { setIsOpen: (open: boolean) => void }) {
+type InviteProps = { setIsOpen: (open: boolean) => void };
+
+export function InviteForm(props: InviteProps) {
+  const { choices, defaultRole } = useInviteRoles();
+  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+
+  return choices.length ? (
+    <InviteEntries {...props} defaultRole={defaultRole} />
+  ) : (
+    <p className="text-sm text-muted-foreground">{t('no-roles')}</p>
+  );
+}
+
+const InviteEntries = ({ setIsOpen, defaultRole }: InviteProps & { defaultRole: string }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
 
   const form = useForm<TUserForm>({
     mode: 'onBlur',
     resolver: zodResolver(USER_SUBMIT_SCHEMA),
-    defaultValues: { entries: [{ ...INVITE_ROW_DEFAULTS }] },
+    defaultValues: { entries: [inviteRow(defaultRole)] },
   });
 
   const { submit, sending } = useInviteSubmit(form, () => setIsOpen(false));
@@ -144,4 +158,4 @@ export function InviteForm({ setIsOpen }: { setIsOpen: (open: boolean) => void }
       </form>
     </FormProvider>
   );
-}
+};

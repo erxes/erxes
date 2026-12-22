@@ -928,6 +928,22 @@
     }
   },
   "roles": {
+    "intro": "Choose what people and AI employees can do and which permissions they can give to others.",
+    "role": "Role",
+    "people": "Members",
+    "can-do": "Can do",
+    "can-give": "Can give to others",
+    "grant-help": "Check the first box to let someone do a task. Check both to let them give that permission to others.",
+    "grant-requires-team": "To give permissions, also allow this role to invite members, assign roles or edit roles under Team.",
+    "read-only": "You can view this role. You don’t have permission to change it.",
+    "requires-do": "Select Can do first",
+    "outside-limit": "You can’t give this permission",
+    "edit-role": "Edit name and description",
+    "search-roles": "Search roles…",
+    "no-roles-found": "No matching roles",
+    "permission": "Permission",
+    "clear": "Clear all",
+    "select": "Select all",
     "title": "Roles",
     "create": "New role",
     "new-role": "New role",
@@ -1728,6 +1744,8 @@
     }
   },
   "team-member": {
+    "choose-role": "Choose a role",
+    "no-roles": "You have no roles you can assign. Ask an owner for access.",
     "_": "Team Member",
     "invite-team-members": "Invite team members",
     "select-invite": "Select this invitation",

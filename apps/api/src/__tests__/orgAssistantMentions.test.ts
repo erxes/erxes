@@ -4,7 +4,7 @@ import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, systemOf, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0042';
 
@@ -25,6 +25,7 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     agent = await teamAgent(t.owner(), 'Deal desk', {
       areas: { contacts: 'write', products: 'read' },
     });
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'contacts.delete']);
   });
 
   afterAll(() => model.close());

@@ -7,7 +7,7 @@ import { useTestDatabase } from './db';
 import { BEARER, type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
 import { connectProvider, fakeModel, lastToolResult, type Script, systemOf } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-mcp-tools-01';
 
@@ -109,6 +109,8 @@ describe('The assistant calls connected MCP servers’ tools', { timeout: 300_00
       areas: { contacts: 'read' },
       mcpServers: [shared],
     });
+
+    await giveEmployeeRole(t.owner(), open.userId, ['assistant.manage']);
 
     model.script(callThen({ procedure: 'mcp:shared:get_weather', input: { city: 'Darkhan' } }));
 
