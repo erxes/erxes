@@ -4274,6 +4274,56 @@
         }
       }
     },
+    "itcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "saveItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "removeItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "itcPurchases": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/purchases"
+        }
+      }
+    },
+    "itcSales": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/sales"
+        }
+      }
+    },
     "taxInfo": {
       "~orpc": {
         "errorMap": {},

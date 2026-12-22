@@ -71,3 +71,7 @@ export const orgTimezoneSql = (orgId: AnyColumn) =>
 /** SQL: the day it is now for the organisation in a row's `org_id` column. */
 export const orgTodaySql = (orgId: AnyColumn) =>
   sql<string>`(now() at time zone ${orgTimezoneSql(orgId)})::date`;
+
+/** SQL: the midnight starting `day` (`YYYY-MM-DD`) plus `after` days, in a time zone. */
+export const dayStartSql = (day: string, timeZone: string, after = 0) =>
+  sql`((${day}::date + ${after}::int)::timestamp at time zone ${timeZone})`;

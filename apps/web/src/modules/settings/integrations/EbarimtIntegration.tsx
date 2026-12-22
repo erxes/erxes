@@ -14,6 +14,7 @@ import { EbarimtForm } from './EbarimtForm';
 import { EbarimtPrint } from './EbarimtPrint';
 import { EbarimtProductGroups } from './EbarimtGroupsTab';
 import { EbarimtProductRules } from './EbarimtProductRules';
+import { EbarimtItc } from './EbarimtItcLink';
 import {
   HowItWorks,
   IntegrationLayout,
@@ -254,7 +255,10 @@ const EbarimtPage = ({
         ]
       : []),
     ...(saved && can('ebarimt.view')
-      ? [{ value: 'activity', label: t('tab.activity', 'Activity'), content: <EbarimtActivity /> }]
+      ? [
+          { value: 'activity', label: t('tab.activity', 'Activity'), content: <EbarimtActivity /> },
+          { value: 'itc', label: t('tab.itc', 'ITC'), content: <EbarimtItc configs={configs} /> },
+        ]
       : []),
   ];
 
