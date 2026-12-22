@@ -83,6 +83,27 @@ const Popups = () => {
 
 let root: Root | undefined;
 
+const mountPopups = async () => {
+  const client = new QueryClient();
+  const reads = inboxReads;
+  await client.query(orpc.notifications.settings.queryOptions());
+  popups.length = 0;
+  root = createRoot(document.createElement('div'));
+
+  await act(async () =>
+    root?.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, null, createElement(Popups)),
+      ),
+    ),
+  );
+  await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
+
+  return client;
+};
+
 describe('desktop notifications', () => {
   beforeAll(async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -99,22 +120,7 @@ describe('desktop notifications', () => {
   });
 
   it('pops a plugin’s notification up in the member’s language, once its words are there', async () => {
-    const client = new QueryClient();
-
-    root = createRoot(document.createElement('div'));
-
-    await act(async () =>
-      root?.render(
-        createElement(
-          QueryClientProvider,
-          { client },
-          createElement(MemoryRouter, null, createElement(Popups)),
-        ),
-      ),
-    );
-
-    // The inbox as it was when the popups were turned on, then one new notification.
-    await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(0));
+    const client = await mountPopups();
 
     inbox = [confirmed];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
@@ -122,7 +128,7 @@ describe('desktop notifications', () => {
     // The plugin's translations have not arrived: nothing is shown in English meanwhile.
     expect(popups).toEqual([]);
 
-    answerPlugins();
+    await act(async () => answerPlugins());
 
     await vi.waitFor(() =>
       expect(popups).toEqual([{ title: 'RS-000123 захиалга баталгаажлаа', body: undefined }]),
@@ -133,42 +139,45 @@ describe('desktop notifications', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-    popups.length = 0;
 
     // Chat open on #general, as the member left it.
     getDefaultStore().set(chatOpenState, true);
     getDefaultStore().set(chatViewState, { channelId: 'general', thread: null, details: null });
 
-    const client = new QueryClient();
-    const reads = inboxReads;
-
-    root = createRoot(document.createElement('div'));
-
-    await act(async () =>
-      root?.render(
-        createElement(
-          QueryClientProvider,
-          { client },
-          createElement(MemoryRouter, null, createElement(Popups)),
-        ),
-      ),
-    );
-
-    await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
+    const client = await mountPopups();
 
     inbox = [
       chat('m1', 'core.chat.mentioned', '/chat/general', 'in the open conversation'),
       chat('m2', 'core.chat.mentioned', '/chat/sales?thread=t1', 'in another channel'),
       chat('m3', 'core.chat.direct', '/chat/dm1', 'a direct message'),
+      chat('a1', 'core.assistant.work', '/contacts/c2', 'updated'),
+      chat('a2', 'core.assistant.escalation', '/contacts/c2', 'needs help'),
+      chat('a3', 'core.assistant.limit', '/settings/agents/a', 'limit'),
+      chat('a4', 'core.assistant.reply', '/assistant?thread=t1', 'ready'),
       { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
     ];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
 
     await vi.waitFor(() =>
-      expect(popups.map((popup) => popup.body)).toEqual(['in another channel', 'a direct message']),
+      expect(popups.map((popup) => popup.body)).toEqual([
+        'in another channel',
+        'a direct message',
+        'updated',
+        'needs help',
+        'limit',
+        'ready',
+      ]),
     );
 
     visibility.mockReturnValue('hidden');
+  });
+
+  it('does not reannounce old unread replies when newer ones are read', async () => {
+    inbox = [reply('current', '2026-01-02T00:00:00.000Z')];
+    const client = await mountPopups();
+    inbox = [reply('new', '2026-01-03T00:00:00.000Z'), reply('old', '2026-01-01T00:00:00.000Z')];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['new']));
   });
 });
 
@@ -181,4 +190,9 @@ const chat = (id: string, kind: string, link: string, body: string) => ({
   body,
   link,
   data: {},
+});
+
+const reply = (id: string, createdAt: string) => ({
+  ...chat(id, 'core.assistant.reply', '/assistant?thread=' + id, id),
+  createdAt,
 });

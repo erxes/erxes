@@ -1,5 +1,7 @@
 {
   "title": "Assistant",
+  "enable-alerts": "Turn on browser notifications",
+  "blocked-alerts": "Browser notifications are blocked. Open notification settings",
   "back": "Back",
   "agent": {
     "off": "{{name}} is off",

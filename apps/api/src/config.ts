@@ -65,6 +65,7 @@ const githubApp =
 const sesApi: { endpoint?: string } = {};
 
 export const config = {
+  assistantFirebaseCredentials: env.ASSISTANT_FIREBASE_CREDENTIALS,
   isProduction,
   port: env.PORT,
   log: {

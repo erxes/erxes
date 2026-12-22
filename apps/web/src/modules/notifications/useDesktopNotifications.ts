@@ -43,8 +43,8 @@ const popUp = (
 
 /**
  * Desktop notifications (Settings › Notifications › Browser): new inbox items
- * pop up while erxes isn't the tab in front. A chat mention or message pops up
- * in front too, unless chat is showing that conversation. The list refetches on the live
+ * pop up while erxes is in the background. Assistant alerts and chat messages
+ * from other conversations also pop up in front. The list refetches on the live
  * inbox signal; the tag is the notification's id, so several open tabs show
  * it once. Clicking opens it. Signing out or turning them off closes the open ones.
  */
@@ -66,6 +66,9 @@ export const useDesktopNotifications = () => {
   // Whether an arrival is news to the member: one already reading its conversation isn't told.
   const unseen = useEffectEvent((item: InboxItem) => {
     if (document.visibilityState !== 'visible') return true;
+
+    // Core has already excluded replies read on any focused device.
+    if (item.source === 'core' && item.kind.startsWith('core.assistant.')) return true;
 
     const chat = chatOf(item);
 

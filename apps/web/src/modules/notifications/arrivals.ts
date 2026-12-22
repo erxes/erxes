@@ -14,24 +14,30 @@ export const watchArrivals = (client: QueryClient, onNew: (item: Notification) =
   const latest = new QueryObserver(
     client,
     orpc.notifications.list.queryOptions({
-      input: { limit: 5, unread: 'true', direction: 'forward', cursorMode: 'exclusive' },
+      input: { limit: 20, unread: 'true', direction: 'forward', cursorMode: 'exclusive' },
       ...liveOptions(['inbox']),
+      // A hidden workspace still needs desktop alerts when the live stream falls back to polling.
+      refetchIntervalInBackground: true,
     }),
   );
 
-  let seen: Set<string> | undefined;
+  const initial = latest.getCurrentResult().data?.data;
+  let seen = initial && new Set(initial.map((item) => item.id));
+  let oldest = initial?.at(-1)?.createdAt;
 
   return latest.subscribe(({ data }) => {
     if (!data) return;
 
     if (!seen) {
       seen = new Set(data.data.map((item) => item.id));
+      oldest = data.data.at(-1)?.createdAt;
 
       return;
     }
 
     for (const item of data.data) {
-      if (seen.has(item.id)) continue;
+      // Reading a reply can bring an older unread item onto the first page.
+      if (seen.has(item.id) || (oldest && item.createdAt < oldest)) continue;
       seen.add(item.id);
       onNew(item);
     }

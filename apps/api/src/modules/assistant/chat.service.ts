@@ -23,6 +23,7 @@ import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
 import { teamAgentOf } from './teamAgent';
+import { alertWhenAnswered } from './replyAlerts';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -168,7 +169,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const modelId = key.model;
   const { agent, scope } = threadAgent(thread);
 
-  await startRun(
+  const submission = await startRun(
     agent,
     scope,
     {
@@ -196,6 +197,8 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     throw error;
   });
+
+  alertWhenAnswered(submission, thread);
 
   if (thread.title === null) {
     const prompt = parts

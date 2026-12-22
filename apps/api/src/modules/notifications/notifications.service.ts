@@ -26,6 +26,7 @@ import { appLink, sendEmail } from '~/modules/email/email';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { actsNow } from '~/modules/supportAccess/onVisit';
 import { deliveryFor } from './delivery';
+import { queueAssistantPushes } from './assistantPush';
 
 type NotificationRow = typeof notifications.$inferSelect;
 
@@ -349,6 +350,11 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
   const plain = planned.filter((plan) => !collapsing.some((entry) => entry.plan === plan));
 
   created.push(...(await insert(plain.flatMap(rowsOf))));
+  await queueAssistantPushes(
+    client,
+    orgId,
+    created.map(({ row }) => row),
+  );
 
   // New notifications only (a collapsed change was already announced).
   await emailNotified(

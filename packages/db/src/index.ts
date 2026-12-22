@@ -25,6 +25,7 @@ export {
   agentSkills,
   aiUsage,
   assistantAppearances,
+  assistantDevices,
   assistantReferences,
   assistantSettings,
   assistantThreads,

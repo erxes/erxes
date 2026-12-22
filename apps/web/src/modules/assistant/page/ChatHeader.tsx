@@ -3,6 +3,7 @@ import { Button, IconTip } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
+import { AssistantAlerts } from '../AssistantAlerts';
 import type { AssistantTab } from '../assistantState';
 import { ThreadActions, useThreadActions } from '../ThreadActions';
 import { useTabTitle, useThread } from '../useThread';
@@ -81,6 +82,7 @@ export const ChatHeader = ({
           </IconTip>
         )}
       </div>
+      <AssistantAlerts />
       <ThreadActions
         threadId={chat.threadId}
         onRename={() => setEditing(true)}

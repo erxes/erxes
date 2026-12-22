@@ -23,6 +23,7 @@ import { transcriptOf } from './transcriptRows';
 import { useHistory } from './useHistory';
 import { useLivePageActions } from './useLivePageActions';
 import { useModelRun } from './useModelRun';
+import { useSeenReply } from './useSeenReply';
 import { conversationOptions, shownView, useThread } from './useThread';
 
 /**
@@ -142,6 +143,7 @@ export const useConversation = (
   const busy = transcript.running || send.isPending;
 
   useRunRefresh(transcript, open);
+  useSeenReply(open ? tab.threadId : null, transcript.answer);
   const armPageActions = useLivePageActions(tab.threadId);
 
   const agent = agentRefOf(thread.data, tab);
