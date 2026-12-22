@@ -164,6 +164,26 @@ describe('Data Extensions values on core’s records', { timeout: 300_000 }, () 
     // Records without a value come last.
     expect(rest.data.map((row) => row.firstName)).toEqual(['Anu', 'Empty']);
 
+    // Back from the one without a value, and from one with a value.
+    const back = (cursor: string | null | undefined, limit: number) =>
+      owner.customers.list({
+        sortField: 'data.spend',
+        sortDirection: 'desc',
+        limit,
+        cursor: cursor ?? undefined,
+        direction: 'backward',
+      });
+
+    const fromEmpty = await back(rest.pageInfo.endCursor, 3);
+
+    expect(fromEmpty.data.map((row) => row.firstName)).toEqual(['Dorj', 'Saraa', 'Anu']);
+    expect(fromEmpty.pageInfo).toMatchObject({ hasPreviousPage: false, hasNextPage: true });
+
+    const fromAnu = await back(rest.pageInfo.startCursor, 1);
+
+    expect(fromAnu.data.map((row) => row.firstName)).toEqual(['Saraa']);
+    expect(fromAnu.pageInfo).toMatchObject({ hasPreviousPage: true, hasNextPage: true });
+
     await expect(owner.customers.list({ sortField: 'data.nope' })).rejects.toMatchObject({
       code: 'INVALID_FILTER',
     });
