@@ -8,7 +8,7 @@ import {
   organizations,
   requestOrgId,
 } from '@erxes/core-db';
-import { arrayContains, arrayOverlaps, eq, inArray, or, sql } from 'drizzle-orm';
+import { arrayContains, arrayOverlaps, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { normalizeEmail, normalizePhone } from '~/lib/contacts';
 import { lockKeys } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
@@ -58,6 +58,8 @@ const findByContact = async (
       sql`coalesce(${customers.primaryEmail} = ${email ?? ''}, false) DESC`,
       sql`coalesce(${customers.primaryPhone} = ${phone ?? ''}, false) DESC`,
       sql`${phone ?? ''} = any(${customers.phones}) DESC`,
+      asc(customers.createdAt),
+      asc(customers.id),
     )
     .limit(1);
 
