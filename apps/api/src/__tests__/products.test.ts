@@ -40,13 +40,15 @@ describe('products', { timeout: 120_000 }, () => {
   };
 
   it('lists products by code in code point order, those without a code last, page by page', async () => {
-    for (const code of ['B-2', null, 'A-10', 'a-1', 'A-9']) {
-      const { id } = await t.owner().products.create({ kind: 'goods', name: `Item ${code}`, code });
+    const created = await Promise.all(
+      ['B-2', null, 'A-10', 'a-1', 'A-9'].map((code) =>
+        t.owner().products.create({ kind: 'goods', name: `Item ${code}`, code }),
+      ),
+    );
 
-      onTestFinished(async () => {
-        await t.owner().products.archive({ id });
-      });
-    }
+    onTestFinished(async () => {
+      await Promise.all(created.map(({ id }) => t.owner().products.archive({ id })));
+    });
 
     const first = await t.owner().products.list({ limit: 2 });
 
