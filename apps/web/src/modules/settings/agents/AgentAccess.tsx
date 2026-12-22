@@ -167,6 +167,14 @@ export const AgentAccess = ({
 
   return (
     <div className="space-y-4">
+      {agent.inTeam && (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'team-limits',
+            'The team role, the requester’s permissions and the API key all limit what this employee can do.',
+          )}
+        </p>
+      )}
       {!mine && <TheirKey apiKey={apiKey} />}
       {blind && (
         <NoContacts pending={pending} onTurnOn={mine && withRead !== draft ? turnOn : undefined} />

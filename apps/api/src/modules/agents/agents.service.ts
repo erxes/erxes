@@ -16,6 +16,7 @@ import { fail, notFound } from '~/http/errors';
 import { findUser } from '~/modules/users/userRows';
 import { assertAssignable, assertNotAbove } from '~/modules/roles/roles.service';
 import { wholeList } from '~/lib/keyset';
+import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
@@ -158,6 +159,10 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
   await checkSettings(client, input, input);
 
+  // Match other team writes. Creating the key first would hold the audit lock
+  // while waiting for the organisation row that another hire already holds.
+  if (input.inTeam) await lockOrganization(client);
+
   const { apiKey } = await createApiKey(
     client,
     {
@@ -213,8 +218,11 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
   refuseModelChoice({ provider: input.provider, model: input.model });
 
-  const before = await agentOrThrow(client, id);
   const { inTeam, ...settings } = input;
+
+  if (inTeam !== undefined) await lockOrganization(client);
+
+  const before = await agentOrThrow(client, id);
 
   const keepsUnoffered =
     before.provider !== null && settings.provider === before.provider && !offers(before.provider);
@@ -267,6 +275,7 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
 
 /** Deletes the agent with its key and conversations' records; its stored chats stay until they expire. */
 export const removeAgent = async (client: Db, id: string) => {
+  await lockOrganization(client);
   const row = await agentOrThrow(client, id);
 
   await placeInTeam(client, row, false);

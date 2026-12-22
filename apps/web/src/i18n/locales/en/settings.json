@@ -1993,6 +1993,8 @@
     "brief-text": "Write it the way you would brief a new colleague: what to check, what to do, what to leave to people.",
     "its-name": "Its name",
     "its-job": "What it does",
+    "team-role": "Team role",
+    "team-limits": "The team role, the requester’s permissions and the API key all limit what this employee can do.",
     "summary-role": "Works for the whole team",
     "hire": "Hire {{name}}",
     "hire-unnamed": "Hire",

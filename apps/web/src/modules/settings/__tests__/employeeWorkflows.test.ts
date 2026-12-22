@@ -38,6 +38,14 @@ const ANSWERS: Record<string, () => unknown> = {
   [`/core/v1/agents/${EMPLOYEE.id}`]: () => EMPLOYEE,
   '/core/v1/agents': () => ({ data: [EMPLOYEE] }),
   '/core/v1/plugins': () => ({ data: [] }),
+  [`/core/v1/users/${EMPLOYEE.userId}`]: () => ({
+    id: EMPLOYEE.userId,
+    kind: 'agent',
+    role: 'sales',
+  }),
+  '/core/v1/roles': () => ({
+    data: [{ key: 'sales', name: 'Sales', permissions: [], grantablePermissions: [] }],
+  }),
   '/core/v1/permissions': () => ({ data: [] }),
   '/core/v1/assistant/models': () => ({ data: [] }),
   '/core/v1/assistant/works/given': () => ({ data: [] }),
@@ -180,12 +188,21 @@ describe("the parts of an AI employee's page", () => {
   it('shows who does not manage it its job and access, and no settings', async () => {
     member.denied = ['assistant.manage', 'automations.view', 'automations.manage'];
 
-    const page = await open(`${PAGE}?tab=setup`, 'It does only what its access allows.');
+    const page = await open(`${PAGE}?tab=setup`, 'Sales');
 
+    expect(page.textContent).toContain('Team role');
+    expect(page.textContent).toContain('the requester’s permissions');
     expect(button('Chat')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
+  });
+
+  it('keeps the profile available without disclosing a role to someone who cannot view the team', async () => {
+    member.denied = ['team.view'];
+    const page = await open(PAGE, EMPLOYEE.instructions);
+    expect(page.textContent).toContain('the requester’s permissions');
+    expect(page.textContent).not.toContain('Sales');
   });
 
   it('opens an old link to its files on the profile, with the files in the side panel', async () => {

@@ -86,6 +86,14 @@ const ANSWERS: Record<string, () => unknown> = {
   '/core/v1/agents': () => ({ data: [server.agent] }),
   '/core/v1/agents/agent-1': () => server.agent,
   '/core/v1/plugins': () => ({ data: [] }),
+  [`/core/v1/users/${EMPLOYEE.userId}`]: () => ({
+    id: EMPLOYEE.userId,
+    kind: 'agent',
+    role: 'sales',
+  }),
+  '/core/v1/roles': () => ({
+    data: [{ key: 'sales', name: 'Sales', permissions: [], grantablePermissions: [] }],
+  }),
   '/core/v1/permissions': () => ({ data: [] }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai' }] }),
   '/core/v1/assistant/settings': () => ({

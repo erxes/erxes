@@ -72,6 +72,48 @@ test('a manager restyles a teammate, adds them to a channel and gets an inline r
   await expect(reply).toBeVisible();
 });
 
+test('the same team role controls the employee profile and posting in a restricted channel', async ({
+  page,
+  api,
+}) => {
+  const name = `Editor${unique()}`;
+  const { id, userId } = await hire(api, name);
+
+  const publisher = await api.roles.create({
+    name: `Publisher ${unique()}`,
+    permissions: ['chat.manage'],
+  });
+
+  const main = page.getByRole('main');
+  await page.goto(`/ai-team/${id}`);
+  await main.getByText('Member', { exact: true }).click();
+  const option = page.getByRole('option', { name: publisher.name, exact: true });
+  await expect(option).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Owner', exact: true })).toHaveCount(0);
+  await option.click();
+  await expect.poll(async () => (await api.users.get({ id: userId })).role).toBe(publisher.key);
+
+  await page.goto('/settings/team-members');
+  const row = page.getByRole('row').filter({ hasText: name });
+  await expect(row.getByText(publisher.name, { exact: true })).toBeVisible();
+
+  const channel = await api.chat.create({
+    name: `news-${unique()}`,
+    posting: 'admins',
+    allowedRoles: [publisher.key],
+    memberIds: [userId],
+  });
+
+  await page.goto(`/channels/${channel.id}`);
+  const composer = main.getByRole('textbox', { name: `Message #${channel.name}` });
+  await composer.fill(`@${name}`);
+  await page.getByRole('option', { name: new RegExp(name) }).click();
+  await page.keyboard.insertText('Hello there');
+  await composer.press('Enter');
+  await expect(main.getByText('Hello! How can I help?')).toBeVisible();
+  await expect(page).toHaveURL(`/channels/${channel.id}`);
+});
+
 test('the assistant keeps employee sessions out of personal history', async ({ page, api }) => {
   const { userId } = await hire(api, `Dana ${unique()}`);
   const { threadId: thread } = await pastSession(api, userId);

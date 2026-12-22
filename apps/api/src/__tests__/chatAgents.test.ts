@@ -94,6 +94,43 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
     );
   });
 
+  it('uses the current team role when a queued mention needs permission to post', async () => {
+    const api = t.owner();
+    const publisher = await api.roles.create({ name: 'Publisher', permissions: ['chat.manage'] });
+    const colleague = await teamAgent(api, 'News desk');
+    const role = (key: string) => api.users.update({ id: colleague.userId, role: key });
+
+    const room = await api.chat.create({
+      name: 'announcements',
+      posting: 'admins',
+      memberIds: [colleague.userId],
+    });
+
+    const ask = () =>
+      api.chatMessages.send({
+        channelId: room.id,
+        body: '@News desk update?',
+        mentions: [colleague.userId],
+      });
+
+    const before = model.chats().length;
+    await role(publisher.key);
+    await ask();
+    await role('member');
+    await settle();
+    expect(model.chats()).toHaveLength(before);
+
+    model.script(() => ({ text: 'Ready to publish.' }));
+    await role(publisher.key);
+    await ask();
+    await settle();
+    expect((await api.chatMessages.list({ channelId: room.id })).data[0]).toMatchObject({
+      userId: colleague.userId,
+      threadId: null,
+      body: 'Ready to publish.',
+    });
+  });
+
   it('attaches the files it makes to its answer, for everyone in the conversation', async () => {
     const table = 'Month,Revenue\nJanuary,120\nFebruary,135';
 
