@@ -89,7 +89,10 @@ Old API containers keep serving while the new schema applies.
   in the next release, drop it in the one after.
 - Never edit an applied migration; add a new one (CI fails on a changed one).
 - On a large table, build an index with `CREATE INDEX CONCURRENTLY` by hand before the
-  deploy. It can't run inside the migration transaction. Add `NOT NULL` as a
+  deploy, under the migration's name and definition, and write the migration with
+  `CREATE INDEX IF NOT EXISTS`. It can't run inside the migration transaction. A failed
+  concurrent build leaves the index `INVALID` in `\d <table>`: drop it and build it
+  again before the deploy, or the migration keeps it. Add `NOT NULL` as a
   `CHECK … NOT VALID` constraint, then `VALIDATE` it in the next migration.
 - Backfill in batches of a few thousand rows, not one `UPDATE` over the table.
 - Start a migration that takes strong locks with `SET LOCAL lock_timeout = '5s'`, so
