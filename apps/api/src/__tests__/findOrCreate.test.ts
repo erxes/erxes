@@ -65,6 +65,24 @@ describe('customers for plugins (find or create)', () => {
     expect((await byPhone('+97688112233')).customer.id).toBe(exact.id);
     expect((await byPhone('88112233')).customer.id).toBe(imported.id);
 
+    await t.owner().customers.create({
+      firstName: 'Tuya',
+      primaryPhone: '95556677',
+      phones: ['95556677', '95550011'],
+    });
+
+    const main = await t.owner().customers.create({ firstName: 'Nara', phones: ['95550011'] });
+
+    expect((await byPhone('95550011')).customer.id).toBe(main.id);
+
+    await t.other().organizations.update({ country: 'MN' });
+
+    const elsewhere = await t
+      .hr(t.ids.otherOrg)
+      .customers.findOrCreate({ primaryPhone: '95550011' });
+
+    expect(elsewhere.created).toBe(true);
+
     expect((await byPhone('+97788112233')).created).toBe(true);
     expect((await byPhone('8811223')).created).toBe(true);
   });

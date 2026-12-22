@@ -56,6 +56,7 @@ const findByContact = async (
     )
     .orderBy(
       sql`coalesce(${customers.primaryEmail} = ${email ?? ''}, false) DESC`,
+      sql`coalesce(${customers.primaryPhone} = ${phone ?? ''}, false) DESC`,
       sql`${phone ?? ''} = any(${customers.phones}) DESC`,
     )
     .limit(1);
