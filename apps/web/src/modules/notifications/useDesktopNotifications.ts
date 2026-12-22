@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { readingReply } from '~/modules/assistant/useSeenReply';
 import { useChatInFront } from '~/modules/chat/chatState';
 import { pluginTranslationsReady } from '~/modules/plugins/pluginText';
 import { watchArrivals } from './arrivals';
@@ -67,8 +68,10 @@ export const useDesktopNotifications = () => {
   const unseen = useEffectEvent((item: InboxItem) => {
     if (document.visibilityState !== 'visible') return true;
 
-    // Core has already excluded replies read on any focused device.
-    if (item.source === 'core' && item.kind.startsWith('core.assistant.')) return true;
+    if (item.source === 'core' && item.kind.startsWith('core.assistant.'))
+      return (
+        item.kind !== 'core.assistant.reply' || !readingReply(item.entityId, item.data['answer'])
+      );
 
     const chat = chatOf(item);
 

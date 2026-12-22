@@ -32,6 +32,7 @@ declare global {
     interface Request {
       /** The member token's session version (the live stream ends when it changes). */
       sessionVersion?: number;
+      sessionId?: string;
     }
   }
 }
@@ -243,6 +244,7 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
   if (cookie) await renewSession(req, res, claims);
 
   req.sessionVersion = claims.sv;
+  req.sessionId = claims.sid;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
 
   return { caller: member, orgId: claims.org };
@@ -397,12 +399,19 @@ export const mcpCallerOf = async (
 /** Who a session cookie belongs to, if it is still valid (for sign-out). */
 export const sessionClaims = async (
   req: Request,
-): Promise<{ userId: string; orgId: string; sessionVersion: number } | null> => {
+): Promise<{ userId: string; orgId: string; sessionVersion: number; sessionId: string } | null> => {
   const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
 
   if (!token) return null;
 
   const claims = await accessClaimsOf(token);
 
-  return claims && { userId: claims.sub, orgId: claims.org, sessionVersion: claims.sv };
+  return (
+    claims && {
+      userId: claims.sub,
+      orgId: claims.org,
+      sessionVersion: claims.sv,
+      sessionId: claims.sid,
+    }
+  );
 };

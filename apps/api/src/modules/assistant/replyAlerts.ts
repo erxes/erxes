@@ -1,9 +1,6 @@
-import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import { assistantThreads, type Db, notifications, runAs, system, withOrg } from '@erxes/core-db';
+import { assistantThreads, type Db, notifications, runAs, system } from '@erxes/core-db';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { logger } from '~/logger';
-import type { startRun } from '~/modules/agents/agentRun';
 import { defineJob } from '~/modules/jobs/jobs';
 import { mine } from '~/modules/notifications/inbox.service';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -46,36 +43,11 @@ export const replyJob = defineJob({
   },
 });
 
-/** The run continues after the HTTP response, even if the submitting client disconnects. */
-export const alertWhenAnswered = (
-  submission: Awaited<ReturnType<typeof startRun>>,
-  thread: { orgId: string; id: string },
-) => {
-  const { orgId, id: threadId } = thread;
-  void submission
-    .wait(BACKGROUND_CONTEXT)
-    .then(async (settled) => {
-      if (settled.type !== 'input' || settled.status !== 'done') return;
-
-      // Allow a focused client to acknowledge the committed answer before notifying any device.
-      return withOrg(orgId, (tx) =>
-        replyJob.enqueue(tx, {
-          orgId,
-          payload: { threadId, answer: settled.answer },
-          runAt: new Date(Date.now() + 5000),
-        }),
-      );
-    })
-    .catch((error: unknown) =>
-      logger.warn({ err: error, threadId }, 'Could not schedule an Assistant reply alert'),
-    );
-};
-
 export const seenReply = async (tx: Db, id: string, answer: number) => {
   const updated = await tx
     .update(assistantThreads)
-    .set({ seenReply: answer })
-    .where(and(ownThread(), eq(assistantThreads.id, id), lt(assistantThreads.seenReply, answer)));
+    .set({ seenReply: sql`greatest(${assistantThreads.seenReply}, ${answer})` })
+    .where(and(ownThread(), eq(assistantThreads.id, id)));
 
   if (updated.rowCount) {
     await tx

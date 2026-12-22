@@ -351,7 +351,6 @@ export const notify = async (client: Db, input: NotifyInput | NotifyInput[]) => 
 
   created.push(...(await insert(plain.flatMap(rowsOf))));
   await queueAssistantPushes(
-    client,
     orgId,
     created.map(({ row }) => row),
   );

@@ -4,6 +4,8 @@ import {
   type Db,
   newId,
   notifications,
+  savepoint,
+  secrets,
   users,
   withOrg,
 } from '@erxes/core-db';
@@ -11,6 +13,9 @@ import { and, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { notAllowed } from '~/http/errors';
+import { sha256 } from '~/lib/crypto';
+import { logger } from '~/logger';
+import { openSecret, saveSecret } from '~/modules/secrets/vault';
 import { defineJob } from '~/modules/jobs/jobs';
 import { deliveryFor } from './delivery';
 import { sendAssistantPush } from './firebase';
@@ -22,34 +27,50 @@ const messages = new Map([
   ['core.assistant.reply', 'Your Assistant reply is ready.'],
 ]);
 
+export const forgetAssistantSession = (tx: Db, sessionId: string) =>
+  tx
+    .delete(devices)
+    .where(and(eq(devices.sessionId, sessionId), eq(devices.userId, caller('user').userId)));
+
 export const assistantDevice = async (
   tx: Db,
   input: { token: string; enabled: boolean },
   sessionVersion: number | undefined,
+  sessionId: string | undefined,
 ) => {
   const { userId } = caller('user');
 
-  if (sessionVersion === undefined) throw notAllowed('session', 'Sign in to register a phone');
-  const { token } = input;
+  if (sessionVersion === undefined || !sessionId)
+    throw notAllowed('session', 'Sign in to register a phone');
+  const tokenDigest = sha256(input.token);
 
   if (input.enabled) {
     const expiresAt = new Date(Date.now() + config.auth.sessionHours * 3600000);
-    const row = { userId, sessionVersion, expiresAt };
+    const tokenSecretId = await saveSecret(tx, input.token);
+    const row = { userId, sessionVersion, sessionId, expiresAt, tokenSecretId };
     await tx
       .delete(devices)
       .where(and(eq(devices.userId, userId), lt(devices.expiresAt, sql`now()`)));
     await tx
       .insert(devices)
-      .values({ ...row, id: newId(), token })
+      .values({ ...row, id: newId(), tokenDigest })
       .onConflictDoUpdate({
-        target: [devices.orgId, devices.token],
+        target: [devices.orgId, devices.tokenDigest],
         set: {
           ...row,
-          id: sql`case when ${devices.userId}=excluded.user_id and ${devices.sessionVersion}=excluded.session_version then ${devices.id} else excluded.id end`,
+          id: sql`case when ${devices.userId}=excluded.user_id and ${devices.sessionVersion}=excluded.session_version and ${devices.sessionId}=excluded.session_id then ${devices.id} else excluded.id end`,
         },
       });
   } else {
-    await tx.delete(devices).where(and(eq(devices.token, token), eq(devices.userId, userId)));
+    await tx
+      .delete(devices)
+      .where(
+        and(
+          eq(devices.tokenDigest, tokenDigest),
+          eq(devices.userId, userId),
+          eq(devices.sessionId, sessionId),
+        ),
+      );
   }
 
   return { ok: true as const };
@@ -71,11 +92,12 @@ export const assistantPushJob = defineJob({
     const [row] = await withOrg(orgId, (tx) =>
       tx
         .select({
-          token: devices.token,
+          secret: secrets,
           kind: notifications.kind,
           settings: users.notificationSettings,
         })
         .from(devices)
+        .innerJoin(secrets, eq(secrets.id, devices.tokenSecretId))
         .innerJoin(users, eq(users.id, devices.userId))
         .innerJoin(notifications, eq(notifications.userId, devices.userId))
         .where(
@@ -93,7 +115,7 @@ export const assistantPushJob = defineJob({
     const message = messages.get(row.kind);
 
     if (!message) return;
-    const result = await sendAssistantPush(row.token, notificationId, message);
+    const result = await sendAssistantPush(openSecret(row.secret), notificationId, message);
 
     if (result === 'expired')
       await withOrg(orgId, (tx) => tx.delete(devices).where(eq(devices.id, deviceId)));
@@ -101,7 +123,6 @@ export const assistantPushJob = defineJob({
 });
 
 export const queueAssistantPushes = async (
-  tx: Db,
   orgId: string,
   rows: Pick<typeof notifications.$inferSelect, 'id' | 'source' | 'kind' | 'userId'>[],
 ) => {
@@ -110,29 +131,44 @@ export const queueAssistantPushes = async (
 
   if (!alerts.length) return;
 
-  const phones = await tx
-    .select({ id: devices.id, userId: devices.userId })
-    .from(devices)
-    .innerJoin(users, eq(users.id, devices.userId))
-    .where(
-      and(
-        active(),
-        inArray(
-          devices.userId,
-          alerts.map((row) => row.userId),
+  // A phone queue outage must not undo the inbox, usage accounting or an escalation.
+  await savepoint(async (tx) => {
+    const phones = await tx
+      .select({ id: devices.id, userId: devices.userId })
+      .from(devices)
+      .innerJoin(users, eq(users.id, devices.userId))
+      .where(
+        and(
+          active(),
+          inArray(
+            devices.userId,
+            alerts.map((row) => row.userId),
+          ),
         ),
+      );
+
+    const byMember = new Map<string, string[]>();
+
+    for (const { id, userId } of phones) {
+      const ids = byMember.get(userId);
+
+      if (ids) ids.push(id);
+      else byMember.set(userId, [id]);
+    }
+
+    await assistantPushJob.enqueueAll(
+      tx,
+      alerts.flatMap((row) =>
+        (byMember.get(row.userId) ?? []).map((deviceId) => ({
+          orgId,
+          payload: { deviceId, notificationId: row.id },
+        })),
       ),
     );
-
-  await assistantPushJob.enqueueAll(
-    tx,
-    alerts.flatMap((row) =>
-      phones
-        .filter((phone) => phone.userId === row.userId)
-        .map((phone) => ({
-          orgId,
-          payload: { deviceId: phone.id, notificationId: row.id },
-        })),
+  }).catch((error: unknown) =>
+    logger.warn(
+      { err: error, orgId, count: alerts.length },
+      'Could not queue Assistant phone notifications',
     ),
   );
 };

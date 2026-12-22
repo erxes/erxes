@@ -1,5 +1,6 @@
-import { assistantDevices, runAs, system, withOrg } from '@erxes/core-db';
-import { sql } from 'drizzle-orm';
+import { assistantDevices, runAs, secrets, system, withOrg } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
+import { assistantPushJob } from '~/modules/notifications/assistantPush';
 import { notify } from '~/modules/notifications/notifications.service';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
@@ -70,10 +71,61 @@ describe('Assistant alerts', () => {
     await t.owner().notifications.assistantDevice(register);
     await t.owner().notifications.assistantDevice(register);
     await t.member().notifications.assistantDevice({ ...register, enabled: false });
-    await t.other().notifications.assistantDevice(register);
+    const other = t.client(await t.token(t.ids.otherOwner, t.ids.otherOrg));
+    await other.notifications.assistantDevice(register);
     expect(await adminDb().select().from(assistantDevices)).toHaveLength(2);
-    await t.other().notifications.assistantDevice({ ...register, enabled: false });
+    await other.notifications.assistantDevice({ ...register, enabled: false });
     expect(await adminDb().select().from(assistantDevices)).toHaveLength(1);
+  });
+
+  it('retires only the signed-out session and its vaulted token', async () => {
+    const phone = t.browser('erxes_session=' + (await t.token())).api;
+    const second = token + '-logout';
+    await phone.notifications.assistantDevice({ token, enabled: true });
+    await t.owner().notifications.assistantDevice({ token, enabled: true });
+    // A delayed unlink from the previous login must leave the new registration intact.
+    await phone.notifications.assistantDevice({ token, enabled: false });
+    await phone.notifications.assistantDevice({ token: second, enabled: true });
+    const rows = await adminDb().select().from(assistantDevices);
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain(token);
+    await phone.auth.signOut({});
+    const remaining = await adminDb().select().from(assistantDevices);
+    expect(remaining).toHaveLength(1);
+    const removed = rows.find((row) => row.id !== remaining[0]?.id);
+
+    if (!removed) throw new Error('Expected the signed-out registration to be removed');
+    expect(
+      await adminDb().select().from(secrets).where(eq(secrets.id, removed.tokenSecretId)),
+    ).toEqual([]);
+  });
+
+  it('keeps an inbox update when the optional phone queue fails inside Postgres', async () => {
+    await t.owner().notifications.assistantDevice({ token, enabled: true });
+
+    const enqueue = vi.spyOn(assistantPushJob, 'enqueueAll').mockImplementationOnce(async (tx) => {
+      await tx.execute(sql`select 1/0`);
+
+      return [];
+    });
+
+    try {
+      await withOrg(t.ids.org, (tx) =>
+        runAs(system('test failed phone queue'), () =>
+          notify(tx, {
+            userIds: [t.ids.owner],
+            kind: 'core.assistant.limit',
+            title: 'Limit reached',
+          }),
+        ),
+      );
+      expect(enqueue).toHaveBeenCalledOnce();
+      expect(
+        (await t.owner().notifications.list({ kind: 'core.assistant.limit' })).data[0]?.title,
+      ).toBe('Limit reached');
+    } finally {
+      enqueue.mockRestore();
+    }
   });
 
   it('alerts on an unseen answer once, then clears the badge on viewing', async () => {
@@ -87,6 +139,10 @@ describe('Assistant alerts', () => {
       { link: '/assistant?thread=' + result.id, data: { answer: result.answer } },
     ]);
     expect(send).toHaveBeenCalledWith(token, inbox.data[0]?.id, 'Your Assistant reply is ready.');
+    await t.owner().assistant.seenReply(result);
+    expect((await t.owner().notifications.list({ kind, unread: 'true' })).data).toEqual([]);
+    await t.owner().notifications.markRead({ ids: inbox.data.map((item) => item.id), read: false });
+    expect((await t.owner().notifications.list({ kind, unread: 'true' })).data).toHaveLength(1);
     await t.owner().assistant.seenReply(result);
     expect((await t.owner().notifications.list({ kind, unread: 'true' })).data).toEqual([]);
   });
@@ -129,7 +185,8 @@ describe('Assistant alerts', () => {
       'core.assistant.escalation',
       'core.customer.assigned',
     ]);
-    await t.member().notifications.assistantDevice({ token: second, enabled: true });
+    const member = t.client(await t.token(t.ids.member));
+    await member.notifications.assistantDevice({ token: second, enabled: true });
     await drain();
     expect(send).toHaveBeenCalledTimes(3);
     expect(send.mock.calls.map(([phone, , body]) => [phone, body])).toEqual(
@@ -144,8 +201,8 @@ describe('Assistant alerts', () => {
     await drain();
     expect(send).toHaveBeenCalledTimes(4);
     expect(
-      await adminDb().select({ token: assistantDevices.token }).from(assistantDevices),
-    ).toEqual([{ token: second }]);
-    await t.member().notifications.assistantDevice({ token: second, enabled: false });
+      await adminDb().select({ userId: assistantDevices.userId }).from(assistantDevices),
+    ).toEqual([{ userId: t.ids.member }]);
+    await member.notifications.assistantDevice({ token: second, enabled: false });
   });
 });

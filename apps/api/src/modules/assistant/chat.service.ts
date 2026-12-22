@@ -2,7 +2,7 @@ import { completeSimple } from '@earendil-works/pi-ai/compat';
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
 import type { AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
-import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { assistantThreads, caller, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
@@ -23,7 +23,6 @@ import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
 import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
 import { teamAgentOf } from './teamAgent';
-import { alertWhenAnswered } from './replyAlerts';
 import { findThread, openThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -169,11 +168,12 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const modelId = key.model;
   const { agent, scope } = threadAgent(thread);
 
-  const submission = await startRun(
+  await startRun(
     agent,
     scope,
     {
       type: 'input',
+      requestId: `assistant-reply:${thread.id}:${newId()}`,
       content: modelInput(parts, contents),
       entry: { kind: MEMBER_ENTRY, data: StoredParts.parse(parts) },
     },
@@ -197,8 +197,6 @@ export const sendMessage = async (request: AssistantSendRequest) => {
 
     throw error;
   });
-
-  alertWhenAnswered(submission, thread);
 
   if (thread.title === null) {
     const prompt = parts

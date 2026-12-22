@@ -15,7 +15,7 @@ import { assistantDevice } from './assistantPush';
 
 export const notificationsRouter = {
   assistantDevice: scoped.notifications.assistantDevice.handler(({ input, context }) =>
-    assistantDevice(db(), input, context.req?.sessionVersion),
+    assistantDevice(db(), input, context.req?.sessionVersion, context.req?.sessionId),
   ),
   list: scoped.notifications.list.handler(({ input }) => listNotifications(db(), input)),
   unreadCount: scoped.notifications.unreadCount.handler(({ input }) =>

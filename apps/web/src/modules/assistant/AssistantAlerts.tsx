@@ -1,4 +1,4 @@
-import { IconBell, IconBellOff } from '@tabler/icons-react';
+import { IconBell, IconBellOff, IconRefresh } from '@tabler/icons-react';
 import { Button, IconTip } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -13,12 +13,31 @@ import { useNotificationSettings } from '~/modules/notifications/useNotification
 export const AssistantAlerts = () => {
   const { t } = useTranslation('assistant');
   const navigate = useNavigate();
-  const { settings, update } = useNotificationSettings();
+  const { settings, update, error, refetch } = useNotificationSettings();
   const enable = t('enable-alerts', 'Turn on browser notifications');
   const { permission, setBrowser } = useBrowserPermission(update, enable);
 
-  if (!settings || !desktopSupported() || (settings.browser && permission === 'granted'))
-    return null;
+  if (!desktopSupported() || (settings?.browser && permission === 'granted')) return null;
+
+  if (!settings && error) {
+    const retry = t('retry-alerts', 'Could not load notification settings. Retry');
+
+    return (
+      <IconTip label={retry}>
+        <Button
+          variant="ghost"
+          size="icon"
+          tone="muted"
+          aria-label={retry}
+          onClick={() => void refetch()}
+        >
+          <IconRefresh />
+        </Button>
+      </IconTip>
+    );
+  }
+
+  if (!settings) return null;
   const blocked = permission === 'denied';
 
   const label = blocked

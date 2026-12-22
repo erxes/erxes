@@ -9,6 +9,7 @@ import {
 import { acceptInvitation, invitationInfo } from '~/modules/auth/tokens.service';
 import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
+import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
 import { memberOf, sessionClaims } from '~/http/auth';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
@@ -107,13 +108,14 @@ export const authRouter = {
 
     if (session && member) {
       await withOrg(session.orgId, (tx) =>
-        runAs(member, () =>
-          recordAudit(tx, {
+        runAs(member, async () => {
+          await forgetAssistantSession(tx, session.sessionId);
+          await recordAudit(tx, {
             action: 'auth.signed_out',
             targetType: 'user',
             targetId: session.userId,
-          }),
-        ),
+          });
+        }),
       );
     }
 

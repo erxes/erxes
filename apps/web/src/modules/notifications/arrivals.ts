@@ -14,32 +14,34 @@ export const watchArrivals = (client: QueryClient, onNew: (item: Notification) =
   const latest = new QueryObserver(
     client,
     orpc.notifications.list.queryOptions({
-      input: { limit: 20, unread: 'true', direction: 'forward', cursorMode: 'exclusive' },
+      // Keep read rows on the page. Reading an alert must not pull older unread items into view.
+      input: { limit: 20, direction: 'forward', cursorMode: 'exclusive' },
       ...liveOptions(['inbox']),
       // A hidden workspace still needs desktop alerts when the live stream falls back to polling.
       refetchIntervalInBackground: true,
     }),
   );
 
-  const initial = latest.getCurrentResult().data?.data;
-  let seen = initial && new Set(initial.map((item) => item.id));
-  let oldest = initial?.at(-1)?.createdAt;
+  const initial = latest.getCurrentResult().data;
+  let seen = initial && new Set(initial.data.map((item) => item.id));
+  let oldest = initial?.pageInfo.hasNextPage ? initial.data.at(-1)?.createdAt : undefined;
 
   return latest.subscribe(({ data }) => {
     if (!data) return;
 
     if (!seen) {
       seen = new Set(data.data.map((item) => item.id));
-      oldest = data.data.at(-1)?.createdAt;
+      oldest = data.pageInfo.hasNextPage ? data.data.at(-1)?.createdAt : undefined;
 
       return;
     }
 
     for (const item of data.data) {
-      // Reading a reply can bring an older unread item onto the first page.
+      // Only a paginated baseline can hide older items that surface on deletion.
       if (seen.has(item.id) || (oldest && item.createdAt < oldest)) continue;
       seen.add(item.id);
-      onNew(item);
+
+      if (!item.readAt) onNew(item);
     }
   });
 };

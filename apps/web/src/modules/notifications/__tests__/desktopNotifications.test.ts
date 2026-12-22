@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { orpc } from '@erxes/core-contract/client';
 import { i18n, i18nReady } from '~/i18n';
 import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
+import { useSeenReply } from '~/modules/assistant/useSeenReply';
 import { useDesktopNotifications } from '../useDesktopNotifications';
 
 const popups: { title: string; body?: string }[] = [];
@@ -40,6 +41,7 @@ const confirmed = {
 /** What core answers: the inbox, the settings, and the plugin registry when the test lets it. */
 let inbox: unknown[] = [];
 let inboxReads = 0;
+let hasNextPage = false;
 let answerPlugins: () => void = () => undefined;
 
 const pluginsAnswered = new Promise<void>((resolve) => {
@@ -48,6 +50,8 @@ const pluginsAnswered = new Promise<void>((resolve) => {
 
 const core = async (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : String(input);
+
+  if (url.endsWith('/seen')) return Response.json({ ok: true });
 
   if (url.includes('/notifications/settings')) {
     return Response.json({ groups: [], email: false, browser: true });
@@ -72,10 +76,11 @@ const core = async (input: RequestInfo | URL) => {
 
   inboxReads += 1;
 
-  return Response.json({ data: inbox, totalCount: inbox.length, pageInfo: {} });
+  return Response.json({ data: inbox, totalCount: inbox.length, pageInfo: { hasNextPage } });
 };
 
 const Popups = () => {
+  useSeenReply('focused', 12);
   useDesktopNotifications();
 
   return null;
@@ -116,6 +121,7 @@ describe('desktop notifications', () => {
 
   afterEach(async () => {
     act(() => root?.unmount());
+    hasNextPage = false;
     await i18n.changeLanguage('en');
   });
 
@@ -154,6 +160,11 @@ describe('desktop notifications', () => {
       chat('a2', 'core.assistant.escalation', '/contacts/c2', 'needs help'),
       chat('a3', 'core.assistant.limit', '/settings/agents/a', 'limit'),
       chat('a4', 'core.assistant.reply', '/assistant?thread=t1', 'ready'),
+      {
+        ...chat('a5', 'core.assistant.reply', '/assistant?thread=focused', 'already looking'),
+        entityId: 'focused',
+        data: { answer: 12 },
+      },
       { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
     ];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
@@ -173,11 +184,24 @@ describe('desktop notifications', () => {
   });
 
   it('does not reannounce old unread replies when newer ones are read', async () => {
+    hasNextPage = true;
     inbox = [reply('current', '2026-01-02T00:00:00.000Z')];
     const client = await mountPopups();
     inbox = [reply('new', '2026-01-03T00:00:00.000Z'), reply('old', '2026-01-01T00:00:00.000Z')];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
     await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['new']));
+  });
+
+  it('announces an earlier transaction that commits after an unpaginated baseline', async () => {
+    const current = reply('current', '2026-01-02T00:00:00.000Z');
+    inbox = [current];
+    const client = await mountPopups();
+    inbox = [
+      { ...current, readAt: '2026-01-03T00:00:00.000Z' },
+      reply('late', '2026-01-01T00:00:00.000Z'),
+    ];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['late']));
   });
 });
 

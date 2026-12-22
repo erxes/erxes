@@ -1,5 +1,5 @@
 {
-  "id": "0499dfe4-3853-4715-8501-3b36894d8dc9",
+  "id": "823137db-0e67-4c3e-a68e-e99db545448b",
   "prevId": "a7851945-f2a2-466f-acf0-42147bb90cf7",
   "version": "7",
   "dialect": "postgresql",
@@ -11935,8 +11935,20 @@
           "primaryKey": false,
           "notNull": true
         },
-        "token": {
-          "name": "token",
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_digest": {
+          "name": "token_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_secret_id": {
+          "name": "token_secret_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -11959,7 +11971,7 @@
               "nulls": "last"
             },
             {
-              "expression": "token",
+              "expression": "token_digest",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11993,6 +12005,19 @@
         }
       },
       "foreignKeys": {
+        "core_assistant_devices_token_secret_id_fkey": {
+          "name": "core_assistant_devices_token_secret_id_fkey",
+          "tableFrom": "core_assistant_devices",
+          "tableTo": "core_secrets",
+          "columnsFrom": [
+            "token_secret_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "core_assistant_devices_org_id_fkey": {
           "name": "core_assistant_devices_org_id_fkey",
           "tableFrom": "core_assistant_devices",

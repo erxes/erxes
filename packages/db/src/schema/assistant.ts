@@ -26,6 +26,7 @@ import {
 import { inList, orgIdColumn, pgTable } from '../table';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
+import { secrets } from './secrets';
 import { users } from './users';
 
 type PermissionLacking = (typeof PERMISSION_LACKING)[number];
@@ -38,11 +39,18 @@ export const assistantDevices = pgTable(
     orgId: orgIdColumn(),
     userId: text().notNull(),
     sessionVersion: integer().notNull(),
-    token: text().notNull(),
+    sessionId: text().notNull(),
+    tokenDigest: text().notNull(),
+    tokenSecretId: text().notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [
-    uniqueIndex('core_assistant_devices_token_key').on(table.orgId, table.token),
+    uniqueIndex('core_assistant_devices_token_key').on(table.orgId, table.tokenDigest),
+    foreignKey({
+      columns: [table.tokenSecretId],
+      foreignColumns: [secrets.id],
+      name: 'core_assistant_devices_token_secret_id_fkey',
+    }),
     index('core_assistant_devices_user_idx').on(table.orgId, table.userId),
     foreignKey({
       columns: [table.orgId],

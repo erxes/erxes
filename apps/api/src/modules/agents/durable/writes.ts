@@ -2,6 +2,9 @@ import type { DocumentRecord, Seq, StorageWrite } from '@earendil-works/pi-durab
 import { schema } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
+import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { replyJob } from '~/modules/assistant/replyAlerts';
+import { readEntry } from './reads';
 import type { DocumentAction, DocumentActions, RecordType } from './checks';
 import type { Tx } from './database';
 import { readDocumentRecord } from './documents';
@@ -84,10 +87,33 @@ const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
       };
 
       await claim(tx, value.id, 'submission');
-      await tx
+
+      const [storage] = await tx
         .insert(submissions)
         .values({ id: value.id, ...row })
-        .onConflictDoUpdate({ target: [submissions.storageKey, submissions.id], set: row });
+        .onConflictDoUpdate({ target: [submissions.storageKey, submissions.id], set: row })
+        .returning({ orgId: submissions.orgId, key: submissions.storageKey });
+
+      // Commit the delayed alert with the answer, including when another server recovered the run.
+      if (
+        storage &&
+        value.type === 'input' &&
+        value.status === 'done' &&
+        value.requestId?.startsWith('assistant-reply:')
+      ) {
+        const threadId = storage.key.split(':').at(-1);
+        const input = await readEntry(tx, value.entry);
+
+        // A plugin can supply a request id, but only a member chat writes this entry kind.
+        if (threadId && input?.entry.kind === MEMBER_ENTRY) {
+          await replyJob.enqueue(tx, {
+            orgId: storage.orgId,
+            payload: { threadId, answer: value.answer },
+            runAt: new Date(Date.now() + 5000),
+          });
+        }
+      }
+
       break;
     }
 

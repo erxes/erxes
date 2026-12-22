@@ -40,7 +40,8 @@ test('Assistant alerts the workspace about a reply in another thread and opens i
           if (options?.tag === document.documentElement.dataset['openNotification'])
             this.dispatchEvent(new Event('click'));
         });
-        document.documentElement.dataset['latestNotification'] = options?.tag;
+        const tags = document.documentElement.dataset;
+        tags['notifications'] = [tags['notifications'], options?.tag].filter(Boolean).join(' ');
       }
     }
 
@@ -62,6 +63,9 @@ test('Assistant alerts the workspace about a reply in another thread and opens i
     expect((await saved).ok()).toBe(true);
     await expect(turnOn).toBeHidden();
     expect((await api.notifications.settings()).browser).toBe(true);
+
+    // Losing the first acknowledgement must not require refocusing the thread.
+    await page.route('**/assistant/threads/*/seen', (route) => route.abort(), { times: 1 });
 
     const seen = page.waitForResponse(
       (response) => response.url().endsWith('/seen') && response.ok(),
@@ -88,7 +92,10 @@ test('Assistant alerts the workspace about a reply in another thread and opens i
     const id = (await notice())?.id;
 
     if (!id) throw new Error('Missing notification');
-    await expect(page.locator('html')).toHaveAttribute('data-latest-notification', id);
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-notifications',
+      new RegExp('(^| )' + id + '( |$)'),
+    );
     await page.evaluate((tag) => {
       document.documentElement.dataset['openNotification'] = tag;
       window.dispatchEvent(new Event('open-notification'));

@@ -18,6 +18,7 @@ const credentials = async () => {
   const account = Account.parse(JSON.parse(config.assistantFirebaseCredentials ?? '{}'));
   client ??= new JWT({
     email: account.client_email,
+    transporterOptions: { timeout: 15000 },
     key: account.private_key,
     scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
   });
