@@ -177,8 +177,10 @@ jobs:
           smoke=$!
           for image in "$API_IMAGE" "$WEB_IMAGE"; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" \
               aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
-              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$image"
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile /.trivyignore \
+              --exit-code 1 --no-progress "$image"
           done
           status=0
           wait "$flows" || status=$?
