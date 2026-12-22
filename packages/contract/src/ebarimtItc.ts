@@ -33,7 +33,7 @@ const EbarimtItcLinkInput = createUpdateSchema(ebarimtItcLinks, {
   regNo: (no) =>
     no
       .trim()
-      .regex(/^(|\d{7,8}|[А-ЯЁӨҮ]{2}\d{8})$/iu, 'a registration number')
+      .regex(/^(?:\d{7,8}|[А-ЯЁӨҮ]{2}\d{8})?$/iu, 'a registration number')
       .max(20),
 })
   .pick({ authUrl: true, apiUrl: true, username: true, regNo: true })
