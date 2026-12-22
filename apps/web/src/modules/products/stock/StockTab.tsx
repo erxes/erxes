@@ -56,7 +56,7 @@ const Amounts = ({ row }: { row: PlaceInventory }) => {
   );
 };
 
-/** What a place holds by location and lot, lots that expire first first. */
+/** What a place holds by lot, lots that expire first first. */
 const Breakdown = ({ rows }: { rows: StockBalance[] }) => {
   const t = useStockT();
   const fmt = useFormat();
@@ -64,15 +64,8 @@ const Breakdown = ({ rows }: { rows: StockBalance[] }) => {
   return (
     <ul className="divide-y border-t">
       {rows.map((row) => (
-        <li
-          key={`${row.locationId ?? ''}:${row.lotId ?? ''}`}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs"
-        >
-          <span className="min-w-0 flex-1 truncate">
-            {row.locationName ?? t('tab.no-location')}
-            {' · '}
-            {row.lotNumber ?? t('tab.no-lot')}
-          </span>
+        <li key={row.lotId ?? ''} className="flex items-center gap-2 px-3 py-1.5 text-xs">
+          <span className="min-w-0 flex-1 truncate">{row.lotNumber ?? t('tab.no-lot')}</span>
           {row.heldAt && (
             <Badge variant="warning" size="sm">
               {t('lot.held')}
@@ -86,7 +79,7 @@ const Breakdown = ({ rows }: { rows: StockBalance[] }) => {
   );
 };
 
-/** One place's stock; its locations and lots fold out, and its moves are a click away. */
+/** One place's stock; its lots fold out, and its moves are a click away. */
 const PlaceStock = ({
   row,
   balances,
@@ -98,8 +91,8 @@ const PlaceStock = ({
 }) => {
   const t = useStockT();
   const placeName = usePlaceName();
-  // Only worth folding out when a location or lot splits the place's stock.
-  const detailed = balances.some((balance) => balance.locationId || balance.lotId);
+  // Only worth folding out when a lot splits the place's stock.
+  const detailed = balances.some((balance) => balance.lotId);
 
   return (
     <div className="rounded-lg border">
@@ -117,7 +110,7 @@ const PlaceStock = ({
             <Collapsible.Trigger className="flex w-full">
               <span className="flex w-full items-center gap-1 border-t px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
                 <Collapsible.TriggerIcon className="size-2.5" />
-                {t('tab.detail')}
+                {t('tab.lots')}
               </span>
             </Collapsible.Trigger>
             <Collapsible.Panel>
@@ -152,7 +145,7 @@ const holdsStock = (row: PlaceInventory) =>
 
 /**
  * A product's Stock tab: each place's stock (on hand, reserved, expired, available), folding out into
- * locations and lots, then the moves behind it, newest first, all places or one.
+ * its lots, then the moves behind it, newest first, all places or one.
  */
 export const StockTab = ({ productId }: { productId: string }) => {
   const t = useStockT();

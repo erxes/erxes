@@ -36,10 +36,12 @@ beforeAll(setUp);
 beforeEach(() => {
   reset();
   stubbed.role = 'member';
+  stubbed.hasPassword = false;
 });
 
 afterEach(() => {
   stubbed.role = 'owner';
+  stubbed.hasPassword = true;
   stubbed.denied = [];
   unmount();
 });

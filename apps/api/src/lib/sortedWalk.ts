@@ -15,39 +15,51 @@ export interface SortedSource {
   descending: boolean;
 }
 
-/** Rows on the far side of the anchor, the way the page walks: `walk` is its comparison. */
-const beyond = (source: SortedSource, anchor: string, walk: '<' | '>', nullsAhead: boolean) => {
-  const { id, sort, from } = source;
-  const op = sql.raw(walk);
-  const value = sql`(select ${sort} from ${from} where ${id} = ${anchor})`;
-  const tie = sql`(${sort} = ${value} and ${id} ${op} ${anchor})`;
+/** The cursor's record: its id, and whether it has no sort value. */
+export interface SortedCursor {
+  id: string;
+  blank: boolean;
+}
 
-  // Records without a value sit after those with one walking forward, before them walking back.
-  return nullsAhead
-    ? sql`(case when ${value} is null then (${sort} is null and ${id} ${op} ${anchor}) else (${sort} ${op} ${value} or ${tie} or ${sort} is null) end)`
-    : sql`(case when ${value} is null then (${sort} is not null or ${id} ${op} ${anchor}) else (${sort} ${op} ${value} or ${tie}) end)`;
-};
+/** Whether the cursor's record has no sort value: read it before `sortedWalk`. */
+export const blankSort = (sort: SQL) => sql<boolean>`(${sort}) is null`;
 
 /**
  * A page's order, the condition for its rows past `cursor` (`page`), and the one for rows on
  * the other side (`back`, whether there is a page before). Backward walks the list's order
  * the other way: the caller turns its page round.
+ *
+ * The order leads with a flag that puts records without a value last, so each condition is one
+ * row comparison over (flag, value, id), which an index in that order serves as a range.
  */
-export const sortedWalk = (source: SortedSource, query: CursorQuery, cursor?: string) => {
+export const sortedWalk = (source: SortedSource, query: CursorQuery, cursor?: SortedCursor) => {
+  const { id, from, sort, descending } = source;
   const forward = query.direction === 'forward';
-  const ahead = forward === source.descending ? '<' : '>';
-  const walk = forward ? ahead : ahead === '<' ? '>' : '<';
-  const direction = sql.raw(walk === '<' ? 'desc' : 'asc');
-  const nulls = sql.raw(forward ? 'nulls last' : 'nulls first');
-  const order = [sql`${source.sort} ${direction} ${nulls}`, sql`${source.id} ${direction}`];
+  const flag = descending ? sql`(${sort}) is not null` : blankSort(sort);
+  // A record without a value has this flag.
+  const blankFlag = sql.raw(descending ? 'false' : 'true');
+  const ascending = (along: boolean) => along !== descending;
+  const direction = sql.raw(ascending(forward) ? 'asc' : 'desc');
+  const order = [sql`${flag} ${direction}`, sql`${sort} ${direction}`, sql`${id} ${direction}`];
 
   if (!cursor) return { order, page: undefined, back: undefined };
 
-  const page = beyond(source, cursor, walk, forward);
+  /** The rows past the cursor walking the list's way (`along`) or back, the cursor's too if `withCursor`. */
+  const side = (along: boolean, withCursor: boolean) => {
+    const op = sql.raw(`${ascending(along) ? '>' : '<'}${withCursor ? '=' : ''}`);
 
-  return {
-    order,
-    page: query.cursorMode === 'inclusive' ? sql`(${page} or ${source.id} = ${cursor})` : page,
-    back: beyond(source, cursor, walk === '<' ? '>' : '<', !forward),
+    if (!cursor.blank) {
+      return sql`(${flag}, ${sort}, ${id}) ${op} (select ${flag}, ${sort}, ${id} from ${from} where ${id} = ${cursor.id})`;
+    }
+
+    // Records without a value are last: past one, the list holds only those.
+    return along
+      ? sql`(${flag} = ${blankFlag} and ${id} ${op} ${cursor.id})`
+      : sql`(${flag}, ${id}) ${op} (${blankFlag}, ${cursor.id})`;
   };
+
+  // The cursor's own record is on the page when inclusive, else on the other side, as newest first has it.
+  const inclusive = query.cursorMode === 'inclusive';
+
+  return { order, page: side(forward, inclusive), back: side(!forward, !inclusive) };
 };

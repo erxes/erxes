@@ -127,6 +127,7 @@ const Change = z.object({ email: z.boolean().optional() });
 
 const WRITES: Record<string, (body: unknown) => unknown> = {
   '/core/v1/auth/onboarded': () => ({ ok: true }),
+  '/core/v1/auth/password': () => ({ ok: true }),
   '/core/v1/users/u1': () => ({ id: 'u1', fullName: 'owner', onboardedAt: null }),
   '/core/v1/assistant/memories': () => ({ id: 'memory-1' }),
   '/core/v1/notifications/settings': (body) => {

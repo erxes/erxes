@@ -24,6 +24,7 @@ describe('product filters and views', { timeout: 120_000 }, () => {
     const green = await t.owner().products.create({
       kind: 'goods',
       name: 'Green tea',
+      code: 'GT-1',
       categoryId: tea.id,
       price: 500,
       values: { brand: 'Acme' },
@@ -33,7 +34,9 @@ describe('product filters and views', { timeout: 120_000 }, () => {
       .owner()
       .products.create({ kind: 'goods', name: 'Cola', categoryId: drinks.id, price: 900 });
 
-    const delivery = await t.hr().products.create({ kind: 'service', name: 'Delivery' });
+    const delivery = await t
+      .hr()
+      .products.create({ kind: 'service', name: 'Delivery', code: 'SV-1' });
 
     const names = async (filter: string) =>
       (await t.owner().products.list({ filter })).data.map((product) => product.name).toSorted();
@@ -89,7 +92,7 @@ describe('product filters and views', { timeout: 120_000 }, () => {
           filter: where({ path: 'subject.price', op: 'lt', value: 600 }),
         })
       ).data.map((product) => product.id),
-    ).toEqual([delivery.id, green.id]);
+    ).toEqual([green.id, delivery.id]);
     await expect(
       t.hr().products.list({ filter: where({ path: 'subject.createdBy', op: 'eq', value: 'me' }) }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_FILTER' });

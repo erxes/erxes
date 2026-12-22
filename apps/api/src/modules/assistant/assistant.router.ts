@@ -24,6 +24,7 @@ import {
   unpublishArtifact,
 } from './publishedArtifacts.service';
 import { readRecord, UNAVAILABLE } from './records';
+import { seenReply } from './replyAlerts';
 import { findReference } from './references.service';
 import { getSettings, updateSettings } from './settings.service';
 import { listSubagents } from './subagents.service';
@@ -64,6 +65,9 @@ export const assistantRouter = {
     updateThread(db(), id, changes),
   ),
   stopThread: scoped.assistant.stopThread.handler(({ input }) => stopThread(db(), input.id)),
+  seenReply: scoped.assistant.seenReply.handler(({ input }) =>
+    seenReply(db(), input.id, input.answer),
+  ),
   removeThread: scoped.assistant.removeThread.handler(({ input }) => deleteThread(db(), input.id)),
   reference: scoped.assistant.reference.handler(async ({ input }) => {
     const found = await findReference(db(), input.handle);

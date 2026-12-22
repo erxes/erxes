@@ -5,18 +5,17 @@ import {
   newId,
   productInventories,
   stockDocuments,
-  stockLocations,
   stockLots,
   stockMoves,
 } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { announceStock } from './announce';
-import { addToPlaces, addToShelves, checkSerials, checkTaken, lockStock } from './apply';
+import { addToLots, addToPlaces, checkSerials, checkTaken, lockStock } from './apply';
 import { notForSaleByPlace, notForSaleLookup, orgDay } from './expired';
 import { checkEmptyPlace, checkStockPlaces } from './placeRules';
-import { checkLocations, type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
-import { type Amounts, checkProducts, shelfKey, type Spot, spotKey, sumBy } from './spots';
+import { type Line, linesOf, lotsOf, type Move, placeLines } from './placing';
+import { type Amounts, checkProducts, lotKey, type Spot, spotKey, sumBy } from './spots';
 
 const inventory = productInventories;
 
@@ -69,7 +68,6 @@ const movesOf = async (client: Db, documentId: string) =>
       productId: stockMoves.productId,
       branchId: stockMoves.branchId,
       departmentId: stockMoves.departmentId,
-      locationId: stockMoves.locationId,
       lotId: stockMoves.lotId,
       lotNumber: stockLots.number,
       expiresOn: stockLots.expiresOn,
@@ -80,12 +78,10 @@ const movesOf = async (client: Db, documentId: string) =>
     })
     .from(stockMoves)
     .leftJoin(stockLots, eq(stockLots.id, stockMoves.lotId))
-    .leftJoin(stockLocations, eq(stockLocations.id, stockMoves.locationId))
     .where(eq(stockMoves.documentId, documentId))
     .orderBy(
       stockMoves.productId,
       sql`${stockLots.expiresOn} asc nulls last`,
-      sql`${stockLocations.name} asc nulls first`,
       stockLots.number,
       stockMoves.id,
     );
@@ -108,7 +104,7 @@ const documentBalances = async (client: Db, documentId: string) => {
   return rows.map((row) => row.balance);
 };
 
-/** Takes the document's old moves out and puts `lines` in, with what each place and shelf has after. */
+/** Takes the document's old moves out and puts `lines` in, with what each place and lot has after. */
 const moveStock = async (
   client: Db,
   doc: { id: string; source: string; date: Date; day: string; requireStock?: boolean },
@@ -123,8 +119,8 @@ const moveStock = async (
   );
   await client.delete(stockMoves).where(eq(stockMoves.documentId, doc.id));
 
-  const shelvesAfter = new Map(
-    (await addToShelves(client, old, -1)).map((row) => [shelfKey(row), row.count]),
+  const lotsAfter = new Map(
+    (await addToLots(client, old, -1)).map((row) => [lotKey(row), row.count]),
   );
 
   const placed: Move[] = await placeLines(client, lines, await lotsOf(client, lines), {
@@ -138,8 +134,8 @@ const moveStock = async (
       .values(placed.map((move) => ({ id: newId(), documentId: doc.id, date: doc.date, ...move })));
   }
 
-  for (const row of await addToShelves(client, placed, 1)) {
-    shelvesAfter.set(shelfKey(row), row.count);
+  for (const row of await addToLots(client, placed, 1)) {
+    lotsAfter.set(lotKey(row), row.count);
   }
 
   const placeDiffs = [
@@ -148,7 +144,7 @@ const moveStock = async (
 
   const data = await addToPlaces(client, placeDiffs);
 
-  await checkEmptyPlace(client, doc.source, placeDiffs);
+  await checkEmptyPlace(client, doc.source, { moved: placed, diffs: placeDiffs });
 
   if (doc.requireStock) {
     const taking = [...new Set(placeDiffs.map((diff) => diff.productId))];
@@ -161,9 +157,9 @@ const moveStock = async (
       },
       {
         diffs: [
-          ...sumBy<Move>(sumBy<Move>(new Map(), placed, shelfKey, 1), old, shelfKey, -1).values(),
+          ...sumBy<Move>(sumBy<Move>(new Map(), placed, lotKey, 1), old, lotKey, -1).values(),
         ],
-        after: shelvesAfter,
+        after: lotsAfter,
       },
     );
   }
@@ -188,7 +184,6 @@ export const applyDocument = async (client: Db, source: string, input: StockDocu
     : new Map<string, string>();
 
   await checkStockPlaces(client, lines);
-  await checkLocations(client, lines);
 
   const doc = await claimDocument(client, source, input);
 

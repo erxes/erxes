@@ -42,6 +42,7 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   chat: null,
   chatMessages: null,
   chatBridges: null,
+  chatCategories: null,
   suppressions: null,
   // What broadcasts are written from: members only, as broadcasts are.
   emailTemplates: null,
@@ -87,7 +88,6 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   plugins: 'plugins',
   productCategories: 'products',
   productInventories: 'products',
-  stockLocations: 'products',
   stockLots: 'products',
   stockMoves: 'products',
   products: 'products',
@@ -159,6 +159,9 @@ const PROCEDURE_RULES: Partial<Record<ProcedurePath, KeyNeed['area'] | null>> = 
   'ebarimt.savePrintTemplate': 'settings',
   'ebarimt.resetPrintTemplate': 'settings',
   'ebarimt.previewPrint': 'settings',
+  // The eBarimt user's password and key are entered by a member, never sent by a key.
+  'ebarimt.saveItcLink': null,
+  'ebarimt.removeItcLink': 'settings',
   'users.setPassword': null,
   'users.update': null,
   // Webhooks carry the events' data: where they send it and what is a signed-in member's call.

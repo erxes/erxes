@@ -24,11 +24,13 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - Core checks it: an id that is not the organisation's branch as `branchId`, or department as
   `departmentId`, is 400 `INVALID_STOCK_PLACE` (data: `field`, `id`). Once a branch or department
   holds stock, goods added at the empty place are 409 `EMPTY_STOCK_PLACE`; goods may still leave
-  it, so a transfer moves its stock to a named place (accounting's vouchers are exempt, as core
-  follows its ledger). A branch or department holding stock or shelves can't be deleted (409
-  `UNIT_HOLDS_STOCK`).
-- A department is a unit with people and costs. A room or shelf inside a place is a stock location
-  (`locationId`), never a new department.
+  it, so a transfer moves its stock to a named place, and a document may give back what it took
+  there itself: a sale cancelled or lowered after the move is sent under its own `docId`. A
+  return under a new `docId` brings goods in, so it names a branch or department (accounting's
+  vouchers are exempt, as core follows its ledger). A branch or department holding stock can't
+  be deleted (409 `UNIT_HOLDS_STOCK`).
+- A department is a unit with people and costs, never a room or a shelf. Core keeps no shelves or
+  bins: a plugin whose work needs them keeps them itself, beside core's count of the place.
 - Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never
   round a count. Core keeps 6 decimal places, so 0.3 − 0.1 − 0.2 leaves exactly 0. A shop that
   sells whole units sells the whole part of what is free (2 of 2.5 kg).
@@ -45,8 +47,7 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   `unchanged`, an older one `stale`, so a retry or a late job never counts twice.
 - `lines`: everything the document moves NOW, every time, never a change. An edit sends the new
   lines; a cancel sends `[]`. A line is `productId`, the place (`branchId`, `departmentId`, which is
-  how your warehouse, outlet or branch maps to core), optionally `locationId` (a shelf),
-  `lotNumber`/`expiresOn` (goods coming in for a `lot` or `serial` product), and the amounts:
+  how your warehouse, outlet or branch maps to core), optionally `lotNumber`/`expiresOn` (goods coming in for a `lot` or `serial` product), and the amounts:
   `count` (in above 0, out below), `soonIn`, `soonOut` (a reservation). No money: core keeps
   no cost.
 - Leave the lot out when goods go out: core takes the lots that expire first (skipping expired
@@ -60,7 +61,6 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   (a member corrects them on the lot, and core announces `core.stock.changed`).
 - A `serial` product comes in one whole unit per serial number: without the number, or in part of
   a unit, it is 400 `SERIAL_NUMBER_REQUIRED`.
-- Goods may leave an archived shelf but never come to one (400 `INVALID_REFERENCE`).
 - `requireStock: true` when the sale must not oversell (a till, a paid order): core refuses with
   409 `INSUFFICIENT_STOCK` (data: product, place, what was available) and writes nothing.
   Available is on hand less what others reserved, expired lots and held lots. An unpaid order
@@ -82,7 +82,7 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 ## Reading stock
 
 - Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, and
-  `expired` and `held`, on hand but not for sale); per shelf and lot: `stockMoves.balances`
+  `expired` and `held`, on hand but not for sale); per lot: `stockMoves.balances`
   (`expiresOn`, `heldAt`); the moves behind a number or a lot: `stockMoves.list`; a balance
   as of a day or one plugin's share: `stockMoves.totals`. These answer at most 10000 rows; past
   that they refuse (400 `LIMIT_EXCEEDED`) rather than cut the list, so ask for fewer products or

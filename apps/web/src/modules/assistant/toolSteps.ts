@@ -1,3 +1,4 @@
+import { jsonOf } from 'erxes-ui';
 import { z } from 'zod';
 import { stepFields } from './stepFields';
 
@@ -94,15 +95,7 @@ export const changesRecords = ({ tool, output }: Step) =>
   (tool === 'callApi' && ChangedRecords.safeParse(output).success) ||
   (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success);
 
-const parseJson = (text: string): unknown => {
-  try {
-    const value: unknown = JSON.parse(text);
-
-    return value;
-  } catch {
-    return text;
-  }
-};
+const json = jsonOf(z.json()).catch(({ value }) => String(value));
 
 const resultText = (result: ToolResult) =>
   result.content.flatMap((part) => TextPart.safeParse(part).data?.text ?? []).join('\n');
@@ -137,7 +130,7 @@ export const stepOf = (
   const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
   const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
   const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
-  const output = result ? parseJson(resultText(result)) : null;
+  const output = result ? json.parse(resultText(result)) : null;
 
   return {
     key: call.id,

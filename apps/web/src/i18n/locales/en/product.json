@@ -109,7 +109,6 @@
   "save-failed": "Could not save the product",
   "settings": {
     "categories": "Categories",
-    "stock-locations": "Stock locations",
     "title": "Products settings"
   },
   "status": {

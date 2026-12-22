@@ -1,7 +1,7 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
 import type { AssistantMessagePart, AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
-import { assistantThreads, caller, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { assistantThreads, caller, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail, notFound } from '~/http/errors';
@@ -200,6 +200,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
     scope,
     {
       type: 'input',
+      requestId: `assistant-reply:${thread.id}:${newId()}`,
       content: modelInput(parts, contents),
       entry: { kind: MEMBER_ENTRY, data: StoredParts.parse(parts) },
     },

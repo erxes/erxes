@@ -2,13 +2,13 @@
 
 CI (`.github/workflows/ci.yml`) runs on every pull request and every push to `postgre`. The first three jobs run side by side:
 
-| Job         | What it checks                                                                                                                                                                                                                                                                                                                                          |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| static      | `vp run check`, `pnpm check:generated` (migrations, `routes.json` and the cn tables), applied migrations unchanged, the lint plugin tests, no critical advisories (`pnpm audit --prod`), that `docker-compose.yml` publishes no Postgres port to the host, then `pnpm build`                                                                            |
-| integration | every test on Postgres 18, split over two runners (API test files in parallel, each on its own database as a role without BYPASSRLS)                                                                                                                                                                                                                    |
-| images      | builds `erxes-api` and `erxes-web` once, fails on HIGH or CRITICAL vulnerabilities that have a fix (Trivy), starts two copies of this folder's stack, runs `smoke.sh` on one, `web-proxy-test.sh` on the web image and the daily flows (`e2e/`, Chromium with axe) on the other. Only branch runs write the layer cache; pull requests read `postgre`'s |
-| Check       | passes only when every job above passed; the one to require in branch protection                                                                                                                                                                                                                                                                        |
-| push        | on `postgre` only, after Check: pushes both images to GHCR and Docker Hub (`erxes/core-api`, `erxes/core-web`) as `sha-<12 chars>` and `postgre`                                                                                                                                                                                                        |
+| Job         | What it checks                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| static      | `vp run check`, `pnpm check:generated` (migrations, `routes.json` and the cn tables), applied migrations unchanged, the lint plugin tests, no critical advisories (`pnpm audit --prod`), that `docker-compose.yml` publishes no Postgres port to the host, then `pnpm build`                                                                                                          |
+| integration | every test on Postgres 18, split over two runners (API test files in parallel, each on its own database as a role without BYPASSRLS)                                                                                                                                                                                                                                                  |
+| images      | builds `erxes-api` and `erxes-web` once, fails on HIGH or CRITICAL vulnerabilities that have a fix (Trivy) and are not in `.trivyignore`, starts two copies of this folder's stack, runs `smoke.sh` on one, `web-proxy-test.sh` on the web image and the daily flows (`e2e/`, Chromium with axe) on the other. Only branch runs write the layer cache; pull requests read `postgre`'s |
+| Check       | passes only when every job above passed; the one to require in branch protection                                                                                                                                                                                                                                                                                                      |
+| push        | on `postgre` only, after Check: pushes both images to GHCR and Docker Hub (`erxes/core-api`, `erxes/core-web`) as `sha-<12 chars>` and `postgre`                                                                                                                                                                                                                                      |
 
 CodeQL (`codeql.yml`) scans weekly and on changes. `deploy.yml` deploys after a
 green CI run on `postgre` (or by hand with an image tag) once the `production`
@@ -89,7 +89,10 @@ Old API containers keep serving while the new schema applies.
   in the next release, drop it in the one after.
 - Never edit an applied migration; add a new one (CI fails on a changed one).
 - On a large table, build an index with `CREATE INDEX CONCURRENTLY` by hand before the
-  deploy. It can't run inside the migration transaction. Add `NOT NULL` as a
+  deploy, under the migration's name and definition, and write the migration with
+  `CREATE INDEX IF NOT EXISTS`. It can't run inside the migration transaction. A failed
+  concurrent build leaves the index `INVALID` in `\d <table>`: drop it and build it
+  again before the deploy, or the migration keeps it. Add `NOT NULL` as a
   `CHECK … NOT VALID` constraint, then `VALIDATE` it in the next migration.
 - Backfill in batches of a few thousand rows, not one `UPDATE` over the table.
 - Start a migration that takes strong locks with `SET LOCAL lock_timeout = '5s'`, so

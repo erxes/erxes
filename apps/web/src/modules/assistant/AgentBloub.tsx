@@ -5,10 +5,12 @@ import { useMutation } from '@tanstack/react-query';
 import { cn, Popover, useToast } from 'erxes-ui';
 import { type ComponentProps, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { useRefreshAgent } from '~/modules/settings/agents/savedAgent';
 import { SteadyBloub } from './AssistantAvatar';
-import { BloubPicker } from './BloubPicker';
 import type { BloubAvatarProps } from './bloub/BloubAvatar';
+
+const BloubPicker = lazyNamed(() => import('./BloubPicker'), 'BloubPicker');
 
 type AgentLook = Pick<Agent, 'avatarBody' | 'avatarColor' | 'avatarExpression'>;
 

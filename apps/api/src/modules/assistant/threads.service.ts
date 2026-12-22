@@ -9,16 +9,15 @@ import { withParticipants } from './threadMembers.service';
 
 const callersThread = () => eq(assistantThreads.userId, caller('user').userId);
 
+/** Only the thread owner can acknowledge their reply notification. */
+export const ownThread = () => and(callersThread(), eq(assistantThreads.background, false));
+
 /** The chats with AI employees, which the team shares: their work and replies run in none. */
 export const sharedThread = () =>
   and(isNotNull(assistantThreads.actsAs), eq(assistantThreads.background, false));
 
 /** The chats the member sees: their own with the assistant, and the shared ones. */
-export const visibleThread = () =>
-  and(
-    eq(assistantThreads.background, false),
-    or(callersThread(), isNotNull(assistantThreads.actsAs)),
-  );
+export const visibleThread = () => or(ownThread(), sharedThread());
 
 type NewThread = Pick<
   typeof assistantThreads.$inferInsert,

@@ -1,16 +1,23 @@
-import type { ChatChannel } from '@erxes/core-contract';
+import type { ChatCategory, ChatChannel } from '@erxes/core-contract';
 import { memberQueries, orpc } from '@erxes/core-contract/client';
 import { IconCompass, IconPlus, IconUsersGroup } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { cn, IconTip, memberName, Sidebar } from 'erxes-ui';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
+import {
+  CategoryNameDialog,
+  CategorySection,
+  MoveToCategory,
+  type Naming,
+  NewCategoryButton,
+} from './categories';
 import { ChannelIcon } from './ChannelIcon';
 import { useChatNav } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
 import { isUnread, UnreadBadge } from './UnreadBadge';
-import { channelTitle, useChatAction } from './useChat';
+import { channelTitle, useCategories, useChatAction } from './useChat';
 
 /** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */
 const PersonMark = ({ person }: { person: ComponentProps<typeof PersonAvatar>['person'] }) => (
@@ -33,14 +40,83 @@ const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
+const byName = (a: ChatChannel, b: ChatChannel) => channelTitle(a).localeCompare(channelTitle(b));
+
+/**
+ * The list's sections: starred first, then each of the member's categories (channels by name,
+ * then direct conversations), then the rest as Channels and Direct messages.
+ */
+const grouped = (channels: ChatChannel[], categories: ChatCategory[]) => {
+  const own = new Set(categories.map((category) => category.id));
+  const starred = channels.filter((channel) => channel.membership?.starred);
+  const filed = new Map<string, ChatChannel[]>();
+  const loose: ChatChannel[] = [];
+
+  for (const channel of channels) {
+    const categoryId = channel.membership?.categoryId;
+
+    if (channel.membership?.starred) continue;
+
+    if (categoryId && own.has(categoryId))
+      filed.set(categoryId, [...(filed.get(categoryId) ?? []), channel]);
+    else loose.push(channel);
+  }
+
+  for (const [id, list] of filed)
+    filed.set(id, [
+      ...list.filter((channel) => channel.kind === 'channel').toSorted(byName),
+      ...list.filter((channel) => channel.kind !== 'channel'),
+    ]);
+
+  return {
+    starred,
+    filed,
+    rooms: loose.filter((channel) => channel.kind === 'channel').toSorted(byName),
+    direct: loose.filter((channel) => channel.kind !== 'channel'),
+  };
+};
+
+/** The member's categories, each with the conversations filed under it. */
+const Categories = ({
+  categories,
+  filed,
+  row,
+  onRename,
+}: {
+  categories: ChatCategory[];
+  filed: Map<string, ChatChannel[]>;
+  row: (channel: ChatChannel) => ReactNode;
+  onRename: (category: ChatCategory) => void;
+}) =>
+  categories.map((category) => {
+    const inIt = filed.get(category.id) ?? [];
+
+    return (
+      <CategorySection
+        key={category.id}
+        category={category}
+        categories={categories}
+        empty={!inIt.length}
+        onRename={() => onRename(category)}
+      >
+        {inIt.map(row)}
+      </CategorySection>
+    );
+  });
+
+/** Unread marks give way to the row's menu while it's pointed at. */
+const BADGE = 'group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0';
+
 const ConversationRow = ({
   channel,
   active,
   onOpen,
+  menu,
 }: {
   channel: ChatChannel;
   active: boolean;
   onOpen: () => void;
+  menu: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
   const unread = isUnread(channel);
@@ -65,7 +141,8 @@ const ConversationRow = ({
           {title}
         </span>
       </Sidebar.MenuButton>
-      <UnreadBadge channel={channel} />
+      <UnreadBadge channel={channel} className={BADGE} />
+      {menu}
     </Sidebar.MenuItem>
   );
 };
@@ -144,14 +221,9 @@ export const ConversationList = ({
 }) => {
   const { t } = useTranslation('chat');
   const { channelId, openChannel } = useChatNav();
-  const starred = channels.filter((channel) => channel.membership?.starred);
-  const rest = channels.filter((channel) => !channel.membership?.starred);
-
-  const rooms = rest
-    .filter((channel) => channel.kind === 'channel')
-    .toSorted((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-
-  const direct = rest.filter((channel) => channel.kind !== 'channel');
+  const categories = useCategories().data?.data ?? [];
+  const [naming, setNaming] = useState<Naming>(null);
+  const { starred, filed, rooms, direct } = grouped(channels, categories);
 
   const row = (channel: ChatChannel) => (
     <ConversationRow
@@ -159,12 +231,25 @@ export const ConversationList = ({
       channel={channel}
       active={channel.id === channelId}
       onOpen={() => openChannel(channel.id)}
+      menu={
+        <MoveToCategory
+          channel={channel}
+          categories={categories}
+          onNew={() => setNaming({ fileChannelId: channel.id })}
+        />
+      }
     />
   );
 
   return (
     <>
       {starred.length > 0 && <Section label={t('starred', 'Starred')}>{starred.map(row)}</Section>}
+      <Categories
+        categories={categories}
+        filed={filed}
+        row={row}
+        onRename={(category) => setNaming({ category })}
+      />
       <Section
         label={t('channels', 'Channels')}
         action={{ label: t('create-channel', 'Create a channel'), onClick: onCreateChannel }}
@@ -192,6 +277,13 @@ export const ConversationList = ({
         )}
       </Section>
       <AgentsSection />
+      <NewCategoryButton onNew={() => setNaming({ fileChannelId: null })} />
+      {/* Keyed so each opening starts from its own name. */}
+      <CategoryNameDialog
+        key={naming && 'category' in naming ? naming.category.id : 'new'}
+        naming={naming}
+        onClose={() => setNaming(null)}
+      />
     </>
   );
 };

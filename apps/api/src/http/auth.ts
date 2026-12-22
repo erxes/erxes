@@ -5,11 +5,9 @@ import {
   enterScope,
   pluginInstallations,
   plugins,
-  roles,
-  users,
   withOrg,
 } from '@erxes/core-db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import { decodeProtectedHeader } from 'jose';
 import { z } from 'zod';
@@ -21,17 +19,21 @@ import { accessClaimsOf, renewSession } from '~/http/session';
 import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
+import { resolveMemberChat } from '~/http/memberChat';
+import { callerOfRow, memberRow } from '~/http/members';
+import { MEMBER_CHAT_TYP } from '~/modules/plugins/memberChat';
 import { requestedScopes } from '~/modules/plugins/requestedScopes';
 import { livePortal } from '~/modules/customerAuth/customerPortals';
 import { portalClaimsOfCall } from '~/modules/customerAuth/portalCalls';
 import { customerOfToken } from '~/modules/customerAuth/customerSessions';
-import { actsNow } from '~/modules/supportAccess/onVisit';
 
 declare global {
   namespace Express {
     interface Request {
       /** The member token's session version (the live stream ends when it changes). */
       sessionVersion?: number;
+      sessionId?: string;
+      sessionExpiresAt?: Date;
     }
   }
 }
@@ -88,22 +90,7 @@ const isCrossSiteWrite = (req: Request) => {
  * only while their visit lasts: its end cuts off every session, key and app.
  */
 export const memberOf = async (orgId: string, userId: string, sessionVersion?: number) => {
-  const [user] = await withOrg(orgId, (tx) =>
-    tx
-      .select({
-        id: users.id,
-        role: users.role,
-        status: users.status,
-        canSignIn: users.canSignIn,
-        sessionVersion: users.sessionVersion,
-        permissions: roles.permissions,
-        isSupport: users.isSupport,
-      })
-      .from(users)
-      .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
-      .where(and(eq(users.id, userId), actsNow(tx)))
-      .limit(1),
-  );
+  const user = await memberRow(orgId, userId);
 
   // Disabled, kept on the team without sign-in, erxes support after the visit, or the session
   // predates a password change, reset or sign-out everywhere.
@@ -111,13 +98,7 @@ export const memberOf = async (orgId: string, userId: string, sessionVersion?: n
 
   if (sessionVersion !== undefined && user.sessionVersion !== sessionVersion) return null;
 
-  return {
-    type: 'user',
-    userId: user.id,
-    role: user.role,
-    permissions: user.permissions,
-    ...(user.isSupport ? { support: true } : {}),
-  } satisfies Caller;
+  return callerOfRow(user);
 };
 
 interface Resolved {
@@ -261,9 +242,11 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
 
   if (!claims || !member) throw unauthorized();
 
-  if (cookie) await renewSession(req, res, claims);
+  const expiration = cookie ? await renewSession(req, res, claims) : claims.exp;
+  req.sessionExpiresAt = new Date(expiration * 1000);
 
   req.sessionVersion = claims.sv;
+  req.sessionId = claims.sid;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
 
   return { caller: member, orgId: claims.org };
@@ -355,6 +338,12 @@ const resolvePlugin = async (req: Request, token: string): Promise<Resolved> => 
   };
 };
 
+const bearerOf = (req: Request) => {
+  const header = req.headers.authorization ?? '';
+
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+};
+
 /**
  * Requires a valid access token (Bearer header, or the session cookie set at
  * sign-in) and runs the rest of the request with its caller and organisation
@@ -365,8 +354,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     return next();
   }
 
-  const header = req.headers.authorization ?? '';
-  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const bearer = bearerOf(req);
   const typ = bearer ? typOf(bearer) : undefined;
 
   // Nobody else's token works on the customer's own routes.
@@ -374,11 +362,13 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     ? await resolveCustomer(req, bearer)
     : typ === PLUGIN_ACCESS_TYP
       ? await resolvePlugin(req, bearer)
-      : typ === ORG_APP_ACCESS_TYP
-        ? await resolveOrgApp(req, bearer)
-        : bearer && isApiKey(bearer)
-          ? await resolveApiKey(req, bearer)
-          : await resolveMember(req, res, bearer);
+      : typ === MEMBER_CHAT_TYP
+        ? await resolveMemberChat(req, bearer)
+        : typ === ORG_APP_ACCESS_TYP
+          ? await resolveOrgApp(req, bearer)
+          : bearer && isApiKey(bearer)
+            ? await resolveApiKey(req, bearer)
+            : await resolveMember(req, res, bearer);
 
   enterScope(resolved.caller, resolved.orgId, next);
 };
@@ -413,15 +403,24 @@ export const mcpCallerOf = async (
   return { caller: { ...member, via: 'mcp' }, orgId: claims.org };
 };
 
-/** Who a session cookie belongs to, if it is still valid (for sign-out). */
+/** Only sign-out also accepts a member bearer. OAuth and live streams require the cookie. */
 export const sessionClaims = async (
   req: Request,
-): Promise<{ userId: string; orgId: string; sessionVersion: number } | null> => {
-  const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
+  options?: { signOut: true },
+): Promise<{ userId: string; orgId: string; sessionVersion: number; sessionId: string } | null> => {
+  const token =
+    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.signOut && bearerOf(req));
 
   if (!token) return null;
 
   const claims = await accessClaimsOf(token);
 
-  return claims && { userId: claims.sub, orgId: claims.org, sessionVersion: claims.sv };
+  return (
+    claims && {
+      userId: claims.sub,
+      orgId: claims.org,
+      sessionVersion: claims.sv,
+      sessionId: claims.sid,
+    }
+  );
 };

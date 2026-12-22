@@ -16,7 +16,6 @@ import {
   ACCOUNTING,
   balance,
   inventory,
-  location,
   move,
   PHARMACY_ID,
   PRODUCT_ID,
@@ -49,7 +48,6 @@ const serveStock = () => {
   serve();
   serveUnits();
   answers.set('GET /plugins', () => ({ data: [ACCOUNTING] }));
-  answers.set('GET /stock-locations', () => ({ data: [location()] }));
   answers.set('GET /product-inventories', () => ({
     data: [
       inventory({ remainder: 13, soonOut: 2, expired: 3, held: 4 }),
@@ -59,24 +57,9 @@ const serveStock = () => {
   }));
   answers.set('GET /stock-moves/balances', () => ({
     data: [
+      balance({ lotId: 'lot-old', lotNumber: 'OLD-1', expiresOn: '2020-01-31', count: 3 }),
+      balance({ lotId: 'lot-new', lotNumber: 'L2099-03', expiresOn: '2099-03-31', count: 10 }),
       balance({
-        locationId: null,
-        lotId: 'lot-old',
-        lotNumber: 'OLD-1',
-        expiresOn: '2020-01-31',
-        count: 3,
-      }),
-      balance({
-        locationId: 'location-shelf-a1',
-        locationName: 'Shelf A1',
-        lotId: 'lot-new',
-        lotNumber: 'L2099-03',
-        expiresOn: '2099-03-31',
-        count: 10,
-      }),
-      balance({
-        locationId: 'location-shelf-a1',
-        locationName: 'Shelf A1',
         lotId: 'lot-recalled',
         lotNumber: 'RECALL-7',
         expiresOn: '2099-06-30',
@@ -97,7 +80,6 @@ const serveStock = () => {
       }),
       move({
         id: 'move-receipt-0001',
-        locationId: 'location-shelf-a1',
         lotNumber: 'L2099-03',
         expiresOn: '2099-03-31',
         count: 10,
@@ -132,42 +114,61 @@ describe('Product › Stock tab', { timeout: 20_000 }, () => {
     expect(document.body.textContent).not.toContain('branch-emptied-01');
   });
 
-  it('folds a place out into its shelves and lots, marking the expired and held lots', async () => {
+  it('folds a place out into its lots, marking the expired and held ones', async () => {
     serveStock();
 
-    await tab('Locations and lots');
+    await tab('Lots');
 
-    expect(document.body.textContent).not.toContain('No location · OLD-1');
-    // Only the pharmacy has shelves or lots to fold out.
-    expect(buttonsNamed('Locations and lots')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('OLD-1');
+    // Only the pharmacy has lots to fold out.
+    expect(buttonsNamed('Lots')).toHaveLength(1);
 
-    await click(control('Locations and lots'));
+    await click(control('Lots'));
 
-    await shows('No location · OLD-1');
+    await shows('OLD-1');
     expect(document.body.textContent).toContain('Expired · Jan 31, 2020');
-    expect(document.body.textContent).toContain('Shelf A1 · L2099-03');
     expect(document.body.textContent).toContain('Expires Mar 31, 2099');
-    expect(document.body.textContent).toMatch(/Shelf A1 · RECALL-7\s*On hold/);
+    expect(document.body.textContent).toMatch(/RECALL-7\s*On hold/);
     expect(document.body.textContent).not.toMatch(/L2099-03\s*On hold/);
   });
 
   it('lists the moves behind the stock, newest first, with their plugin, document and place', async () => {
     serveStock();
 
-    await tab('RC-1001');
+    await tab('Accounting · Receipt');
 
     expect(callsTo('GET', '/stock-moves')[0]?.query.get('productId')).toBe(PRODUCT_ID);
-    expect(document.body.textContent).toContain('Accounting · receipt RC-1001');
     expect(document.body.textContent).toContain('+10');
-    expect(document.body.textContent).toContain('Ulaanbaatar · Pharmacy · Shelf A1 · L2099-03');
-    expect(document.body.textContent).toContain('ecommerce · order ORD-78');
+    expect(document.body.textContent).toContain('Ulaanbaatar · Pharmacy · L2099-03');
+    expect(document.body.textContent).toContain('ecommerce · Order');
+    // A record's id says nothing to a member.
+    expect(document.body.textContent).not.toMatch(/RC-1001|ORD-78/);
     expect(document.body.textContent).toContain('reserved +2');
+  });
+
+  it('names core’s own documents, and one it has no word for, without raw types', async () => {
+    serveStock();
+    answers.set('GET /stock-moves', () =>
+      page([
+        move({ id: 'move-opening-0001', source: 'core', docType: 'opening', count: 12 }),
+        move({ id: 'move-set-00000001', docType: 'inventorySet', count: 1 }),
+        move({ id: 'move-custom-00001', docType: 'scrap_note', count: -1 }),
+      ]),
+    );
+
+    await tab('erxes · Opening stock');
+
+    // The plugin's display name can arrive after the stock moves.
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('Accounting · Stock set');
+      expect(document.body.textContent).toContain('Accounting · Scrap note');
+    });
   });
 
   it('shows one place’s moves, the place with no branch by `_`, and goes back to all', async () => {
     serveStock();
 
-    await tab('RC-1001');
+    await tab('Accounting · Receipt');
     await vi.waitFor(() => expect(buttonsNamed('Moves here')).toHaveLength(2));
 
     const [pharmacy, none] = buttonsNamed('Moves here');
@@ -190,7 +191,6 @@ describe('Product › Stock tab', { timeout: 20_000 }, () => {
   it('says a product with no stock and no moves has none yet', async () => {
     serve();
     serveUnits();
-    answers.set('GET /stock-locations', () => ({ data: [] }));
     answers.set('GET /product-inventories', () => ({ data: [] }));
     answers.set('GET /stock-moves/balances', () => ({ data: [] }));
     answers.set('GET /stock-moves', () => page([]));

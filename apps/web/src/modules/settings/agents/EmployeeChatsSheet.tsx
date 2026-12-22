@@ -1,13 +1,15 @@
 import { IconHistory } from '@tabler/icons-react';
 import { Button, Sheet } from 'erxes-ui';
 import { useQueryState } from 'nuqs';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
 import type { TeamAgent } from '~/modules/assistant/chatAgent';
-import { ChatBrowser } from '~/modules/assistant/page/ChatBrowser';
 import { useNewEmployeeChat } from './useNewEmployeeChat';
+
+const ChatBrowser = lazyNamed(() => import('~/modules/assistant/page/ChatBrowser'), 'ChatBrowser');
 
 /** The team's chats with an AI employee, its workflows' runs among them, from the page's header. */
 export const EmployeeChatsSheet = ({ agent }: { agent: TeamAgent }) => {
@@ -32,20 +34,22 @@ export const EmployeeChatsSheet = ({ agent }: { agent: TeamAgent }) => {
           <Sheet.Close />
         </Sheet.Header>
         <div className="flex min-h-0 flex-1 flex-col gap-3 bg-background p-3">
-          <ChatBrowser
-            filter={{ actsAs: agent.userId }}
-            pathOf={(id) => paths.aiTeam.thread(agent.id, id)}
-            currentId={threadId}
-            showTime
-            onNewChat={() => {
-              setOpen(false);
-              newChat();
-            }}
-            onDeleted={(id) => {
-              if (id === threadId) newChat();
-            }}
-            onOpen={() => setOpen(false)}
-          />
+          <Suspense fallback={null}>
+            <ChatBrowser
+              filter={{ actsAs: agent.userId }}
+              pathOf={(id) => paths.aiTeam.thread(agent.id, id)}
+              currentId={threadId}
+              showTime
+              onNewChat={() => {
+                setOpen(false);
+                newChat();
+              }}
+              onDeleted={(id) => {
+                if (id === threadId) newChat();
+              }}
+              onOpen={() => setOpen(false)}
+            />
+          </Suspense>
         </div>
       </Sheet.View>
     </Sheet>

@@ -11,6 +11,7 @@ import {
 import type { PERMISSION_LACKING } from '../enums';
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -41,6 +42,8 @@ export const assistantThreads = pgTable(
     agentKey: text(),
     instance: text(),
     title: text(),
+    /** Highest completed reply the owner saw in a focused conversation. */
+    seenReply: bigint({ mode: 'number' }).default(0).notNull(),
     pinned: boolean().default(false).notNull(),
     /** An AI employee's work or @mention reply: it runs here, and no chat shows it. */
     background: boolean().default(false).notNull(),

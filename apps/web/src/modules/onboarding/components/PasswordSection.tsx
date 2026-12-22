@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { ONBOARDING_NS } from '../i18n';
-import { Appear, EASE_OUT_QUAD } from './Appear';
+import { Question } from './Question';
 import { SaveButton } from './SaveButton';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,200}$/;
@@ -45,7 +45,13 @@ const PasswordField = ({
   />
 );
 
-export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
+export const PasswordSection = ({
+  onContinue,
+  onBack,
+}: {
+  onContinue?: () => void;
+  onBack?: () => void;
+}) => {
   const { t } = useTranslation(ONBOARDING_NS);
   const { toast } = useToast();
   const client = useQueryClient();
@@ -71,10 +77,12 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
     client.setQueryData(orpc.auth.me.queryKey(), (current) =>
       current && current.user.id === memberId ? { ...current, hasPassword: true } : current,
     );
-    onContinue();
+    onContinue?.();
   };
 
   const submit = (newPassword: string) => {
+    if (save.isPending) return;
+
     const memberId = client.getQueryData(orpc.auth.me.queryKey())?.user.id;
 
     save.mutate(
@@ -86,30 +94,20 @@ export const PasswordSection = ({ onContinue }: { onContinue: () => void }) => {
   };
 
   return (
-    <Appear y={50} duration={600} easing={EASE_OUT_QUAD} className="grid gap-5">
-      <Appear y={20} duration={500} delay={200} className="flex flex-col gap-2 text-center mb-2">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
-          {t('password-title')}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+    <Form {...form}>
+      <Question
+        title={t('password-title')}
+        narrow
+        onBack={save.isPending ? undefined : onBack}
+        onSubmit={() => void form.handleSubmit(({ password }) => submit(password))()}
+        actions={<SaveButton saving={save.isPending} />}
+      >
+        <p className="text-center text-sm text-muted-foreground">
           {t('password-description', { host: window.location.host })}
         </p>
-      </Appear>
-      <Appear y={20} duration={400} delay={300}>
-        <Form {...form}>
-          <form
-            noValidate
-            onSubmit={(event) => void form.handleSubmit(({ password }) => submit(password))(event)}
-            className="grid gap-3"
-          >
-            <PasswordField name="password" label={t('password')} hint={t('password-hint')} />
-            <PasswordField name="confirm" label={t('confirm-password')} />
-            <div className="mt-5 flex justify-center">
-              <SaveButton saving={save.isPending} />
-            </div>
-          </form>
-        </Form>
-      </Appear>
-    </Appear>
+        <PasswordField name="password" label={t('password')} hint={t('password-hint')} />
+        <PasswordField name="confirm" label={t('confirm-password')} />
+      </Question>
+    </Form>
   );
 };

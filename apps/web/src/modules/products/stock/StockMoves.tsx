@@ -9,7 +9,8 @@ import { forwardPaging } from '~/lib/cursorList';
 import { pluginTitle, useInstalledPlugins } from '../useCatalogContext';
 import { useStockT } from './i18n';
 import { LotExpiry } from './LotExpiry';
-import { type Place, placeFilter, usePlaceName, useStockLocations } from './useStock';
+import { MoveDocument } from './MoveDocument';
+import { type Place, placeFilter, usePlaceName } from './useStock';
 
 /** A count with its sign: "+5", "-2". */
 const useSigned = () => {
@@ -19,10 +20,10 @@ const useSigned = () => {
 };
 
 /**
- * One move: the plugin and its document, the count; then where (place, location, lot) and
- * when. A move that only reserves or expects goods says so instead of a count.
+ * One move: the plugin and its document, the count; then where (place, lot) and when. A move that
+ * only reserves or expects goods says so instead of a count.
  */
-const MoveRow = ({ move, location }: { move: StockMove; location: string | undefined }) => {
+const MoveRow = ({ move, onOpen }: { move: StockMove; onOpen?: () => void }) => {
   const t = useStockT();
   const fmt = useFormat();
   const signed = useSigned();
@@ -34,15 +35,16 @@ const MoveRow = ({ move, location }: { move: StockMove; location: string | undef
     move.soonIn !== 0 && t('moves.coming', { count: signed(move.soonIn) }),
   ].filter(Boolean);
 
-  const where = [placeName(move), location, move.lotNumber].filter(Boolean).join(' · ');
+  const where = [placeName(move), move.lotNumber].filter(Boolean).join(' · ');
 
   return (
     <li className="flex flex-col gap-0.5 py-2 text-xs">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-medium">
-          {pluginTitle(plugins, move.source)}
+          {move.source === 'core' ? 'erxes' : pluginTitle(plugins, move.source)}
           <span className="font-normal text-muted-foreground">
-            {` · ${move.docType} ${move.docId}`}
+            {' · '}
+            <MoveDocument move={move} onOpen={onOpen} />
           </span>
         </span>
         {pending.length > 0 && <span className="text-muted-foreground">{pending.join(', ')}</span>}
@@ -72,10 +74,12 @@ type MovesFilter = Pick<
   'productId' | 'branchId' | 'departmentId' | 'lotId'
 >;
 
-/** The moves `filter` picks, newest first; older ones load on demand. */
-export const MovesList = ({ filter }: { filter: MovesFilter }) => {
+/**
+ * The moves `filter` picks, newest first; older ones load on demand. `onOpen` runs before a
+ * move's document opens beside the page, for a sheet that would cover it.
+ */
+export const MovesList = ({ filter, onOpen }: { filter: MovesFilter; onOpen?: () => void }) => {
   const t = useStockT();
-  const locations = useStockLocations();
 
   const moves = useInfiniteQuery(
     orpc.stockMoves.list.infiniteOptions({
@@ -85,9 +89,6 @@ export const MovesList = ({ filter }: { filter: MovesFilter }) => {
   );
 
   const rows = moves.data?.pages.flatMap((page) => page.data) ?? [];
-
-  const locationName = (id: string | null) =>
-    locations.data?.data.find((location) => location.id === id)?.name;
 
   return (
     <QueryState
@@ -99,7 +100,7 @@ export const MovesList = ({ filter }: { filter: MovesFilter }) => {
         <>
           <ul className="divide-y px-1">
             {rows.map((move) => (
-              <MoveRow key={move.id} move={move} location={locationName(move.locationId)} />
+              <MoveRow key={move.id} move={move} onOpen={onOpen} />
             ))}
           </ul>
           {moves.hasNextPage && (

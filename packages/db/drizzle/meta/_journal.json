@@ -1433,22 +1433,71 @@
     {
       "idx": 204,
       "version": "7",
-      "when": 1797790905687,
-      "tag": "0204_agent_avatars",
+      "when": 1797817961115,
+      "tag": "0204_stock_empty_moves",
       "breakpoints": true
     },
     {
       "idx": 205,
       "version": "7",
-      "when": 1797790907240,
-      "tag": "0205_agent_files_and_subagents",
+      "when": 1797819096513,
+      "tag": "0205_drop_stock_locations",
       "breakpoints": true
     },
     {
       "idx": 206,
       "version": "7",
-      "when": 1797790908896,
-      "tag": "0206_shared_employee_threads",
+      "when": 1797837981545,
+      "tag": "0206_chat_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797839496573,
+      "tag": "0207_chat_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797941954571,
+      "tag": "0208_ebarimt_itc_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797964576720,
+      "tag": "0209_assistant_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1797966466450,
+      "tag": "0210_products_code_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1797973894215,
+      "tag": "0211_agent_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1797973894236,
+      "tag": "0212_agent_files_and_subagents",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1797973894257,
+      "tag": "0213_shared_employee_threads",
       "breakpoints": true
     }
   ]

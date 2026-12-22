@@ -12,15 +12,12 @@ export const PRODUCT_ERRORS = {
       productId: z.string(),
       branchId: z.string().nullable(),
       departmentId: z.string().nullable(),
-      /** The shelf and lot that ran short, when one did; null for the place as a whole. */
-      locationId: z.string().nullable().optional(),
+      /** The lot that ran short, when one did; null for the place as a whole. */
       lotId: z.string().nullable().optional(),
       /** What there was to take: on hand less what others reserved. */
       remainder: z.number(),
     }),
   },
-  // A shelf still holds stock: move it out before archiving the shelf.
-  LOCATION_IN_USE: { status: 409, data: z.object({ count: z.number() }) },
   // A serial number in stock already came in again (`stockMoves.replace`).
   SERIAL_IN_STOCK: {
     status: 409,
@@ -38,7 +35,7 @@ export const PRODUCT_ERRORS = {
   // Goods coming in with no branch and no department, while the organisation keeps stock at
   // branches or departments: the empty place is the single warehouse of an organisation with one.
   EMPTY_STOCK_PLACE: { status: 409 },
-  // A branch or department that holds stock or shelves: move the stock out first.
+  // A branch or department that holds stock: move it out first.
   UNIT_HOLDS_STOCK: { status: 409 },
   // With the accounting plugin installed, stock is adjusted by hand there, not with
   // `productInventories.set` or `increase`.

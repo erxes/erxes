@@ -173,6 +173,7 @@ export const ACCESS = {
   'notifications.list': MEMBER,
   'notifications.unreadCount': MEMBER,
   'notifications.markRead': MEMBER,
+  'notifications.assistantDevice': MEMBER,
   'notifications.remove': MEMBER,
   'notifications.settings': MEMBER,
   'notifications.updateSettings': MEMBER,
@@ -190,6 +191,7 @@ export const ACCESS = {
   'plugins.session': MEMBER,
   // Approved in the manifest's `pluginReads` per organisation (pluginCalls.ts checks).
   'plugins.callToken': { plugin: 'installed' },
+  'plugins.memberToken': { plugin: 'chat:members' },
   'plugins.signal': { plugin: 'live:write' },
 
   // Plugins read product tags only (tags.service).
@@ -303,11 +305,6 @@ export const ACCESS = {
   'stockMoves.list': { member: 'any', plugin: 'products:read' },
   'stockMoves.totals': { member: 'any', plugin: 'products:read' },
   'stockMoves.balances': { member: 'any', plugin: 'products:read' },
-  'stockLocations.list': { member: 'any', plugin: 'products:read' },
-  'stockLocations.create': { member: 'products.manage', plugin: 'inventories:write' },
-  'stockLocations.update': { member: 'products.manage', plugin: 'inventories:write' },
-  'stockLocations.archive': { member: 'products.manage', plugin: 'inventories:write' },
-  'stockLocations.restore': { member: 'products.manage', plugin: 'inventories:write' },
   'stockLots.list': { member: 'any', plugin: 'products:read' },
   'stockLots.update': { member: 'products.manage', plugin: 'inventories:write' },
   'productCategories.list': { member: 'any', plugin: 'products:read' },

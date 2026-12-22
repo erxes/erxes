@@ -1,8 +1,8 @@
-import { caller, type Db, orgUnits, productInventories, stockLocations } from '@erxes/core-db';
-import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { caller, type Db, orgUnits, productInventories } from '@erxes/core-db';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { installedPlugin } from '~/modules/plugins/installedPlugin';
-import { type Amounts, EPSILON, type Spot } from './spots';
+import { type Amounts, EPSILON, type Spot, spotKey, sumBy } from './spots';
 
 // Where stock may be (decision 63): a place is a branch and a department of the organisation,
 // either left out. With neither, it is the organisation's single warehouse; once stock is kept
@@ -67,21 +67,32 @@ export const checkStockPlaces = async (
 };
 
 /**
- * 409 EMPTY_STOCK_PLACE when the differences bring goods (on hand or coming) to the place with
- * no branch and no department while a named place holds or expects goods. Taking goods out of
- * it stays open, so its stock can move to a named place. Checked after the balances changed, so
- * the document's own named lines count. Accounting's vouchers are exempt: core's balances follow
- * its ledger, whose older vouchers may name no place beside ones that do.
+ * 409 EMPTY_STOCK_PLACE when the document brings goods (on hand or coming) to the place with no
+ * branch and no department while a named place holds or expects goods: its moves of a product
+ * there (`moved`, whatever their lots) add up to more than 0, and to more than before (`diffs`).
+ * Taking goods out stays open, so the stock can move to a named place, and so does giving back
+ * what this same document took there, as a cancelled or lowered sale does. Checked after the
+ * balances changed, so the document's own named lines count. Accounting's vouchers are exempt:
+ * core's balances follow its ledger, whose older vouchers may name no place beside ones that do.
  */
-export const checkEmptyPlace = async (client: Db, source: string, diffs: (Spot & Amounts)[]) => {
+export const checkEmptyPlace = async (
+  client: Db,
+  source: string,
+  { moved, diffs }: { moved: (Spot & Amounts)[]; diffs: (Spot & Amounts)[] },
+) => {
   if (source === ACCOUNTING) return;
 
-  const adds = diffs.some(
-    (diff) =>
-      diff.branchId === null &&
-      diff.departmentId === null &&
-      (diff.count > EPSILON || diff.soonIn > EPSILON),
-  );
+  const now = sumBy<Spot & Amounts>(new Map(), moved, spotKey, 1);
+
+  const adds = diffs.some((diff) => {
+    if (diff.branchId !== null || diff.departmentId !== null) return false;
+
+    const net = now.get(spotKey(diff));
+
+    return (['count', 'soonIn'] as const).some(
+      (amount) => diff[amount] > EPSILON && (net?.[amount] ?? 0) > EPSILON,
+    );
+  });
 
   if (!adds) return;
 
@@ -99,7 +110,7 @@ export const checkEmptyPlace = async (client: Db, source: string, diffs: (Spot &
   }
 };
 
-/** 409 UNIT_HOLDS_STOCK while a place naming the unit holds or expects goods, or has a shelf. */
+/** 409 UNIT_HOLDS_STOCK while a place naming the unit holds or expects goods. */
 export const checkUnitHoldsNoStock = async (client: Db, id: string) => {
   const [stock] = await client
     .select({ id: inventory.id })
@@ -107,26 +118,8 @@ export const checkUnitHoldsNoStock = async (client: Db, id: string) => {
     .where(and(or(eq(inventory.branchId, id), eq(inventory.departmentId, id)), holding))
     .limit(1);
 
-  const [shelf] = stock
-    ? []
-    : await client
-        .select({ id: stockLocations.id })
-        .from(stockLocations)
-        .where(
-          and(
-            or(eq(stockLocations.branchId, id), eq(stockLocations.departmentId, id)),
-            isNull(stockLocations.archivedAt),
-          ),
-        )
-        .limit(1);
-
-  if (stock || shelf) {
-    throw fail(
-      'UNIT_HOLDS_STOCK',
-      stock
-        ? 'Stock is kept here: move it to another place first'
-        : 'Shelves are kept here: archive them first',
-    );
+  if (stock) {
+    throw fail('UNIT_HOLDS_STOCK', 'Stock is kept here: move it to another place first');
   }
 };
 

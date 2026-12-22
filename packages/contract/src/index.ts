@@ -144,6 +144,8 @@ export * from './ebarimtPrint';
 
 export * from './ebarimtReceipts';
 
+export * from './ebarimtValues';
+
 export * from './emailSettings';
 
 export * from './emailReplyTos';
@@ -165,6 +167,8 @@ export * from './pluginAssistant';
 export * from './pluginRelations';
 
 export * from './pluginTranslations';
+
+export * from './pluginMemberChat';
 
 export * from './pluginReads';
 
@@ -188,8 +192,6 @@ export * from './saas';
 
 export * from './search';
 
-export * from './stockLocations';
-
 export * from './stockLots';
 
 export * from './stockMoves';
@@ -203,6 +205,8 @@ export * from './tags';
 export * from './chat';
 
 export * from './chatBridges';
+
+export * from './chatCategories';
 
 export * from './chatMessages';
 

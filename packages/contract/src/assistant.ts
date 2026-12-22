@@ -224,6 +224,16 @@ export const assistantContract = {
         ),
     )
     .output(AssistantThread),
+  seenReply: base
+    .route({
+      method: 'POST',
+      path: '/assistant/threads/{id}/seen',
+      summary: 'Mark an Assistant reply seen',
+      description:
+        'Record the latest completed reply visible in my conversation and clear its alerts',
+    })
+    .input(z.object({ id: Id, answer: z.int().positive() }))
+    .output(z.object({ ok: z.literal(true) })),
   stopThread: base
     .route({
       method: 'POST',

@@ -32,6 +32,7 @@ const askedMessage = async (tx: Db, { messageId, agentId }: Payload) => {
     .select({
       id: chatMessages.id,
       body: chatMessages.body,
+      sections: chatMessages.sections,
       threadId: chatMessages.threadId,
       createdAt: chatMessages.createdAt,
       channel: {
@@ -91,13 +92,21 @@ const transcript = async (tx: Db, asked: Asked) => {
     .join('\n');
 };
 
+/** The parts of erxes pages the message points to, with the words on them. */
+const pickedParts = (sections: Asked['sections']) =>
+  sections.length
+    ? `\n\nParts of erxes pages it points to:\n${sections
+        .map((section) => `- "${section.title}" on ${section.path}:\n${section.text}`)
+        .join('\n')}`
+    : '';
+
 const task = (asked: Asked, lines: string) => {
   const place =
     asked.channel.kind === 'channel'
       ? `the team chat channel #${asked.channel.name}${asked.channel.topic ? ` (topic: ${asked.channel.topic})` : ''}`
       : 'a direct conversation in the team chat';
 
-  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them. When they ask for a report, a table or a document, deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content or blocks into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}`;
+  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them. When they ask for a report, a table or a document, deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content or blocks into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}${pickedParts(asked.sections)}`;
 };
 
 type Answer = { body: string; artifacts: ChatArtifact[] };

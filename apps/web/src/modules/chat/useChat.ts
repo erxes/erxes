@@ -17,6 +17,10 @@ const channelTopics = (id: string) => [`chat:${id}` as const, 'chat' as const];
 export const useChannels = () =>
   useQuery(orpc.chat.channels.queryOptions({ ...liveOptions(['chat']) }));
 
+/** The member's own categories in the chat list, in their order. */
+export const useCategories = () =>
+  useQuery(orpc.chatCategories.list.queryOptions({ ...liveOptions(['chat']) }));
+
 export const useChannel = (id: string | undefined) =>
   useQuery(
     orpc.chat.channel.queryOptions({
@@ -88,6 +92,7 @@ export const useChatAction = () => {
         client.invalidateQueries({ queryKey: orpc.chat.key() }),
         client.invalidateQueries({ queryKey: orpc.chatMessages.key() }),
         client.invalidateQueries({ queryKey: orpc.chatBridges.key() }),
+        client.invalidateQueries({ queryKey: orpc.chatCategories.key() }),
       ]),
     failed: (error: unknown) => toast({ variant: 'destructive', title: messageOf(error) }),
   };

@@ -183,6 +183,7 @@ const later = (current: number | null, next: number | undefined) =>
 const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
   const items: Item[] = [];
   const results = new Map<string, ToolResult>();
+  let answer: number | undefined;
 
   const reply = () => {
     const last = items.at(-1);
@@ -221,6 +222,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
         current.endedAt = later(current.endedAt, parsed.timestamp);
 
         if (parsed.role === 'assistant') {
+          answer = Number(entry.id);
           current.messages.push({
             id: `${entry.id}.${index}`,
             content: parsed.content,
@@ -236,7 +238,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
   if (streamed) reply().messages.push({ id: 'live', content: streamed, streaming: true, at: null });
 
-  return { items, results };
+  return { items, results, answer };
 };
 
 const changedRecords = (message: TranscriptMessage | undefined) =>
@@ -256,7 +258,7 @@ export const transcriptOf = (view: ViewLike) => {
     ? AssistantMessage.safeParse(live?.generation?.message).data?.content
     : undefined;
 
-  const { items, results } = itemsOf(view, streamed);
+  const { items, results, answer } = itemsOf(view, streamed);
   const outcomes = { results, delegated: delegatedIn(view.docs['pi.live']) };
 
   let askedAt: number | null = null;
@@ -281,6 +283,7 @@ export const transcriptOf = (view: ViewLike) => {
     messages,
     running,
     changed: changedRecords(last),
+    answer: !running && !failure && last?.role === 'assistant' ? answer : undefined,
     failure: failure && failure.reason !== 'aborted' ? failureOf(failure) : null,
   };
 };

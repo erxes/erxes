@@ -10,7 +10,7 @@ describe('stock places', { timeout: 120_000 }, () => {
 
   const t = useTwoOrgs();
 
-  const ids = { tea: '', ub: '', sales: '', store: '', shelf: '' };
+  const ids = { tea: '', ub: '', sales: '' };
 
   /** Tea's stock rows as `place: remainder`, sorted. */
   const tea = async () =>
@@ -61,13 +61,6 @@ describe('stock places', { timeout: 120_000 }, () => {
         items: [{ productId: ids.tea, diffCount: 1 }],
       }),
     ).rejects.toMatchObject({ code: 'INVALID_STOCK_PLACE' });
-    await expect(
-      owner.stockLocations.create({ branchId: ids.sales, name: 'A1' }),
-    ).rejects.toMatchObject({
-      status: 400,
-      code: 'INVALID_STOCK_PLACE',
-      data: { field: 'branchId', id: ids.sales },
-    });
 
     expect(await tea()).toEqual([]);
   });
@@ -124,7 +117,7 @@ describe('stock places', { timeout: 120_000 }, () => {
     ]);
   });
 
-  it('keeps a branch or department that holds stock or shelves', async () => {
+  it('keeps a branch or department that holds stock', async () => {
     const owner = t.owner();
 
     await expect(owner.units.remove({ id: ids.ub })).rejects.toMatchObject({
@@ -134,16 +127,6 @@ describe('stock places', { timeout: 120_000 }, () => {
     await expect(owner.units.remove({ id: ids.sales })).rejects.toMatchObject({
       code: 'UNIT_HOLDS_STOCK',
     });
-
-    // A department with a shelf and no stock.
-    ids.store = (await owner.units.create({ kind: 'department', name: 'Store' })).id;
-    ids.shelf = (await owner.stockLocations.create({ departmentId: ids.store, name: 'A1' })).id;
-
-    await expect(owner.units.remove({ id: ids.store })).rejects.toMatchObject({
-      code: 'UNIT_HOLDS_STOCK',
-    });
-    await owner.stockLocations.archive({ id: ids.shelf });
-    await owner.units.remove({ id: ids.store });
 
     // All of the branch's stock back to the warehouse: no named place holds any, so it may.
     await receipt('move-2', [

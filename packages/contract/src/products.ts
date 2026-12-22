@@ -208,7 +208,7 @@ export const productsContract = {
       path: '/products',
       summary: 'List products',
       description:
-        'Products, newest first. A plugin gets the products it uses unless `all`; members filter by `plugin`',
+        'Products by code (code point order, those without a code last), or by `sortField`. A plugin gets the products it uses unless `all`; members filter by `plugin`',
     })
     .input(
       CursorQuery.extend({

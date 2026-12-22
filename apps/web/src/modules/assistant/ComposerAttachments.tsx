@@ -114,7 +114,7 @@ const UploadTile = ({
   );
 };
 
-const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) => {
+export const PickedTile = ({ item, onRemove }: { item: Picked; onRemove: () => void }) => {
   const { t } = useTranslation('assistant');
 
   return (

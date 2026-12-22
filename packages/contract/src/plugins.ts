@@ -24,6 +24,7 @@ import { PluginTimeline } from './timelines';
 import { PluginTranslations } from './pluginTranslations';
 import { PluginApiDocs } from './pluginApiDocs';
 import { PluginSearchSource } from './search';
+import { pluginMemberChatContract } from './pluginMemberChat';
 import { PluginRead, pluginReadsContract } from './pluginReads';
 
 export { PLUGIN_SCOPES };
@@ -412,6 +413,7 @@ export const pluginsContract = {
         apiUrl: z.string().nullable(),
       }),
     ),
+  ...pluginMemberChatContract,
   ...pluginReadsContract,
   signal: base
     .route({

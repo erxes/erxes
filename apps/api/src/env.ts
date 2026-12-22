@@ -44,6 +44,7 @@ const SECRETS = [
   'ERXES_ACTIVATION_KEY',
   'GITHUB_APP_CLIENT_SECRET',
   'ASSISTANT_CUSTOM_PROVIDERS',
+  'ASSISTANT_FIREBASE_CREDENTIALS',
 ] as const;
 
 const readSecret = (name: string) => {
@@ -169,6 +170,7 @@ const Env = z
     ASSISTANT_ERXES_URL: overrideUrl,
     ASSISTANT_TYPESAFE_URL: overrideUrl,
     ASSISTANT_CUSTOM_PROVIDERS: customProviders,
+    ASSISTANT_FIREBASE_CREDENTIALS: text,
     ARTIFACTS_PUBLIC_URL: overrideUrl,
     // QPay QuickQR's vendor account: the names erxes 3.x used, so its settings carry over.
     QUICK_QR_URL: baseUrl('https://quickqr.qpay.mn'),

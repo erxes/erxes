@@ -1,0 +1,1 @@
+ALTER TABLE "core_chat_messages" ADD COLUMN "sections" jsonb DEFAULT '[]'::jsonb NOT NULL;

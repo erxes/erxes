@@ -98,6 +98,10 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'A company with this name already exists',
   },
   core_tags_org_type_name_key: { field: 'name', message: 'A tag with this name already exists' },
+  core_chat_categories_user_name_key: {
+    field: 'name',
+    message: 'You have a category with this name already',
+  },
   core_ebarimt_product_groups_main_key: {
     field: 'mainProductId',
     message: 'This product is the main product of another group',
@@ -141,11 +145,6 @@ const CONSTRAINTS: Record<string, { field: string; message: string }> = {
     message: 'Another category has this code',
   },
   core_products_org_code_key: { field: 'code', message: 'Another product has this code' },
-  core_stock_locations_org_place_name_key: {
-    field: 'name',
-    message: 'Another shelf in this place has this name',
-  },
-  core_stock_locations_org_code_key: { field: 'code', message: 'Another shelf has this code' },
   core_users_org_email_key: {
     field: 'email',
     message: 'A team member with this email already exists',

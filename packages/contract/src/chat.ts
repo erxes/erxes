@@ -182,13 +182,15 @@ export const chatContract = {
       method: 'PATCH',
       path: '/chat/channels/{id}/me',
       summary: 'Set how I follow a conversation',
-      description: 'Star it, hide a direct conversation, or choose what to be notified of',
+      description:
+        'Star it, hide a direct conversation, choose what to be notified of, or file it under one of my categories (null takes it out)',
     })
     .input(
       ChannelId.extend({
         notify: ChatNotifyLevel.optional(),
         starred: z.boolean().optional(),
         hidden: z.boolean().optional(),
+        categoryId: Id.nullable().optional(),
       }).refine(someChange, 'nothing to update'),
     )
     .output(ChatChannel),

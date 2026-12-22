@@ -17,6 +17,7 @@ import {
   useChatNav,
 } from './chatState';
 import { ConversationList } from './ConversationList';
+import { BrowserNotifyAsk } from './BrowserNotifyAsk';
 import { channelTitle, useChannels } from './useChat';
 
 interface DialogProps {
@@ -107,6 +108,7 @@ const ListPane = ({
           <IconX />
         </HeaderAction>
       </div>
+      <BrowserNotifyAsk />
       <div className="px-2 pt-2">
         <Button variant="outline" className="w-full justify-start" onClick={() => onDialog('jump')}>
           <IconSearch />

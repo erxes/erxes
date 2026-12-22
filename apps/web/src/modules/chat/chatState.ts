@@ -1,7 +1,8 @@
 import { stored } from 'erxes-ui';
-import { atom, useAtom } from 'jotai';
+import { atom, useAtom, useAtomValue, useStore } from 'jotai';
 import { createContext, use } from 'react';
 import { z } from 'zod';
+import { assistantOpenState } from '~/modules/assistant/assistantState';
 
 /** The tabs of a conversation's details. */
 export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
@@ -44,7 +45,7 @@ export interface ChatNav extends ChatView {
 
 const HOME: ChatView = { channelId: null, thread: null, details: null };
 
-const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
+export const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
 
 /** What moves a conversation on its own page, which its address names; null in the chat panel. */
 export const ChatNavContext = createContext<ChatNav | null>(null);
@@ -63,4 +64,26 @@ export const useChatNav = (): ChatNav => {
       showDetails: (details) => setView((now) => ({ ...now, thread: null, details })),
     }
   );
+};
+
+/** Chat and the assistant share the panel's place: the one opened last shows. */
+export const useChatShown = () => {
+  const open = useAtomValue(chatOpenState);
+  const assistant = useAtomValue(assistantOpenState);
+
+  return open && !assistant;
+};
+
+/**
+ * Whether the member has conversation `id` in front of them: chat showing it in a focused window.
+ * Read when asked, not subscribed, so the layout that asks doesn't redraw as chat opens and closes.
+ */
+export const useChatInFront = () => {
+  const store = useStore();
+
+  return (id: string) =>
+    store.get(chatOpenState) &&
+    !store.get(assistantOpenState) &&
+    store.get(chatViewState).channelId === id &&
+    document.hasFocus();
 };

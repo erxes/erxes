@@ -3,22 +3,21 @@ import { Button, IconTip } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentTile, PluginBadge } from '../AgentParts';
+import { AssistantAlerts } from '../AssistantAlerts';
 import type { AssistantTab } from '../assistantState';
 import { SidepanelToggle } from '../sidepanel/SidepanelToggle';
 import { ThreadActions, useThreadActions } from '../ThreadActions';
 import { useTabTitle, useThread } from '../useThread';
 import { RenameInput } from './RenameInput';
 
-/** The open chat's title, renamed in place, its pin and its menu; on a phone, the way to the chats. */
-export const ChatHeader = ({
-  chat,
-  onShowChats,
-  onDeleted,
-}: {
+interface ChatHeaderProps {
   chat: AssistantTab;
   onShowChats: (() => void) | null;
   onDeleted: (threadId: string) => void;
-}) => {
+}
+
+/** The open chat's title, renamed in place, its pin and its menu; on a phone, the way to the chats. */
+export const ChatHeader = ({ chat, onShowChats, onDeleted }: ChatHeaderProps) => {
   const { t } = useTranslation('assistant');
   const actions = useThreadActions(onDeleted);
   const { title, agent } = useTabTitle(chat);
@@ -82,6 +81,7 @@ export const ChatHeader = ({
           </IconTip>
         )}
       </div>
+      <AssistantAlerts />
       <ThreadActions
         threadId={chat.threadId}
         onRename={() => setEditing(true)}

@@ -10,11 +10,18 @@ import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 import { pageOfPath } from './recordPages';
 
+/** Where a picked part is: the page's address, and the way down to it from `body`. */
+interface PickedPlace {
+  path: string;
+  locator: { steps: number[]; label: string };
+}
+
 export interface Picked {
   key: string;
   title: string;
   image: Blob | null;
   selection: AssistantSelection | null;
+  place: PickedPlace;
 }
 
 export interface PickTarget {
@@ -28,7 +35,8 @@ const SNAPSHOT_EDGE = 1600;
 
 const TITLE_MAX = 80;
 
-const PANEL = '#assistant-panel';
+/** The panels the picker writes from: never picked themselves. */
+const PANEL = '#assistant-panel, #chat-dock';
 
 const clean = (text: string) =>
   text
@@ -39,13 +47,18 @@ const clean = (text: string) =>
 const textOf = (element: Element) =>
   clean(element instanceof HTMLElement ? element.innerText : (element.textContent ?? ''));
 
-const titleOf = (element: Element, fallback: string) => {
+/** Shorter lines are initials and icons' letters, not names. */
+const NAME_MIN = 3;
+
+/** A part's name: its label, its heading, or its first line long enough to be one. */
+export const titleOf = (element: Element, fallback: string) => {
   const heading = element.querySelector('h1, h2, h3, h4, [role="heading"], caption, legend');
+  const lines = textOf(element).split('\n');
 
   const candidates = [
     element.getAttribute('aria-label'),
     heading ? textOf(heading) : null,
-    textOf(element).split('\n')[0],
+    lines.find((line) => line.trim().length >= NAME_MIN) ?? lines[0],
   ];
 
   return (candidates.find((text) => text?.trim()) ?? fallback).trim().slice(0, TITLE_MAX);
@@ -67,10 +80,24 @@ const pickable = (target: EventTarget | null) => {
   return element;
 };
 
+/** Each element's position among its parent's children, from `body` down to the part. */
+const stepsTo = (element: Element) => {
+  const steps: number[] = [];
+
+  for (let at: Element = element; at.parentElement && at !== document.body; at = at.parentElement)
+    steps.unshift([...at.parentElement.children].indexOf(at));
+
+  return steps;
+};
+
 const outlineOf = (element: Element): PickTarget => {
   const rect = element.getBoundingClientRect();
-  const panel = document.querySelector(PANEL)?.getBoundingClientRect();
-  const edge = panel?.width ? panel.left : window.innerWidth;
+
+  const panel = [...document.querySelectorAll(PANEL)]
+    .map((found) => found.getBoundingClientRect())
+    .find((found) => found.width > 0);
+
+  const edge = panel ? panel.left : window.innerWidth;
   const right = Math.min(rect.right, edge);
 
   return {
@@ -181,7 +208,12 @@ export const usePagePicker = () => {
     const { width, height } = element.getBoundingClientRect();
     const text = textOf(element).slice(0, ASSISTANT_SELECTION_TEXT_MAX);
 
-    setItems((current) => [...current, { key, title, image: null, selection: null }]);
+    const place: PickedPlace = {
+      path: `${window.location.pathname}${window.location.search}`,
+      locator: { steps: stepsTo(element), label: title },
+    };
+
+    setItems((current) => [...current, { key, title, image: null, selection: null, place }]);
 
     try {
       const snapshot = await snapshotOf(element);

@@ -2,6 +2,7 @@ import { caller, chatChannels, chatMembers, type Db, users } from '@erxes/core-d
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
+import { ownCategory } from './categories.service';
 import { channelFor, joinedChannel, managedChannel, personJson } from './channelRows';
 import type { ChannelRow } from './channelRows';
 import type { ChatInputs } from './inputs';
@@ -192,6 +193,9 @@ export const updateMembership = async (
   { id, ...changes }: Inputs['updateMembership'],
 ) => {
   await joinedChannel(client, id);
+
+  // Filed only under one of the caller's own categories.
+  if (changes.categoryId) await ownCategory(client, changes.categoryId);
   await client
     .update(chatMembers)
     .set(changes)

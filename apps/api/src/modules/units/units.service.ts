@@ -131,7 +131,7 @@ export const updateUnit = async (client: Db, id: string, { memberIds, ...fields 
 
 /**
  * Deletes the unit and its memberships; the units under it move up to its parent. A unit that
- * holds stock or shelves stays (409 UNIT_HOLDS_STOCK).
+ * holds stock stays (409 UNIT_HOLDS_STOCK).
  */
 export const removeUnit = async (client: Db, id: string) => {
   const unit = await findUnit(client, id);

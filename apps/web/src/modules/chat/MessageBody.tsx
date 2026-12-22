@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { MessageSections } from './MessageSections';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
 const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
@@ -144,6 +145,7 @@ export const MessageBody = ({
         <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
       </Suspense>
       <MessageArtifacts message={message} />
+      <MessageSections sections={message.sections} />
       <MessageFiles fileIds={message.fileIds} />
     </div>
   );

@@ -1,19 +1,11 @@
 import { IconMessages } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
-import { chatOpenState } from './chatState';
+import { chatOpenState, useChatShown } from './chatState';
 import { useChannels } from './useChat';
-
-/** Chat and the assistant share the panel's place: the one opened last shows. */
-export const useChatShown = () => {
-  const open = useAtomValue(chatOpenState);
-  const assistant = useAtomValue(assistantOpenState);
-
-  return open && !assistant;
-};
 
 /** Mentions of the member, and whether anything is unread, across their conversations. */
 const useUnread = () => {

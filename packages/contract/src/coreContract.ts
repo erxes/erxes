@@ -10,6 +10,7 @@ import { broadcastsContract } from './broadcasts';
 import { broadcastSchedulesContract } from './broadcastSchedules';
 import { chatContract } from './chat';
 import { chatBridgesContract } from './chatBridges';
+import { chatCategoriesContract } from './chatCategories';
 import { chatMessagesContract } from './chatMessages';
 import { suppressionsContract } from './suppressions';
 import { auditContract } from './audit';
@@ -49,7 +50,6 @@ import { githubAppContract } from './githubApp';
 import { secretsContract } from './secrets';
 import { rolesContract } from './roles';
 import { searchContract } from './search';
-import { stockLocationsContract } from './stockLocations';
 import { stockLotsContract } from './stockLots';
 import { stockMovesContract } from './stockMoves';
 import { tagsContract } from './tags';
@@ -85,6 +85,7 @@ export type CoreContract = {
   chat: typeof chatContract;
   chatMessages: typeof chatMessagesContract;
   chatBridges: typeof chatBridgesContract;
+  chatCategories: typeof chatCategoriesContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
   dataFields: typeof dataFieldsContract;
@@ -122,7 +123,6 @@ export type CoreContract = {
   roles: typeof rolesContract;
   saas: typeof saasContract;
   search: typeof searchContract;
-  stockLocations: typeof stockLocationsContract;
   stockLots: typeof stockLotsContract;
   stockMoves: typeof stockMovesContract;
   suppressions: typeof suppressionsContract;
@@ -160,6 +160,7 @@ export const coreContract: CoreContract = {
   chat: chatContract,
   chatMessages: chatMessagesContract,
   chatBridges: chatBridgesContract,
+  chatCategories: chatCategoriesContract,
   companies: companiesContract,
   customers: customersContract,
   dataFields: dataFieldsContract,
@@ -197,7 +198,6 @@ export const coreContract: CoreContract = {
   roles: rolesContract,
   saas: saasContract,
   search: searchContract,
-  stockLocations: stockLocationsContract,
   stockLots: stockLotsContract,
   stockMoves: stockMovesContract,
   suppressions: suppressionsContract,

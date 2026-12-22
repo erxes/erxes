@@ -11,7 +11,6 @@ import { AuditLogPage } from './audit-log/AuditLogPage';
 import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
-import { NotificationSettingsPage } from './notifications/NotificationSettingsPage';
 import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
 import { RolesSettingsPage } from './roles/RolesSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
@@ -105,6 +104,11 @@ const LoyaltyProgramsPage = lazyNamed(
 const LoyaltyProgramPage = lazyNamed(
   () => import('~/modules/loyalty/programs/ProgramPage'),
   'ProgramPage',
+);
+
+const NotificationSettingsPage = lazyNamed(
+  () => import('./notifications/NotificationSettingsPage'),
+  'NotificationSettingsPage',
 );
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');

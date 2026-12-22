@@ -64,7 +64,6 @@ export const paths = {
     lots: '/products/lots',
     settings: productSettings,
     categories: `${productSettings}/categories`,
-    stockLocations: `${productSettings}/stock-locations`,
     tags: `${productSettings}/tags`,
   },
   automations: {

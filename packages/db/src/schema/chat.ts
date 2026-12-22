@@ -24,7 +24,8 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
-import type { ChatArtifact, ChatExternalAuthor } from './chatValues';
+import { chatCategories } from './chatCategories';
+import type { ChatArtifact, ChatExternalAuthor, ChatSection } from './chatValues';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { integrationConnections, integrationSubscriptions } from './integrations';
@@ -105,11 +106,18 @@ export const chatMembers = pgTable(
     starred: boolean().default(false).notNull(),
     /** A direct conversation closed in the sidebar; a new message opens it again. */
     hidden: boolean().default(false).notNull(),
+    /** One of the member's own categories it is filed under. */
+    categoryId: text(),
     joinedAt: createdAt(),
   },
   (table) => [
     primaryKey({ columns: [table.channelId, table.userId], name: 'core_chat_members_pkey' }),
     index('core_chat_members_user_idx').on(table.orgId, table.userId),
+    foreignKey({
+      columns: [table.categoryId],
+      foreignColumns: [chatCategories.id],
+      name: 'core_chat_members_category_id_fkey',
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.channelId],
       foreignColumns: [chatChannels.id],
@@ -151,6 +159,7 @@ export const chatMessages = pgTable(
     mentions: textList(),
     fileIds: textList(),
     artifacts: jsonb().$type<ChatArtifact[]>().default([]).notNull(),
+    sections: jsonb().$type<ChatSection[]>().default([]).notNull(),
     replyCount: integer().default(0).notNull(),
     lastReplyAt: timestamptz(),
     pinnedAt: timestamptz(),
@@ -200,39 +209,6 @@ export const chatMessages = pgTable(
     }).onDelete('cascade'),
     check('core_chat_messages_kind_check', inList(table.kind, CHAT_MESSAGE_KINDS)),
     check('core_chat_messages_source_check', inList(table.source, CHAT_MESSAGE_SOURCES)),
-  ],
-);
-
-/** Members' emoji reactions on messages: one row per member, message and emoji. */
-export const chatReactions = pgTable(
-  'chat_reactions',
-  {
-    orgId: orgIdColumn(),
-    messageId: text().notNull(),
-    userId: text().notNull(),
-    emoji: text().notNull(),
-    createdAt: createdAt(),
-  },
-  (table) => [
-    primaryKey({
-      columns: [table.messageId, table.emoji, table.userId],
-      name: 'core_chat_reactions_pkey',
-    }),
-    foreignKey({
-      columns: [table.messageId],
-      foreignColumns: [chatMessages.id],
-      name: 'core_chat_reactions_message_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [users.id],
-      name: 'core_chat_reactions_user_id_fkey',
-    }).onDelete('cascade'),
-    foreignKey({
-      columns: [table.orgId],
-      foreignColumns: [organizations.id],
-      name: 'core_chat_reactions_org_id_fkey',
-    }).onDelete('cascade'),
   ],
 );
 

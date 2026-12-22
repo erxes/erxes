@@ -18,6 +18,7 @@ export const ASSISTANT_ACCESS = {
   'assistant.deleteFile': needs('assistant.chat'),
   'assistant.updateThread': needs('assistant.chat'),
   'assistant.stopThread': needs('assistant.chat'),
+  'assistant.seenReply': needs('assistant.chat'),
   'assistant.removeThread': needs('assistant.chat'),
   'assistant.reference': needs('assistant.chat'),
   'assistant.record': needs('assistant.chat'),

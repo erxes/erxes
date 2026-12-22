@@ -474,6 +474,16 @@
         }
       }
     },
+    "seenReply": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/threads/{id}/seen"
+        }
+      }
+    },
     "stopThread": {
       "~orpc": {
         "errorMap": {},
@@ -2051,6 +2061,58 @@
         "route": {
           "method": "POST",
           "path": "/chat/bridges/{id}/test"
+        }
+      }
+    }
+  },
+  "chatCategories": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/categories"
+        }
+      }
+    },
+    "create": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/categories"
+        }
+      }
+    },
+    "update": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PATCH",
+          "path": "/chat/categories/{id}"
+        }
+      }
+    },
+    "reorder": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/chat/categories/order"
+        }
+      }
+    },
+    "remove": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/chat/categories/{id}"
         }
       }
     }
@@ -3734,6 +3796,16 @@
     }
   },
   "notifications": {
+    "assistantDevice": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/notifications/assistant-device"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},
@@ -4262,6 +4334,56 @@
         }
       }
     },
+    "itcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "saveItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "removeItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "itcPurchases": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/purchases"
+        }
+      }
+    },
+    "itcSales": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/sales"
+        }
+      }
+    },
     "taxInfo": {
       "~orpc": {
         "errorMap": {},
@@ -4331,6 +4453,16 @@
         "route": {
           "method": "POST",
           "path": "/plugins/{name}/session"
+        }
+      }
+    },
+    "memberToken": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugins/member-token"
         }
       }
     },
@@ -4645,58 +4777,6 @@
         "route": {
           "method": "GET",
           "path": "/search"
-        }
-      }
-    }
-  },
-  "stockLocations": {
-    "list": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "GET",
-          "path": "/stock-locations"
-        }
-      }
-    },
-    "create": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/stock-locations"
-        }
-      }
-    },
-    "update": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "PATCH",
-          "path": "/stock-locations/{id}"
-        }
-      }
-    },
-    "archive": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/stock-locations/{id}/archive"
-        }
-      }
-    },
-    "restore": {
-      "~orpc": {
-        "errorMap": {},
-        "meta": {},
-        "route": {
-          "method": "POST",
-          "path": "/stock-locations/{id}/restore"
         }
       }
     }
