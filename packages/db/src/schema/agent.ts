@@ -183,11 +183,16 @@ export const agentSubmissions = pgTable(
     id: id(),
     conversationId: id(),
     requestId: text(),
+    /** Pending until a separate transaction commits the delayed Assistant notification job. */
+    replyDueAt: timestamp({ withTimezone: true }),
     status: text({ enum: AGENT_SUBMISSION_STATUSES }).notNull(),
     record: text().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.storageKey, table.id], name: 'core_agent_submissions_pkey' }),
+    index('core_agent_submissions_reply_due_idx')
+      .on(table.orgId, table.storageKey, table.replyDueAt)
+      .where(sql`${table.replyDueAt} is not null`),
     index('core_agent_submissions_request_idx').on(
       table.storageKey,
       table.conversationId,

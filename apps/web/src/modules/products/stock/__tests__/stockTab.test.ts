@@ -158,8 +158,11 @@ describe('Product › Stock tab', { timeout: 20_000 }, () => {
 
     await tab('erxes · Opening stock');
 
-    expect(document.body.textContent).toContain('Accounting · Stock set');
-    expect(document.body.textContent).toContain('Accounting · Scrap note');
+    // The plugin's display name can arrive after the stock moves.
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain('Accounting · Stock set');
+      expect(document.body.textContent).toContain('Accounting · Scrap note');
+    });
   });
 
   it('shows one place’s moves, the place with no branch by `_`, and goes back to all', async () => {

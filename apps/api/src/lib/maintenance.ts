@@ -2,6 +2,7 @@ import { withSystem } from '@erxes/core-db';
 import { sql } from 'drizzle-orm';
 import { config } from '~/config';
 import { logger } from '~/logger';
+import { recoverReplies } from '~/modules/assistant/replyAlerts';
 import { recoverAgents } from '~/modules/agents/recovery';
 import { WORKSPACE_FILES } from '~/modules/agents/workspace/workspaceDoc';
 import { pruneAudit } from '~/modules/audit/audit.service';
@@ -116,6 +117,7 @@ export const MAINTENANCE = [
   defineSchedule({ queue: 'automations.tick', cron: '* * * * *', run: tickAutomations }),
   // Agent runs a restart or a crash cut off go on here, once their lease runs out.
   defineSchedule({ queue: 'agents.recover', cron: '* * * * *', run: recoverAgents }),
+  defineSchedule({ queue: 'assistant.recover', cron: '* * * * *', run: recoverReplies }),
   // Signed audit checkpoints: tampering is caught back to the last one.
   defineSchedule({
     queue: 'audit.checkpoints',

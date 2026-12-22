@@ -40,7 +40,9 @@ import {
   submissionByRequest,
 } from './reads';
 import { isId, seqFrom } from './records';
-import { nextIdAfter, writeBatch } from './writes';
+import { logger } from '~/logger';
+import { dispatchReplies } from '~/modules/assistant/replyAlerts';
+import { isReply, nextIdAfter, writeBatch } from './writes';
 
 /** Stores `batches` in `tx`, each with its own seq, up to the first one pi's checks refuse. */
 const storeBatches = async (
@@ -126,6 +128,15 @@ export class AgentStorage implements Storage {
     );
 
     this.nextId = Math.max(this.nextId, next);
+
+    // The answer is committed. A failed dispatch leaves its due time for the recovery sweep.
+    if (batches.slice(0, seqs.length).some((writes) => writes.some(isReply))) {
+      void this.database
+        .write(dispatchReplies)
+        .catch((error: unknown) =>
+          logger.warn({ err: error }, 'Assistant reply dispatch deferred to recovery'),
+        );
+    }
 
     for (const [index, seq] of seqs.entries()) receive(index, seq);
 

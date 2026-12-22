@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
+import { newId } from '@erxes/core-db';
+import { sha256 } from '~/lib/crypto';
 import { config } from '~/config';
 import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
 
@@ -29,7 +31,9 @@ const AccessClaims = z.object({
   org: z.string().min(1),
   /** The member's session version when it was issued (see `users.sessionVersion`). */
   sv: z.number(),
+  sid: z.string().optional(),
   iat: z.number(),
+  exp: z.number(),
   /** When the member signed in; tokens from before renewal existed have only `iat`. */
   auth_time: z.number().optional(),
 });
@@ -39,6 +43,7 @@ export type AccessClaims = z.infer<typeof AccessClaims>;
 interface SignOptions {
   ttlSeconds?: number;
   sessionVersion?: number;
+  sessionId?: string;
   /** Unix seconds of the sign-in this token continues; now for a new sign-in. */
   signedInAt?: number;
 }
@@ -53,6 +58,7 @@ export const signAccessToken = (userId: string, orgId: string, options: SignOpti
     typ: 'core_access',
     org: orgId,
     sv: options.sessionVersion ?? 1,
+    sid: options.sessionId ?? newId(),
     auth_time: signedInAt,
   })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
@@ -70,13 +76,17 @@ export const accessClaimsOf = async (token: string) => {
     audience: AUDIENCE,
   }).catch(() => null);
 
-  return AccessClaims.safeParse(verified?.payload).data ?? null;
+  const claims = AccessClaims.safeParse(verified?.payload).data;
+
+  // Continue an existing cookie under the same identifier through every renewal.
+  return claims ? { ...claims, sid: claims.sid ?? sha256(token) } : null;
 };
 
 interface SessionOf {
   userId: string;
   orgId: string;
   sessionVersion: number;
+  sessionId?: string;
   signedInAt?: number;
 }
 
@@ -85,6 +95,7 @@ export const startSession = async (req: Request, res: Response, session: Session
   const token = await signAccessToken(session.userId, session.orgId, {
     ttlSeconds: config.auth.sessionHours * 60 * 60,
     sessionVersion: session.sessionVersion,
+    sessionId: session.sessionId,
     signedInAt: session.signedInAt,
   });
 
@@ -100,12 +111,16 @@ export const renewSession = async (req: Request, res: Response, claims: AccessCl
   const now = nowSeconds();
   const signedInAt = claims.auth_time ?? claims.iat;
 
-  if (now - claims.iat < RENEW_AFTER_SECONDS || now - signedInAt >= MAX_SESSION_SECONDS) return;
+  if (now - claims.iat < RENEW_AFTER_SECONDS || now - signedInAt >= MAX_SESSION_SECONDS)
+    return claims.exp;
 
   await startSession(req, res, {
     userId: claims.sub,
     orgId: claims.org,
     sessionVersion: claims.sv,
+    sessionId: claims.sid,
     signedInAt,
   });
+
+  return Math.min(now + config.auth.sessionHours * 3600, signedInAt + MAX_SESSION_SECONDS);
 };

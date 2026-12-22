@@ -1,5 +1,5 @@
 {
-  "id": "204f7604-d5c7-46b1-8e9e-a0b1b0fa55b4",
+  "id": "1e615610-1d57-4826-9054-6151e40824d5",
   "prevId": "3f00f235-93c3-4847-94d0-0581d5a3fd6f",
   "version": "7",
   "dialect": "postgresql",
@@ -9312,39 +9312,6 @@
           "method": "btree",
           "with": {}
         },
-        "core_products_org_code_idx": {
-          "name": "core_products_org_code_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "((\"code\" collate \"C\") is null)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "\"code\" collate \"C\"",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "core_products_name_trgm_idx": {
           "name": "core_products_name_trgm_idx",
           "columns": [
@@ -11939,6 +11906,151 @@
       },
       "isRLSEnabled": false
     },
+    "public.core_assistant_devices": {
+      "name": "core_assistant_devices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_version": {
+          "name": "session_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_digest": {
+          "name": "token_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_secret_id": {
+          "name": "token_secret_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "core_assistant_devices_token_key": {
+          "name": "core_assistant_devices_token_key",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "token_digest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "core_assistant_devices_user_idx": {
+          "name": "core_assistant_devices_user_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "core_assistant_devices_token_secret_id_fkey": {
+          "name": "core_assistant_devices_token_secret_id_fkey",
+          "tableFrom": "core_assistant_devices",
+          "tableTo": "core_secrets",
+          "columnsFrom": [
+            "token_secret_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "core_assistant_devices_org_id_fkey": {
+          "name": "core_assistant_devices_org_id_fkey",
+          "tableFrom": "core_assistant_devices",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_assistant_devices_user_id_fkey": {
+          "name": "core_assistant_devices_user_id_fkey",
+          "tableFrom": "core_assistant_devices",
+          "tableTo": "core_users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.core_assistant_references": {
       "name": "core_assistant_references",
       "schema": "",
@@ -12177,6 +12289,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "seen_reply": {
+          "name": "seen_reply",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "pinned": {
           "name": "pinned",
@@ -13368,6 +13487,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reply_due_at": {
+          "name": "reply_due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -13382,6 +13507,34 @@
         }
       },
       "indexes": {
+        "core_agent_submissions_reply_due_idx": {
+          "name": "core_agent_submissions_reply_due_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "storage_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reply_due_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core_agent_submissions\".\"reply_due_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "core_agent_submissions_request_idx": {
           "name": "core_agent_submissions_request_idx",
           "columns": [

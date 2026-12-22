@@ -2,9 +2,13 @@ import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { randomToken } from '~/lib/crypto';
 import { useTestDatabase } from './db';
 import { saveEbarimt, usePosApi } from './posApi';
 import { useTwoOrgs } from './support';
+
+/** The eBarimt user's password the fake tax office knows: new each run, never a real one. */
+const PASSWORD = randomToken(16);
 
 const readText = async (req: IncomingMessage) => {
   let raw = '';
@@ -72,7 +76,7 @@ const sale = (id: string, date: string, total: number, parent: string | null = n
 
 /**
  * The tax office's sign-in and eBarimt API on one local server: it knows user `АА10010110` with
- * password `Test@123` and key `key-1`, answers purchases dated in the range asked and the sales of
+ * `PASSWORD` and key `key-1`, answers purchases dated in the range asked and the sales of
  * the day asked. `asks` is what the API was asked.
  */
 const useItc = () => {
@@ -132,7 +136,7 @@ const useItc = () => {
         form.get('grant_type') === 'password' &&
         form.get('client_id') === 'vatps' &&
         form.get('username') === 'АА10010110' &&
-        form.get('password') === 'Test@123';
+        form.get('password') === PASSWORD;
 
       return known
         ? answer(res, 200, { access_token: 'token-1', expires_in: 300 })
@@ -213,7 +217,7 @@ describe('ebarimt ITC link', { timeout: 240_000 }, () => {
         ebarimtId,
         ...itc.link(),
         authUrl: 'not a url',
-        password: 'Test@123',
+        password: PASSWORD,
         apiKey: 'key-1',
       }),
     ).rejects.toMatchObject({ status: 400, code: 'INVALID_URL' });
@@ -223,7 +227,7 @@ describe('ebarimt ITC link', { timeout: 240_000 }, () => {
     const link = await t.owner().ebarimt.saveItcLink({
       ebarimtId,
       ...itc.link(),
-      password: 'Test@123',
+      password: PASSWORD,
       apiKey: 'key-1',
     });
 

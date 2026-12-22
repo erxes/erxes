@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { orpc } from '@erxes/core-contract/client';
 import { i18n, i18nReady } from '~/i18n';
 import { chatOpenState, chatViewState } from '~/modules/chat/chatState';
+import { useSeenReply } from '~/modules/assistant/useSeenReply';
 import { useDesktopNotifications } from '../useDesktopNotifications';
 
 const popups: { title: string; body?: string }[] = [];
@@ -40,6 +41,7 @@ const confirmed = {
 /** What core answers: the inbox, the settings, and the plugin registry when the test lets it. */
 let inbox: unknown[] = [];
 let inboxReads = 0;
+let hasNextPage = false;
 let answerPlugins: () => void = () => undefined;
 
 const pluginsAnswered = new Promise<void>((resolve) => {
@@ -48,6 +50,8 @@ const pluginsAnswered = new Promise<void>((resolve) => {
 
 const core = async (input: RequestInfo | URL) => {
   const url = input instanceof Request ? input.url : String(input);
+
+  if (url.endsWith('/seen')) return Response.json({ ok: true });
 
   if (url.includes('/notifications/settings')) {
     return Response.json({ groups: [], email: false, browser: true });
@@ -72,16 +76,48 @@ const core = async (input: RequestInfo | URL) => {
 
   inboxReads += 1;
 
-  return Response.json({ data: inbox, totalCount: inbox.length, pageInfo: {} });
+  const unread = new URL(url, 'http://localhost').searchParams.get('unread') === 'true';
+
+  const data = unread
+    ? inbox.filter((row) => !(row && typeof row === 'object' && 'readAt' in row && row.readAt))
+    : inbox;
+
+  return Response.json({
+    data: data.slice(0, 20),
+    totalCount: data.length,
+    pageInfo: { hasNextPage },
+  });
 };
 
 const Popups = () => {
+  useSeenReply('focused', 12);
   useDesktopNotifications();
 
   return null;
 };
 
 let root: Root | undefined;
+
+const mountPopups = async () => {
+  const client = new QueryClient();
+  const reads = inboxReads;
+  await client.query(orpc.notifications.settings.queryOptions());
+  popups.length = 0;
+  root = createRoot(document.createElement('div'));
+
+  await act(async () =>
+    root?.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(MemoryRouter, null, createElement(Popups)),
+      ),
+    ),
+  );
+  await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
+
+  return client;
+};
 
 describe('desktop notifications', () => {
   beforeAll(async () => {
@@ -95,26 +131,12 @@ describe('desktop notifications', () => {
 
   afterEach(async () => {
     act(() => root?.unmount());
+    hasNextPage = false;
     await i18n.changeLanguage('en');
   });
 
   it('pops a plugin’s notification up in the member’s language, once its words are there', async () => {
-    const client = new QueryClient();
-
-    root = createRoot(document.createElement('div'));
-
-    await act(async () =>
-      root?.render(
-        createElement(
-          QueryClientProvider,
-          { client },
-          createElement(MemoryRouter, null, createElement(Popups)),
-        ),
-      ),
-    );
-
-    // The inbox as it was when the popups were turned on, then one new notification.
-    await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(0));
+    const client = await mountPopups();
 
     inbox = [confirmed];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
@@ -122,7 +144,7 @@ describe('desktop notifications', () => {
     // The plugin's translations have not arrived: nothing is shown in English meanwhile.
     expect(popups).toEqual([]);
 
-    answerPlugins();
+    await act(async () => answerPlugins());
 
     await vi.waitFor(() =>
       expect(popups).toEqual([{ title: 'RS-000123 захиалга баталгаажлаа', body: undefined }]),
@@ -133,42 +155,77 @@ describe('desktop notifications', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-    popups.length = 0;
 
     // Chat open on #general, as the member left it.
     getDefaultStore().set(chatOpenState, true);
     getDefaultStore().set(chatViewState, { channelId: 'general', thread: null, details: null });
 
-    const client = new QueryClient();
-    const reads = inboxReads;
-
-    root = createRoot(document.createElement('div'));
-
-    await act(async () =>
-      root?.render(
-        createElement(
-          QueryClientProvider,
-          { client },
-          createElement(MemoryRouter, null, createElement(Popups)),
-        ),
-      ),
-    );
-
-    await vi.waitFor(() => expect(inboxReads).toBeGreaterThan(reads));
+    const client = await mountPopups();
 
     inbox = [
       chat('m1', 'core.chat.mentioned', '/chat/general', 'in the open conversation'),
       chat('m2', 'core.chat.mentioned', '/chat/sales?thread=t1', 'in another channel'),
       chat('m3', 'core.chat.direct', '/chat/dm1', 'a direct message'),
+      chat('a1', 'core.assistant.work', '/contacts/c2', 'updated'),
+      chat('a2', 'core.assistant.escalation', '/contacts/c2', 'needs help'),
+      chat('a3', 'core.assistant.limit', '/settings/agents/a', 'limit'),
+      chat('a4', 'core.assistant.reply', '/assistant?thread=t1', 'ready'),
+      {
+        ...chat('a5', 'core.assistant.reply', '/assistant?thread=focused', 'already looking'),
+        entityId: 'focused',
+        data: { answer: 12 },
+      },
       { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
     ];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
 
     await vi.waitFor(() =>
-      expect(popups.map((popup) => popup.body)).toEqual(['in another channel', 'a direct message']),
+      expect(popups.map((popup) => popup.body)).toEqual([
+        'in another channel',
+        'a direct message',
+        'updated',
+        'needs help',
+        'limit',
+        'ready',
+      ]),
     );
 
     visibility.mockReturnValue('hidden');
+  });
+
+  it('does not reannounce old unread replies when newer ones are read', async () => {
+    hasNextPage = true;
+    inbox = [reply('current', '2026-01-02T00:00:00.000Z')];
+    const client = await mountPopups();
+    inbox = [reply('new', '2026-01-03T00:00:00.000Z'), reply('old', '2026-01-01T00:00:00.000Z')];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['new']));
+  });
+
+  it('finds an unread alert behind a page of notifications read on another device', async () => {
+    inbox = [];
+    const client = await mountPopups();
+    inbox = [
+      ...Array.from({ length: 20 }, (_, i) => ({
+        ...reply('read' + i, '2026-01-03T00:00:00.000Z'),
+        readAt: '2026-01-04T00:00:00.000Z',
+      })),
+      reply('missed', '2026-01-02T00:00:00.000Z'),
+    ];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['missed']));
+  });
+
+  it('announces an earlier transaction that commits after an unpaginated baseline', async () => {
+    const current = reply('current', '2026-01-02T00:00:00.000Z');
+    inbox = [current];
+    const client = await mountPopups();
+    inbox = [
+      { ...current, readAt: '2026-01-03T00:00:00.000Z' },
+      reply('late', '2026-01-01T00:00:00.000Z'),
+    ];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['late']));
   });
 });
 
@@ -181,4 +238,9 @@ const chat = (id: string, kind: string, link: string, body: string) => ({
   body,
   link,
   data: {},
+});
+
+const reply = (id: string, createdAt: string) => ({
+  ...chat(id, 'core.assistant.reply', '/assistant?thread=' + id, id),
+  createdAt,
 });

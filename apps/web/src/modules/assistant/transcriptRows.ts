@@ -1,6 +1,7 @@
 import type { AssistantMessagePart } from '@erxes/core-contract';
 import { type CardRow, cardRowOf } from './cardRows';
 import { z } from 'zod';
+import { jsonOf } from 'erxes-ui';
 import { memberSide } from './memberSide';
 import { failureOf, RunFailure } from './runFailure';
 import { stepFields } from './stepFields';
@@ -129,15 +130,7 @@ export interface ViewLike {
   docs: Readonly<Record<string, unknown>>;
 }
 
-const parseJson = (text: string): unknown => {
-  try {
-    const value: unknown = JSON.parse(text);
-
-    return value;
-  } catch {
-    return text;
-  }
-};
+const json = jsonOf(z.json()).catch(({ value }) => String(value));
 
 const resultText = (result: ToolResult) =>
   result.content.flatMap((part) => TextPart.safeParse(part).data?.text ?? []).join('\n');
@@ -162,7 +155,7 @@ const stepOf = (call: ToolCall, result: ToolResult | undefined, calledAt: number
   const titled = TITLED_TOOLS.has(tool) ? Titled.safeParse(call.arguments).data : undefined;
   const named = NAMED_TOOLS.has(tool) ? NamedInput.safeParse(call.arguments).data : undefined;
   const keyed = KEYED_TOOLS.has(tool) ? KeyedInput.safeParse(call.arguments).data : undefined;
-  const output = result ? parseJson(resultText(result)) : null;
+  const output = result ? json.parse(resultText(result)) : null;
 
   return {
     key: call.id,
@@ -275,6 +268,7 @@ const later = (current: number | null, next: number | undefined) =>
 const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
   const items: Item[] = [];
   const results = new Map<string, ToolResult>();
+  let answer: number | undefined;
 
   const reply = () => {
     const last = items.at(-1);
@@ -310,6 +304,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
         current.endedAt = later(current.endedAt, parsed.timestamp);
 
         if (parsed.role === 'assistant') {
+          answer = Number(entry.id);
           current.messages.push({
             id: `${entry.id}.${index}`,
             content: parsed.content,
@@ -325,7 +320,7 @@ const itemsOf = (view: ViewLike, streamed: Content[] | undefined) => {
 
   if (streamed) reply().messages.push({ id: 'live', content: streamed, streaming: true, at: null });
 
-  return { items, results };
+  return { items, results, answer };
 };
 
 const changedRecords = (message: TranscriptMessage | undefined) =>
@@ -353,7 +348,7 @@ export const transcriptOf = (view: ViewLike) => {
     ? AssistantMessage.safeParse(live?.generation?.message).data?.content
     : undefined;
 
-  const { items, results } = itemsOf(view, streamed);
+  const { items, results, answer } = itemsOf(view, streamed);
 
   let askedAt: number | null = null;
 
@@ -377,6 +372,7 @@ export const transcriptOf = (view: ViewLike) => {
     messages,
     running,
     changed: changedRecords(last),
+    answer: !running && !failure && last?.role === 'assistant' ? answer : undefined,
     failure: failure && failure.reason !== 'aborted' ? failureOf(failure) : null,
   };
 };
