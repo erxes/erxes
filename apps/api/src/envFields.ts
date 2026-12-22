@@ -55,6 +55,53 @@ export const oauthApps = optional(z.string())
   })
   .pipe(z.record(z.string(), OAuthApp));
 
+const BUG_REPORT_PATH = /^(\/plugins\/frontline)\/api\/public\/([^/]+)\/forms\/([^/]+)$/;
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1']);
+
+export const bugReportForm = optional(z.url()).transform((value, ctx) => {
+  if (!value) return undefined;
+
+  const { protocol, hostname, origin, pathname } = new URL(value);
+  const secure = protocol === 'https:' || (protocol === 'http:' && LOOPBACK.has(hostname));
+  const [, plugin, key, code] = BUG_REPORT_PATH.exec(pathname) ?? [];
+
+  if (!secure || !plugin || !key || !code || value !== `${origin}${pathname}`) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'https://<erxes>/plugins/frontline/api/public/<key>/forms/<code>',
+    });
+
+    return z.NEVER;
+  }
+
+  return { endpoint: value, url: `${origin}${plugin}/forms/${key}/${code}` };
+});
+
+const FieldId = z.string().trim().min(1).max(100);
+
+const BugReportFields = z.strictObject({
+  area: FieldId,
+  actual: FieldId,
+  expected: FieldId,
+  steps: FieldId,
+});
+
+export const bugReportFields = optional(z.string()).transform((value, ctx) => {
+  if (!value) return undefined;
+
+  try {
+    return BugReportFields.parse(JSON.parse(value));
+  } catch {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'JSON: {"area":"…","actual":"…","expected":"…","steps":"…"}',
+    });
+
+    return z.NEVER;
+  }
+});
+
 const CUSTOM_PROVIDER_APIS = [
   'openai-completions',
   'openai-responses',

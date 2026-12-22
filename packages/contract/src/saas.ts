@@ -86,6 +86,7 @@ export const SubscriptionInfo = z.object({
   ),
   /** Where the owner manages the subscription (erxes.io). */
   manageUrl: z.string().nullable(),
+  bugReportUrl: z.string().nullable(),
   /** When erxes.io was last asked. */
   checkedAt: z.iso.datetime().nullable(),
 });

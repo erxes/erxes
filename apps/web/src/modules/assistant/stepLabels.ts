@@ -128,6 +128,11 @@ const FIXED: Record<string, (t: TFunction<'assistant'>) => Record<Status, string
     done: t('step.server-check', 'Tested the connection'),
     failed: t('step.server-check-failed', 'Could not test the connection'),
   }),
+  reportBug: (t) => ({
+    running: t('step.bug-running', 'Telling the erxes team'),
+    done: t('step.bug-done', 'Told the erxes team'),
+    failed: t('step.bug-failed', 'Bug report not sent'),
+  }),
   runCode: (t) => ({
     running: t('step.code-running', 'Running a program'),
     done: t('step.code-done', 'Ran a program'),

@@ -7,6 +7,7 @@ import {
 } from '@earendil-works/pi-durable';
 import { assistantThreads, assistantWorks, type Caller, enterScope, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
@@ -31,6 +32,7 @@ import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
+import { reportBug } from './tools/reportBug';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
 import { workTools } from './works/workTools';
@@ -150,6 +152,7 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
           listConnectable(scope.orgId, tools.caller),
           checkMcpServer(scope.orgId, tools.caller),
           showOnPage,
+          ...(config.bugReport ? [reportBug(scope.orgId, tools.caller)] : []),
         ]),
     ...webTools,
     ...mindTools,
@@ -227,7 +230,14 @@ export const assistantAgent: Agent = {
           sections: [
             section(
               'erxes',
-              () => instructionsFor({ now: new Date(), codeMode, mcpLine, pluginsLine }),
+              () =>
+                instructionsFor({
+                  now: new Date(),
+                  codeMode,
+                  mcpLine,
+                  pluginsLine,
+                  reportsBugs: !thread.actsAs && config.bugReport !== null,
+                }),
               { tag: false },
             ),
             ...(own ? [section('agent', () => agentInstructions(own.agent), { tag: false })] : []),
