@@ -2,7 +2,7 @@ import type { CursorQuery, PageInfo } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
 import { and, type SQL, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { sortedWalk } from '~/lib/sortedWalk';
+import { blankSort, type SortedCursor, sortedWalk } from '~/lib/sortedWalk';
 
 /**
  * Keyset paging over a custom object's records in any order: (sort value, id), with records
@@ -37,18 +37,18 @@ const select = (
 export const recordPage = async (client: Db, source: PageSource, query: CursorQuery) => {
   const forward = query.direction === 'forward';
   const { table, from } = source;
-  let cursor = query.cursor;
+  let cursor: SortedCursor | undefined;
 
-  if (cursor) {
-    const { rows } = await client.execute(
-      sql`select 1 from ${from} where ${and(source.where, sql`${table}.id = ${cursor}`)}`,
+  if (query.cursor) {
+    const { rows } = await client.execute<{ blank: boolean }>(
+      sql`select ${blankSort(source.sort)} as blank from ${from} where ${and(source.where, sql`${table}.id = ${query.cursor}`)}`,
     );
 
-    if (!rows.length && query.cursorMode !== 'inclusive') {
+    if (!rows[0] && query.cursorMode !== 'inclusive') {
       throw fail('INVALID_CURSOR', 'The cursor record no longer exists');
     }
 
-    if (!rows.length) cursor = undefined;
+    cursor = rows[0] && { id: query.cursor, blank: rows[0].blank };
   }
 
   const walk = sortedWalk({ ...source, id: sql`${table}.id` }, query, cursor);
