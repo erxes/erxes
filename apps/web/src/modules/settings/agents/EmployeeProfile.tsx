@@ -1,45 +1,35 @@
-import { Button, Collapsible, ScrollArea } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { Button, Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
-import { KeyNotice } from '~/modules/assistant/EmptyState';
 import { ChatBrowser } from '~/modules/assistant/page/ChatBrowser';
+import { AgentAbout } from './AgentAbout';
 import type { SavedAgent } from './savedAgent';
 
 /** Earlier sessions open in the assistant. New conversations start in team chat. */
-export const EmployeeProfile = ({
-  employee,
-  children,
-}: {
-  employee: SavedAgent & { userId: string };
-  children: ReactNode;
-}) => {
+export const EmployeeProfile = ({ employee }: { employee: SavedAgent & { userId: string } }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return (
-    <ScrollArea className="min-h-0 flex-1" fitWidth>
-      <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 sm:p-6">
-        {children}
-        {!employee.runsOn && <KeyNotice />}
-        <Collapsible>
-          <Collapsible.Trigger render={<Button variant="ghost" size="sm" tone="muted" />}>
-            <Collapsible.TriggerIcon className="size-3" />
-            {t('past-sessions', 'Past sessions')}
-          </Collapsible.Trigger>
-          <Collapsible.Panel>
-            <div className="flex flex-col gap-3 p-3">
-              <ChatBrowser
-                filter={{ actsAs: employee.userId }}
-                pathOf={paths.assistantThread}
-                currentId={null}
-                showTime
-                onDeleted={() => undefined}
-                onOpen={() => undefined}
-              />
-            </div>
-          </Collapsible.Panel>
-        </Collapsible>
-      </div>
-    </ScrollArea>
+    <div className="flex flex-col gap-4">
+      <AgentAbout saved={employee} />
+      <Collapsible>
+        <Collapsible.Trigger render={<Button variant="ghost" size="sm" tone="muted" />}>
+          <Collapsible.TriggerIcon className="size-3" />
+          {t('shared-sessions', 'Shared sessions')}
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
+          <div className="flex flex-col gap-3 p-3">
+            <ChatBrowser
+              filter={{ actsAs: employee.userId }}
+              pathOf={paths.assistantThread}
+              currentId={null}
+              showTime
+              onDeleted={() => undefined}
+              onOpen={() => undefined}
+            />
+          </div>
+        </Collapsible.Panel>
+      </Collapsible>
+    </div>
   );
 };

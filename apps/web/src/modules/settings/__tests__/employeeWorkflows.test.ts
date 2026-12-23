@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { automationOf, button, EMPLOYEE, fill, press } from './employee';
+import { automationOf, button, directReplies, EMPLOYEE, fill, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 /** The actions the signed-in member may not do. */
@@ -36,6 +36,7 @@ const server = {
 };
 
 const ANSWERS: Record<string, () => unknown> = {
+  ...directReplies,
   [`/core/v1/agents/${EMPLOYEE.id}`]: () => EMPLOYEE,
   '/core/v1/agents': () => ({ data: [EMPLOYEE] }),
   '/core/v1/plugins': () => ({ data: [] }),
@@ -109,6 +110,8 @@ const write = async (request: Request, pathname: string) => {
 const answer = async (request: Request) => {
   const { pathname } = new URL(request.url);
 
+  if (pathname === '/core/v1/chat/direct') return Response.json(directReplies[pathname]());
+
   if (request.method !== 'GET') return write(request, pathname);
 
   const reply = ANSWERS[pathname];
@@ -179,23 +182,25 @@ describe("the parts of an AI employee's page", () => {
     ];
     await open(PAGE, EMPLOYEE.instructions);
 
-    await vi.waitFor(() => expect(modes()).toEqual(['About', 'Files', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['Chat', 'Files', 'Workflows1', 'Settings']));
 
     await press('Settings');
-    await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
+    await vi.waitFor(() => expect(window.location.search).toBe('?tab=about'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Team role'));
+    await press('Job');
     await vi.waitFor(() => expect(document.body.textContent).toContain('Brief it'));
   });
 
   it('shows who does not manage it its job and access, and no settings', async () => {
     member.denied = ['assistant.manage', 'automations.view', 'automations.manage'];
 
-    const page = await open(`${PAGE}?tab=setup`, 'Sales');
+    const page = await open(`${PAGE}?tab=about`, 'Sales');
 
     expect(page.textContent).toContain('Team role');
     expect(page.textContent).toContain(ROLE_LIMITS);
     expect(page.textContent).not.toContain('API key');
-    expect(modes()).toEqual(['About', 'Files']);
-    expect(button('Chat')).toBeUndefined();
+    expect(modes()).toEqual(['Chat', 'Files']);
+    expect(button('Chat')).toBeDefined();
     expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
     expect(page.querySelector('input, textarea')).toBeNull();
@@ -203,7 +208,7 @@ describe("the parts of an AI employee's page", () => {
 
   it('keeps the profile available without disclosing a role to someone who cannot view the team', async () => {
     member.denied = ['team.view'];
-    const page = await open(PAGE, EMPLOYEE.instructions);
+    const page = await open(`${PAGE}?tab=about`, EMPLOYEE.instructions);
     expect(page.textContent).toContain(ROLE_LIMITS);
     expect(page.textContent).not.toContain('API key');
     expect(page.textContent).not.toContain('Sales');

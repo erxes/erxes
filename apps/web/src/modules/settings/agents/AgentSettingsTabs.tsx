@@ -2,6 +2,8 @@ import { Spinner, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useAgentMindTabs } from '../agentMind/AgentMindTabs';
 import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { employeeOf } from './agentModes';
+import { EmployeeProfile } from './EmployeeProfile';
 import { AgentAccess } from './AgentAccess';
 import { useAgentPluginTabs } from './AgentPluginParts';
 import { AgentRuns } from './AgentRuns';
@@ -65,6 +67,7 @@ export const AgentSettingsTabs = ({
   onTab: (tab: string) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const employee = employeeOf(saved);
   const pluginTabs = useAgentPluginTabs(saved.id);
   const mindTabs = useAgentMindTabs(saved);
   const customerKey = !saved.inTeam || saved.portalId || saved.plugins.length ? saved.key : null;
@@ -72,6 +75,7 @@ export const AgentSettingsTabs = ({
   return (
     <Tabs value={tab === 'access' && !customerKey ? 'setup' : tab} onValueChange={onTab}>
       <Tabs.List variant="underline" className="mb-4 max-w-full overflow-x-auto">
+        {employee && <Tabs.Trigger value="about">{t('mode-about', 'About')}</Tabs.Trigger>}
         <Tabs.Trigger value="setup">{t('tab-job', 'Job')}</Tabs.Trigger>
         {customerKey && (
           <Tabs.Trigger value="access">{t('customer-access', 'Customer access')}</Tabs.Trigger>
@@ -80,6 +84,11 @@ export const AgentSettingsTabs = ({
         {pluginTabs.map((plugin) => plugin.trigger)}
         <Tabs.Trigger value="activity">{t('tab-activity', 'Activity')}</Tabs.Trigger>
       </Tabs.List>
+      {employee && (
+        <Tabs.Content value="about">
+          <EmployeeProfile employee={employee} />
+        </Tabs.Content>
+      )}
       <Tabs.Content value="setup">
         <AgentSetup key={formKey(saved)} agent={saved} />
       </Tabs.Content>

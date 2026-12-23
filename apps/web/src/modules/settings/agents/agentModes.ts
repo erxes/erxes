@@ -1,11 +1,12 @@
 import type { SavedAgent } from './savedAgent';
 
 /** The parts of an agent's page, one at a time; `?tab=` names the open one. */
-export type AgentMode = 'chat' | 'files' | 'workflows' | 'settings' | 'about';
+export type AgentMode = 'chat' | 'try' | 'files' | 'workflows' | 'settings' | 'about';
 
 /** The `?tab=` a mode opens at. */
 export const MODE_TABS: Record<AgentMode, string | null> = {
   chat: null,
+  try: null,
   files: 'files',
   workflows: 'workflows',
   settings: 'setup',
@@ -20,8 +21,8 @@ export const modesOf = (
   saved: SavedAgent,
   { manages, seesWorkflows }: { manages: boolean; seesWorkflows: boolean },
 ): AgentMode[] => {
-  if (!employeeOf(saved)) return manages ? ['chat', 'settings'] : ['about'];
-  const modes: AgentMode[] = ['about', 'files'];
+  if (!employeeOf(saved)) return manages ? ['try', 'settings'] : ['about'];
+  const modes: AgentMode[] = ['chat', 'files'];
 
   if (seesWorkflows) modes.push('workflows');
 
@@ -33,7 +34,13 @@ export const modesOf = (
 export const modeAt = (tab: string | null, modes: AgentMode[]): AgentMode => {
   const [first = 'about'] = modes;
 
-  if (!tab || tab === 'about') return first;
+  if (!tab || tab === 'chat') return first;
+
+  if (tab === 'about') {
+    if (first !== 'chat') return first;
+
+    return modes.includes('settings') ? 'settings' : 'about';
+  }
 
   if (tab === 'files' || tab === 'workflows') return modes.includes(tab) ? tab : first;
 

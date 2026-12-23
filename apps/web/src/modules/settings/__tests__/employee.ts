@@ -29,6 +29,80 @@ export const EMPLOYEE = {
   key: null,
 };
 
+/** A team DM at the start of its history. */
+const direct = {
+  id: 'dm',
+  kind: 'direct',
+  memberCount: 2,
+  membership: { role: 'member' },
+  bridges: [],
+  people: [{ id: EMPLOYEE.userId, name: EMPLOYEE.name, kind: 'agent' }],
+  canPost: true,
+};
+
+export const directReplies = {
+  '/core/v1/users': () => ({ data: [] }),
+  '/core/v1/chat/direct': () => direct,
+  '/core/v1/chat/settings': () => ({ agentIds: null, retentionDays: null }),
+  '/core/v1/chat/channels/dm': () => direct,
+  '/core/v1/chat/channels/dm/messages': () => ({
+    data: [],
+    pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+  }),
+};
+
+const SARAA = { id: 'user-1', name: 'Saraa Bold', email: 'saraa@acme.mn', avatarUrl: null };
+
+const OLIVIA = { id: 'user-2', name: 'Olivia Owner', email: 'olivia@acme.mn', avatarUrl: null };
+
+/** The chats with the employee, which Olivia started and both wrote in. */
+const PEOPLE = [
+  { ...OLIVIA, messageCount: 2, lastMessageAt: AT },
+  { ...SARAA, messageCount: 1, lastMessageAt: AT },
+];
+
+export const threadOf = (id: string, actsAs: string | null, updatedAt = AT) => ({
+  id,
+  userId: actsAs ? OLIVIA.id : SARAA.id,
+  participants: actsAs ? PEOPLE : [],
+  title: 'Unpaid invoices',
+  actsAs,
+  plugin: null,
+  agentKey: null,
+  instance: null,
+  pinned: false,
+  createdAt: AT,
+  updatedAt,
+});
+
+const wrote = (id: number, text: string, sender?: typeof SARAA) => ({
+  id,
+  conversationId: 0,
+  kind: 'assistant.user',
+  data: [...(sender ? [{ type: 'data-sender', data: sender }] : []), { type: 'text', text }],
+});
+
+const answered = (id: number, text: string) => ({
+  id,
+  conversationId: 0,
+  kind: 'pi.assistant',
+  model: [{ role: 'assistant', content: [{ type: 'text', text }] }],
+});
+
+/** Two people ask and the employee answers; the first message is from before chats were shared. */
+export const WATCHED = {
+  value: {
+    conversation: { id: 0 },
+    entries: [
+      wrote(1, 'Go'),
+      answered(2, 'Three are unpaid'),
+      wrote(3, 'Which ones?', SARAA),
+      answered(4, 'Numbers 4, 8 and 15'),
+    ],
+    docs: {},
+  },
+};
+
 /** An automation as core lists it: a daily workflow of `EMPLOYEE`, unless `over` says else. */
 export const automationOf = (over: Record<string, unknown> = {}) => ({
   id: 'flow-1',

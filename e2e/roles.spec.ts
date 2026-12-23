@@ -122,9 +122,13 @@ test('a team employee gets a role at hiring and uses the team role picker afterw
   if (!id) throw new Error('Missing employee id');
 
   const role = page.getByRole('main').getByRole('button', { name: reader.name, exact: true });
-  await expect(role).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Chat' })).toHaveCount(0);
+  await expect(role).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Chat', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(role).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Job', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: /access/i })).toHaveCount(0);
   await expectAccessible(page);

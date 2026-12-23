@@ -102,6 +102,8 @@
   "inbound-slack": "Request URL for the app’s Event Subscriptions",
   "inbound-webhook": "Address for the app’s outgoing webhook",
   "integrations": "Integrations",
+  "direct-private": "Private message",
+  "employee-replies-off": "Replies from this employee are turned off in Chat settings.",
   "intro-agent": "This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.",
   "intro-announcement": "An announcement channel: its admins post, everyone replies in threads.",
   "intro-channel": "This is the very beginning of #{{name}}, made on {{date}}.",

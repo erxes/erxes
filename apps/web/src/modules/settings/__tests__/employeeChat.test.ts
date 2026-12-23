@@ -3,7 +3,7 @@ import { act, createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { AT, button, EMPLOYEE, press } from './employee';
+import { button, directReplies, EMPLOYEE, press, threadOf, WATCHED } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 /** Whether the signed-in member manages AI employees; everyone here may chat. */
@@ -23,66 +23,18 @@ vi.mock('~/modules/auth/session', () => ({
   }),
 }));
 
-const SARAA = { id: 'user-1', name: 'Saraa Bold', email: 'saraa@acme.mn', avatarUrl: null };
-
-const OLIVIA = { id: 'user-2', name: 'Olivia Owner', email: 'olivia@acme.mn', avatarUrl: null };
-
-/** The chats with the employee, which Olivia started and both wrote in. */
-const PEOPLE = [
-  { ...OLIVIA, messageCount: 2, lastMessageAt: AT },
-  { ...SARAA, messageCount: 1, lastMessageAt: AT },
-];
-
-const threadOf = (id: string, actsAs: string | null, updatedAt = AT) => ({
-  id,
-  userId: actsAs ? OLIVIA.id : SARAA.id,
-  participants: actsAs ? PEOPLE : [],
-  title: 'Unpaid invoices',
-  actsAs,
-  plugin: null,
-  agentKey: null,
-  instance: null,
-  pinned: false,
-  createdAt: AT,
-  updatedAt,
-});
-
 const server = {
   agent: EMPLOYEE as Record<string, unknown>,
+  direct: [] as unknown[],
+  replies: true,
   sent: [] as unknown[],
   lists: [] as URLSearchParams[],
   saved: [] as unknown[],
 };
 
-const wrote = (id: number, text: string, sender?: typeof SARAA) => ({
-  id,
-  conversationId: 0,
-  kind: 'assistant.user',
-  data: [...(sender ? [{ type: 'data-sender', data: sender }] : []), { type: 'text', text }],
-});
-
-const answered = (id: number, text: string) => ({
-  id,
-  conversationId: 0,
-  kind: 'pi.assistant',
-  model: [{ role: 'assistant', content: [{ type: 'text', text }] }],
-});
-
-/** Two people ask and the employee answers; the first message is from before chats were shared. */
-const WATCHED = {
-  value: {
-    conversation: { id: 0 },
-    entries: [
-      wrote(1, 'Go'),
-      answered(2, 'Three are unpaid'),
-      wrote(3, 'Which ones?', SARAA),
-      answered(4, 'Numbers 4, 8 and 15'),
-    ],
-    docs: {},
-  },
-};
-
 const ANSWERS: Record<string, () => unknown> = {
+  ...directReplies,
+  '/core/v1/chat/settings': () => ({ agentIds: server.replies ? null : [], retentionDays: null }),
   '/core/v1/agents': () => ({ data: [server.agent] }),
   '/core/v1/agents/agent-1': () => server.agent,
   '/core/v1/plugins': () => ({ data: [] }),
@@ -117,6 +69,8 @@ const ANSWERS: Record<string, () => unknown> = {
 
 const answer = async (request: Request) => {
   const { pathname, searchParams } = new URL(request.url);
+
+  if (pathname === '/core/v1/chat/direct') server.direct.push(await request.json());
 
   if (pathname === '/core/v1/assistant/send') {
     server.sent.push(await request.json());
@@ -164,7 +118,14 @@ beforeAll(async () => {
 
 beforeEach(() => {
   member.manages = false;
-  Object.assign(server, { agent: EMPLOYEE, sent: [], lists: [], saved: [] });
+  Object.assign(server, {
+    agent: EMPLOYEE,
+    replies: true,
+    direct: [],
+    sent: [],
+    lists: [],
+    saved: [],
+  });
 });
 
 afterEach(unmount);
@@ -193,8 +154,8 @@ const open = async (path: string, text: string) => {
 
 /** Whether the menu of a chat Olivia started offers to delete it. */
 const deletable = async () => {
-  await open('/ai-team/agent-1', 'Past sessions');
-  await press('Past sessions');
+  await open('/ai-team/agent-1?tab=about', 'Shared sessions');
+  await press('Shared sessions');
   await vi.waitFor(() => expect(button('Conversation actions')).toBeDefined());
   await press('Conversation actions');
 
@@ -216,17 +177,37 @@ const pressFaces = () =>
   );
 
 describe("an AI employee's profile and past sessions", () => {
-  it('shows the job without a separate chat or management controls', async () => {
+  it('opens a DM using the employee member id without starting an Assistant session', async () => {
     const page = await open('/ai-team/agent-1', EMPLOYEE.instructions);
 
-    expect(page.querySelector('h1')?.textContent).toBe('Desk');
+    expect(page.querySelector('[role="log"] h2')?.textContent).toBe('Desk');
+    expect(server.direct).toEqual([{ userIds: [EMPLOYEE.userId] }]);
+    expect(server.sent).toEqual([]);
+    expect(server.lists).toEqual([]);
     expect(page.textContent).toContain('Checks unpaid invoices each morning.');
-    expect(page.querySelector('textarea')).toBeNull();
-    expect(button('Chat')).toBeUndefined();
+    expect(page.querySelector('textarea')?.getAttribute('aria-label')).toBe('Message Desk');
+    expect(button('Chat')?.getAttribute('aria-selected')).toBe('true');
     expect(button('New chat')).toBeUndefined();
     expect(page.querySelector('[aria-label^="Model:"]')).toBeNull();
     expect(button('Change its look')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
+  });
+
+  it('warns when replies are disabled while keeping the DM available', async () => {
+    server.replies = false;
+    const page = await open('/ai-team/agent-1', 'Replies from this employee are turned off');
+    await vi.waitFor(() =>
+      expect(page.querySelector('textarea')?.placeholder).toBe('Message Desk'),
+    );
+    expect(server.direct).toEqual([{ userIds: [EMPLOYEE.userId] }]);
+  });
+
+  it('keeps customer trials separate from team messages', async () => {
+    member.manages = true;
+    server.agent = { ...EMPLOYEE, inTeam: false, userId: null };
+    await open('/ai-team/agent-1', 'It answers as a visitor would see it');
+    expect(button('New chat')).toBeDefined();
+    expect(server.direct).toEqual([]);
   });
 
   it('opens existing file links directly in Files without requiring management access', async () => {
@@ -237,7 +218,8 @@ describe("an AI employee's profile and past sessions", () => {
     const selected = page.querySelectorAll('[role="tab"][aria-selected="true"]');
 
     expect([...selected].map((tab) => tab.textContent)).toEqual(['Files', 'Files']);
-    await press('About');
+    expect(server.direct).toEqual([]);
+    await press('Chat');
     await vi.waitFor(() => expect(page.textContent).toContain(EMPLOYEE.instructions));
   });
 
@@ -249,8 +231,8 @@ describe("an AI employee's profile and past sessions", () => {
   });
 
   it('keeps new work in team chat and opens an existing session in the assistant', async () => {
-    const page = await open('/ai-team/agent-1', 'Past sessions');
-    await press('Past sessions');
+    const page = await open('/ai-team/agent-1?tab=about', 'Shared sessions');
+    await press('Shared sessions');
     await vi.waitFor(() =>
       expect(page.querySelector('a[href="/assistant?thread=t1"]')).not.toBeNull(),
     );
@@ -266,8 +248,8 @@ describe("an AI employee's profile and past sessions", () => {
   });
 
   it('lists only the chats with this employee, each opening in the assistant', async () => {
-    await open('/ai-team/agent-1', EMPLOYEE.instructions);
-    await press('Past sessions');
+    await open('/ai-team/agent-1?tab=about', EMPLOYEE.instructions);
+    await press('Shared sessions');
 
     await vi.waitFor(() =>
       expect(document.querySelector('a[href="/assistant?thread=t1"]')).not.toBeNull(),
@@ -334,7 +316,9 @@ describe("an AI employee's profile and past sessions", () => {
 
     const page = await open('/ai-team/agent-1', 'Ask an admin to connect an AI provider');
 
-    expect(page.querySelector('textarea')).toBeNull();
+    await vi.waitFor(() =>
+      expect(page.querySelector('textarea')?.placeholder).toBe('Message Desk'),
+    );
     expect(page.textContent).not.toContain('Run your job now');
   });
 

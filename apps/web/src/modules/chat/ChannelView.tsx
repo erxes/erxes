@@ -3,10 +3,10 @@ import { isApiError, messageOf, orpc } from '@erxes/core-contract/client';
 import { IconArchive, IconSpeakerphone } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn, Empty, Skeleton, Spinner } from 'erxes-ui';
-import { Suspense } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lazyNamed } from '~/lib/lazyNamed';
-import { ChannelHeader } from './ChannelHeader';
+import { ChannelHeader, ChannelTools } from './ChannelHeader';
 import { type DetailsTab, useChatNav } from './chatState';
 import { Composer } from './Composer';
 import { MessageList } from './MessageList';
@@ -119,64 +119,72 @@ const Missing = ({ error, onBack }: { error: unknown; onBack: () => void }) => {
 export const ChannelView = ({
   channelId,
   onClose,
+  renderHeader,
 }: {
   channelId: string;
   /** Closes the panel; null on a page. */
   onClose: (() => void) | null;
+  renderHeader?: ((tools: ReactNode) => ReactNode) | undefined;
 }) => {
   const nav = useChatNav();
   const channel = useChannel(channelId);
   const data = channel.data;
   const side = Boolean(data && (nav.thread ?? nav.details));
+  const onDetails = (tab: DetailsTab) => nav.showDetails(nav.details === tab ? null : tab);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-      <section
-        className={cn(
-          'min-h-0 min-w-0 flex-1 flex-col bg-background',
-          side ? 'hidden @5xl/record-panel:flex' : 'flex',
+    <>
+      {renderHeader?.(data && <ChannelTools channel={data} onDetails={onDetails} />)}
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <section
+          className={cn(
+            'min-h-0 min-w-0 flex-1 flex-col bg-background',
+            side ? 'hidden @5xl/record-panel:flex' : 'flex',
+          )}
+        >
+          {!renderHeader && (
+            <ChannelHeader
+              channel={data}
+              onBack={nav.home}
+              onClose={onClose}
+              onDetails={onDetails}
+            />
+          )}
+          {data && (
+            <>
+              <MessageList
+                key={data.id}
+                channel={data}
+                highlightId={nav.thread}
+                onOpenThread={nav.openThread}
+              />
+              <Footer channel={data} />
+            </>
+          )}
+          {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
+          {channel.isPending && <Loading />}
+        </section>
+        {data && nav.thread && (
+          <ThreadPanel
+            key={nav.thread}
+            channel={data}
+            threadId={nav.thread}
+            onClose={() => nav.openThread(null)}
+          />
         )}
-      >
-        <ChannelHeader
-          channel={data}
-          onBack={nav.home}
-          onClose={onClose}
-          onDetails={(tab) => nav.showDetails(nav.details === tab ? null : tab)}
-        />
-        {data && (
-          <>
-            <MessageList
+        {data && !nav.thread && nav.details && (
+          <Suspense fallback={<PanelLoading />}>
+            <DetailsPanel
               key={data.id}
               channel={data}
-              highlightId={nav.thread}
+              tab={nav.details}
+              onTab={nav.showDetails}
+              onClose={() => nav.showDetails(null)}
               onOpenThread={nav.openThread}
             />
-            <Footer channel={data} />
-          </>
+          </Suspense>
         )}
-        {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
-        {channel.isPending && <Loading />}
-      </section>
-      {data && nav.thread && (
-        <ThreadPanel
-          key={nav.thread}
-          channel={data}
-          threadId={nav.thread}
-          onClose={() => nav.openThread(null)}
-        />
-      )}
-      {data && !nav.thread && nav.details && (
-        <Suspense fallback={<PanelLoading />}>
-          <DetailsPanel
-            key={data.id}
-            channel={data}
-            tab={nav.details}
-            onTab={nav.showDetails}
-            onClose={() => nav.showDetails(null)}
-            onOpenThread={nav.openThread}
-          />
-        </Suspense>
-      )}
-    </div>
+      </div>
+    </>
   );
 };

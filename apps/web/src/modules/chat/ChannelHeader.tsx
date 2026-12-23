@@ -189,44 +189,59 @@ const HeaderContent = ({
           {channel.topic}
         </p>
       )}
-      <div className="ml-auto flex shrink-0 items-center gap-1">
-        {/* A narrow panel keeps the people, star and details; the rest are tabs in details. */}
-        <div className="hidden @xl/record-panel:contents">
-          {channel.bridges.map((provider) => {
-            const { icon: Icon, name } = PROVIDERS[provider];
+      <ChannelTools channel={channel} onDetails={onDetails} />
+    </>
+  );
+};
 
-            return (
-              <HeaderAction
-                key={provider}
-                label={t('bridged-to', 'Bridged to {{app}}', { app: name })}
-                onClick={() => onDetails('apps')}
-              >
-                <Icon />
-              </HeaderAction>
-            );
-          })}
-        </div>
-        <PeopleButton channel={channel} onOpen={() => onDetails('members')} />
-        <div className="hidden @xl/record-panel:contents">
-          <HeaderAction
-            label={t('pinned-messages', 'Pinned messages')}
-            onClick={() => onDetails('pinned')}
-          >
-            <IconPin />
-          </HeaderAction>
-        </div>
-        {channel.membership && <StarButton channel={channel} />}
-        {channel.kind === 'channel' && channel.canManage && (
-          <div className="hidden @xl/record-panel:contents">
-            <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>
-              <IconPlugConnected />
+/** The conversation controls also fit beside a page's own title. */
+export const ChannelTools = ({
+  channel,
+  onDetails,
+}: {
+  channel: ChatChannel;
+  onDetails: (tab: DetailsTab) => void;
+}) => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      {/* A narrow panel keeps the people, star and details; the rest are tabs in details. */}
+      <div className="hidden @xl/record-panel:contents">
+        {channel.bridges.map((provider) => {
+          const { icon: Icon, name } = PROVIDERS[provider];
+
+          return (
+            <HeaderAction
+              key={provider}
+              label={t('bridged-to', 'Bridged to {{app}}', { app: name })}
+              onClick={() => onDetails('apps')}
+            >
+              <Icon />
             </HeaderAction>
-          </div>
-        )}
-        <HeaderAction label={t('details', 'Details')} onClick={() => onDetails('about')}>
-          <IconInfoCircle />
+          );
+        })}
+      </div>
+      <PeopleButton channel={channel} onOpen={() => onDetails('members')} />
+      <div className="hidden @xl/record-panel:contents">
+        <HeaderAction
+          label={t('pinned-messages', 'Pinned messages')}
+          onClick={() => onDetails('pinned')}
+        >
+          <IconPin />
         </HeaderAction>
       </div>
-    </>
+      {channel.membership && <StarButton channel={channel} />}
+      {channel.kind === 'channel' && channel.canManage && (
+        <div className="hidden @xl/record-panel:contents">
+          <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>
+            <IconPlugConnected />
+          </HeaderAction>
+        </div>
+      )}
+      <HeaderAction label={t('details', 'Details')} onClick={() => onDetails('about')}>
+        <IconInfoCircle />
+      </HeaderAction>
+    </div>
   );
 };
