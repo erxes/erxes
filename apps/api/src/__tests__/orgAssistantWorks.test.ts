@@ -75,9 +75,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       scopes: ['activities:write', 'events:write'],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
-    agent = await teamAgent(t.owner(), 'Onboarder', {
-      areas: { contacts: 'read', automations: 'read' },
-    });
+    agent = await teamAgent(t.owner(), 'Onboarder');
     await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'automations.view']);
   });
 
@@ -292,7 +290,6 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     const greeter = await teamAgent(
       t.owner(),
       'Greeter',
-      undefined,
       'Always welcome new hires by their first name.',
     );
 
@@ -320,7 +317,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     expect(await workOn(t.owner(), 'emp-11')).toBeNull();
   });
 
-  it('is blocked, saying who lacks what, when its key can’t see the record', async () => {
+  it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '1',

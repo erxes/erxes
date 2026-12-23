@@ -97,10 +97,10 @@ describe('A member’s own assistant and an app only the organisation connects',
     expect(await answerTo(t.member(), CUSTOMERS)).toContain('NOT_ALLOWED');
   });
 
-  const askAgent = async (access: Parameters<typeof teamAgent>[2]) => {
-    const agent = await teamAgent(t.owner(), 'Bookkeeper', access);
+  const askAgent = async (permissions: string[]) => {
+    const agent = await teamAgent(t.owner(), 'Bookkeeper');
 
-    await giveEmployeeRole(t.owner(), agent.userId, ['payments.manage']);
+    await giveEmployeeRole(t.owner(), agent.userId, permissions);
 
     model.script((request) =>
       lastToolResult(request) === null ? { tool: 'callApi', input: CUSTOMERS } : { text: 'Done.' },
@@ -112,12 +112,10 @@ describe('A member’s own assistant and an app only the organisation connects',
   };
 
   it('lists the customers to an AI employee whose access opens Stripe', async () => {
-    expect(await askAgent({ areas: { contacts: 'read' }, integrations: ['stripe'] })).toContain(
-      'Dana Bat',
-    );
+    expect(await askAgent(['payments.manage'])).toContain('Dana Bat');
   });
 
   it('refuses the customers to an AI employee whose access doesn’t open Stripe', async () => {
-    expect(await askAgent({ areas: { contacts: 'read' } })).toContain('"code":"NOT_ALLOWED"');
+    expect(await askAgent([])).toContain('"code":"NOT_ALLOWED"');
   });
 });

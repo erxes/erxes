@@ -52,7 +52,14 @@ test('an inviter only sees roles they can give, even when they can do more', asy
 
   const lead = await api.roles.create({
     name: 'Lead ' + unique(),
-    permissions: ['team.view', 'team.invite', grant, 'contacts.edit'],
+    permissions: [
+      'team.view',
+      'team.invite',
+      'assistant.chat',
+      'assistant.manage',
+      grant,
+      'contacts.edit',
+    ],
     grantablePermissions: [grant],
   });
 
@@ -82,9 +89,52 @@ test('an inviter only sees roles they can give, even when they can do more', asy
     await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Member', exact: true })).toHaveCount(0);
+
+    await page.goto('/settings/agents/new');
+    await page.getByRole('combobox', { name: 'Role' }).click();
+    await expect(page.getByRole('option', { name: reader.name })).toBeVisible();
+    await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);
   } finally {
     await context.close();
     await api.roles.remove({ key: reader.key });
     await api.roles.remove({ key: editor.key });
   }
+});
+
+test('a team employee gets a role at hiring and uses the team role picker afterwards', async ({
+  api,
+  page,
+}) => {
+  const name = 'Reporter ' + unique();
+
+  const reader = await api.roles.create({
+    name: 'Reporter ' + unique(),
+    permissions: ['contacts.view'],
+  });
+
+  await page.goto('/settings/agents/new');
+  await page.getByRole('button', { name: 'Daily report' }).click();
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  await page.getByRole('combobox', { name: 'Role' }).click();
+  await page.getByRole('option', { name: reader.name }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Make AI employee' }).click();
+  await expect(page).toHaveURL(/\/settings\/agents\/(?!new$)[\w-]+$/);
+  await expect(page.getByRole('tab', { name: 'Setup' })).toBeVisible();
+  await expect(page.getByText(reader.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /access/i })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByText(reader.name, { exact: true }).click();
+  await page.getByText('Member', { exact: true }).last().click();
+  await expect(page.getByText(reader.name, { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Member', { exact: true })).toBeVisible();
+  const employee = (await api.agents.list()).data.find((row) => row.name === name);
+
+  if (!employee?.userId) throw new Error('Missing employee');
+  expect(employee.keyId).toBeNull();
+  expect((await api.users.get({ id: employee.userId })).role).toBe('member');
+  await api.agents.remove({ id: employee.id });
+  await api.roles.remove({ key: reader.key });
 });

@@ -1,17 +1,14 @@
-import { agents, apiKeys, type Caller, type Db, roles, users, withOrg } from '@erxes/core-db';
+import { agents, type Caller, type Db, roles, users, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { can } from '~/http/access';
 import { memberOf } from '~/http/auth';
 import { actingFor } from '~/modules/apiKeys/actingFor';
-import { keyCaller } from '~/modules/apiKeys/keyCaller';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
 export const teamAgentOf = async (client: Db, userId: string) => {
   const [row] = await client
-    .select({ agent: agents, key: apiKeys, role: users.role, permissions: roles.permissions })
+    .select({ agent: agents, role: users.role, permissions: roles.permissions })
     .from(agents)
-    .innerJoin(apiKeys, eq(apiKeys.id, agents.keyId))
     .innerJoin(users, eq(users.id, agents.userId))
     .innerJoin(roles, and(eq(roles.key, users.role), eq(roles.orgId, users.orgId)))
     .where(and(eq(agents.userId, userId), eq(users.status, 'active'), eq(users.kind, 'agent')))
@@ -34,22 +31,15 @@ export const agentCaller = async (
 
     if (!found) return null;
 
-    // Apply the team role before resolving actions, connected apps and MCP servers.
-    const { role, permissions } = found;
-
-    const key = {
-      ...found.key,
-      permissions:
-        found.key.permissions?.filter((action) => can({ role, permissions }, action)) ?? [],
+    const employee: Member = {
+      type: 'user',
+      userId: agentId,
+      role: found.role,
+      permissions: found.permissions,
     };
 
-    const decided = await keyCaller(tx, key, null, { anyAddress: true });
-
-    if (!('caller' in decided)) return null;
-
     return {
-      ...(await actingFor(tx, decided.caller, member)),
-      userId: agentId,
+      ...(await actingFor(tx, employee, member)),
       assistant: 'org',
     } satisfies Member;
   });

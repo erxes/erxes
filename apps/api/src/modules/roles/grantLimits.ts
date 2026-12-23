@@ -9,7 +9,7 @@ type Rights = Pick<typeof roles.$inferSelect, 'permissions' | 'grantablePermissi
 const includes = (actions: string[], action: string) =>
   actions.includes('*') || actions.includes(action);
 
-/** Read both roles for an employee acting on a member's request. A key can only narrow access. */
+/** Read both roles for an employee acting on a member's request. */
 export const grantLimit = async (tx: Db) => {
   const me = caller('user');
   const ids = new Set([me.userId, me.onBehalfOf?.userId ?? me.userId]);

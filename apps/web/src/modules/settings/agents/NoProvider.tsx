@@ -10,7 +10,7 @@ export const NoProvider = () => {
   const erxesAiOnly = useManagedAi();
 
   return (
-    <Alert variant="warning">
+    <Alert>
       <IconPlugConnected />
       <Alert.Title>
         {erxesAiOnly

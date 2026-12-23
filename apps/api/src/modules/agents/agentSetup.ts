@@ -16,6 +16,7 @@ import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { opensSomething } from '~/modules/apiKeys/keyRulesInput';
 import { apiTools } from '~/modules/apiTools/agentTools';
 import { installedPlugins } from '~/modules/apiTools/plugins';
+import { agentCaller } from '~/modules/assistant/teamAgent';
 import { modelKey, withServedModel } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
 import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
@@ -175,7 +176,7 @@ interface AgentRunEnd {
 
 /**
  * What an agent runs with, wherever it is kept: its instructions, model, web tools and portal as
- * an admin made agent's row holds them, the key whose rules it acts by (none: no API tools), the
+ * an admin made agent's row holds them, its team preview or external key, the
  * customer the conversation is with, and who hears each run's end.
  */
 export type AgentDefinition = Pick<
@@ -189,6 +190,7 @@ export type AgentDefinition = Pick<
   actorUserId?: string | null;
   usedBy: UsedBy;
   keyId: string | null;
+  employeePreview?: { employeeId: string; memberId: string };
   customerId: string | null;
   audience: PluginAgentAudience;
   member?: (call: AgentToolCall) => Promise<string | null>;
@@ -198,6 +200,10 @@ export type AgentDefinition = Pick<
 
 const runCaller =
   (orgId: string, definition: AgentDefinition, portal: boolean) => async (call: AgentToolCall) => {
+    const preview = definition.employeePreview;
+
+    if (preview) return agentCaller(orgId, preview.employeeId, preview.memberId);
+
     const forUserId = (await definition.member?.(call)) ?? null;
 
     if (forUserId && portal) {
@@ -217,7 +223,7 @@ const runCaller =
 
 /**
  * The engine's setup for an agent's conversation, in `tx`, the organisation's transaction: the
- * model, the API as its key's caller, unattended (and the portal's routes with one), web tools,
+ * model, the API as its current caller, unattended (and the portal's routes with one), web tools,
  * `show`, `handOff` and the failure guard. Made and plugin agents both run on it.
  */
 export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDefinition) => {
@@ -232,7 +238,10 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
   const customerId = portal ? definition.customerId : null;
   const customer = customerId ? await customerLine(tx, customerId) : null;
 
-  const callsApi = portal !== null || (await keyOpens(tx, definition.keyId));
+  const callsApi =
+    definition.employeePreview !== undefined ||
+    portal !== null ||
+    (await keyOpens(tx, definition.keyId));
 
   const tools = callsApi
     ? apiTools({
