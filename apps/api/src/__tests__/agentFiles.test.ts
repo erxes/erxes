@@ -2,6 +2,7 @@ import { agentFiles, files } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { WORKSPACE_LIMITS } from '~/modules/agents/workspace/workspaceDoc';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { adminDb, useTestDatabase } from './db';
 import {
@@ -55,6 +56,7 @@ describe("an agent's files", () => {
     name: string,
     body: Buffer | string,
     contentType = 'text/markdown',
+    agentFile = true,
   ) => {
     const bytes = Buffer.from(body);
 
@@ -62,6 +64,7 @@ describe("an agent's files", () => {
       name,
       contentType,
       size: bytes.length,
+      agentFile,
     });
 
     await fetch(t.url(target.url), { method: 'PUT', headers: target.headers, body: bytes });
@@ -124,6 +127,38 @@ describe("an agent's files", () => {
     await expect(t.owner().assistant.fileContent({ id: second.id })).rejects.toMatchObject({
       status: 404,
     });
+  });
+
+  it('only takes a file that is also in a note off the list, replaced or deleted', async () => {
+    const { id: targetId } = await t
+      .owner()
+      .customers.create({ firstName: 'Noted', primaryEmail: 'noted-file@mail.mn' });
+
+    const attach = async (name: string) => {
+      const fileId = await upload(t.owner(), name, '# Shared', 'text/markdown', false);
+
+      await t.owner().activities.addNote({
+        targetType: 'customer',
+        targetId,
+        body: JSON.stringify([{ type: 'paragraph', content: 'See the file' }]),
+        mentions: [],
+        fileIds: [fileId],
+      });
+
+      return fileId;
+    };
+
+    const first = await attach('first.md');
+    const second = await attach('second.md');
+
+    await t.owner().assistant.saveFile({ path: 'shared.md', fileId: first });
+
+    const { id } = await t.owner().assistant.saveFile({ path: 'shared.md', fileId: second });
+
+    await t.owner().assistant.deleteFile({ id });
+
+    expect(await pathsOf(t.owner())).toEqual([]);
+    expect([await statusOf(first), await statusOf(second)]).toEqual(['ready', 'ready']);
   });
 
   it('cuts a long text at a whole character and previews no picture or binary', async () => {
@@ -221,6 +256,49 @@ describe("an agent's files", () => {
     }
 
     await t.owner().assistant.deleteFile({ id: saved.id });
+  });
+
+  it('gives a chat back the room of files deleted in Files', async () => {
+    const fill = await ask(
+      t.owner(),
+      undefined,
+      {
+        tool: 'runCode',
+        input: {
+          code: `const body = 'x'.repeat(${WORKSPACE_LIMITS.maxFileBytes});
+for (let i = 0; i < ${WORKSPACE_LIMITS.maxTotalBytes / WORKSPACE_LIMITS.maxFileBytes}; i++) {
+  const written = await workspace.writeText('full/' + i + '.txt', body);
+  if (!written.ok) return written;
+}
+return 'full';`,
+        },
+      },
+      { tool: 'writeWorkspace', input: { path: 'more.md', content: 'More' } },
+      { text: 'Full.' },
+    );
+
+    expect(resultsOf(fill.view, 'writeWorkspace')).toEqual([
+      expect.objectContaining({ ok: false, code: 'WORKSPACE_LIMIT' }),
+    ]);
+
+    const [listed] = (await t.owner().assistant.files({})).data;
+
+    await t.owner().assistant.deleteFile({ id: listed?.id ?? '' });
+    model.script(
+      inSteps(
+        { tool: 'writeWorkspace', input: { path: 'more.md', content: 'More' } },
+        { text: 'Written.' },
+      ),
+    );
+
+    const { view } = await chat(t.owner(), {
+      threadId: fill.threadId,
+      model: 'kimi-k3',
+      message: userMessage('Again'),
+    });
+
+    expect(resultsOf(view, 'writeWorkspace').at(-1)).toMatchObject({ ok: true, path: 'more.md' });
+    await t.owner().assistant.removeThread({ id: fill.threadId });
   });
 
   it('shares the files with a sub-agent and lists what it wrote under its title', async () => {

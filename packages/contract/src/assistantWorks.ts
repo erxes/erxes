@@ -66,6 +66,17 @@ export const AssistantWorkGiven = AssistantWork.extend({
 
 export type AssistantWorkGiven = z.infer<typeof AssistantWorkGiven>;
 
+/** Comma-separated statuses in a query string (`?status=working,needs_you`). */
+const WorkStatusList = z
+  .string()
+  .max(100)
+  .transform((value) => value.split(',').map((status) => status.trim()))
+  .pipe(z.array(z.enum(ASSISTANT_WORK_STATUSES)));
+
+export const GivenWorksQuery = CursorQuery.extend({ status: WorkStatusList.optional() });
+
+export type GivenWorksQuery = z.infer<typeof GivenWorksQuery>;
+
 const RecordRef = z.object({ recordType: TimelineTarget, recordId: Id });
 
 const base = oc.errors(COMMON_ERRORS);
@@ -77,9 +88,9 @@ export const assistantWorksContract = {
       path: '/assistant/works/given',
       summary: 'What AI employees do for the member',
       description:
-        "Every work the caller gave an AI employee by assigning it a record, latest change first: what waits for an answer, what runs and what ended, each with the record's name and link. Only the caller's own",
+        "Every work the caller gave an AI employee by assigning it a record, latest change first: what waits for an answer, what runs and what ended, each with the record's name and link. Only the caller's own. status keeps the works in one of the statuses given, separated by commas",
     })
-    .input(CursorQuery)
+    .input(GivenWorksQuery)
     .output(cursorPageOf(AssistantWorkGiven)),
   get: base
     .route({

@@ -39,6 +39,9 @@ const storageKey = (orgId: string, id: string) => {
   return `${orgId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${id}`;
 };
 
+/** The `source` of an upload made to be an agent's file: the agent's list owns it. */
+export const AGENT_FILE_SOURCE = 'agent-files';
+
 /** The `source`, `actor_type` and `actor_id` of a file the caller stores. */
 const uploadedBy = (source?: string) => {
   const who = caller();
@@ -82,7 +85,7 @@ export const createUpload = async (
         size: input.size,
         status: 'pending',
         public: input.public ?? false,
-        ...uploadedBy(),
+        ...uploadedBy(input.agentFile ? AGENT_FILE_SOURCE : undefined),
       })
       .returning(fileWithUrl),
   );

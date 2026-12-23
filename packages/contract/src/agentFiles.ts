@@ -81,7 +81,7 @@ export const agentFilesContract = {
       path: '/assistant/files',
       summary: 'Give an agent a file',
       description:
-        'Keep a file you uploaded (fileId) at a path of an AI employee (actsAs) or of your assistant, where it and its sub-agents read it in every chat. It replaces the file uploaded at that path before. 404 when the file is not a ready upload of yours, 400 INVALID_INPUT for a path that is not relative',
+        'Keep a file you uploaded (fileId) at a path of an AI employee (actsAs) or of your assistant, where it and its sub-agents read it in every chat. It replaces the file uploaded at that path before. A file uploaded with agentFile is deleted once no agent has it; any other stays, for whatever else uses it. 404 when the file is not a ready upload of yours, 400 INVALID_INPUT for a path that is not relative',
     })
     .input(SaveAgentFile)
     .output(AgentFile),
@@ -90,7 +90,8 @@ export const agentFilesContract = {
       method: 'DELETE',
       path: '/assistant/files/{id}',
       summary: "Delete an agent's file",
-      description: 'Delete one of the files and what it holds; the agent can no longer read it',
+      description:
+        'Delete one of the files; the agent can no longer read it. What it holds goes too when the agent wrote it or it was uploaded with agentFile, and stays for whatever else uses it otherwise',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),

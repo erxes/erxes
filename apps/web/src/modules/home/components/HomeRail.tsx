@@ -10,7 +10,7 @@ import { useCan } from '~/modules/auth/session';
 import { useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
 import { useMayOpenIntegrations } from '~/modules/settings/integrations/catalog';
-import { useGivenWorks } from '~/modules/assistant/works/useGivenWorks';
+import { useCurrentWorks } from '~/modules/assistant/works/useGivenWorks';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
@@ -33,7 +33,7 @@ const Personal = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
   const chats = useCan()('assistant.chat');
-  const works = useGivenWorks().data ?? [];
+  const works = useCurrentWorks().data ?? [];
   const waiting = works.filter(needsMember).length;
 
   return (
@@ -76,7 +76,7 @@ const AiTeam = () => {
   const { t } = useTranslation(HOME_NS);
   const { pathname } = useLocation();
   const manages = useCan()('assistant.manage');
-  const { employees } = useEmployees();
+  const { loading, failed, employees } = useEmployees();
   const agents = useAgents().data ?? [];
   const captionOf = useStateCaption();
 
@@ -128,7 +128,8 @@ const AiTeam = () => {
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
           )}
-          {!manages && employees.length === 0 && (
+          {failed && <li className="px-2 py-1 text-xs text-destructive-text">{t('error')}</li>}
+          {!manages && !loading && !failed && employees.length === 0 && (
             <li className="px-2 py-1 text-xs text-muted-foreground">{t('rail.no-ai')}</li>
           )}
         </Sidebar.Menu>

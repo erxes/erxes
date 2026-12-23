@@ -9,6 +9,10 @@ const isAi = (automation: Automation) => automation.kind === 'ai';
 export const aiStepOf = ({ definition }: Pick<Automation, 'definition'>) =>
   definition.steps.find((step) => step.type === 'ai');
 
+/** On the Automations page: a flow, or an AI workflow no AI employee was picked for yet. */
+export const isOnAutomationsPage = (automation: Pick<Automation, 'kind' | 'definition'>) =>
+  automation.kind === 'flow' || !aiStepOf(automation)?.agentId;
+
 /**
  * Every AI workflow, for a member who may see automations. While one runs, the list is read
  * again every few seconds, so its counts and its employee's status follow the run.

@@ -1,4 +1,4 @@
-import type { AssistantWork, CursorQuery } from '@erxes/core-contract';
+import type { AssistantWork, GivenWorksQuery } from '@erxes/core-contract';
 import type { z } from 'zod';
 import { assistantThreads, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
@@ -111,13 +111,19 @@ export const announce = async (tx: Db, work: WorkRow, status: keyof typeof title
   });
 };
 
+/** The result was written with permissions this member lacks: they see the work, not what it says. */
+export const isResultHidden = (
+  me: Parameters<typeof can>[0],
+  { visibleWith }: Pick<WorkRow, 'visibleWith'>,
+) => visibleWith !== null && !visibleWith.every((action) => can(me, action));
+
 const viewWith = (
   work: WorkRow,
   latest: EscalationRow | undefined,
 ): z.input<typeof AssistantWork> => {
   const me = caller('user');
   const permission = work.question?.permission;
-  const hidden = work.visibleWith ? !work.visibleWith.every((action) => can(me, action)) : false;
+  const hidden = isResultHidden(me, work);
 
   return {
     id: work.id,
@@ -159,7 +165,7 @@ export const getWork = async (tx: Db, record: { recordType: string; recordId: st
  * The works the caller gave, latest change first. Each is one they were told of as it went
  * (`announce`), so the list asks no record again whether they still see it.
  */
-export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
+export const listGivenWorks = async (tx: Db, { status, ...query }: GivenWorksQuery) => {
   const page = await keysetPage(
     tx,
     {
@@ -168,7 +174,7 @@ export const listGivenWorks = async (tx: Db, query: CursorQuery) => {
       createdAt: assistantWorks.updatedAt,
       scope: eq(assistantWorks.askedBy, caller('user').userId),
     },
-    undefined,
+    status && inArray(assistantWorks.status, status),
     query,
     (where, orderBy, limit) =>
       tx

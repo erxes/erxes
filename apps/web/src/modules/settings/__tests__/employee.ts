@@ -29,6 +29,14 @@ export const EMPLOYEE = {
   key: null,
 };
 
+/** How core ends a list that has no more pages. */
+export const LAST_PAGE = {
+  hasNextPage: false,
+  hasPreviousPage: false,
+  startCursor: null,
+  endCursor: null,
+};
+
 /** A team DM at the start of its history. */
 const direct = {
   id: 'dm',
@@ -47,7 +55,7 @@ export const directReplies = {
   '/core/v1/chat/channels/dm': () => direct,
   '/core/v1/chat/channels/dm/messages': () => ({
     data: [],
-    pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+    pageInfo: LAST_PAGE,
   }),
 };
 

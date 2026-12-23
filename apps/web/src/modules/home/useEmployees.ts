@@ -3,31 +3,56 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { agentAppearance } from '~/modules/assistant/AgentBloub';
 import { type EmployeeState, useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
+import { useCan } from '~/modules/auth/session';
 import { useAgents } from '~/modules/settings/agents/useTeamAgent';
-import { useAiTeam } from './hooks';
+import { useAiMembers } from './hooks';
 import { HOME_NS } from './i18n';
+
+/** The AI employees of the team as this member may read them: with their pages, or by name only. */
+const useRoster = () => {
+  const can = useCan();
+  const chats = can('assistant.chat');
+  const agents = useAgents();
+  const members = useAiMembers(!chats && can('team.view'));
+
+  if (chats) {
+    const employees = (agents.data ?? []).flatMap((agent) =>
+      agent.inTeam && agent.userId
+        ? [
+            {
+              id: agent.userId,
+              name: agent.name,
+              look: agentAppearance(agent),
+              to: paths.aiTeam.of(agent.id),
+            },
+          ]
+        : [],
+    );
+
+    return { query: agents, employees };
+  }
+
+  const employees = (members.data ?? []).map((member) => ({
+    id: member.id,
+    name: memberName(member),
+    look: agentAppearance(),
+    to: paths.settings.teamMembers,
+  }));
+
+  return { query: members, employees };
+};
 
 /** The AI employees of the team, each with its face, its page and what it does now. */
 export const useEmployees = () => {
-  const { data: team, isPending, isError } = useAiTeam();
-  const agents = useAgents().data;
+  const { query, employees } = useRoster();
   const stateOf = useEmployeeState();
 
-  const employees = (team ?? []).map((member) => {
-    const agent = agents?.find((row) => row.userId === member.id);
-
-    return {
-      id: member.id,
-      agentId: agent?.id,
-      name: memberName(member),
-      look: agentAppearance(agent),
-      // Its own page for who may open one; the team list for the rest.
-      to: agent ? paths.aiTeam.of(agent.id) : paths.settings.teamMembers,
-      ...stateOf(member.id),
-    };
-  });
-
-  return { loading: isPending, failed: isError, employees };
+  return {
+    // Not `isPending`: a member who may read neither list waits for nothing.
+    loading: query.isLoading,
+    failed: query.isError,
+    employees: employees.map((employee) => ({ ...employee, ...stateOf(employee.id) })),
+  };
 };
 
 export type Employee = ReturnType<typeof useEmployees>['employees'][number];

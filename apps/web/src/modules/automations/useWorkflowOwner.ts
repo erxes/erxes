@@ -14,6 +14,6 @@ export const useWorkflowOwner = () => {
   };
 };
 
-/** Where an AI workflow is listed: its employee's page, or home while it has none. */
+/** Where an AI employee's workflow is listed: its page, or home when the member cannot see it. */
 export const workflowsPath = (owner: { id: string } | undefined) =>
   owner ? paths.aiTeam.tab(owner.id, 'workflows') : paths.home;

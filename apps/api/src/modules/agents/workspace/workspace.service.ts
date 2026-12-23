@@ -1,7 +1,7 @@
 import type { Context } from '@earendil-works/chord/context';
 import type { ToolExecutionApi } from '@earendil-works/pi-durable';
 import { AssistantFileType } from '@erxes/core-contract';
-import { enterScope } from '@erxes/core-db';
+import { enterScope, withOrg } from '@erxes/core-db';
 import { ORPCError } from '@orpc/server';
 import {
   type FileAccessScope,
@@ -16,10 +16,10 @@ import { readFileBytes, storeServerFile } from '~/modules/files/files.service';
 import { indexWorkspaceFile, unindexWorkspaceFile } from './agentFileIndex';
 import { discardQuietly, discardUnlessSaved } from './workspaceDiscard';
 import {
+  dropGone,
   entryAt,
   inferContentType,
   INVALID_WORKSPACE_PATH,
-  isExpired,
   type ListedEntry,
   listedEntry,
   normalizeWorkspaceMime,
@@ -32,7 +32,7 @@ import {
   workspaceFileName,
   workspaceQuotaError,
 } from './workspaceDoc';
-import { entryOf, workspaceView } from './workspaceView';
+import { entryOf, readyIds, workspaceView } from './workspaceView';
 
 const callerAccess = async (scope: FileAccessScope) => {
   const member = await scope.caller();
@@ -97,6 +97,14 @@ const TOO_LARGE = refusal(
   `Workspace files can be at most ${Math.round(WORKSPACE_LIMITS.maxFileBytes / (1024 * 1024))} MB`,
 );
 
+/** The manifest's files stored no more: people delete a chat's files in the agent's Files. */
+const goneFiles = async (orgId: string, files: Readonly<Record<string, WorkspaceEntry>>) => {
+  const ids = Object.values(files).map(({ fileId }) => fileId);
+  const ready = await withOrg(orgId, (tx) => readyIds(tx, ids));
+
+  return new Set(ids.filter((id) => !ready.has(id)));
+};
+
 const writeToWorkspace = async (
   scope: FileAccessScope,
   api: ToolExecutionApi,
@@ -120,7 +128,12 @@ const writeToWorkspace = async (
   if (body.length > WORKSPACE_LIMITS.maxFileBytes) return TOO_LARGE;
 
   const before = await api.snapshot(WorkspaceDoc, context);
-  const preLimit = workspaceQuotaError(before?.files ?? {}, normalized, body.length);
+  const held = { ...before?.files };
+  const gone = await goneFiles(scope.orgId, held);
+
+  dropGone(held, gone);
+
+  const preLimit = workspaceQuotaError(held, normalized, body.length);
 
   if (preLimit) return refusal('WORKSPACE_LIMIT', preLimit);
 
@@ -145,15 +158,14 @@ const writeToWorkspace = async (
   const committed = await api
     .commit(async (tx) => {
       const doc = await tx.doc(WorkspaceDoc);
+
+      dropGone(doc.files, gone);
+
       const limit = workspaceQuotaError(doc.files, normalized, stored.size);
 
       if (limit) return { limit, previousFileId: null };
 
       const previousFileId = entryAt(doc.files, normalized)?.fileId ?? null;
-
-      for (const [at, kept] of Object.entries(doc.files)) {
-        if (isExpired(kept)) delete doc.files[at];
-      }
 
       doc.files[normalized] = entry;
 

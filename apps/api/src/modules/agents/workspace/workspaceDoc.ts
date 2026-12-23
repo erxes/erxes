@@ -165,6 +165,16 @@ const totalBytes = (files: Readonly<Record<string, WorkspaceEntry>>, replacingPa
     0,
   );
 
+/** Takes out the entries that hold nothing now: past their days, or with a file stored no more. */
+export const dropGone = (
+  files: Record<string, WorkspaceEntry>,
+  goneFileIds: ReadonlySet<string>,
+) => {
+  for (const [at, entry] of Object.entries(files)) {
+    if (isExpired(entry) || goneFileIds.has(entry.fileId)) delete files[at];
+  }
+};
+
 export const workspaceQuotaError = (
   files: Readonly<Record<string, WorkspaceEntry>>,
   path: string,

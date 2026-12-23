@@ -142,6 +142,13 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       },
     ]);
     expect((await t.member().assistantWorks.given({})).data).toEqual([]);
+    expect((await t.owner().assistantWorks.given({ status: 'working,needs_you' })).totalCount).toBe(
+      1,
+    );
+    expect((await t.owner().assistantWorks.given({ status: 'done,blocked' })).data).toEqual([]);
+    await expect(t.owner().assistantWorks.given({ status: 'asleep' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
 
     const seenByMember = await workOn(t.member(), 'emp-1');
 

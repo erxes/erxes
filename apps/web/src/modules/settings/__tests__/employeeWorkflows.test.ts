@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { automationOf, button, directReplies, EMPLOYEE, fill, press } from './employee';
+import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 /** The actions the signed-in member may not do. */
@@ -50,7 +50,7 @@ const ANSWERS: Record<string, () => unknown> = {
   }),
   '/core/v1/permissions': () => ({ data: [] }),
   '/core/v1/assistant/models': () => ({ data: [] }),
-  '/core/v1/assistant/works/given': () => ({ data: [] }),
+  '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/automations': () => ({ data: server.automations }),
   '/core/v1/automations/catalog': () => ({
     triggers: [{ type: 'core.customer.created', label: 'Customer created', plugin: null }],

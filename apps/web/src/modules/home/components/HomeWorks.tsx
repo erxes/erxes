@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
-import { useGivenWorks } from '~/modules/assistant/works/useGivenWorks';
+import { useCurrentWorks, useLatestWorks } from '~/modules/assistant/works/useGivenWorks';
 import { WorkOutcome, WorkQuestion, WorkStatus } from '~/modules/assistant/works/WorkParts';
 import { HOME_NS } from '../i18n';
 import { needsMember } from '../needsMember';
@@ -81,24 +81,23 @@ const LatestRow = ({ work, employees }: WorkProps) => (
   </li>
 );
 
-/** A tile of the works given to AI employees that `shows` picks, or what stands in for none. */
+/** A tile of works given to AI employees, or what stands in for none. */
 const WorksCard = ({
   title,
   counted = false,
-  shows,
+  works,
   Row,
   empty,
 }: {
   title: string;
   counted?: boolean;
-  shows: (work: AssistantWorkGiven) => boolean;
+  works: { data: AssistantWorkGiven[] | undefined; isPending: boolean; isError: boolean };
   Row: (props: WorkProps) => ReactNode;
   empty: ReactNode;
 }) => {
   const { t } = useTranslation(HOME_NS);
-  const works = useGivenWorks();
   const { employees } = useEmployees();
-  const rows = (works.data ?? []).filter(shows);
+  const rows = works.data ?? [];
 
   const renderContent = () => {
     if (works.isPending) return <DashboardWidgetListSkeleton />;
@@ -126,12 +125,13 @@ const WorksCard = ({
 /** What AI employees wait for the member with: a question to answer, or work they could not finish. */
 export const HomeNeedsYou = () => {
   const { t } = useTranslation(HOME_NS);
+  const { data, isPending, isError } = useCurrentWorks();
 
   return (
     <WorksCard
       title={t('work.needs')}
       counted
-      shows={needsMember}
+      works={{ data: data?.filter(needsMember), isPending, isError }}
       Row={NeedsRow}
       empty={
         <Empty size="sm">
@@ -148,11 +148,12 @@ export const HomeNeedsYou = () => {
 /** The rest of what AI employees did for the member, the newest first. */
 export const HomeLatestWork = () => {
   const { t } = useTranslation(HOME_NS);
+  const works = useLatestWorks();
 
   return (
     <WorksCard
       title={t('work.latest')}
-      shows={(work) => !needsMember(work)}
+      works={works}
       Row={LatestRow}
       empty={<DashboardWidgetEmptyState>{t('work.latest-empty')}</DashboardWidgetEmptyState>}
     />

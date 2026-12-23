@@ -45,7 +45,7 @@ export const useUploadFiles = (
 
   const upload = async (file: File) => {
     try {
-      const { id } = await uploadFile(file);
+      const { id } = await uploadFile(file, { agentFile: true });
 
       return await orpc.assistant.saveFile.call({
         ...ownerOf(actsAs),

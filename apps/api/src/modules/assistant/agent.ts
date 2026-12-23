@@ -10,6 +10,7 @@ import {
   assistantWorks,
   type Caller,
   caller,
+  type Db,
   enterScope,
   withOrg,
 } from '@erxes/core-db';
@@ -25,7 +26,7 @@ import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugi
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
-import { connectedProviders } from './connectedProviders';
+import { connectedProviders, erxesAiKeyFor, type ProviderKey } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
 import { canManageOrgSkills } from './assistantMemory.service';
@@ -33,7 +34,7 @@ import { assistantMind } from './assistantMind';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
-import { modelsFor } from './providers';
+import { modelsFor, platformManaged } from './providers';
 import { referencesIn } from './references.service';
 import { getSettings } from './settings.service';
 import { trackSubagents } from './subagents.service';
@@ -126,6 +127,28 @@ const usedBySpeaker = (scope: AgentScope, usedBy: UsedBy) => async (): Promise<U
   ...usedBy,
   userId: (await threadOf(scope)).speaker,
 });
+
+/** The platform's key names who a request is for: in a shared chat, whose message is answered now. */
+const keyOfSpeaker = (scope: AgentScope, usedBy: UsedBy, key: ProviderKey) =>
+  platformManaged(key.provider)
+    ? {
+        ...key,
+        current: async () => {
+          const { speaker } = await threadOf(scope);
+
+          return (
+            (await withOrg(scope.orgId, (tx) =>
+              erxesAiKeyFor(tx, scope.orgId, { actorUserId: speaker, usedBy }),
+            )) ?? key
+          );
+        },
+      }
+    : key;
+
+const keysOfRun = async (tx: Db, scope: AgentScope, usedBy: UsedBy) =>
+  (await connectedProviders(tx, { usedBy })).flatMap(({ key }) =>
+    key ? [keyOfSpeaker(scope, usedBy, key)] : [],
+  );
 
 const UI_CHECK = '[UI check]';
 
@@ -236,7 +259,7 @@ export const assistantAgent: Agent = {
           ? { source: 'agent', agentId: own.agent.id, userId: thread.speaker }
           : { source: 'assistant', userId: thread.userId };
 
-        const connected = await connectedProviders(tx, { usedBy });
+        const keys = await keysOfRun(tx, scope, usedBy);
         const mcpLine = await connectedMcpLine(tx);
 
         const mind = await assistantMind(tx, {
@@ -266,8 +289,6 @@ export const assistantAgent: Agent = {
             lastDenial = denial;
           },
         };
-
-        const keys = connected.flatMap(({ key }) => (key ? [key] : []));
 
         const kit = {
           scope,

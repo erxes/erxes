@@ -1,5 +1,5 @@
 import { aiStepOf, useAiWorkflows } from '~/modules/automations/aiWorkflows';
-import { useGivenWorks } from './useGivenWorks';
+import { useCurrentWorks } from './useGivenWorks';
 
 /** What an AI employee does now, the most pressing first; its routines are its active workflows. */
 export interface EmployeeState {
@@ -9,7 +9,7 @@ export interface EmployeeState {
 
 /** Reads any AI employee's state by its user id. */
 export const useEmployeeState = () => {
-  const works = useGivenWorks().data ?? [];
+  const works = useCurrentWorks().data ?? [];
   const workflows = useAiWorkflows().data ?? [];
 
   return (userId: string): EmployeeState => {

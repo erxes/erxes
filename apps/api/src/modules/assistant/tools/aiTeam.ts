@@ -7,7 +7,7 @@ import { lackingMessage, notFound } from '~/http/errors';
 import { StorageBusy } from '~/modules/agents/storage';
 import { describeError, refusal } from '~/modules/apiTools/results';
 
-type Member = Extract<Caller, { type: 'user' }>;
+export type Member = Extract<Caller, { type: 'user' }>;
 
 /** The chat the AI team's tools run in, and the member whose chat it is, read again for each call. */
 export interface TeamScope {

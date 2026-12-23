@@ -160,16 +160,27 @@ const erxesAiKey = (
   };
 };
 
-const erxesAi = async (client: Db, options?: KeyOptions): Promise<ConnectedProvider[]> => {
+/** The key the platform takes for this workspace, signed for who uses it; null when there is none. */
+export const erxesAiKeyFor = async (
+  client: Db,
+  orgId: string,
+  options?: KeyOptions,
+): Promise<ProviderKey | null> => {
   const token = config.saas.platformToken;
 
-  if (!offers('erxes') || !platformManaged('erxes') || !token) return [];
+  if (!offers('erxes') || !platformManaged('erxes') || !token) return null;
 
   const actor = await erxesAiActor(client, options?.actorUserId);
   const ran = await erxesAiRan(client, options?.usedBy);
   const claims = actor || ran ? { ...actor, ...ran } : null;
 
-  return [{ provider: 'erxes', key: erxesAiKey(requestOrgId(), token, claims) }];
+  return erxesAiKey(orgId, token, claims);
+};
+
+const erxesAi = async (client: Db, options?: KeyOptions): Promise<ConnectedProvider[]> => {
+  const key = await erxesAiKeyFor(client, requestOrgId(), options);
+
+  return key ? [{ provider: 'erxes', key }] : [];
 };
 
 const customAuth = ({ api, apiKey }: CustomProvider): Record<string, string> => {

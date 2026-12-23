@@ -3,7 +3,7 @@ import type { AssistantSubagent } from '@erxes/core-contract/assistantEntries';
 import { Sidebar } from 'erxes-ui';
 import { act, createElement } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { AT, EMPLOYEE } from '~/modules/settings/__tests__/employee';
+import { AT, EMPLOYEE, LAST_PAGE } from '~/modules/settings/__tests__/employee';
 import { mount, setUpSettings, unmount } from '~/modules/settings/__tests__/settingsHarness';
 
 vi.mock('@module-federation/enhanced/runtime', () => ({
@@ -19,11 +19,6 @@ vi.mock('~/modules/auth/session', () => ({
     permissions: ['assistant.chat'],
   }),
 }));
-
-const TEAM = [
-  { id: 'user-9', kind: 'agent', email: null, fullName: 'Desk', avatarUrl: null },
-  { id: 'user-10', kind: 'agent', email: null, fullName: 'Sales', avatarUrl: null },
-];
 
 const AGENTS = [
   { ...EMPLOYEE, id: 'agent-9', userId: 'user-9' },
@@ -48,10 +43,10 @@ const subagent = (
 const server = { subagents: [] as AssistantSubagent[], asked: [] as string[] };
 
 const ANSWERS: Record<string, () => unknown> = {
-  '/core/v1/users': () => ({ data: TEAM }),
   '/core/v1/agents': () => ({ data: AGENTS }),
   '/core/v1/assistant/appearance': () => ({ body: 'circle', color: 'ink', expression: 'neutral' }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai', label: 'OpenAI' }] }),
+  '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
   '/core/v1/assistant/subagents': () => ({ data: server.subagents }),
 };
 

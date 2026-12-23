@@ -10,7 +10,7 @@ import {
   requestOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { and, desc, eq, getTableColumns, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { type AgentFilesOwner, filesOwnedBy } from '~/modules/agents/workspace/agentFileIndex';
 import {
@@ -18,7 +18,12 @@ import {
   normalizeWorkspacePath,
   WORKSPACE_FILES,
 } from '~/modules/agents/workspace/workspaceDoc';
-import { discardFile, readFileBytes, readyFilesOfCaller } from '~/modules/files/files.service';
+import {
+  AGENT_FILE_SOURCE,
+  discardFile,
+  readFileBytes,
+  readyFilesOfCaller,
+} from '~/modules/files/files.service';
 import { oneRow } from '~/lib/rows';
 import { teamAgentOf } from './teamAgent';
 import { sharedThread } from './threads.service';
@@ -140,8 +145,21 @@ export const readAgentFile = async (id: string) => {
     : { previewable: false as const, contentType };
 };
 
-/** Discards a stored file once no agent's list names it. */
+/**
+ * Discards a stored file once no agent's list names it, when it was made to be an agent's file. Any
+ * other upload may be in a note, a message or a record too: it only leaves the list.
+ */
 const discardUnlisted = async (client: Db, fileId: string) => {
+  const [owned] = await client
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(eq(files.id, fileId), inArray(files.source, [AGENT_FILE_SOURCE, WORKSPACE_FILES.source])),
+    )
+    .limit(1);
+
+  if (!owned) return;
+
   const [listed] = await client
     .select({ id: agentFiles.id })
     .from(agentFiles)

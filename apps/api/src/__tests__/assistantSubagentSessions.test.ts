@@ -79,14 +79,16 @@ describe('sub-agent sessions', () => {
       .owner()
       .assistant.watch({ id: threadId, conversationId }, { signal: AbortSignal.timeout(5000) });
 
-    for await (const event of events) {
-      if (!('value' in event)) continue;
+    const firstView = async () => {
+      for await (const event of events) if ('value' in event) return event.value;
 
-      expect(textOf(event.value)).toBe('Twelve leads.');
-      expect(JSON.stringify(messagesOf(event.value))).not.toContain('All done.');
+      throw new Error('The conversation sent no view');
+    };
 
-      break;
-    }
+    const shown = await firstView();
+
+    expect(textOf(shown)).toBe('Twelve leads.');
+    expect(JSON.stringify(messagesOf(shown))).not.toContain('All done.');
 
     const { entries } = await t
       .owner()

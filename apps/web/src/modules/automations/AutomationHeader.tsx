@@ -23,6 +23,7 @@ import {
 } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isOnAutomationsPage } from './aiWorkflows';
 import type { AutomationMutations, useAutomationDraft } from './useAutomationEditor';
 import { useWorkflowOwner, workflowsPath } from './useWorkflowOwner';
 import { VersionsPanel } from './VersionsPanel';
@@ -208,12 +209,12 @@ const StaleDraft = ({ draft }: { draft: Draft }) => {
   );
 };
 
-/** The way back to the list it is on: the flows, or its AI employee's workflows. */
+/** The way back to the list it is on: the Automations page, or its AI employee's workflows. */
 const useCrumbs = (automation: Automation) => {
   const { t } = useTranslation('automations');
   const owner = useWorkflowOwner()(automation);
 
-  if (automation.kind === 'flow')
+  if (isOnAutomationsPage(automation))
     return [{ label: t('title', 'Automations'), to: paths.automations.list, icon: IconBolt }];
 
   return [

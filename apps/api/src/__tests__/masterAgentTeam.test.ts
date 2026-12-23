@@ -1,4 +1,4 @@
-import { automations } from '@erxes/core-db';
+import { assistantWorks, automations } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -292,6 +292,34 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
           ],
         });
       }
+
+      // What the work says shows only while who gave it may see what it was written from.
+      const given = {
+        orgId: t.ids.org,
+        recordType: 'hr.employee',
+        askedBy: t.ids.member,
+        agentId: reporter.userId,
+        threadId,
+        status: 'done' as const,
+        result: 'Bat owes 5,000.',
+      };
+
+      await adminDb()
+        .insert(assistantWorks)
+        .values([
+          { ...given, id: 'work-open', recordId: 'r1', visibleWith: ['contacts.view'] },
+          { ...given, id: 'work-hidden', recordId: 'r2', visibleWith: ['org.settings'] },
+        ]);
+
+      const { works } = z
+        .looseObject({ works: z.array(z.looseObject({ id: z.string() })) })
+        .parse(await read(t.member(), {}));
+
+      expect(works.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual([
+        expect.objectContaining({ id: 'work-hidden', status: 'done', result: null }),
+        expect.objectContaining({ id: 'work-open', status: 'done', result: 'Bat owes 5,000.' }),
+      ]);
+      expect(works[0]).not.toHaveProperty('visibleWith');
 
       expect(await read(t.other(), {})).toMatchObject({ ok: false, code: 'NOT_FOUND' });
       expect(await read(t.other(), { threadId })).toMatchObject({ ok: false, code: 'NOT_FOUND' });

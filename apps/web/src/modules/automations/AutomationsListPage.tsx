@@ -23,6 +23,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan, useSession } from '~/modules/auth/session';
 import { FlowActions, NoAutomations } from './AutomationKinds';
 import { DescribeAutomation } from './DescribeAutomation';
+import { isOnAutomationsPage } from './aiWorkflows';
 import { automationsQuery, catalogQuery } from './automationQueries';
 import { countSteps } from './builder/flowChecks';
 import { describeTrigger } from './builder/flowText';
@@ -181,7 +182,7 @@ const AutomationList = ({ automations }: { automations: Automation[] }) => {
   );
 };
 
-/** Automations: what each does, whether it's on. AI workflows are on their employee's page. */
+/** Automations: what each does, whether it's on. An AI workflow is on its employee's page, and here while it has none. */
 export const AutomationsListPage = () => {
   const { t } = useTranslation('automations');
   const canManage = useCan()('automations.manage');
@@ -190,7 +191,7 @@ export const AutomationsListPage = () => {
 
   const automations = useQuery({
     ...automationsQuery(),
-    select: (list) => list.data.filter((automation) => automation.kind === 'flow'),
+    select: (list) => list.data.filter(isOnAutomationsPage),
   });
 
   const create = useMutation(

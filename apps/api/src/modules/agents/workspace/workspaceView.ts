@@ -32,7 +32,7 @@ const uploadedEntries = async (
   ]);
 
 /** The ones still stored: a member may have deleted a chat's file in the agent's Files. */
-const readyIds = async (client: Db, ids: string[]) => {
+export const readyIds = async (client: Db, ids: string[]) => {
   if (!ids.length) return new Set<string>();
 
   const rows = await client

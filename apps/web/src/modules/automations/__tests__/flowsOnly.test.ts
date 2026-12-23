@@ -23,6 +23,7 @@ const WORKFLOW = automationOf();
 
 const ORPHAN = automationOf({
   id: 'orphan',
+  name: 'Nobody does it yet',
   definition: {
     trigger: { kind: 'manual' },
     steps: [{ id: 'ai', type: 'ai', agentId: '', goal: '' }],
@@ -42,7 +43,7 @@ const FLOW = automationOf({
 });
 
 const ANSWERS: Record<string, unknown> = {
-  '/core/v1/automations': { data: [WORKFLOW, FLOW] },
+  '/core/v1/automations': { data: [WORKFLOW, ORPHAN, FLOW] },
   [`/core/v1/automations/${WORKFLOW.id}`]: WORKFLOW,
   [`/core/v1/automations/${ORPHAN.id}`]: ORPHAN,
   '/core/v1/automations/catalog': { triggers: [], actions: [] },
@@ -87,9 +88,10 @@ const remove = () =>
   );
 
 describe('automations', () => {
-  it('lists the flows, and leaves AI workflows to their employee', async () => {
+  it('lists the flows and AI workflows nobody does yet, and leaves the rest to their employee', async () => {
     const page = await open('/automations', 'Welcome note');
 
+    expect(page.textContent).toContain(ORPHAN.name);
     expect(page.textContent).not.toContain(WORKFLOW.name);
     expect(page.querySelector('[role="tablist"]')).toBeNull();
     expect(button('New automation') ?? button('New')).toBeDefined();
@@ -121,9 +123,9 @@ describe('automations', () => {
     );
   });
 
-  it('leads home from an AI workflow nobody does yet', async () => {
-    const page = await open(`/automations/${ORPHAN.id}`, 'Workflows');
+  it('leads from an AI workflow nobody does yet to the list it is on', async () => {
+    const page = await open(`/automations/${ORPHAN.id}`, 'Automations');
 
-    expect(crumbs(page)).toEqual([['Workflows', '/']]);
+    expect(crumbs(page)).toEqual([['Automations', '/automations']]);
   });
 });

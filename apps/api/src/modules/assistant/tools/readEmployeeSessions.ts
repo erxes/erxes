@@ -20,6 +20,7 @@ import { readConversationEntries } from '~/modules/agents/watch';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from '../names';
 import { senderText } from '../threadMembers.service';
 import { listThreads, sharedThread } from '../threads.service';
+import { isResultHidden } from '../works/works.service';
 import {
   asMember,
   clipped,
@@ -27,6 +28,7 @@ import {
   EmployeeRef,
   employeeOrThrow,
   faceOf,
+  type Member,
   type TeamScope,
 } from './aiTeam';
 import { employeeThread } from './employeeThreads';
@@ -71,8 +73,9 @@ const recentRuns = (tx: Db, employeeUserId: string, limit: number) =>
     .orderBy(desc(automationRuns.startedAt))
     .limit(limit);
 
-const recentWorks = (tx: Db, employeeUserId: string, memberId: string, limit: number) =>
-  tx
+/** The works the member gave it; a result only while they hold what it was written with. */
+const recentWorks = async (tx: Db, employeeUserId: string, member: Member, limit: number) => {
+  const works = await tx
     .select({
       id: assistantWorks.id,
       recordName: assistantWorks.recordName,
@@ -80,17 +83,26 @@ const recentWorks = (tx: Db, employeeUserId: string, memberId: string, limit: nu
       status: assistantWorks.status,
       question: assistantWorks.question,
       result: assistantWorks.result,
+      visibleWith: assistantWorks.visibleWith,
       updatedAt: assistantWorks.updatedAt,
     })
     .from(assistantWorks)
-    .where(and(eq(assistantWorks.askedBy, memberId), eq(assistantWorks.agentId, employeeUserId)))
+    .where(
+      and(eq(assistantWorks.askedBy, member.userId), eq(assistantWorks.agentId, employeeUserId)),
+    )
     .orderBy(desc(assistantWorks.updatedAt))
     .limit(limit);
+
+  return works.map(({ visibleWith, ...work }) => ({
+    ...work,
+    result: isResultHidden(member, { visibleWith }) ? null : work.result,
+  }));
+};
 
 const sessionsOf = async (
   tx: Db,
   employee: Employee,
-  { memberId, seesRuns, limit }: { memberId: string; seesRuns: boolean; limit: number },
+  { member, limit }: { member: Member; limit: number },
 ) => {
   const threads = await listThreads(
     tx,
@@ -106,8 +118,8 @@ const sessionsOf = async (
       updatedAt,
       link: employeeLink(employee.id, { thread: id }),
     })),
-    runs: seesRuns ? await recentRuns(tx, employee.userId, limit) : null,
-    works: await recentWorks(tx, employee.userId, memberId, limit),
+    runs: can(member, 'automations.view') ? await recentRuns(tx, employee.userId, limit) : null,
+    works: await recentWorks(tx, employee.userId, member, limit),
   };
 };
 
@@ -207,8 +219,7 @@ export const readEmployeeSessions = (team: TeamScope) =>
         if (!threadId)
           return withOrg(team.orgId, async (tx) =>
             sessionsOf(tx, await employeeOrThrow(tx, agentId), {
-              memberId: member.userId,
-              seesRuns: can(member, 'automations.view'),
+              member,
               limit,
             }),
           );
