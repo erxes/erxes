@@ -130,7 +130,7 @@ test('the assistant keeps employee sessions out of personal history', async ({ p
   await expect(rail.locator(`a[href$="thread=${thread}"]`)).toBeHidden();
 });
 
-test("an employee's files and sub-agent sessions are accessible from old chat links", async ({
+test("an employee's Files tab shares uploads with existing assistant sessions", async ({
   page,
   api,
 }) => {
@@ -141,13 +141,15 @@ test("an employee's files and sub-agent sessions are accessible from old chat li
   const tree = main.getByRole('navigation', { name: 'Files' });
 
   await page.goto(`/ai-team/${id}`);
-  await expect(main.getByRole('tab', { name: 'Files' })).toHaveCount(0);
-  await main.getByRole('button', { name: 'Side panel', exact: true }).click();
+  const files = main.getByRole('tab', { name: 'Files', exact: true });
+  await files.click();
+  await expect(page).toHaveURL(`/ai-team/${id}?tab=files`);
+  await expect(files).toHaveAttribute('aria-selected', 'true');
   await expect(main.getByText('No files yet')).toBeVisible();
   await expectAccessible(page);
 
   await main
-    .getByTestId('canvas')
+    .getByRole('region', { name: `${name}'s files` })
     .locator('input[type="file"]')
     .setInputFiles({
       name: 'playbook.md',
@@ -159,6 +161,12 @@ test("an employee's files and sub-agent sessions are accessible from old chat li
     'aria-pressed',
     'true',
   );
+
+  await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.reload();
+  await expect(files).toHaveAttribute('aria-selected', 'true');
+  await expect(tree.getByRole('button', { name: /playbook\.md/ })).toBeVisible();
 
   const { threadId } = await pastSession(api, userId);
   await page.goto(`/ai-team/${id}?thread=${threadId}`);
@@ -210,6 +218,26 @@ test("an employee's files and sub-agent sessions are accessible from old chat li
   await expectAccessible(page);
   await sheet.getByRole('button', { name: 'Close side panel' }).click();
   await expect(sheet).toBeHidden();
+});
+
+test('on a phone an employee file opens over the file list', async ({ page, api }) => {
+  const name = `Nara ${unique()}`;
+  const { id } = await hire(api, name);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ai-team/${id}`);
+  await page.getByRole('tab', { name: 'Files', exact: true }).click();
+  const region = page.getByRole('region', { name: `${name}'s files` });
+  await expect(region.getByText('No files yet')).toBeVisible();
+  await region.locator('input[type="file"]').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Follow up tomorrow'),
+  });
+  const sheet = page.getByRole('dialog', { name: 'Side panel' });
+  await expect(sheet.getByText('Follow up tomorrow')).toBeVisible();
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Close side panel' }).click();
+  await expect(region.getByRole('button', { name: /notes\.txt/ })).toBeVisible();
 });
 
 test('two people write in one chat with an AI employee, and it says who wrote what', async ({

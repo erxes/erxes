@@ -11,11 +11,13 @@ import { CHAT_LINKS } from '~/modules/assistant/page/usePageChat';
 import { SidepanelProvider } from '~/modules/assistant/sidepanel/sidepanelContext';
 import { useCan } from '~/modules/auth/session';
 import { AgentHeader } from './AgentHeader';
-import { type AgentMode, employeeOf, FILES_LINK, MODE_TABS, modeAt, modesOf } from './agentModes';
+import { type AgentMode, employeeOf, MODE_TABS, modeAt, modesOf } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
 // Each part loads when it opens, so the page starts with its header alone.
 const EmployeeProfile = lazyNamed(() => import('./EmployeeProfile'), 'EmployeeProfile');
+
+const EmployeeFiles = lazyNamed(() => import('./EmployeeFiles'), 'EmployeeFiles');
 
 const TryAgent = lazyNamed(() => import('./TryAgent'), 'TryAgent');
 
@@ -40,11 +42,18 @@ interface ModeProps {
   onTab: (tab: string) => void;
 }
 
-/** The open part of the page: a chat with it, its workflows or settings, or its job. */
+/** The selected tab of the agent's page. */
 const AgentModeView = ({ saved, mode, tab, tryKey, onTab }: ModeProps) => {
   const employee = employeeOf(saved);
 
   if (mode === 'chat') return <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />;
+
+  if (mode === 'files' && employee)
+    return (
+      <SidepanelProvider key={employee.userId}>
+        <EmployeeFiles employee={employee} />
+      </SidepanelProvider>
+    );
 
   if (mode === 'about' && employee)
     return (
@@ -94,29 +103,27 @@ export const AgentPage = () => {
 
   return (
     <PageContainer>
-      <SidepanelProvider key={id} opensOnFiles={tab === FILES_LINK}>
-        <AgentHeader
-          saved={agent.data}
-          manages={manages}
-          modes={modes}
-          mode={mode}
-          onMode={(next) => void setTab(MODE_TABS[next])}
-          onNewTry={() => setTryKey((was) => was + 1)}
-        />
-        <QueryState query={agent} gone={paths.home} className="py-12">
-          {(saved) => (
-            <Suspense fallback={<Spinner className="mx-auto my-12" />}>
-              <AgentModeView
-                saved={saved}
-                mode={mode}
-                tab={tab}
-                tryKey={tryKey}
-                onTab={(next) => void setTab(next)}
-              />
-            </Suspense>
-          )}
-        </QueryState>
-      </SidepanelProvider>
+      <AgentHeader
+        saved={agent.data}
+        manages={manages}
+        modes={modes}
+        mode={mode}
+        onMode={(next) => void setTab(MODE_TABS[next])}
+        onNewTry={() => setTryKey((was) => was + 1)}
+      />
+      <QueryState query={agent} gone={paths.home} className="py-12">
+        {(saved) => (
+          <Suspense fallback={<Spinner className="mx-auto my-12" />}>
+            <AgentModeView
+              saved={saved}
+              mode={mode}
+              tab={tab}
+              tryKey={tryKey}
+              onTab={(next) => void setTab(next)}
+            />
+          </Suspense>
+        )}
+      </QueryState>
     </PageContainer>
   );
 };

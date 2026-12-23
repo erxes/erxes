@@ -18,10 +18,10 @@ import {
  * The side panel of a page's chat. The address names the open sub-agent (`&sub=<conversation>`),
  * so beside the chat its tab follows the address, and the address follows the tab in front.
  */
-const useSidepanelState = (opensOnFiles: boolean) => {
+const useSidepanelState = () => {
   const docked = useMediaQuery('(min-width: 1024px)');
   const [{ thread: threadId, sub }, setLinks] = useQueryStates(CHAT_LINKS);
-  const [kept, setKept] = useState(() => (opensOnFiles ? withTab(CLOSED, FILES_TAB) : CLOSED));
+  const [kept, setKept] = useState(CLOSED);
 
   const state =
     docked && threadId !== null && sub !== null ? withTab(kept, subagentTab(threadId, sub)) : kept;
@@ -82,13 +82,9 @@ type Sidepanel = ReturnType<typeof useSidepanelState>;
 const SidepanelContext = createContext<Sidepanel | null>(null);
 
 /** Holds a page's side panel, for the chat it sits beside and the button in the page's header. */
-export const SidepanelProvider = ({
-  opensOnFiles = false,
-  children,
-}: {
-  opensOnFiles?: boolean;
-  children: ReactNode;
-}) => <SidepanelContext value={useSidepanelState(opensOnFiles)}>{children}</SidepanelContext>;
+export const SidepanelProvider = ({ children }: { children: ReactNode }) => (
+  <SidepanelContext value={useSidepanelState()}>{children}</SidepanelContext>
+);
 
 export const useSidepanel = () => {
   const sidepanel = use(SidepanelContext);

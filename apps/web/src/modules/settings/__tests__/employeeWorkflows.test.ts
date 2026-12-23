@@ -3,7 +3,6 @@ import { createElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { tabsOf } from '~/modules/assistant/__tests__/sidepanelHarness';
 import { automationOf, button, EMPLOYEE, fill, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
@@ -172,7 +171,7 @@ const modes = () => {
 };
 
 describe("the parts of an AI employee's page", () => {
-  it('gives a manager its profile, workflows and settings, with how many workflows are on', async () => {
+  it('gives a manager its profile, files, workflows and settings, with how many workflows are on', async () => {
     server.automations = [
       automationOf(),
       automationOf({ id: 'flow-2', status: 'paused' }),
@@ -180,7 +179,7 @@ describe("the parts of an AI employee's page", () => {
     ];
     await open(PAGE, EMPLOYEE.instructions);
 
-    await vi.waitFor(() => expect(modes()).toEqual(['About', 'Workflows1', 'Settings']));
+    await vi.waitFor(() => expect(modes()).toEqual(['About', 'Files', 'Workflows1', 'Settings']));
 
     await press('Settings');
     await vi.waitFor(() => expect(window.location.search).toBe('?tab=setup'));
@@ -195,6 +194,7 @@ describe("the parts of an AI employee's page", () => {
     expect(page.textContent).toContain('Team role');
     expect(page.textContent).toContain(ROLE_LIMITS);
     expect(page.textContent).not.toContain('API key');
+    expect(modes()).toEqual(['About', 'Files']);
     expect(button('Chat')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
@@ -207,17 +207,6 @@ describe("the parts of an AI employee's page", () => {
     expect(page.textContent).toContain(ROLE_LIMITS);
     expect(page.textContent).not.toContain('API key');
     expect(page.textContent).not.toContain('Sales');
-  });
-
-  it('opens an old link to its files on the profile, with the files in the side panel', async () => {
-    await open(`${PAGE}?tab=files`, EMPLOYEE.instructions);
-
-    await vi.waitFor(() => expect(tabsOf()).toEqual(['[Files]']));
-    expect(
-      [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map(
-        (tab) => tab.textContent,
-      ),
-    ).toEqual(['About', 'About']);
   });
 });
 

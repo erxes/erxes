@@ -95,6 +95,7 @@ const ANSWERS: Record<string, () => unknown> = {
     data: [{ key: 'sales', name: 'Sales', permissions: [], grantablePermissions: [] }],
   }),
   '/core/v1/permissions': () => ({ data: [] }),
+  '/core/v1/assistant/files': () => ({ data: [] }),
   '/core/v1/assistant/providers': () => ({ data: [{ provider: 'openai' }] }),
   '/core/v1/assistant/settings': () => ({
     codeMode: false,
@@ -226,6 +227,18 @@ describe("an AI employee's profile and past sessions", () => {
     expect(page.querySelector('[aria-label^="Model:"]')).toBeNull();
     expect(button('Change its look')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
+  });
+
+  it('opens existing file links directly in Files without requiring management access', async () => {
+    const page = await open('/ai-team/agent-1?tab=files', 'No files yet');
+
+    expect(page.querySelector('[aria-label="Desk\'s files"]')).not.toBeNull();
+    expect(button('Side panel')).toBeUndefined();
+    const selected = page.querySelectorAll('[role="tab"][aria-selected="true"]');
+
+    expect([...selected].map((tab) => tab.textContent)).toEqual(['Files', 'Files']);
+    await press('About');
+    await vi.waitFor(() => expect(page.textContent).toContain(EMPLOYEE.instructions));
   });
 
   it('attaches files but selects no part of a page, as none shows beside it', async () => {

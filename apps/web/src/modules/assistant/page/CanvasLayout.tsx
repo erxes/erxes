@@ -30,8 +30,10 @@ const Loading = () => (
   </div>
 );
 
-/** The chat and the panel side by side, with a handle between them. */
-const Docked = ({ chat, children }: { chat: SidepanelChat; children: ReactNode }) => {
+type LayoutProps = { chat: SidepanelChat | null; children: ReactNode };
+
+/** The main view and the panel side by side, with a handle between them. */
+const Docked = ({ chat, children }: LayoutProps) => {
   const { active } = useSidepanel();
   const [size, setSize] = useAtom(canvasSizeState);
   const panel = useRef<{ resize: (size: string) => void }>(null);
@@ -81,8 +83,8 @@ const Docked = ({ chat, children }: { chat: SidepanelChat; children: ReactNode }
   );
 };
 
-/** The chat alone, with the panel as a sheet over it. */
-const Covered = ({ chat, children }: { chat: SidepanelChat; children: ReactNode }) => {
+/** On narrow screens the panel opens as a sheet. */
+const Covered = ({ chat, children }: LayoutProps) => {
   const { t } = useTranslation('assistant');
   const { active, close } = useSidepanel();
 
@@ -103,6 +105,13 @@ const Covered = ({ chat, children }: { chat: SidepanelChat; children: ReactNode 
       </Sheet>
     </div>
   );
+};
+
+/** The employee's file tree already fills the page. Only previews open in its panel. */
+export const FilePreviewLayout = ({ children }: { children: ReactNode }) => {
+  const Layout = useSidepanel().docked ? Docked : Covered;
+
+  return <Layout chat={null}>{children}</Layout>;
 };
 
 /**

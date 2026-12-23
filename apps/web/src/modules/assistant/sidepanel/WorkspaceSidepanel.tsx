@@ -40,7 +40,7 @@ export interface SidepanelWidth {
   toggle: () => void;
 }
 
-const TopBar = ({ chat, width }: { chat: SidepanelChat; width: SidepanelWidth | null }) => {
+const TopBar = ({ chat, width }: { chat: SidepanelChat | null; width: SidepanelWidth | null }) => {
   const { t } = useTranslation('assistant');
   const { close } = useSidepanel();
 
@@ -48,7 +48,7 @@ const TopBar = ({ chat, width }: { chat: SidepanelChat; width: SidepanelWidth | 
     <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-background px-2">
       <div className="flex min-w-0 flex-1 items-center gap-0.5">
         <SidepanelTabs />
-        <AddPanelMenu threadId={chat.threadId} artifacts={chat.artifacts} />
+        {chat && <AddPanelMenu threadId={chat.threadId} artifacts={chat.artifacts} />}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         {width && (
@@ -71,8 +71,15 @@ const TopBar = ({ chat, width }: { chat: SidepanelChat; width: SidepanelWidth | 
   );
 };
 
-const Panel = ({ tab, chat }: { tab: SidepanelTab; chat: SidepanelChat }) => {
+const Panel = ({ tab, chat }: { tab: SidepanelTab; chat: SidepanelChat | null }) => {
   const { show, closeTab } = useSidepanel();
+
+  if (tab.kind === 'file') {
+    return <FilePanel actsAs={tab.actsAs} fileId={tab.fileId} onDeleted={() => closeTab(tab.id)} />;
+  }
+
+  if (!chat) return null;
+
   const { threadId, actsAs, agentName, artifacts } = chat;
 
   switch (tab.kind) {
@@ -84,10 +91,6 @@ const Panel = ({ tab, chat }: { tab: SidepanelTab; chat: SidepanelChat }) => {
           agentName={agentName}
           onOpen={(file) => show(fileTab(file, actsAs))}
         />
-      );
-    case 'file':
-      return (
-        <FilePanel actsAs={tab.actsAs} fileId={tab.fileId} onDeleted={() => closeTab(tab.id)} />
       );
     case 'subagents':
       return <SubagentsPanel threadId={threadId} />;
@@ -117,7 +120,7 @@ export const WorkspaceSidepanel = ({
   chat,
   width,
 }: {
-  chat: SidepanelChat;
+  chat: SidepanelChat | null;
   width: SidepanelWidth | null;
 }) => {
   const { tabs, active } = useSidepanel();

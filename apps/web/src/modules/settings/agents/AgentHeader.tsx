@@ -1,6 +1,7 @@
 import {
   IconBolt,
   IconChevronLeft,
+  IconFolder,
   IconInfoCircle,
   IconMessageCircle,
   IconPlus,
@@ -12,15 +13,15 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
-import { SidepanelToggle } from '~/modules/assistant/sidepanel/SidepanelToggle';
 import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
-import { type AgentMode, employeeOf } from './agentModes';
+import { type AgentMode } from './agentModes';
 import type { SavedAgent } from './savedAgent';
 
 const useModeLabels = (): Record<AgentMode, string> => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
 
   return {
+    files: t('mode-files', 'Files'),
     chat: t('mode-chat', 'Chat'),
     workflows: t('mode-workflows', 'Workflows'),
     settings: t('mode-settings', 'Settings'),
@@ -30,6 +31,7 @@ const useModeLabels = (): Record<AgentMode, string> => {
 
 const MODE_ICONS: Record<AgentMode, TablerIcon> = {
   chat: IconMessageCircle,
+  files: IconFolder,
   workflows: IconBolt,
   settings: IconSettings,
   about: IconInfoCircle,
@@ -157,7 +159,6 @@ export const AgentHeader = ({
           <PageHeader.End className="shrink-0">
             {mode === 'chat' && <NewTry onNewTry={onNewTry} />}
             {modeTabs && <div className="hidden sm:flex">{modeTabs}</div>}
-            {mode === 'about' && employeeOf(saved) && <SidepanelToggle />}
           </PageHeader.End>
         )}
       </PageHeader>
