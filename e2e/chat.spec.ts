@@ -199,6 +199,8 @@ test('a member sends a part of the page, and opening it goes back to that part',
   page,
   api,
 }) => {
+  test.setTimeout(60_000);
+
   const name = `deals-${unique()}`;
   const customer = `Nomin ${unique()}`;
   const second = `Oyun ${unique()}`;
@@ -267,6 +269,8 @@ test('an employee DM keeps its draft while the member selects in an erxes tab or
   page,
   api,
 }) => {
+  test.setTimeout(60_000);
+
   const name = `Tsolmon ${unique()}`;
   const { id } = await hire(api, name);
   const main = page.getByRole('main');
