@@ -14,6 +14,7 @@ import {
 import type { BankConfig } from '~/modules/integrations/banks/types';
 import {
   type ConnectionRow,
+  connectionFetch,
   connectionsWithSecret,
   keysOf,
 } from '~/modules/integrations/connections';
@@ -61,7 +62,11 @@ export const bankOf = async (id: string) => {
   const row = await withOrg(requestOrgId(), (tx) => connectionOrThrow(tx, id));
   const settings = configOf(row);
 
-  return { row, settings, bank: createBankClient(settings, { cacheKey: row.id }) };
+  return {
+    row,
+    settings,
+    bank: createBankClient(settings, { cacheKey: row.id, ...connectionFetch(row.key) }),
+  };
 };
 
 /**

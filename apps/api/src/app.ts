@@ -168,7 +168,8 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1/saas', limit.token, saasRouter);
   app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
 
-  // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
+  // erxes 3.x file links, at the old path and core's.
+  app.use(['/core/v1/read-file', '/gateway/read-file'], limit.legacyFile);
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);
 
   // Callers outside erxes reaching a plugin for one organisation: their raw bodies, no sign-in.

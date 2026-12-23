@@ -17,6 +17,7 @@ import { INTEGRATIONS } from '~/modules/integrations/registry';
 import { resolveAppTrigger } from '~/modules/integrations/subscriptions';
 import { subjectCompiler } from '~/modules/views/recordFilter';
 import { coreAction } from './actions/catalog';
+import { deniedActionPermission, requireActionPermission } from './actions/context';
 import { REPLY_ACTION } from './actions/reply';
 import { aiProblems } from './aiStep';
 import { automationCatalog } from './automationCatalog';
@@ -81,10 +82,15 @@ const actionProblems = (
   trigger: Trigger,
 ) => {
   const action = catalog.actions.find((item) => item.type === step.action);
-  const owner = coreAction(step.action)?.integration;
+  const core = coreAction(step.action);
+  const owner = core?.integration;
   const notConnected = `Step ${step.id}: ${owner?.name} is not connected: connect it in Settings › Integrations`;
 
   if (!action) return [owner ? notConnected : `Step ${step.id}: unknown action ${step.action}`];
+
+  const permission = deniedActionPermission(core);
+
+  if (permission) return [`Step ${step.id} (${action.label}): your role needs ${permission}`];
 
   const refused = appsNotAllowed(action).map(
     (name) => `Step ${step.id} (${action.label}): your role can't use ${name}`,
@@ -386,8 +392,14 @@ export const definitionProblems = async (client: Db, definition: AutomationDefin
 };
 
 export const checkDefinition = async (client: Db, definition: AutomationDefinition) => {
+  checkActionPermissions(definition);
   const problems = await definitionProblems(client, definition);
   const [first] = problems;
 
   if (first) throw fail('INVALID_AUTOMATION', first, { problems });
 };
+
+export const checkActionPermissions = (definition: AutomationDefinition) =>
+  eachStep(definition.steps, (step) => {
+    if (step.type === 'action') requireActionPermission(coreAction(step.action));
+  });

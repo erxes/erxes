@@ -39,6 +39,8 @@
 (* branch of completeUpload (both drivers refuse a body of another length, *)
 (* files.http.ts:53-64 and storage.ts:290-299), audit rows, several files, *)
 (* and time (any pending row counts as old enough for the prune).          *)
+(* The legacy read-file route rejects this model's core keys; it checks    *)
+(* ready legacy metadata and publication or tenant membership separately.  *)
 (***************************************************************************)
 EXTENDS Naturals
 

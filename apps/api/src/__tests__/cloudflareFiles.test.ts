@@ -1,6 +1,7 @@
-import { files } from '@erxes/core-db';
+import { files, newId } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { SESSION_COOKIE } from '~/http/cookies';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
 import { BUCKET, useCloudflare } from './cloudflare.fixture';
 import { adminDb, useTestDatabase } from './db';
@@ -40,7 +41,26 @@ describe('Cloudflare files', () => {
   const t = useTwoOrgs();
   const cf = useCloudflare();
 
-  const read = (path: string) => fetch(t.url(path), { redirect: 'manual' });
+  const read = (path: string, token?: string) =>
+    fetch(t.url(path), {
+      redirect: 'manual',
+      headers: token ? { cookie: `${SESSION_COOKIE}=${token}` } : {},
+    });
+
+  const registerLegacy = (key: string, isPublic: boolean) =>
+    adminDb().insert(files).values({
+      id: newId(),
+      orgId: t.ids.org,
+      key,
+      name: key,
+      contentType: 'image/png',
+      storage: 'cloudflare',
+      size: 3,
+      status: 'ready',
+      public: isPublic,
+      actorType: 'user',
+      actorId: t.ids.owner,
+    });
 
   const downloadOf = async (id: string) => (await t.member().files.get({ id })).downloadUrl ?? '';
 
@@ -120,19 +140,39 @@ describe('Cloudflare files', () => {
 
   describe('erxes 3.x read-file links', () => {
     it('reads its bucket in place, without sign-in, at its path and core’s', async () => {
-      cf.r2.set('a1B2c3report.pdf', Buffer.from('%PDF'));
+      const key = 'a1B2c3logo.png';
+      cf.r2.set(key, Buffer.from('png'));
+      await registerLegacy(key, true);
 
       for (const prefix of ['/core/v1', '/gateway']) {
-        const response = await read(`${prefix}/read-file?key=a1B2c3report.pdf`);
+        const response = await read(`${prefix}/read-file?key=${key}`);
 
         expect(response.status).toBe(302);
-        expect(response.headers.get('location')).toBe(`${cf.base()}/r2/a1B2c3report.pdf`);
+        expect(response.headers.get('location')).toBe(`${cf.base()}/r2/${key}`);
       }
+    });
+
+    it('requires a session from the owning organisation to read a private legacy key', async () => {
+      const key = 'a1B2c3private.png';
+      const path = `/gateway/read-file?key=${key}`;
+      cf.r2.set(key, Buffer.from('png'));
+
+      expect((await read(path, await t.token())).status).toBe(404);
+      await registerLegacy(key, false);
+      expect((await read(path)).status).toBe(404);
+      expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(404);
+      const saved = await read(path, await t.token());
+
+      expect(saved.status).toBe(302);
+      expect(saved.headers.get('location')).toBe(`${cf.base()}/r2/${key}`);
     });
 
     it('reads its images from Cloudflare Images, resized, and falls back to R2', async () => {
       cf.images.set(`${BUCKET}/x9Y8photo.jpg`, Buffer.from('jpg'));
       cf.r2.set('k7L6old.png', Buffer.from('png'));
+      await registerLegacy('x9Y8photo.jpg', true);
+      await registerLegacy(`${BUCKET}/x9Y8photo.jpg`, true);
+      await registerLegacy('k7L6old.png', true);
 
       const resized = await read('/core/v1/read-file?key=x9Y8photo.jpg&width=300');
 

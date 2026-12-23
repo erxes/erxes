@@ -169,6 +169,7 @@ describe('HiPay driver', () => {
 
       expect(failed.status).toBe(status);
       expect(failed.message).toMatch(/^HiPay \/checkout\/get\/0 answered 40/);
+      expect(failed.message).toBe(`HiPay /checkout/get/0 answered ${status}`);
     }
   });
 

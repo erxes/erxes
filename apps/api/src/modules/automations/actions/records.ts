@@ -45,6 +45,7 @@ const tagFields = [
 export const RECORD_ACTIONS: CoreAction[] = [
   {
     type: 'core.customer.update',
+    permission: 'contacts.edit',
     label: 'Update the customer',
     description: 'Set fields of the customer the event is about',
     subject: 'customer',
@@ -74,6 +75,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.company.update',
+    permission: 'contacts.edit',
     label: 'Update the company',
     description: 'Set fields of the company the event is about',
     subject: 'company',
@@ -92,6 +94,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.customer.tag',
+    permission: 'contacts.edit',
     label: 'Tag the customer',
     description: 'Add or remove tags',
     subject: 'customer',
@@ -106,6 +109,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.company.tag',
+    permission: 'contacts.edit',
     label: 'Tag the company',
     description: 'Add or remove tags',
     subject: 'company',
@@ -120,6 +124,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.note.add',
+    permission: 'contacts.edit',
     label: 'Add a note',
     description: "Write a note on the customer's or company's timeline",
     subject: 'any',
@@ -144,6 +149,7 @@ export const RECORD_ACTIONS: CoreAction[] = [
   },
   ...(['customer', 'company'] as const).map((subject): CoreAction => ({
     type: `core.${subject}.set_data_value`,
+    permission: 'contacts.edit',
     label: 'Set a field',
     description: `Write a value into one of the ${subject}’s fields`,
     subject,

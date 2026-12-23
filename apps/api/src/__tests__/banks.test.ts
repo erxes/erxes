@@ -5,6 +5,11 @@ import { adminDb, useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { useTwoOrgs } from './support';
 
+vi.mock(import('~/lib/outbound'), async (load) => ({
+  ...(await load()),
+  fetchOutbound: () => (input, init) => globalThis.fetch(input, init),
+}));
+
 /** TDB's corporate gateway; its domestic transfers are refused for lack of funds. */
 const tdb = fakeGateway([
   ['/oauth2/token', { success: true, data: { token: 'tt' } }],

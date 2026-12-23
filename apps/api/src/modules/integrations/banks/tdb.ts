@@ -100,7 +100,10 @@ const txn = (item: z.infer<typeof Txn>, currency: string): StatementLine => {
 
 /** TDB's corporate gateway (OAuth client credentials). */
 const tdbApi = (config: TdbBankConfig, options: BankOptions) => {
-  const send = gatewayHttp(NAME, config.apiUrl.replace(/\/$/u, ''), options);
+  const send = gatewayHttp(NAME, config.apiUrl.replace(/\/$/u, ''), {
+    ...options,
+    hideErrorBody: true,
+  });
 
   const cache = tokenCache(`tdb-cg:${options.cacheKey ?? config.clientId}`, async () => {
     const answer = parse(

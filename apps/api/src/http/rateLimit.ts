@@ -85,7 +85,22 @@ const appLimits = () => ({
 });
 
 /** The app's limits, on the database `configureDb()` set up. */
+const fileLimits = () => ({
+  legacyFile: rateLimit({
+    windowSeconds: 60,
+    max: 300,
+    key: (req) => (req.method === 'GET' || req.method === 'HEAD' ? `legacy-file:${ip(req)}` : null),
+  }),
+  /** Uploads through signed links: 120 a minute per address. */
+  upload: rateLimit({
+    windowSeconds: 60,
+    max: 120,
+    key: (req) => (req.method === 'PUT' ? `upload:${ip(req)}` : null),
+  }),
+});
+
 export const createRateLimits = () => ({
+  ...fileLimits(),
   /** Sign-in and first-run setup: 20 a minute per address. */
   signIn: rateLimit({
     windowSeconds: 60,
@@ -175,11 +190,5 @@ export const createRateLimits = () => ({
     windowSeconds: 60,
     max: 300,
     key: (req) => (req.method === 'GET' || req.method === 'HEAD' ? `artifact:${ip(req)}` : null),
-  }),
-  /** Uploads through signed links: 120 a minute per address. */
-  upload: rateLimit({
-    windowSeconds: 60,
-    max: 120,
-    key: (req) => (req.method === 'PUT' ? `upload:${ip(req)}` : null),
   }),
 });

@@ -1,7 +1,10 @@
+import { files, withOrg, withSystem } from '@erxes/core-db';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
-import { Router } from 'express';
+import { and, eq } from 'drizzle-orm';
+import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
+import { memberOf, sessionClaims } from '~/http/auth';
 import { notFound } from '~/http/errors';
 import { imageAddress } from './cloudflare';
 import { canShowInline, isCoreKey, storage } from './storage';
@@ -9,9 +12,8 @@ import { canShowInline, isCoreKey, storage } from './storage';
 /**
  * erxes 3.x file links, `<api>/read-file?key=<key>&width=<px>`: in records
  * and text brought over from it, and in emails it sent. They read the bucket
- * erxes 3.x wrote to, in place. As in 3.x there is no sign-in (emails and the
- * messenger load them); the key's random part keeps a file private. Keys of
- * files core stored itself are refused: those go through the signed-in download.
+ * erxes 3.x wrote to, in place. Only registered public files open without sign-in.
+ * Keys of files core stored itself are refused: those go through the signed-in download.
  */
 export const legacyFilesRouter = Router();
 
@@ -79,11 +81,40 @@ const fromBucket = async (query: z.infer<typeof Query>) => {
   });
 };
 
+const readyKey = (key: string) => and(eq(files.key, key), eq(files.status, 'ready'));
+
+const canRead = async (req: Request, key: string) => {
+  const [row] = await withSystem('legacy file lookup', (tx) =>
+    tx
+      .select({ public: files.public, orgId: files.orgId })
+      .from(files)
+      .where(readyKey(key))
+      .limit(1),
+  );
+
+  if (!row || row.public) return row?.public ?? false;
+
+  const claims = await sessionClaims(req);
+
+  if (
+    claims?.orgId !== row.orgId ||
+    !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))
+  )
+    return false;
+
+  const [owned] = await withOrg(claims.orgId, (tx) =>
+    tx.select({ id: files.id }).from(files).where(readyKey(key)).limit(1),
+  );
+
+  return Boolean(owned);
+};
+
 legacyFilesRouter.get('/read-file', async (req, res) => {
   const query = Query.safeParse(req.query).data;
 
-  const address =
-    query && ((await fromImages(query.key, query.width)) ?? (await fromBucket(query)));
+  if (!query || !(await canRead(req, query.key))) throw notFound('File');
+
+  const address = (await fromImages(query.key, query.width)) ?? (await fromBucket(query));
 
   if (!address) throw notFound('File');
 

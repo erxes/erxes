@@ -320,6 +320,8 @@ const followed = async (
 
   await response.body?.cancel();
 
+  if (request.redirect === 'error') throw new OutboundError('redirects are not allowed');
+
   const next = new URL(location, url).toString();
   const asGet = response.status === 303 || request.method === 'POST';
 

@@ -1,7 +1,8 @@
 import type { ActionInfo } from '@erxes/core-contract';
 import type { ContentType, Db } from '@erxes/core-db';
 import { z } from 'zod';
-import { fail } from '~/http/errors';
+import { callerCan } from '~/http/access';
+import { fail, notAllowed } from '~/http/errors';
 import type { RunContext, SubjectRef } from '../runs';
 
 /**
@@ -36,12 +37,23 @@ export interface ActionContext extends CallContext {
  */
 export type CoreAction = ActionSpec & {
   type: string;
+  permission?: 'contacts.edit' | 'contacts.view';
   /** The integration it belongs to (`qpay`): listed only while that integration is connected. */
   integration?: { key: string; name: string };
 } & (
     | { run: (ctx: ActionContext) => Promise<unknown> }
     | { call: (ctx: CallContext) => Promise<unknown>; slow?: true }
   );
+
+export const deniedActionPermission = (action: CoreAction | undefined) =>
+  action?.permission && !callerCan(action.permission) ? action.permission : null;
+
+export const requireActionPermission = (action: CoreAction | undefined) => {
+  const permission = deniedActionPermission(action);
+
+  if (permission)
+    throw notAllowed(permission, `Your role can't run this action without ${permission}`);
+};
 
 /** The options of a `select` input. */
 export type ActionChoices = NonNullable<ActionInfo['fields'][number]['options']>;

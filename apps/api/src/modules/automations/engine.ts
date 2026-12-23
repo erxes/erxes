@@ -12,7 +12,7 @@ import { defineJob } from '~/modules/jobs/jobs';
 import type { AutomationStep } from '@erxes/core-contract';
 import { coreAction } from './actions/catalog';
 import { type AiStep, aiGoal, askEmployee } from './aiStep';
-import { type CallContext, text } from './actions/context';
+import { type CallContext, requireActionPermission, text } from './actions/context';
 import { pluginForAction, runPluginAction } from './actions/plugin';
 import { automationChecker } from './conditionCheck';
 import { type Cursor, enterArm, nextCursor, sameCursor, stepAt } from './cursor';
@@ -206,7 +206,15 @@ const prepareAction = async (
 const actionSender = async (tx: Db, ctx: CallContext, type: string) => {
   const action = coreAction(type);
 
-  if (action && 'call' in action) return { send: () => action.call(ctx), learns: false };
+  if (action && 'call' in action)
+    return {
+      send: async () => {
+        requireActionPermission(action);
+
+        return action.call(ctx);
+      },
+      learns: false,
+    };
 
   const plugin = await pluginForAction(tx, type);
 
