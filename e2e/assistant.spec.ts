@@ -98,7 +98,9 @@ test('closing a tab keeps the conversation; deleting asks first', async ({ page 
 
 test('a reply links each customer it lists, and a link shows the customer in place of the chat', async ({
   page,
+  api,
 }) => {
+  await api.customers.create({ firstName: 'Nomin', lastName: `Bat-${unique()}` });
   await page.goto('/');
   await page.getByRole('button', { name: 'Assistant', exact: true }).click();
 

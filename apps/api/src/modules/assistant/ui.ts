@@ -55,6 +55,16 @@ send = Button(Text("Next"), "primary", Event("pick_channel", {channel: $/form/ch
 surface("connect-fal")
 root = Connect("mcp", "https://mcp.fal.ai/mcp-relay", "Fal.ai")
 </a2ui>`,
+  `## Monday lead report
+
+Lead Reporter is hired and starts next Monday.
+
+<a2ui>
+surface("monday-lead-report")
+root = Column([employee, next])
+employee = AgentCard("m4Tz8rW1yH6JpKq3C", "Lead Reporter", "Sums up last week's new leads", "active", "Every Mon · 09:00", "Mon 12 Oct, 09:00", _, "squircle", "teal", "happy")
+next = Suggestions(["Run it now", "Send it on Fridays too"])
+</a2ui>`,
 ];
 
 export const uiFormat = () => processor().promptSnippet;

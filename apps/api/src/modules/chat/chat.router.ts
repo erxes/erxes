@@ -98,7 +98,7 @@ export const chatRouter = {
     updateMembership(db(), input),
   ),
   markRead: scoped.chat.markRead.handler(({ input }) => markRead(db(), input)),
-  typing: scoped.chat.typing.handler(({ input }) => sendTyping(db(), input.id)),
+  typing: scoped.chat.typing.handler(({ input }) => sendTyping(db(), input)),
   settings: scoped.chat.settings.handler(() => chatSettings(db())),
   updateSettings: scoped.chat.updateSettings.handler(({ input }) =>
     updateChatSettings(db(), input),

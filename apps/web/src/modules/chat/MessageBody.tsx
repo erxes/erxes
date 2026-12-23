@@ -7,6 +7,7 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
@@ -15,8 +16,7 @@ const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
   'Markdown',
 );
 
-// A file's card draws reports and tables with the assistant's code and words, fetched with the
-// first message that has one.
+// A file's row has the assistant's look and words, fetched with the first message that has one.
 const ArtifactRow = lazyNamed(async () => {
   const [card] = await Promise.all([
     import('~/modules/assistant/artifacts/ArtifactCard'),
@@ -26,17 +26,13 @@ const ArtifactRow = lazyNamed(async () => {
   return card;
 }, 'ArtifactRow');
 
-/** The reports, tables and documents an AI employee made with its answer. */
+/** The reports, tables and documents an AI employee made with its answer: each opens beside it. */
 const MessageArtifacts = ({ message }: { message: ChatMessage }) =>
   message.artifacts.length > 0 && (
-    <Suspense fallback={<Skeleton className="h-32 w-full max-w-md" />}>
-      <div className="flex max-w-xl flex-col gap-2">
-        {message.artifacts.map((artifact, index) => (
-          <ArtifactRow
-            key={`${message.id}-${artifact.filename}`}
-            artifact={artifact}
-            rowKey={`${message.id}:${index}`}
-          />
+    <Suspense fallback={<Skeleton className="h-14 w-full max-w-md" />}>
+      <div className="flex flex-col gap-2">
+        {filesOf(message).map(({ key, artifact }) => (
+          <ArtifactRow key={key} artifact={artifact} rowKey={key} />
         ))}
       </div>
     </Suspense>

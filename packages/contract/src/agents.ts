@@ -20,6 +20,9 @@ import {
   ApiKeyAreas,
   ApiKeyIntegrations,
   ApiKeyPlugins,
+  AssistantAvatarBody,
+  AssistantAvatarColor,
+  AssistantAvatarExpression,
   InviteRole,
   PluginName,
 } from './values';
@@ -181,6 +184,9 @@ export const AgentSettings = z.object({
   inTeam: z.boolean(),
   /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
   monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
+  avatarBody: AssistantAvatarBody,
+  avatarColor: AssistantAvatarColor,
+  avatarExpression: AssistantAvatarExpression,
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
@@ -203,6 +209,10 @@ export const NewAgent = AgentSettings.extend({
   memory: AgentSettings.shape.memory.default(true),
   inTeam: AgentSettings.shape.inTeam.default(false),
   monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
+  /** Left out: core picks a look its teammates don't have yet. */
+  avatarBody: AgentSettings.shape.avatarBody.optional(),
+  avatarColor: AgentSettings.shape.avatarColor.optional(),
+  avatarExpression: AgentSettings.shape.avatarExpression.optional(),
   template: AgentTemplate.nullable().default(null),
   role: InviteRole.default('member'),
   access: AgentAccess.optional(),
@@ -287,7 +297,7 @@ export const agentsContract = {
       path: '/agents/{id}',
       summary: 'Change an agent',
       description:
-        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
+        'Change its name, instructions, model, avatar, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),

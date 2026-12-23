@@ -48,6 +48,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.xml': 'application/xml',
   '.html': 'text/html',
+  '.report': 'application/vnd.erxes.report',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.pdf': 'application/pdf',
@@ -163,6 +164,16 @@ const totalBytes = (files: Readonly<Record<string, WorkspaceEntry>>, replacingPa
     (sum, [path, entry]) => (path === replacingPath || isExpired(entry) ? sum : sum + entry.size),
     0,
   );
+
+/** Takes out the entries that hold nothing now: past their days, or with a file stored no more. */
+export const dropGone = (
+  files: Record<string, WorkspaceEntry>,
+  goneFileIds: ReadonlySet<string>,
+) => {
+  for (const [at, entry] of Object.entries(files)) {
+    if (isExpired(entry) || goneFileIds.has(entry.fileId)) delete files[at];
+  }
+};
 
 export const workspaceQuotaError = (
   files: Readonly<Record<string, WorkspaceEntry>>,

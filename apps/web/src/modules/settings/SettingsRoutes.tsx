@@ -1,5 +1,5 @@
 import { CONNECTION_CONTENT_TYPE } from 'erxes-ui';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
@@ -12,7 +12,6 @@ import { EventDeliveryPage } from './event-delivery/EventDeliveryPage';
 import { FileUploadSettingsPage } from './file-upload/FileUploadSettingsPage';
 import { GeneralSettingsPage } from './general/GeneralSettingsPage';
 import { PluginsSettingsPage } from './plugins/PluginsSettingsPage';
-import { RolesSettingsPage } from './roles/RolesSettingsPage';
 import { WebhooksSettingsPage } from './webhooks/WebhooksSettingsPage';
 import { LicensePage } from './license/LicensePage';
 import { PlanPage } from './plan/PlanPage';
@@ -21,6 +20,8 @@ import { ProfileSettingsPage } from './profile/ProfileSettingsPage';
 import { SecuritySettingsPage } from './profile/SecuritySettingsPage';
 import { SettingsLayout } from './SettingsLayout';
 import { TeamMemberSettingsRoutes } from './team-members/TeamMemberSettingsRoutes';
+
+const RolesSettingsPage = lazyNamed(() => import('./roles/RolesSettingsPage'), 'RolesSettingsPage');
 
 const DataModelRoutes = lazyNamed(
   () => import('~/modules/dataExtensions/settings/DataModelRoutes'),
@@ -47,10 +48,16 @@ const AssistantAppearancePage = lazyNamed(
   'AssistantAppearancePage',
 );
 
-// Fetched on first visit: few members open these, so they stay out of settings' chunk.
-const AgentsPage = lazyNamed(() => import('./agents/AgentsPage'), 'AgentsPage');
-const NewAgentPage = lazyNamed(() => import('./agents/NewAgentPage'), 'NewAgentPage');
-const AgentPage = lazyNamed(() => import('./agents/AgentPage'), 'AgentPage');
+/**
+ * AI employees moved from Settings to Home's rail. Notifications sent before hold the old
+ * address (`/settings/agents/<id>`, and `new`), so it opens the page where it is now.
+ */
+const ToAiEmployee = () => {
+  const { id = '' } = useParams();
+  const { search } = useLocation();
+
+  return <Navigate to={{ pathname: paths.aiTeam.of(id), search }} replace />;
+};
 
 const StructurePage = lazyNamed(() => import('./structure/StructurePage'), 'StructurePage');
 
@@ -174,9 +181,8 @@ export const SettingsRoutes = () => (
       <Route path="profile" element={<ProfileSettingsPage />} />
       <Route path="security" element={<SecuritySettingsPage />} />
       <Route path="assistant-model" element={<AssistantModelPage />} />
-      <Route path="agents" element={<AgentsPage />} />
-      <Route path="agents/new" element={<NewAgentPage />} />
-      <Route path="agents/:id" element={<AgentPage />} />
+      <Route path="agents" element={<Navigate to={paths.home} replace />} />
+      <Route path="agents/:id" element={<ToAiEmployee />} />
       <Route path="assistant-look" element={<AssistantAppearancePage />} />
       <Route path="assistant-connectors" element={<ConnectorsPage />} />
       <Route path="assistant-memory" element={<AssistantMemoryPage />} />

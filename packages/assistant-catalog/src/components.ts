@@ -227,6 +227,37 @@ export const SuggestionsApi = {
     ),
 };
 
+const AGENT_CARD_STATUSES = ['active', 'working', 'needs_you', 'paused', 'idle'] as const;
+
+export const AgentCardApi = {
+  name: 'AgentCard',
+  schema: z
+    .object({
+      agentId: z
+        .string()
+        .describe('The AI employee id from listAiTeam, scheduleTask or delegateTask.'),
+      name: CommonSchemas.DynamicString.describe('The AI employee name.'),
+      role: CommonSchemas.DynamicString.optional().describe('One short line of what it does.'),
+      status: z
+        .enum(AGENT_CARD_STATUSES)
+        .optional()
+        .describe('How its work stands now, as a tool returned it.'),
+      schedule: CommonSchemas.DynamicString.optional().describe(
+        'Short schedule or trigger label, e.g. "Every Mon · 09:00".',
+      ),
+      nextRun: CommonSchemas.DynamicString.optional().describe(
+        'When it runs next, the time alone with no "Next:" before it, e.g. "Mon 09:00 UTC".',
+      ),
+      threadId: z.string().optional().describe('Optional chat thread id to open directly.'),
+      avatarBody: z.string().optional().describe('avatarBody as the tool returned it.'),
+      avatarColor: z.string().optional().describe('avatarColor as the tool returned it.'),
+      avatarExpression: z.string().optional().describe('avatarExpression as the tool returned it.'),
+    })
+    .describe(
+      'One AI employee, with links to its chat and its workflows. Show one for each you hire, schedule or hand work to, with what the tool returned.',
+    ),
+};
+
 export const CONNECT_KINDS = ['integration', 'mcp'] as const;
 
 export const ConnectApi = {

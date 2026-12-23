@@ -14,6 +14,7 @@ const step = (status: Step['status'], fields: Partial<Step> = {}): Step => ({
   query: null,
   url: null,
   mcp: null,
+  conversationId: null,
   status,
   input: {},
   output: null,

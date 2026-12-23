@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { orpc } from '@erxes/core-contract/client';
+import { forwardPaging, useEveryPage } from '~/lib/cursorList';
 
 // Home reads the same procedures as Contacts and Team members, so their
 // invalidations refresh these too.
@@ -72,6 +73,20 @@ export const useRecentCompanies = () =>
       select: (page) => page.data,
       staleTime: STALE_TIME,
     }),
+  );
+
+/** Every AI employee as a member of the team, for who sees the team but may chat with no agent. */
+export const useAiMembers = (enabled: boolean) =>
+  useEveryPage(
+    useInfiniteQuery(
+      orpc.users.list.infiniteOptions({
+        ...forwardPaging(100, { keepPages: true }),
+        input: (page) => ({ ...page, status: 'active', kind: 'agent' }),
+        select: ({ pages }) => pages.flatMap((page) => page.data),
+        staleTime: STALE_TIME,
+        enabled,
+      }),
+    ),
   );
 
 export const useHomeTeamMembers = () =>

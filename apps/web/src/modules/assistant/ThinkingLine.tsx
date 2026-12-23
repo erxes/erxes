@@ -1,4 +1,5 @@
 import { use, useEffect, useRef, useState } from 'react';
+import { AgentBloub } from './AgentBloub';
 import { AgentTile } from './AgentParts';
 import { AssistantAvatar } from './AssistantAvatar';
 import { ChatAgentContext } from './chatAgent';
@@ -38,6 +39,8 @@ const useSteadyLabel = (label: string) => {
 
 const Mark = () => {
   const agent = use(ChatAgentContext);
+
+  if (agent?.face) return <AgentBloub appearance={agent.face} size="xs" state="thinking" />;
 
   return agent ? (
     <AgentTile agent={agent} size="sm" className="animate-pulse" />

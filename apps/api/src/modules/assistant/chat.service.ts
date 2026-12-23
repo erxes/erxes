@@ -1,11 +1,10 @@
 import { completeSimple } from '@earendil-works/pi-ai/compat';
-import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable';
-import type { AssistantSendRequest } from '@erxes/core-contract';
+import type { AssistantMessagePart, AssistantSendRequest } from '@erxes/core-contract';
 import type { AssistantEntriesQuery } from '@erxes/core-contract/assistantEntries';
 import { assistantThreads, caller, type Db, newId, requestOrgId, withOrg } from '@erxes/core-db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { fail } from '~/http/errors';
+import { fail, notFound } from '~/http/errors';
 import { logger } from '~/logger';
 import { startRun } from '~/modules/agents/agentRun';
 import { removeAgent, stopAgent } from '~/modules/agents/host';
@@ -21,9 +20,11 @@ import { pickedModelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
 import { refuseModelChoice } from './locked';
 import { lockedEntries, lockedEvents } from './lockedView';
-import { modelOf, runAuth, sanitizeProviderMessage } from './providers';
+import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
+import { conversationIn, stopSubagents } from './subagents.service';
 import { teamAgentOf } from './teamAgent';
-import { findThread, openThread, removeThread } from './threads.service';
+import { isShared, noteMessage, senderOf, senderPart } from './threadMembers.service';
+import { findThread, openThread, removableThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
 const TITLE_INSTRUCTIONS =
@@ -38,8 +39,13 @@ const StoredParts = z.array(z.json());
 
 type Thread = typeof assistantThreads.$inferSelect;
 
-const createThread = async (client: Db, { plugin, agentKey, instance }: AssistantSendRequest) => {
+const createThread = async (
+  client: Db,
+  { plugin, agentKey, instance, actsAs }: AssistantSendRequest,
+) => {
   const userId = caller('user').userId;
+
+  if (actsAs) return openThread(client, { userId, actsAs });
 
   if (!plugin || !agentKey || !instance) return openThread(client, { userId });
 
@@ -56,7 +62,10 @@ const threadAgent = ({ id, orgId, plugin, agentKey, instance }: Thread) =>
       }
     : { agent: agentNamed(ASSISTANT_AGENT), scope: { orgId, key: id } };
 
-const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+/** The tokens count for the member who sends the message, in a shared chat too. */
+const threadUsedBy = ({ plugin, agentKey }: Thread, employeeId?: string): UsedBy => {
+  const { userId } = caller('user');
+
   if (employeeId) return { source: 'agent', agentId: employeeId, userId };
 
   return plugin && agentKey
@@ -64,10 +73,29 @@ const threadUsedBy = ({ userId, plugin, agentKey }: Thread, employeeId?: string)
     : { source: 'assistant', userId };
 };
 
-const threadEmployee = async (client: Db, threadId: string) => {
-  const { actsAs } = await findThread(client, threadId);
+/**
+ * The AI employee the message goes to, if any. A new chat needs one that is active; a chat with
+ * one who left goes on, and its run says they are gone.
+ */
+const employeeOf = async (client: Db, { threadId, actsAs }: AssistantSendRequest) => {
+  const userId = threadId ? (await findThread(client, threadId)).actsAs : actsAs;
+  const found = userId ? await teamAgentOf(client, userId) : undefined;
 
-  return actsAs ? (await teamAgentOf(client, actsAs))?.agent : undefined;
+  if (!threadId && userId && !found) throw notFound('Agent');
+
+  return found?.agent;
+};
+
+type Employee = Awaited<ReturnType<typeof employeeOf>>;
+
+/** The model the member picked, else the AI employee's own while its provider is offered. */
+const modelAsked = ({ provider, model }: AssistantSendRequest, employee: Employee) => {
+  const own = employee?.provider && !offers(employee.provider) ? undefined : employee;
+
+  return {
+    provider: provider ?? own?.provider ?? undefined,
+    model: model ?? (provider ? undefined : (own?.model ?? undefined)),
+  };
 };
 
 const cleanTitle = (text: string) =>
@@ -137,30 +165,29 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   const contents = await readContents(orgId, [...turn.files, ...turn.snapshots]);
 
   const { threadId } = request;
-  const employee = threadId && (await withOrg(orgId, (tx) => threadEmployee(tx, threadId)));
+  const employee = await withOrg(orgId, (tx) => employeeOf(tx, request));
 
   if (employee) await refuseOverLimit(orgId, { ...employee, inTeam: true });
 
   const { thread, usedBy, picked, parts } = await withOrg(orgId, async (tx) => {
     const row = threadId ? await findThread(tx, threadId) : await createThread(tx, request);
-    const ran = threadUsedBy(row, employee ? employee.id : undefined);
-
-    const usable = await pickedModelKey(tx, {
-      provider: request.provider,
-      model: request.model,
-      usedBy: ran,
-    });
+    const ran = threadUsedBy(row, employee?.id);
+    const usable = await pickedModelKey(tx, { ...modelAsked(request, employee), usedBy: ran });
 
     await tx
       .update(assistantThreads)
       .set({ updatedAt: sql`now()` })
       .where(eq(assistantThreads.id, row.id));
 
+    const sender: AssistantMessagePart[] = isShared(row)
+      ? [senderPart(await senderOf(tx, caller('user').userId))]
+      : [];
+
     return {
       thread: row,
       usedBy: ran,
       picked: usable,
-      parts: await withTurnContext(tx, row.id, request.message.parts, turn),
+      parts: [...sender, ...(await withTurnContext(tx, row.id, request.message.parts, turn))],
     };
   });
 
@@ -198,6 +225,9 @@ export const sendMessage = async (request: AssistantSendRequest) => {
     throw error;
   });
 
+  if (isShared(thread))
+    await withOrg(orgId, (tx) => noteMessage(tx, thread.id, caller('user').userId));
+
   if (thread.title === null) {
     const prompt = parts
       .flatMap((part) =>
@@ -214,18 +244,34 @@ export const sendMessage = async (request: AssistantSendRequest) => {
   return { threadId: thread.id };
 };
 
-/** The thread's conversation as it commits; see `watchConversation`. */
-export async function* watchThread(id: string, signal: AbortSignal) {
-  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
-  const { agent, scope } = threadAgent(thread);
+type Followed = Pick<AssistantEntriesQuery, 'id' | 'conversationId'>;
 
-  yield* lockedEvents(watchConversation(agent, scope, ROOT_CONVERSATION_ID, signal));
+/** The caller's thread with the conversation of it they read: its own or a sub-agent's. */
+const followedIn = ({ id, conversationId }: Followed) =>
+  withOrg(requestOrgId(), async (tx) => {
+    const thread = await findThread(tx, id);
+
+    return {
+      ...threadAgent(thread),
+      conversationId: await conversationIn(tx, thread.id, conversationId),
+    };
+  });
+
+/** The thread's conversation, or one of its sub-agents', as it commits; see `watchConversation`. */
+export async function* watchThread(followed: Followed, signal: AbortSignal) {
+  const { agent, scope, conversationId } = await followedIn(followed);
+
+  yield* lockedEvents(watchConversation(agent, scope, conversationId, signal));
 }
 
-export const threadEntries = async ({ id, limit, ...query }: AssistantEntriesQuery) => {
-  const thread = await withOrg(requestOrgId(), (tx) => findThread(tx, id));
-  const { agent, scope } = threadAgent(thread);
-  const page = await readConversationEntries(agent, scope, ROOT_CONVERSATION_ID, query, limit);
+export const threadEntries = async ({
+  id,
+  conversationId: asked,
+  limit,
+  ...query
+}: AssistantEntriesQuery) => {
+  const { agent, scope, conversationId } = await followedIn({ id, conversationId: asked });
+  const page = await readConversationEntries(agent, scope, conversationId, query, limit);
 
   return { entries: lockedEntries(page.entries), more: page.more };
 };
@@ -235,13 +281,14 @@ export const stopThread = async (client: Db, id: string) => {
   const { agent, scope } = threadAgent(await findThread(client, id));
 
   await stopAgent(client, agent, scope);
+  await stopSubagents(client, id);
 
   return { ok: true as const };
 };
 
 /** Deletes a thread with its conversation. */
 export const deleteThread = async (client: Db, id: string) => {
-  const { agent, scope } = threadAgent(await findThread(client, id));
+  const { agent, scope } = threadAgent(await removableThread(client, id));
 
   await removeAgent(client, agent, scope);
 

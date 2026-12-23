@@ -79,7 +79,7 @@ export const ChatAgentsSetting = ({
           })}
           {!agents.length && (
             <li className="text-sm text-muted-foreground">
-              {t('no-ai-employees', 'No AI employees yet. Add them in Settings › AI employees.')}
+              {t('no-ai-employees', 'No AI employees yet. Add them from Home › AI team.')}
             </li>
           )}
         </ul>

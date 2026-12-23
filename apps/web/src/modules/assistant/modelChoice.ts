@@ -86,25 +86,32 @@ export const modelToRun = ({ providers, preferred, catalog, picked }: Choice): M
 };
 
 /**
- * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent,
- * that agent), and the model that will run.
+ * What `assistant.send` gets: the message, its thread (or, starting one with a plugin's agent or
+ * an AI employee, who that is), and the model that will run. An AI employee runs on its own.
  */
 export const sendRequest = ({
   threadId,
   agent,
+  actsAs = null,
   parts,
   run,
   locked = false,
 }: {
   threadId: string | null;
   agent: ChatAgentRef | null;
+  actsAs?: string | null;
   parts: AssistantMessagePart[];
   run: Pick<ModelRun, 'provider' | 'model' | 'thinkingLevel'> | null;
   locked?: boolean;
-}) => ({
-  ...(threadId ? { threadId } : (agent ?? {})),
-  message: { parts },
-  ...(run && !locked ? { provider: run.provider } : {}),
-  ...(run?.model && !locked ? { model: run.model } : {}),
-  ...(run?.thinkingLevel ? { thinkingLevel: run.thinkingLevel } : {}),
-});
+}) => {
+  const starts = actsAs ? { actsAs } : (agent ?? {});
+  const chosen = actsAs ? null : run;
+
+  return {
+    ...(threadId ? { threadId } : starts),
+    message: { parts },
+    ...(chosen && !locked ? { provider: chosen.provider } : {}),
+    ...(chosen?.model && !locked ? { model: chosen.model } : {}),
+    ...(chosen?.thinkingLevel ? { thinkingLevel: chosen.thinkingLevel } : {}),
+  };
+};

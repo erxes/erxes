@@ -14,8 +14,11 @@ import { CopyButton } from './CopyButton';
 import { MessageAttachments } from './MessageAttachments';
 import { MessageText } from './MessageText';
 import { RecordChip } from './RecordChip';
+import { senderOf, useSharedChat } from './sharedChat';
+import { TeamMessage } from './TeamMessage';
 import { userText } from './transcriptRows';
 import { pickedRecord } from './ui/components/values';
+import { WorkflowRunBanner } from './WorkflowRunBanner';
 
 const mentionsOf = (parts: AssistantMessagePart[]) =>
   parts.flatMap((part) =>
@@ -114,34 +117,41 @@ export const UserMessage = ({
 }) => {
   const text = userText(parts);
   const automation = automationOf(parts);
+  const shared = useSharedChat();
+
+  if (automation) return <WorkflowRunBanner automation={automation} prompt={text} />;
+
+  if (shared && !postedBy) {
+    return (
+      <TeamMessage
+        sender={senderOf(parts) ?? shared.starter}
+        parts={parts}
+        text={text}
+        words={<MessageText text={text} mentions={mentionsOf(parts)} />}
+      >
+        <ActionValues parts={parts} />
+      </TeamMessage>
+    );
+  }
 
   return (
     <div className="flex flex-col items-end gap-1.5">
       {postedBy && <PostedBy plugin={postedBy} />}
       <MessageAttachments parts={parts} />
-      {(text || automation) && (
+      {text && (
         <div className="group flex w-full items-center justify-end gap-1.5">
-          {text && (
-            <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-              <CopyButton text={text} />
-            </div>
-          )}
+          <div className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <CopyButton text={text} />
+          </div>
           <p
             className={cn(
               'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-sm border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
               postedBy ? 'border-dashed bg-background' : 'border-border/40 bg-muted/75',
             )}
           >
-            {automation && (
-              <span className="flex max-w-40 shrink-0">
-                <RecordChip type="automation" id={automation.id} label={automation.name} />
-              </span>
-            )}
-            {text && (
-              <span className="min-w-0">
-                <MessageText text={text} mentions={mentionsOf(parts)} />
-              </span>
-            )}
+            <span className="min-w-0">
+              <MessageText text={text} mentions={mentionsOf(parts)} />
+            </span>
           </p>
         </div>
       )}

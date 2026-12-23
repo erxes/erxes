@@ -1,5 +1,11 @@
 import { db } from '@erxes/core-db';
 import { audited, recordOf, scoped, unscoped } from '~/orpc';
+import {
+  deleteAgentFile,
+  listAgentFiles,
+  readAgentFile,
+  saveAgentFile,
+} from './agentFiles.service';
 import { getAppearance, setMemoryOn, updateAppearance } from './appearance.service';
 import {
   clearMyMemories,
@@ -21,21 +27,40 @@ import { readRecord, UNAVAILABLE } from './records';
 import { seenReply } from './replyAlerts';
 import { findReference } from './references.service';
 import { getSettings, updateSettings } from './settings.service';
-import { findThread, listThreads, updateThread } from './threads.service';
+import { listSubagents } from './subagents.service';
+import { listThreads, readThread, updateThread } from './threads.service';
 
 export const assistantRouter = {
   providers: scoped.assistant.providers.handler(() => listProviders(db())),
   models: unscoped.assistant.models.handler(() => listModels()),
   threads: scoped.assistant.threads.handler(({ input }) => listThreads(db(), input)),
-  thread: scoped.assistant.thread.handler(({ input }) => findThread(db(), input.id)),
+  thread: scoped.assistant.thread.handler(({ input }) => readThread(db(), input.id)),
   send: unscoped.assistant.send.handler(({ input }) => sendMessage(input)),
   watch: unscoped.assistant.watch.handler(({ input, signal, context }) => {
     // An event stream: the web image's nginx would buffer it under /core/ (apps/web/deploy).
     context.res?.setHeader('X-Accel-Buffering', 'no');
 
-    return watchThread(input.id, signal ?? AbortSignal.any([]));
+    return watchThread(input, signal ?? AbortSignal.any([]));
   }),
   entries: unscoped.assistant.entries.handler(({ input }) => threadEntries(input)),
+  subagents: scoped.assistant.subagents.handler(({ input }) => listSubagents(db(), input)),
+  files: scoped.assistant.files.handler(({ input }) => listAgentFiles(db(), input)),
+  // The file's bytes are read outside a transaction: the service opens its own short scopes.
+  fileContent: unscoped.assistant.fileContent.handler(({ input }) => readAgentFile(input.id)),
+  saveFile: scoped.assistant.saveFile.handler(({ input }) =>
+    audited(
+      (tx) => saveAgentFile(tx, input),
+      (row) => recordOf('assistant_file', 'saved', row.id, { name: row.path }),
+    ),
+  ),
+  deleteFile: scoped.assistant.deleteFile.handler(async ({ input }) => {
+    await audited(
+      (tx) => deleteAgentFile(tx, input.id),
+      (row) => recordOf('assistant_file', 'deleted', row.id, { name: row.path }),
+    );
+
+    return { ok: true as const };
+  }),
   updateThread: scoped.assistant.updateThread.handler(({ input: { id, ...changes } }) =>
     updateThread(db(), id, changes),
   ),

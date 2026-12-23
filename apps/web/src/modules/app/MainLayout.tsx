@@ -1,11 +1,13 @@
 import type { Appearance } from '@erxes/core-contract/authAppearance';
 import { cn, ListViewsProvider, Sidebar } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
 import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
@@ -36,6 +38,21 @@ const ReturnTrip = lazyNamed(
   'ReturnTrip',
 );
 
+const PickerBar = lazyNamed(() => import('~/modules/assistant/PickerBar'), 'PickerBar');
+
+/** The bar for selecting parts of the page for a chat, loaded the first time it is used. */
+const PickerHost = () => {
+  const picking = useAtomValue(pickingState);
+
+  return (
+    picking && (
+      <Suspense fallback={null}>
+        <PickerBar limit={picking.limit} />
+      </Suspense>
+    )
+  );
+};
+
 type Layout = Appearance['layout'];
 
 type Edge = Appearance['navPosition'];
@@ -58,6 +75,33 @@ const PageProviders = ({ children }: PropsWithChildren) => (
   <ListViewsProvider views={LIST_VIEWS}>
     <PanelRecordOpener>{children}</PanelRecordOpener>
   </ListViewsProvider>
+);
+
+/** The open page with the panels beside it: what the page picker selects parts of. */
+const PageArea = () => (
+  <div
+    data-pick-area
+    className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible"
+  >
+    <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
+      >
+        <PageProviders>
+          <PageOutlet />
+        </PageProviders>
+      </main>
+      <div className="contents print:hidden">
+        <AssistantHost />
+        <ChatHost />
+      </div>
+    </div>
+    <div className="contents print:hidden">
+      <SidePanelLayout />
+    </div>
+  </div>
 );
 
 /**
@@ -119,29 +163,11 @@ export const MainLayout = () => {
             <LicenseBanner />
             <SupportBanner />
           </div>
-          <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible">
-            <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
-              >
-                <PageProviders>
-                  <PageOutlet />
-                </PageProviders>
-              </main>
-              <div className="contents print:hidden">
-                <AssistantHost />
-                <ChatHost />
-              </div>
-            </div>
-            <div className="contents print:hidden">
-              <SidePanelLayout />
-            </div>
-          </div>
+          <PageArea />
           <Suspense fallback={null}>
             <ReturnTrip />
           </Suspense>
+          <PickerHost />
         </div>
       </div>
       <div className="contents print:hidden">

@@ -4,7 +4,7 @@ The A2UI catalog of the in-product assistant: the components and functions the m
 between `<a2ui>` and `</a2ui>` in a reply, and the panel draws. A2UI is Google's agent-to-UI
 protocol (`@a2ui/web_core`, `@a2ui/react`, `@a2ui/agent`), here at protocol 1.0.
 
-- `src/components.ts` has erxes' own components (Stat, Badge, Table, Chart, MemberPicker).
+- `src/components.ts` has erxes' own components (Stat, Badge, Table, Chart, MemberPicker, AgentCard).
   `src/index.ts` adds the ones kept from A2UI's basic catalog and builds the catalog with
   `assistantCatalog`. A description here is prompt text: the model reads it.
 - This package is the only place that imports zod 3, which A2UI needs; the rest of the repo is on

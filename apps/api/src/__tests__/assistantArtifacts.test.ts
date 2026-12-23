@@ -7,6 +7,8 @@ import { useTwoOrgs } from './support';
 
 const KEY = 'fake-kimi-key-for-tests-0006';
 
+const ABOUT = 'What the member asked for';
+
 const report = (lines: string[]) => `<a2ui>\n${lines.join('\n')}\n</a2ui>`;
 
 describe('assistant artifacts', () => {
@@ -18,7 +20,7 @@ describe('assistant artifacts', () => {
   const create = async (input: Record<string, unknown>) => {
     model.script((request) =>
       lastToolResult(request) === null
-        ? { tool: 'createArtifact', input }
+        ? { tool: 'createArtifact', input: { description: ABOUT, ...input } }
         : { text: 'Here it is.' },
     );
 
@@ -51,6 +53,7 @@ describe('assistant artifacts', () => {
       {
         format: 'csv',
         title: 'Top customers: Q3/2026',
+        description: ABOUT,
         filename: 'Top-customers-Q3-2026.csv',
         content: 'Customer,Won deals\nNomin Trade,4\n"Altai, LLC",3',
       },
@@ -74,7 +77,13 @@ describe('assistant artifacts', () => {
     });
 
     expect(written.created).toEqual([
-      { format: 'report', title: 'Sales report', filename: 'Sales-report.html', content },
+      {
+        format: 'report',
+        title: 'Sales report',
+        description: ABOUT,
+        filename: 'Sales-report.html',
+        content,
+      },
     ]);
     expect(markdown.created).toEqual([
       expect.objectContaining({
@@ -82,6 +91,16 @@ describe('assistant artifacts', () => {
         content: '# Notes\n\n- Call Nomin on Monday',
       }),
     ]);
+
+    // Both are among the assistant's files, the report as the source it is drawn from.
+    const { data } = await t.owner().assistant.files({});
+    const kept = data.find(({ path }) => path === 'artifacts/Sales-report.report');
+
+    expect(data.map(({ path }) => path)).toContain('artifacts/Meeting-notes.md');
+    expect(await t.owner().assistant.fileContent({ id: kept?.id ?? '' })).toMatchObject({
+      previewable: true,
+      text: content,
+    });
   });
 
   it('refuses a CSV whose rows do not match its header, and tells the model why', async () => {

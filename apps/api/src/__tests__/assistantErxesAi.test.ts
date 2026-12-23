@@ -10,6 +10,7 @@ import { adminDb, useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { connectProvider, fakeModel } from './fakeModel';
 import { useTwoOrgs } from './support';
+import { teamAgent } from './teamAgent';
 
 const OWN_KEY = 'own-openai-key-for-tests-0001';
 
@@ -67,6 +68,27 @@ describe('Erxes AI, the provider a SaaS workspace runs on without a key', () => 
       n: 'Bold Dorj',
       s: 'assistant',
     });
+  });
+
+  it('signs each reply in a chat the team shares for the member it answers', async () => {
+    gateway.script(() => ({ text: 'Noted.' }));
+
+    const reporter = await teamAgent(t.owner(), 'Reporter');
+
+    const { threadId } = await chat(t.owner(), {
+      actsAs: reporter.userId,
+      message: userMessage('Hi'),
+    });
+
+    const ran = { s: 'agent', a: reporter.id, an: 'Reporter' };
+
+    expect(gateway.lastActor()).toMatchObject({ ...ran, u: t.ids.owner });
+
+    await chat(t.member(), { threadId, message: userMessage('And me?') });
+    expect(gateway.lastActor()).toMatchObject({ ...ran, u: t.ids.member });
+
+    await chat(t.owner(), { threadId, message: userMessage('Me again') });
+    expect(gateway.lastActor()).toMatchObject({ ...ran, u: t.ids.owner });
   });
 
   it('signs an agent run with the workspace and that agent, never the admin who tries it', async () => {

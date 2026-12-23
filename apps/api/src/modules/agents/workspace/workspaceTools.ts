@@ -16,7 +16,7 @@ export const workspaceTools = (scope: WorkspaceToolScope) => [
   agentTool({
     name: 'listWorkspace',
     description:
-      'List files saved in this thread workspace (shared across turns and subagents). Pass an optional folder prefix such as "analysis/".',
+      'List files saved in this thread workspace (shared across turns and subagents) and those people uploaded to your Files for every chat. Pass an optional folder prefix such as "analysis/".',
     input: z.object({
       prefix: z.string().trim().max(200).optional(),
     }),

@@ -22,7 +22,17 @@ export const AssistantSendRequest = z
     plugin: PluginName.optional(),
     agentKey: IntegrationKey.optional(),
     instance: AgentConversationKey.optional(),
+    /** The AI employee (its team member id) a new conversation is with. */
+    actsAs: Id.optional(),
   })
+  .refine(
+    ({ actsAs, threadId, plugin, agentKey, instance }) =>
+      !actsAs || ![threadId, plugin, agentKey, instance].some(Boolean),
+    {
+      message: 'actsAs starts a conversation: send it without threadId, plugin, agentKey, instance',
+      path: ['actsAs'],
+    },
+  )
   .refine(
     ({ threadId, ...agent }) =>
       [agent.plugin, agent.agentKey, agent.instance].filter(Boolean).length ===

@@ -1,57 +1,59 @@
 import type { ChatChannel } from '@erxes/core-contract';
-import { IconHash, IconLock, IconSpeakerphone } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { UserAvatar } from '~/components/UserAvatar';
+import { useChatEmployee } from '~/modules/assistant/sharedChat';
+import { ChannelIcon } from './ChannelIcon';
+import { PersonAvatar } from './PersonAvatar';
 import { channelTitle } from './useChat';
 
-/** The mark of a channel: private, announcement, or a plain #. */
-export const ChannelIcon = ({
-  channel,
-  className,
-}: {
-  channel: Pick<ChatChannel, 'visibility' | 'posting'>;
-  className?: string;
-}) => {
-  if (channel.visibility === 'private') return <IconLock className={className} />;
+/** The same brief introduces the DM from either entry point. */
+const EmployeeIntro = ({ userId, name }: { userId: string; name: string }) => {
+  const { t } = useTranslation('chat');
+  const employee = useChatEmployee(userId);
 
-  if (channel.posting === 'admins') return <IconSpeakerphone className={className} />;
+  if (employee?.instructions) return <span className="line-clamp-4">{employee.instructions}</span>;
 
-  return <IconHash className={className} />;
+  return t(
+    'intro-agent',
+    'This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.',
+    { name },
+  );
 };
 
 /** What the top of a conversation says before its first message. */
 export const ChannelIntro = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
   const format = useFormat();
-  const agent = channel.kind === 'direct' && channel.people[0]?.kind === 'agent';
+  const agent = channel.kind === 'direct' ? channel.people[0] : undefined;
 
   if (channel.kind !== 'channel')
     return (
       <div className="flex flex-col gap-3 px-5 pt-10 pb-6">
         <div className="flex -space-x-2">
           {channel.people.slice(0, 4).map((person) => (
-            <UserAvatar
-              key={person.id}
-              name={person.name ?? person.email ?? ''}
-              src={person.avatarUrl}
-              ai={person.kind === 'agent'}
-              ring="lg"
-              className="size-14"
-            />
+            <PersonAvatar key={person.id} person={person} face="lg" ring="lg" className="size-14" />
           ))}
         </div>
-        <h2 className="text-xl font-semibold text-foreground">{channelTitle(channel)}</h2>
-        <p className="max-w-xl text-sm text-muted-foreground">
-          {agent
-            ? t(
-                'intro-agent',
-                'This is your private line to {{name}}, an AI employee. Ask it anything about your work in erxes: it answers right here, using what you are allowed to see.',
-                { name: channelTitle(channel) },
-              )
-            : t('intro-direct', 'This is the start of your conversation with {{name}}.', {
-                name: channelTitle(channel),
-              })}
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold break-words text-foreground">
+            {channelTitle(channel)}
+          </h2>
+          {channel.kind === 'direct' && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <IconLock aria-hidden className="size-3.5" />
+              {t('direct-private', 'Private message')}
+            </span>
+          )}
+        </div>
+        <p className="max-w-xl text-sm whitespace-pre-wrap break-words text-muted-foreground">
+          {agent?.kind === 'agent' ? (
+            <EmployeeIntro userId={agent.id} name={channelTitle(channel)} />
+          ) : (
+            t('intro-direct', 'This is the start of your conversation with {{name}}.', {
+              name: channelTitle(channel),
+            })
+          )}
         </p>
       </div>
     );

@@ -28,6 +28,8 @@ export type TDashboardWidgetDefinition = {
   defaultSize: TDashboardGridSize;
   minSize: TDashboardGridSize;
   maxSize?: TDashboardGridSize;
+  // The permission a member needs to see it.
+  permission?: string;
   // At most one tile of this widget.
   singleton?: boolean;
   preview?: TDashboardWidgetPreview;

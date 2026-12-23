@@ -127,6 +127,7 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.assistant.limit',
   'core.automation.message',
   'core.automation.failed',
+  'core.automation.finished',
   'core.security.mass_deletion',
   'core.security.alert',
   'core.import.done',

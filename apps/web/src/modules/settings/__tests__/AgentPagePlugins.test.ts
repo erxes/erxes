@@ -3,7 +3,7 @@ import type { TRecordExtensionProps, TRelationTabProps } from 'erxes-ui';
 import { act, createElement } from 'react';
 import { Outlet, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { mount, renderSettingsRoutes, setUpSettings, unmount } from './settingsHarness';
+import { mount, setUpSettings, unmount } from './settingsHarness';
 
 const Icon = () => null;
 
@@ -83,10 +83,30 @@ const AGENT = {
   updatedAt: AT,
   inTeam: true,
   monthlyTokenLimit: null,
+  avatarBody: 'squircle',
+  avatarColor: 'blue',
+  avatarExpression: 'attentive',
   usedThisMonth: 0,
   runsOn: null,
   plugins: [],
-  key: { id: 'key-1', updatedAt: AT },
+  // A legacy team employee can still have a key, which never controls team permissions.
+  key: {
+    id: 'key-1',
+    userId: 'user-1',
+    name: 'Desk',
+    kind: 'regular',
+    areas: { contacts: 'read' },
+    pluginAccess: {},
+    actions: {},
+    integrations: [],
+    mcpServers: [],
+    ownRecords: false,
+    unitIds: [],
+    tagIds: [],
+    allowedIps: [],
+    redirectUris: [],
+    updatedAt: AT,
+  },
 };
 
 const answers: Record<string, unknown> = {
@@ -118,15 +138,31 @@ beforeAll(async () => {
 
 afterEach(unmount);
 
+/** The gear opens settings from the employee profile. */
+const SETTINGS = `/ai-team/${AGENT.id}?tab=setup`;
+
+/** The agent's page at the address Home's rail opens it at. */
+const agentRoutes = async () => {
+  const { AgentPage } = await import('../agents/AgentPage');
+
+  return createElement(
+    Routes,
+    { key: 'page' },
+    createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
+  );
+};
+
+/** The settings' own tabs, not those of the page's parts above them. */
 const tabs = (container: Element) =>
-  [...container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+  [
+    ...container.querySelectorAll(
+      '[role="tablist"]:not([aria-label="Parts of this page"]) [role="tab"]',
+    ),
+  ].map((tab) => tab.textContent);
 
 describe("a made agent's page", () => {
   it("shows a plugin's Setup section and tab for the agent, and nothing of a plugin that declares none", async () => {
-    const container = await renderSettingsRoutes(
-      `/settings/agents/${AGENT.id}`,
-      `Payroll settings of ${AGENT.id}`,
-    );
+    const container = await mount(SETTINGS, `Payroll settings of ${AGENT.id}`, await agentRoutes());
 
     const cards = [...container.querySelectorAll('section')].filter(
       (card) => card.querySelector('h2')?.textContent,
@@ -139,14 +175,20 @@ describe("a made agent's page", () => {
       (button) => button.textContent === 'Save',
     );
 
-    expect(titles.slice(-2)).toEqual(['Usage', 'Payroll']);
+    expect(titles.slice(-2)).toEqual(['Brief it', 'Payroll']);
     expect(payroll?.textContent).toBe(`PayrollPayroll settings of ${AGENT.id}`);
     expect(payroll && save?.compareDocumentPosition(payroll)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(container.textContent).not.toContain('A booking section');
-    await vi.waitFor(() => expect(container.textContent).toContain('Member'));
-    expect(tabs(container)).toEqual(['Setup', 'Memory', 'Skills', 'Payroll activity', 'Try it']);
+    expect(tabs(container)).toEqual([
+      'About',
+      'Job',
+      'Memory',
+      'Skills',
+      'Payroll activity',
+      'Activity',
+    ]);
 
     const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (trigger) => trigger.textContent === 'Payroll activity',
@@ -165,24 +207,15 @@ describe("a made agent's page", () => {
 describe('a plugin without a page of its own', () => {
   it('gets no route, a Home tile to its settings, and its agent section draws; a plugin that says nothing keeps its page', async () => {
     const { HomeApps } = await import('~/modules/home/components/HomeApps');
-    const { SettingsRoutes } = await import('../SettingsRoutes');
 
-    const container = await mount(
-      `/settings/agents/${AGENT.id}`,
-      `Payroll settings of ${AGENT.id}`,
-      [
-        createElement(
-          'nav',
-          { key: 'apps', 'aria-label': 'Apps' },
-          createElement(HomeApps, { kind: 'plugin', title: 'Plugins', emptyLabel: 'No plugins' }),
-        ),
-        createElement(
-          Routes,
-          { key: 'page' },
-          createElement(Route, { path: '/settings/*', element: createElement(SettingsRoutes) }),
-        ),
-      ],
-    );
+    const container = await mount(SETTINGS, `Payroll settings of ${AGENT.id}`, [
+      createElement(
+        'nav',
+        { key: 'apps', 'aria-label': 'Apps' },
+        createElement(HomeApps, { kind: 'plugin', title: 'Plugins', emptyLabel: 'No plugins' }),
+      ),
+      await agentRoutes(),
+    ]);
 
     const apps = container.querySelector('nav[aria-label="Apps"]');
 

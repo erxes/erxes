@@ -1,6 +1,7 @@
 import { paths } from '~/lib/paths';
 import { Badge, isAiMember, memberName } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
 import { useSession } from '~/modules/auth/session';
 import { useHomeTeamMembers } from '../hooks';
 import { HOME_NS } from '../i18n';
@@ -33,7 +34,7 @@ export const HomeTeamMembers = () => {
           id: member.id,
           name: memberName(member),
           avatarUrl: member.avatarUrl,
-          ai,
+          avatar: ai ? <AgentBloub appearance={agentAppearance(agent)} size="sm" /> : undefined,
           detail: member.fullName ? member.email : null,
           meta:
             member.status === 'active' ? (
@@ -47,7 +48,7 @@ export const HomeTeamMembers = () => {
                 {t(`status.${member.status}`)}
               </Badge>
             ),
-          to: agent ? paths.settings.agentOf(agent.id) : paths.settings.teamMembers,
+          to: agent ? paths.aiTeam.of(agent.id) : paths.settings.teamMembers,
         };
       })}
     />

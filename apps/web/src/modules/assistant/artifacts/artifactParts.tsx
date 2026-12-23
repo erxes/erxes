@@ -59,14 +59,16 @@ const ArtifactTile = ({
   );
 };
 
-/** The file's tile, title and kind, as every place that shows a file heads it. */
+/** The file's tile, title and kind (or `detail`), as every place that shows a file heads it. */
 export const ArtifactHeading = ({
   artifact,
   title,
+  detail,
   size,
 }: {
   artifact: AssistantArtifact;
   title?: React.ReactNode;
+  detail?: string | undefined;
   size?: 'sm' | 'md';
 }) => {
   const kind = useArtifactKind(artifact);
@@ -76,7 +78,7 @@ export const ArtifactHeading = ({
       <ArtifactTile format={artifact.format} size={size} />
       <span className="flex min-w-0 flex-1 flex-col text-left">
         {title ?? <span className="truncate text-sm font-medium">{artifact.title}</span>}
-        <span className="truncate text-xs text-muted-foreground">{kind}</span>
+        <span className="truncate text-xs text-muted-foreground">{detail ?? kind}</span>
       </span>
     </span>
   );

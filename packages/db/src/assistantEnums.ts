@@ -113,6 +113,29 @@ export const ASSISTANT_AVATAR_EXPRESSIONS = [
   'sleepy',
 ] as const;
 
+/** Whose chats a list of a member's threads holds: the assistant's own, or AI employees'. */
+export const ASSISTANT_THREAD_SCOPES = ['personal', 'employee', 'all'] as const;
+
+/** What the assistant does with an AI employee's workflow. */
+export const SCHEDULE_TASK_ACTIONS = [
+  'create',
+  'update',
+  'pause',
+  'resume',
+  'remove',
+  'run_now',
+] as const;
+
+/** What can start an AI employee's workflow, as the assistant's tools name it. */
+export const AI_WORKFLOW_TRIGGERS = [
+  'schedule',
+  'event',
+  'app',
+  'date',
+  'webhook',
+  'manual',
+] as const;
+
 export const ASSISTANT_WORK_STATUSES = [
   'working',
   'needs_you',
@@ -125,6 +148,9 @@ export const ASSISTANT_WORK_STATUSES = [
 export const ASSISTANT_WORK_OUTCOMES = ['done', 'partly', 'not_done'] as const;
 
 export const ASSISTANT_WORK_OPEN = ['working', 'needs_you'] as const;
+
+/** How a delegated task's temporary sub-agent stands. */
+export const ASSISTANT_SUBAGENT_STATUSES = ['working', 'done', 'failed'] as const;
 
 export const AGENT_ESCALATION_STATUSES = ['open', 'shared', 'declined', 'expired'] as const;
 

@@ -5,9 +5,9 @@ import { useMutation } from '@tanstack/react-query';
 import { Badge, Button, DropdownMenu, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { UserAvatar } from '~/components/UserAvatar';
 import { useSession } from '~/modules/auth/session';
 import { PeoplePicker } from './PeoplePicker';
+import { PersonAvatar } from './PersonAvatar';
 import { useChatAction, useMembers } from './useChat';
 
 const ROLES = ['owner', 'admin', 'member'] as const;
@@ -137,12 +137,9 @@ export const MembersTab = ({ channel }: { channel: ChatChannel }) => {
             key={member.userId}
             className="group/member flex items-center gap-2.5 rounded-md px-1.5 py-1.5 hover:bg-accent"
           >
-            <UserAvatar
-              name={member.person.name ?? member.person.email ?? ''}
-              src={member.person.avatarUrl}
-              ai={member.person.kind === 'agent'}
-              className="size-8"
-            />
+            <span className="flex size-8 shrink-0 items-center justify-center">
+              <PersonAvatar person={member.person} face="sm" className="size-8" />
+            </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium text-foreground">
                 {member.person.name ?? member.person.email}
