@@ -91,9 +91,15 @@ const ChangedRecords = z.object({ changed: z.literal(true) });
 /** A delegated task that was allowed to change records, whether or not it did. */
 const DelegatedChanges = z.object({ mayHaveChanged: z.literal(true) });
 
+/** Each may hire an AI employee, change its workflows or have it change records. */
+const TEAM_TOOLS = new Set(['scheduleTask', 'manageMyWorkflows', 'delegateTask']);
+
+const Succeeded = z.object({ ok: z.literal(true) });
+
 export const changesRecords = ({ tool, output }: Step) =>
   (tool === 'callApi' && ChangedRecords.safeParse(output).success) ||
-  (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success);
+  (tool === 'runSubagent' && DelegatedChanges.safeParse(output).success) ||
+  (TEAM_TOOLS.has(tool) && Succeeded.safeParse(output).success);
 
 const json = jsonOf(z.json()).catch(({ value }) => String(value));
 
