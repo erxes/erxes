@@ -61,6 +61,8 @@ export const readableFields = async (
   fields: DataFieldRow[],
   { uses, targetTypes }: Pick<Awaited<ReturnType<typeof computedFor>>, 'uses' | 'targetTypes'>,
 ) => {
+  if (caller().type === 'system') return fields;
+
   const hasTargets = [...targetTypes.values()].some((types) => types.size > 0);
 
   const [hidden, types] = await Promise.all([
