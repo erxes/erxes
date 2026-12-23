@@ -3,6 +3,7 @@ import { atom, useAtom, useAtomValue, useStore } from 'jotai';
 import { createContext, use } from 'react';
 import { z } from 'zod';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
+import { pickingState } from '~/modules/assistant/pickerSession';
 
 /** The tabs of a conversation's details. */
 export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
@@ -66,12 +67,16 @@ export const useChatNav = (): ChatNav => {
   );
 };
 
-/** Chat and the assistant share the panel's place: the one opened last shows. */
+/**
+ * Chat and the assistant share the panel's place: the one opened last shows, and neither while
+ * the member selects parts of the page.
+ */
 export const useChatShown = () => {
   const open = useAtomValue(chatOpenState);
   const assistant = useAtomValue(assistantOpenState);
+  const picking = useAtomValue(pickingState) !== null;
 
-  return open && !assistant;
+  return open && !assistant && !picking;
 };
 
 /**

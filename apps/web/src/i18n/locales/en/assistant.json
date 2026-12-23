@@ -312,7 +312,7 @@
     "pick": "Select",
     "browsing": "Open a page, then click Select.",
     "done": "Done",
-    "blocked": "Allow pop-ups to open the selection tab.",
+    "tab": "Select from {{app}}",
     "limit": "Remove a selection to choose another.",
     "cancel": "Cancel",
     "kind": "Page selection",

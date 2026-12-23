@@ -6,6 +6,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { useCan } from '~/modules/auth/session';
 import { assistantOpenState, assistantTuckedState } from './assistantState';
 import { PageActionHost } from './PageActionHost';
+import { pickingState } from './pickerSession';
 import { useOnAssistantPage } from './useOnAssistantPage';
 
 const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPanel');
@@ -13,7 +14,8 @@ const AssistantPanel = lazyNamed(() => import('./AssistantPanel'), 'AssistantPan
 export const AssistantHost = () => {
   const onPage = useOnAssistantPage();
   const tucked = useAtomValue(assistantTuckedState);
-  const open = useAtomValue(assistantOpenState) && !onPage && !tucked;
+  const picking = useAtomValue(pickingState) !== null;
+  const open = useAtomValue(assistantOpenState) && !onPage && !tucked && !picking;
   const allowed = useCan()('assistant.chat');
   const [loaded, setLoaded] = useState(open);
 

@@ -2,20 +2,24 @@ import {
   CHAT_SECTIONS_MAX,
   CHAT_SECTION_TEXT_MAX,
   type ChatSection,
+  type FileInfo,
   type User,
 } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, isAiMember, memberName } from 'erxes-ui';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { atom, useAtom } from 'jotai';
+import { type KeyboardEvent, use, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/NoteComposer';
 import { useMentions } from '~/modules/activity/useMentions';
 import { PickButton, PickedTile } from '~/modules/assistant/ComposerAttachments';
+import { usePickingFor } from '~/modules/assistant/pickerSession';
 import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
+import { ChatNavContext } from './chatState';
 import { EmojiPicker } from './EmojiPicker';
 import { TypingLine } from './TypingLine';
 import { useSendMessage } from './useChat';
@@ -68,13 +72,60 @@ const sectionOf = ({ key, title, selection, place }: Picked): ChatSection[] =>
       ]
     : [];
 
-/** The draft: its text, mentions, files and picked parts, sending it, and inserting at the caret. */
-const useDraft = (channelId: string, threadId: string | undefined) => {
+/** A draft on a conversation's own page, kept while the member is away selecting parts for it. */
+const awayDraftState = atom<{
+  owner: string;
+  body: string;
+  mentions: string[];
+  files: FileInfo[];
+  parts: Picked[];
+} | null>(null);
+
+/** The draft's text, mentions, files and picked parts; selecting more keeps them all. */
+const useDraftParts = (channelId: string, threadId: string | undefined) => {
+  // The same conversation can be open on its page and in the chat panel.
+  const place = use(ChatNavContext) ? 'page' : 'panel';
+  const owner = [place, channelId, threadId].join(':');
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const [body, setBody] = useState('');
-  const mentions = useMentions({ body, setBody, initial: [], textarea });
-  const attachments = useAttachments();
-  const picker = usePagePicker(textarea, CHAT_SECTIONS_MAX);
+  const [away, setAway] = useAtom(awayDraftState);
+  const pickingFor = usePickingFor();
+  const [kept] = useState(() => (away?.owner === owner && pickingFor(owner) ? away : null));
+  const [body, setBody] = useState(kept?.body ?? '');
+  const mentions = useMentions({ body, setBody, initial: kept?.mentions ?? [], textarea });
+  const attachments = useAttachments(kept?.files);
+
+  const picker = usePagePicker({
+    owner,
+    textarea,
+    limit: CHAT_SECTIONS_MAX,
+    initial: kept?.parts,
+  });
+
+  const startPicking = () => {
+    setAway({
+      owner,
+      body,
+      mentions: mentions.mentions,
+      files: attachments.files,
+      parts: picker.items,
+    });
+    picker.start();
+  };
+
+  return {
+    textarea,
+    body,
+    setBody,
+    mentions,
+    attachments,
+    picker: { ...picker, start: startPicking },
+  };
+};
+
+/** The draft, sending it, and inserting at the caret. */
+const useDraft = (channelId: string, threadId: string | undefined) => {
+  const parts = useDraftParts(channelId, threadId);
+  const { textarea, body, setBody, mentions, attachments, picker } = parts;
   const send = useSendMessage();
   const sections = picker.items.flatMap(sectionOf);
 
@@ -134,12 +185,7 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
   };
 
   return {
-    textarea,
-    body,
-    setBody,
-    mentions,
-    attachments,
-    picker,
+    ...parts,
     ready,
     pending: send.isPending,
     submit,
@@ -156,7 +202,11 @@ const Toolbar = ({ draft }: { draft: Draft }) => {
   return (
     <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
       <AttachButton onAttach={draft.attachments.attach} />
-      <PickButton picker={draft.picker} disabled={false} />
+      <PickButton
+        picker={draft.picker}
+        // An upload can't follow the draft to another page and back.
+        disabled={draft.attachments.uploading > 0 || draft.picker.capturing}
+      />
       <EmojiPicker onPick={draft.insert} />
       <IconTip label={t('mention', 'Mention someone')}>
         <Button

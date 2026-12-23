@@ -1,18 +1,17 @@
 import {
   ASSISTANT_SELECTION_TEXT_MAX,
-  AssistantSelection,
-  ChatSection,
+  type AssistantSelection,
+  type ChatSection,
 } from '@erxes/core-contract';
-import { z } from 'zod';
 import { pageOfPath } from './recordPages';
 
-export const Capture = z.object({
-  selection: AssistantSelection.omit({ snapshot: true }),
-  place: ChatSection.pick({ path: true, locator: true }),
-  image: z.file().mime('image/png'),
-});
-
-export type Capture = z.infer<typeof Capture>;
+/** A selected part, its picture not uploaded yet. */
+export interface Capture {
+  selection: Omit<AssistantSelection, 'snapshot'>;
+  /** Where it is: the page's address, and the way down to it from `body`. */
+  place: Pick<ChatSection, 'path' | 'locator'>;
+  image: File;
+}
 
 const SNAPSHOT_EDGE = 1600;
 

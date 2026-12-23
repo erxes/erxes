@@ -1,19 +1,18 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
-const BAR = '[data-picker-bar]';
+/** The open page and its side panel. The top bar and its menus keep working while selecting. */
+export const PICK_AREA = '[data-pick-area]';
 
 const pickable = (target: EventTarget | null) => {
-  if (
-    !(target instanceof Element) ||
-    target.closest(BAR) ||
-    target === document.body ||
-    target === document.documentElement
-  )
-    return null;
+  if (!(target instanceof Element)) return null;
+
+  const area = target.closest(PICK_AREA);
+
+  if (!area || target === area) return null;
 
   let element: Element = target;
 
-  while (element.parentElement && element.parentElement !== document.body) {
+  while (element.parentElement && element.parentElement !== area) {
     const { width, height } = element.getBoundingClientRect();
 
     if (width >= 48 && height >= 24) break;
@@ -67,5 +66,5 @@ export const usePickTargets = (selecting: boolean, onPick: (element: Element) =>
     };
   }, [selecting]);
 
-  return selecting ? target : null;
+  return selecting && target?.isConnected ? target : null;
 };

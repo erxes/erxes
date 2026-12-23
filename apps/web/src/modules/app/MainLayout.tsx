@@ -1,13 +1,13 @@
 import type { Appearance } from '@erxes/core-contract/authAppearance';
 import { cn, ListViewsProvider, Sidebar } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
-import { i18n } from '~/i18n';
-import { pickerLimit } from '~/modules/assistant/pickerTab';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
 import { AssistantHost } from '~/modules/assistant/AssistantHost';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import { ChatHost } from '~/modules/chat/ChatHost';
 import { useDesktopNotifications } from '~/modules/notifications/useDesktopNotifications';
 import { useImportantToasts } from '~/modules/notifications/useImportantToasts';
@@ -20,15 +20,6 @@ import { useSettingsReturn } from '~/modules/settings/components/settingsReturn'
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
-
-const PickerBar = lazyNamed(async () => {
-  const [bar] = await Promise.all([
-    import('~/modules/assistant/PickerBar'),
-    i18n.loadNamespaces('assistant'),
-  ]);
-
-  return bar;
-}, 'PickerBar');
 
 /** Plugins' floating widgets, a chunk of their own so the shell stays as small. */
 const PluginFloatingWidgets = lazyNamed(
@@ -46,6 +37,21 @@ const ReturnTrip = lazyNamed(
   () => import('~/modules/navigation/returnTrip').then((trip) => ({ ReturnTrip: trip.ReturnTrip })),
   'ReturnTrip',
 );
+
+const PickerBar = lazyNamed(() => import('~/modules/assistant/PickerBar'), 'PickerBar');
+
+/** The bar for selecting parts of the page for a chat, loaded the first time it is used. */
+const PickerHost = () => {
+  const picking = useAtomValue(pickingState);
+
+  return (
+    picking && (
+      <Suspense fallback={null}>
+        <PickerBar limit={picking.limit} />
+      </Suspense>
+    )
+  );
+};
 
 type Layout = Appearance['layout'];
 
@@ -71,6 +77,33 @@ const PageProviders = ({ children }: PropsWithChildren) => (
   </ListViewsProvider>
 );
 
+/** The open page with the panels beside it: what the page picker selects parts of. */
+const PageArea = () => (
+  <div
+    data-pick-area
+    className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible"
+  >
+    <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
+      >
+        <PageProviders>
+          <PageOutlet />
+        </PageProviders>
+      </main>
+      <div className="contents print:hidden">
+        <AssistantHost />
+        <ChatHost />
+      </div>
+    </div>
+    <div className="contents print:hidden">
+      <SidePanelLayout />
+    </div>
+  </div>
+);
+
 /**
  * The signed-in frame: the top bar, then the open
  * app, which draws its own sidebar (AppLayout) or, for plugins, everything. Plugins' floating
@@ -87,19 +120,6 @@ export const MainLayout = () => {
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 
-  if (!pickerLimit) return <Workspace />;
-
-  return (
-    <Suspense fallback={null}>
-      <div className="flex h-svh flex-col">
-        <PickerBar />
-        <Workspace />
-      </div>
-    </Suspense>
-  );
-};
-
-const Workspace = () => {
   const appearance = useMemberAppearance();
   const layout = useShownLayout();
   const framed = layout !== 'default';
@@ -110,10 +130,7 @@ const Workspace = () => {
   return (
     <Sidebar.Provider
       data-framed={framed}
-      className={cn(
-        'group/layout relative w-full overflow-hidden print:block print:h-auto print:overflow-visible',
-        pickerLimit ? 'min-h-0 flex-1' : 'h-svh',
-      )}
+      className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
       sidebarKeyboardShortcut={false}
     >
       <div
@@ -146,31 +163,11 @@ const Workspace = () => {
             <LicenseBanner />
             <SupportBanner />
           </div>
-          <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden print:block print:overflow-visible">
-            <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none print:block print:overflow-visible"
-              >
-                <PageProviders>
-                  <PageOutlet />
-                </PageProviders>
-              </main>
-              {!pickerLimit && (
-                <div className="contents print:hidden">
-                  <AssistantHost />
-                  <ChatHost />
-                </div>
-              )}
-            </div>
-            <div className="contents print:hidden">
-              <SidePanelLayout />
-            </div>
-          </div>
+          <PageArea />
           <Suspense fallback={null}>
             <ReturnTrip />
           </Suspense>
+          <PickerHost />
         </div>
       </div>
       <div className="contents print:hidden">

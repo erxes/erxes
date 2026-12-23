@@ -222,12 +222,13 @@ test('a member sends a part of the page, and opening it goes back to that part',
   const { tab, bar } = await openPicker(page, dock);
 
   const pick = (text: string) =>
-    tab
+    page
       .getByRole('row')
       .filter({ hasText: text })
       .click({ position: { x: 16, y: 16 } });
 
-  await expect(tab.locator('#chat-dock')).toBeHidden();
+  await expect(page.locator('#chat-dock')).toBeHidden();
+  await expect(tab).toHaveAccessibleName('Select from Contacts');
   await pick(customer);
   await expect(bar.getByText('1 / 3')).toBeVisible();
   await pick(customer);
@@ -235,7 +236,8 @@ test('a member sends a part of the page, and opening it goes back to that part',
   await pick(customer);
   await pick(second);
   await expect(bar.getByText('2 / 3')).toBeVisible();
-  await Promise.all([tab.waitForEvent('close'), tab.keyboard.down('Enter')]);
+  await page.keyboard.press('Enter');
+  await expect(tab).toBeHidden();
 
   const tray = dock.getByRole('list', { name: 'Parts of the page to send' });
 
@@ -261,7 +263,7 @@ test('a member sends a part of the page, and opening it goes back to that part',
   await expect(page.locator('[data-section-outline]')).toBeVisible();
 });
 
-test('an employee DM keeps its draft while the picker browses other pages or cancels', async ({
+test('an employee DM keeps its draft while the member selects in an erxes tab or cancels', async ({
   page,
   api,
 }) => {
@@ -271,28 +273,56 @@ test('an employee DM keeps its draft while the picker browses other pages or can
   const composer = main.getByRole('textbox', { name: `Message ${name}` });
   const tray = main.getByRole('list', { name: 'Parts of the page to send' });
 
+  const products = page.getByRole('tab', { name: 'Products' });
+  const add = page.getByRole('button', { name: /^Add Customer/ });
+
+  await page.goto('/products');
+  await expect(products).toBeVisible();
+  await page.goto('/contacts/customers');
+  await expect(add).toBeVisible();
   await page.goto(`/ai-team/${id}`);
   await composer.fill('Check these customers');
   const { tab, bar } = await openPicker(page, main);
 
-  await bar.getByRole('button', { name: 'Browse' }).click();
-  await tab.getByRole('link', { name: 'Contacts', exact: true }).click();
-  const add = tab.getByRole('button', { name: /^Add Customer/ });
-
-  await expect(add).toBeVisible();
-  await bar.getByRole('button', { name: 'Select', exact: true }).click();
+  // The app used last, with the top bar still there and no chat to select from.
+  await expect(tab).toHaveAccessibleName('Select from Contacts');
+  await expect(composer).toHaveCount(0);
   await add.click();
-  await expect(tab.getByRole('dialog')).toBeHidden();
-  await Promise.all([tab.waitForEvent('close'), tab.keyboard.down('Enter')]);
-  await expect(tray.getByRole('img')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(bar.getByText('1 / 3')).toBeVisible();
+  await expectAccessible(page);
+
+  // Another app's tab changes the page and keeps what is selected.
+  await products.click();
+  await expect(page).toHaveURL(/\/products/);
+  await expect(tab).toHaveAccessibleName('Select from Products');
+  await page
+    .getByRole('button', { name: /^Add product/ })
+    .first()
+    .click();
+  await expect(bar.getByText('2 / 3')).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/ai-team/${id}`);
+  await expect(tab).toBeHidden();
+  await expect(composer).toHaveValue('Check these customers');
+  await expect(composer).toBeFocused();
+  await expect(tray.getByRole('img')).toHaveCount(2);
 
   const again = await openPicker(page, main);
 
-  await expect(again.bar.getByText('0 / 2')).toBeVisible();
-  await again.tab.getByRole('heading', { name }).click();
-  await expect(again.bar.getByText('1 / 2')).toBeVisible();
-  await Promise.all([again.tab.waitForEvent('close'), again.tab.keyboard.down('Escape')]);
+  await expect(again.bar.getByText('0 / 1')).toBeVisible();
+  await add.click();
+  await expect(again.bar.getByText('1 / 1')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(`/ai-team/${id}`);
   await expect(composer).toHaveValue('Check these customers');
-  await expect(tray.getByRole('listitem')).toHaveCount(1);
+  await expect(tray.getByRole('listitem')).toHaveCount(2);
+
+  // The browser's Back cancels too.
+  await openPicker(page, main);
+  await expect(add).toBeVisible();
+  await page.goBack();
+  await expect(tab).toBeHidden();
+  await expect(composer).toHaveValue('Check these customers');
+  await expect(tray.getByRole('listitem')).toHaveCount(2);
 });

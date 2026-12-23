@@ -12,7 +12,6 @@ import { Button, cn, IconTip, Spinner } from 'erxes-ui';
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT, FILE_ICONS, sizeLabel, typeLabel } from './attachments';
-import { pickerLimit } from './pickerTab';
 import { IconAction } from './IconAction';
 import type { Attachments, Upload } from './useAttachments';
 import type { PagePicker, Picked } from './usePagePicker';
@@ -226,8 +225,6 @@ export const AttachButton = ({
 
 export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
-
-  if (pickerLimit) return null;
   const label = t('select.start', 'Select part of the page');
 
   return (

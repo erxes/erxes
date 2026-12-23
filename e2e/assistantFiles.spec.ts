@@ -133,13 +133,14 @@ test('a member selects part of the page and the reply knows what and where it is
   const customer = await api.customers.create({ firstName: 'Saraa', lastName });
   const panel = await openAssistant(page, `/contacts/customers/${customer.id}`);
 
-  const { tab, bar } = await openPicker(page, panel);
+  const { bar } = await openPicker(page, panel);
 
-  await expect(tab.locator('#assistant-panel')).toBeHidden();
-  await tab.locator('main').getByText(`Saraa ${lastName}`).first().click();
+  await expect(page.locator('#assistant-panel')).toBeHidden();
+  await page.locator('main').getByText(`Saraa ${lastName}`).first().click();
   await expect(bar.getByText('1 / 3')).toBeVisible();
-  await expectAccessible(tab);
-  await Promise.all([tab.waitForEvent('close'), bar.getByRole('button', { name: 'Done' }).click()]);
+  await expectAccessible(page);
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(bar).toBeHidden();
 
   const tray = panel.getByRole('list', { name: 'To send' });
 

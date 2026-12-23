@@ -12,7 +12,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn, ContextMenu, TabButton, useSortList, useSortRoleDescription } from 'erxes-ui';
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePointerSortSensors } from '~/lib/sortSensors';
 import type { NavApp } from './apps';
@@ -120,9 +120,12 @@ export const CoreTabAppTabs = ({
   onCloseOthers,
   onCloseToRight,
   onMove,
+  extraTab,
 }: {
   tabs: NavApp[];
   activeId?: string;
+  /** A tab after the apps', open now, so it is the one Tab stops on. */
+  extraTab?: ReactNode;
   onSelect: (app: NavApp) => void;
   onClose: (id: string) => void;
   onCloseOthers: (id: string) => void;
@@ -143,7 +146,9 @@ export const CoreTabAppTabs = ({
     if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };
 
-  const tabbableId = tabs.some((tab) => tab.id === activeId) ? activeId : tabs[0]?.id;
+  const firstId = extraTab ? undefined : tabs[0]?.id;
+  const tabbableId = tabs.some((tab) => tab.id === activeId) ? activeId : firstId;
+  const count = tabs.length + (extraTab ? 1 : 0);
 
   return (
     <DndContext
@@ -183,12 +188,11 @@ export const CoreTabAppTabs = ({
               onClose={() => onClose(app.id)}
               onCloseOthers={() => onCloseOthers(app.id)}
               onCloseToRight={() => onCloseToRight(app.id)}
-              onKeyDown={(event) =>
-                focusTabByKey(listRef, event, { index, count: tabs.length, vertical })
-              }
+              onKeyDown={(event) => focusTabByKey(listRef, event, { index, count, vertical })}
             />
           ))}
         </SortableContext>
+        {extraTab}
       </div>
     </DndContext>
   );
