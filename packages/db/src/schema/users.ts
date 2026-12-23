@@ -153,7 +153,7 @@ export const users = pgTable(
     uniqueIndex('core_users_org_email_key').on(table.orgId, sql`lower(${table.email})`),
     index('core_users_org_status_idx').on(table.orgId, table.status),
     index('core_users_org_avatar_idx')
-      .on(table.orgId, table.avatarUrl)
+      .on(table.orgId, sql`md5(${table.avatarUrl})`)
       .where(sql`${table.avatarUrl} is not null`),
     check('core_users_kind_check', inList(table.kind, USER_KINDS)),
     check(

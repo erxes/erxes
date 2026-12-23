@@ -1,0 +1,1 @@
+ALTER TABLE "core_payment_invoices" ADD COLUMN "refund_in_progress" boolean DEFAULT false NOT NULL;

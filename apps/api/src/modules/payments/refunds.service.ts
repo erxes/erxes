@@ -1,5 +1,14 @@
 import type { RefundRequest } from '@erxes/core-contract';
-import { actorOf, caller, type Db, newId, paymentInvoices, paymentRefunds } from '@erxes/core-db';
+import {
+  actorOf,
+  caller,
+  type Db,
+  newId,
+  paymentInvoices,
+  paymentRefunds,
+  requestOrgId,
+  withOrg,
+} from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { fail, notFound } from '~/http/errors';
@@ -206,35 +215,13 @@ const pointsBackOf = async (client: Db, invoiceId: string) =>
       .where(eq(paymentInvoices.id, invoiceId)),
   ).points;
 
-/**
- * Gives money back for a paid invoice (row locked: two refunds can't both
- * take what is left). Through the gateway when it can — QPay refunds whole
- * payments only — or `manual` to record money paid back outside erxes. A
- * gateway's refusal is kept as a failed refund and changes nothing else: neither
- * part counts. `pointsAmount` records the money worth of the points it gives
- * back, which the caller reverses once the refund succeeded; points alone are
- * recorded without the gateway.
- */
-export const refundInvoice = async (client: Db, input: RefundRequest) => {
-  const { invoice, gateway } = await ownInvoice(client, input.id);
-
-  const existing = input.dedupeKey
-    ? await refundByDedupeKey(client, invoice.id, input.dedupeKey)
-    : null;
-
-  if (existing) return { refund: existing, invoice: await shownInvoice(client, invoice.id) };
-
-  const plan = refundPlan(invoice, gateway, input, await pointsBackOf(client, invoice.id));
-
-  const outcome =
-    plan.paymentId && gateway
-      ? await gatewayRefund(invoice, gateway, {
-          paymentId: plan.paymentId,
-          amount: plan.money,
-          note: input.reason,
-        })
-      : { status: 'succeeded' as const, gatewayRefundId: null, error: null };
-
+const bookRefund = async (
+  client: Db,
+  invoice: InvoiceRow,
+  plan: ReturnType<typeof refundPlan>,
+  input: RefundRequest,
+  outcome: Awaited<ReturnType<typeof gatewayRefund>>,
+) => {
   const requester = actorOf(caller());
 
   const refund = oneRow(
@@ -259,6 +246,65 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
     await applyRefund(client, invoice, refund, { full: plan.full, reason: input.reason });
 
   return { refund, invoice: await shownInvoice(client, invoice.id) };
+};
+
+const reserveRefund = (orgId: string, input: RefundRequest) =>
+  withOrg(orgId, async (tx) => {
+    const { invoice, gateway } = await ownInvoice(tx, input.id);
+
+    const existing = input.dedupeKey
+      ? await refundByDedupeKey(tx, invoice.id, input.dedupeKey)
+      : null;
+
+    if (existing)
+      return { result: { refund: existing, invoice: await shownInvoice(tx, invoice.id) } };
+
+    if (invoice.refundInProgress)
+      throw fail('NOT_REFUNDABLE', 'A gateway refund is already in progress');
+
+    const plan = refundPlan(invoice, gateway, input, await pointsBackOf(tx, invoice.id));
+
+    if (!plan.paymentId || !gateway) {
+      const result = await bookRefund(tx, invoice, plan, input, {
+        status: 'succeeded',
+        gatewayRefundId: null,
+        error: null,
+      });
+
+      return { result };
+    }
+
+    await tx
+      .update(paymentInvoices)
+      .set({ refundInProgress: true })
+      .where(eq(paymentInvoices.id, invoice.id));
+
+    return { invoice, gateway, plan, paymentId: plan.paymentId };
+  });
+
+/** Reserves the invoice before calling its gateway; no concurrent refund can spend the same balance. */
+export const refundInvoice = async (input: RefundRequest) => {
+  const orgId = requestOrgId();
+  const prepared = await reserveRefund(orgId, input);
+
+  if (prepared.result) return prepared.result;
+
+  const { invoice, gateway, plan, paymentId } = prepared;
+
+  const outcome = await gatewayRefund(invoice, gateway, {
+    paymentId,
+    amount: plan.money,
+    note: input.reason,
+  });
+
+  return withOrg(orgId, async (tx) => {
+    await tx
+      .update(paymentInvoices)
+      .set({ refundInProgress: false })
+      .where(eq(paymentInvoices.id, invoice.id));
+
+    return bookRefund(tx, invoice, plan, input, outcome);
+  });
 };
 
 export const listRefunds = async (client: Db, id: string) => {

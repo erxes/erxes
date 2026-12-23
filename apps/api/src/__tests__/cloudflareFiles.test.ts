@@ -1,5 +1,5 @@
-import { companies, customers, files, newId, users } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { companies, customers, files, newId, users, withOrg } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { purgeDeletedFiles } from '~/modules/files/cleanup';
@@ -144,6 +144,49 @@ describe('Cloudflare files', () => {
   });
 
   describe('erxes 3.x read-file links', () => {
+    it('saves a 1,000-character avatar address containing multibyte text', async () => {
+      const origin = 'https://example.test/';
+
+      const avatarUrl =
+        origin +
+        Array.from({ length: 1000 - origin.length }, (_, index) =>
+          String.fromCharCode(0x4e00 + ((index * 7919) % 20_000)),
+        ).join('');
+
+      const owner = t.owner();
+      const { id } = await owner.customers.create({ firstName: 'Avatar', avatarUrl });
+
+      const updated = avatarUrl.slice(0, -1) + '山';
+
+      await expect(owner.customers.update({ id, avatarUrl: updated })).resolves.toMatchObject({
+        avatarUrl: updated,
+      });
+
+      const plan = await withOrg(t.ids.org, async (tx) => {
+        await tx.execute(sql`set local enable_seqscan = off`);
+
+        const { rows } = await tx.execute(sql`
+          explain select id from core_customers
+          where md5(avatar_url) = md5(${updated}::text) and avatar_url = ${updated}
+          union all
+          select id from core_companies
+          where md5(avatar_url) = md5(${updated}::text) and avatar_url = ${updated}
+          union all
+          select id from core_users
+          where md5(avatar_url) = md5(${updated}::text) and avatar_url = ${updated} and kind = 'member'
+          limit 1
+        `);
+
+        return rows.map((row) => Object.values(row).join('')).join('\n');
+      });
+
+      for (const table of ['customers', 'companies', 'users']) {
+        expect(plan).toContain(`core_${table}_org_avatar_idx`);
+      }
+
+      expect(plan.match(/Index Cond: .*md5/g)).toHaveLength(3);
+    });
+
     it('reads its bucket in place, without sign-in, at its path and core’s', async () => {
       const key = 'a1B2c3logo.png';
       cf.r2.set(key, Buffer.from('png'));

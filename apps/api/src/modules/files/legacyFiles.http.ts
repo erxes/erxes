@@ -1,6 +1,6 @@
 import { companies, customers, files, users, withOrg, withSystem } from '@erxes/core-db';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, type AnyColumn, eq, inArray, sql } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -95,6 +95,9 @@ const fromBucket = async (query: z.infer<typeof Query>) => {
   });
 };
 
+const avatarMatches = (column: AnyColumn, key: string) =>
+  and(sql`md5(${column}) = md5(${key}::text)`, eq(column, key));
+
 const readable = async (req: Request, key: string, keys: string[]) => {
   const rows = await withSystem('legacy file lookup', (tx) =>
     tx
@@ -141,13 +144,18 @@ const readable = async (req: Request, key: string, keys: string[]) => {
     tx
       .select({ id: customers.id })
       .from(customers)
-      .where(eq(customers.avatarUrl, key))
-      .unionAll(tx.select({ id: companies.id }).from(companies).where(eq(companies.avatarUrl, key)))
+      .where(avatarMatches(customers.avatarUrl, key))
+      .unionAll(
+        tx
+          .select({ id: companies.id })
+          .from(companies)
+          .where(avatarMatches(companies.avatarUrl, key)),
+      )
       .unionAll(
         tx
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.avatarUrl, key), eq(users.kind, 'member'))),
+          .where(and(avatarMatches(users.avatarUrl, key), eq(users.kind, 'member'))),
       )
       .limit(1),
   );

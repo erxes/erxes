@@ -1,5 +1,5 @@
 {
-  "id": "b1e09b33-0d4c-4451-9bd7-787c778199f8",
+  "id": "08060427-ece8-4d4b-ab6b-9944a71cec9a",
   "prevId": "3f7bd777-868e-4d2a-a1ad-e9f6e59b19fc",
   "version": "7",
   "dialect": "postgresql",
@@ -310,9 +310,9 @@
               "nulls": "last"
             },
             {
-              "expression": "avatar_url",
-              "isExpression": false,
+              "expression": "md5(\"avatar_url\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -981,9 +981,9 @@
               "nulls": "last"
             },
             {
-              "expression": "avatar_url",
-              "isExpression": false,
+              "expression": "md5(\"avatar_url\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
@@ -2252,9 +2252,9 @@
               "nulls": "last"
             },
             {
-              "expression": "avatar_url",
-              "isExpression": false,
+              "expression": "md5(\"avatar_url\")",
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],

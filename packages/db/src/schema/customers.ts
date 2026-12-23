@@ -102,7 +102,7 @@ export const customers = pgTable(
     ),
     index('core_customers_org_state_idx').on(table.orgId, table.state),
     index('core_customers_org_avatar_idx')
-      .on(table.orgId, table.avatarUrl)
+      .on(table.orgId, sql`md5(${table.avatarUrl})`)
       .where(sql`${table.avatarUrl} is not null`),
     index('core_customers_org_last_activity_idx').on(table.orgId, table.lastActivityAt),
     index('core_customers_org_birth_month_day_idx')
