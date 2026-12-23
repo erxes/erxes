@@ -206,7 +206,7 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
 
     const role = await t.owner().roles.create({
       name: 'Automation reviewer',
-      permissions: ['hr.employee.view', 'automations.view'],
+      permissions: ['hr.employee.view', 'automations.view', 'contacts.view'],
     });
 
     const reviewerId = newId();
@@ -219,7 +219,7 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
     });
     await adminDb()
       .update(assistantWorks)
-      .set({ result: summary, visibleWith: ['contacts.view'] })
+      .set({ result: summary, visibleWith: ['contacts.edit'] })
       .where(eq(assistantWorks.id, work.id));
 
     const reviewer = t.client({ user: reviewerId, org: t.ids.org });
@@ -241,6 +241,23 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
     expect((await t.owner().notifications.list({ kind })).data).toContainEqual(
       expect.objectContaining({ entityId: 'emp-35', body: summary }),
     );
+
+    await reviewer.assistantWorks.share({
+      id: asked.escalation?.id ?? '',
+      text: 'There are two automations.',
+    });
+    await settle();
+
+    expect(await workOn(t.owner(), 'emp-35')).toMatchObject({
+      status: 'done',
+      result: 'Went on with what was shared.',
+      escalation: { status: 'shared', question: summary },
+    });
+    expect(await workOn(reviewer, 'emp-35')).toMatchObject({
+      result: 'Went on with what was shared.',
+      hidden: false,
+      escalation: { question: null },
+    });
   });
 
   it('asks only holders who may also see the record', async () => {

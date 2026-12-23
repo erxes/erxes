@@ -37,10 +37,11 @@ export const escalationView = (
   const asker = row.askerId === me.userId;
   const reads = holds || asker;
 
-  const readsQuestion =
-    asker ||
-    (row.question === (work.result ?? '') &&
-      (work.visibleWith ?? []).every((action) => can(me, action)));
+  const questionPermissions =
+    row.questionVisibleWith ??
+    (row.question === (work.result ?? '') ? (work.visibleWith ?? []) : null);
+
+  const readsQuestion = asker || (questionPermissions?.every((action) => can(me, action)) ?? false);
 
   return {
     id: row.id,

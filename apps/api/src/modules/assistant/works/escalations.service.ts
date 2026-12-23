@@ -131,6 +131,7 @@ export const escalateWork = async (
       askerId: me.userId,
       permission,
       question: work.result ?? '',
+      questionVisibleWith: work.visibleWith ?? [],
       expiresAt: new Date(Date.now() + WEEK),
     })
     .onConflictDoNothing()

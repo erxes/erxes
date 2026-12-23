@@ -1,0 +1,1 @@
+ALTER TABLE "core_agent_escalations" ADD COLUMN "question_visible_with" text[];

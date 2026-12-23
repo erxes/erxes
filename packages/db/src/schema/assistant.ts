@@ -29,8 +29,6 @@ import { organizations } from './organizations';
 import { secrets } from './secrets';
 import { users } from './users';
 
-type PermissionLacking = (typeof PERMISSION_LACKING)[number];
-
 /** One native Assistant installation. A replacement registration invalidates queued deliveries. */
 export const assistantDevices = pgTable(
   'assistant_devices',
@@ -218,7 +216,7 @@ export const assistantWorks = pgTable(
     answeredBy: text(),
     result: text(),
     visibleWith: text().array(),
-    denied: jsonb().$type<{ permission: string; lacking: PermissionLacking }>(),
+    denied: jsonb().$type<{ permission: string; lacking: (typeof PERMISSION_LACKING)[number] }>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -271,6 +269,7 @@ export const agentEscalations = pgTable(
     askerId: text().notNull(),
     permission: text().notNull(),
     question: text().notNull(),
+    questionVisibleWith: text().array(),
     status: text({ enum: AGENT_ESCALATION_STATUSES }).default('open').notNull(),
     decidedBy: text(),
     decidedAt: timestamp({ withTimezone: true, mode: 'date' }),
