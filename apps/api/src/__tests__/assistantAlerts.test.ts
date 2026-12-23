@@ -207,7 +207,7 @@ describe('Assistant alerts', () => {
     await t.owner().notifications.updateSettings({ groups: { replies: 'inbox' } });
   });
 
-  it('sends only AI updates to the intended phones and removes an unregistered device', async () => {
+  it('sends only AI and automation updates to the intended phones and removes an unregistered device', async () => {
     const second = token + '-second';
     await t.owner().notifications.assistantDevice({ token, enabled: true });
     await t.owner().notifications.assistantDevice({ token: second, enabled: true });
@@ -230,23 +230,29 @@ describe('Assistant alerts', () => {
       'core.assistant.work',
       'core.assistant.limit',
       'core.assistant.escalation',
+      'core.automation.message',
+      'core.automation.failed',
+      'core.automation.finished',
       'core.customer.assigned',
     ]);
     const member = t.client(await t.token(t.ids.member));
     await member.notifications.assistantDevice({ token: second, enabled: true });
     await drain();
-    expect(send).toHaveBeenCalledTimes(3);
+    expect(send).toHaveBeenCalledTimes(6);
     expect(send.mock.calls.map(([phone, , body]) => [phone, body])).toEqual(
       expect.arrayContaining([
         [token, 'An AI employee has an update for you.'],
         [token, 'An AI employee reached its monthly token limit.'],
         [token, 'There’s news about a request for help.'],
+        [token, 'An automation sent you a message.'],
+        [token, 'An automation failed.'],
+        [token, 'An AI workflow finished.'],
       ]),
     );
     send.mockResolvedValueOnce('expired');
     await alert(['core.assistant.work']);
     await drain();
-    expect(send).toHaveBeenCalledTimes(4);
+    expect(send).toHaveBeenCalledTimes(7);
     expect(
       await adminDb().select({ userId: assistantDevices.userId }).from(assistantDevices),
     ).toEqual([{ userId: t.ids.member }]);
