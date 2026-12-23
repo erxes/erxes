@@ -1,3 +1,21 @@
+
+
+## [3.4.35](https://github.com/erxes/erxes/compare/3.4.34...3.4.35) (2026-12-23)
+
+
+### Bug Fixes
+
+* **frontline:** export form responses newest first ([de9543e](https://github.com/erxes/erxes/commit/de9543e2698abc97cf7090b30e53af933426c8ec))
+* **payment,posclient:** deliver paid pos:orders invoices to sales; block cancelling orders with a paid invoice  ([d52d625](https://github.com/erxes/erxes/commit/d52d625143cbdb6fb580f91d783fd48dfea55b94))
+* **payment:** check Toki mini-program payments with payment-request/status ([#11267](https://github.com/erxes/erxes/issues/11267)) ([50c8dd3](https://github.com/erxes/erxes/commit/50c8dd36a299c613d8732c8368d87794820de6d9))
+* **payment:** confirm Toki mini-program payments through Toki's shop API ([#11251](https://github.com/erxes/erxes/issues/11251)) ([b606dd7](https://github.com/erxes/erxes/commit/b606dd7d49852e88366c1041d359acee0f348f20))
+* posclient remainders show by erkhet or branch department ([791841c](https://github.com/erxes/erxes/commit/791841c5aebaa125d1a9b78c8f35e82df356d066))
+
+
+### Reverts
+
+* Revert "Migrate workflows to Blacksmith (#11147)" (#11150) ([6123567](https://github.com/erxes/erxes/commit/6123567db94990449d387b7e0e0f5ada3b7d98ce)), closes [#11147](https://github.com/erxes/erxes/issues/11147) [#11150](https://github.com/erxes/erxes/issues/11150)
+
 # Changelog
 
 ## [3.4.34](https://github.com/erxes/erxes/compare/3.4.33...3.4.34) (2026-11-28)
