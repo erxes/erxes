@@ -40,10 +40,10 @@ export const CHAT_ACCESS = {
   'chatBridges.connections': MEMBER,
   'chatBridges.overview': needs('chat.manage'),
   'chatBridges.list': MEMBER,
-  'chatBridges.create': MEMBER,
+  'chatBridges.create': needs('integrations.manage'),
   'chatBridges.update': MEMBER,
   'chatBridges.remove': MEMBER,
-  'chatBridges.test': MEMBER,
+  'chatBridges.test': needs('integrations.manage'),
   // A member's own categories: the service keeps each to its owner.
   'chatCategories.list': MEMBER,
   'chatCategories.create': MEMBER,
