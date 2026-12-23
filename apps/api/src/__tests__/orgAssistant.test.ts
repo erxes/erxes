@@ -6,7 +6,7 @@ import { askThroughAutomation } from './automationAsk';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0041';
 
@@ -64,7 +64,7 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
       fullName: 'Scout Bot',
       status: 'active',
     });
-    expect((await t.owner().agents.get({ id })).key).toMatchObject({ name: 'Agent: Scout Bot' });
+    expect((await t.owner().agents.get({ id })).key).toBeNull();
 
     await expect(t.owner().agents.update({ id, inTeam: false })).resolves.toMatchObject({
       inTeam: false,
@@ -105,6 +105,7 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
 
   it('reads customers with read-only Contacts, and is still kept from writing them', async () => {
     const agent = await teamAgent(t.owner(), 'Contacts viewer');
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view']);
 
     await t.owner().dataFields.create({
       recordType: 'core.customer',
@@ -136,28 +137,35 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     expect(model.lastToolResult()).toContain("The agent's access doesn't allow contacts.create");
   });
 
-  it('says its key doesn’t open what the member may do', async () => {
-    const agent = await teamAgent(t.owner(), 'Products only', { areas: { products: 'read' } });
+  it('uses the employee’s current role in both previews and assigned work', async () => {
+    const agent = await teamAgent(t.owner(), 'Products only');
+    await giveEmployeeRole(t.owner(), agent.userId, []);
 
     model.script(callThen('customers.list'));
 
     await askThroughAutomation(t.owner(), agent.userId, 'Customers check', 'List customers');
 
     expect(model.lastToolResult()).toContain("The agent's access doesn't allow contacts.view");
+    await t.owner().agents.try({ id: agent.id, text: 'List customers' });
+    expect(model.lastToolResult()).toContain('"lacking":"agent"');
+
+    await t.owner().users.update({ id: agent.userId, role: 'member' });
+    await t.owner().agents.try({ id: agent.id, text: 'List customers again' });
+    expect(model.lastToolResult()).toContain('"ok":true');
   });
 
-  it('says its key doesn’t open an area that needs no role permission', async () => {
+  it('can use an ordinary member route without any API key', async () => {
     const agent = await teamAgent(t.owner(), 'Contacts only');
 
     model.script(callThen('products.list'));
 
     await askThroughAutomation(t.owner(), agent.userId, 'Products check', 'List products');
 
-    expect(model.lastToolResult()).toContain("This key doesn't open Products");
+    expect(model.lastToolResult()).toContain('"ok":true');
     expect(model.lastToolResult()).not.toContain('"lacking"');
   });
 
-  it('says the member is missing what its key opens', async () => {
+  it('says the member is missing what the employee’s role allows', async () => {
     const agent = await teamAgent(t.owner(), 'Contacts reader');
 
     const role = await t.owner().roles.create({
@@ -207,23 +215,27 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     ).rejects.toMatchObject({ code: 'INVALID_AUTOMATION' });
   });
 
-  it('keeps working inside erxes when its key only takes calls from one address', async () => {
-    model.script(() => ({ text: 'Still on duty.' }));
+  it('keeps working when a legacy customer key is restricted and then revoked', async () => {
+    const owner = t.owner();
 
-    const agent = await teamAgent(t.owner(), 'Fenced');
-    const { keyId } = await t.owner().agents.get({ id: agent.id });
-
-    await t.owner().apiKeys.update({
-      id: keyId,
-      name: 'Agent: Fenced',
-      kind: 'regular',
-      areas: { contacts: 'read' },
-      allowedIps: ['203.0.113.7'],
+    const legacy = await owner.agents.create({
+      name: 'Legacy',
+      instructions: 'Read contacts.',
+      access: { areas: { products: 'read' } },
     });
 
-    const { run } = await askThroughAutomation(t.owner(), agent.userId, 'Fenced', 'Anything new?');
+    const { userId } = await owner.agents.update({ id: legacy.id, inTeam: true });
 
-    expect(run.status).toBe('succeeded');
+    if (!legacy.keyId || !userId) throw new Error('Missing customer key or employee');
+
+    model.script(callThen('customers.list'));
+    await askThroughAutomation(owner, userId, 'Before', 'List customers');
+    expect(model.lastToolResult()).toContain('"ok":true');
+
+    await owner.apiKeys.remove({ id: legacy.keyId });
+    await askThroughAutomation(owner, userId, 'After', 'List customers');
+    expect(model.lastToolResult()).toContain('"ok":true');
+    expect(await owner.agents.get({ id: legacy.id })).toMatchObject({ key: null, userId });
   });
 
   it('runs on the model its agent names, not the organisation’s default', async () => {
@@ -232,7 +244,6 @@ describe('an agent in the team', { timeout: 120_000 }, () => {
     const agent = await t.owner().agents.create({
       name: 'Night shift',
       instructions: 'You are Night shift.',
-      access: { areas: { contacts: 'read' } },
       inTeam: true,
       provider: 'kimi',
       model: 'kimi-k3.1-pro',

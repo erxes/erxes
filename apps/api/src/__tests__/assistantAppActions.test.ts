@@ -7,7 +7,7 @@ import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { connectProvider, fakeModel, lastToolResult, type Script } from './fakeModel';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0011';
 
@@ -157,11 +157,10 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth()).toHaveLength(opened);
   });
 
-  it('opens it on the organisation’s GitHub when the agent’s key opens GitHub', async () => {
-    const agent = await teamAgent(t.owner(), 'Restocker', {
-      areas: { contacts: 'read' },
-      integrations: ['github'],
-    });
+  it('opens it on the organisation’s GitHub when the employee’s role opens GitHub', async () => {
+    const agent = await teamAgent(t.owner(), 'Restocker');
+
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
 
     model.script(callThen(CREATE));
 
@@ -177,7 +176,7 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(issueAuth().at(-1)).toBe(`Bearer ${APP_TOKEN}`);
   });
 
-  it('refuses an agent whose key doesn’t open GitHub, and calls nothing', async () => {
+  it('refuses an agent whose role doesn’t open GitHub, and calls nothing', async () => {
     const agent = await teamAgent(t.owner(), 'No apps');
     const opened = issueAuth().length;
 
@@ -201,11 +200,10 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
   });
 
-  it('refuses the agent for a member who can’t manage GitHub, though its key opens it', async () => {
-    const agent = await teamAgent(t.owner(), 'Issue opener', {
-      areas: { contacts: 'read' },
-      integrations: ['github'],
-    });
+  it('refuses the agent for a member who can’t manage GitHub, though its role opens it', async () => {
+    const agent = await teamAgent(t.owner(), 'Issue opener');
+
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
 
     const role = await t.owner().roles.create({
       name: 'Automations, no apps',
@@ -228,10 +226,9 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
   });
 
   it('finds no action, rather than a missing right, for an app the organisation hasn’t connected', async () => {
-    const agent = await teamAgent(t.owner(), 'Messenger', {
-      areas: { contacts: 'read' },
-      integrations: ['telegram'],
-    });
+    const agent = await teamAgent(t.owner(), 'Messenger');
+
+    await giveEmployeeRole(t.owner(), agent.userId, ['integrations.manage']);
 
     model.script(
       callThen({ procedure: 'telegram.send_message', input: { chatId: '1', text: 'hi' } }),
@@ -244,10 +241,15 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     );
   });
 
-  it('gives an agent only the apps its maker may manage, and drops one once they no longer may', async () => {
+  it('checks customer keys against the maker but keeps team access after the maker is demoted', async () => {
+    const member = (await t.owner().roles.list({})).data.find((role) => role.key === 'member');
+
+    if (!member) throw new Error('Missing Member role');
+
     const maker = await t.owner().roles.create({
       name: 'Agent maker',
-      permissions: ['assistant.manage', 'contacts.view', 'integrations.manage'],
+      permissions: ['assistant.manage', 'integrations.manage', ...member.permissions],
+      grantablePermissions: member.permissions,
     });
 
     const noApps = await t.owner().roles.create({
@@ -260,7 +262,7 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
         name,
         instructions: `You are ${name}.`,
         access: { areas: { contacts: 'read' }, integrations },
-        inTeam: true,
+        inTeam: false,
       });
 
     await t.owner().users.update({ id: t.ids.member, role: noApps.key });
@@ -277,7 +279,11 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
       message: 'No app is named nope',
     });
 
-    const agent = await make('Member made', ['github']);
+    const agent = await t
+      .member()
+      .agents.create({ name: 'Member made', instructions: 'Open an issue.', inTeam: true });
+
+    await giveEmployeeRole(t.owner(), agent.userId ?? '', ['integrations.manage']);
     const opened = issueAuth().length;
 
     model.script(callThen(CREATE));
@@ -297,7 +303,7 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
 
     await askThroughAutomation(t.owner(), agent.userId ?? '', 'Restock', 'Open a Restock issue');
 
-    expect(model.lastToolResult()).toContain("The agent's access doesn't open GitHub");
-    expect(issueAuth()).toHaveLength(opened + 1);
+    expect(model.lastToolResult()).toContain('https://github.com/acme/shop/issues/7');
+    expect(issueAuth()).toHaveLength(opened + 2);
   });
 });

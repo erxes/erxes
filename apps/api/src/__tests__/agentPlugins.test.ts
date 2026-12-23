@@ -88,6 +88,35 @@ describe('agents that plugins send their conversations to', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('keeps customer conversations separate from team permissions and previews', async () => {
+    const employee = await t.owner().agents.create({
+      name: 'Team only',
+      instructions: AGENT_INSTRUCTIONS,
+      inTeam: true,
+      role: 'admin',
+    });
+
+    await expect(
+      t.hr().agents.submit({
+        id: employee.id,
+        key: `try-${t.ids.owner}`,
+        text: 'Read team messages',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    model.script(() => ({ text: 'Hello' }));
+    await t.hr().agents.submit({ id: employee.id, key: 'visitor', text: 'Hello' });
+    await settledEvents('core.agent.finished', 'visitor');
+
+    const tools = model
+      .chats()
+      .at(-1)
+      ?.tools?.map((tool) => tool.function.name);
+
+    expect(tools).toContain('handOff');
+    expect(tools).not.toContain('callApi');
+  });
+
   it('gives an agent with no access no API to search, so it answers from its instructions', async () => {
     const seen: { tools: string[]; system: string }[] = [];
 

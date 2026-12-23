@@ -144,7 +144,7 @@ export const TryAgent = ({
         <InfoTip
           label={
             mode === 'team'
-              ? t('try-tip-team', 'It works with only its own access.')
+              ? t('try-tip-team', 'Both your role and the employee’s role must allow the task.')
               : t(
                   'try-tip',
                   "It answers as a visitor would see it, with the portal's guest routes.",

@@ -243,6 +243,8 @@ describe('assistant AI providers, models and settings', () => {
       access: { areas: { contacts: 'read' } },
     });
 
+    if (!reader.keyId) throw new Error('Missing customer key');
+
     const cleared = await owner.apiKeys.update({
       id: reader.keyId,
       name: 'Agent: Reader',

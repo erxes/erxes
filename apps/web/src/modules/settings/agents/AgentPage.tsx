@@ -21,7 +21,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { providerName, useAssistantProviders, useOffered } from '~/modules/assistant/providers';
-import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { useCan } from '~/modules/auth/session';
+import { useTeamMember } from '../team-members/useTeamMembers';
+import { TeamMemberRoleSelect } from '../team-members/record/TeamMemberRoleSelect';
 import { AgentAccess } from './AgentAccess';
 import { AgentFields, modeOf } from './AgentFields';
 import { AgentPluginSections, useAgentPluginTabs } from './AgentPluginParts';
@@ -117,10 +119,29 @@ const DeleteAgent = ({ agent }: { agent: SavedAgent }) => {
   );
 };
 
+const EmployeeRole = ({ id }: { id: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
+  const member = useTeamMember(id);
+
+  return (
+    <QueryState query={member}>
+      {(user) => (
+        <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-1.5 text-sm">
+          <span className="font-medium">{t('role')}</span>
+          <div className="min-w-0">
+            <TeamMemberRoleSelect user={user} panel />
+          </div>
+        </div>
+      )}
+    </QueryState>
+  );
+};
+
 const Setup = ({ agent }: { agent: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { toast } = useToast();
   const refresh = useRefresh(agent.id);
+  const can = useCan();
   const [draft, setDraft] = useState<AgentSettings>(() => ({ ...agent }));
 
   const update = useMutation(
@@ -138,6 +159,7 @@ const Setup = ({ agent }: { agent: SavedAgent }) => {
 
   return (
     <div className="space-y-4">
+      {agent.userId && agent.inTeam && can('team.view') && <EmployeeRole id={agent.userId} />}
       <RunsOn agent={agent} />
       <AgentFields draft={draft} used={agent.usedThisMonth} onChange={setDraft} />
       <div className="flex justify-between gap-2">
@@ -175,12 +197,16 @@ const AgentTabs = ({ saved, onSaved }: { saved: SavedAgent; onSaved: () => void 
   const pluginTabs = useAgentPluginTabs(saved.id);
   const mindTabs = useAgentMindTabs(saved);
   const [openTab] = useQueryState('tab');
+  const customerKey = !saved.inTeam || saved.portalId || saved.plugins.length ? saved.key : null;
+  const initial = openTab === 'access' && !customerKey ? 'setup' : openTab;
 
   return (
-    <Tabs defaultValue={openTab ?? 'setup'}>
-      <Tabs.List variant="underline" className="mb-4">
+    <Tabs defaultValue={initial ?? 'setup'}>
+      <Tabs.List variant="underline" className="mb-4 max-w-full overflow-x-auto">
         <Tabs.Trigger value="setup">{t('tab-setup', 'Setup')}</Tabs.Trigger>
-        <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
+        {customerKey && (
+          <Tabs.Trigger value="access">{t('customer-access', 'Customer access')}</Tabs.Trigger>
+        )}
         {mindTabs.map((tab) => tab.trigger)}
         {pluginTabs.map((tab) => tab.trigger)}
         <Tabs.Trigger value="try">{t('tab-try', 'Try it')}</Tabs.Trigger>
@@ -188,14 +214,16 @@ const AgentTabs = ({ saved, onSaved }: { saved: SavedAgent; onSaved: () => void 
       <Tabs.Content value="setup">
         <Setup key={saved.updatedAt} agent={saved} />
       </Tabs.Content>
-      <Tabs.Content value="access">
-        <AgentAccess
-          key={String(saved.key.updatedAt)}
-          agent={saved}
-          apiKey={saved.key}
-          onSaved={onSaved}
-        />
-      </Tabs.Content>
+      {customerKey && (
+        <Tabs.Content value="access">
+          <AgentAccess
+            key={String(customerKey.updatedAt)}
+            agent={saved}
+            apiKey={customerKey}
+            onSaved={onSaved}
+          />
+        </Tabs.Content>
+      )}
       {mindTabs.map((tab) => tab.content)}
       {pluginTabs.map((tab) => tab.content)}
       <Tabs.Content value="try">
@@ -214,7 +242,6 @@ export const AgentPage = () => {
   const { id = '' } = useParams();
   const agent = useQuery(orpc.agents.get.queryOptions({ input: { id } }));
   const refresh = useRefresh(id);
-  const { loading } = useKeyPlugins();
 
   return (
     <PageContainer>
@@ -229,14 +256,10 @@ export const AgentPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-4xl p-6">
-          {loading ? (
-            <Spinner className="mx-auto my-12" />
-          ) : (
-            <QueryState query={agent} gone={paths.settings.agents} className="py-12">
-              {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
-            </QueryState>
-          )}
+        <div className="mx-auto max-w-3xl p-4 sm:p-6">
+          <QueryState query={agent} gone={paths.settings.agents} className="py-12">
+            {(saved) => <AgentTabs saved={saved} onSaved={() => void refresh()} />}
+          </QueryState>
         </div>
       </ScrollArea>
     </PageContainer>

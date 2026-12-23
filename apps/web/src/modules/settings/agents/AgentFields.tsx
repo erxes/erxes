@@ -2,7 +2,8 @@ import type { AgentSettings } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconCoins, IconInfoCircle } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { cn, Form, IconTip, Input, Select, Textarea, useFormat } from 'erxes-ui';
+import { cn, Form, IconTip, Input, Label, Select, Textarea, useFormat } from 'erxes-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useOffered } from '~/modules/assistant/providers';
@@ -118,15 +119,18 @@ export const InfoTip = ({ label }: { label: string }) => (
 
 type FieldsProps = { draft: AgentSettings; onChange: (draft: AgentSettings) => void };
 
-export const WordsFields = ({ draft, rows = 14, onChange }: FieldsProps & { rows?: number }) => {
+export const WordsFields = ({ draft, rows = 7, onChange }: FieldsProps & { rows?: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const team = draft.inTeam;
+  const name = useId();
+  const instructions = useId();
 
   return (
     <>
-      <Form.Section title={t('name', 'Name')}>
+      <div className="space-y-1.5">
+        <Label htmlFor={name}>{t('name', 'Name')}</Label>
         <Input
-          aria-label={t('name', 'Name')}
+          id={name}
           value={draft.name}
           maxLength={100}
           placeholder={
@@ -136,10 +140,11 @@ export const WordsFields = ({ draft, rows = 14, onChange }: FieldsProps & { rows
           }
           onChange={(event) => onChange({ ...draft, name: event.target.value })}
         />
-      </Form.Section>
-      <Form.Section title={t('instructions', 'Instructions')}>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={instructions}>{t('instructions', 'Instructions')}</Label>
         <Textarea
-          aria-label={t('instructions', 'Instructions')}
+          id={instructions}
           value={draft.instructions}
           maxLength={12_000}
           rows={rows}
@@ -156,7 +161,7 @@ export const WordsFields = ({ draft, rows = 14, onChange }: FieldsProps & { rows
           }
           onChange={(event) => onChange({ ...draft, instructions: event.target.value })}
         />
-      </Form.Section>
+      </div>
     </>
   );
 };
@@ -174,12 +179,12 @@ const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) =
   const over = limit !== null && used >= limit;
 
   return (
-    <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2 text-sm">
+    <label className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
       <span className="flex items-center gap-2">
         <IconCoins className="size-4 text-muted-foreground" />
         {t('monthly-tokens', 'Monthly tokens')}
       </span>
-      <span className="flex items-center gap-3">
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
         <span
           className={cn(
             'text-xs tabular-nums',
@@ -191,7 +196,7 @@ const TokenLimit = ({ draft, used, onChange }: FieldsProps & { used: number }) =
         <Input
           aria-label={t('monthly-tokens', 'Monthly tokens')}
           inputMode="numeric"
-          className="w-36 text-right"
+          className="w-28 text-right"
           placeholder={t('no-limit', 'No limit')}
           value={limit === null ? '' : String(limit)}
           onChange={(event) =>

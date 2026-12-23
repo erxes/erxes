@@ -1,62 +1,12 @@
 import type { PermissionInfo, Role } from '@erxes/core-contract';
-import { IconLock, IconTrash } from '@tabler/icons-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Textarea, useConfirm, useToast } from 'erxes-ui';
+import { IconArrowLeft, IconPencil, IconTrash } from '@tabler/icons-react';
+import { Button, Input, Textarea, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { messageOf, orpc } from '@erxes/core-contract/client';
 import { PermissionBrowser } from './PermissionBrowser';
-import { countGranted } from './permissionSections';
-import { useRoleText } from './useRoles';
-
-/** Unsaved edits; anything not edited shows the role as saved. */
-type Draft = { name?: string; description?: string; granted?: Set<string> };
-
-const useRoleMutations = (role: Role, onSaved: () => void) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'roles' });
-  const { toast } = useToast();
-  const client = useQueryClient();
-
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: orpc.roles.key() }),
-      // My own permissions may have changed.
-      client.invalidateQueries({ queryKey: orpc.auth.me.key() }),
-    ]);
-
-  const onError = (error: Error) =>
-    toast({
-      variant: 'destructive',
-      title: t('failed', 'Could not save the role'),
-      description: messageOf(error),
-    });
-
-  const save = useMutation(
-    orpc.roles.update.mutationOptions({
-      onSuccess: () => {
-        onSaved();
-        toast({ title: t('saved', 'Role saved') });
-
-        return refresh();
-      },
-      onError,
-    }),
-  );
-
-  const remove = useMutation(orpc.roles.remove.mutationOptions({ onSuccess: refresh, onError }));
-
-  return { save, removeRole: () => remove.mutate({ key: role.key }) };
-};
-
-const RoleTitle = ({ role }: { role: Role }) => (
-  <>
-    <h2 className="flex items-center gap-2 text-base font-medium">
-      {role.name}
-      {!role.editable && <IconLock className="size-4 text-muted-foreground" />}
-    </h2>
-    {role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
-  </>
-);
+import { useCan } from '~/modules/auth/session';
+import { useRoleAccess, useRoleMutations } from './useRoles';
+import { useRoleDraft } from './useRoleDraft';
 
 const EverythingNote = ({ owner }: { owner: boolean }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
@@ -92,6 +42,7 @@ const RoleNameFields = ({
       <Input
         value={name}
         onChange={(event) => onChange({ name: event.target.value })}
+        placeholder={t('name')}
         text="title"
         aria-label={t('name', 'Name')}
         maxLength={60}
@@ -157,7 +108,7 @@ const SaveBar = ({
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
 
   return (
-    <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex items-center gap-3 border-t bg-background/95 px-6 py-3 backdrop-blur">
+    <div className="sticky bottom-0 z-10 -mb-6 flex items-center gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
       <span className="flex-1 text-sm text-muted-foreground">
         {t('unsaved', '{{count}} unsaved changes', { count: changes })}
       </span>
@@ -171,129 +122,165 @@ const SaveBar = ({
   );
 };
 
-/** How many permissions and fields differ from the saved role. */
-const changesOf = (role: Role, name: string, description: string, granted: Set<string>) => {
-  const saved = new Set(role.permissions);
-
-  const toggled =
-    [...granted].filter((action) => !saved.has(action)).length +
-    role.permissions.filter((action) => !granted.has(action)).length;
-
-  return toggled + Number(name !== role.name) + Number((description || null) !== role.description);
-};
-
-const RoleSummary = ({
+const RoleHeading = ({
   role,
-  catalog,
-  granted,
-  everything,
+  draft,
+  editing,
+  editable,
+  edit,
+  removeRole,
 }: {
   role: Role;
-  catalog: PermissionInfo[];
-  granted: Set<string>;
-  everything: boolean;
+  draft: ReturnType<typeof useRoleDraft>;
+  editing: boolean;
+  editable: boolean;
+  edit: () => void;
+  removeRole: () => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
-  const actions = catalog.map((permission) => permission.action);
 
   return (
-    <p className="text-xs text-muted-foreground">
-      {everything
-        ? t('summary-everything', 'Every permission')
-        : t('summary', '{{granted}} of {{total}} permissions', {
-            granted: countGranted(actions, granted),
-            total: actions.length,
-          })}
-      {' · '}
-      {t('members', '{{count}} members', { count: role.members })}
-    </p>
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1 space-y-1.5">
+        {editing && editable ? (
+          <RoleNameFields
+            name={draft.name}
+            description={draft.description}
+            onChange={draft.change}
+          />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="wrap-anywhere text-xl font-semibold">{draft.name}</h1>
+              {editable && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  tone="muted"
+                  aria-label={t('edit-role')}
+                  onClick={edit}
+                >
+                  <IconPencil />
+                </Button>
+              )}
+              <span className="text-xs text-muted-foreground">
+                {t('members', { count: role.members })}
+              </span>
+            </div>
+            {draft.description && (
+              <p className="wrap-anywhere text-sm text-muted-foreground">{draft.description}</p>
+            )}
+          </>
+        )}
+      </div>
+      {editable && role.key && !role.builtin && <DeleteRole role={role} onRemove={removeRole} />}
+    </div>
   );
 };
 
-/** One role: name, description and its permissions, by source and area. */
-export const RoleEditor = ({
-  role,
-  catalog,
-  canManage,
-  onDirtyChange,
+const GrantHelp = ({
+  draft,
+  editable,
 }: {
+  draft: ReturnType<typeof useRoleDraft>;
+  editable: boolean;
+}) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'roles' });
+
+  const canAssign = ['team.invite', 'team.manage', 'roles.manage'].some((action) =>
+    draft.granted.has(action),
+  );
+
+  const message = draft.giving.size > 0 && !canAssign ? t('grant-requires-team') : t('grant-help');
+
+  return (
+    <output className="block text-sm text-muted-foreground">
+      {editable ? message : t('read-only')}
+    </output>
+  );
+};
+
+type EditorProps = {
   role: Role;
   catalog: PermissionInfo[];
-  canManage: boolean;
-  onDirtyChange: (dirty: boolean) => void;
-}) => {
-  const [draft, setDraftState] = useState<Draft>({});
-  // Shown in the member's language; saved as stored unless the member edits it.
-  const shown = useRoleText()(role);
-  const name = draft.name ?? shown.name;
-  const description = draft.description ?? shown.description ?? '';
-  const granted = draft.granted ?? new Set(role.permissions);
-  const everything = role.permissions.includes('*') || role.key === 'owner';
-  const editable = canManage && role.editable;
-  const changes = changesOf(shown, name, description, granted);
+  onClose: () => void;
+  onSaved: (key: string) => void;
+};
 
-  const setDraft = (next: Draft) => {
-    setDraftState(next);
-    onDirtyChange(Object.keys(next).length > 0);
-  };
+export const RoleEditor = ({ role, catalog, onClose, onSaved }: EditorProps) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'roles' });
+  const { confirm } = useConfirm();
+  const can = useCan();
+  const { canGive } = useRoleAccess();
+  const draft = useRoleDraft(role, catalog);
+  const [editing, setEditing] = useState(!role.key);
+  const editable = can('roles.manage') && role.editable && role.permissions.every(canGive);
 
-  const { save, removeRole } = useRoleMutations(role, () => setDraft({}));
+  const { save, removeRole } = useRoleMutations(
+    role,
+    (key) => {
+      draft.reset();
+      setEditing(false);
+      onSaved(key);
+    },
+    onClose,
+  );
 
-  const toggle = (actions: string[], on: boolean) => {
-    const next = new Set(granted);
-
-    for (const action of actions) {
-      if (on) next.add(action);
-      else next.delete(action);
-    }
-
-    setDraft({ ...draft, granted: next });
+  const back = () => {
+    if (!draft.changes) return onClose();
+    void confirm({
+      message: t('leave-confirm'),
+      options: { okLabel: t('discard'), variants: { ok: 'destructive' } },
+    }).then(onClose);
   };
 
   return (
-    <div className="space-y-5 pb-6">
-      <div className="flex items-start gap-3">
-        <div className="flex-1 space-y-2">
-          {editable ? (
-            <RoleNameFields
-              name={name}
-              description={description}
-              onChange={(change) => setDraft({ ...draft, ...change })}
-            />
-          ) : (
-            <RoleTitle role={shown} />
-          )}
-          <RoleSummary role={role} catalog={catalog} granted={granted} everything={everything} />
-        </div>
-        {editable && !role.builtin && <DeleteRole role={role} onRemove={removeRole} />}
-      </div>
-
-      {everything ? (
+    <div className="space-y-4">
+      <Button
+        variant="ghost"
+        size="sm"
+        tone="muted"
+        className="-ml-2"
+        onClick={back}
+        disabled={save.isPending}
+      >
+        <IconArrowLeft />
+        {t('title')}
+      </Button>
+      <RoleHeading
+        role={role}
+        draft={draft}
+        editing={editing}
+        editable={editable}
+        edit={() => setEditing(true)}
+        removeRole={removeRole}
+      />
+      {!role.editable ? (
         <EverythingNote owner={role.key === 'owner'} />
       ) : (
-        <PermissionBrowser
-          catalog={catalog}
-          granted={granted}
-          editable={editable}
-          onChange={toggle}
-        />
+        <>
+          <GrantHelp draft={draft} editable={editable} />
+          <PermissionBrowser
+            catalog={catalog}
+            granted={draft.granted}
+            giving={draft.giving}
+            editable={editable && !save.isPending}
+            canGive={canGive}
+            onChange={draft.toggle}
+          />
+        </>
       )}
-
-      {editable && changes > 0 && (
+      {editable && (editing || draft.changes > 0) && (
         <SaveBar
-          changes={changes}
+          changes={draft.changes}
           saving={save.isPending}
-          canSave={!save.isPending && Boolean(name.trim())}
-          onDiscard={() => setDraft({})}
-          onSave={() =>
-            save.mutate({
-              key: role.key,
-              name: draft.name ?? role.name,
-              description:
-                draft.description === undefined ? role.description : draft.description || null,
-              permissions: [...granted],
-            })
-          }
+          canSave={!save.isPending && draft.changes > 0 && Boolean(draft.name.trim())}
+          onDiscard={() => {
+            if (!role.key) return onClose();
+            draft.reset();
+            setEditing(false);
+          }}
+          onSave={() => save.mutate(draft.input)}
         />
       )}
     </div>

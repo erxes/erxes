@@ -21,4 +21,4 @@ export type TUserForm = z.infer<typeof USER_SUBMIT_SCHEMA>;
 
 export type IUserEntry = TUserForm['entries'][number];
 
-export const INVITE_ROW_DEFAULTS: IUserEntry = { email: '', password: '', role: 'member' };
+export const inviteRow = (role: string): IUserEntry => ({ email: '', password: '', role });
