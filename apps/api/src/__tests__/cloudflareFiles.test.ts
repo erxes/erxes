@@ -47,10 +47,15 @@ describe('Cloudflare files', () => {
       headers: token ? { cookie: `${SESSION_COOKIE}=${token}` } : {},
     });
 
-  const registerLegacy = (key: string, isPublic: boolean) =>
+  const registerLegacy = (
+    key: string,
+    isPublic: boolean,
+    orgId = t.ids.org,
+    actorId = t.ids.owner,
+  ) =>
     adminDb().insert(files).values({
       id: newId(),
-      orgId: t.ids.org,
+      orgId,
       key,
       name: key,
       contentType: 'image/png',
@@ -59,7 +64,7 @@ describe('Cloudflare files', () => {
       status: 'ready',
       public: isPublic,
       actorType: 'user',
-      actorId: t.ids.owner,
+      actorId,
     });
 
   const downloadOf = async (id: string) => (await t.member().files.get({ id })).downloadUrl ?? '';
@@ -263,6 +268,23 @@ describe('Cloudflare files', () => {
         expect(response.headers.get('location')).toBe(`${cf.base()}/images/hash/${full}/public`);
       },
     );
+
+    it('serves an owned bucket key without serving a shared image with conflicting metadata', async () => {
+      const bare = 'conflicting.png';
+      const full = `${BUCKET}/${bare}`;
+      const path = `/core/v1/read-file?key=${bare}`;
+      cf.r2.set(bare, Buffer.from('bucket'));
+      cf.images.set(full, Buffer.from('image'));
+      await registerLegacy(bare, false);
+      await registerLegacy(full, false, t.ids.otherOrg, t.ids.otherOwner);
+
+      expect((await read(path)).status).toBe(404);
+      expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(404);
+      const response = await read(path, await t.token());
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`${cf.base()}/r2/${bare}`);
+    });
 
     it('does not use image metadata to authorise a different bucket key', async () => {
       const bare = 'bucket-only.png';

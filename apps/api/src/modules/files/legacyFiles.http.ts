@@ -103,43 +103,41 @@ const readable = async (req: Request, key: string, keys: string[]) => {
       .where(inArray(files.key, keys)),
   );
 
-  if (rows.some((row) => row.status !== 'ready')) return null;
+  const needsMember = !rows.length || rows.some((row) => row.status === 'ready' && !row.public);
+  const claims = needsMember ? await sessionClaims(req) : null;
 
-  // The aliases share an image but are distinct keys in the bucket.
-  const bucket = rows.some((row) => row.key === key);
-  const privateRows = rows.filter((row) => !row.public);
+  const member =
+    claims && (await memberOf(claims.orgId, claims.userId, claims.sessionVersion)) ? claims : null;
 
-  if (rows.length && !privateRows.length) return { bucket };
-
-  const claims = await sessionClaims(req);
-
-  if (
-    !claims ||
-    privateRows.some((row) => claims.orgId !== row.orgId) ||
-    !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))
-  )
-    return null;
-
-  if (privateRows.length) {
-    const owned = await withOrg(claims.orgId, (tx) =>
-      tx
-        .select({ key: files.key })
-        .from(files)
-        .where(
-          and(
-            inArray(
-              files.key,
-              privateRows.map((row) => row.key),
-            ),
-            eq(files.status, 'ready'),
-          ),
-        ),
+  if (rows.length) {
+    const privateKeys = rows.flatMap((row) =>
+      row.status === 'ready' && !row.public && row.orgId === member?.orgId ? [row.key] : [],
     );
 
-    return owned.length === privateRows.length ? { bucket } : null;
+    const owned =
+      member && privateKeys.length
+        ? await withOrg(member.orgId, (tx) =>
+            tx
+              .select({ key: files.key })
+              .from(files)
+              .where(and(inArray(files.key, privateKeys), eq(files.status, 'ready'))),
+          )
+        : [];
+
+    const allowed = rows.filter(
+      (row) => row.status === 'ready' && (row.public || owned.some((file) => file.key === row.key)),
+    );
+
+    // Aliases share an image; an R2 object is authorised by its own row only.
+    return {
+      image: allowed.length === rows.length,
+      bucket: allowed.some((row) => row.key === key),
+    };
   }
 
-  const [referenced] = await withOrg(claims.orgId, (tx) =>
+  if (!member) return null;
+
+  const [referenced] = await withOrg(member.orgId, (tx) =>
     tx
       .select({ id: customers.id })
       .from(customers)
@@ -154,7 +152,7 @@ const readable = async (req: Request, key: string, keys: string[]) => {
       .limit(1),
   );
 
-  return referenced ? { bucket: true } : null;
+  return referenced ? { image: true, bucket: true } : null;
 };
 
 legacyFilesRouter.get('/read-file', async (req, res) => {
@@ -168,7 +166,7 @@ legacyFilesRouter.get('/read-file', async (req, res) => {
   if (!access) throw notFound('File');
 
   const address =
-    (image && (await fromImages(image.id, query.width))) ??
+    (image && access.image ? await fromImages(image.id, query.width) : null) ??
     (access.bucket ? await fromBucket(query) : null);
 
   if (!address) throw notFound('File');
