@@ -1,6 +1,6 @@
 import { customers, files, withOrg, withSystem } from '@erxes/core-db';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type Request, Router } from 'express';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -52,14 +52,27 @@ const extensionOf = (key: string) => key.split('.').pop()?.toLowerCase() ?? '';
 const looksLikeImage = (key: string) =>
   ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'].includes(extensionOf(key)) || key.includes('image');
 
-/** An image erxes 3.x put in Cloudflare Images, if it is there (it kept others in R2). */
-const fromImages = async (key: string, width?: number) => {
+const imageKeys = (key: string) => {
   const { driver, cloudflare } = config.files;
 
-  if (driver !== 'cloudflare' || !cloudflare.useCdn || !looksLikeImage(key)) return null;
+  if (
+    driver !== 'cloudflare' ||
+    !cloudflare.useCdn ||
+    !looksLikeImage(key) ||
+    key.split('/').includes('.')
+  )
+    return null;
 
-  const bucket = cloudflare.r2.bucket;
-  const address = imageAddress(key.startsWith(`${bucket}/`) ? key : `${bucket}/${key}`, width);
+  const prefix = `${cloudflare.r2.bucket}/`;
+  const id = key.startsWith(prefix) ? key : `${prefix}${key}`;
+  const bare = id.slice(prefix.length);
+
+  return { id, aliases: bare.startsWith(prefix) ? [id] : [bare, id] };
+};
+
+/** An image erxes 3.x put in Cloudflare Images, if it is there (it kept others in R2). */
+const fromImages = async (id: string, width?: number) => {
+  const address = imageAddress(id, width);
 
   const found = await fetch(address, { method: 'HEAD', signal: AbortSignal.timeout(10_000) }).then(
     (response) => response.ok,
@@ -82,49 +95,70 @@ const fromBucket = async (query: z.infer<typeof Query>) => {
   });
 };
 
-const readyKey = (key: string) => and(eq(files.key, key), eq(files.status, 'ready'));
-
-const canRead = async (req: Request, key: string) => {
-  const [row] = await withSystem('legacy file lookup', (tx) =>
+const readable = async (req: Request, key: string, keys: string[]) => {
+  const rows = await withSystem('legacy file lookup', (tx) =>
     tx
-      .select({ public: files.public, orgId: files.orgId, status: files.status })
+      .select({ key: files.key, public: files.public, orgId: files.orgId, status: files.status })
       .from(files)
-      .where(eq(files.key, key))
-      .limit(1),
+      .where(inArray(files.key, keys)),
   );
 
-  if (row && row.status !== 'ready') return false;
+  if (rows.some((row) => row.status !== 'ready')) return null;
 
-  if (row?.public) return true;
+  // The aliases share an image but are distinct keys in the bucket.
+  const bucket = rows.some((row) => row.key === key);
+  const privateRows = rows.filter((row) => !row.public);
+
+  if (rows.length && !privateRows.length) return { bucket };
 
   const claims = await sessionClaims(req);
 
   if (
     !claims ||
-    (row && claims.orgId !== row.orgId) ||
+    privateRows.some((row) => claims.orgId !== row.orgId) ||
     !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))
   )
-    return false;
+    return null;
 
-  const [owned] = await withOrg(claims.orgId, (tx) => {
-    if (row) return tx.select({ id: files.id }).from(files).where(readyKey(key)).limit(1);
+  if (privateRows.length) {
+    const owned = await withOrg(claims.orgId, (tx) =>
+      tx
+        .select({ key: files.key })
+        .from(files)
+        .where(
+          and(
+            inArray(
+              files.key,
+              privateRows.map((row) => row.key),
+            ),
+            eq(files.status, 'ready'),
+          ),
+        ),
+    );
 
-    return tx
-      .select({ id: customers.id })
-      .from(customers)
-      .where(eq(customers.avatarUrl, key))
-      .limit(1);
-  });
+    return owned.length === privateRows.length ? { bucket } : null;
+  }
 
-  return Boolean(owned);
+  const [referenced] = await withOrg(claims.orgId, (tx) =>
+    tx.select({ id: customers.id }).from(customers).where(eq(customers.avatarUrl, key)).limit(1),
+  );
+
+  return referenced ? { bucket: true } : null;
 };
 
 legacyFilesRouter.get('/read-file', async (req, res) => {
   const query = Query.safeParse(req.query).data;
 
-  if (!query || !(await canRead(req, query.key))) throw notFound('File');
+  if (!query) throw notFound('File');
 
-  const address = (await fromImages(query.key, query.width)) ?? (await fromBucket(query));
+  const image = imageKeys(query.key);
+  const access = await readable(req, query.key, image?.aliases ?? [query.key]);
+
+  if (!access) throw notFound('File');
+
+  const address =
+    (image && (await fromImages(image.id, query.width))) ??
+    (access.bucket ? await fromBucket(query) : null);
 
   if (!address) throw notFound('File');
 

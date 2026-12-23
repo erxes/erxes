@@ -202,6 +202,41 @@ describe('Cloudflare files', () => {
       expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(404);
     });
 
+    it.each([false, true])(
+      'honours private image metadata under either spelling (%s)',
+      async (prefixed) => {
+        const bare = `legacy-image-${prefixed}.png`;
+        const full = `${BUCKET}/${bare}`;
+        const key = prefixed ? bare : full;
+        const path = `/core/v1/read-file?key=${encodeURIComponent(key)}`;
+        cf.images.set(full, Buffer.from('png'));
+        await registerLegacy(prefixed ? full : bare, false);
+        await adminDb().insert(customers).values({
+          id: newId(),
+          orgId: t.ids.otherOrg,
+          avatarUrl: key,
+        });
+
+        expect((await read(path)).status).toBe(404);
+        expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(
+          404,
+        );
+        const response = await read(path, await t.token());
+
+        expect(response.status).toBe(302);
+        expect(response.headers.get('location')).toBe(`${cf.base()}/images/hash/${full}/public`);
+      },
+    );
+
+    it('does not use image metadata to authorise a different bucket key', async () => {
+      const bare = 'bucket-only.png';
+      const full = `${BUCKET}/${bare}`;
+      cf.r2.set(full, Buffer.from('png'));
+      await registerLegacy(bare, true);
+
+      expect((await read(`/core/v1/read-file?key=${encodeURIComponent(full)}`)).status).toBe(404);
+    });
+
     it('reads its images from Cloudflare Images, resized, and falls back to R2', async () => {
       cf.images.set(`${BUCKET}/x9Y8photo.jpg`, Buffer.from('jpg'));
       cf.r2.set('k7L6old.png', Buffer.from('png'));
