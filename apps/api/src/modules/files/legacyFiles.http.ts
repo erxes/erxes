@@ -1,4 +1,4 @@
-import { files, withOrg, withSystem } from '@erxes/core-db';
+import { customers, files, withOrg, withSystem } from '@erxes/core-db';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
 import { and, eq } from 'drizzle-orm';
 import { type Request, Router } from 'express';
@@ -13,6 +13,7 @@ import { canShowInline, isCoreKey, storage } from './storage';
  * erxes 3.x file links, `<api>/read-file?key=<key>&width=<px>`: in records
  * and text brought over from it, and in emails it sent. They read the bucket
  * erxes 3.x wrote to, in place. Only registered public files open without sign-in.
+ * A migrated customer avatar keeps its bare key, which normal avatar writes reject.
  * Keys of files core stored itself are refused: those go through the signed-in download.
  */
 export const legacyFilesRouter = Router();
@@ -86,25 +87,34 @@ const readyKey = (key: string) => and(eq(files.key, key), eq(files.status, 'read
 const canRead = async (req: Request, key: string) => {
   const [row] = await withSystem('legacy file lookup', (tx) =>
     tx
-      .select({ public: files.public, orgId: files.orgId })
+      .select({ public: files.public, orgId: files.orgId, status: files.status })
       .from(files)
-      .where(readyKey(key))
+      .where(eq(files.key, key))
       .limit(1),
   );
 
-  if (!row || row.public) return row?.public ?? false;
+  if (row && row.status !== 'ready') return false;
+
+  if (row?.public) return true;
 
   const claims = await sessionClaims(req);
 
   if (
-    claims?.orgId !== row.orgId ||
+    !claims ||
+    (row && claims.orgId !== row.orgId) ||
     !(await memberOf(claims.orgId, claims.userId, claims.sessionVersion))
   )
     return false;
 
-  const [owned] = await withOrg(claims.orgId, (tx) =>
-    tx.select({ id: files.id }).from(files).where(readyKey(key)).limit(1),
-  );
+  const [owned] = await withOrg(claims.orgId, (tx) => {
+    if (row) return tx.select({ id: files.id }).from(files).where(readyKey(key)).limit(1);
+
+    return tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.avatarUrl, key))
+      .limit(1);
+  });
 
   return Boolean(owned);
 };

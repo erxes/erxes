@@ -1,4 +1,4 @@
-import { files, newId } from '@erxes/core-db';
+import { customers, files, newId } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { SESSION_COOKIE } from '~/http/cookies';
@@ -165,6 +165,41 @@ describe('Cloudflare files', () => {
 
       expect(saved.status).toBe(302);
       expect(saved.headers.get('location')).toBe(`${cf.base()}/r2/${key}`);
+    });
+
+    it('reads a migrated customer avatar only in its owning organisation', async () => {
+      const key = 'migrated-avatar.png';
+      const path = `/core/v1/read-file?key=${key}`;
+      const owner = await t.token();
+      cf.r2.set(key, Buffer.from('png'));
+
+      expect((await read(path, owner)).status).toBe(404);
+      await adminDb().insert(customers).values({
+        id: newId(),
+        orgId: t.ids.org,
+        avatarUrl: key,
+      });
+
+      expect((await read(path)).status).toBe(404);
+      expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(404);
+      const response = await read(path, owner);
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(`${cf.base()}/r2/${key}`);
+    });
+
+    it('does not let a migrated avatar override file metadata from another organisation', async () => {
+      const key = 'registered-avatar.png';
+      const path = `/core/v1/read-file?key=${key}`;
+      cf.r2.set(key, Buffer.from('png'));
+      await registerLegacy(key, false);
+      await adminDb().insert(customers).values({
+        id: newId(),
+        orgId: t.ids.otherOrg,
+        avatarUrl: key,
+      });
+
+      expect((await read(path, await t.token(t.ids.otherOwner, t.ids.otherOrg))).status).toBe(404);
     });
 
     it('reads its images from Cloudflare Images, resized, and falls back to R2', async () => {
