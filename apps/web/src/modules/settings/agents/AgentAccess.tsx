@@ -1,6 +1,5 @@
 import { API_KEY_AREA_INFO, type Agent, type ApiKey } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
-import { IconAlertTriangle } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Alert, Button, Spinner, useConfirm, useToast } from 'erxes-ui';
 import { useState } from 'react';
@@ -9,7 +8,6 @@ import { useSession } from '~/modules/auth/session';
 import { AccessSection } from '../developer/keys/KeyAccess';
 import { areasOf, draftOf, fitLimits, type KeyDraft, keyRules } from '../developer/keys/keyDraft';
 import { type KeyPlugin, useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
-import { missesContacts, withContacts } from './teamAccess';
 
 /** What a draft lets anyone do who chats with the agent: core areas, and plugins' changes. */
 const exposure = (draft: KeyDraft, plugins: KeyPlugin[]) => [
@@ -37,7 +35,7 @@ const exposure = (draft: KeyDraft, plugins: KeyPlugin[]) => [
   }),
 ];
 
-type Saved = Pick<Agent, 'id' | 'portalId' | 'inTeam'> & { plugins: string[] };
+type Saved = Pick<Agent, 'id' | 'portalId'> & { plugins: string[] };
 
 /** Only the key's maker changes its rules. */
 const TheirKey = ({ apiKey }: { apiKey: ApiKey }) => {
@@ -51,31 +49,8 @@ const TheirKey = ({ apiKey }: { apiKey: ApiKey }) => {
         })}
       </Alert.Title>
       <Alert.Description>
-        {t(
-          'access-theirs-text',
-          'The AI employee acts by the access of the member who made it, never beyond it.',
-        )}
+        {t('access-theirs-text', 'These settings apply only to customer conversations.')}
       </Alert.Description>
-    </Alert>
-  );
-};
-
-const NoContacts = ({ onTurnOn, pending }: { onTurnOn?: () => void; pending: boolean }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-
-  return (
-    <Alert variant="warning">
-      <IconAlertTriangle />
-      <Alert.Title>
-        {t('access-blind', "This AI employee can't open contacts it's assigned or mentioned on")}
-      </Alert.Title>
-      {onTurnOn && (
-        <Alert.Description>
-          <Button size="sm" className="mt-1" disabled={pending} onClick={onTurnOn}>
-            {t('access-blind-fix', 'Let it read contacts')}
-          </Button>
-        </Alert.Description>
-      )}
     </Alert>
   );
 };
@@ -157,20 +132,10 @@ export const AgentAccess = ({
   const { openingOf, opensOf, save, pending } = useSaveAccess(agent, apiKey, onSaved);
   const mine = apiKey.userId === user.id;
   const opened = openingOf(draft);
-  const withRead = withContacts(draft, giver);
-  const blind = agent.inTeam && missesContacts(draft);
-
-  const turnOn = () => {
-    setDraft(withRead);
-    save(withRead);
-  };
 
   return (
     <div className="space-y-4">
       {!mine && <TheirKey apiKey={apiKey} />}
-      {blind && (
-        <NoContacts pending={pending} onTurnOn={mine && withRead !== draft ? turnOn : undefined} />
-      )}
       <AccessSection agent draft={draft} onChange={(next) => setDraft(fitLimits(next))} />
       {opened.length > 0 && (
         <Alert variant="destructive">

@@ -4,22 +4,15 @@ import {
   type PermissionInfo,
   type PermissionSet,
 } from '@erxes/core-contract';
-import {
-  caller,
-  type Db,
-  db,
-  newId,
-  pluginInstallations,
-  plugins,
-  roles,
-  users,
-} from '@erxes/core-db';
-import { and, eq, getTableColumns, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { type Db, db, newId, pluginInstallations, plugins, roles, users } from '@erxes/core-db';
+import { and, eq, getTableColumns, ne, notInArray, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
+import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { assertGrantable, grantLimit, grantsFor } from './grantLimits';
 
 /** The roles every organisation starts with. */
 const BUILTIN_ROLES = [
@@ -64,6 +57,7 @@ export const seedRoles = (tx: Db, orgId: string) =>
       BUILTIN_ROLES.map((role) => ({
         ...role,
         permissions: [...role.permissions],
+        grantablePermissions: role.key === 'member' ? [] : ['*'],
         orgId,
         builtin: true,
       })),
@@ -159,7 +153,6 @@ const OWNER_ONLY = new Set(OWNER_ONLY_PERMISSIONS);
  * — so nobody hands out more than they have — all within the editor's own.
  */
 const checkPermissions = async (client: Db, permissions: string[]) => {
-  const me = caller('user');
   const known = new Set((await permissionCatalog(client)).map((permission) => permission.action));
 
   const unknown = permissions.filter((action) => action !== '*' && !known.has(action));
@@ -178,13 +171,7 @@ const checkPermissions = async (client: Db, permissions: string[]) => {
     });
   }
 
-  const beyond = permissions.filter((action) => !can(me, action));
-
-  if (beyond.length) {
-    throw fail('BEYOND_OWN_PERMISSIONS', "A role can't hold permissions you don't have", {
-      permissions: beyond,
-    });
-  }
+  assertGrantable(await grantLimit(client), permissions);
 
   return [...new Set(permissions)].toSorted();
 };
@@ -199,68 +186,21 @@ const roleOrThrow = async (client: Db, key: string) => {
   return row;
 };
 
-/** A role that can do something `me` can't (owners are never outdone). */
-const widerThanMe = (me: ReturnType<typeof caller<'user'>>, row: { permissions: string[] }) =>
-  me.role !== 'owner' &&
-  (row.permissions.includes('*')
-    ? !me.permissions.includes('*')
-    : row.permissions.some((action) => !can(me, action)));
-
-/**
- * Acting on another member (password, email, sign-in, role, status): their
- * current role holds nothing beyond the caller's own permissions, so a team
- * manager can't take over or lock out an Admin.
- */
-export const assertNotAbove = async (client: Db, targetRole: string) => {
-  const me = caller('user');
-  const [row] = await client.select().from(roles).where(eq(roles.key, targetRole)).limit(1);
-
-  if (row && widerThanMe(me, row)) {
-    throw fail(
-      'BEYOND_OWN_PERMISSIONS',
-      `You can't change a ${row.name}: their role can do more than you`,
-    );
-  }
-};
-
-/**
- * Assigning roles (invite, role change): each must exist, and hold nothing
- * beyond the assigner's own permissions (owners assign anything). One query
- * for all of them; the first role that fails, in `keys` order, is the error.
- */
-export const assertAssignable = async (client: Db, keys: string | string[]) => {
-  const me = caller('user');
-  const wanted = [...new Set([keys].flat())];
-
-  const rows = new Map(
-    (await client.select().from(roles).where(inArray(roles.key, wanted))).map((row) => [
-      row.key,
-      row,
-    ]),
-  );
-
-  for (const key of wanted) {
-    const row = rows.get(key);
-
-    if (!row) throw noSuchRole();
-
-    if (widerThanMe(me, row)) {
-      throw fail(
-        'BEYOND_OWN_PERMISSIONS',
-        `You can't give the ${row.name} role: it can do more than you`,
-      );
-    }
-  }
-};
+export { assertAssignable, assertNotAbove } from './grantLimits';
 
 export const createRole = async (input: {
   name: string;
   description?: string | null;
   permissions: string[];
+  grantablePermissions?: string[];
 }) => {
   const tx = db();
 
   const permissions = await checkPermissions(tx, input.permissions);
+  const grantablePermissions = grantsFor(permissions, input.grantablePermissions);
+
+  if (permissions.includes('*') && grantablePermissions.length)
+    await checkPermissions(tx, grantablePermissions);
 
   const row = oneRow(
     await tx
@@ -270,6 +210,7 @@ export const createRole = async (input: {
         name: input.name,
         description: input.description ?? null,
         permissions,
+        grantablePermissions,
       })
       .returning(),
   );
@@ -279,7 +220,7 @@ export const createRole = async (input: {
     targetType: 'role',
     targetId: row.key,
     targetLabel: row.name,
-    metadata: { permissions },
+    metadata: { permissions, grantablePermissions },
   });
 
   return roleWithMembers(tx, row.key);
@@ -287,7 +228,12 @@ export const createRole = async (input: {
 
 export const updateRole = async (
   key: string,
-  input: { name?: string; description?: string | null; permissions?: string[] },
+  input: {
+    name?: string;
+    description?: string | null;
+    permissions?: string[];
+    grantablePermissions?: string[];
+  },
 ) => {
   const tx = db();
 
@@ -295,9 +241,21 @@ export const updateRole = async (
     throw fail('FIXED_ROLE', 'Owner and Admin roles can’t be changed');
   }
 
+  await lockOrganization(tx);
   const before = await roleOrThrow(tx, key);
 
+  assertGrantable(await grantLimit(tx), before.permissions);
+
   const permissions = input.permissions ? await checkPermissions(tx, input.permissions) : undefined;
+
+  const grantablePermissions = grantsFor(
+    permissions ?? before.permissions,
+    input.grantablePermissions,
+    before,
+  );
+
+  if ((permissions ?? before.permissions).includes('*') && input.grantablePermissions)
+    await checkPermissions(tx, grantablePermissions);
 
   const row = oneRow(
     await tx
@@ -306,6 +264,7 @@ export const updateRole = async (
         name: input.name,
         description: input.description,
         permissions,
+        grantablePermissions,
         updatedAt: sql`now()`,
       })
       .where(eq(roles.key, key))
@@ -321,6 +280,9 @@ export const updateRole = async (
       ...(input.name !== undefined && input.name !== before.name
         ? { name: [before.name, input.name] }
         : {}),
+      ...(input.grantablePermissions || permissions
+        ? { grantablePermissions: [before.grantablePermissions, grantablePermissions] }
+        : {}),
       ...(permissions ? { permissions: [before.permissions, permissions] } : {}),
     },
   });
@@ -331,9 +293,12 @@ export const updateRole = async (
 export const removeRole = async (key: string) => {
   const tx = db();
 
+  await lockOrganization(tx);
   const row = await roleOrThrow(tx, key);
 
   if (row.builtin) throw fail('BUILTIN_ROLE', 'Built-in roles can’t be deleted');
+
+  assertGrantable(await grantLimit(tx), row.permissions);
 
   const [count] = await tx
     .select({ members: sql<number>`count(*)::int` })

@@ -6,10 +6,8 @@ import { chatOf, triedBy } from './agentChats.service';
 import { agentOrThrow, notifyRun } from './agents.service';
 
 /**
- * An agent an admin made. It calls the API by its key's rules, and with a portal also the
- * portal's guest routes, and its customer's own when the conversation is with one. A run's
- * answer goes to the plugin that talks in the conversation as `core.agent.finished`, then
- * `core.agent.handed_off` when it gave the conversation to a person.
+ * Team previews run as the employee on behalf of the member. Customer messages use
+ * the customer key and portal routes. Only the sending plugin receives the answer.
  */
 export const madeAgent = (id: string): Agent => ({
   name: madeAgentName(id),
@@ -20,6 +18,9 @@ export const madeAgent = (id: string): Agent => ({
         const chat = await chatOf(tx, id, scope.key);
         const tried = chat === null ? triedBy(scope.key) : null;
 
+        const preview =
+          tried && row.inTeam && row.userId ? { employeeId: row.userId, memberId: tried } : null;
+
         return agentSetup(tx, scope, {
           ...row,
           actorId: id,
@@ -27,7 +28,8 @@ export const madeAgent = (id: string): Agent => ({
           usedBy: { source: 'agent', agentId: id, userId: tried },
           owner: { ownerKind: 'agent', ownerId: id },
           trusted: tried !== null,
-          audience: 'customer',
+          audience: preview ? 'team' : 'customer',
+          ...(preview && { employeePreview: preview, keyId: null, portalId: null }),
           customerId: chat?.customerId ?? null,
           ...(chat && {
             finished: async ({ answer, blocks, handOff, usage }) => {

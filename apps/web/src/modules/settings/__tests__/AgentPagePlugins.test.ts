@@ -91,6 +91,13 @@ const AGENT = {
 
 const answers: Record<string, unknown> = {
   [`/core/v1/agents/${AGENT.id}`]: AGENT,
+  [`/core/v1/users/${AGENT.userId}`]: {
+    id: AGENT.userId,
+    kind: 'agent',
+    role: 'member',
+    status: 'active',
+  },
+  '/core/v1/roles': { data: [] },
   '/core/v1/plugins': { data: [] },
   '/core/v1/permissions': { data: [] },
   '/core/v1/saas/plan': { saas: false },
@@ -138,14 +145,8 @@ describe("a made agent's page", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(container.textContent).not.toContain('A booking section');
-    expect(tabs(container)).toEqual([
-      'Setup',
-      'Access',
-      'Memory',
-      'Skills',
-      'Payroll activity',
-      'Try it',
-    ]);
+    await vi.waitFor(() => expect(container.textContent).toContain('Member'));
+    expect(tabs(container)).toEqual(['Setup', 'Memory', 'Skills', 'Payroll activity', 'Try it']);
 
     const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (trigger) => trigger.textContent === 'Payroll activity',
