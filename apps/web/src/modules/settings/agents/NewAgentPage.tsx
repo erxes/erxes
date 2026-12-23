@@ -15,17 +15,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
-import { AccessSection } from '../developer/keys/KeyAccess';
-import {
-  fitLimits,
-  type KeyDraft,
-  keyRules,
-  newDraft,
-  presetAccess,
-} from '../developer/keys/keyDraft';
-import { useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { useInviteRoles } from '../roles/useRoles';
 import { NewAgentFields } from './NewAgentFields';
-import { withContacts } from './teamAccess';
 import type { TeamStarter } from './teamStarters';
 
 const useCreateAgent = () => {
@@ -53,7 +44,9 @@ const useCreateAgent = () => {
 
 const AgentForm = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const giver = useGiver();
+  const { defaultRole } = useInviteRoles();
+  const [picked, setPicked] = useState<string | null>(null);
+  const role = picked ?? defaultRole;
   const create = useCreateAgent();
 
   const [draft, setDraft] = useState<AgentSettings>({
@@ -68,45 +61,25 @@ const AgentForm = () => {
     monthlyTokenLimit: null,
   });
 
-  const [access, setAccess] = useState<KeyDraft>(() =>
-    withContacts(fitLimits(newDraft(giver)), giver),
-  );
-
   const applyStarter = (starter: TeamStarter) => {
     setDraft((was) => ({ ...was, name: starter.name, instructions: starter.instructions }));
-    setAccess((was) =>
-      withContacts(
-        fitLimits({
-          ...was,
-          preset: starter.preset,
-          ...presetAccess(was.kind, starter.preset, giver),
-        }),
-        giver,
-      ),
-    );
   };
 
-  const { areas, pluginAccess, actions, integrations, mcpServers } = keyRules(access);
-  const ready = draft.name.trim() && draft.instructions.trim();
+  const ready = role && draft.name.trim() && draft.instructions.trim();
 
   return (
     <div className="space-y-4">
-      <NewAgentFields draft={draft} onChange={setDraft} onStarter={applyStarter} />
-      <AccessSection
-        agent
-        collapsible
-        draft={access}
-        onChange={(next) => setAccess(fitLimits(next))}
+      <NewAgentFields
+        draft={draft}
+        onChange={setDraft}
+        onStarter={applyStarter}
+        role={role}
+        onRoleChange={setPicked}
       />
       <div className="flex justify-end">
         <Button
           disabled={create.isPending || !ready}
-          onClick={() =>
-            create.mutate({
-              ...draft,
-              access: { areas, pluginAccess, actions, integrations, mcpServers },
-            })
-          }
+          onClick={() => create.mutate({ ...draft, role })}
         >
           {create.isPending && <Spinner size="sm" />}
           {t('create-team', 'Make AI employee')}
@@ -119,7 +92,6 @@ const AgentForm = () => {
 /** Settings › AI employees › New. Customer agents are Frontline's. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { loading } = useKeyPlugins();
 
   return (
     <PageContainer>
@@ -134,8 +106,8 @@ export const NewAgentPage = () => {
         </PageHeader.Start>
       </PageHeader>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-3xl space-y-4 p-6">
-          {loading ? <Spinner className="mx-auto my-12" /> : <AgentForm />}
+        <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+          <AgentForm />
         </div>
       </ScrollArea>
     </PageContainer>

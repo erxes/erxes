@@ -3,6 +3,7 @@ import { Button, Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useOffered } from '~/modules/assistant/providers';
 import { usePlan } from '~/modules/saas/usePlan';
+import { MemberRoleField } from '../team-members/invite/MemberRoleField';
 import { AgentExtraFields, WordsFields } from './AgentFields';
 import { TEAM_STARTERS, type TeamStarter } from './teamStarters';
 
@@ -64,7 +65,11 @@ export const NewAgentFields = ({
   draft,
   onChange,
   onStarter,
+  role,
+  onRoleChange,
 }: {
+  role: string;
+  onRoleChange: (role: string) => void;
   draft: AgentSettings;
   onChange: (draft: AgentSettings) => void;
   onStarter: (starter: TeamStarter) => void;
@@ -88,6 +93,7 @@ export const NewAgentFields = ({
         ))}
       </div>
       <WordsFields draft={draft} rows={5} onChange={onChange} />
+      <MemberRoleField role={role} onChange={onRoleChange} />
       <MoreOptions draft={draft} onChange={onChange} />
     </div>
   );

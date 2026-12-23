@@ -4,7 +4,7 @@ import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, systemOf, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0042';
 
@@ -22,9 +22,8 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     model = await fakeModel(KEY);
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
-    agent = await teamAgent(t.owner(), 'Deal desk', {
-      areas: { contacts: 'write', products: 'read' },
-    });
+    agent = await teamAgent(t.owner(), 'Deal desk');
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'contacts.delete']);
   });
 
   afterAll(() => model.close());
@@ -76,7 +75,6 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     const support = await teamAgent(
       t.owner(),
       'Support desk',
-      undefined,
       'Sign every answer as the support desk.',
     );
 
@@ -165,8 +163,9 @@ describe('mentioning an agent in a note', { timeout: 120_000 }, () => {
     });
   });
 
-  it('says in its answer that its key can’t see the record', async () => {
-    const blind = await teamAgent(t.owner(), 'Products only', { areas: { products: 'read' } });
+  it('says in its answer that its role can’t see the record', async () => {
+    const blind = await teamAgent(t.owner(), 'Products only');
+    await giveEmployeeRole(t.owner(), blind.userId, []);
 
     const customer = await t.owner().customers.create({ firstName: 'Hidden' });
 

@@ -4,14 +4,15 @@ import { permissionCatalog } from '~/modules/roles/roles.service';
 
 type Member = Extract<Caller, { type: 'user' }>;
 
-export const actingFor = async (client: Db, key: Member, member: Member): Promise<Member> => {
+export const actingFor = async (client: Db, actor: Member, member: Member): Promise<Member> => {
   const actions = (await permissionCatalog(client)).map((permission) => permission.action);
+  const agentAllows = actions.filter((action) => can(actor, action));
   const memberAllows = actions.filter((action) => can(member, action));
 
   return {
-    ...key,
-    userId: member.userId,
-    permissions: key.permissions.filter((action) => memberAllows.includes(action)),
-    onBehalfOf: { userId: member.userId, agentAllows: key.permissions, memberAllows },
+    ...actor,
+    userId: actor.key ? member.userId : actor.userId,
+    permissions: agentAllows.filter((action) => memberAllows.includes(action)),
+    onBehalfOf: { userId: member.userId, agentAllows, memberAllows },
   };
 };

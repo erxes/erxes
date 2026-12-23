@@ -1482,8 +1482,22 @@
     {
       "idx": 211,
       "version": "7",
-      "when": 1798032686078,
-      "tag": "0211_legacy_avatar_lookup",
+      "when": 1797976660810,
+      "tag": "0211_role_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1798009118769,
+      "tag": "0212_employee_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1798033392271,
+      "tag": "0213_legacy_avatar_lookup",
       "breakpoints": true
     }
   ]

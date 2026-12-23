@@ -1,7 +1,7 @@
 import { Form, Input, Select, Table } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useRoles } from '../../roles/useRoles';
+import { useInviteRoles } from '../../roles/useRoles';
 import { useUserInviteContext } from './InviteMemberContext';
 import { InviteRowCheckbox } from './InviteRowCheckbox';
 import type { TUserForm } from './inviteSchema';
@@ -50,11 +50,11 @@ const InviteTextCell = ({
   );
 };
 
-/** Every role but owner. */
+/** Only roles the inviter can give. */
 const InviteRoleCell = ({ index }: { index: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const { control } = useFormContext<TUserForm>();
-  const { roles } = useRoles();
+  const { choices } = useInviteRoles();
 
   return (
     <Table.Cell className="w-32">
@@ -66,19 +66,18 @@ const InviteRoleCell = ({ index }: { index: number }) => {
             <Select value={field.value} onValueChange={field.onChange}>
               <Form.Control>
                 <Select.Trigger variant="flush" className={INPUT_CLASS_NAME} aria-label={t('role')}>
-                  <Select.Value />
+                  <Select.Value placeholder={t('choose-role')} />
                 </Select.Trigger>
               </Form.Control>
               <Select.Content>
-                {roles
-                  .filter((role) => role.key !== 'owner')
-                  .map((role) => (
-                    <Select.Item key={role.key} value={role.key}>
-                      {role.name}
-                    </Select.Item>
-                  ))}
+                {choices.map((role) => (
+                  <Select.Item key={role.key} value={role.key}>
+                    {role.name}
+                  </Select.Item>
+                ))}
               </Select.Content>
             </Select>
+            <Form.Message />
           </Form.Item>
         )}
       />

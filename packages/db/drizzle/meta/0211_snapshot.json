@@ -1,5 +1,5 @@
 {
-  "id": "51800193-0d2f-4d80-8215-25f8a066e1c4",
+  "id": "91849a68-99db-4f7f-879f-14ae84f7a8da",
   "prevId": "9c71d443-f852-417b-9f85-a6c445a4c5bf",
   "version": "7",
   "dialect": "postgresql",
@@ -296,28 +296,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_companies_org_avatar_idx": {
-          "name": "core_companies_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_companies\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -967,28 +945,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_customers_org_avatar_idx": {
-          "name": "core_customers_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_customers\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1880,6 +1836,13 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
+        "grantable_permissions": {
+          "name": "grantable_permissions",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "builtin": {
           "name": "builtin",
           "type": "boolean",
@@ -1929,7 +1892,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "core_roles_grantable_subset": {
+          "name": "core_roles_grantable_subset",
+          "value": "'*' = ANY(\"core_roles\".\"permissions\") OR \"core_roles\".\"permissions\" @> \"core_roles\".\"grantable_permissions\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.core_users": {
@@ -2226,28 +2194,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_users_org_avatar_idx": {
-          "name": "core_users_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_users\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

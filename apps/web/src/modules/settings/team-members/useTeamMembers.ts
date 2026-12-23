@@ -241,7 +241,7 @@ export const permissionsFor = (
   return {
     canEdit: self || manager,
     canEditEmail: !notPerson && (self || (manager && ownerRights)),
-    canChangeRole: manager && !self && ownerRights && !notPerson,
+    canChangeRole: manager && !self && ownerRights,
     canToggle: manages && !self && ownerRights,
     /** Someone invited who hasn't accepted yet gets the email again. */
     canResendInvitation: can('team.invite') && user.status === 'invited' && user.canSignIn,

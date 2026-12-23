@@ -97,18 +97,11 @@ describe('The assistant calls connected MCP servers’ tools', { timeout: 300_00
     expect(mcp.seen.calls).toHaveLength(called);
   });
 
-  it('gives an AI employee only the organisation connectors its access opens', async () => {
-    const closed = await teamAgent(t.owner(), 'No tools');
-
-    model.script(callThen({ procedure: 'mcp:shared:get_weather', input: { city: 'Darkhan' } }));
-    await askThroughAutomation(t.owner(), closed.userId, 'Ask closed', 'Weather in Darkhan?');
-
+  it('gives an employee shared connectors and keeps personal connectors private', async () => {
+    const open = await teamAgent(t.owner(), 'Forecaster');
+    model.script(callThen(WEATHER));
+    await askThroughAutomation(t.owner(), open.userId, 'Private', 'Weather in Darkhan?');
     expect(model.lastToolResult()).toContain('UNKNOWN_PROCEDURE');
-
-    const open = await teamAgent(t.owner(), 'Forecaster', {
-      areas: { contacts: 'read' },
-      mcpServers: [shared],
-    });
 
     model.script(callThen({ procedure: 'mcp:shared:get_weather', input: { city: 'Darkhan' } }));
 
