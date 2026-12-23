@@ -10,6 +10,8 @@ import { mount, setUpSettings, unmount } from './settingsHarness';
 /** The actions the signed-in member may not do. */
 const member = { denied: [] as string[] };
 
+const ROLE_LIMITS = 'Both the requester’s role and the employee’s role must allow the task.';
+
 vi.mock('@module-federation/enhanced/runtime', () => ({
   registerRemotes: () => undefined,
   loadRemote: async () => ({}),
@@ -191,7 +193,8 @@ describe("the parts of an AI employee's page", () => {
     const page = await open(`${PAGE}?tab=setup`, 'Sales');
 
     expect(page.textContent).toContain('Team role');
-    expect(page.textContent).toContain('the requester’s permissions');
+    expect(page.textContent).toContain(ROLE_LIMITS);
+    expect(page.textContent).not.toContain('API key');
     expect(button('Chat')).toBeUndefined();
     expect(button('Settings')).toBeUndefined();
     expect(page.textContent).toContain(EMPLOYEE.instructions);
@@ -201,7 +204,8 @@ describe("the parts of an AI employee's page", () => {
   it('keeps the profile available without disclosing a role to someone who cannot view the team', async () => {
     member.denied = ['team.view'];
     const page = await open(PAGE, EMPLOYEE.instructions);
-    expect(page.textContent).toContain('the requester’s permissions');
+    expect(page.textContent).toContain(ROLE_LIMITS);
+    expect(page.textContent).not.toContain('API key');
     expect(page.textContent).not.toContain('Sales');
   });
 

@@ -10,7 +10,7 @@ export const EMPLOYEE = {
   instructions: 'Checks unpaid invoices each morning.',
   provider: null,
   model: null,
-  keyId: 'key-1',
+  keyId: null,
   portalId: null,
   web: false,
   memory: true,
@@ -26,23 +26,7 @@ export const EMPLOYEE = {
   usedThisMonth: 0,
   runsOn: { provider: 'openai', model: 'gpt-a' },
   plugins: [],
-  key: {
-    id: 'key-1',
-    userId: 'user-1',
-    name: 'Desk',
-    kind: 'regular',
-    areas: { contacts: 'read' },
-    pluginAccess: {},
-    actions: {},
-    integrations: [],
-    mcpServers: [],
-    ownRecords: false,
-    unitIds: [],
-    tagIds: [],
-    allowedIps: [],
-    redirectUris: [],
-    updatedAt: AT,
-  },
+  key: null,
 };
 
 /** An automation as core lists it: a daily workflow of `EMPLOYEE`, unless `over` says else. */

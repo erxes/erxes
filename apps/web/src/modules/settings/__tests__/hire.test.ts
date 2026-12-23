@@ -12,13 +12,25 @@ vi.mock('@module-federation/enhanced/runtime', () => ({
 
 vi.mock('~/modules/auth/session', () => ({
   useCan: () => () => true,
-  useSession: () => ({ organization: { country: 'MN', currency: 'MNT' }, permissions: [] }),
+  useSession: () => ({
+    organization: { country: 'MN', currency: 'MNT' },
+    user: { role: 'owner' },
+    permissions: [],
+  }),
 }));
 
 const hired: unknown[] = [];
 
 const answer = async (request: Request) => {
   const { pathname } = new URL(request.url);
+
+  if (pathname === '/core/v1/roles')
+    return Response.json({
+      data: [
+        { key: 'owner', name: 'Owner', permissions: ['*'], grantablePermissions: ['*'] },
+        { key: 'member', name: 'Member', permissions: ['contacts.view'], grantablePermissions: [] },
+      ],
+    });
 
   if (pathname === '/core/v1/agents' && request.method === 'POST') {
     hired.push(await request.json());
@@ -49,7 +61,7 @@ const open = async () => {
 
   return mount(
     '/ai-team/new',
-    'Daily reporter',
+    'Member',
     createElement(
       Routes,
       null,
@@ -76,8 +88,10 @@ describe('hiring an AI employee', () => {
     await vi.waitFor(() => expect(page.textContent).toBe('Its profile'));
 
     expect(window.location.pathname).toBe(`/ai-team/${EMPLOYEE.id}`);
+    expect(hired[0]).not.toHaveProperty('access');
     expect(hired).toEqual([
       expect.objectContaining({
+        role: 'member',
         name: 'Sales assistant',
         avatarBody: 'capsule',
         avatarColor: 'amber',
@@ -100,8 +114,10 @@ describe('hiring an AI employee', () => {
     await act(async () => hireOwn()?.click());
     await vi.waitFor(() => expect(page.textContent).toContain('Its profile'));
 
+    expect(hired[0]).not.toHaveProperty('access');
     expect(hired).toEqual([
       expect.objectContaining({
+        role: 'member',
         name: 'Unpaid invoice checker',
         instructions: 'Check unpaid invoices every morning',
         avatarColor: 'violet',

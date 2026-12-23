@@ -121,18 +121,21 @@ test('a team employee gets a role at hiring and uses the team role picker afterw
 
   if (!id) throw new Error('Missing employee id');
 
-  await expect(page.getByText(reader.name, { exact: true })).toBeVisible();
+  const role = page.getByRole('main').getByRole('button', { name: reader.name, exact: true });
+  await expect(role).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Chat' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('tab', { name: 'Job', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: /access/i })).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole('tab', { name: 'About', exact: true }).click();
-  await page.getByText(reader.name, { exact: true }).click();
+  await role.click();
   await page.getByRole('option', { name: 'Member', exact: true }).click();
-  await expect(page.getByText(reader.name, { exact: true })).toHaveCount(0);
+  await expect(role).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('Member', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: 'Member', exact: true }),
+  ).toBeVisible();
   const employee = await api.agents.get({ id });
 
   if (!employee?.userId) throw new Error('Missing employee');
