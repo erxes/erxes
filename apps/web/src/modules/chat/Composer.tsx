@@ -1,4 +1,9 @@
-import { CHAT_SECTION_TEXT_MAX, type ChatSection, type User } from '@erxes/core-contract';
+import {
+  CHAT_SECTIONS_MAX,
+  CHAT_SECTION_TEXT_MAX,
+  type ChatSection,
+  type User,
+} from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconArrowUp, IconAt } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -9,7 +14,7 @@ import { UserAvatar } from '~/components/UserAvatar';
 import { AttachButton, AttachedFiles, useAttachments } from '~/modules/activity/NoteAttachments';
 import { MentionSuggestions } from '~/modules/activity/NoteComposer';
 import { useMentions } from '~/modules/activity/useMentions';
-import { PickButton, PickedTile, PickHint } from '~/modules/assistant/ComposerAttachments';
+import { PickButton, PickedTile } from '~/modules/assistant/ComposerAttachments';
 import { type Picked, usePagePicker } from '~/modules/assistant/usePagePicker';
 import { EmojiPicker } from './EmojiPicker';
 import { TypingLine } from './TypingLine';
@@ -69,7 +74,7 @@ const useDraft = (channelId: string, threadId: string | undefined) => {
   const [body, setBody] = useState('');
   const mentions = useMentions({ body, setBody, initial: [], textarea });
   const attachments = useAttachments();
-  const picker = usePagePicker();
+  const picker = usePagePicker(textarea, CHAT_SECTIONS_MAX);
   const send = useSendMessage();
   const sections = picker.items.flatMap(sectionOf);
 
@@ -211,7 +216,6 @@ export const Composer = ({
   return (
     <div className="@container flex flex-col gap-1 px-5 pb-4">
       <TypingLine channelId={channelId} />
-      <PickHint picker={picker} />
       <div className="relative rounded-xl border bg-background shadow-xs transition-colors focus-within:border-primary/50 focus-within:shadow-sm">
         <textarea
           ref={textarea}

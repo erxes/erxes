@@ -2,6 +2,7 @@ import { paths } from '~/lib/paths';
 import { IconSettings } from '@tabler/icons-react';
 import { Button, cn, Tooltip, buttonVariants } from 'erxes-ui';
 import { Link } from 'react-router-dom';
+import { pickerLimit } from '~/modules/assistant/pickerTab';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
 import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { ChatButton } from '~/modules/chat/ChatButton';
@@ -78,9 +79,9 @@ export const CoreTab = ({
           <div className={cn('flex shrink-0 items-center gap-0.5', vertical && 'flex-col')}>
             <FavoriteStar appLabel={routeApp && appLabel(routeApp)} />
             <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
-            <AssistantButton />
+            {!pickerLimit && <AssistantButton />}
             <NotificationsBell />
-            <ChatButton />
+            {!pickerLimit && <ChatButton />}
             <CoreTabTooltip label={settingsLabel}>
               <Button
                 type="button"

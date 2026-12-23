@@ -2,6 +2,8 @@ import type { Appearance } from '@erxes/core-contract/authAppearance';
 import { cn, ListViewsProvider, Sidebar } from 'erxes-ui';
 import { type PropsWithChildren, Suspense } from 'react';
 import { PageOutlet } from '~/components/CrashBoundary';
+import { i18n } from '~/i18n';
+import { pickerLimit } from '~/modules/assistant/pickerTab';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { useLiveUpdates } from '~/lib/live';
 import { useMemberAppearance, useShownLayout } from '~/modules/appearance/useAppearance';
@@ -18,6 +20,15 @@ import { useSettingsReturn } from '~/modules/settings/components/settingsReturn'
 import { PanelRecordOpener } from '~/modules/side-panel/PanelRecordOpener';
 import { SidePanelLayout } from '~/modules/side-panel/SidePanelLayout';
 import { LIST_VIEWS } from '~/modules/views/listViews';
+
+const PickerBar = lazyNamed(async () => {
+  const [bar] = await Promise.all([
+    import('~/modules/assistant/PickerBar'),
+    i18n.loadNamespaces('assistant'),
+  ]);
+
+  return bar;
+}, 'PickerBar');
 
 /** Plugins' floating widgets, a chunk of their own so the shell stays as small. */
 const PluginFloatingWidgets = lazyNamed(
@@ -76,6 +87,19 @@ export const MainLayout = () => {
   // Plugins' words from their manifests, in the member's language.
   usePluginTranslations();
 
+  if (!pickerLimit) return <Workspace />;
+
+  return (
+    <Suspense fallback={null}>
+      <div className="flex h-svh flex-col">
+        <PickerBar />
+        <Workspace />
+      </div>
+    </Suspense>
+  );
+};
+
+const Workspace = () => {
   const appearance = useMemberAppearance();
   const layout = useShownLayout();
   const framed = layout !== 'default';
@@ -86,7 +110,10 @@ export const MainLayout = () => {
   return (
     <Sidebar.Provider
       data-framed={framed}
-      className="group/layout relative h-svh w-full overflow-hidden print:block print:h-auto print:overflow-visible"
+      className={cn(
+        'group/layout relative w-full overflow-hidden print:block print:h-auto print:overflow-visible',
+        pickerLimit ? 'min-h-0 flex-1' : 'h-svh',
+      )}
       sidebarKeyboardShortcut={false}
     >
       <div
@@ -130,10 +157,12 @@ export const MainLayout = () => {
                   <PageOutlet />
                 </PageProviders>
               </main>
-              <div className="contents print:hidden">
-                <AssistantHost />
-                <ChatHost />
-              </div>
+              {!pickerLimit && (
+                <div className="contents print:hidden">
+                  <AssistantHost />
+                  <ChatHost />
+                </div>
+              )}
             </div>
             <div className="contents print:hidden">
               <SidePanelLayout />

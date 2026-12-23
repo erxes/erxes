@@ -10,12 +10,12 @@ import {
 } from '@tabler/icons-react';
 import { Button, cn, IconTip, Spinner } from 'erxes-ui';
 import { useCallback, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ATTACH_ACCEPT, FILE_ICONS, sizeLabel, typeLabel } from './attachments';
+import { pickerLimit } from './pickerTab';
 import { IconAction } from './IconAction';
 import type { Attachments, Upload } from './useAttachments';
-import type { PagePicker, Picked, PickTarget } from './usePagePicker';
+import type { PagePicker, Picked } from './usePagePicker';
 
 const TILE =
   'flex h-11 max-w-48 min-w-0 items-center gap-2 rounded-lg border bg-background p-1 pr-0.5';
@@ -226,6 +226,8 @@ export const AttachButton = ({
 
 export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
+
+  if (pickerLimit) return null;
   const label = t('select.start', 'Select part of the page');
 
   return (
@@ -236,43 +238,11 @@ export const PickButton = ({ picker, disabled }: { picker: PagePicker; disabled:
         size="icon-lg"
         tone="muted"
         aria-label={label}
-        aria-pressed={picker.picking}
         disabled={disabled || picker.full}
-        onClick={picker.picking ? picker.cancel : picker.start}
+        onClick={picker.start}
       >
         <IconPointer className="size-4" />
       </Button>
     </IconTip>
-  );
-};
-
-const Highlight = ({ target }: { target: PickTarget }) =>
-  createPortal(
-    <div
-      aria-hidden
-      style={{
-        '--pick-top': `${target.top}px`,
-        '--pick-left': `${target.left}px`,
-        '--pick-width': `${target.width}px`,
-        '--pick-height': `${target.height}px`,
-      }}
-      className="pointer-events-none fixed top-(--pick-top) left-(--pick-left) z-50 h-(--pick-height) w-(--pick-width) rounded-sm border-2 border-primary bg-primary/10"
-    />,
-    document.body,
-  );
-
-export const PickHint = ({ picker }: { picker: PagePicker }) => {
-  const { t } = useTranslation('assistant');
-
-  if (!picker.picking) return null;
-
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-lg bg-accent px-2 py-1 text-xs">
-      <output>{t('select.hint', 'Click a part of the page to select it. Esc cancels.')}</output>
-      <Button type="button" variant="ghost" size="sm" onClick={picker.cancel}>
-        {t('select.cancel', 'Cancel')}
-      </Button>
-      {picker.target && <Highlight target={picker.target} />}
-    </div>
   );
 };
