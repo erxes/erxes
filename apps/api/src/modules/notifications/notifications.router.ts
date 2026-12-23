@@ -20,7 +20,7 @@ export const notificationsRouter = {
       input,
       context.req?.sessionVersion,
       context.req?.sessionId,
-      context.req?.sessionExpiresAt,
+      context.req?.sessionEndsAt,
     ),
   ),
   list: scoped.notifications.list.handler(({ input }) => listNotifications(db(), input)),

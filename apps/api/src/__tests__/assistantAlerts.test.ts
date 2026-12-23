@@ -110,6 +110,18 @@ describe('Assistant alerts', () => {
     expect(await adminDb().select().from(assistantDevices)).toHaveLength(0);
   });
 
+  it('keeps alerting a phone whose app stays closed after its cookie expires', async () => {
+    const bearer = await signAccessToken(t.ids.owner, t.ids.org, { ttlSeconds: 60 });
+    const phone = t.browser('erxes_session=' + bearer).api;
+    await phone.notifications.assistantDevice({ token, enabled: true });
+    const claims = await accessClaimsOf(bearer);
+    const [row] = await adminDb().select().from(assistantDevices);
+    // The 30 days a sign-in lasts, not the minute left on this cookie.
+    expect(row?.expiresAt.getTime()).toBe(((claims?.iat ?? 0) + 30 * 24 * 60 * 60) * 1000);
+    await phone.auth.signOut({});
+    expect(await adminDb().select().from(assistantDevices)).toHaveLength(0);
+  });
+
   it('only registers signed-in members, removes one phone and isolates workspaces', async () => {
     const register = { token, enabled: true };
     await expect(t.hr().notifications.assistantDevice(register)).rejects.toMatchObject({

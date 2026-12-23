@@ -28,6 +28,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(CI),
   workers: CI ? 4 : 2,
+  // Passing flows take up to 30 seconds on CI's runners, four at a time.
+  timeout: CI ? 60_000 : 30_000,
   reporter: CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: E2E_BASE_URL ?? 'http://localhost:3500',
