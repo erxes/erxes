@@ -51,6 +51,7 @@ export class Computer {
   private aliases = 0;
   /** The fields read so far (relations walked included), by id. */
   uses = new Set<string>();
+  targetTypes = new Set<string>();
 
   private constructor(
     private readonly client: Db,
@@ -184,6 +185,7 @@ export class Computer {
     if (side.many) throw new FormulaError(`{${key}} links many records: use a rollup`, at);
 
     this.uses.add(field.id);
+    this.targetTypes.add(side.relation.targetRecordType);
 
     const target = await this.model(side.relation.targetRecordType);
     const rows = relatedRows(this, side, row, target);
@@ -248,6 +250,7 @@ export class Computer {
     if (!relation || !side) throw new FormulaError(`${rollup.relation} is not a relation here`, 0);
 
     this.uses.add(relation.id);
+    this.targetTypes.add(side.relation.targetRecordType);
 
     const target = await this.model(side.relation.targetRecordType);
     const rows = relatedRows(this, side, row, target);
@@ -312,9 +315,10 @@ export const computedFor = async (
 ) => {
   const values: ComputedValues = new Map();
   const uses = new Map<string, ReadonlySet<string>>();
+  const targetTypes = new Map<string, ReadonlySet<string>>();
   const list = fields.filter((field) => isComputed(field.type));
 
-  if (!list.length) return { values, uses, join: sql`` };
+  if (!list.length) return { values, uses, targetTypes, join: sql`` };
 
   const computer = await Computer.create(client);
   const model = await computer.model(recordType);
@@ -324,11 +328,13 @@ export const computedFor = async (
   // One at a time, so each field's reads are its own.
   await inOrder(list, async (field) => {
     computer.uses = new Set();
+    computer.targetTypes = new Set();
     values.set(field.id, await computedValue(computer, model, row, field));
     uses.set(field.id, computer.uses);
+    targetTypes.set(field.id, computer.targetTypes);
   });
 
-  return { values, uses, join: computer.ownJoin(model, own, id) };
+  return { values, uses, targetTypes, join: computer.ownJoin(model, own, id) };
 };
 
 /** A computed field's value over a record row, or null when it can't be read (a field it read was archived). */

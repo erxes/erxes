@@ -27,8 +27,9 @@ export const recordSource = async (client: Db, objectKey: string, everything = f
   const fields = await fieldsOf(client, recordType);
   const sides = await relationSides(client, fields);
   const table = objectTable(object.key);
-  const { values: computed, uses } = await computedFor(client, recordType, fields, T, sql`${T}.id`);
-  const readable = everything ? fields : await readableFields(client, fields, uses);
+  const dependencies = await computedFor(client, recordType, fields, T, sql`${T}.id`);
+  const computed = dependencies.values;
+  const readable = everything ? fields : await readableFields(client, fields, dependencies);
 
   return {
     object,

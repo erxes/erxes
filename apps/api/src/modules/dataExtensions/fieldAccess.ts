@@ -1,6 +1,8 @@
 import { caller, type Db, type DataFieldSettings, dataFields, roles } from '@erxes/core-db';
 import { inArray, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { canRecordRight, listRecordTypes } from '~/modules/recordTypes/recordTypes.service';
+import type { computedFor } from './computed';
 import type { DataFieldRow } from './definitions';
 
 /**
@@ -52,20 +54,29 @@ const hiddenIds = async (client: Db) => {
 
 /**
  * The fields whose values the caller may read: those they can see, less the formulas and
- * rollups that read one they can't (`uses`: what each reads, by its id).
+ * rollups that read a field or record type they can't.
  */
 export const readableFields = async (
   client: Db,
   fields: DataFieldRow[],
-  uses: ReadonlyMap<string, ReadonlySet<string>>,
+  { uses, targetTypes }: Pick<Awaited<ReturnType<typeof computedFor>>, 'uses' | 'targetTypes'>,
 ) => {
-  const hidden = await hiddenIds(client);
+  const hasTargets = [...targetTypes.values()].some((types) => types.size > 0);
 
-  if (!hidden.size) return fields;
+  const [hidden, types] = await Promise.all([
+    hiddenIds(client),
+    hasTargets ? listRecordTypes(client) : [],
+  ]);
+
+  const allowedTypes = new Set(
+    types.filter((type) => canRecordRight(type, 'read')).map((type) => type.type),
+  );
 
   return fields.filter(
     (field) =>
-      !hidden.has(field.id) && ![...(uses.get(field.id) ?? [])].some((id) => hidden.has(id)),
+      !hidden.has(field.id) &&
+      ![...(uses.get(field.id) ?? [])].some((id) => hidden.has(id)) &&
+      [...(targetTypes.get(field.id) ?? [])].every((type) => allowedTypes.has(type)),
   );
 };
 

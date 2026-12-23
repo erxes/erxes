@@ -1,4 +1,4 @@
-import { events } from '@erxes/core-db';
+import { agentChats, events } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
@@ -181,6 +181,34 @@ describe('agents that plugins send their conversations to', () => {
     await expect(t.hr().agents.runs({ id, key: 'try-x' })).rejects.toMatchObject({ status: 404 });
     await t.hr().agents.restart({ id, key: 'chat-2' });
     expect((await t.hr().agents.runs({ id, key: 'chat-2' })).data[0]?.runs).toEqual([]);
+  });
+
+  it('reserves members’ Try conversations even when a plugin previously held the key', async () => {
+    const owner = t.owner();
+
+    const { id } = await owner.agents.create({
+      name: 'Try keys',
+      instructions: '.',
+      access: { areas: {} },
+    });
+
+    const plugin = t.hr();
+    const key = `try-${t.ids.owner}`;
+    const notFound = { status: 404, code: 'NOT_FOUND' };
+
+    await expect(plugin.agents.submit({ id, key, text: 'Hello' })).rejects.toMatchObject(notFound);
+    await expect(owner.agents.runs({ id, key })).resolves.toMatchObject({
+      data: [{ key, plugin: null, runs: [] }],
+    });
+
+    await adminDb().insert(agentChats).values({ orgId: t.ids.org, agentId: id, key, plugin: 'hr' });
+
+    await expect(plugin.agents.runs({ id, key })).rejects.toMatchObject(notFound);
+    await expect(plugin.agents.restart({ id, key })).rejects.toMatchObject(notFound);
+    await expect(plugin.agents.runs({ id })).resolves.toEqual({ data: [] });
+    await expect(owner.agents.try({ id, text: 'Hello', restart: true })).rejects.toMatchObject(
+      notFound,
+    );
   });
 
   it('hands off by itself after three failed calls, and refuses a fourth', async () => {

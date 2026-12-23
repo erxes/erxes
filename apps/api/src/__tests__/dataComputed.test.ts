@@ -1,7 +1,9 @@
 import type { DataExtensionRollup } from '@erxes/core-contract';
+import { users } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { describe, expect, it } from 'vite-plus/test';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 
 const ruled = (path: string, op: string, value: unknown) =>
@@ -220,6 +222,61 @@ describe('Data Extensions: formulas, rollups and auto numbers', () => {
         recordId: product.id,
       }),
     ).resolves.toEqual({ result: 'number', value: 1_320_000 });
+  });
+
+  it('hides formulas and counts that read a record type the member cannot see', async () => {
+    const owner = t.owner();
+
+    const role = await owner.roles.create({
+      name: 'Object reader',
+      permissions: ['objects.view', 'properties.manage'],
+    });
+
+    await adminDb().update(users).set({ role: role.key }).where(eq(users.id, t.ids.member));
+
+    const customer = await owner.customers.create({ firstName: 'Nora' });
+    await owner.dataObjects.create({ key: 'brief', singularLabel: 'Brief', pluralLabel: 'Briefs' });
+    await owner.dataFields.relate({
+      recordType: 'custom.brief',
+      key: 'customer',
+      label: 'Customer',
+      targetRecordType: 'core.customer',
+      kind: 'manyToOne',
+      inverseKey: 'briefs',
+      inverseLabel: 'Briefs',
+    });
+    await owner.dataFields.create({
+      recordType: 'custom.brief',
+      key: 'customerName',
+      label: 'Customer name',
+      type: 'formula',
+      settings: { formula: { expression: '{customer.firstName}' } },
+    });
+    await owner.dataFields.create({
+      recordType: 'custom.brief',
+      key: 'customerCount',
+      label: 'Customer count',
+      type: 'rollup',
+      settings: { rollup: { relation: 'customer', op: 'count' } },
+    });
+
+    const { id, values } = await owner.dataRecords.create({
+      objectKey: 'brief',
+      values: { name: 'Brief', customer: customer.id },
+    });
+
+    expect(values).toMatchObject({ customerName: 'Nora', customerCount: 1 });
+    const read = await t.member().dataRecords.get({ objectKey: 'brief', id });
+    expect(read.values.name).toBe('Brief');
+    expect(read.values).not.toHaveProperty('customerName');
+    expect(read.values).not.toHaveProperty('customerCount');
+    await expect(
+      t.member().dataFields.preview({
+        recordType: 'custom.brief',
+        recordId: id,
+        formula: { expression: '{customer.firstName}' },
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
   it('keeps the fields a formula reads, and refuses a loop', async () => {

@@ -1,6 +1,6 @@
 import { agentEscalations, assistantWorks, caller, type Db, newId, users } from '@erxes/core-db';
 import { ASSISTANT_WORK_OPEN } from '@erxes/core-db/assistantEnums';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notAllowed, notFound } from '~/http/errors';
 import { nameOfAgent, recordRef } from '~/modules/activities/noteMentions';
@@ -59,9 +59,10 @@ const timelineOf = async (tx: Db, recordType: string) => {
 
 const holdersOf = async (tx: Db, work: WorkRow, permission: string, askerId: string) => {
   const { read } = await timelineOf(tx, work.recordType);
+  const visible = and(...(work.visibleWith ?? []).map((action) => allowedTo(tx, action)));
 
   return tx
-    .select({ id: users.id })
+    .select({ id: users.id, seesQuestion: sql<boolean>`coalesce(${visible ?? sql`true`}, false)` })
     .from(users)
     .where(
       and(
@@ -146,17 +147,35 @@ export const escalateWork = async (
       payload: { escalationId: escalation.id },
       runAt: escalation.expiresAt,
     });
-    await notify(tx, {
-      userIds: holders.map((holder) => holder.id),
+
+    const notice = {
       kind: 'core.assistant.escalation',
       title: `${asker} needs your help${on}`,
-      body: escalation.question || undefined,
       link: record.link,
       entityType: work.recordType,
       entityId: work.recordId,
       dedupeKey: `escalation:${escalation.id}`,
       data: { asker, agent, record: name, context: name ? 'asked_on' : 'asked' },
-    });
+    };
+
+    await notify(
+      tx,
+      [true, false].flatMap((seesQuestion) => {
+        const userIds = holders
+          .filter((holder) => holder.seesQuestion === seesQuestion)
+          .map((h) => h.id);
+
+        return userIds.length
+          ? [
+              {
+                ...notice,
+                userIds,
+                body: seesQuestion ? escalation.question || undefined : undefined,
+              },
+            ]
+          : [];
+      }),
+    );
     await recordAudit(tx, {
       action: 'agent_escalation.created',
       targetType: 'agent_escalation',

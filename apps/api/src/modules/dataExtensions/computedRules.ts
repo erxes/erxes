@@ -3,7 +3,7 @@ import { type Db, type DataFieldSettings, dataFields, newId } from '@erxes/core-
 import { and, eq, inArray, not, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
-import { assertRecordRight } from '~/modules/recordTypes/recordTypes.service';
+import { assertRecordRight, listRecordTypes } from '~/modules/recordTypes/recordTypes.service';
 import { extendableType } from './fieldRules';
 import { pluginOf } from './columns';
 import { Computer, type TypeModel } from './computed';
@@ -44,7 +44,13 @@ const compile = async (client: Db, recordType: string, field: Computed) => {
   const row = { ext: T, native: computer.nativeRow(model, T, own), id };
   const value = resultOf(await computer.ofSettings(model, row, field, [field.id]));
 
-  return { value, model, join: computer.ownJoin(model, own, id), uses: computer.uses };
+  return {
+    value,
+    model,
+    join: computer.ownJoin(model, own, id),
+    uses: computer.uses,
+    targetTypes: computer.targetTypes,
+  };
 };
 
 /** A core or plugin record's row, `t`, for the one id `ids.id`. */
@@ -146,11 +152,32 @@ export const previewComputed = async (
   input: z.infer<typeof DataExtensionComputedPreview>,
 ) => {
   const recordType = await extendableType(client, input.recordType);
-  const { value, model, join } = await compiled(client, input.recordType, unsaved(input));
+
+  const { value, model, join, targetTypes } = await compiled(
+    client,
+    input.recordType,
+    unsaved(input),
+  );
 
   if (!input.recordId) return { result: value.type, value: null };
 
   assertRecordRight(recordType, 'read');
+
+  if (targetTypes.size) {
+    const types = new Map((await listRecordTypes(client)).map((type) => [type.type, type]));
+
+    for (const target of targetTypes) {
+      const type = types.get(target);
+
+      if (!type)
+        throw fail('INVALID_REFERENCE', `${target} is not a record type here`, {
+          field: 'recordType',
+        });
+
+      assertRecordRight(type, 'read');
+    }
+  }
+
   await assertRecordsExist(client, input.recordType, [input.recordId], 'recordId');
 
   const read = sql`${outputOf(value)} as value`;

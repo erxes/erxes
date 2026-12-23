@@ -20,7 +20,7 @@ export const AssistantWorkQuestion = z.object({
 export const AgentEscalation = z.object({
   id: Id,
   permission: z.string(),
-  question: z.string(),
+  question: z.string().nullable(),
   status: z.enum(AGENT_ESCALATION_STATUSES),
   askerId: Id,
   decidedBy: Id.nullable(),
