@@ -764,7 +764,7 @@
       "email": "Email",
       "email-description": "For the groups below set to “In erxes and email”. Security alerts are always emailed.",
       "browser": "Browser",
-      "browser-description": "Show desktop alerts while erxes is in the background. Chat and Assistant can also alert you while you work in erxes.",
+      "browser-description": "Show desktop alerts while erxes is in the background. Chat, Assistant and automations also alert you while you work in erxes.",
       "browser-denied": "Blocked in this browser: allow notifications for this site in its settings.",
       "browser-unsupported": "This browser can't show desktop notifications.",
       "what": "What you hear about",
