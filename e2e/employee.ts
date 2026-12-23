@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test';
 import type { coreClient } from './fixtures';
 
 export const hire = async (api: ReturnType<typeof coreClient>, name: string) => {
@@ -15,10 +16,35 @@ export const hire = async (api: ReturnType<typeof coreClient>, name: string) => 
   return { id: agent.id, userId: agent.userId };
 };
 
-export const pastSession = (api: ReturnType<typeof coreClient>, actsAs: string) =>
+export const pastSession = (
+  api: ReturnType<typeof coreClient>,
+  actsAs: string,
+  text = 'Hello there',
+) =>
   api.assistant.send({
     actsAs,
     provider: 'kimi',
     model: 'kimi-k3',
-    message: { parts: [{ type: 'text', text: 'Hello there' }] },
+    message: { parts: [{ type: 'text', text }] },
   });
+
+/** Uploads a Markdown file to the employee's Files, without the page. */
+export const giveFile = async (
+  api: ReturnType<typeof coreClient>,
+  request: APIRequestContext,
+  { actsAs, path, body }: { actsAs: string; path: string; body: string },
+) => {
+  const data = Buffer.from(body);
+
+  const { file, upload } = await api.files.createUpload({
+    name: path,
+    contentType: 'text/markdown',
+    size: data.length,
+    agentFile: true,
+  });
+
+  await request.put(upload.url, { headers: upload.headers, data });
+  await api.files.complete({ id: file.id });
+
+  return api.assistant.saveFile({ actsAs, path, fileId: file.id });
+};
