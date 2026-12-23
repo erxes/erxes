@@ -1,9 +1,11 @@
 import { cn, Spinner } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
+import { AgentByline, BESIDE_FACE } from './AgentByline';
 import { CopyButton } from './CopyButton';
 import { PageActionCard } from './PageActionCard';
 import { Reply, type ReplyActions } from './Reply';
 import { RunTrace } from './RunTrace';
+import { useSharedChat } from './sharedChat';
 import type { ActivityRow } from './stepLabels';
 import { ThinkingLine } from './ThinkingLine';
 import { replyText, type TranscriptMessage, type TranscriptRow } from './transcriptRows';
@@ -72,6 +74,7 @@ export const AssistantTurn = ({
   last: boolean;
   actions: TranscriptActions;
 }) => {
+  const shared = useSharedChat();
   const working = last && actions.busy;
   const activity = rows.filter(isActivity);
   const shown = rows.filter((row): row is ShownRow => !isActivity(row));
@@ -79,7 +82,11 @@ export const AssistantTurn = ({
   const text = replyText(rows);
 
   return (
-    <article aria-busy={working} className="group/turn flex min-w-0 flex-col gap-3">
+    <article
+      aria-busy={working}
+      className={cn('group/turn flex min-w-0 flex-col gap-3', shared && BESIDE_FACE)}
+    >
+      <AgentByline />
       <RunTrace rows={activity} live={working} startedAt={startedAt} endedAt={endedAt} />
       {shown.map((row) => (
         <div key={row.key} data-row={row.key}>

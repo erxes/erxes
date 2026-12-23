@@ -20,6 +20,9 @@ import {
   ApiKeyAreas,
   ApiKeyIntegrations,
   ApiKeyPlugins,
+  AssistantAvatarBody,
+  AssistantAvatarColor,
+  AssistantAvatarExpression,
   InviteRole,
   PluginName,
 } from './values';
@@ -181,6 +184,9 @@ export const AgentSettings = z.object({
   inTeam: z.boolean(),
   /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
   monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
+  avatarBody: AssistantAvatarBody,
+  avatarColor: AssistantAvatarColor,
+  avatarExpression: AssistantAvatarExpression,
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
@@ -203,6 +209,10 @@ export const NewAgent = AgentSettings.extend({
   memory: AgentSettings.shape.memory.default(true),
   inTeam: AgentSettings.shape.inTeam.default(false),
   monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
+  /** Left out: core picks a look its teammates don't have yet. */
+  avatarBody: AgentSettings.shape.avatarBody.optional(),
+  avatarColor: AgentSettings.shape.avatarColor.optional(),
+  avatarExpression: AgentSettings.shape.avatarExpression.optional(),
   template: AgentTemplate.nullable().default(null),
   role: InviteRole.default('member'),
   access: AgentAccess.optional(),
@@ -265,25 +275,29 @@ export const agentsContract = {
       }),
     ),
   create: base
-    .errors({ BEYOND_OWN_PERMISSIONS, ROLE_NOT_FOUND: ERRORS.ROLE_NOT_FOUND })
+    .errors({
+      BEYOND_OWN_PERMISSIONS,
+      LIMIT_EXCEEDED,
+      ROLE_NOT_FOUND: ERRORS.ROLE_NOT_FOUND,
+    })
     .route({
       method: 'POST',
       path: '/agents',
       successStatus: 201,
       summary: 'Make an agent',
       description:
-        'Choose a team role for an AI employee. Only customer agents need API access settings. 403 BEYOND_OWN_PERMISSIONS if you cannot give that access',
+        'Choose a team role for an AI employee. Only customer agents need API access settings. 403 BEYOND_OWN_PERMISSIONS if you cannot give that access. 400 LIMIT_EXCEEDED if a customer agent needs a key and you hold 20',
     })
     .input(NewAgent)
     .output(Agent),
   update: base
-    .errors({ BEYOND_OWN_PERMISSIONS })
+    .errors({ BEYOND_OWN_PERMISSIONS, LIMIT_EXCEEDED })
     .route({
       method: 'PATCH',
       path: '/agents/{id}',
       summary: 'Change an agent',
       description:
-        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there',
+        'Change its name, instructions, model, avatar, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),

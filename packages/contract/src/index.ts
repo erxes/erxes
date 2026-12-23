@@ -2,6 +2,8 @@ export * from './coreContract';
 
 export * from './activities';
 
+export * from './agentFiles';
+
 export * from './agents';
 
 export * from './aiCredits';

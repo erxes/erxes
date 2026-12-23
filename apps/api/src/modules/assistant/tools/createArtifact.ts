@@ -7,11 +7,17 @@ import {
 import type { EntryRecord } from '@earendil-works/pi-durable';
 import { parse } from 'csv-parse/sync';
 import { z } from 'zod';
+import { logger } from '~/logger';
 import { toolOutputsOf } from '~/modules/agents/runs';
 import { agentTool } from '~/modules/agents/tool';
-import { createWorkspace } from '~/modules/agents/workspace/workspace.service';
+import {
+  createWorkspace,
+  type WorkspaceHandle,
+} from '~/modules/agents/workspace/workspace.service';
 import type { WorkspaceToolScope } from '~/modules/agents/workspace/workspaceTools';
 import { reportSource } from '../reportSource';
+
+const log = logger.child({ component: 'assistant' });
 
 const ArtifactInput = z.object({
   format: AssistantWrittenFormat.describe(
@@ -23,6 +29,14 @@ const ArtifactInput = z.object({
     .min(1)
     .max(100)
     .describe('The deliverable title, such as "Q3 sales by city", not a greeting'),
+  description: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .describe(
+      'What it holds, in one short line shown under the title, such as "Won deals and revenue per city, July to September"',
+    ),
   content: z
     .string()
     .trim()
@@ -85,15 +99,54 @@ export const artifactFileName = ({
   return `${base || 'document'}.${EXTENSIONS[format]}`;
 };
 
-const artifactOf = (input: { format: AssistantWrittenFormat; title: string; content: string }) => {
-  if (input.format === 'csv') checkCsv(input.content);
+const artifactOf = (input: ArtifactInput, written: string) => {
+  if (input.format === 'csv') checkCsv(written);
 
-  const content = input.format === 'report' ? reportSource(input.content) : input.content;
+  const content = input.format === 'report' ? reportSource(written) : written;
 
   return AssistantArtifact.parse({ ...input, content, filename: artifactFileName(input) });
 };
 
-type AssistantWrittenFormat = z.infer<typeof AssistantWrittenFormat>;
+type ArtifactInput = z.infer<typeof ArtifactInput>;
+
+/** What a workspace file holds, for an artifact made of it. */
+const contentAt = async (workspace: WorkspaceHandle, path: string) => {
+  const read = await workspace.readText(path);
+
+  if (!read.ok) throw new Error(read.message);
+
+  const content = read.text.trim();
+
+  if (!content) throw new Error('The workspace file is empty');
+
+  if (content.length > ASSISTANT_ARTIFACT_MAX_CHARS) {
+    throw new Error(
+      `The workspace file is too large for an artifact (at most ${ASSISTANT_ARTIFACT_MAX_CHARS} characters)`,
+    );
+  }
+
+  return content;
+};
+
+/**
+ * Puts the artifact among its agent's files, in a folder of its own so it replaces no working
+ * file. A report is kept as its source, which Files draws as the page. One that finds no room
+ * there is still delivered in the chat.
+ */
+const keep = async (workspace: WorkspaceHandle, artifact: AssistantArtifact) => {
+  const name =
+    artifact.format === 'report'
+      ? artifact.filename.replace(/\.html$/, '.report')
+      : artifact.filename;
+
+  const saved = await workspace.writeText(`artifacts/${name}`, artifact.content, {
+    summary: artifact.description,
+  });
+
+  if (!saved.ok) {
+    log.warn({ code: saved.code, name }, 'assistant: could not save an artifact to the files');
+  }
+};
 
 const CREATE_ARTIFACT = 'createArtifact';
 
@@ -108,7 +161,7 @@ export const createArtifactTool = (scope: WorkspaceToolScope) =>
     name: CREATE_ARTIFACT,
     outputLimits: { maxBytes: 1024 * 1024 },
     description:
-      'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. Pass either inline content or a workspacePath saved by runCode or writeWorkspace. The panel shows it as a card with a preview and downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
+      'Deliver a file the member asked for: a report or dashboard, a CSV table or a Markdown document. Pass either inline content or a workspacePath saved by runCode or writeWorkspace. The chat shows its title and description, and opens it beside the chat with downloads (a report also as PDF and as a page anyone with its link can open, CSV also as Excel, Markdown also as Word and PDF). It is also saved to your files under artifacts/, where one of the same title replaces it. Never use it for an ordinary answer, a greeting or a question. It changes no workspace records.',
     input: ArtifactInput,
     execute: async (input, call) => {
       const hasContent = input.content !== undefined;
@@ -118,30 +171,20 @@ export const createArtifactTool = (scope: WorkspaceToolScope) =>
         throw new Error('Provide either content or workspacePath, not both');
       }
 
-      if (input.content !== undefined) {
-        return artifactOf({ format: input.format, title: input.title, content: input.content });
-      }
-
       const workspace = createWorkspace(
         { ...scope, caller: () => scope.caller(call) },
         call.api,
         call.context,
       );
 
-      const read = await workspace.readText(input.workspacePath ?? '');
+      const artifact = artifactOf(
+        input,
+        input.content ?? (await contentAt(workspace, input.workspacePath ?? '')),
+      );
 
-      if (!read.ok) throw new Error(read.message);
+      // A table or document made of a workspace file is among the files already.
+      if (hasContent || artifact.format === 'report') await keep(workspace, artifact);
 
-      const content = read.text.trim();
-
-      if (!content) throw new Error('The workspace file is empty');
-
-      if (content.length > ASSISTANT_ARTIFACT_MAX_CHARS) {
-        throw new Error(
-          `The workspace file is too large for an artifact (at most ${ASSISTANT_ARTIFACT_MAX_CHARS} characters)`,
-        );
-      }
-
-      return artifactOf({ format: input.format, title: input.title, content });
+      return artifact;
     },
   });

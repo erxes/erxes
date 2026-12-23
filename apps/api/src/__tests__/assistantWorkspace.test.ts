@@ -174,7 +174,12 @@ describe('assistant virtual workspace', () => {
       lastToolResult(request) === null
         ? {
             tool: 'createArtifact',
-            input: { format: 'csv', title: 'Large export', workspacePath: 'exports/large.csv' },
+            input: {
+              format: 'csv',
+              title: 'Large export',
+              description: 'Every row of the export',
+              workspacePath: 'exports/large.csv',
+            },
           }
         : { text: 'Attached.' },
     );
@@ -193,6 +198,13 @@ describe('assistant virtual workspace', () => {
         filename: 'Large-export.csv',
       }),
     ]);
+
+    // The workspace file it was made of is among the files already.
+    expect(
+      (await t.owner().assistant.files({})).data
+        .map(({ path }) => path)
+        .filter((path) => path.startsWith('artifacts/')),
+    ).toEqual([]);
   });
 
   it('does not expose workspace or documents on stateless MCP execute', async () => {

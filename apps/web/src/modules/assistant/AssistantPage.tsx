@@ -15,6 +15,7 @@ import {
 } from './assistantState';
 import { ChatsRail, RailContent, type RailProps } from './page/ChatsRail';
 import { usePageChat } from './page/usePageChat';
+import { SidepanelProvider } from './sidepanel/sidepanelContext';
 
 const cameFrom = z.object({ from: z.string().startsWith('/') });
 
@@ -88,14 +89,16 @@ export const AssistantPage = () => {
           </div>
         }
       >
-        <ChatArea
-          key={chat.key}
-          chat={chat}
-          pageChat={pageChat}
-          wide={wide}
-          onShowChats={() => setSheetOpen(true)}
-          onDeleted={onDeleted}
-        />
+        <SidepanelProvider>
+          <ChatArea
+            key={chat.key}
+            chat={chat}
+            pageChat={pageChat}
+            wide={wide}
+            onShowChats={() => setSheetOpen(true)}
+            onDeleted={onDeleted}
+          />
+        </SidepanelProvider>
       </Suspense>
     </PageContainer>
   );

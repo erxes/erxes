@@ -19,6 +19,7 @@ import { fail, inputIssues } from '~/http/errors';
 import { attachmentContent, type Contents, resolveAttachments } from './attachments';
 import { type RecordIdentity, readRecord, readRecords } from './records';
 import { issueReferences } from './references.service';
+import { senderText } from './threadMembers.service';
 
 interface Mention extends RecordIdentity {
   text: string;
@@ -219,6 +220,8 @@ const actionText = (data: unknown) => {
 
 const contextText = (part: Part) => {
   if (part.type === 'text') return typeof part['text'] === 'string' ? part['text'] : null;
+
+  if (part.type === 'data-sender') return senderText(part['data']);
 
   if (part.type === 'data-mentions') return mentionsText(part['data']);
 

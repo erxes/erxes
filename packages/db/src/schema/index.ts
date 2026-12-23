@@ -60,6 +60,10 @@ export * from './rateLimits';
 
 export * from './assistant';
 
+export * from './assistantDevices';
+
+export * from './agentFiles';
+
 export * from './agent';
 
 export * from './dataExtensions';

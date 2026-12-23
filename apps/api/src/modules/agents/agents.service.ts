@@ -15,8 +15,8 @@ import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { findUser } from '~/modules/users/userRows';
 import { assertAssignable, assertNotAbove } from '~/modules/roles/roles.service';
-import { lockOrganization } from '~/lib/locks';
 import { wholeList } from '~/lib/keyset';
+import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { agentKey, createApiKey, sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { connectedProviders } from '~/modules/assistant/connectedProviders';
@@ -33,6 +33,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { splitFullName } from '~/modules/users/userProfile';
 import { madeAgentName } from './agent';
+import { pickAvatar } from './avatar';
 import { threadConversations } from '~/modules/assistant/appearance.service';
 import { evictConversations } from './host';
 import { onTeam, usedThisMonth } from './usage';
@@ -81,7 +82,6 @@ const placeInTeam = async (
   role = 'member',
 ) => {
   if (agent.userId) {
-    await lockOrganization(client);
     const current = await findUser(client, agent.userId, true);
 
     if (inTeam === (current.status === 'active')) return;
@@ -149,16 +149,14 @@ const checkSettings = async (
   }
 };
 
-/** Only customer-facing agents need a key. The secret is discarded. */
-const customerKey = async (client: Db, input: NewAgent) => {
-  if (input.inTeam && !input.portalId) return null;
-
+/** The key an agent talks to customers with. The secret is discarded. */
+const customerKey = async (client: Db, { name, access }: Pick<NewAgent, 'name' | 'access'>) => {
   const { apiKey } = await createApiKey(
     client,
     {
       kind: 'regular',
-      name: `Agent: ${input.name}`,
-      ...(input.access ?? {
+      name: `Agent: ${name}`,
+      ...(access ?? {
         areas: {},
         actions: {},
         pluginAccess: {},
@@ -182,7 +180,13 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
   refuseModelChoice({ provider: input.provider, model: input.model });
   await checkSettings(client, input, input);
-  const keyId = await customerKey(client, input);
+
+  // Take the team lock before any insert or audit entry, as other team writes do.
+  if (input.inTeam) await lockOrganization(client);
+
+  // Team work goes by the employee's role, so only customer-facing agents need a key.
+  const keyId = input.inTeam && !input.portalId ? null : await customerKey(client, input);
+  const look = await pickAvatar(client);
 
   const [row] = await client
     .insert(agents)
@@ -198,6 +202,9 @@ export const createAgent = async (client: Db, input: NewAgent) => {
       web: input.web,
       memory: input.memory,
       monthlyTokenLimit: input.monthlyTokenLimit,
+      avatarBody: input.avatarBody ?? look.avatarBody,
+      avatarColor: input.avatarColor ?? look.avatarColor,
+      avatarExpression: input.avatarExpression ?? look.avatarExpression,
       createdBy: me.userId,
     })
     .returning();
@@ -220,8 +227,11 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 export const updateAgent = async (client: Db, id: string, input: Partial<AgentSettings>) => {
   refuseModelChoice({ provider: input.provider, model: input.model });
 
-  const before = await agentOrThrow(client, id);
   const { inTeam, ...settings } = input;
+
+  if (inTeam !== undefined) await lockOrganization(client);
+
+  const before = await agentOrThrow(client, id);
 
   const keepsUnoffered =
     before.provider !== null && settings.provider === before.provider && !offers(before.provider);
@@ -238,6 +248,13 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
     .returning();
 
   const agent = oneRow(row ? [row] : []);
+
+  // An employee hired for the team alone has no key until it serves a portal's customers.
+  if (agent.portalId && agent.portalId !== before.portalId && !agent.keyId) {
+    const keyId = await customerKey(client, agent);
+
+    await client.update(agents).set({ keyId }).where(eq(agents.id, id));
+  }
 
   if (settings.name && settings.name !== before.name) {
     if (before.keyId)
@@ -275,6 +292,7 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
 
 /** Deletes the agent with its key and conversations' records; its stored chats stay until they expire. */
 export const removeAgent = async (client: Db, id: string) => {
+  await lockOrganization(client);
   const row = await agentOrThrow(client, id);
 
   await placeInTeam(client, row, false);

@@ -6,17 +6,15 @@ import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import { MessageActions } from './MessageActions';
 import { MessageBody } from './MessageBody';
+import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
 import { Reactions } from './Reactions';
 import { SystemLine } from './SystemLine';
 import { useMessageActions } from './useChat';
 
 /** Who wrote a message: a member or AI employee, or a person in a bridged app. */
-const writerOf = (message: ChatMessage) => ({
-  name: message.person?.name ?? message.person?.email ?? message.author?.name ?? 'erxes',
-  avatarUrl: message.person?.avatarUrl ?? message.author?.avatarUrl ?? null,
-  ai: message.person?.kind === 'agent',
-});
+const nameOfWriter = (message: ChatMessage) =>
+  message.person?.name ?? message.person?.email ?? message.author?.name ?? 'erxes';
 
 const EditBox = ({ message, onDone }: { message: ChatMessage; onDone: () => void }) => {
   const { t } = useTranslation('chat');
@@ -87,14 +85,7 @@ const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () =
     >
       <span className="flex -space-x-1">
         {message.repliers.slice(0, 3).map((person) => (
-          <UserAvatar
-            key={person.id}
-            name={person.name ?? person.email ?? ''}
-            src={person.avatarUrl}
-            ai={person.kind === 'agent'}
-            ring="sm"
-            className="size-5"
-          />
+          <PersonAvatar key={person.id} person={person} face="xs" ring="sm" className="size-5" />
         ))}
       </span>
       <span className="font-semibold text-primary-text">
@@ -115,12 +106,13 @@ const ThreadSummary = ({ message, onOpen }: { message: ChatMessage; onOpen: () =
 const Header = ({ message }: { message: ChatMessage }) => {
   const { t } = useTranslation('chat');
   const format = useFormat();
-  const writer = writerOf(message);
 
   return (
     <div className="flex items-baseline gap-2">
-      <span className="truncate text-sm font-semibold text-foreground">{writer.name}</span>
-      {writer.ai && (
+      <span className="truncate text-sm font-semibold text-foreground">
+        {nameOfWriter(message)}
+      </span>
+      {message.person?.kind === 'agent' && (
         <Badge variant="secondary" size="sm">
           {t('ai-employee', 'AI employee')}
         </Badge>
@@ -141,10 +133,20 @@ const Header = ({ message }: { message: ChatMessage }) => {
   );
 };
 
+const WriterPicture = ({ message }: { message: ChatMessage }) =>
+  message.person ? (
+    <PersonAvatar person={message.person} face="md" className="size-9" />
+  ) : (
+    <UserAvatar
+      name={nameOfWriter(message)}
+      src={message.author?.avatarUrl ?? null}
+      className="size-9"
+    />
+  );
+
 /** The writer's picture beside a message, or its time on hover when it follows on. */
 const Gutter = ({ message, grouped }: { message: ChatMessage; grouped: boolean }) => {
   const format = useFormat();
-  const writer = writerOf(message);
 
   return (
     <div className="flex w-9 shrink-0 justify-center">
@@ -156,7 +158,7 @@ const Gutter = ({ message, grouped }: { message: ChatMessage; grouped: boolean }
           {format.time(message.createdAt)}
         </time>
       ) : (
-        <UserAvatar name={writer.name} src={writer.avatarUrl} ai={writer.ai} className="size-9" />
+        <WriterPicture message={message} />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 {
-  "id": "9505b766-5621-45d4-a297-ba6c1db0d2ed",
+  "id": "de81903c-fb5e-4c10-9b91-5037a6996fb5",
   "prevId": "381252c9-58e0-49a2-b43f-f8b235138b41",
   "version": "7",
   "dialect": "postgresql",
@@ -296,28 +296,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_companies_org_avatar_idx": {
-          "name": "core_companies_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_companies\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -967,28 +945,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_customers_org_avatar_idx": {
-          "name": "core_customers_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_customers\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2238,28 +2194,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "core_users_org_avatar_idx": {
-          "name": "core_users_org_avatar_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "avatar_url",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_users\".\"avatar_url\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -14894,6 +14828,27 @@
           "primaryKey": false,
           "notNull": false
         },
+        "avatar_body": {
+          "name": "avatar_body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'squircle'"
+        },
+        "avatar_color": {
+          "name": "avatar_color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'blue'"
+        },
+        "avatar_expression": {
+          "name": "avatar_expression",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'attentive'"
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -15018,6 +14973,18 @@
         "core_agents_monthly_token_limit_check": {
           "name": "core_agents_monthly_token_limit_check",
           "value": "\"core_agents\".\"monthly_token_limit\" IS NULL OR \"core_agents\".\"monthly_token_limit\" > 0"
+        },
+        "core_agents_avatar_body_check": {
+          "name": "core_agents_avatar_body_check",
+          "value": "\"core_agents\".\"avatar_body\" IN ('circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'drop')"
+        },
+        "core_agents_avatar_color_check": {
+          "name": "core_agents_avatar_color_check",
+          "value": "\"core_agents\".\"avatar_color\" IN ('ink', 'brown', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink', 'grey')"
+        },
+        "core_agents_avatar_expression_check": {
+          "name": "core_agents_avatar_expression_check",
+          "value": "\"core_agents\".\"avatar_expression\" IN ('neutral', 'attentive', 'surprised', 'excited', 'happy', 'laughing', 'angry', 'sad', 'scared', 'wary', 'confused', 'curious', 'proud', 'shy', 'bored', 'sleepy')"
         },
         "core_agents_provider_check": {
           "name": "core_agents_provider_check",

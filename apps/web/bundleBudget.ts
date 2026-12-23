@@ -15,15 +15,19 @@ const BUDGET_KB: Record<string, number> = {
   'auth/ConnectAppPage': 745,
   'automations/AutomationsRoutes': 825,
   'broadcasts/BroadcastsRoutes': 775,
+  'chat/ChannelPage': 775,
   'contacts/ContactsRoutes': 855,
   'dataExtensions/records/ObjectsRoutes': 780,
   'home/HomePage': 780,
+  'home/HomeShell': 755,
   'notifications/NotificationsPage': 760,
   'onboarding/MainOnboardingPage': 770,
   'plugins/PluginPage': 755,
   'products/ProductsRoutes': 805,
   'reports/ReportsRoutes': 765,
   'settings/SettingsRoutes': 835,
+  'settings/agents/AgentPage': 750,
+  'settings/agents/NewAgentPage': 750,
 };
 
 const ROUTES_MODULE = './src/modules/app/AppRoutes.tsx';

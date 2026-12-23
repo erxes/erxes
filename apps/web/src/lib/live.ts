@@ -1,4 +1,4 @@
-import type { StreamTopic } from '@erxes/core-contract';
+import type { StreamTopic, StreamTyping } from '@erxes/core-contract';
 import { type Query, type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { LiveClient } from './liveClient';
@@ -93,7 +93,7 @@ export const pluginLive = (
   });
 
 /** Someone typing in a chat conversation the member is in (`typing` on the live stream). */
-export const onTyping = (listener: (typing: { channelId: string; userId: string }) => void) =>
+export const onTyping = (listener: (typing: StreamTyping) => void) =>
   live.subscribe((message) => {
     if (message.event === 'typing') listener(message.data);
   });

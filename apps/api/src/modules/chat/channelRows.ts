@@ -132,11 +132,17 @@ export const listFindable = (client: Db, filters: SQL | undefined) =>
       .limit(limit),
   );
 
-/** A conversation the caller is in or may find; 404 otherwise. */
-export const channelFor = async (client: Db, id: string) => {
+/** A conversation the caller is in or may find. */
+export const visibleChannel = async (client: Db, id: string) => {
   const [row] = await selectChannels(client)
     .where(and(eq(chatChannels.id, id), sql`(${mine.userId} IS NOT NULL OR ${findable()})`))
     .limit(1);
+
+  return row;
+};
+
+export const channelFor = async (client: Db, id: string) => {
+  const row = await visibleChannel(client, id);
 
   if (!row) throw fail('NOT_FOUND', 'Conversation not found');
 

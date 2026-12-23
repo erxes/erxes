@@ -284,6 +284,7 @@ describe("a plugin's agent in core's chat", () => {
 
     expect(composer(chat)?.placeholder).toBe('Ask anything, @ to mention a record');
     expect(modelPicker(chat)).not.toBeNull();
+    expect(chat.querySelector('[aria-label="Select part of the page"]')).toBeNull();
     expect(chat.textContent).not.toContain('Shop');
   });
 });

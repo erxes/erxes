@@ -1,11 +1,9 @@
 import type { AgentSettings } from '@erxes/core-contract';
-import { Button, Collapsible } from 'erxes-ui';
+import { Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useOffered } from '~/modules/assistant/providers';
 import { usePlan } from '~/modules/saas/usePlan';
-import { MemberRoleField } from '../team-members/invite/MemberRoleField';
-import { AgentExtraFields, WordsFields } from './AgentFields';
-import { TEAM_STARTERS, type TeamStarter } from './teamStarters';
+import { AgentOptions } from './AgentFields';
 
 const useOptionsSummary = (draft: AgentSettings, aiLocked: boolean | undefined) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -26,11 +24,14 @@ const useOptionsSummary = (draft: AgentSettings, aiLocked: boolean | undefined) 
     .join(' · ');
 };
 
-const MoreOptions = ({
+/** Model, the web, memory and its monthly limit: right as they are for most, so folded. */
+export const AgentMoreOptions = ({
   draft,
+  used,
   onChange,
 }: {
   draft: AgentSettings;
+  used: number;
   onChange: (draft: AgentSettings) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -38,7 +39,7 @@ const MoreOptions = ({
   const summary = useOptionsSummary(draft, plan.data?.aiLocked);
 
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-lg border bg-background">
       <Collapsible>
         <Collapsible.Trigger className="w-full">
           <span className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-muted/50">
@@ -52,49 +53,11 @@ const MoreOptions = ({
           </span>
         </Collapsible.Trigger>
         <Collapsible.Panel>
-          <div className="space-y-4 border-t p-4">
-            <AgentExtraFields draft={draft} onChange={onChange} />
+          <div className="border-t px-1">
+            <AgentOptions draft={draft} used={used} onChange={onChange} />
           </div>
         </Collapsible.Panel>
       </Collapsible>
-    </div>
-  );
-};
-
-export const NewAgentFields = ({
-  draft,
-  onChange,
-  onStarter,
-  role,
-  onRoleChange,
-}: {
-  role: string;
-  onRoleChange: (role: string) => void;
-  draft: AgentSettings;
-  onChange: (draft: AgentSettings) => void;
-  onStarter: (starter: TeamStarter) => void;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">{t('starters', 'Starters')}</span>
-        {TEAM_STARTERS.map((starter) => (
-          <Button
-            key={starter.id}
-            type="button"
-            size="sm"
-            variant={draft.name === starter.name ? 'secondary' : 'outline'}
-            onClick={() => onStarter(starter)}
-          >
-            {t(`starter.${starter.id}`, starter.label)}
-          </Button>
-        ))}
-      </div>
-      <WordsFields draft={draft} rows={5} onChange={onChange} />
-      <MemberRoleField role={role} onChange={onRoleChange} />
-      <MoreOptions draft={draft} onChange={onChange} />
     </div>
   );
 };

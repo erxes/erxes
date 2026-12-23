@@ -48,6 +48,8 @@ export const uploadFile = async (
     signal?: AbortSignal;
     /** A picture for emails, open to anyone at its `publicUrl`. */
     public?: boolean;
+    /** Only to be an agent's file: deleted once its files no longer hold it. */
+    agentFile?: boolean;
   } = {},
 ): Promise<FileInfo> => {
   const { file: pending, upload } = await orpc.files.createUpload.call({
@@ -55,6 +57,7 @@ export const uploadFile = async (
     contentType: contentTypeOf(file),
     size: file.size,
     ...(options.public && { public: true }),
+    ...(options.agentFile && { agentFile: true }),
   });
 
   await put(upload.url, upload.headers, file, options.onProgress, options.signal);

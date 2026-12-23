@@ -20,12 +20,17 @@ const LiveSignal = z.discriminatedUnion('k', [
   /** Stop the run of agent storage `s`'s root conversation, on whichever server runs it. */
   z.object({ o: z.string(), k: z.literal('agent-stop'), s: z.string() }),
   z.object({ o: z.string(), k: z.literal('agent-evict'), s: z.array(z.string()) }),
-  /** Member `w` is typing in chat conversation `c`: for its people `u` (everyone when absent). */
+  /**
+   * Member `w` is typing in chat conversation `c` (its thread `t`), as of `at`: for its people
+   * `u` (everyone when absent).
+   */
   z.object({
     o: z.string(),
     k: z.literal('typing'),
     c: z.string(),
+    t: z.string().nullable(),
     w: z.string(),
+    at: z.coerce.date(),
     u: z.array(z.string()).optional(),
   }),
   /** Many records changed at once (merge, import): refetch everything. */

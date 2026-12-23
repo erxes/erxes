@@ -162,6 +162,7 @@ const ArtifactCard = ({ artifact, rowKey }: { artifact: AssistantArtifact; rowKe
   );
 };
 
+/** A file by its name and what it holds; a click opens it beside the chat. */
 const ArtifactLine = ({
   artifact,
   rowKey,
@@ -171,7 +172,6 @@ const ArtifactLine = ({
   rowKey: string;
   canvas: ArtifactCanvasControl;
 }) => {
-  const { t } = useTranslation('assistant');
   const shown = canvas.shown === rowKey;
 
   return (
@@ -184,11 +184,8 @@ const ArtifactLine = ({
         shown && 'border-primary bg-accent',
       )}
     >
-      <ArtifactHeading artifact={artifact} />
-      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-        <IconLayoutSidebarRight aria-hidden className="size-4" />
-        {shown ? t('artifact.shown', 'Showing') : t('artifact.show', 'View')}
-      </span>
+      <ArtifactHeading artifact={artifact} detail={artifact.description} />
+      <IconLayoutSidebarRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </button>
   );
 };

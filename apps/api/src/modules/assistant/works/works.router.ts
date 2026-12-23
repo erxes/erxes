@@ -1,10 +1,10 @@
-import { agentEscalations, type Db, requestOrgId, withOrg } from '@erxes/core-db';
+import { agentEscalations, type Db, db, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
 import { onTimeline, readersOf } from '~/modules/activities/timelineAccess';
-import { unscoped } from '~/orpc';
+import { scoped, unscoped } from '~/orpc';
 import { decideEscalation, escalateWork, recordReaders } from './escalations.service';
-import { answerWork, getWork, stopWork, workTarget } from './works.service';
+import { answerWork, getWork, listGivenWorks, stopWork, workTarget } from './works.service';
 
 const workOfEscalation = (id: string) => async (tx: Db) => {
   const [row] = await tx
@@ -23,6 +23,7 @@ const recordOf = (input: { recordType: string; recordId: string }) => async () =
 });
 
 export const assistantWorksRouter = {
+  given: scoped.assistantWorks.given.handler(({ input }) => listGivenWorks(db(), input)),
   get: unscoped.assistantWorks.get.handler(({ input }) =>
     onTimeline(recordOf(input), (tx) => getWork(tx, input)),
   ),

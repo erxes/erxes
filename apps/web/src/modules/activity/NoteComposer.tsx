@@ -210,7 +210,6 @@ export const NoteComposer = ({
         variant="ghost"
         // Collapsed: one line, even when the hint is longer than the box (Mongolian).
         truncate={!open && !body}
-        className="min-h-0 resize-none"
         onChange={(event) => {
           setBody(event.target.value);
           mentions.onType(event.target.value, event.target.selectionStart);

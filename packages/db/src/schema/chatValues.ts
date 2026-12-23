@@ -28,6 +28,7 @@ export interface ChatSection {
 export interface ChatArtifact {
   format: (typeof ASSISTANT_ARTIFACT_FORMATS)[number];
   title: string;
+  description?: string | undefined;
   filename: string;
   content: string;
 }

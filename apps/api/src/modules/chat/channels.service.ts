@@ -90,6 +90,7 @@ export const createChannel = async (client: Db, input: Inputs['create']) => {
     client,
     id,
     memberIds.filter((member) => member !== userId),
+    fields.allowedRoles ?? [],
   );
   await systemLine(client, id, 'created');
 

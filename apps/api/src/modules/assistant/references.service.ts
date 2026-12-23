@@ -2,7 +2,7 @@ import { referenceToken } from '@erxes/core-contract';
 import { assistantReferences, assistantThreads, type Db, newId, withOrg } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { identitiesIn, type RecordIdentity } from './records';
-import { ownThread } from './threads.service';
+import { visibleThread } from './threads.service';
 
 const keyOf = (record: { type: string; id: string }) => `${record.type}:${record.id}`;
 
@@ -48,7 +48,7 @@ export const findReference = async (client: Db, handle: string) => {
     .select({ type: assistantReferences.recordType, id: assistantReferences.recordId })
     .from(assistantReferences)
     .innerJoin(assistantThreads, eq(assistantThreads.id, assistantReferences.threadId))
-    .where(and(eq(assistantReferences.id, handle), ownThread()))
+    .where(and(eq(assistantReferences.id, handle), visibleThread()))
     .limit(1);
 
   return row ?? null;
