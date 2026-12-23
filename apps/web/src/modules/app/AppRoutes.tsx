@@ -45,16 +45,41 @@ const ObjectsRoutes = lazyNamed(
 const ConnectAppPage = lazyNamed(() => import('~/modules/auth/ConnectAppPage'), 'ConnectAppPage');
 
 // The settings pages' words load beside their code, so they never show untranslated.
-const SettingsRoutes = lazyNamed(async () => {
-  const [routes] = await Promise.all([
-    import('~/modules/settings/SettingsRoutes'),
-    i18n.loadNamespaces('settings'),
-  ]);
+const withSettingsWords = async <T,>(code: Promise<T>) => {
+  const [loaded] = await Promise.all([code, i18n.loadNamespaces('settings')]);
 
-  return routes;
-}, 'SettingsRoutes');
+  return loaded;
+};
+
+const SettingsRoutes = lazyNamed(
+  () => withSettingsWords(import('~/modules/settings/SettingsRoutes')),
+  'SettingsRoutes',
+);
 
 const AssistantPage = lazyNamed(() => import('~/modules/assistant/AssistantPage'), 'AssistantPage');
+
+const HomeShell = lazyNamed(() => import('~/modules/home/HomeShell'), 'HomeShell');
+
+// An AI employee's pages open beside Home's rail; their words are among the settings'.
+const NewAgentPage = lazyNamed(
+  () => withSettingsWords(import('~/modules/settings/agents/NewAgentPage')),
+  'NewAgentPage',
+);
+
+const AgentPage = lazyNamed(
+  () => withSettingsWords(import('~/modules/settings/agents/AgentPage')),
+  'AgentPage',
+);
+
+// Chat's words load beside its code, as they do for its panel.
+const ChannelPage = lazyNamed(async () => {
+  const [page] = await Promise.all([
+    import('~/modules/chat/ChannelPage'),
+    i18n.loadNamespaces('chat'),
+  ]);
+
+  return page;
+}, 'ChannelPage');
 
 const NotificationsPage = lazyNamed(
   () => import('~/modules/notifications/NotificationsPage'),
@@ -107,7 +132,12 @@ export const AppRoutes = () => (
         </OnboardingGuard>
       }
     >
-      <Route index element={<StartRoute home={<HomePage />} />} />
+      <Route element={<HomeShell />}>
+        <Route index element={<StartRoute home={<HomePage />} />} />
+        <Route path="ai-team/new" element={<NewAgentPage />} />
+        <Route path="ai-team/:id" element={<AgentPage />} />
+        <Route path="channels/:channelId" element={<ChannelPage />} />
+      </Route>
       <Route path="contacts/*" element={<ContactsRoutes notFound={<NotFoundPage />} />} />
       <Route path="products/*" element={<ProductsRoutes notFound={<NotFoundPage />} />} />
       <Route path="automations/*" element={<AutomationsRoutes />} />

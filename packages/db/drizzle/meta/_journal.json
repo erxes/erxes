@@ -1496,8 +1496,36 @@
     {
       "idx": 213,
       "version": "7",
-      "when": 1798031535985,
-      "tag": "0213_escalation_question_visibility",
+      "when": 1798009118770,
+      "tag": "0213_agent_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1798009118771,
+      "tag": "0214_agent_files_and_subagents",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1798009118772,
+      "tag": "0215_repair_fixed_role_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1798009118773,
+      "tag": "0216_shared_employee_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1798039764640,
+      "tag": "0217_escalation_question_visibility",
       "breakpoints": true
     }
   ]

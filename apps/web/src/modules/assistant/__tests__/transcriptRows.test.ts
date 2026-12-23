@@ -51,11 +51,11 @@ const failureOf = (reason: string, detail = 'Bad key') =>
     docs: { 'pi.live': { runFailure: { taskId: 't', inputs: [], reason, detail } } },
   }).failure;
 
-const changedBy = (output: Fields) =>
+const changedBy = (output: Fields, tool = 'callApi') =>
   transcriptOf({
     entries: [
       member(1, 'Tag Ada'),
-      said(2, call('c1', 'callApi', { procedure: 'customers.update' })),
+      said(2, call('c1', tool, { procedure: 'customers.update' })),
       result('c1', output),
     ],
     docs: {},
@@ -291,6 +291,15 @@ describe('transcriptOf', () => {
   it('notices a reply that changed records', () => {
     expect(changedBy({ ok: true, changed: true, result: {} })).toBe(true);
     expect(changedBy({ ok: true, result: {} })).toBe(false);
+  });
+
+  it('notices a reply that hired an AI employee or gave one work', () => {
+    for (const tool of ['scheduleTask', 'manageMyWorkflows', 'delegateTask']) {
+      expect(changedBy({ ok: true }, tool)).toBe(true);
+      expect(changedBy({ ok: false, code: 'FORBIDDEN' }, tool)).toBe(false);
+    }
+
+    expect(changedBy({ ok: true }, 'listAiTeam')).toBe(false);
   });
 
   it('shows a reply that thought several times as one thought and one steps row', () => {

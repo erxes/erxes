@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { titleOf } from '~/modules/assistant/usePagePicker';
+import { titleOf } from '~/modules/assistant/pageSelection';
 import { chatOpenState } from './chatState';
 
 /** How long the page has to draw the part before erxes says it isn't there. */

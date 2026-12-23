@@ -63,7 +63,12 @@ const signalBatcher = (actor: Listener, send: Send) => {
     if (signal.k === 'typing') {
       // Typing goes out at once: it is stale by the next flush.
       if (signal.w !== actor.userId && (!signal.u || signal.u.includes(actor.userId)))
-        send('typing', { channelId: signal.c, userId: signal.w });
+        send('typing', {
+          channelId: signal.c,
+          threadId: signal.t,
+          userId: signal.w,
+          at: signal.at.toISOString(),
+        });
 
       return;
     }
@@ -115,7 +120,8 @@ const endReason = async (req: Request, actor: Listener) => {
  * - `hello { mode }`: `live`, or `polling` while the server can't listen;
  * - `changed { topics }`: the `StreamTopic`s that changed (plugins' come from
  *   `core_live_signal` / `POST /plugins/live` as `plugin:<name>:<topic>`);
- * - `typing { channelId, userId }`: someone is writing in a chat conversation the member is in;
+ * - `typing { channelId, threadId, userId, at }`: a member or AI employee is writing in a chat
+ *   conversation the member is in;
  * - `resync`: something may have been missed (reconnects, big bursts): refetch;
  * - `bye`: the session ended (signed out everywhere, member disabled); don't reconnect.
  *

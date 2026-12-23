@@ -4,23 +4,6 @@ test('a member creates an automation, turns it on and it runs', async ({ page, a
   const suffix = unique();
 
   await page.goto('/automations');
-  const kinds = page.getByRole('tablist', { name: 'Automation kinds' });
-
-  await expect(kinds.getByRole('tab', { name: 'AI workflows', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(page.getByRole('button', { name: 'New AI workflow' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'New automation' })).toHaveCount(0);
-  await expectAccessible(page);
-
-  await kinds.getByRole('tab', { name: 'Flows', exact: true }).click();
-  await expect(page).toHaveURL(/[?&]kind=flow\b/);
-  await page.reload();
-  await expect(kinds.getByRole('tab', { name: 'Flows', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
   await expect(page.getByRole('button', { name: 'New automation' })).toBeVisible();
   await expectAccessible(page);
 
@@ -69,7 +52,7 @@ test('a member creates an automation, turns it on and it runs', async ({ page, a
 test('a reload keeps edits that are not ready to save', async ({ page }) => {
   const suffix = unique();
 
-  await page.goto('/automations?kind=flow');
+  await page.goto('/automations');
   await page.getByRole('button', { name: 'New automation' }).click();
   await page.waitForURL(/\/automations\/\w+$/);
 
@@ -90,7 +73,7 @@ test('switching triggers with no steps keeps the draft without an error and acce
   api,
   request,
 }) => {
-  await page.goto('/automations?kind=flow');
+  await page.goto('/automations');
   await page.getByRole('button', { name: 'New automation' }).click();
   await page.waitForURL(/\/automations\/\w+$/);
   const automationId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
@@ -142,7 +125,7 @@ test('a member sees TypeSafe and OpenAI in Automation decisions integrations and
   await expect(page.getByRole('link', { name: /OpenAI/ })).toBeVisible();
   await expectAccessible(page);
 
-  await page.goto('/automations?kind=flow');
+  await page.goto('/automations');
   await page.getByRole('button', { name: 'New automation' }).click();
   await page.waitForURL(/\/automations\/\w+$/);
 
@@ -192,7 +175,7 @@ test('a member sees TypeSafe and OpenAI in Automation decisions integrations and
 test('the canvas moves by dragging, zooms at the pointer and keeps the opened step in view', async ({
   page,
 }) => {
-  await page.goto('/automations?kind=flow');
+  await page.goto('/automations');
   await page.getByRole('button', { name: 'New automation' }).click();
   await page.waitForURL(/\/automations\/\w+$/);
 

@@ -2,8 +2,8 @@ import type { ChatCategory, ChatChannel } from '@erxes/core-contract';
 import { memberQueries, orpc } from '@erxes/core-contract/client';
 import { IconCompass, IconPlus, IconUsersGroup } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { cn, IconTip, isAiMember, memberName, Sidebar } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { cn, IconTip, memberName, Sidebar } from 'erxes-ui';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
 import {
@@ -13,9 +13,18 @@ import {
   type Naming,
   NewCategoryButton,
 } from './categories';
-import { ChannelIcon } from './ChannelIntro';
+import { ChannelIcon } from './ChannelIcon';
 import { useChatNav } from './chatState';
+import { PersonAvatar } from './PersonAvatar';
+import { RowName, UnreadBadge } from './UnreadBadge';
 import { channelTitle, useCategories, useChatAction } from './useChat';
+
+/** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */
+const PersonMark = ({ person }: { person: ComponentProps<typeof PersonAvatar>['person'] }) => (
+  <span className="flex size-4 shrink-0 items-center justify-center">
+    <PersonAvatar person={person} face="xs" className="size-4" />
+  </span>
+);
 
 const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
   if (channel.kind === 'channel') return <ChannelIcon channel={channel} />;
@@ -24,13 +33,10 @@ const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
 
   const person = channel.people[0];
 
-  return (
-    <UserAvatar
-      name={person?.name ?? person?.email ?? '?'}
-      src={person?.avatarUrl}
-      ai={person?.kind === 'agent'}
-      className="size-4"
-    />
+  return person ? (
+    <PersonMark person={person} />
+  ) : (
+    <UserAvatar name="?" className="size-4 shrink-0" />
   );
 };
 
@@ -113,7 +119,6 @@ const ConversationRow = ({
   menu: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
-  const unread = channel.unreadCount > 0 || channel.mentionCount > 0;
   const title = channelTitle(channel) || t('just-you', 'Just you');
 
   return (
@@ -124,29 +129,14 @@ const ConversationRow = ({
         onClick={onOpen}
       >
         <ConversationMark channel={channel} />
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate',
-            // Room for the unread badge, which sits over the row's right end.
-            unread ? 'pr-5 font-semibold text-foreground' : 'text-muted-foreground',
-            channel.archivedAt && 'line-through',
-          )}
+        <RowName
+          channel={channel}
+          className={cn('text-muted-foreground', channel.archivedAt && 'line-through')}
         >
           {title}
-        </span>
+        </RowName>
       </Sidebar.MenuButton>
-      {channel.mentionCount > 0 && (
-        <Sidebar.MenuBadge className={BADGE}>
-          <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-2xs font-semibold text-destructive-foreground">
-            {channel.mentionCount}
-          </span>
-        </Sidebar.MenuBadge>
-      )}
-      {channel.mentionCount === 0 && channel.unreadCount > 0 && (
-        <Sidebar.MenuBadge className={BADGE}>
-          <span className="size-2 rounded-full bg-primary" />
-        </Sidebar.MenuBadge>
-      )}
+      <UnreadBadge channel={channel} className={BADGE} />
       {menu}
     </Sidebar.MenuItem>
   );
@@ -201,12 +191,7 @@ const AgentsSection = () => {
       {agents.map((agent) => (
         <Sidebar.MenuItem key={agent.id}>
           <Sidebar.MenuButton onClick={() => open.mutate({ userIds: [agent.id] })}>
-            <UserAvatar
-              name={memberName(agent)}
-              src={agent.avatarUrl}
-              ai={isAiMember(agent)}
-              className="size-4"
-            />
+            <PersonMark person={{ ...agent, name: memberName(agent) }} />
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               {memberName(agent)}
             </span>

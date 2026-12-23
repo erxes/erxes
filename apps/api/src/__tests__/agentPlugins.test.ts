@@ -328,4 +328,40 @@ describe('agents that plugins send their conversations to', () => {
       { procedure: 'products.list', portalToken: true, customerToken: false },
     ]);
   });
+
+  it('gives a team employee a customer key with its first portal, and none back once revoked', async () => {
+    const portal = await t.owner().portals.create({ name: 'Yurt', origins: ['https://yurt.mn'] });
+
+    await t.hr().portals.attach({ id: portal.id, recordId: 'yurt-1' });
+
+    const { id, keyId } = await t
+      .owner()
+      .agents.create({ name: 'Yurt', instructions: '.', inTeam: true });
+
+    expect(keyId).toBeNull();
+
+    const served = await t.owner().agents.update({ id, portalId: portal.id });
+    const { key } = await t.owner().agents.get({ id });
+
+    expect(key).toMatchObject({ id: served.keyId, name: 'Agent: Yurt', areas: {} });
+
+    model.script(
+      inSteps(
+        { tool: 'searchApi', input: { query: 'products' } },
+        { tool: 'callApi', input: { procedure: 'hr:portal:products.list' } },
+        { text: 'Felt boots.' },
+      ),
+    );
+    await t.hr().agents.submit({ id, key: 'yurt-1', text: 'What do you sell?' });
+    await settledEvents('core.agent.finished', 'yurt-1');
+
+    expect(resultAt(-1)).toContain('Felt boots');
+
+    await t.owner().apiKeys.remove({ id: served.keyId ?? '' });
+
+    expect(await t.owner().agents.update({ id, name: 'Ger', portalId: portal.id })).toMatchObject({
+      name: 'Ger',
+      keyId: null,
+    });
+  });
 });

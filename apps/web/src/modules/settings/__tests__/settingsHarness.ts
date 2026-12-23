@@ -285,7 +285,7 @@ export const mount = async (path: string, text: string, routes: ReactNode) => {
     root?.render(
       createElement(
         QueryClientProvider,
-        { client: new QueryClient() },
+        { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
         createElement(I18nextProvider, { i18n }, app),
       ),
     );

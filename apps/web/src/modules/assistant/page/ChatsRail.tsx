@@ -4,26 +4,21 @@ import {
   IconEdit,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
-  IconPlus,
   IconSearch,
   IconSettings,
-  IconX,
 } from '@tabler/icons-react';
-import { Button, buttonVariants, cn, IconTip, InputGroup, stored } from 'erxes-ui';
+import { Button, buttonVariants, cn, IconTip, stored } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useDebounce } from 'use-debounce';
 import { z } from 'zod';
-import { lazyNamed } from '~/lib/lazyNamed';
 import { AssistantAvatar } from '../AssistantAvatar';
+import { PERSONAL } from '../HistoryDialog';
 import { IconAction } from '../IconAction';
 import { useAssistantSettingsPath } from '../settingsPath';
 import { paths } from '~/lib/paths';
-import { RailSkeleton } from './RailSkeleton';
-
-const ChatList = lazyNamed(() => import('./ChatList'), 'ChatList');
+import { ChatBrowser } from './ChatBrowser';
 
 const railCollapsedState = stored({
   key: 'erxes:assistant:rail-collapsed',
@@ -38,55 +33,6 @@ export interface RailProps {
   onNewChat: () => void;
   onOpen: () => void;
 }
-
-const SearchBox = ({
-  value,
-  focus,
-  onChange,
-}: {
-  value: string;
-  focus: boolean;
-  onChange: (value: string) => void;
-}) => {
-  const { t } = useTranslation('assistant');
-  const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (focus) input.current?.focus();
-  }, [focus]);
-
-  return (
-    <InputGroup>
-      <InputGroup.Addon>
-        <IconSearch />
-      </InputGroup.Addon>
-      <InputGroup.Input
-        ref={input}
-        type="search"
-        aria-label={t('search-history', 'Search conversations')}
-        placeholder={t('search-history', 'Search conversations')}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onChange('');
-        }}
-      />
-      {value && (
-        <InputGroup.Addon align="end">
-          <Button
-            variant="ghost"
-            size="icon"
-            tone="muted"
-            aria-label={t('clear-search', 'Clear search')}
-            onClick={() => onChange('')}
-          >
-            <IconX />
-          </Button>
-        </InputGroup.Addon>
-      )}
-    </InputGroup>
-  );
-};
 
 const RailLink = ({
   compact,
@@ -185,8 +131,6 @@ export const RailContent = ({
   focusSearch,
 }: RailProps & { onCollapse?: () => void; focusSearch: boolean }) => {
   const { t } = useTranslation('assistant');
-  const [text, setText] = useState('');
-  const [search] = useDebounce(text.trim(), 250);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-2">
@@ -220,22 +164,15 @@ export const RailContent = ({
           </IconTip>
         )}
       </div>
-      <button
-        type="button"
-        onClick={onNewChat}
-        className="group flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-full px-2 text-sm font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:shadow-focus"
-      >
-        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
-          <IconPlus aria-hidden className="size-3" />
-        </span>
-        {t('new-chat', 'New chat')}
-      </button>
-      <SearchBox value={text} focus={focusSearch} onChange={setText} />
-      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
-        <Suspense fallback={<RailSkeleton />}>
-          <ChatList search={search} currentId={currentId} onDeleted={onDeleted} onOpen={onOpen} />
-        </Suspense>
-      </div>
+      <ChatBrowser
+        filter={PERSONAL}
+        pathOf={paths.assistantThread}
+        currentId={currentId}
+        focusSearch={focusSearch}
+        onNewChat={onNewChat}
+        onDeleted={onDeleted}
+        onOpen={onOpen}
+      />
       <div className="border-t pt-2">
         <SettingsLinks compact={false} />
       </div>

@@ -41,20 +41,23 @@ const DashboardTileEditOverlay = ({
         onPointerDown={(event) => handlers.onMoveStart(event, item)}
         className="absolute inset-0 z-10 cursor-move touch-none rounded-xl bg-background/40 ring-2 ring-primary/40"
       >
-        <div className="absolute left-2 top-2 flex items-center gap-1 rounded-md bg-background px-1.5 py-1 text-xs font-medium shadow-xs">
-          <IconGripVertical className="size-3.5 text-muted-foreground" />
-          {getText(widget).label}
-        </div>
-        <div onPointerDown={stop} className="absolute right-2 top-2 flex items-center gap-1">
-          <Button
-            variant="secondary"
-            size="icon"
-            tone="destructive"
-            aria-label={t('dashboard.remove')}
-            onClick={() => removeItem(item.id)}
-          >
-            <IconX />
-          </Button>
+        {/* Covers the tile's own header, whose actions can't be used now */}
+        <div className="absolute inset-x-0 top-0 flex h-11 items-center gap-2 rounded-t-xl border-b bg-card px-2">
+          <IconGripVertical className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {getText(widget).label}
+          </span>
+          <div onPointerDown={stop}>
+            <Button
+              variant="secondary"
+              size="icon"
+              tone="destructive"
+              aria-label={t('dashboard.remove')}
+              onClick={() => removeItem(item.id)}
+            >
+              <IconX />
+            </Button>
+          </div>
         </div>
       </div>
       {DASHBOARD_RESIZE_AXES.map((axis) => (

@@ -1,5 +1,6 @@
 import type { ReactComponentImplementation } from '@erxes/assistant-catalog/react';
 import { assistantCatalog } from '@erxes/assistant-catalog';
+import { AgentCard } from './components/agents';
 import { Ask } from './components/ask';
 import { Chart } from './components/Chart';
 import { Connect } from './components/Connect';
@@ -45,6 +46,7 @@ export const uiCatalog = assistantCatalog<ReactComponentImplementation>(
     Ask,
     Plan,
     FileDrop,
+    AgentCard,
   ],
   (path) => page.open(path),
 );

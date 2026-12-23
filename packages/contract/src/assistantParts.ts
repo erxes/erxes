@@ -128,6 +128,19 @@ export const AssistantAutomation = z.object({
 
 export type AssistantAutomation = z.infer<typeof AssistantAutomation>;
 
+/**
+ * Who wrote a message in a chat the team shares (`data-sender`). Core adds it, so it is not one of
+ * `ASSISTANT_DATA_PARTS`: a message that arrives with one is refused.
+ */
+export const AssistantSender = z.object({
+  id: Id,
+  name: z.string(),
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+});
+
+export type AssistantSender = z.infer<typeof AssistantSender>;
+
 export const ASSISTANT_DATA_PARTS = {
   mentions: AssistantMentions,
   page: AssistantPage,
@@ -146,6 +159,8 @@ export const AssistantWrittenFormat = z.enum(ASSISTANT_WRITTEN_FORMATS);
 export const AssistantArtifact = z.object({
   format: AssistantArtifactFormat,
   title: z.string().trim().min(1).max(100),
+  /** What it holds, in a line; one an older chat made has none. */
+  description: z.string().trim().min(1).max(160).optional(),
   filename: z.string().min(1).max(128),
   content: z.string().min(1).max(ASSISTANT_ARTIFACT_MAX_CHARS),
 });

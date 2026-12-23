@@ -34,6 +34,7 @@ const step = (fields: Partial<Step>): Step => ({
   query: 'naadam',
   url: null,
   mcp: null,
+  conversationId: null,
   status: 'running',
   input: {},
   output: null,

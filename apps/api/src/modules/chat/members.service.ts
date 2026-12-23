@@ -64,10 +64,18 @@ export const activePeople = (client: Db, ids: string[]) =>
     : Promise.resolve([]);
 
 /** Puts active people in a channel (the ones already in it stay as they are); answers who joined. */
-export const addPeople = async (client: Db, channelId: string, ids: string[]) => {
+export const addPeople = async (
+  client: Db,
+  channelId: string,
+  ids: string[],
+  allowedRoles: string[],
+) => {
   const found = await activePeople(client, [...new Set(ids)]);
 
   if (found.length !== new Set(ids).size) throw fail('NOT_FOUND', 'Someone is not on the team');
+
+  if (allowedRoles.length && found.some((person) => !allowedRoles.includes(person.role)))
+    throw fail('NOT_ALLOWED', 'The channel is limited to roles these people don’t hold');
 
   if (!found.length) return [];
 
@@ -111,18 +119,7 @@ export const addMembers = async (client: Db, { id, userIds }: Inputs['addMembers
 
   assertMayAdd(channel);
 
-  if (channel.allowedRoles.length) {
-    const people = await activePeople(client, userIds);
-
-    const outside = people.filter(
-      (person) => person.kind === 'member' && !channel.allowedRoles.includes(person.role),
-    );
-
-    if (outside.length)
-      throw fail('NOT_ALLOWED', 'The channel is limited to roles these people don’t hold');
-  }
-
-  const added = await addPeople(client, id, userIds);
+  const added = await addPeople(client, id, userIds, channel.allowedRoles);
 
   if (added.length) await systemLine(client, id, 'added', { mentions: added });
 

@@ -7,7 +7,7 @@ import { MemoryDialog } from './MemoryDialog';
 import { MemoryEmpty, MemoryList } from './MemoryList';
 import type { MemoryStore } from './mindStores';
 
-export const MindToggle = ({
+const MindToggle = ({
   label,
   tip,
   checked,

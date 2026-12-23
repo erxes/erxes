@@ -17,7 +17,16 @@ export const StreamChanged = z.object({ topics: z.array(StreamTopic) });
 
 export type StreamChanged = z.infer<typeof StreamChanged>;
 
-/** `typing`: someone is writing in a conversation the listener is in (for about 5 seconds). */
-export const StreamTyping = z.object({ channelId: z.string(), userId: z.string() });
+/**
+ * `typing`: a member or AI employee is writing in a conversation the listener is in, or in its
+ * thread `threadId`. It comes again every 3 seconds while they write; a message of theirs sent
+ * after `at` ends it.
+ */
+export const StreamTyping = z.object({
+  channelId: z.string(),
+  threadId: z.string().nullable(),
+  userId: z.string(),
+  at: z.iso.datetime(),
+});
 
 export type StreamTyping = z.infer<typeof StreamTyping>;

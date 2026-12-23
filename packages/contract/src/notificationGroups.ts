@@ -76,7 +76,7 @@ export const CORE_NOTIFICATION_GROUPS = [
   {
     key: 'automations',
     label: 'Automations',
-    kinds: ['core.automation.message', 'core.automation.failed'],
+    kinds: ['core.automation.message', 'core.automation.failed', 'core.automation.finished'],
     default: 'inbox',
   },
   {

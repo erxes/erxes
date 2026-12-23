@@ -6,9 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 
 /** Files attached to the draft, uploaded as they are picked. */
-export const useAttachments = () => {
+export const useAttachments = (initial: FileInfo[] = []) => {
   const { toast } = useToast();
-  const [files, setFiles] = useState<FileInfo[]>([]);
+  const [files, setFiles] = useState(initial);
   const [uploading, setUploading] = useState(0);
 
   // Side by side; each file joins the list as its upload finishes.

@@ -38,6 +38,18 @@ describe('giving permissions to team members', () => {
     await owner.users.update({ id: t.ids.member, role: lead });
   });
 
+  it('assigns the member role to concurrent hires in the same organisation', async () => {
+    const owner = t.owner();
+    const hires = await Promise.all(['Billing', 'Shipping'].map((name) => teamAgent(owner, name)));
+
+    for (const { userId } of hires) {
+      await expect(owner.users.get({ id: userId })).resolves.toMatchObject({
+        kind: 'agent',
+        role: 'member',
+      });
+    }
+  });
+
   it('only lets a manager invite, add or create roles within their explicit grants', async () => {
     const api = t.member();
     expect((await api.auth.me({})).permissions).toContain(edit);

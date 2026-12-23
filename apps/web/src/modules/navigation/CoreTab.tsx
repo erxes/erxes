@@ -1,8 +1,10 @@
 import { paths } from '~/lib/paths';
 import { IconSettings } from '@tabler/icons-react';
 import { Button, cn, Tooltip, buttonVariants } from 'erxes-ui';
+import { useAtomValue } from 'jotai';
 import { Link } from 'react-router-dom';
 import { AssistantButton } from '~/modules/assistant/AssistantButton';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import { OrgLogoIcon } from '~/modules/auth/components/Logo';
 import { ChatButton } from '~/modules/chat/ChatButton';
 import { FavoriteStar } from '~/modules/favorites/FavoriteStar';
@@ -12,6 +14,7 @@ import { useSession } from '~/modules/auth/session';
 import { SETTINGS_APP, useCoreAppLabel, useNavApps } from './apps';
 import { CoreTabAppSwitcher } from './CoreTabAppSwitcher';
 import { CoreTabAppTabs } from './CoreTabAppTabs';
+import { CoreTabPickerTab } from './CoreTabPickerTab';
 import { type CoreTabSide, CoreTabSideContext } from './coreTabSide';
 import { CoreTabTooltip } from './CoreTabTooltip';
 import { CoreTabUserMenu } from './CoreTabUserMenu';
@@ -41,6 +44,7 @@ export const CoreTab = ({
   const appLabel = useCoreAppLabel();
   const settingsLabel = appLabel(SETTINGS_APP);
   const { routeApp, tabs, open, close, closeOthers, closeToRight, move } = useAppTabs(apps);
+  const picking = useAtomValue(pickingState) !== null;
   const Bar = vertical ? 'nav' : 'header';
 
   return (
@@ -68,19 +72,24 @@ export const CoreTab = ({
           <CoreTabAppSwitcher apps={apps} activeId={routeApp?.id} onSelect={open} />
           <CoreTabAppTabs
             tabs={tabs}
-            activeId={routeApp?.id}
+            activeId={picking ? undefined : routeApp?.id}
             onSelect={open}
             onClose={close}
             onCloseOthers={closeOthers}
             onCloseToRight={closeToRight}
             onMove={move}
+            extraTab={
+              picking && (
+                <CoreTabPickerTab appLabel={routeApp && appLabel(routeApp)} index={tabs.length} />
+              )
+            }
           />
           <div className={cn('flex shrink-0 items-center gap-0.5', vertical && 'flex-col')}>
             <FavoriteStar appLabel={routeApp && appLabel(routeApp)} />
             <GlobalSearch apps={[...apps, SETTINGS_APP]} appLabel={appLabel} onOpenApp={open} />
-            <AssistantButton />
+            {!picking && <AssistantButton />}
             <NotificationsBell />
-            <ChatButton />
+            {!picking && <ChatButton />}
             <CoreTabTooltip label={settingsLabel}>
               <Button
                 type="button"

@@ -127,6 +127,7 @@ export const useMentions = ({
       input.onKeyDown(event, suggestions, pick),
     onType: input.onType,
     close: input.close,
+    mentions,
     /** Only the people still named in the text. */
     mentionsIn: (text: string) =>
       mentions.filter((id) => {

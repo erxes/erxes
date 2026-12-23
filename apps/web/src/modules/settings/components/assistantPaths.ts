@@ -1,4 +1,4 @@
-import { type Icon, IconBrain, IconPlug, IconRobot, IconSparkles } from '@tabler/icons-react';
+import { type Icon, IconBrain, IconPlug, IconSparkles } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
@@ -23,7 +23,6 @@ export const useSettingsAssistantPaths = (): { name: string; to: string; icon: I
       : []),
     ...(can('assistant.chat')
       ? [
-          { name: t('agents', 'AI employees'), to: paths.settings.agents, icon: IconRobot },
           {
             name: t('assistant-memory', 'Memory & skills'),
             to: paths.settings.assistantMemory,

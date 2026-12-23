@@ -19,7 +19,7 @@ const InputGroupRoot = ({ className, ...props }: React.ComponentProps<'div'>) =>
 );
 
 const addonVariants = cva(
-  'flex h-full shrink-0 items-center text-sm text-muted-foreground [&>svg]:shrink-0 [&>svg:not([class*=size-])]:size-4 group-has-[>textarea]/input-group:h-auto group-has-[>textarea]/input-group:self-start group-has-[>textarea]/input-group:pt-1.5',
+  'flex h-full shrink-0 items-center text-sm text-muted-foreground [&>svg]:shrink-0 [&>svg:not([class*=size-])]:size-4 group-has-[>textarea]/input-group:h-auto group-has-[>textarea]/input-group:self-start group-has-[>textarea]/input-group:pt-2',
   {
     variants: {
       align: {
@@ -55,10 +55,7 @@ const InputGroupInput = ({ className, ...props }: React.ComponentProps<typeof In
 );
 
 const InputGroupTextarea = ({ className, ...props }: React.ComponentProps<typeof Textarea>) => (
-  <Textarea
-    className={cn('min-w-0 flex-1 shadow-none focus-visible:shadow-none', className)}
-    {...props}
-  />
+  <Textarea variant="ghost" className={cn('min-w-0 flex-1', className)} {...props} />
 );
 
 /**

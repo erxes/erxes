@@ -43,6 +43,8 @@ const RUNNING = { 'pi.live': { run: { taskId: 'run-1' } } };
 
 const THREAD = {
   id: 't1',
+  userId: 'user-1',
+  participants: [],
   title: 'Orders',
   actsAs: null,
   plugin: null,

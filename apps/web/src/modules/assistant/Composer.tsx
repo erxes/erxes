@@ -7,10 +7,10 @@ import {
 } from '@erxes/core-contract';
 import { IconPlayerStopFilled, IconSend2 } from '@tabler/icons-react';
 import { Button, cn, IconTip, Textarea } from 'erxes-ui';
-import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { takeComposerFocus } from './assistantState';
-import { AttachButton, AttachmentTray, PickButton, PickHint } from './ComposerAttachments';
+import { type ComposerPlace, takeComposerFocus } from './assistantState';
+import { AttachButton, AttachmentTray, PickButton } from './ComposerAttachments';
 import { MENTION_MENU_ID, MentionMenu } from './MentionMenu';
 import { ModelPicker } from './ModelPicker';
 import { PageContextChip } from './PageContextChip';
@@ -120,7 +120,8 @@ const useDraft = (
   const [text, setText] = useState('');
   const textarea = useRef<HTMLTextAreaElement>(null);
   const mentions = useComposerMentions({ body: text, setBody: setText, textarea });
-  const picker = usePagePicker();
+  // The side panel keeps this box, and its draft, while the member selects.
+  const picker = usePagePicker({ owner: useId(), textarea });
   const { files } = attachments;
   const { selections } = picker;
   const settled = !attachments.uploading && !picker.capturing;
@@ -230,8 +231,10 @@ const composerKey = (
 
 interface ComposerProps {
   open: boolean;
+  place?: ComposerPlace;
   roomy: boolean;
-  model: ModelRunState;
+  /** The member's model choice; null where the one they talk to has its own model. */
+  model: ModelRunState | null;
   agentName: string | null;
   busy: boolean;
   block: ComposerBlock;
@@ -243,11 +246,14 @@ interface ComposerProps {
   onStop: () => void;
   placeholder?: string;
   minimal?: boolean;
+  /** A page shows beside the chat, so the member can select part of it. */
+  canPick?: boolean;
 }
 
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
 export const Composer = ({
   open,
+  place = 'chat',
   roomy,
   model,
   agentName,
@@ -261,8 +267,10 @@ export const Composer = ({
   onStop,
   placeholder: customPlaceholder,
   minimal = false,
+  canPick = false,
 }: ComposerProps) => {
   const { t } = useTranslation('assistant');
+  const picks = !minimal && canPick;
   const shownBlock = blockShown ? null : block;
   const defaultPlaceholder = usePlaceholder(shownBlock, agentName);
 
@@ -276,8 +284,8 @@ export const Composer = ({
   const listed = mentions.open && mentions.options.length > 0;
 
   useEffect(() => {
-    if (open && takeComposerFocus()) textarea.current?.focus();
-  }, [open, textarea]);
+    if (open && takeComposerFocus(place)) textarea.current?.focus();
+  }, [open, place, textarea]);
 
   return (
     <form
@@ -289,7 +297,6 @@ export const Composer = ({
     >
       {!minimal && <MentionMenu mentions={mentions} />}
       {page && <PageContextChip page={page} onRemove={onHidePage} />}
-      <PickHint picker={draft.picker} />
       <AttachmentTray attachments={draft.attachments} picker={draft.picker} />
       <Textarea
         ref={textarea}
@@ -303,7 +310,7 @@ export const Composer = ({
         value={draft.text}
         rows={roomy ? 4 : 2}
         maxLength={ASSISTANT_TEXT_MAX}
-        className={cn('max-h-48 min-h-14 resize-none', roomy && 'min-h-24')}
+        className={cn('max-h-48 min-h-14', roomy && 'min-h-24')}
         onPaste={onPaste}
         onChange={(event) => {
           draft.setText(event.target.value);
@@ -317,14 +324,10 @@ export const Composer = ({
         }}
       />
       <div className="flex min-w-0 items-center gap-0.5">
-        {!minimal && (
-          <>
-            <AttachButton attachments={draft.attachments} disabled={locked} />
-            <PickButton picker={draft.picker} disabled={locked} />
-          </>
-        )}
+        {!minimal && <AttachButton attachments={draft.attachments} disabled={locked} />}
+        {picks && <PickButton picker={draft.picker} disabled={locked} />}
         <span className="flex-1" />
-        {agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
+        {model && agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
       </div>
     </form>

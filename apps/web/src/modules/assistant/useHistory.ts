@@ -10,11 +10,13 @@ export const useHistory = (
   threadId: string | null,
   data: Followed | null | undefined,
   messages: TranscriptMessage[],
+  /** The sub-agent of the thread whose conversation it is; the same one while it is mounted. */
+  conversationId?: number,
 ): TranscriptHistory => {
   const client = useQueryClient();
 
   const { mutate, isPending, isError, variables } = useMutation({
-    mutationFn: (id: string) => loadMoreHistory(client, id),
+    mutationFn: (id: string) => loadMoreHistory(client, id, conversationId),
   });
 
   const backfilled = useRef({ threadId, pages: 0 });

@@ -38,6 +38,14 @@ export const useMessages = (channelId: string) =>
     }),
   );
 
+export const useMessage = (id: string, channelId: string) =>
+  useQuery(
+    orpc.chatMessages.get.queryOptions({
+      input: { id },
+      ...liveOptions([`chat:${channelId}`]),
+    }),
+  );
+
 export const useThread = (id: string | null, channelId: string) =>
   useQuery(
     orpc.chatMessages.thread.queryOptions({

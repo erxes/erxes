@@ -80,6 +80,7 @@ const tabButtonVariants = cva(
         raised:
           'cursor-default select-none border border-transparent pl-2.5 pr-1 font-medium transition hover:bg-accent/70 [&_svg:not([class*=size-])]:size-4',
       },
+      size: { default: '', sm: 'text-xs' },
       active: { true: 'text-foreground' },
       /** Lifted while it is dragged to a new place. */
       dragging: { true: 'z-10 opacity-60' },
@@ -105,6 +106,7 @@ const tabButtonVariants = cva(
 export const TabButton = ({
   render,
   variant,
+  size,
   active,
   dragging,
   split,
@@ -116,7 +118,7 @@ export const TabButton = ({
     render,
     props: {
       ...props,
-      className: cn(tabButtonVariants({ variant, active, dragging, split }), className),
+      className: cn(tabButtonVariants({ variant, size, active, dragging, split }), className),
     },
   });
 

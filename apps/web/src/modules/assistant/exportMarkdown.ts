@@ -3,6 +3,7 @@ import { fileDownloadUrl } from '~/lib/files';
 import { csvRows } from './artifacts/csvRows';
 import { sizeLabel, typeLabel } from './attachments';
 import { attachmentsOf } from './MessageAttachments';
+import { senderOf } from './sharedChat';
 import { type TranscriptMessage, type TranscriptRow, userText } from './transcriptRows';
 import { withoutUi } from './ui/blocks';
 
@@ -66,7 +67,7 @@ export const threadMarkdown = (title: string, messages: TranscriptMessage[], ori
     `# ${title}`,
     ...messages.flatMap((message) =>
       message.role === 'user'
-        ? ['## You', ...userBlocks(message.parts, origin)]
+        ? [`## ${senderOf(message.parts)?.name ?? 'You'}`, ...userBlocks(message.parts, origin)]
         : ['## Assistant', ...replyBlocks(message.rows)],
     ),
   ]

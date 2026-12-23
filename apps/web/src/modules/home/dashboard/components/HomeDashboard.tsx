@@ -3,6 +3,7 @@ import { cn, Empty } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  DASHBOARD_EDIT_STACK_BELOW_WIDTH,
   DASHBOARD_GRID_GAP,
   DASHBOARD_ROW_HEIGHT,
   DASHBOARD_STACK_BELOW_WIDTH,
@@ -55,7 +56,8 @@ export const HomeDashboard = () => {
   const { tiles, dropPreview, activeId, onMoveStart, onResizeStart, dropHandlers } =
     useDashboardGrid(containerRef, width);
 
-  const isStacked = width < DASHBOARD_STACK_BELOW_WIDTH;
+  const isStacked =
+    width < (isEditing ? DASHBOARD_EDIT_STACK_BELOW_WIDTH : DASHBOARD_STACK_BELOW_WIDTH);
 
   const renderContent = () => {
     // While editing the empty grid stays, so a widget can be dropped on it
