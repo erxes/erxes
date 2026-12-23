@@ -79,6 +79,7 @@ const placeInTeam = async (
   client: Db,
   agent: { id: string; name: string; userId: string | null },
   inTeam: boolean,
+  role = 'member',
 ) => {
   if (agent.userId) {
     const current = await findUser(client, agent.userId, true);
@@ -98,7 +99,7 @@ const placeInTeam = async (
 
   if (!inTeam) return;
 
-  await assertAssignable(client, 'member');
+  await assertAssignable(client, role);
 
   const userId = newId();
 
@@ -106,7 +107,7 @@ const placeInTeam = async (
     id: userId,
     ...nameOf(agent.name),
     canSignIn: false,
-    role: 'member',
+    role,
     status: 'active',
     kind: 'agent',
   });
@@ -148,27 +149,22 @@ const checkSettings = async (
   }
 };
 
-/**
- * Makes an agent and its API key: a regular key in the maker's name, its secret thrown away,
- * so the agent never holds more than the maker could give.
- */
-export const createAgent = async (client: Db, input: NewAgent) => {
-  const me = sessionMember();
-
-  refuseModelChoice({ provider: input.provider, model: input.model });
-
-  await checkSettings(client, input, input);
-
-  // Match other team writes. Creating the key first would hold the audit lock
-  // while waiting for the organisation row that another hire already holds.
-  if (input.inTeam) await lockOrganization(client);
+/** Only customer-facing agents need a key. The secret is discarded. */
+const customerKey = async (client: Db, input: NewAgent) => {
+  if (input.inTeam && !input.portalId) return null;
 
   const { apiKey } = await createApiKey(
     client,
     {
       kind: 'regular',
       name: `Agent: ${input.name}`,
-      ...input.access,
+      ...(input.access ?? {
+        areas: {},
+        actions: {},
+        pluginAccess: {},
+        integrations: [],
+        mcpServers: [],
+      }),
       ownRecords: false,
       unitIds: [],
       tagIds: [],
@@ -178,6 +174,19 @@ export const createAgent = async (client: Db, input: NewAgent) => {
     { forAgent: true },
   );
 
+  return apiKey.id;
+};
+
+export const createAgent = async (client: Db, input: NewAgent) => {
+  const me = sessionMember();
+
+  refuseModelChoice({ provider: input.provider, model: input.model });
+  await checkSettings(client, input, input);
+
+  // Take the team lock before any insert or audit entry, as other team writes do.
+  if (input.inTeam) await lockOrganization(client);
+
+  const keyId = await customerKey(client, input);
   const look = await pickAvatar(client);
 
   const [row] = await client
@@ -189,7 +198,7 @@ export const createAgent = async (client: Db, input: NewAgent) => {
       instructions: input.instructions,
       provider: input.provider,
       model: input.model,
-      keyId: apiKey.id,
+      keyId,
       portalId: input.portalId,
       web: input.web,
       memory: input.memory,
@@ -203,13 +212,14 @@ export const createAgent = async (client: Db, input: NewAgent) => {
 
   const agent = oneRow(row ? [row] : []);
 
-  await placeInTeam(client, agent, input.inTeam);
+  await placeInTeam(client, agent, input.inTeam, input.role);
 
   await recordAudit(client, {
     action: 'agent.created',
     targetType: 'agent',
     targetId: agent.id,
     targetLabel: agent.name,
+    ...(input.inTeam && { metadata: { role: input.role } }),
   });
 
   return shownAgent(await agentOrThrow(client, agent.id));
@@ -241,10 +251,11 @@ export const updateAgent = async (client: Db, id: string, input: Partial<AgentSe
   const agent = oneRow(row ? [row] : []);
 
   if (settings.name && settings.name !== before.name) {
-    await client
-      .update(apiKeys)
-      .set({ name: `Agent: ${settings.name}` })
-      .where(eq(apiKeys.id, before.keyId));
+    if (before.keyId)
+      await client
+        .update(apiKeys)
+        .set({ name: `Agent: ${settings.name}` })
+        .where(eq(apiKeys.id, before.keyId));
 
     if (before.userId)
       await client
@@ -280,7 +291,9 @@ export const removeAgent = async (client: Db, id: string) => {
 
   await placeInTeam(client, row, false);
 
-  await client.delete(apiKeys).where(eq(apiKeys.id, row.keyId));
+  await client.delete(agents).where(eq(agents.id, id));
+
+  if (row.keyId) await client.delete(apiKeys).where(eq(apiKeys.id, row.keyId));
 
   await recordAudit(client, {
     action: 'agent.removed',
@@ -299,7 +312,7 @@ export const agentDetails = async (id: string) => {
 
     return {
       agent: row,
-      key: await agentKey(client, row.keyId),
+      key: row.keyId ? await agentKey(client, row.keyId) : null,
       chosen: await chosenModel(client, {
         provider: row.provider ?? undefined,
         model: row.model ?? undefined,

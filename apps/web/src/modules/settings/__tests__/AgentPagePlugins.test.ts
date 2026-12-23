@@ -89,7 +89,7 @@ const AGENT = {
   usedThisMonth: 0,
   runsOn: null,
   plugins: [],
-  // Its key as core sends it: the page says beside the tabs how much it opens.
+  // A legacy team employee can still have a key, which never controls team permissions.
   key: {
     id: 'key-1',
     userId: 'user-1',
@@ -111,6 +111,13 @@ const AGENT = {
 
 const answers: Record<string, unknown> = {
   [`/core/v1/agents/${AGENT.id}`]: AGENT,
+  [`/core/v1/users/${AGENT.userId}`]: {
+    id: AGENT.userId,
+    kind: 'agent',
+    role: 'member',
+    status: 'active',
+  },
+  '/core/v1/roles': { data: [] },
   '/core/v1/plugins': { data: [] },
   '/core/v1/permissions': { data: [] },
   '/core/v1/saas/plan': { saas: false },
@@ -131,7 +138,7 @@ beforeAll(async () => {
 
 afterEach(unmount);
 
-/** The agent's settings: its page opens on its chat, and the gear leads here. */
+/** The gear opens settings from the employee profile. */
 const SETTINGS = `/ai-team/${AGENT.id}?tab=setup`;
 
 /** The agent's page at the address Home's rail opens it at. */
@@ -174,14 +181,7 @@ describe("a made agent's page", () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(container.textContent).not.toContain('A booking section');
-    expect(tabs(container)).toEqual([
-      'Job',
-      'Access',
-      'Memory',
-      'Skills',
-      'Payroll activity',
-      'Activity',
-    ]);
+    expect(tabs(container)).toEqual(['Job', 'Memory', 'Skills', 'Payroll activity', 'Activity']);
 
     const tab = [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find(
       (trigger) => trigger.textContent === 'Payroll activity',

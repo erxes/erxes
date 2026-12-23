@@ -23,7 +23,15 @@ describe('giving permissions to team members', () => {
     lead = (
       await owner.roles.create({
         name: 'Lead',
-        permissions: [view, edit, 'team.invite', 'team.manage', 'team.view', 'roles.manage'],
+        permissions: [
+          view,
+          edit,
+          'assistant.manage',
+          'team.invite',
+          'team.manage',
+          'team.view',
+          'roles.manage',
+        ],
         grantablePermissions: [view],
       })
     ).key;
@@ -73,8 +81,22 @@ describe('giving permissions to team members', () => {
   it('applies the same assignment rules to a person and an AI employee', async () => {
     const owner = t.owner();
     const person = await owner.users.add({ fullName: 'Test Person', role: reader });
-    const employee = await teamAgent(owner, 'Test employee');
-    await owner.users.update({ id: employee.userId, role: reader });
+
+    const hire = (role: string) =>
+      t.member().agents.create({
+        name: 'Test employee',
+        instructions: 'Read contacts.',
+        inTeam: true,
+        role,
+      });
+
+    const foreign = await t.other().roles.create({ name: 'Other team', permissions: [view] });
+    await expect(hire(foreign.key)).rejects.toMatchObject({ code: 'ROLE_NOT_FOUND' });
+    await expect(hire(editor)).rejects.toMatchObject(beyond);
+    const employee = await hire(reader);
+
+    if (!employee.userId) throw new Error('Missing employee');
+    expect(employee.keyId).toBeNull();
 
     const peer = await t
       .member()
@@ -90,6 +112,7 @@ describe('giving permissions to team members', () => {
 
     await expect(owner.users.update({ id: employee.userId, role: 'owner' })).rejects.toMatchObject({
       status: 403,
+      code: 'NOT_ALLOWED',
     });
     await expect(t.member().users.update({ id: t.ids.member, role: reader })).rejects.toMatchObject(
       { code: 'OWN_ROLE' },
@@ -97,14 +120,16 @@ describe('giving permissions to team members', () => {
   });
 
   it('checks both the requesting member and employee when giving access', async () => {
-    const employee = await teamAgent(t.owner(), 'Assistant', {
-      areas: { contacts: 'write' },
-    });
+    const employee = await teamAgent(t.owner(), 'Assistant');
 
     const assign = async (userId: string) => {
       const actor = await agentCaller(t.ids.org, employee.userId, userId);
 
       if (!actor) throw new Error('Missing employee');
+
+      expect(actor.userId).toBe(employee.userId);
+      expect(actor.key).toBeUndefined();
+      expect(actor.apiKeyId).toBeUndefined();
 
       return runAs(actor, () => withOrg(t.ids.org, (tx) => assertAssignable(tx, reader)));
     };
@@ -112,6 +137,13 @@ describe('giving permissions to team members', () => {
     await expect(assign(t.ids.owner)).rejects.toMatchObject(beyond);
     await t.owner().users.update({ id: employee.userId, role: lead });
     await expect(assign(t.ids.member)).resolves.toBeUndefined();
+    await t.owner().users.update({ id: employee.userId, role: 'admin' });
+    const actor = await agentCaller(t.ids.org, employee.userId, t.ids.member);
+    expect(actor?.permissions).toContain(view);
+    expect(actor?.permissions).not.toContain('integrations.manage');
+    await t.owner().users.update({ id: t.ids.member, role: reader });
+    await expect(assign(t.ids.member)).rejects.toMatchObject(beyond);
+    await t.owner().users.update({ id: t.ids.member, role: lead });
     await t.owner().users.update({ id: employee.userId, role: reader });
     expect((await agentCaller(t.ids.org, employee.userId, t.ids.owner))?.permissions).not.toContain(
       edit,

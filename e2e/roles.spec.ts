@@ -52,7 +52,14 @@ test('an inviter only sees roles they can give, even when they can do more', asy
 
   const lead = await api.roles.create({
     name: 'Lead ' + unique(),
-    permissions: ['team.view', 'team.invite', grant, 'contacts.edit'],
+    permissions: [
+      'team.view',
+      'team.invite',
+      'assistant.chat',
+      'assistant.manage',
+      grant,
+      'contacts.edit',
+    ],
     grantablePermissions: [grant],
   });
 
@@ -82,9 +89,55 @@ test('an inviter only sees roles they can give, even when they can do more', asy
     await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Member', exact: true })).toHaveCount(0);
+
+    await page.goto('/ai-team/new');
+    await page.getByRole('combobox', { name: 'Role' }).click();
+    await expect(page.getByRole('option', { name: reader.name })).toBeVisible();
+    await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);
   } finally {
     await context.close();
     await api.roles.remove({ key: reader.key });
     await api.roles.remove({ key: editor.key });
   }
+});
+
+test('a team employee gets a role at hiring and uses the team role picker afterwards', async ({
+  api,
+  page,
+}) => {
+  const reader = await api.roles.create({
+    name: 'Reporter ' + unique(),
+    permissions: ['contacts.view'],
+  });
+
+  await page.goto('/ai-team/new');
+  await page.getByRole('combobox', { name: 'Role' }).click();
+  await page.getByRole('option', { name: reader.name }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Hire Daily reporter' }).click();
+  await expect(page).toHaveURL(/\/ai-team\/(?!new$)[\w-]+$/);
+  const id = new URL(page.url()).pathname.split('/').at(-1);
+
+  if (!id) throw new Error('Missing employee id');
+
+  await expect(page.getByText(reader.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Chat' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Job', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /access/i })).toHaveCount(0);
+  await expectAccessible(page);
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
+  await page.getByText(reader.name, { exact: true }).click();
+  await page.getByRole('option', { name: 'Member', exact: true }).click();
+  await expect(page.getByText(reader.name, { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Member', { exact: true })).toBeVisible();
+  const employee = await api.agents.get({ id });
+
+  if (!employee?.userId) throw new Error('Missing employee');
+  expect(employee.keyId).toBeNull();
+  expect((await api.users.get({ id: employee.userId })).role).toBe('member');
+  await api.agents.remove({ id: employee.id });
+  await api.roles.remove({ key: reader.key });
 });

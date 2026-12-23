@@ -247,7 +247,7 @@ describe('a chat the team shares with an AI employee', { timeout: 120_000 }, () 
   });
 
   it('shows the team its files and sub-agents', async () => {
-    const writer = await teamAgent(t.owner(), 'Writer', { areas: { files: 'read' } });
+    const writer = await teamAgent(t.owner(), 'Writer');
 
     model.script((request) =>
       systemOf(request).includes('You are running as a delegated subagent')

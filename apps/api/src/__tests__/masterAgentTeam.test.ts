@@ -151,12 +151,20 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
 
   describe('scheduleTask', () => {
     it('hires an employee, turns its workflow on, and the schedule runs in a chat', async () => {
+      const role = await t
+        .owner()
+        .roles.create({ name: 'Reporter', permissions: ['contacts.view'] });
+
       const { result } = await useTool(t.owner(), 'scheduleTask', {
         action: 'create',
         name: 'Daily customers',
         goal: GOAL,
         trigger: DAILY,
-        newEmployee: { name: 'Customer Reporter', instructions: 'You report on customers.' },
+        newEmployee: {
+          name: 'Customer Reporter',
+          instructions: 'You report on customers.',
+          role: role.key,
+        },
       });
 
       const { workflow, employee, link } = Scheduled.parse(result);
@@ -168,7 +176,9 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(await t.owner().agents.get({ id: employee.id })).toMatchObject({
         name: 'Customer Reporter',
         userId: employee.userId,
+        key: null,
       });
+      expect((await t.owner().users.get({ id: employee.userId })).role).toBe(role.key);
 
       await adminDb().execute(
         sql`update core_automations set next_run_at = now() - interval '1 minute' where id = ${workflow.id}`,

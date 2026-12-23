@@ -231,7 +231,9 @@ const appForbidden = (member: Member, name: string) => {
 
   if (!app || !member.onBehalfOf) return undefined;
 
-  const opened = member.key?.integrations.includes(app.key) ?? false;
+  const opened =
+    member.key?.integrations.includes(app.key) ??
+    member.onBehalfOf.agentAllows.includes(app.permission);
 
   if (opened && member.onBehalfOf.memberAllows.includes(app.permission)) return undefined;
 

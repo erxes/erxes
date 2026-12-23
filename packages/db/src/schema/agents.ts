@@ -24,10 +24,8 @@ import { portals } from './portals';
 import { users } from './users';
 
 /**
- * Agents an admin made (Settings › AI agents), such as a shop's sales bot. One runs by the rules
- * of its own API key (`keyId`, a regular key whose secret nobody holds), on the provider and
- * model chosen here or the organisation's default. With a portal (`portalId`) it acts for the
- * customer a conversation is with, through the routes of the plugin whose portal it is.
+ * Team work uses the member's role. Only customer conversations use the optional API key.
+ * Removing that key must leave the team member and their work intact.
  */
 export const agents = pgTable(
   'agents',
@@ -40,7 +38,7 @@ export const agents = pgTable(
     instructions: text().notNull(),
     provider: text(),
     model: text(),
-    keyId: text().notNull(),
+    keyId: text(),
     portalId: text(),
     web: boolean().notNull().default(false),
     memory: boolean().notNull().default(true),
@@ -84,7 +82,7 @@ export const agents = pgTable(
       columns: [table.keyId],
       foreignColumns: [apiKeys.id],
       name: 'core_agents_key_id_fkey',
-    }).onDelete('cascade'),
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.portalId],
       foreignColumns: [portals.id],

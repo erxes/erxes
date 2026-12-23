@@ -1,6 +1,6 @@
 {
-  "id": "27558538-eda5-4beb-a5ac-8894d92bfad4",
-  "prevId": "aef37e58-5e06-4c3b-b006-8a5328a89b03",
+  "id": "aef37e58-5e06-4c3b-b006-8a5328a89b03",
+  "prevId": "de81903c-fb5e-4c10-9b91-5037a6996fb5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -12410,40 +12410,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "core_assistant_threads_acts_as_updated_idx": {
-          "name": "core_assistant_threads_acts_as_updated_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "acts_as",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"core_assistant_threads\".\"acts_as\" IS NOT NULL AND NOT \"core_assistant_threads\".\"background\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -14828,7 +14794,7 @@
           "name": "key_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "portal_id": {
           "name": "portal_id",
@@ -14966,7 +14932,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "core_agents_portal_id_fkey": {
@@ -23471,136 +23437,6 @@
           "value": "\"core_assistant_subagents\".\"status\" IN ('working', 'done', 'failed')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.core_assistant_thread_members": {
-      "name": "core_assistant_thread_members",
-      "schema": "",
-      "columns": {
-        "org_id": {
-          "name": "org_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "nullif(current_setting('app.org_id', true), '')"
-        },
-        "thread_id": {
-          "name": "thread_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message_count": {
-          "name": "message_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "first_message_at": {
-          "name": "first_message_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_message_at": {
-          "name": "last_message_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "core_assistant_thread_members_thread_idx": {
-          "name": "core_assistant_thread_members_thread_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "thread_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_message_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "core_assistant_thread_members_thread_id_fkey": {
-          "name": "core_assistant_thread_members_thread_id_fkey",
-          "tableFrom": "core_assistant_thread_members",
-          "tableTo": "core_assistant_threads",
-          "columnsFrom": [
-            "thread_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "core_assistant_thread_members_user_id_fkey": {
-          "name": "core_assistant_thread_members_user_id_fkey",
-          "tableFrom": "core_assistant_thread_members",
-          "tableTo": "core_users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "core_assistant_thread_members_org_id_fkey": {
-          "name": "core_assistant_thread_members_org_id_fkey",
-          "tableFrom": "core_assistant_thread_members",
-          "tableTo": "core_organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "core_assistant_thread_members_pkey": {
-          "name": "core_assistant_thread_members_pkey",
-          "columns": [
-            "org_id",
-            "thread_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

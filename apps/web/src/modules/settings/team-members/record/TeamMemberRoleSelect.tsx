@@ -1,4 +1,5 @@
 import type { User, RoleKey } from '@erxes/core-contract';
+import { IconChevronDown } from '@tabler/icons-react';
 import {
   BotBadge,
   EntityPicker,
@@ -18,7 +19,7 @@ export const TeamMemberRoleSelect = ({ user, panel = false }: { user: User; pane
   const edit = useTeamMemberEdit();
   const permissions = useMemberPermissions(user);
   const { assignable, manageable, roleName } = useRoleAccess();
-  const value = <span className="font-medium">{roleName(user.role)}</span>;
+  const value = <span className="truncate font-medium">{roleName(user.role)}</span>;
 
   if (user.plugin) {
     const badge = <BotBadge plugin={user.plugin} />;
@@ -57,7 +58,10 @@ export const TeamMemberRoleSelect = ({ user, panel = false }: { user: User; pane
       onOpenChange={setOpen}
     >
       {panel ? (
-        <PanelFieldTrigger>{value}</PanelFieldTrigger>
+        <PanelFieldTrigger>
+          {value}
+          <IconChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+        </PanelFieldTrigger>
       ) : (
         <RecordTableInlineCell.Trigger>{value}</RecordTableInlineCell.Trigger>
       )}

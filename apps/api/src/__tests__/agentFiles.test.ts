@@ -45,7 +45,7 @@ describe("an agent's files", () => {
     Object.assign(config.assistant.endpoints, { kimi: model.url });
     await connectProvider(t.owner(), KEY);
     await t.owner().assistant.updateSettings({ codeMode: true });
-    reporter = await teamAgent(t.owner(), 'Daily reporter', { areas: { files: 'read' } });
+    reporter = await teamAgent(t.owner(), 'Daily reporter');
   });
 
   afterAll(() => model.close());

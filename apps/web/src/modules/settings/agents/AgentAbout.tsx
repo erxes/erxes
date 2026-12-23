@@ -17,10 +17,10 @@ const CAN: Record<Preset, { key: string; label: string; icon: Icon }> = {
   custom: { key: 'can-custom', label: 'It does only what its access allows.', icon: IconShieldCog },
 };
 
-const Can = ({ agent }: { agent: SavedAgent }) => {
+const Can = ({ apiKey }: { apiKey: NonNullable<SavedAgent['key']> }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
   const { loading } = useKeyPlugins();
-  const { key, label, icon: CanIcon } = CAN[draftOf(agent.key, useGiver()).preset];
+  const { key, label, icon: CanIcon } = CAN[draftOf(apiKey, useGiver()).preset];
 
   if (loading) return <Spinner />;
 
@@ -41,10 +41,7 @@ const TeamAccess = ({ userId }: { userId: string }) => {
     <div className="flex flex-col items-start gap-1">
       {member.data && <TeamMemberRoleSelect panel user={member.data} />}
       <p className="text-sm text-muted-foreground">
-        {t(
-          'team-limits',
-          'The team role, the requester’s permissions and the API key all limit what this employee can do.',
-        )}
+        {t('team-limits', 'Both the requester’s role and the employee’s role must allow the task.')}
       </p>
     </div>
   );
@@ -82,9 +79,11 @@ export const AgentAbout = ({ saved }: { saved: SavedAgent }) => {
           <TeamAccess userId={saved.userId} />
         </Fact>
       ) : (
-        <Fact label={t('tab-access', 'Access')}>
-          <Can agent={saved} />
-        </Fact>
+        saved.key && (
+          <Fact label={t('customer-access', 'Customer access')}>
+            <Can apiKey={saved.key} />
+          </Fact>
+        )
       )}
     </section>
   );

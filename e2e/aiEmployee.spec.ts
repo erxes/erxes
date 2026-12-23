@@ -12,7 +12,6 @@ const hire = async (api: ReturnType<typeof coreClient>, name: string) => {
     avatarBody: 'squircle',
     avatarColor: 'blue',
     avatarExpression: 'attentive',
-    access: { areas: { contacts: 'read', files: 'read' } },
   });
 
   if (!agent.userId) throw new Error('Missing employee team member');

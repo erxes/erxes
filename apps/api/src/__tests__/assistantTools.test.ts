@@ -106,7 +106,7 @@ describe('assistant tools', () => {
       callThen('agents.create', {
         name: 'Weekly reporter',
         instructions: 'Report new customers every week.',
-        access: { areas: { contacts: 'read' } },
+        role: 'member',
         inTeam: true,
         monthlyTokenLimit: 5000,
       }),
@@ -128,7 +128,7 @@ describe('assistant tools', () => {
       inTeam: true,
       monthlyTokenLimit: 5000,
       userId: result.userId,
-      key: { areas: { contacts: 'read' } },
+      key: null,
     });
     expect(
       await t.owner().automations.check({

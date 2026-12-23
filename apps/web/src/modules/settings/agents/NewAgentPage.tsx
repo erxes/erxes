@@ -1,20 +1,23 @@
-import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea, Spinner } from 'erxes-ui';
+import { AppBreadcrumb, PageContainer, PageHeader, ScrollArea } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '~/lib/paths';
-import { useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { useInviteRoles } from '../roles/useRoles';
+import { MemberRoleField } from '../team-members/invite/MemberRoleField';
 import { OwnJobCard, StarterCard } from './JobCard';
 import { TEAM_STARTERS } from './teamStarters';
 import { useHire } from './useHire';
 
-const Jobs = () => {
-  const { hire, pending } = useHire();
+const Jobs = ({ role }: { role: string }) => {
+  const { hire, pending } = useHire(role);
+  const disabled = pending || !role;
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {TEAM_STARTERS.map((starter) => (
-        <StarterCard key={starter.id} starter={starter} pending={pending} onHire={hire} />
+        <StarterCard key={starter.id} starter={starter} pending={disabled} onHire={hire} />
       ))}
-      <OwnJobCard pending={pending} onHire={hire} />
+      <OwnJobCard pending={disabled} onHire={hire} />
     </ul>
   );
 };
@@ -22,7 +25,9 @@ const Jobs = () => {
 /** Home › New AI employee, opened from the rail: a job, one click. Customer agents are Frontline's. */
 export const NewAgentPage = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { loading } = useKeyPlugins();
+  const { defaultRole } = useInviteRoles();
+  const [picked, setPicked] = useState<string | null>(null);
+  const role = picked ?? defaultRole;
 
   return (
     <PageContainer>
@@ -43,10 +48,13 @@ export const NewAgentPage = () => {
               {t('hire-title', 'Hire an AI employee')}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {t('hire-text', 'Pick a job. One click and it is on the team.')}
+              {t('hire-text', 'Choose a team role, then hire for a job.')}
             </p>
           </header>
-          {loading ? <Spinner className="mx-auto my-12" /> : <Jobs />}
+          <div className="sm:max-w-sm">
+            <MemberRoleField role={role} onChange={setPicked} />
+          </div>
+          <Jobs role={role} />
         </div>
       </ScrollArea>
     </PageContainer>

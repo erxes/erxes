@@ -1,35 +1,21 @@
 import { AgentSettings, NewAgent } from '@erxes/core-contract';
-import { caller, type Db } from '@erxes/core-db';
+import type { Db } from '@erxes/core-db';
 import { z } from 'zod';
-import { can } from '~/http/access';
 import { fail } from '~/http/errors';
-import { AREA_PERMISSIONS } from '~/http/keyRules';
 import { createAgent } from '~/modules/agents/agents.service';
 import { employeeOrThrow, EmployeeRef } from './aiTeam';
 
 const { name, instructions, web, avatarBody, avatarColor, avatarExpression } = AgentSettings.shape;
-const { areas, pluginAccess, integrations, mcpServers } = NewAgent.shape.access.shape;
 
 const NewEmployee = z.object({
   name: name.describe('A short role name, such as "Lead Reporter" or "Invoice Watcher"'),
   instructions: instructions.describe(
     'Who it is, what it does and how it reports, in a few sentences it follows in every task',
   ),
-  access: z
-    .object({
-      areas: areas.optional().describe('Core areas, such as { "contacts": "read" }'),
-      pluginAccess: pluginAccess
-        .unwrap()
-        .optional()
-        .describe('Installed plugins by name, such as { "sales": "read" }'),
-      integrations: integrations
-        .unwrap()
-        .optional()
-        .describe('Connected app keys, such as ["github"]'),
-      mcpServers: mcpServers.unwrap().optional().describe('Shared MCP server ids'),
-    })
+  role: NewAgent.shape.role
+    .unwrap()
     .optional()
-    .describe('Only what its work needs, "read" unless it changes data. Left out: reads contacts'),
+    .describe('An assignable team role key from roles.list. Defaults to member.'),
   web: web.optional().describe('true only when its work needs web research'),
   avatarBody: avatarBody.optional(),
   avatarColor: avatarColor.optional(),
@@ -48,26 +34,8 @@ type WorkerInput = z.infer<typeof WorkerInput>;
 
 export const hires = ({ agentId, newEmployee }: WorkerInput) => !agentId && Boolean(newEmployee);
 
-/** The least access that helps: reading contacts, where the member may do so themselves. */
-const safeAreas = () => {
-  const member = caller('user');
-
-  return AREA_PERMISSIONS.contacts.read.every((permission) => can(member, permission))
-    ? { contacts: 'read' }
-    : {};
-};
-
 const hire = async (tx: Db, employee: z.infer<typeof NewEmployee>) => {
-  const { access } = employee;
-
-  const agent = await createAgent(
-    tx,
-    NewAgent.parse({
-      ...employee,
-      inTeam: true,
-      access: { ...access, areas: access?.areas ?? safeAreas() },
-    }),
-  );
+  const agent = await createAgent(tx, NewAgent.parse({ ...employee, inTeam: true }));
 
   return { ...(await employeeOrThrow(tx, agent.id)), created: true };
 };

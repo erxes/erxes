@@ -1,5 +1,5 @@
 import type { AssistantAppearance } from '@erxes/core-contract';
-import { Badge, Button, Textarea } from 'erxes-ui';
+import { Button, Textarea } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AgentBloub, PickableBloub } from '~/modules/assistant/AgentBloub';
@@ -12,10 +12,9 @@ interface HireProps {
   onHire: (job: Job) => void;
 }
 
-/** Someone to hire: their face, how much they may do, who they are and the one button. */
+/** Someone to hire: their face, job and hire button. */
 const JobCard = ({
   face,
-  preset,
   name,
   hireLabel,
   disabled,
@@ -23,7 +22,6 @@ const JobCard = ({
   children,
 }: {
   face: ReactNode;
-  preset: Job['preset'];
   name: string;
   hireLabel?: string;
   disabled: boolean;
@@ -31,18 +29,10 @@ const JobCard = ({
   children: ReactNode;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { t: accessT } = useTranslation('settings', { keyPrefix: 'api-keys.form' });
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
-      <div className="flex items-start justify-between gap-2">
-        {face}
-        <Badge variant="secondary">
-          {preset === 'read'
-            ? accessT('read-only', 'Read only')
-            : accessT('read-write', 'Read and write')}
-        </Badge>
-      </div>
+      {face}
       <div className="flex flex-1 flex-col gap-1">
         <h2 className="truncate text-sm font-semibold">{name}</h2>
         {children}
@@ -61,7 +51,6 @@ export const StarterCard = ({ starter, pending, onHire }: HireProps & { starter:
   return (
     <JobCard
       face={<AgentBloub appearance={starter.look} size="lg" />}
-      preset={starter.preset}
       name={name}
       hireLabel={t('hire', 'Hire {{name}}', { name })}
       disabled={pending}
@@ -78,7 +67,7 @@ const OWN_LOOK: AssistantAppearance = { body: 'cloud', color: 'pink', expression
 
 /**
  * The job a member writes: a sentence is enough. Its role is read from the sentence, its
- * face is picked on the spot, and it starts with read only access.
+ * face is picked on the spot.
  */
 export const OwnJobCard = ({ pending, onHire }: HireProps) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -90,7 +79,6 @@ export const OwnJobCard = ({ pending, onHire }: HireProps) => {
   return (
     <JobCard
       face={<PickableBloub look={look} onPick={setLook} size="lg" />}
-      preset="read"
       name={role ?? t('starter.blank', 'Something else')}
       disabled={pending || !instructions}
       onHire={() =>
@@ -98,7 +86,6 @@ export const OwnJobCard = ({ pending, onHire }: HireProps) => {
           name: role ?? t('starter.any', 'Team assistant'),
           look,
           instructions,
-          preset: 'read',
         })
       }
     >

@@ -32,6 +32,28 @@ const formKey = ({
     monthlyTokenLimit,
   ]);
 
+const CustomerAccess = ({
+  saved,
+  apiKey,
+}: {
+  saved: SavedAgent;
+  apiKey: NonNullable<SavedAgent['key']>;
+}) => {
+  const refresh = useRefreshAgent(saved.id);
+  const { loading } = useKeyPlugins();
+
+  if (loading) return <Spinner className="mx-auto my-12" />;
+
+  return (
+    <AgentAccess
+      key={String(apiKey.updatedAt)}
+      agent={saved}
+      apiKey={apiKey}
+      onSaved={() => void refresh()}
+    />
+  );
+};
+
 /** Everything a manager sets on an agent, a tab each. */
 export const AgentSettingsTabs = ({
   saved,
@@ -43,18 +65,17 @@ export const AgentSettingsTabs = ({
   onTab: (tab: string) => void;
 }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const refresh = useRefreshAgent(saved.id);
   const pluginTabs = useAgentPluginTabs(saved.id);
   const mindTabs = useAgentMindTabs(saved);
-  const { loading } = useKeyPlugins();
-
-  if (loading) return <Spinner className="mx-auto my-12" />;
+  const customerKey = !saved.inTeam || saved.portalId || saved.plugins.length ? saved.key : null;
 
   return (
-    <Tabs value={tab} onValueChange={onTab}>
-      <Tabs.List variant="underline" className="mb-4">
+    <Tabs value={tab === 'access' && !customerKey ? 'setup' : tab} onValueChange={onTab}>
+      <Tabs.List variant="underline" className="mb-4 max-w-full overflow-x-auto">
         <Tabs.Trigger value="setup">{t('tab-job', 'Job')}</Tabs.Trigger>
-        <Tabs.Trigger value="access">{t('tab-access', 'Access')}</Tabs.Trigger>
+        {customerKey && (
+          <Tabs.Trigger value="access">{t('customer-access', 'Customer access')}</Tabs.Trigger>
+        )}
         {mindTabs.map((mind) => mind.trigger)}
         {pluginTabs.map((plugin) => plugin.trigger)}
         <Tabs.Trigger value="activity">{t('tab-activity', 'Activity')}</Tabs.Trigger>
@@ -62,14 +83,11 @@ export const AgentSettingsTabs = ({
       <Tabs.Content value="setup">
         <AgentSetup key={formKey(saved)} agent={saved} />
       </Tabs.Content>
-      <Tabs.Content value="access">
-        <AgentAccess
-          key={String(saved.key.updatedAt)}
-          agent={saved}
-          apiKey={saved.key}
-          onSaved={() => void refresh()}
-        />
-      </Tabs.Content>
+      {customerKey && (
+        <Tabs.Content value="access">
+          <CustomerAccess saved={saved} apiKey={customerKey} />
+        </Tabs.Content>
+      )}
       {mindTabs.map((mind) => mind.content)}
       {pluginTabs.map((plugin) => plugin.content)}
       <Tabs.Content value="activity">
