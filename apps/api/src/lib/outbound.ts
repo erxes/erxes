@@ -277,6 +277,7 @@ const sendOnce = async (url: URL, request: Request, options: Required<FetchOutbo
         const empty = NO_BODY_STATUSES.has(status) || request.method === 'HEAD';
         piped = empty ? null : res.pipe(capped(options.maxBytes));
         answer = res;
+        res.once('error', (error) => piped?.destroy(error));
         res.once('end', detach);
         res.once('close', detach);
         resolve(
