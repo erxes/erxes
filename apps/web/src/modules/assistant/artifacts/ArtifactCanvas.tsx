@@ -1,7 +1,7 @@
 import type { AssistantArtifact } from '@erxes/core-contract';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { Button, DropdownMenu } from 'erxes-ui';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ARTIFACT_ICONS,
@@ -59,15 +59,20 @@ const FilePicker = ({
   );
 };
 
-/** A tab of the side panel: one of the chat's files at full height, with the others a click away. */
+/** One of the chat's files at full height, with the others a click away. */
 export const ArtifactCanvas = ({
   files,
   shown,
   onShow,
+  before,
+  after,
 }: {
   files: CanvasFile[];
   shown: CanvasFile;
   onShow: (file: CanvasFile) => void;
+  /** What its header starts and ends with, where the panel has no bar of its own. */
+  before?: ReactNode;
+  after?: ReactNode;
 }) => {
   const printed = useRef<HTMLDivElement>(null);
   const { ready, rows, html } = useReadyArtifact(shown.artifact, printed);
@@ -78,6 +83,7 @@ export const ArtifactCanvas = ({
       className="flex min-h-0 min-w-0 flex-1 flex-col bg-card"
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
+        {before}
         <div className="flex min-w-0 flex-1">
           <FilePicker files={files} shown={shown} onShow={onShow} />
         </div>
@@ -90,6 +96,7 @@ export const ArtifactCanvas = ({
           labelled
         />
         <DownloadMenu artifact={shown.artifact} ready={ready} />
+        {after}
       </header>
       <FileScroll key={shown.key} format={shown.artifact.format}>
         <div ref={printed}>

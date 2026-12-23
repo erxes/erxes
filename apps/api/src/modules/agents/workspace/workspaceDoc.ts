@@ -48,6 +48,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.xml': 'application/xml',
   '.html': 'text/html',
+  '.report': 'application/vnd.erxes.report',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.pdf': 'application/pdf',

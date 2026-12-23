@@ -1,5 +1,6 @@
 import {
   IconBraces,
+  IconChartBar,
   IconCode,
   IconFile,
   IconFileSpreadsheet,
@@ -13,6 +14,7 @@ import { cn } from 'erxes-ui';
 import { extensionOf } from './fileTree';
 
 const ICONS: Partial<Record<string, typeof IconFile>> = {
+  report: IconChartBar,
   json: IconBraces,
   md: IconMarkdown,
   csv: IconTable,

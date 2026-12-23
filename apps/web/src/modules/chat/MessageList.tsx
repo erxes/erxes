@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ChannelIntro } from './ChannelIntro';
 import { MessageItem } from './MessageItem';
 import { useMemberMap } from './Reactions';
+import { TypingRow } from './TypingRow';
 import { oldestFirst, useMarkRead, useMessages } from './useChat';
 
 /** Messages this close together from the same writer read as one block. */
@@ -155,6 +156,7 @@ export const MessageList = ({
             </Fragment>
           );
         })}
+        <TypingRow channelId={channel.id} messages={messages} members={members} />
       </div>
     </div>
   );

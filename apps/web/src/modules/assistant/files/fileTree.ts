@@ -77,7 +77,7 @@ export const extensionOf = (path: string) => {
 
 const PICTURE = /^image\/(png|jpe?g|webp|gif)$/;
 
-export type PreviewKind = 'picture' | 'markdown' | 'json' | 'text';
+export type PreviewKind = 'picture' | 'report' | 'markdown' | 'json' | 'text';
 
 export const previewKindOf = ({
   path,
@@ -86,6 +86,8 @@ export const previewKindOf = ({
   const extension = extensionOf(path);
 
   if (PICTURE.test(contentType)) return 'picture';
+
+  if (extension === 'report') return 'report';
 
   if (extension === 'md' || contentType === 'text/markdown') return 'markdown';
 

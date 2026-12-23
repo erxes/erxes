@@ -28,11 +28,12 @@ export const chatWidthState = stored({
   initial: CHAT_WIDTH.default,
 });
 
-/** The open conversation, and its thread or details over it. */
+/** The open conversation, its thread or details, and the file open over those (`fileKey`). */
 const ChatView = z.object({
   channelId: z.string().nullable(),
   thread: z.string().nullable(),
   details: z.enum(DETAILS_TABS).nullable(),
+  artifact: z.string().nullable(),
 });
 
 type ChatView = z.infer<typeof ChatView>;
@@ -42,9 +43,11 @@ export interface ChatNav extends ChatView {
   openChannel: (channelId: string, thread?: string | null) => void;
   openThread: (thread: string | null) => void;
   showDetails: (details: DetailsTab | null) => void;
+  /** Closed, it gives the place back to the thread or details it was opened from. */
+  openArtifact: (artifact: string | null) => void;
 }
 
-const HOME: ChatView = { channelId: null, thread: null, details: null };
+const HOME: ChatView = { channelId: null, thread: null, details: null, artifact: null };
 
 export const chatViewState = stored({ key: 'erxes:chat:view', schema: ChatView, initial: HOME });
 
@@ -60,9 +63,10 @@ export const useChatNav = (): ChatNav => {
     page ?? {
       ...view,
       home: () => setView(HOME),
-      openChannel: (channelId, thread = null) => setView({ channelId, thread, details: null }),
-      openThread: (thread) => setView((now) => ({ ...now, thread, details: null })),
-      showDetails: (details) => setView((now) => ({ ...now, thread: null, details })),
+      openChannel: (channelId, thread = null) => setView({ ...HOME, channelId, thread }),
+      openThread: (thread) => setView(({ channelId }) => ({ ...HOME, channelId, thread })),
+      showDetails: (details) => setView(({ channelId }) => ({ ...HOME, channelId, details })),
+      openArtifact: (artifact) => setView((now) => ({ ...now, artifact })),
     }
   );
 };

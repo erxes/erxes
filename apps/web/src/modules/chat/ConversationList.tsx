@@ -16,7 +16,7 @@ import {
 import { ChannelIcon } from './ChannelIcon';
 import { useChatNav } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
-import { isUnread, UnreadBadge } from './UnreadBadge';
+import { RowName, UnreadBadge } from './UnreadBadge';
 import { channelTitle, useCategories, useChatAction } from './useChat';
 
 /** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */
@@ -119,7 +119,6 @@ const ConversationRow = ({
   menu: ReactNode;
 }) => {
   const { t } = useTranslation('chat');
-  const unread = isUnread(channel);
   const title = channelTitle(channel) || t('just-you', 'Just you');
 
   return (
@@ -130,16 +129,12 @@ const ConversationRow = ({
         onClick={onOpen}
       >
         <ConversationMark channel={channel} />
-        <span
-          className={cn(
-            'min-w-0 flex-1 truncate',
-            // Room for the unread badge, which sits over the row's right end.
-            unread ? 'pr-5 font-semibold text-foreground' : 'text-muted-foreground',
-            channel.archivedAt && 'line-through',
-          )}
+        <RowName
+          channel={channel}
+          className={cn('text-muted-foreground', channel.archivedAt && 'line-through')}
         >
           {title}
-        </span>
+        </RowName>
       </Sidebar.MenuButton>
       <UnreadBadge channel={channel} className={BADGE} />
       {menu}

@@ -1,14 +1,50 @@
 import type { ChatChannel } from '@erxes/core-contract';
-import { Sidebar } from 'erxes-ui';
+import { cn, Sidebar } from 'erxes-ui';
+import type { ReactNode } from 'react';
+import { useSomeoneTyping } from './typing';
+import { TypingDots } from './TypingDots';
 
 type Unread = Pick<ChatChannel, 'unreadCount' | 'mentionCount'>;
 
-export const isUnread = ({ unreadCount, mentionCount }: Unread) =>
-  unreadCount > 0 || mentionCount > 0;
+type Row = Unread & Pick<ChatChannel, 'id' | 'lastMessageAt'>;
 
-/** On a conversation's row: how often it mentions the member, or a dot for other new messages. */
-export const UnreadBadge = ({ channel, className }: { channel: Unread; className?: string }) => {
-  if (!isUnread(channel)) return null;
+const isUnread = ({ unreadCount, mentionCount }: Unread) => unreadCount > 0 || mentionCount > 0;
+
+/** A conversation's name on its row, bold while unread, with room for the badge over its end. */
+export const RowName = ({
+  channel,
+  className,
+  children,
+}: {
+  channel: Row;
+  className?: string | undefined;
+  children: ReactNode;
+}) => {
+  const typing = useSomeoneTyping(channel);
+  const unread = isUnread(channel);
+
+  return (
+    <span
+      className={cn(
+        'min-w-0 flex-1 truncate',
+        className,
+        unread && 'pr-5 font-semibold text-foreground',
+        typing && 'pr-8',
+      )}
+    >
+      {children}
+    </span>
+  );
+};
+
+/**
+ * On a conversation's row: how often it mentions the member, else that someone is typing in it,
+ * or a dot for other new messages.
+ */
+export const UnreadBadge = ({ channel, className }: { channel: Row; className?: string }) => {
+  const typing = useSomeoneTyping(channel);
+
+  if (!typing && !isUnread(channel)) return null;
 
   return (
     <Sidebar.MenuBadge className={className}>
@@ -17,7 +53,7 @@ export const UnreadBadge = ({ channel, className }: { channel: Unread; className
           {channel.mentionCount}
         </span>
       ) : (
-        <span className="size-2 rounded-full bg-primary" />
+        <>{typing ? <TypingDots /> : <span className="size-2 rounded-full bg-primary" />}</>
       )}
     </Sidebar.MenuBadge>
   );

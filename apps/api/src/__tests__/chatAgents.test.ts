@@ -3,7 +3,7 @@ import { config } from '~/config';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps, userTextOf } from './fakeModel';
 import { settle } from './settle';
-import { useTwoOrgs } from './support';
+import { type CoreClient, useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-chat-tests-07';
@@ -140,7 +140,12 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
           tools: [
             {
               tool: 'createArtifact',
-              input: { format: 'csv', title: 'Revenue by month', content: table },
+              input: {
+                format: 'csv',
+                title: 'Revenue by month',
+                description: 'What came in each month of 2026',
+                content: table,
+              },
             },
           ],
         },
@@ -177,6 +182,7 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
           {
             format: 'csv',
             title: 'Revenue by month',
+            description: 'What came in each month of 2026',
             filename: 'Revenue-by-month.csv',
             content: table,
           },
@@ -185,6 +191,24 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
     ]);
 
     expect(userTextOf(model.chats().at(-1))).toContain('createArtifact');
+
+    // Kept among its files for whoever asked; the others have it in the conversation.
+    const filesOf = async (api: CoreClient) =>
+      (await api.assistant.files({ actsAs: agent.userId })).data;
+
+    const [kept, ...others] = await filesOf(t.member());
+
+    expect(others).toEqual([]);
+    expect(kept).toMatchObject({
+      path: 'artifacts/Revenue-by-month.csv',
+      contentType: 'text/csv',
+      summary: 'What came in each month of 2026',
+    });
+    expect(await t.member().assistant.fileContent({ id: kept?.id ?? '' })).toMatchObject({
+      previewable: true,
+      text: table,
+    });
+    expect(await filesOf(t.owner())).toEqual([]);
   });
 
   it('answers every message in its direct conversation, in the conversation itself', async () => {

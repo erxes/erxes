@@ -79,6 +79,7 @@ describe('a file of the tree', () => {
     ['notes', 'text/markdown', 'markdown'],
     ['leads.json', 'application/octet-stream', 'json'],
     ['orders.csv', 'text/csv', 'text'],
+    ['artifacts/Sales.report', 'application/vnd.erxes.report', 'report'],
   ])('previews %s (%s) as %s', (path, contentType, kind) => {
     expect(previewKindOf({ path, contentType })).toBe(kind);
   });

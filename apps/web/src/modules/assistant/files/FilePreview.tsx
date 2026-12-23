@@ -1,84 +1,21 @@
 import type { AgentFile } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
-import { IconDownload, IconTrash } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  Badge,
-  Button,
-  buttonVariants,
-  IconTip,
-  ScrollArea,
-  Spinner,
-  ToggleGroup,
-  useFormat,
-} from 'erxes-ui';
+import { IconDownload } from '@tabler/icons-react';
+import { buttonVariants, ScrollArea, Spinner, ToggleGroup } from 'erxes-ui';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { fileDownloadUrl } from '~/lib/files';
 import { sizeLabel } from '../attachments';
 import { CopyButton } from '../CopyButton';
 import { FileIcon } from './FileIcon';
 import { formattedJson, type PreviewKind, previewKindOf } from './fileTree';
-import { useDeleteFile } from './useAgentFiles';
+import { FileHeader, type PreviewProps } from './FileHeader';
+import { useFileContent } from './useAgentFiles';
+
+const ReportFile = lazyNamed(() => import('./ReportFile'), 'ReportFile');
 
 const Markdown = lazy(async () => ({ default: (await import('../Markdown')).Markdown }));
-
-interface PreviewProps {
-  file: AgentFile;
-  onDeleted: () => void;
-}
-
-const Header = ({ file, onDeleted }: PreviewProps) => {
-  const { t } = useTranslation('assistant');
-  const { relative, dateTime } = useFormat();
-  const { deleting, remove } = useDeleteFile(onDeleted);
-  const labels = { download: t('files.download', 'Download'), delete: t('files.delete', 'Delete') };
-
-  return (
-    <header className="flex shrink-0 items-start gap-2 border-b px-4 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 className="text-sm font-semibold break-words">{file.path.split('/').join(' / ')}</h2>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>{sizeLabel(file.size)}</span>
-          <span aria-hidden>·</span>
-          <time dateTime={file.updatedAt} title={dateTime(file.updatedAt)}>
-            {t('files.updated', 'Updated {{when}}', { when: relative(file.updatedAt) })}
-          </time>
-          {file.writtenBySubagent !== null && (
-            <Badge variant="secondary" size="sm" className="max-w-full">
-              <span className="truncate">
-                {t('files.by-subagent', 'Sub-agent: {{title}}', { title: file.writtenBySubagent })}
-              </span>
-            </Badge>
-          )}
-        </div>
-      </div>
-      <IconTip label={labels.download}>
-        <a
-          href={file.downloadPath}
-          download
-          aria-label={labels.download}
-          className={buttonVariants({ variant: 'ghost', tone: 'muted', size: 'icon' })}
-        >
-          <IconDownload />
-        </a>
-      </IconTip>
-      <IconTip label={labels.delete}>
-        <Button
-          variant="ghost"
-          size="icon"
-          tone="muted"
-          aria-label={labels.delete}
-          disabled={deleting}
-          onClick={() => remove(file)}
-        >
-          <IconTrash />
-        </Button>
-      </IconTip>
-    </header>
-  );
-};
 
 /** A file the browser cannot show as text, such as a spreadsheet: what it is, and its download. */
 const InfoCard = ({ file }: { file: AgentFile }) => {
@@ -190,14 +127,7 @@ const Picture = ({ file }: { file: AgentFile }) => (
 const Body = ({ file }: { file: AgentFile }) => {
   const kind = previewKindOf(file);
 
-  const content = useQuery(
-    orpc.assistant.fileContent.queryOptions({
-      input: { id: file.id },
-      // A file written again keeps its id and gets a new stored file.
-      queryKey: orpc.assistant.fileContent.queryKey({ input: { id: file.id } }).concat(file.fileId),
-      enabled: kind !== 'picture',
-    }),
-  );
+  const content = useFileContent(file, kind !== 'picture');
 
   if (kind === 'picture') return <Picture file={file} />;
 
@@ -217,7 +147,15 @@ const Body = ({ file }: { file: AgentFile }) => {
 /** One file: what it is, then what it holds. */
 export const FilePreview = ({ file, onDeleted }: PreviewProps) => (
   <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-    <Header file={file} onDeleted={onDeleted} />
-    <Body file={file} />
+    {previewKindOf(file) === 'report' ? (
+      <Suspense fallback={<Spinner className="mx-auto my-8" />}>
+        <ReportFile file={file} onDeleted={onDeleted} />
+      </Suspense>
+    ) : (
+      <>
+        <FileHeader file={file} onDeleted={onDeleted} />
+        <Body file={file} />
+      </>
+    )}
   </section>
 );

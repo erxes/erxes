@@ -9,6 +9,7 @@ import { peopleIn } from './members.service';
 import type { SavedMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE, CHAT_BRIDGE_QUEUE, chatLink } from './names';
 import { answeringAgents } from './settings.service';
+import { announceTyping } from './typing';
 
 interface Conversation {
   id: string;
@@ -216,6 +217,9 @@ export const afterSend = async (client: Db, channel: Conversation, message: Mess
   const orgId = requestOrgId();
   const agents = await agentsToAsk(client, channel, message);
   const bridges = channel.kind === 'channel' ? await outboundBridges(client, message) : [];
+
+  // They show as typing from the moment they are asked, before a worker takes the job.
+  await announceTyping(client, message, agents);
 
   await enqueueJobs(client, [
     ...agents.map((agentId) => ({

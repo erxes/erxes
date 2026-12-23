@@ -158,7 +158,12 @@ describe('desktop notifications', () => {
 
     // Chat open on #general, as the member left it.
     getDefaultStore().set(chatOpenState, true);
-    getDefaultStore().set(chatViewState, { channelId: 'general', thread: null, details: null });
+    getDefaultStore().set(chatViewState, {
+      channelId: 'general',
+      thread: null,
+      details: null,
+      artifact: null,
+    });
 
     const client = await mountPopups();
 

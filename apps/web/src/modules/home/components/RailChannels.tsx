@@ -1,5 +1,5 @@
 import { IconCompass, IconPlus } from '@tabler/icons-react';
-import { cn, IconTip, Sidebar } from 'erxes-ui';
+import { IconTip, Sidebar } from 'erxes-ui';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { lazyNamed } from '~/lib/lazyNamed';
 import { paths } from '~/lib/paths';
 import { ChannelIcon } from '~/modules/chat/ChannelIcon';
 import type { RailChannelDialog } from '~/modules/chat/RailChannelDialogs';
-import { isUnread, UnreadBadge } from '~/modules/chat/UnreadBadge';
+import { RowName, UnreadBadge } from '~/modules/chat/UnreadBadge';
 import { useChannels } from '~/modules/chat/useChat';
 import { HOME_NS } from '../i18n';
 
@@ -50,15 +50,12 @@ export const RailChannels = () => {
         <Sidebar.Menu>
           {rooms.map((channel) => {
             const to = paths.channel(channel.id);
-            const unread = isUnread(channel);
 
             return (
               <Sidebar.MenuItem key={channel.id}>
                 <Sidebar.MenuButton isActive={pathname === to} render={<Link to={to} />}>
                   <ChannelIcon channel={channel} />
-                  <span className={cn('truncate', unread && 'pr-5 font-semibold text-foreground')}>
-                    {channel.name}
-                  </span>
+                  <RowName channel={channel}>{channel.name}</RowName>
                 </Sidebar.MenuButton>
                 <UnreadBadge channel={channel} />
               </Sidebar.MenuItem>

@@ -22,6 +22,7 @@ import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
 import { insertMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE } from './names';
+import { typingDuring } from './typing';
 
 const Payload = z.object({ messageId: z.string(), agentId: z.string(), askerId: z.string() });
 
@@ -193,7 +194,10 @@ export const chatAgentJob = defineJob({
 
     if (!found) return;
 
-    const answer = await answerOf(orgId, payload, found.asked, found.lines);
+    const answer = await typingDuring(orgId, found.asked, payload.agentId, () =>
+      answerOf(orgId, payload, found.asked, found.lines),
+    );
+
     const current = await chatWriter(orgId, payload.agentId);
 
     if (current)

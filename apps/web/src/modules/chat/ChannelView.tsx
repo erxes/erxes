@@ -5,7 +5,9 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, cn, Empty, Skeleton, Spinner } from 'erxes-ui';
 import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '~/i18n';
 import { lazyNamed } from '~/lib/lazyNamed';
+import { ArtifactCanvasContext } from '~/modules/assistant/artifacts/canvasContext';
 import { ChannelHeader, ChannelTools } from './ChannelHeader';
 import { type DetailsTab, useChatNav } from './chatState';
 import { Composer } from './Composer';
@@ -25,11 +27,62 @@ const DetailsPanel = lazyNamed<
   }
 >(() => import('./DetailsPanel'), 'DetailsPanel');
 
+// A file opens with the assistant's code and words, fetched with the first one.
+const ArtifactPanel = lazyNamed(async () => {
+  const [panel] = await Promise.all([import('./ArtifactPanel'), i18n.loadNamespaces('assistant')]);
+
+  return panel;
+}, 'ArtifactPanel');
+
 const PanelLoading = () => (
   <div className="flex w-full items-start justify-center bg-background p-8 @5xl/record-panel:w-96 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
     <Spinner />
   </div>
 );
+
+/** The open file, or else the thread or details, beside the conversation. */
+const SidePanel = ({ channel }: { channel: ChatChannel }) => {
+  const nav = useChatNav();
+
+  if (nav.artifact)
+    return (
+      <div className="flex min-h-0 w-full flex-col bg-background @5xl/record-panel:w-1/2 @5xl/record-panel:shrink-0 @5xl/record-panel:border-l">
+        <Suspense fallback={<Spinner className="mx-auto my-8" />}>
+          <ArtifactPanel
+            channelId={channel.id}
+            fileKey={nav.artifact}
+            onShow={nav.openArtifact}
+            onClose={() => nav.openArtifact(null)}
+          />
+        </Suspense>
+      </div>
+    );
+
+  if (nav.thread)
+    return (
+      <ThreadPanel
+        key={nav.thread}
+        channel={channel}
+        threadId={nav.thread}
+        onClose={() => nav.openThread(null)}
+      />
+    );
+
+  return (
+    nav.details && (
+      <Suspense fallback={<PanelLoading />}>
+        <DetailsPanel
+          key={channel.id}
+          channel={channel}
+          tab={nav.details}
+          onTab={nav.showDetails}
+          onClose={() => nav.showDetails(null)}
+          onOpenThread={nav.openThread}
+        />
+      </Suspense>
+    )
+  );
+};
 
 /** What sits under the messages: the composer, or why the member can't write here. */
 const Footer = ({ channel }: { channel: ChatChannel }) => {
@@ -113,8 +166,8 @@ const Missing = ({ error, onBack }: { error: unknown; onBack: () => void }) => {
 };
 
 /**
- * One conversation in the chat panel, or on a page of its own, with its thread or details beside it
- * when there is room, or over it when there is not.
+ * One conversation in the chat panel, or on a page of its own, with its thread, details or an open
+ * file beside it when there is room, or over it when there is not.
  */
 export const ChannelView = ({
   channelId,
@@ -129,11 +182,11 @@ export const ChannelView = ({
   const nav = useChatNav();
   const channel = useChannel(channelId);
   const data = channel.data;
-  const side = Boolean(data && (nav.thread ?? nav.details));
+  const side = Boolean(data && (nav.artifact ?? nav.thread ?? nav.details));
   const onDetails = (tab: DetailsTab) => nav.showDetails(nav.details === tab ? null : tab);
 
   return (
-    <>
+    <ArtifactCanvasContext value={{ shown: nav.artifact, show: nav.openArtifact }}>
       {renderHeader?.(data && <ChannelTools channel={data} onDetails={onDetails} />)}
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         <section
@@ -164,27 +217,8 @@ export const ChannelView = ({
           {channel.isError && <Missing error={channel.error} onBack={nav.home} />}
           {channel.isPending && <Loading />}
         </section>
-        {data && nav.thread && (
-          <ThreadPanel
-            key={nav.thread}
-            channel={data}
-            threadId={nav.thread}
-            onClose={() => nav.openThread(null)}
-          />
-        )}
-        {data && !nav.thread && nav.details && (
-          <Suspense fallback={<PanelLoading />}>
-            <DetailsPanel
-              key={data.id}
-              channel={data}
-              tab={nav.details}
-              onTab={nav.showDetails}
-              onClose={() => nav.showDetails(null)}
-              onOpenThread={nav.openThread}
-            />
-          </Suspense>
-        )}
+        {data && <SidePanel channel={data} />}
       </div>
-    </>
+    </ArtifactCanvasContext>
   );
 };

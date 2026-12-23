@@ -89,9 +89,12 @@ export const AgentPage = () => {
     tab: parseAsString,
     reply: parseAsString,
     details: parseAsString,
+    artifact: parseAsString,
   });
 
-  const setTab = (next: string | null) => void setPage({ tab: next, reply: null, details: null });
+  const setTab = (next: string | null) =>
+    void setPage({ tab: next, reply: null, details: null, artifact: null });
+
   const employee = agent.data && employeeOf(agent.data);
   const [tryKey, setTryKey] = useState(0);
 

@@ -159,6 +159,8 @@ export const AssistantWrittenFormat = z.enum(ASSISTANT_WRITTEN_FORMATS);
 export const AssistantArtifact = z.object({
   format: AssistantArtifactFormat,
   title: z.string().trim().min(1).max(100),
+  /** What it holds, in a line; one an older chat made has none. */
+  description: z.string().trim().min(1).max(160).optional(),
   filename: z.string().min(1).max(128),
   content: z.string().min(1).max(ASSISTANT_ARTIFACT_MAX_CHARS),
 });
