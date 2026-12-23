@@ -1,4 +1,4 @@
-import { customers, files, withOrg, withSystem } from '@erxes/core-db';
+import { companies, customers, files, users, withOrg, withSystem } from '@erxes/core-db';
 import { BOOLEAN_STRINGS } from '@erxes/core-db/enums';
 import { and, eq, inArray } from 'drizzle-orm';
 import { type Request, Router } from 'express';
@@ -13,7 +13,7 @@ import { canShowInline, isCoreKey, storage } from './storage';
  * erxes 3.x file links, `<api>/read-file?key=<key>&width=<px>`: in records
  * and text brought over from it, and in emails it sent. They read the bucket
  * erxes 3.x wrote to, in place. Only registered public files open without sign-in.
- * A migrated customer avatar keeps its bare key, which normal avatar writes reject.
+ * Migrated avatars keep their bare keys, which normal avatar writes reject.
  * Keys of files core stored itself are refused: those go through the signed-in download.
  */
 export const legacyFilesRouter = Router();
@@ -140,7 +140,18 @@ const readable = async (req: Request, key: string, keys: string[]) => {
   }
 
   const [referenced] = await withOrg(claims.orgId, (tx) =>
-    tx.select({ id: customers.id }).from(customers).where(eq(customers.avatarUrl, key)).limit(1),
+    tx
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.avatarUrl, key))
+      .unionAll(tx.select({ id: companies.id }).from(companies).where(eq(companies.avatarUrl, key)))
+      .unionAll(
+        tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.avatarUrl, key), eq(users.kind, 'member'))),
+      )
+      .limit(1),
   );
 
   return referenced ? { bucket: true } : null;

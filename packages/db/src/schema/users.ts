@@ -143,6 +143,9 @@ export const users = pgTable(
     index('core_users_email_idx').on(sql`lower(${table.email})`),
     uniqueIndex('core_users_org_email_key').on(table.orgId, sql`lower(${table.email})`),
     index('core_users_org_status_idx').on(table.orgId, table.status),
+    index('core_users_org_avatar_idx')
+      .on(table.orgId, table.avatarUrl)
+      .where(sql`${table.avatarUrl} is not null`),
     check('core_users_kind_check', inList(table.kind, USER_KINDS)),
     check(
       'core_users_agent_check',

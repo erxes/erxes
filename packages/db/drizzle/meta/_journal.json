@@ -1478,6 +1478,13 @@
       "when": 1797966466450,
       "tag": "0210_products_code_order",
       "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1798032686078,
+      "tag": "0211_legacy_avatar_lookup",
+      "breakpoints": true
     }
   ]
 }

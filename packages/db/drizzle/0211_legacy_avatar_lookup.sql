@@ -1,0 +1,3 @@
+CREATE INDEX "core_companies_org_avatar_idx" ON "core_companies" USING btree ("org_id","avatar_url") WHERE "core_companies"."avatar_url" is not null;--> statement-breakpoint
+CREATE INDEX "core_customers_org_avatar_idx" ON "core_customers" USING btree ("org_id","avatar_url") WHERE "core_customers"."avatar_url" is not null;--> statement-breakpoint
+CREATE INDEX "core_users_org_avatar_idx" ON "core_users" USING btree ("org_id","avatar_url") WHERE "core_users"."avatar_url" is not null;

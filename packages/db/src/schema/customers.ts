@@ -101,6 +101,9 @@ export const customers = pgTable(
       table.id.desc(),
     ),
     index('core_customers_org_state_idx').on(table.orgId, table.state),
+    index('core_customers_org_avatar_idx')
+      .on(table.orgId, table.avatarUrl)
+      .where(sql`${table.avatarUrl} is not null`),
     index('core_customers_org_last_activity_idx').on(table.orgId, table.lastActivityAt),
     index('core_customers_org_birth_month_day_idx')
       .on(table.orgId, table.birthMonthDay)
