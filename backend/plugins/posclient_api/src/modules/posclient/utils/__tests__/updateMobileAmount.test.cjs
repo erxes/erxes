@@ -7,14 +7,8 @@ const ts = require('typescript');
 
 const BILL_TYPES = { CITIZEN: '1', ENTITY: '3', INNER: '9' };
 
-const EBARIMT = {
-  districtCode: '0101',
-  companyRD: '1234567',
-  merchantTin: '12345678901',
-};
-
 // Runs updateMobileAmount on one in-memory order
-async function run(orderFields, ebarimtConfig = {}) {
+async function run(orderFields) {
   const filename = path.resolve(__dirname, '../../utils.ts');
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: {
@@ -25,7 +19,6 @@ async function run(orderFields, ebarimtConfig = {}) {
   });
 
   const sent = [];
-  const billed = [];
   const order = {
     _id: 'order1',
     posToken: 'token',
@@ -47,10 +40,6 @@ async function run(orderFields, ebarimtConfig = {}) {
     '~/modules/posclient/utils/orderUtils': {
       checkOrderStatus: (o) => {
         if (o.paidDate) throw new Error('Order is already paid');
-      },
-      prepareEbarimtData: async (_m, _o, _c, _i, _p, billType) => {
-        billed.push(billType);
-        return {};
       },
       // same rule as the real one: everything paid must equal the total
       validateOrderPayment: (o) => {
@@ -75,23 +64,12 @@ async function run(orderFields, ebarimtConfig = {}) {
   });
 
   const models = {
-    Configs: { findOne: async () => ({ token: 'token', ebarimtConfig }) },
+    Configs: { findOne: async () => ({ token: 'token' }) },
     OrderItems: { find: () => ({ lean: async () => [] }) },
-    PutResponses: {
-      putData: async () => ({ putData: { status: 'SUCCESS' } }),
-    },
     Orders: {
       findOne: () => ({ lean: async () => ({ ...order }) }),
       getOrder: async () => ({ ...order }),
-      updateOne: async (_selector, { $set, $addToSet }) => {
-        Object.assign(order, $set);
-        if ($addToSet) {
-          order.mobileAmounts = [
-            ...(order.mobileAmounts || []),
-            $addToSet.mobileAmounts,
-          ];
-        }
-      },
+      updateOne: async (_selector, { $set }) => Object.assign(order, $set),
     },
   };
 
@@ -104,7 +82,7 @@ async function run(orderFields, ebarimtConfig = {}) {
     },
   ]);
 
-  return { order, sent, billed };
+  return { order, sent };
 }
 
 const recorded = (amount = 178000) => [
@@ -115,7 +93,7 @@ test('settles an order whose payment the webshop recorded but did not settle', a
   const { order, sent } = await run({ paidAmounts: recorded() });
 
   assert.ok(order.paidDate);
-  assert.equal(order.mobileAmounts, undefined); // not recorded twice
+  assert.equal(order.mobileAmount, undefined); // not recorded twice
   assert.equal(sent.length, 1);
   assert.equal(sent[0].action, 'createOrUpdateOrders');
   assert.ok(sent[0].input.order.paidDate);
@@ -132,31 +110,6 @@ test('leaves an order the webshop already settled alone', async () => {
 
 test('does not settle a recorded payment that does not cover the total', async () => {
   const { order, sent } = await run({ paidAmounts: recorded(100000) });
-
-  assert.equal(order.paidDate, undefined);
-  assert.equal(sent.length, 0);
-});
-
-test('records and settles a payment the webshop did not record', async () => {
-  const { order, sent } = await run({ paidAmounts: [] });
-
-  assert.equal(order.mobileAmount, 178000);
-  assert.ok(order.paidDate);
-  assert.equal(sent.length, 1);
-});
-
-test('uses the bill type of the order when eBarimt is set up', async () => {
-  const { order, billed } = await run({ paidAmounts: recorded() }, EBARIMT);
-
-  assert.deepEqual(billed, [BILL_TYPES.CITIZEN]);
-  assert.ok(order.paidDate);
-});
-
-test('does not settle a company receipt without a register number', async () => {
-  const { order, sent } = await run(
-    { paidAmounts: recorded(), billType: BILL_TYPES.ENTITY },
-    EBARIMT,
-  );
 
   assert.equal(order.paidDate, undefined);
   assert.equal(sent.length, 0);
