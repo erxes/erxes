@@ -8,20 +8,17 @@ import { useCan } from '~/modules/auth/session';
 import { REFUND_BADGE } from './invoiceStatus';
 
 /**
- * How a refund ended that the gateway never answered for, as its own dashboard shows it. Closes
- * the invoice once settled and the list is read again, so it reopens with its new total.
+ * How a refund ended that the gateway never answered for, as its own dashboard shows it. The
+ * invoice and its refunds are read again, so the open invoice shows its new total.
  */
-const SettleRefund = ({ refund, onSettled }: { refund: Refund; onSettled: () => void }) => {
+const SettleRefund = ({ refund }: { refund: Refund }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const { toast } = useToast();
   const client = useQueryClient();
 
   const settle = useMutation(
     orpc.payments.settleRefund.mutationOptions({
-      onSuccess: async () => {
-        await client.invalidateQueries({ queryKey: orpc.payments.key() });
-        onSettled();
-      },
+      onSuccess: () => client.invalidateQueries({ queryKey: orpc.payments.key() }),
       onError: (error) =>
         toast({
           variant: 'destructive',
@@ -57,13 +54,7 @@ const SettleRefund = ({ refund, onSettled }: { refund: Refund; onSettled: () => 
 };
 
 /** What was paid back of an invoice, and what the gateway hasn't answered for. */
-export const InvoiceRefunds = ({
-  invoice,
-  onSettled,
-}: {
-  invoice: Invoice;
-  onSettled: () => void;
-}) => {
+export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
@@ -96,7 +87,7 @@ export const InvoiceRefunds = ({
                 </span>
               </div>
               {item.status === 'pending' && !item.gatewayRefundId && can('payments.refund') && (
-                <SettleRefund refund={item} onSettled={onSettled} />
+                <SettleRefund refund={item} />
               )}
             </li>
           ))}

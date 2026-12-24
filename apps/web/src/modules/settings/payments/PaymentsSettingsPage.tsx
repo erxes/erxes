@@ -89,7 +89,7 @@ const StatusSelect = ({
 const Invoices = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const [status, setStatus] = useState<StatusFilter>('all');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Invoice | null>(null);
 
   const invoices = useQuery(
     orpc.payments.invoices.queryOptions({
@@ -97,8 +97,11 @@ const Invoices = () => {
     }),
   );
 
-  // The open invoice is read from the list, so it shows the new totals once the list refreshes.
-  const open = invoices.data?.data.find((invoice) => invoice.id === openId);
+  // The open invoice is read on its own, so it shows its new totals even once it leaves the list.
+  const fresh = useQuery(
+    orpc.payments.getInvoice.queryOptions({ input: selected ? { id: selected.id } : skipToken }),
+  );
+  const open = fresh.data ?? selected;
 
   return (
     <section className="space-y-2">
@@ -118,12 +121,12 @@ const Invoices = () => {
         {({ data }) => (
           <ul className="divide-y rounded-lg border text-sm">
             {data.map((invoice) => (
-              <InvoiceRow key={invoice.id} invoice={invoice} onOpen={() => setOpenId(invoice.id)} />
+              <InvoiceRow key={invoice.id} invoice={invoice} onOpen={() => setSelected(invoice)} />
             ))}
           </ul>
         )}
       </QueryState>
-      {open && <InvoiceDetails invoice={open} onClose={() => setOpenId(null)} />}
+      {open && <InvoiceDetails invoice={open} onClose={() => setSelected(null)} />}
     </section>
   );
 };
