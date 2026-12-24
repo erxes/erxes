@@ -1,6 +1,7 @@
 import { paymentInvoices } from '@erxes/core-db';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { inOrder } from '~/lib/sequence';
 import { callbackSignature } from '~/modules/payments/invoiceState';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
@@ -15,6 +16,12 @@ const order = (id: string) => ({
 
 /** The test gateway offering two candidate payments, as two matching transfers on a statement. */
 const offered = JSON.stringify({ testPaid: true, testPaymentIds: ['tr-1', 'tr-2'] });
+
+/** Runs the background checks that wait for their time. */
+const check = async () => {
+  await makeDue();
+  await settle();
+};
 
 const byText = (a: string, b: string) => a.localeCompare(b);
 
@@ -140,5 +147,50 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
       .where(eq(paymentInvoices.id, id));
 
     expect(stored?.status).toBe('paid');
+  });
+
+  it('records a payment made after a cancel when the gateway never calls back', async () => {
+    const { id } = await t
+      .hr()
+      .payments.createInvoice({ ...order('o10'), expiresInMinutes: 60 * 24 * 7 });
+
+    const setPayment = (patch: Record<string, boolean>) =>
+      adminDb()
+        .update(paymentInvoices)
+        .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
+        .where(eq(paymentInvoices.id, id));
+
+    await t.hr().payments.cancelInvoice({ id });
+
+    // The gateway is down for a while, then answers that nothing was paid: core asks on.
+    await setPayment({ testCheckFails: true });
+    await inOrder(Array.from({ length: 6 }), check);
+    await setPayment({ testCheckFails: false });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
+
+    await setPayment({ testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+  });
+
+  it('stops asking about a cancelled invoice once the gateway answers past its expiry', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o11'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await adminDb()
+      .update(paymentInvoices)
+      .set({ expiresAt: new Date(Date.now() - 2 * 60 * 60_000) })
+      .where(eq(paymentInvoices.id, id));
+    await makeDue();
+    await settle();
+
+    const { rows } = await adminDb().execute(
+      sql`select id from core_queue.job where data -> 'payload' ->> 'invoiceId' = ${id} and start_after > now()`,
+    );
+
+    expect(rows).toHaveLength(0);
   });
 });

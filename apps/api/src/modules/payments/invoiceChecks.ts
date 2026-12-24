@@ -5,7 +5,8 @@ import { defineJob } from '~/modules/jobs/jobs';
 import { type InvoiceRow, invoiceWithGateway, refresh } from './invoiceState';
 
 // Asking gateways again about invoices whose callbacks may be lost: pending ones until they
-// settle or expire, and ones a callback found cancelled or expired a few more times.
+// settle or expire, cancelled ones until no payer can still be paying, and ones a callback found
+// cancelled or expired a few more times.
 
 const log = logger.child({ component: 'payments' });
 
@@ -44,16 +45,23 @@ const UNREACHABLE_GRACE_MS = 60 * 60_000;
  * atomic. A gateway that can't be reached keeps the invoice pending and the
  * checks going, until an hour after it expires. A `late` check asks about a
  * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
- * until the gateway confirms it or `LATE_CHECKS` run out.
+ * until the gateway confirms it or `LATE_CHECKS` run out. A `cancelled` check asks about one
+ * cancelled here (`queueCancelledCheck`) until the gateway answers past its expiry.
  */
 export const paymentCheckJob = defineJob({
   queue: 'payment.check',
   retry: { attempts: 3 },
-  payload: z.object({ invoiceId: z.string(), round: z.number(), late: z.boolean().optional() }),
+  payload: z.object({
+    invoiceId: z.string(),
+    round: z.number(),
+    late: z.boolean().optional(),
+    cancelled: z.boolean().optional(),
+  }),
   async handle(job) {
-    const { invoiceId, round, late } = job.payload;
+    const { invoiceId, round, late, cancelled } = job.payload;
+    const asked = late || cancelled ? {} : undefined;
 
-    const { invoice, reached } = await refresh(job.orgId, invoiceId, late ? {} : undefined).then(
+    const { invoice, reached } = await refresh(job.orgId, invoiceId, asked).then(
       (checked) => ({ invoice: checked.invoice, reached: true }),
       async (error: unknown) => {
         log.warn({ invoice: invoiceId, round, err: error }, 'could not check a pending invoice');
@@ -63,6 +71,15 @@ export const paymentCheckJob = defineJob({
         return { invoice: stored.invoice, reached: false };
       },
     );
+
+    if (cancelled) {
+      const payable = Date.now() < invoice.expiresAt.getTime() + CANCELLED_GRACE_MS;
+
+      if (unconfirmedLate(invoice) && (payable || !reached))
+        await withOrg(job.orgId, (tx) => queueCancelledCheck(tx, invoice, round + 1));
+
+      return;
+    }
 
     if (late) {
       if (unconfirmedLate(invoice) && round + 1 < LATE_CHECKS.length)
@@ -116,3 +133,23 @@ const queueLateCheck = (client: Db, invoice: InvoiceRow, round: number) =>
     runAt: new Date(Date.now() + (LATE_CHECKS[round] ?? 0)),
     dedupeKey: `${invoice.id}:late:${round}`,
   });
+
+/** How long past its expiry a cancelled invoice is asked about: the payer may have just paid. */
+const CANCELLED_GRACE_MS = 60 * 60_000;
+
+/**
+ * Asks the gateway about an invoice cancelled here, whose cancel at the gateway is best effort: the
+ * payer may still pay, and the callback may be lost. Waits as `LATE_CHECKS`, then every hour; past
+ * its expiry only a gateway that can't be reached is still asked, up to a day apart.
+ */
+export const queueCancelledCheck = (client: Db, invoice: InvoiceRow, round: number) => {
+  const sinceExpiry = Date.now() - invoice.expiresAt.getTime();
+  const later = Math.min(Math.max(sinceExpiry, 60 * 60_000), 24 * 60 * 60_000);
+
+  return paymentCheckJob.enqueue(client, {
+    orgId: invoice.orgId,
+    payload: { invoiceId: invoice.id, round, cancelled: true },
+    runAt: new Date(Date.now() + (LATE_CHECKS[round] ?? later)),
+    dedupeKey: `${invoice.id}:cancelled:${round}`,
+  });
+};
