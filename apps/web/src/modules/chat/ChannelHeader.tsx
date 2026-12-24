@@ -19,7 +19,7 @@ import { chatFullscreenState, type DetailsTab } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
 import { channelTitle } from './useChat';
-import { useConversation } from './useConversation';
+import { usePinChat } from './usePinChat';
 
 /** An icon button in the title bar, named by its tooltip. */
 export const HeaderAction = ({
@@ -78,7 +78,7 @@ const PeopleButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () =>
 /** Keeps the conversation at the top of the member's list. */
 const PinButton = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
-  const { pinned, togglePin } = useConversation(channel);
+  const { pinned, togglePin } = usePinChat(channel);
 
   return (
     <HeaderAction

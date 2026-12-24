@@ -17,15 +17,6 @@ const channelTopics = (id: string) => [`chat:${id}` as const, 'chat' as const];
 export const useChannels = () =>
   useQuery(orpc.chat.channels.queryOptions({ input: {}, ...liveOptions(['chat']) }));
 
-/** The conversations the member hid, read when the list of them opens. */
-export const useHiddenChannels = (shown: boolean) =>
-  useQuery(
-    orpc.chat.channels.queryOptions({
-      input: shown ? { hidden: true } : skipToken,
-      ...liveOptions(['chat']),
-    }),
-  );
-
 /** The member's own categories in the chat list, in their order. */
 export const useCategories = () =>
   useQuery(orpc.chatCategories.list.queryOptions({ ...liveOptions(['chat']) }));

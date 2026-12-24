@@ -1,12 +1,13 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconEye, IconEyeOff } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { Button, cn, Dialog, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { liveOptions } from '~/lib/live';
 import { useChatNav } from './chatState';
-import { channelTitle, useChatAction, useHiddenChannels } from './useChat';
+import { channelTitle, useChatAction } from './useChat';
 
 const HiddenRow = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () => void }) => {
   const { t } = useTranslation('chat');
@@ -44,7 +45,14 @@ export const HiddenChats = () => {
   const { t } = useTranslation('chat');
   const { openChannel } = useChatNav();
   const [open, setOpen] = useState(false);
-  const hidden = useHiddenChannels(open);
+
+  const hidden = useQuery(
+    orpc.chat.channels.queryOptions({
+      input: open ? { hidden: true } : skipToken,
+      ...liveOptions(['chat']),
+    }),
+  );
+
   const channels = hidden.data?.data ?? [];
 
   return (

@@ -3,19 +3,13 @@ import { IconPlayerPauseFilled, IconPlayerPlayFilled } from '@tabler/icons-react
 import { Button, useToast } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clock } from './clock';
 
 /** A sound whose waveform isn't known shows bars all alike. */
 const PLAIN_WAVE = Array.from({ length: 32 }, () => 20);
 
 /** The waveform's own units: a bar every 4, 28 high. */
 const BAR = { step: 4, height: 28, least: 3 };
-
-/** `0:07`, `12:40`. */
-export const clock = (seconds: number) => {
-  const whole = Math.max(0, Math.round(seconds));
-
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
-};
 
 /** The bars as one line drawing, each centred on the middle. */
 const barsOf = (levels: number[]) =>

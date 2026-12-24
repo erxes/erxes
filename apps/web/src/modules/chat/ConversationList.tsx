@@ -11,10 +11,9 @@ import { CategoryNameDialog, CategorySection, type Naming, NewCategoryButton } f
 import { ChannelIcon } from './ChannelIcon';
 import { ConversationMenu } from './ConversationMenu';
 import { HiddenChats } from './HiddenChats';
-import { isMuted } from './useConversation';
 import { useChatNav } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
-import { RowName, UnreadBadge } from './UnreadBadge';
+import { isMuted, RowName, UnreadBadge } from './UnreadBadge';
 import { channelTitle, useCategories, useChatAction } from './useChat';
 
 /** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */

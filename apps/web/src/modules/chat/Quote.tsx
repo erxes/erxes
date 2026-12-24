@@ -3,7 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
-import { clock } from './VoicePlayer';
+import { clock } from './clock';
 
 /** The message the member is answering, in the conversation it is in. */
 const replyingState = atom<ChatMessage | null>(null);

@@ -5,9 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { chatOpenState, useChatShown } from './chatState';
-import { isUnread } from './UnreadBadge';
+import { isMuted, isUnread } from './UnreadBadge';
 import { useChannels } from './useChat';
-import { isMuted } from './useConversation';
 
 /** Mentions of the member, and whether anything is unread, across their conversations. */
 const useUnread = () => {

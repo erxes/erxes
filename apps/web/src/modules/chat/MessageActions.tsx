@@ -13,9 +13,11 @@ import { Button, DropdownMenu, IconTip, useConfirm, useToast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import { EmojiPicker } from './EmojiPicker';
-import { QUICK_REACTIONS } from './emojis';
 import { useReplying } from './Quote';
 import { useMessageActions } from './useChat';
+
+/** Reactions one click away, over every message. */
+const QUICK_REACTIONS = ['👍', '❤️', '😂'];
 
 const MoreMenu = ({
   message,
@@ -104,7 +106,7 @@ export const MessageActions = ({
 
   return (
     <div className="absolute -top-4 right-4 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-hover/message:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100">
-      {QUICK_REACTIONS.slice(0, 3).map((emoji) => (
+      {QUICK_REACTIONS.map((emoji) => (
         <IconTip key={emoji} label={t('react-with', 'React with {{emoji}}', { emoji })}>
           <button
             type="button"

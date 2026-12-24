@@ -10,7 +10,6 @@ import { fileDownloadUrl } from '~/lib/files';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
-import { VoicePlayer } from './VoicePlayer';
 
 // The Markdown renderer loads after the conversation shows; until then the text shows plain.
 const Markdown = lazyNamed<'Markdown', { text: string; streaming: boolean }>(
@@ -27,6 +26,8 @@ const ArtifactRow = lazyNamed(async () => {
 
   return card;
 }, 'ArtifactRow');
+
+const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
 
 /** The reports, tables and documents an AI employee made with its answer: each opens beside it. */
 const MessageArtifacts = ({ message }: { message: ChatMessage }) =>
@@ -162,7 +163,11 @@ export const MessageBody = ({
     );
 
   if (message.voice && message.fileIds[0])
-    return <VoicePlayer src={fileDownloadUrl(message.fileIds[0])} voice={message.voice} />;
+    return (
+      <Suspense fallback={<Skeleton className="h-13 w-64" />}>
+        <VoicePlayer src={fileDownloadUrl(message.fileIds[0])} voice={message.voice} />
+      </Suspense>
+    );
 
   return (
     <div className="flex min-w-0 flex-col gap-2">

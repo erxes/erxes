@@ -4,17 +4,14 @@ import { useMutation } from '@tanstack/react-query';
 import { useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useChatNav } from './chatState';
+import { isMuted } from './UnreadBadge';
 import { useChatAction } from './useChat';
+import { usePinChat } from './usePinChat';
 
 const HOUR = 60 * 60_000;
 
 /** How long a conversation can be silenced for. */
 export const MUTE_FOR = { hour: HOUR, day: 8 * HOUR, month: 30 * 24 * HOUR };
-
-/** Whether the member hears nothing from the conversation now. */
-export const isMuted = ({ membership }: Pick<ChatChannel, 'membership'>) =>
-  membership?.notify === 'none' ||
-  Boolean(membership?.mutedUntil && Date.parse(membership.mutedUntil) > Date.now());
 
 /** What a member does with a conversation from its row and its details. */
 export const useConversation = (channel: ChatChannel) => {
@@ -22,6 +19,7 @@ export const useConversation = (channel: ChatChannel) => {
   const { confirm } = useConfirm();
   const { channelId, home } = useChatNav();
   const { refresh, failed } = useChatAction();
+  const pin = usePinChat(channel);
   const { id, membership } = channel;
 
   // The conversation left the member's list: don't stay on it.
@@ -48,9 +46,8 @@ export const useConversation = (channel: ChatChannel) => {
   };
 
   return {
-    pinned: Boolean(membership?.starred),
+    ...pin,
     muted: isMuted(channel),
-    togglePin: () => set.mutate({ id, starred: !membership?.starred }),
     markUnread: () => set.mutate({ id, markedUnread: true }),
     mute: (ms: number) => set.mutate({ id, mutedUntil: new Date(Date.now() + ms).toISOString() }),
     unmute: () =>

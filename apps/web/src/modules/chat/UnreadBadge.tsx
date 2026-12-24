@@ -12,6 +12,11 @@ type Row = Unread & Pick<ChatChannel, 'id' | 'lastMessageAt'>;
 export const isUnread = ({ unreadCount, mentionCount, membership }: Unread) =>
   unreadCount > 0 || mentionCount > 0 || Boolean(membership?.markedUnread);
 
+/** Whether the member hears nothing from the conversation now. */
+export const isMuted = ({ membership }: Pick<ChatChannel, 'membership'>) =>
+  membership?.notify === 'none' ||
+  Boolean(membership?.mutedUntil && Date.parse(membership.mutedUntil) > Date.now());
+
 /** A conversation's name on its row, bold while unread, with room for the badge over its end. */
 export const RowName = ({
   channel,

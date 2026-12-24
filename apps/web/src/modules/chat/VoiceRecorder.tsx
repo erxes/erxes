@@ -4,9 +4,9 @@ import { Button, IconTip, Spinner, useToast } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
+import { clock } from './clock';
 import { useSendMessage } from './useChat';
-import { clock } from './VoicePlayer';
-import { type Recorded, type Recording, startRecording } from './voiceRecording';
+import type { Recorded, Recording } from './voiceRecording';
 
 /** Sends a recorded sound as a voice message. */
 const useSendVoice = (place: { channelId: string; threadId?: string; replyToId?: string }) => {
@@ -44,6 +44,8 @@ export const useVoiceRecorder = (
 
   const start = async () => {
     try {
+      const { startRecording } = await import('./voiceRecording');
+
       recording.current = await startRecording();
       setActive(true);
     } catch {
