@@ -141,4 +141,33 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
 
     expect(stored?.status).toBe('paid');
   });
+
+  it('records a payment once its gateway answers, however long after the invoice expired', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o9'));
+
+    // The payer paid, the callback was lost, and the gateway has been down for a month since.
+    await adminDb()
+      .update(paymentInvoices)
+      .set({
+        payment: sql`${paymentInvoices.payment} || '{"testPaid": true, "testCheckFails": true}'::jsonb`,
+        expiresAt: new Date(Date.now() - 30 * 24 * 60 * 60_000),
+      })
+      .where(eq(paymentInvoices.id, id));
+    await makeDue();
+    await settle();
+
+    await adminDb()
+      .update(paymentInvoices)
+      .set({ payment: sql`${paymentInvoices.payment} || '{"testCheckFails": false}'::jsonb` })
+      .where(eq(paymentInvoices.id, id));
+    await makeDue();
+    await settle();
+
+    const [stored] = await adminDb()
+      .select({ status: paymentInvoices.status })
+      .from(paymentInvoices)
+      .where(eq(paymentInvoices.id, id));
+
+    expect(stored?.status).toBe('paid');
+  });
 });

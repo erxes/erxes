@@ -34,15 +34,9 @@ export const refreshForCallback = async (
 };
 
 /**
- * How long after an invoice expires a gateway that can't be reached is still
- * asked: a payment made before it expired may only show once it answers again.
- */
-const UNREACHABLE_GRACE_MS = 60 * 60_000;
-
-/**
  * Background check of pending invoices (callbacks can be lost). Calls out: not
  * atomic. A gateway that can't be reached keeps the invoice pending and the
- * checks going, until an hour after it expires. A `late` check asks about a
+ * checks going, further and further apart once it expires (`checkDelay`). A `late` check asks about a
  * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
  * until the gateway confirms it or `LATE_CHECKS` run out.
  */
@@ -53,14 +47,14 @@ export const paymentCheckJob = defineJob({
   async handle(job) {
     const { invoiceId, round, late } = job.payload;
 
-    const { invoice, reached } = await refresh(job.orgId, invoiceId, late ? {} : undefined).then(
-      (checked) => ({ invoice: checked.invoice, reached: true }),
+    const invoice = await refresh(job.orgId, invoiceId, late ? {} : undefined).then(
+      (checked) => checked.invoice,
       async (error: unknown) => {
         log.warn({ invoice: invoiceId, round, err: error }, 'could not check a pending invoice');
 
         const stored = await withOrg(job.orgId, (tx) => invoiceWithGateway(tx, invoiceId));
 
-        return { invoice: stored.invoice, reached: false };
+        return stored.invoice;
       },
     );
 
@@ -73,15 +67,6 @@ export const paymentCheckJob = defineJob({
 
     if (invoice.status !== 'pending') return;
 
-    if (!reached && invoice.expiresAt.getTime() + UNREACHABLE_GRACE_MS < Date.now()) {
-      log.error(
-        { invoice: invoiceId, round },
-        'gave up checking an invoice its gateway never answered for',
-      );
-
-      return;
-    }
-
     await withOrg(job.orgId, (tx) => queueCheck(tx, invoice, round + 1));
   },
 });
@@ -89,16 +74,25 @@ export const paymentCheckJob = defineJob({
 /**
  * How long until check `round`: most payers pay within a minute of seeing the
  * QR, so every 5 s for the first minute, every 15 s for the next four, then
- * every minute until the invoice expires.
+ * every minute until the invoice expires. Only a gateway that can't be reached
+ * leaves an expired invoice pending: then the wait grows with the time since it
+ * expired, up to a day, so a payment made before that is still found once the
+ * gateway answers.
  */
-const checkDelay = (round: number) => (round < 12 ? 5_000 : round < 28 ? 15_000 : 60_000);
+const checkDelay = (round: number, expiresAt: Date) => {
+  if (round < 12) return 5_000;
+
+  if (round < 28) return 15_000;
+
+  return Math.min(Math.max(Date.now() - expiresAt.getTime(), 60_000), 24 * 60 * 60_000);
+};
 
 /** Checks a pending invoice with the gateway (`checkDelay`), so a lost callback still settles it. */
 export const queueCheck = (client: Db, invoice: InvoiceRow, round: number) =>
   paymentCheckJob.enqueue(client, {
     orgId: invoice.orgId,
     payload: { invoiceId: invoice.id, round },
-    runAt: new Date(Date.now() + checkDelay(round)),
+    runAt: new Date(Date.now() + checkDelay(round, invoice.expiresAt)),
     dedupeKey: `${invoice.id}:${round}`,
   });
 
