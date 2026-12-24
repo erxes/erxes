@@ -131,7 +131,7 @@ const refundPlan = (
 const gatewayRefund = async (
   invoice: InvoiceRow,
   gateway: GatewayRow,
-  input: { paymentId: string; amount: number; note: string },
+  input: { paymentId: string; amount: number; note: string; requestId?: string },
 ) => {
   try {
     const { payments, client } = await gatewayAt(gateway);
@@ -295,6 +295,7 @@ export const refundInvoice = async (input: RefundRequest) => {
     paymentId,
     amount: plan.money,
     note: input.reason,
+    ...(input.dedupeKey && { requestId: `${invoice.id}:${input.dedupeKey}` }),
   });
 
   return withOrg(orgId, async (tx) => {

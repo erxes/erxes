@@ -59,6 +59,8 @@ export interface RefundInput {
   note: string;
   callbackUrl?: string;
   state: Record<string, unknown>;
+  /** The same for a retry of the same refund (invoice and dedupe key), for the gateway's idempotency key. */
+  requestId?: string;
 }
 
 export class GatewayError extends Error {
