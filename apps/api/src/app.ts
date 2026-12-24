@@ -34,6 +34,7 @@ import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
+import { openSwitch } from '~/modules/auth/organizationSwitch.http';
 import { saasLogin, saasRouter } from '~/modules/saas/saas.http';
 import { standingGuard } from '~/modules/saas/saas.service';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
@@ -167,6 +168,9 @@ export const createApp = (log: Logger = logger): Express => {
   // erxes.io's door and sign-in hand-off (its own token; also at the path old erxes used).
   app.use('/core/v1/saas', limit.token, saasRouter);
   app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
+
+  // A member opening another of their organisations: a signed link, no sign-in.
+  app.get('/core/v1/auth/switch', limit.token, openSwitch);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);

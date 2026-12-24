@@ -53,6 +53,11 @@ deploy/smoke.sh http://localhost:8080   # on an empty install only (it runs setu
   search, "contains" filters and email lookups read every row (the API warns at
   start): run `ALTER FUNCTION lower(text) LEAKPROOF` and the same for
   `textlike(text,text)` and `texticlike(text,text)` as a superuser where the host has one.
+- Several organisations of one group on this server, each at its own address
+  (`APP_URL=https://{subdomain}.example.com`): with `ORG_SWITCHER=true` a member's logo menu
+  lists the organisations where their email is an active member, and opens one without a
+  second sign-in. Whoever manages a team decides its emails, so turn it on only when the
+  organisations trust each other's managers.
 
 ## Updating
 

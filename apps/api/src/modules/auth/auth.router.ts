@@ -22,6 +22,7 @@ import {
   updateAppearance,
 } from '~/modules/auth/account.service';
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
+import { listMyOrganizations, switchOrganization } from '~/modules/auth/organizationSwitch.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
@@ -72,6 +73,10 @@ export const authRouter = {
   ),
   workspace: unscoped.auth.workspace.handler(({ input, context }) =>
     findWorkspace(input.subdomain, httpOf(context).req.get('host')),
+  ),
+  organizations: unscoped.auth.organizations.handler(() => listMyOrganizations()),
+  switchOrganization: unscoped.auth.switchOrganization.handler(({ input }) =>
+    switchOrganization(input.organizationId),
   ),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
