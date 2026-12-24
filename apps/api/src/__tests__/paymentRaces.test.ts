@@ -140,18 +140,12 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   it('keeps checking an invoice in the background while its gateway is unreachable', async () => {
     const { id } = await t.hr().payments.createInvoice(order('o3'));
 
-    const setPayment = (patch: Record<string, boolean>) =>
-      adminDb()
-        .update(paymentInvoices)
-        .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
-        .where(eq(paymentInvoices.id, id));
-
-    await setPayment({ testCheckFails: true });
+    await setPayment(id, { testCheckFails: true });
     await makeDue();
     await settle();
 
     // The gateway answers again, and the payer has paid meanwhile.
-    await setPayment({ testCheckFails: false, testPaid: true });
+    await setPayment(id, { testCheckFails: false, testPaid: true });
     await makeDue();
     await settle();
 
