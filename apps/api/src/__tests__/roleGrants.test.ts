@@ -1,8 +1,9 @@
-import { runAs, withOrg } from '@erxes/core-db';
+import { runAs, users, withOrg } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { agentCaller } from '~/modules/assistant/teamAgent';
 import { assertAssignable } from '~/modules/roles/roles.service';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
@@ -139,6 +140,26 @@ describe('giving permissions to team members', () => {
     await t.owner().users.update({ id: employee.userId, role: reader });
     await expect(assign(t.ids.owner, reader)).resolves.toBeUndefined();
     await expect(assign(t.ids.owner, editor)).rejects.toMatchObject(beyond);
+  });
+
+  it('refuses someone disabled or demoted after their request started', async () => {
+    const { id } = await t.owner().users.invite({
+      email: 'leaving@example.test',
+      role: editor,
+      password: 'Test-pass-12345',
+    });
+
+    // Who they were when the request came in.
+    const before = { type: 'user' as const, userId: id, role: editor, permissions: [view, edit] };
+
+    const assign = () =>
+      runAs(before, () => withOrg(t.ids.org, (tx) => assertAssignable(tx, editor)));
+
+    await expect(assign()).resolves.toBeUndefined();
+    await adminDb().update(users).set({ role: reader }).where(eq(users.id, id));
+    await expect(assign()).rejects.toMatchObject(beyond);
+    await adminDb().update(users).set({ role: editor, status: 'disabled' }).where(eq(users.id, id));
+    await expect(assign()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
   it('lets a role with every permission give Admin but not owner-only actions', async () => {

@@ -1,8 +1,8 @@
 import { caller, type Db, roles } from '@erxes/core-db';
 import { eq, inArray } from 'drizzle-orm';
 import { can } from '~/http/access';
-import { lockOrganization } from '~/lib/locks';
 import { fail } from '~/http/errors';
+import { lockTeam } from '~/modules/users/userRows';
 
 /**
  * Nobody gives more than they have. An employee acting for a member holds only what both may do,
@@ -29,13 +29,16 @@ export const assertNotAbove = async (client: Db, targetRole: string) => {
   }
 };
 
-/** Check every role in a batch before creating or moving any member. */
-export const assertAssignable = async (client: Db, keys: string | string[]) => {
-  await lockOrganization(client);
-  const wanted = [...new Set([keys].flat())];
-  const rows = await client.select().from(roles).where(inArray(roles.key, wanted));
+/**
+ * Check every role in a batch before creating or moving any member. Under `lockTeam`, so someone
+ * disabled or demoted a moment ago can no longer give a role.
+ */
+export const assertAssignable = (client: Db, keys: string | string[]) =>
+  lockTeam(client, async () => {
+    const wanted = [...new Set([keys].flat())];
+    const rows = await client.select().from(roles).where(inArray(roles.key, wanted));
 
-  if (rows.length !== wanted.length) throw fail('ROLE_NOT_FOUND', 'No such role');
+    if (rows.length !== wanted.length) throw fail('ROLE_NOT_FOUND', 'No such role');
 
-  for (const row of rows) assertWithinOwn(row.permissions);
-};
+    for (const row of rows) assertWithinOwn(row.permissions);
+  });
