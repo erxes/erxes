@@ -94,14 +94,21 @@ export const updateMobileAmount = async (
     }
   }
 
-  if (
-    existing.paidDate ||
-    paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))
-  ) {
+  if (existing.paidDate) {
     return;
   }
 
-  for (const payData of paymentParams) {
+  const alreadyRecorded = paymentParams.every((payData) =>
+    recordedInvoiceIds.has(payData._id),
+  );
+
+  // Only old "pos:orders" shops (e.g. MSM) can leave a recorded payment
+  // unsettled; everyone else settles their own orders
+  if (alreadyRecorded && !firstData.isLegacyInvoice) {
+    return;
+  }
+
+  for (const payData of alreadyRecorded ? [] : paymentParams) {
     const { contentTypeId, amount, _id } = payData;
     const { posToken } = payData.data;
 
@@ -157,7 +164,19 @@ export const updateMobileAmount = async (
     billType,
     registerNumber,
   });
-  if (Math.round(totalAmount) === Math.round(sumMobileAmount)) {
+
+  // Recorded by the webshop but never settled: settle it here, or it never
+  // reaches sales
+  const recordedAmount = alreadyRecorded
+    ? (order.paidAmounts || []).reduce(
+        (sum, i) => sum + Number(i.amount),
+        order.cashAmount || 0,
+      )
+    : 0;
+
+  if (
+    Math.round(totalAmount) === Math.round(sumMobileAmount + recordedAmount)
+  ) {
     if (
       (billType === BILL_TYPES.ENTITY && registerNumber) ||
       billType === BILL_TYPES.CITIZEN ||

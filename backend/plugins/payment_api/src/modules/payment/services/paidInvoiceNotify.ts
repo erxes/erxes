@@ -42,6 +42,8 @@ export const notifyPaidInvoice = async (
             ...invoice,
             // the receiving plugin matches on contentType, so send the routed one
             contentType,
+            // routed from an old contentType; posclient may settle its order
+            isLegacyInvoice: contentType !== invoice.contentType,
             status: PAYMENT_STATUS.PAID,
             moduleName,
             collectionType,

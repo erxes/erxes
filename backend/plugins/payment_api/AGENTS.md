@@ -47,7 +47,9 @@
   webshop) to sales as `sales:pos.orders` (`utils/legacyContentTypes.ts`).
   There is no `pos` plugin, so their paid callbacks used to reach nobody. That
   `callback` job is delayed 60s, because those shops record the payment on the
-  order themselves first; posclient skips a payment the order already has.
+  order themselves first; posclient does not record a payment the order already
+  has. The job carries `isLegacyInvoice: true`, which lets posclient settle an
+  order whose payment is recorded but was never settled.
 - Filters `invoices` / `cpInvoices` / `invoicesTotalCount` by `kind` with an indexed match on the
   invoice's `paymentKinds` field (`buildKindQuery` in `graphql/resolvers/queries/invoices.ts`).
 - Keeps `Invoice.paymentKinds` (distinct `paymentKind` of the invoice's own transactions) in sync
