@@ -151,8 +151,18 @@ jobs:
           for file in mutation.json mutation.html untested; do
             if [ -f ".scratch/mutation/$file" ]; then cp ".scratch/mutation/$file" "$OUT/"; fi
           done
+      # A repository's own runners share one server, so its shards hand their results over on its
+      # disk: a private repository's artifacts need GitHub storage, which the org's budget can stop.
+      - name: Keep the results on this server
+        if: always() && runner.environment == 'self-hosted'
+        env:
+          LOCAL: /var/tmp/ci-mutation/${{ github.repository_id }}-${{ github.run_id }}
+        run: |
+          mkdir -p "$LOCAL"
+          rm -rf "$LOCAL/mutation-${{ matrix.shard }}"
+          cp -R "$RUNNER_TEMP/out/." "$LOCAL/"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && runner.environment == 'github-hosted'
         with:
           name: mutation-${{ matrix.shard }}
           path: ${{ runner.temp }}/out
@@ -188,7 +198,17 @@ jobs:
           path: ${{ env.MERGED_OUT }}
           key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: mutation-
+      # Kept for a week, so rerunning one failed shard still finds the others' results.
+      - name: The results kept on this server
+        if: runner.environment == 'self-hosted'
+        env:
+          LOCAL: /var/tmp/ci-mutation/${{ github.repository_id }}-${{ github.run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          if [ -d "$LOCAL" ]; then cp -R "$LOCAL/." "$RUNNER_TEMP/reports/"; fi
+          find /var/tmp/ci-mutation -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + || true
       - uses: actions/download-artifact@v8
+        if: runner.environment == 'github-hosted'
         with:
           pattern: mutation-*
           path: ${{ runner.temp }}/reports
