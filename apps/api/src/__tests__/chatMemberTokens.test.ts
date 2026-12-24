@@ -62,6 +62,13 @@ describe("a plugin's app chatting as a member", () => {
 
     expect(sent.userId).toBe(t.ids.member);
 
+    // The driver has never opened chat, and is there to pick.
+    const people = (await member.chat.people({})).data.map((person) => person.id);
+
+    expect(people).toEqual(expect.arrayContaining([appOnly, t.ids.member]));
+    expect(people).not.toContain(t.ids.disabled);
+    expect(people).not.toContain(t.ids.otherOwner);
+
     const driver = t.client(await tokenFor(appOnly));
     const direct = await driver.chat.openDirect({ userIds: [t.ids.member] });
 

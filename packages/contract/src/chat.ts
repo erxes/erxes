@@ -7,6 +7,7 @@ import {
   ChatGroupName,
   ChatMemberRole,
   ChatNotifyLevel,
+  ChatPerson,
   ChatSettings,
   ChatSettingsChanges,
 } from './chatShapes';
@@ -167,6 +168,16 @@ export const chatContract = {
     })
     .input(ChannelId.extend({ silent: z.boolean().optional() }))
     .output(ok),
+  people: base
+    .route({
+      method: 'GET',
+      path: '/chat/people',
+      summary: 'List who I can chat with',
+      description:
+        'The active members and AI employees of the organisation by name, whether or not they have opened chat',
+    })
+    .input(z.object({}))
+    .output(listOf(ChatPerson)),
   members: base
     .route({
       method: 'GET',

@@ -1840,6 +1840,16 @@
         }
       }
     },
+    "people": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/people"
+        }
+      }
+    },
     "members": {
       "~orpc": {
         "errorMap": {},

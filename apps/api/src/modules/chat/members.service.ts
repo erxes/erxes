@@ -89,6 +89,30 @@ export const addPeople = async (
   return added.map((row) => row.userId);
 };
 
+/** Everyone the caller can chat with: active members and AI employees, erxes support left out. */
+export const listPeople = async (client: Db) => ({
+  data: await wholeList((limit) =>
+    client
+      .select({
+        id: users.id,
+        name: users.fullName,
+        email: users.email,
+        avatarUrl: users.avatarUrl,
+        kind: users.kind,
+      })
+      .from(users)
+      .where(
+        and(
+          eq(users.status, 'active'),
+          eq(users.isSupport, false),
+          inArray(users.kind, ['member', 'agent']),
+        ),
+      )
+      .orderBy(asc(users.fullName), asc(users.id))
+      .limit(limit),
+  ),
+});
+
 export const listMembers = async (client: Db, channelId: string) => {
   await channelFor(client, channelId);
 

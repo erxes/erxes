@@ -17,6 +17,7 @@ export const CHAT_ACCESS = {
   'chat.clear': MEMBER,
   'chat.join': MEMBER,
   'chat.leave': MEMBER,
+  'chat.people': MEMBER,
   'chat.members': MEMBER,
   'chat.addMembers': MEMBER,
   'chat.updateMember': MEMBER,

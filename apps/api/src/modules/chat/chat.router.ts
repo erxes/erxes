@@ -34,6 +34,7 @@ import {
   addMembers,
   clearChannel,
   listMembers,
+  listPeople,
   markRead,
   removeMember,
   updateMember,
@@ -86,6 +87,7 @@ export const chatRouter = {
   createGroup: scoped.chat.createGroup.handler(({ input }) => createGroup(db(), input)),
   clear: scoped.chat.clear.handler(({ input }) => clearChannel(db(), input)),
   leave: scoped.chat.leave.handler(({ input }) => leaveChannel(db(), input)),
+  people: scoped.chat.people.handler(() => listPeople(db())),
   members: scoped.chat.members.handler(({ input }) => listMembers(db(), input.id)),
   addMembers: scoped.chat.addMembers.handler(({ input }) => addMembers(db(), input)),
   updateMember: scoped.chat.updateMember.handler(({ input }) =>
