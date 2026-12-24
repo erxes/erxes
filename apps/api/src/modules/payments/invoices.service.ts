@@ -92,8 +92,8 @@ const withdraw = (gateway: GatewayRow, id: string, invoice: GatewayInvoice) =>
       log.warn({ invoice: id, err: error }, 'gateway could not cancel the invoice'),
     );
 
-/** Whether the invoice is stored; when that can't be read either, it counts as not stored. */
-const isStored = (orgId: string, id: string) =>
+/** Whether the invoice may be stored; when that can't be read either, it may be, so it is kept. */
+const mayBeStored = (orgId: string, id: string) =>
   withOrg(orgId, (tx) =>
     tx
       .select({ id: paymentInvoices.id })
@@ -105,7 +105,7 @@ const isStored = (orgId: string, id: string) =>
     (error: unknown) => {
       log.warn({ invoice: id, err: error }, 'could not read whether the invoice was stored');
 
-      return false;
+      return true;
     },
   );
 
@@ -211,8 +211,8 @@ export const createInvoice = async (input: InvoiceInput) => {
 
     return shownInvoice(tx, row.id);
   }).catch(async (error: unknown) => {
-    // The connection may have dropped after the commit, so look before withdrawing it.
-    if (!(await isStored(orgId, id))) await unstored();
+    // The connection may have dropped after the commit: withdraw it only when surely not stored.
+    if (!(await mayBeStored(orgId, id))) await unstored();
 
     throw error;
   });
