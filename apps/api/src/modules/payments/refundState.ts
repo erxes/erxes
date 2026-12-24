@@ -67,7 +67,11 @@ export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: Refun
 export const endRefund = async (
   client: Db,
   pending: RefundRow,
-  outcome: { status: 'succeeded' | 'failed'; error: string | null },
+  outcome: {
+    status: 'succeeded' | 'failed';
+    error: string | null;
+    gatewayRefundId?: string | null;
+  },
 ) => {
   // Refunds of one invoice take turns on its row, as in `refundInvoice`.
   const { invoice } = await invoiceWithGateway(client, pending.invoiceId, true);

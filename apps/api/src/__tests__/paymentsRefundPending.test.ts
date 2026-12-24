@@ -1,5 +1,5 @@
-import { paymentInvoices } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import { paymentInvoices, paymentRefunds } from '@erxes/core-db';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
@@ -10,6 +10,12 @@ const check = async () => {
   await makeDue();
   await settle();
 };
+
+/** Refunds asked for a while ago: the gateway won't answer for them any more. */
+const age = () =>
+  adminDb()
+    .update(paymentRefunds)
+    .set({ createdAt: sql`now() - interval '2 minutes'` });
 
 describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
   useTestDatabase();
@@ -143,6 +149,12 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
       code: 'NOT_REFUNDABLE',
     });
 
+    // The gateway may still answer.
+    await expect(
+      t.owner().payments.settleRefund({ id: refund.id, status: 'failed' }),
+    ).rejects.toMatchObject({ code: 'NOT_PENDING' });
+    await age();
+
     // Only who may refund settles one, in their own organisation.
     await expect(
       t.other().payments.settleRefund({ id: refund.id, status: 'succeeded' }),
@@ -160,6 +172,7 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     const second = await t.hr().payments.refund({ id, reason: 'Once more' });
 
     expect(second.refund.status).toBe('pending');
+    await age();
     expect(
       await t.owner().payments.settleRefund({ id: second.refund.id, status: 'succeeded' }),
     ).toMatchObject({ status: 'succeeded', error: null });

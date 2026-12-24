@@ -1,5 +1,14 @@
 import type { RefundRequest, SettleRefund } from '@erxes/core-contract';
-import { actorOf, caller, type Db, newId, paymentInvoices, paymentRefunds } from '@erxes/core-db';
+import {
+  actorOf,
+  caller,
+  type Db,
+  newId,
+  paymentInvoices,
+  paymentRefunds,
+  requestOrgId,
+  withOrg,
+} from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { fail, notFound } from '~/http/errors';
@@ -12,7 +21,10 @@ import { gatewayAt, type GatewayRow } from './gateways.service';
 import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
 import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
 import { queueRefundCheck } from './refundChecks';
-import { applyRefund, endRefund } from './refundState';
+import { applyRefund, endRefund, type RefundRow } from './refundState';
+
+/** Longer than a gateway takes to answer or time out (15 s, and as long for its access token). */
+const IN_FLIGHT_MS = 60_000;
 
 const log = logger.child({ component: 'payments' });
 
@@ -131,7 +143,7 @@ const refundPlan = (
 const gatewayRefund = async (
   invoice: InvoiceRow,
   gateway: GatewayRow,
-  input: { paymentId: string; amount: number; note: string; requestId?: string },
+  input: { paymentId: string; amount: number; note: string; requestId: string },
 ) => {
   let asked = false;
 
@@ -161,6 +173,26 @@ const gatewayRefund = async (
   }
 };
 
+/** What the gateway answered, on the refund: booked, failed, or pending with its id to ask about. */
+const saveOutcome = async (
+  client: Db,
+  refund: RefundRow,
+  outcome: Awaited<ReturnType<typeof gatewayRefund>>,
+) => {
+  if (outcome.status !== 'pending') {
+    await endRefund(client, refund, { ...outcome, status: outcome.status });
+
+    return;
+  }
+
+  await client
+    .update(paymentRefunds)
+    .set(outcome)
+    .where(and(eq(paymentRefunds.id, refund.id), eq(paymentRefunds.status, 'pending')));
+
+  if (outcome.gatewayRefundId) await queueRefundCheck(client, refund, 0);
+};
+
 /** What the invoice's refunds gave back in points, and what pending ones hold. */
 const refundsOf = async (client: Db, invoiceId: string) =>
   oneRow(
@@ -171,38 +203,20 @@ const refundsOf = async (client: Db, invoiceId: string) =>
   );
 
 /**
- * Gives money back for a paid invoice (row locked: two refunds can't both
- * take what is left). Through the gateway when it can — QPay refunds whole
- * payments only — or `manual` to record money paid back outside erxes. A
- * gateway's refusal is kept as a failed refund and changes nothing else: neither
- * part counts. One the gateway hasn't finished is kept pending: what it asks for
- * is held, and booked once the gateway says it succeeded (`refundCheckJob`) or,
- * when the gateway gave no refund to ask about, a member does (`settleRefund`).
- * `pointsAmount` records the money worth of the points it gives back, which the
- * caller reverses once the refund succeeded; points alone are recorded without
- * the gateway.
+ * The refund, recorded with the invoice's row locked before any gateway is asked: two refunds
+ * can't both take what is left, and a retry with its dedupe key finds it whatever happens next.
+ * `ask` is set when a gateway has to be asked; without one it is booked here.
  */
-export const refundInvoice = async (client: Db, input: RefundRequest) => {
+const recordRefund = async (client: Db, input: RefundRequest) => {
   const { invoice, gateway } = await ownInvoice(client, input.id);
 
   const existing = input.dedupeKey
     ? await refundByDedupeKey(client, invoice.id, input.dedupeKey)
     : null;
 
-  if (existing) return { refund: existing, invoice: await shownInvoice(client, invoice.id) };
+  if (existing) return { refundId: existing.id, ask: null };
 
   const plan = refundPlan(invoice, gateway, input, await refundsOf(client, invoice.id));
-
-  const outcome =
-    plan.paymentId && gateway
-      ? await gatewayRefund(invoice, gateway, {
-          paymentId: plan.paymentId,
-          amount: plan.money,
-          note: input.reason,
-          ...(input.dedupeKey && { requestId: `${invoice.id}:${input.dedupeKey}` }),
-        })
-      : { status: 'succeeded' as const, gatewayRefundId: null, error: null };
-
   const requester = actorOf(caller());
 
   const refund = oneRow(
@@ -215,7 +229,7 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
         pointsAmount: plan.points || null,
         reason: input.reason,
         method: plan.paymentId ? 'gateway' : 'manual',
-        ...outcome,
+        status: plan.paymentId ? 'pending' : 'succeeded',
         requestedByType: requester.actorType,
         requestedBy: requester.actorId,
         dedupeKey: input.dedupeKey ?? null,
@@ -223,12 +237,47 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
       .returning(),
   );
 
-  if (outcome.status === 'succeeded') await applyRefund(client, invoice, refund);
+  if (plan.paymentId && gateway)
+    return { refundId: refund.id, ask: { invoice, gateway, refund, paymentId: plan.paymentId } };
 
-  if (outcome.status === 'pending' && outcome.gatewayRefundId)
-    await queueRefundCheck(client, refund, 0);
+  await applyRefund(client, invoice, refund);
 
-  return { refund, invoice: await shownInvoice(client, invoice.id) };
+  return { refundId: refund.id, ask: null };
+};
+
+/**
+ * Gives money back for a paid invoice. Through the gateway when it can — QPay
+ * refunds whole payments only — or `manual` to record money paid back outside
+ * erxes. The gateway is asked between two short scopes, the refund already
+ * recorded as pending: what it asks for is held. A refusal is kept as a failed
+ * refund and changes nothing else: neither part counts. One the gateway hasn't
+ * finished stays pending, and is booked once the gateway says it succeeded
+ * (`refundCheckJob`) or, when the gateway gave no refund to ask about, a member
+ * does (`settleRefund`). `pointsAmount` records the money worth of the points it
+ * gives back, which the caller reverses once the refund succeeded; points alone
+ * are recorded without the gateway. Call it outside any scope.
+ */
+export const refundInvoice = async (input: RefundRequest) => {
+  const orgId = requestOrgId();
+  const { refundId, ask } = await withOrg(orgId, (tx) => recordRefund(tx, input));
+
+  if (ask) {
+    const outcome = await gatewayRefund(ask.invoice, ask.gateway, {
+      paymentId: ask.paymentId,
+      amount: ask.refund.amount,
+      note: input.reason,
+      requestId: input.dedupeKey ? `${ask.invoice.id}:${input.dedupeKey}` : refundId,
+    });
+
+    await withOrg(orgId, (tx) => saveOutcome(tx, ask.refund, outcome));
+  }
+
+  return withOrg(orgId, async (tx) => ({
+    refund: oneRow(
+      await tx.select().from(paymentRefunds).where(eq(paymentRefunds.id, refundId)).limit(1),
+    ),
+    invoice: await shownInvoice(tx, input.id),
+  }));
 };
 
 /**
@@ -246,6 +295,9 @@ export const settleRefund = async (client: Db, input: SettleRefund) => {
 
   if (refund.status === 'pending' && refund.gatewayRefundId)
     throw fail('NOT_PENDING', 'The gateway is still working on it: erxes asks it how it ended');
+
+  if (refund.status === 'pending' && Date.now() - refund.createdAt.getTime() < IN_FLIGHT_MS)
+    throw fail('NOT_PENDING', 'The gateway may still answer: settle it in a minute');
 
   const { invoice, refund: settled } = await endRefund(client, refund, {
     status: input.status,
