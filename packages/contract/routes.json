@@ -1384,6 +1384,26 @@
         }
       }
     },
+    "organizations": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/organizations"
+        }
+      }
+    },
+    "switchOrganization": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/switch"
+        }
+      }
+    },
     "updateAppearance": {
       "~orpc": {
         "errorMap": {},
