@@ -18,6 +18,8 @@ const ChallengeClaims = z.object({
   sub: z.string(),
   /** The organisation they switched from, for the audit log; none after a password. */
   from: z.string().optional(),
+  /** The role the switch was allowed for: one changed since signs in with the password. */
+  role: z.string().optional(),
 });
 
 const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
@@ -151,10 +153,14 @@ export const regenerateRecoveryCodes = async (client: Db, password: string) => {
   return { recoveryCodes };
 };
 
-/** After a correct password (or a switch `from`): a 5-minute challenge instead of a session. */
-export const twoFactorChallenge = (orgId: string, userId: string, from?: string) =>
+/** After a correct password, or a switch: a 5-minute challenge instead of a session. */
+export const twoFactorChallenge = (
+  orgId: string,
+  userId: string,
+  switched?: { from: string; role: string },
+) =>
   signJwt(
-    { org: orgId, from },
+    { org: orgId, ...switched },
     { typ: CHALLENGE_TYP, audience: 'erxes-core', subject: userId, expiresInSeconds: 300 },
   );
 
@@ -190,6 +196,9 @@ export const completeTwoFactor = async (
 
     if (!member || member.status !== 'active' || !member.totpSecretId)
       throw fail('UNAUTHORIZED', 'Sign in to continue');
+
+    if (challenge.role && challenge.role !== member.role)
+      throw fail('CHALLENGE_EXPIRED', 'Sign in again: your role here has changed');
 
     if (input.code) {
       const step = matchStep(await readSecret(tx, member.totpSecretId), input.code);

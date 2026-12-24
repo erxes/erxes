@@ -77,8 +77,11 @@ export const authRouter = {
   ),
   organizations: unscoped.auth.organizations.handler(() => listMyOrganizations()),
   switchOrganization: unscoped.auth.switchOrganization.handler(async ({ input, context }) => {
-    // The link signs a browser in: an app or a key acting as the member never gets one.
-    if (!(await sessionClaims(httpOf(context).req)))
+    const { req } = httpOf(context);
+
+    // The link signs a browser in: an app or a key acting as the member never gets one, not
+    // even beside someone's session cookie.
+    if (req.headers.authorization || !(await sessionClaims(req)))
       throw fail('NOT_ALLOWED', 'Switch organisations in erxes, signed in');
 
     return switchOrganization(input.organizationId);

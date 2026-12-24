@@ -7,7 +7,7 @@ import { inOrder } from '~/lib/sequence';
 import { signJwt } from '~/lib/signing';
 import { codeAt, currentStep } from '~/modules/auth/totp';
 import { createOrganization } from '~/modules/organizations/organizations.service';
-import { adminDb, useTestDatabase } from './db';
+import { adminDb, currentToken, useTestDatabase } from './db';
 import { useTestServer } from './support';
 
 const PASSWORD = 'Owner-pass-1';
@@ -174,6 +174,19 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
     await expect(
       app.auth.switchOrganization({ organizationId: orgs.globex }),
     ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+
+    // Nor with a session cookie of its own beside the member's token.
+    const beside = await fetch(server.url('/core/v1/auth/switch'), {
+      method: 'POST',
+      headers: {
+        ...server.headers(await currentToken(user, orgs.acme)),
+        cookie: (await signIn('boss@group.mn')).cookie(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ organizationId: orgs.globex }),
+    });
+
+    expect(beside.status).toBe(403);
   });
 
   it('counts the links an address opens', async () => {
@@ -243,7 +256,8 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
 
   it('asks a two-factor member for their code, unless they are signed in there', async () => {
     await addUser(orgs.acme, 'careful@group.mn');
-    await addUser(orgs.globex, 'careful@group.mn');
+
+    const target = await addUser(orgs.globex, 'careful@group.mn');
 
     const there = await signIn('careful@group.mn', 'globex');
     const { secret } = await there.api.auth.twoFactorSetup({});
@@ -265,9 +279,17 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
 
     const challenge = new URLSearchParams(opened.location?.split('#')[1]).get('two-factor') ?? '';
 
-    const session = await server
-      .browser()
-      .api.auth.signInTwoFactor({ challenge, recoveryCode: recoveryCodes[0] ?? '' });
+    const answer = () =>
+      server
+        .browser()
+        .api.auth.signInTwoFactor({ challenge, recoveryCode: recoveryCodes[0] ?? '' });
+
+    // A role raised before the code is typed ends the switch; the code isn't spent.
+    await adminDb().update(users).set({ role: 'admin' }).where(eq(users.id, target));
+    await expect(answer()).rejects.toMatchObject({ code: 'CHALLENGE_EXPIRED' });
+    await adminDb().update(users).set({ role: 'member' }).where(eq(users.id, target));
+
+    const session = await answer();
 
     expect(session.organization.id).toBe(orgs.globex);
 
