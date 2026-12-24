@@ -1,6 +1,6 @@
 import { paymentInvoices } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -15,6 +15,10 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
+
+  beforeAll(async () => {
+    await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
+  });
 
   /** A paid invoice of 1,000; `state` says what the test gateway does with its refunds. */
   const paidWith = async (reference: string, state: Record<string, unknown>) => {
@@ -44,8 +48,6 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     );
 
   it('holds the money, books the refund once the gateway finished it, and announces it once', async () => {
-    await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
-
     const id = await paidInvoice('finishes', 'refund_succeeded');
     const part = { id, amount: 600, reason: 'Returned', dedupeKey: 'r1' };
     const { refund, invoice } = await t.hr().payments.refund(part);

@@ -60,6 +60,16 @@ export const refundCheckJob = defineJob({
         );
     });
   },
+  /** A check that kept failing asks again later: the refund holds its money until one answers. */
+  async onDead(job, _error, tx) {
+    const [refund] = await tx
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.id, job.payload.refundId))
+      .limit(1);
+
+    if (refund?.status === 'pending') await queueRefundCheck(tx, refund, job.payload.round + 1);
+  },
 });
 
 /** Most pending refunds end within minutes, some (bank transfers) after days: from 1 minute up to 6 hours. */
