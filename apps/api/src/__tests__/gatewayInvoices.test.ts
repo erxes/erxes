@@ -1,5 +1,7 @@
+import { integrationConnections } from '@erxes/core-db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { QPAY_KEYS, qpayAnswers, qpayTokens } from './qpaySandbox';
 import { useTwoOrgs } from './support';
@@ -99,5 +101,80 @@ describe('gateway invoices', { timeout: 120_000 }, () => {
         : bills.fetch(input, init),
     );
     await expect(bill('q-unreachable')).rejects.toMatchObject({ status: 500 });
+  });
+
+  const connectQpay = (name: string) =>
+    t.owner().integrations.connect({ key: 'qpay', name, keys: QPAY_KEYS });
+
+  const billOnce = (gatewayId: string, dedupeKey: string) =>
+    t.owner().payments.createInvoice({
+      amount: 150_000,
+      currency: 'MNT',
+      description: 'Bill',
+      referenceType: 'order',
+      referenceId: dedupeKey,
+      gatewayId,
+      dedupeKey,
+    });
+
+  /** QPay opening `ids` in turn, each answer held back until `opened` resolves; what it withdrew. */
+  const opens = (ids: string[], opened: (count: number) => Promise<unknown>) => {
+    const withdrawn: string[] = [];
+    let count = 0;
+
+    qpayAnswers(async (input, init) => {
+      const url = urlOf(input);
+
+      if (init?.method === 'DELETE') {
+        withdrawn.push(url.slice(url.lastIndexOf('/') + 1));
+
+        return Response.json({});
+      }
+
+      if (!url.endsWith('/invoice')) return qpay.fetch(input, init);
+
+      const id = ids[count];
+
+      count += 1;
+      await opened(count);
+
+      return Response.json({ invoice_id: id, qr_text: id, urls: [] });
+    });
+
+    return withdrawn;
+  };
+
+  it('withdraws from the gateway an invoice it opened but did not store', async () => {
+    // Two calls at once with one dedupe key: both open one, the first stored is kept.
+    const kept = await connectQpay('QPay twice');
+    const waiting: (() => void)[] = [];
+
+    const lost = opens(
+      ['q-a', 'q-b'],
+      (count) =>
+        new Promise<void>((resolve) => {
+          waiting.push(resolve);
+
+          if (count === 2) for (const answer of waiting) answer();
+        }),
+    );
+
+    const [first, second] = await Promise.all([
+      billOnce(kept.id, 'q-once'),
+      billOnce(kept.id, 'q-once'),
+    ]);
+
+    expect(second.id).toBe(first.id);
+    expect(lost).toEqual([first.payment.qrText === 'q-a' ? 'q-b' : 'q-a']);
+
+    // The connection is removed while QPay opens the invoice, so it can't be stored.
+    const removed = await connectQpay('QPay removed');
+
+    const unstored = opens(['q-c'], () =>
+      adminDb().delete(integrationConnections).where(eq(integrationConnections.id, removed.id)),
+    );
+
+    await expect(billOnce(removed.id, 'q-removed')).rejects.toMatchObject({ status: 500 });
+    expect(unstored).toEqual(['q-c']);
   });
 });
