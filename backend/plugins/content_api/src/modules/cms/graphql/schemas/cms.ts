@@ -22,6 +22,8 @@ export const types = `
     languages: [String]
     postUrlField: String
     postUrlPrefix: String
+    revalidateUrl: String
+    hasRevalidateSecret: Boolean
     accessPolicy: String
     assignedMemberIds: [String]
     createdAt: Date
@@ -53,6 +55,8 @@ export const inputs = `
     languages: [String]
     postUrlField: String
     postUrlPrefix: String
+    revalidateUrl: String
+    revalidateSecret: String
     accessPolicy: String
     assignedMemberIds: [String]
   }

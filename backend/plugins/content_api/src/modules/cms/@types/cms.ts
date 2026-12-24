@@ -45,6 +45,8 @@ export interface IContentCMS {
   languages?: string[];
   postUrlField?: CMSPostUrlField;
   postUrlPrefix?: string;
+  revalidateUrl?: string;
+  revalidateSecret?: string;
   accessPolicy?: CmsAccessPolicy;
   assignedMemberIds?: string[];
 }
@@ -77,6 +79,8 @@ export interface IContentCMSInput {
   languages?: string[];
   postUrlField?: CMSPostUrlField;
   postUrlPrefix?: string;
+  revalidateUrl?: string;
+  revalidateSecret?: string;
   accessPolicy?: CmsAccessPolicy;
   assignedMemberIds?: string[];
 }

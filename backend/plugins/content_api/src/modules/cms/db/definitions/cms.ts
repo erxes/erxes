@@ -37,6 +37,10 @@ export const cmsSchema = new mongoose.Schema<IContentCMSDocument>(
     languages: { type: [String], optional: true },
     postUrlField: { type: String, optional: true, default: '_id' },
     postUrlPrefix: { type: String, optional: true, default: '/posts' },
+    // The website's refresh address, called when a published post changes.
+    revalidateUrl: { type: String, optional: true },
+    // Sent to revalidateUrl as a Bearer token; never returned by the API.
+    revalidateSecret: { type: String, optional: true },
     accessPolicy: {
       type: String,
       enum: CMS_ACCESS_POLICIES,

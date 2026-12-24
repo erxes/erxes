@@ -134,6 +134,8 @@ export const useSettingsForm = () => {
         : DEFAULT_SETTINGS.customHeadScripts,
       postUrlField: cms?.postUrlField || DEFAULT_SETTINGS.postUrlField,
       postUrlPrefix: cms?.postUrlPrefix ?? DEFAULT_SETTINGS.postUrlPrefix,
+      revalidateUrl: cms?.revalidateUrl || DEFAULT_SETTINGS.revalidateUrl,
+      revalidateSecret: DEFAULT_SETTINGS.revalidateSecret,
       defaultPostStatus:
         cms?.defaultPostStatus || DEFAULT_SETTINGS.defaultPostStatus,
       allowComments: cms?.allowComments ?? DEFAULT_SETTINGS.allowComments,
@@ -188,6 +190,11 @@ export const useSettingsForm = () => {
       languages,
       postUrlField: settings.postUrlField,
       postUrlPrefix: settings.postUrlPrefix,
+      revalidateUrl: settings.revalidateUrl.trim(),
+      // The saved secret is never read back, so it is only sent when replaced.
+      ...(settings.revalidateSecret.trim()
+        ? { revalidateSecret: settings.revalidateSecret.trim() }
+        : {}),
       siteLogo: settings.siteLogo,
       favicon: settings.favicon,
       accessPolicy: settings.accessPolicy,
@@ -239,6 +246,7 @@ export const useSettingsForm = () => {
             input: buildSettingsInput(false),
           },
         });
+        updateSetting('revalidateSecret', '');
 
         toast({
           title: t('success'),
@@ -252,6 +260,7 @@ export const useSettingsForm = () => {
           input: buildSettingsInput(true),
         },
       });
+      updateSetting('revalidateSecret', '');
 
       toast({
         title: t('success'),

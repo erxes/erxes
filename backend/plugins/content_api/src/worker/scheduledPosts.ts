@@ -5,6 +5,7 @@ import {
   sendWorkerQueue,
 } from 'erxes-api-shared/utils';
 import { generateModels } from '~/connectionResolvers';
+import { revalidateSitePosts } from '@/cms/utils/siteRevalidate';
 
 /**
  * Scheduler tick handler: enqueues one scheduled-posts check per organization
@@ -40,10 +41,24 @@ export const processScheduledPosts = async (job: Job) => {
   const models = await generateModels(subdomain);
   const now = new Date();
 
+  const fields = {
+    _id: 1,
+    clientPortalId: 1,
+    slug: 1,
+    status: 1,
+    categoryIds: 1,
+  };
+
+  // Read the due posts first so their websites can be told which changed.
+  const duePublish = await models.Posts.find(
+    { status: 'scheduled', scheduledDate: { $lte: now } },
+    fields,
+  ).lean();
+
   const publishResult = await models.Posts.updateMany(
     {
+      _id: { $in: duePublish.map((post) => post._id) },
       status: 'scheduled',
-      scheduledDate: { $lte: now },
     },
     [
       {
@@ -55,13 +70,29 @@ export const processScheduledPosts = async (job: Job) => {
     ],
   );
 
+  const dueArchive = await models.Posts.find(
+    { status: 'published', autoArchiveDate: { $lte: now } },
+    fields,
+  ).lean();
+
   const archiveResult = await models.Posts.updateMany(
     {
+      _id: { $in: dueArchive.map((post) => post._id) },
       status: 'published',
-      autoArchiveDate: { $lte: now },
     },
     { $set: { status: 'archived' } },
   );
+
+  await revalidateSitePosts(models, [
+    ...duePublish.map((post) => ({
+      before: post,
+      after: { ...post, status: 'published' },
+    })),
+    ...dueArchive.map((post) => ({
+      before: post,
+      after: { ...post, status: 'archived' },
+    })),
+  ]);
 
   if (publishResult.modifiedCount || archiveResult.modifiedCount) {
     console.log(

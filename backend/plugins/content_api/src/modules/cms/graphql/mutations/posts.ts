@@ -19,6 +19,7 @@ import { preparePdfAttachmentPages } from '@/cms/utils/pdfAttachments';
 import { assertCmsAccessByClientPortal } from '@/cms/utils/cms-access';
 import { getCmsDefaultLanguage, getCmsSaveLanguages } from '@/cms/utils/common';
 import { sendPublishedPostNotification } from '@/cms/utils/notifications';
+import { revalidateSitePosts } from '@/cms/utils/siteRevalidate';
 
 const getDefaultLanguage = async (
   models: IContext['models'],
@@ -137,6 +138,8 @@ export const postMutations: Record<string, Resolver> = {
 
     await saveTranslations(models, post._id, translations || []);
 
+    void revalidateSitePosts(models, [{ after: post }]);
+
     return post;
   },
 
@@ -212,6 +215,8 @@ export const postMutations: Record<string, Resolver> = {
 
     await saveTranslations(models, post._id, translations || []);
 
+    void revalidateSitePosts(models, [{ after: post }]);
+
     return post;
   },
 
@@ -286,6 +291,8 @@ export const postMutations: Record<string, Resolver> = {
 
       await saveTranslations(models, _id, translations || [], skippedLanguage);
 
+      void revalidateSitePosts(models, [{ before: existingPost, after: post }]);
+
       return post;
     }
 
@@ -300,6 +307,8 @@ export const postMutations: Record<string, Resolver> = {
     const post = await models.Posts.updatePost(_id, postInput);
 
     await saveTranslations(models, _id, translations || [], skippedLanguage);
+
+    void revalidateSitePosts(models, [{ before: existingPost, after: post }]);
 
     return post;
   },
@@ -324,7 +333,11 @@ export const postMutations: Record<string, Resolver> = {
     await models.Translations.deleteMany({
       $or: [{ objectId: _id }, { postId: _id }],
     });
-    return models.Posts.deleteOne({ _id });
+    const result = await models.Posts.deleteOne({ _id });
+
+    void revalidateSitePosts(models, [{ before: post }]);
+
+    return result;
   },
 
   cmsPostsRemoveMany: async (_parent, args, context: IContext) => {
@@ -355,6 +368,12 @@ export const postMutations: Record<string, Resolver> = {
       $or: [{ objectId: { $in: uniqueIds } }, { postId: { $in: uniqueIds } }],
     });
     const result = await models.Posts.deleteMany({ _id: { $in: uniqueIds } });
+
+    void revalidateSitePosts(
+      models,
+      posts.map((post) => ({ before: post })),
+    );
+
     return { deletedCount: result.deletedCount };
   },
 
@@ -384,6 +403,8 @@ export const postMutations: Record<string, Resolver> = {
     });
 
     const updatedPost = await models.Posts.changeStatus(_id, status);
+
+    void revalidateSitePosts(models, [{ before: post, after: updatedPost }]);
 
     return updatedPost;
   },
@@ -441,7 +462,11 @@ export const postMutations: Record<string, Resolver> = {
       clientPortalId: post.clientPortalId,
     });
 
-    return models.Posts.toggleFeatured(_id);
+    const updatedPost = await models.Posts.toggleFeatured(_id);
+
+    void revalidateSitePosts(models, [{ before: post, after: updatedPost }]);
+
+    return updatedPost;
   },
 
   cmsPostsSendNotification: async (_parent, args, context: IContext) => {
