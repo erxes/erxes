@@ -161,7 +161,10 @@ const entry = (item: z.infer<typeof Entry>, currency: string): StatementLine => 
 
 /** Golomt Bank's corporate gateway (open banking): every body checksummed, every answer encrypted. */
 const golomtApi = (config: GolomtBankConfig, options: BankOptions) => {
-  const send = gatewayHttp(NAME, config.apiUrl.replace(/\/$/u, ''), options);
+  const send = gatewayHttp(NAME, config.apiUrl.replace(/\/$/u, ''), {
+    ...options,
+    hideErrorBody: true,
+  });
 
   const cache = tokenCache(`golomt-cg:${options.cacheKey ?? config.clientId}`, async () => {
     const answer = parse(

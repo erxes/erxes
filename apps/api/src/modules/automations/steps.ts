@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { fromDatabase } from '~/http/errors';
 import { withRunCause } from '~/lib/causation';
 import { coreAction } from './actions/catalog';
-import type { ActionContext } from './actions/context';
+import { type ActionContext, type CoreAction, requireActionPermission } from './actions/context';
 import { type Cursor, enterArm, nextCursor, splitPath } from './cursor';
 import { renderActionInput } from './stepInput';
 import { rememberStepOutput } from './eventData';
@@ -88,7 +88,7 @@ const done = (output: unknown, next: Cursor | null): StepOutcome => ({
 const runLocalAction = async (
   state: StepState,
   step: Extract<AutomationStep, { type: 'action' }>,
-  run: (ctx: ActionContext) => Promise<unknown>,
+  action: Extract<CoreAction, { run: (ctx: ActionContext) => Promise<unknown> }>,
 ): Promise<StepOutcome> => {
   const { tx, automation, context } = state;
   const { input, html } = await renderActionInput(tx, step, context);
@@ -119,7 +119,11 @@ const runLocalAction = async (
     const output = await withRunCause(cause, () =>
       savepoint(() =>
         // A unique or reference conflict fails the run with what it means.
-        runAs(member, () => run(ctx)).catch((error: unknown) => {
+        runAs(member, async () => {
+          requireActionPermission(action);
+
+          return action.run(ctx);
+        }).catch((error: unknown) => {
           throw fromDatabase(error);
         }),
       ),
@@ -202,7 +206,7 @@ export const runStep = async (state: StepState, step: AutomationStep): Promise<S
     case 'action': {
       const action = coreAction(step.action);
 
-      if (action && 'run' in action) return runLocalAction(state, step, action.run);
+      if (action && 'run' in action) return runLocalAction(state, step, action);
 
       return { kind: 'call' };
     }

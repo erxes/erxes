@@ -277,6 +277,7 @@ const sendOnce = async (url: URL, request: Request, options: Required<FetchOutbo
         const empty = NO_BODY_STATUSES.has(status) || request.method === 'HEAD';
         piped = empty ? null : res.pipe(capped(options.maxBytes));
         answer = res;
+        res.once('error', (error) => piped?.destroy(error));
         res.once('end', detach);
         res.once('close', detach);
         resolve(
@@ -319,6 +320,8 @@ const followed = async (
   if (left <= 0) throw new OutboundError('too many redirects');
 
   await response.body?.cancel();
+
+  if (request.redirect === 'error') throw new OutboundError('redirects are not allowed');
 
   const next = new URL(location, url).toString();
   const asGet = response.status === 303 || request.method === 'POST';

@@ -9,6 +9,7 @@ import { type CoreAction, list, needSubject, text } from './context';
 export const LEAD_ACTIONS: CoreAction[] = [
   {
     type: 'core.lead.move',
+    permission: 'contacts.edit',
     label: 'Move the lead to a stage',
     description: 'Move the lead to one of your lead stages',
     subject: 'customer',
@@ -50,6 +51,7 @@ export const LEAD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.lead.convert',
+    permission: 'contacts.edit',
     label: 'Convert the lead to a customer',
     description: 'The lead becomes a customer (nothing happens if it already is one)',
     subject: 'customer',
@@ -62,6 +64,7 @@ export const LEAD_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.customer.assign',
+    permission: 'contacts.edit',
     label: 'Assign an owner (round-robin)',
     description: 'Give the customer to the next member in turn',
     subject: 'customer',

@@ -81,6 +81,7 @@ const sale = (id: string, date: string, total: number, parent: string | null = n
  */
 const useItc = () => {
   const fake = {
+    requests: 0,
     asks: [] as { path: string; body: unknown; key: string; token: string }[],
     purchases: [] as ReturnType<typeof purchase>[],
     sales: [] as ReturnType<typeof sale>[],
@@ -126,6 +127,7 @@ const useItc = () => {
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    fake.requests++;
     const url = new URL(req.url ?? '/', 'http://local');
     const text = await readText(req);
 
@@ -240,6 +242,20 @@ describe('ebarimt ITC link', { timeout: 240_000 }, () => {
     ).toMatchObject({ regNo: '99119911' });
     // A plugin sees which config is linked, and as whom.
     expect(await t.hr().ebarimt.itcLink({ ebarimtId })).toMatchObject({ username: 'АА10010110' });
+  });
+
+  it('requires fresh credentials before contacting a changed ITC endpoint', async () => {
+    const link = itc.link();
+    const ebarimt = t.owner().ebarimt;
+    const requests = itc.fake.requests;
+
+    for (const field of ['authUrl', 'apiUrl'] as const) {
+      await expect(
+        ebarimt.saveItcLink({ ebarimtId, ...link, [field]: `${link[field]}/other` }),
+      ).rejects.toMatchObject({ code: 'EBARIMT_SIGN_IN_FAILED' });
+    }
+
+    expect(itc.fake.requests).toBe(requests);
   });
 
   it('reads a day’s purchases, each bill once, a UTC-dated payment receipt on its day', async () => {

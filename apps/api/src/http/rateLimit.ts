@@ -84,6 +84,20 @@ const appLimits = () => ({
   }),
 });
 
+const fileLimits = () => ({
+  legacyFile: rateLimit({
+    windowSeconds: 60,
+    max: 300,
+    key: (req) => (req.method === 'GET' || req.method === 'HEAD' ? `legacy-file:${ip(req)}` : null),
+  }),
+  /** Uploads through signed links: 120 a minute per address. */
+  upload: rateLimit({
+    windowSeconds: 60,
+    max: 120,
+    key: (req) => (req.method === 'PUT' ? `upload:${ip(req)}` : null),
+  }),
+});
+
 /** How members get in. */
 const signInLimits = () => ({
   /** Sign-in and first-run setup: 20 a minute per address. */
@@ -102,6 +116,7 @@ const signInLimits = () => ({
 
 /** The app's limits, on the database `configureDb()` set up. */
 export const createRateLimits = () => ({
+  ...fileLimits(),
   ...signInLimits(),
   /**
    * Customer sign-in codes, asked for and typed: 10 a minute per address (the
@@ -186,11 +201,5 @@ export const createRateLimits = () => ({
     windowSeconds: 60,
     max: 300,
     key: (req) => (req.method === 'GET' || req.method === 'HEAD' ? `artifact:${ip(req)}` : null),
-  }),
-  /** Uploads through signed links: 120 a minute per address. */
-  upload: rateLimit({
-    windowSeconds: 60,
-    max: 120,
-    key: (req) => (req.method === 'PUT' ? `upload:${ip(req)}` : null),
   }),
 });

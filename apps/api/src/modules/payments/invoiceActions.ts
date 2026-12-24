@@ -1,5 +1,4 @@
 import { type ActionField, Currency, type DataField } from '@erxes/core-contract';
-import { withOrg } from '@erxes/core-db';
 import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { idempotencyKey, parseInput, subjectFields } from '~/modules/automations/actions/context';
@@ -183,15 +182,13 @@ export const INVOICE_ACTIONS: KeyedAction<unknown>[] = [
 
       await invoiceOf(ctx, input.invoiceId);
 
-      const { refund, invoice } = await withOrg(ctx.orgId, (tx) =>
-        refundInvoice(tx, {
-          id: input.invoiceId,
-          amount: input.amount,
-          reason: input.reason ?? ctx.automation.name,
-          manual: false,
-          dedupeKey: idempotencyKey(ctx),
-        }),
-      );
+      const { refund, invoice } = await refundInvoice({
+        id: input.invoiceId,
+        amount: input.amount,
+        reason: input.reason ?? ctx.automation.name,
+        manual: false,
+        dedupeKey: idempotencyKey(ctx),
+      });
 
       if (refund.status === 'failed') {
         throw fail('GATEWAY_REFUSED', refund.error ?? `${ctx.integration.name} refused the refund`);

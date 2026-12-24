@@ -21,8 +21,13 @@ export type Send = (path: string, init?: RequestInit) => Promise<string>;
 /**
  * Requests to one gateway: JSON bodies, a 15 s timeout, no redirects, and a
  * GatewayError naming the gateway and its status on anything but a 2xx.
+ * Set hideErrorBody for member-supplied endpoints.
  */
-export const gatewayHttp = (gateway: string, base: string, options: ClientOptions): Send => {
+export const gatewayHttp = (
+  gateway: string,
+  base: string,
+  options: ClientOptions & { hideErrorBody?: boolean },
+): Send => {
   const fetch = options.fetch ?? globalThis.fetch;
 
   return async (path, init = {}) => {
@@ -39,15 +44,18 @@ export const gatewayHttp = (gateway: string, base: string, options: ClientOption
       signal: AbortSignal.timeout(15_000),
     });
 
-    const text = await response.text();
+    if (!response.ok) {
+      const detail = options.hideErrorBody ? '' : `: ${(await response.text()).slice(0, 300)}`;
 
-    if (!response.ok)
+      if (options.hideErrorBody) await response.body?.cancel();
+
       throw new GatewayError(
-        `${gateway} ${path.split('?')[0]} answered ${response.status}: ${text.slice(0, 300)}`,
+        `${gateway} ${path.split('?')[0]} answered ${response.status}${detail}`,
         response.status,
       );
+    }
 
-    return text;
+    return response.text();
   };
 };
 

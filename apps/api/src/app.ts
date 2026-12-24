@@ -130,6 +130,11 @@ const registerAgents = () => {
   registerPluginAgents(pluginAgent);
 };
 
+const mountLegacyFiles = (app: Express, limit: ReturnType<typeof createRateLimits>) => {
+  app.use(['/core/v1/read-file', '/gateway/read-file'], limit.legacyFile);
+  app.use(['/core/v1', '/gateway'], legacyFilesRouter);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -172,8 +177,8 @@ export const createApp = (log: Logger = logger): Express => {
   // A member opening another of their organisations: a signed link, no sign-in.
   app.get('/core/v1/auth/switch', limit.organizationSwitch, openSwitch);
 
-  // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
-  app.use(['/core/v1', '/gateway'], legacyFilesRouter);
+  // erxes 3.x file links, at the old path and core's.
+  mountLegacyFiles(app, limit);
 
   // Callers outside erxes reaching a plugin for one organisation: their raw bodies, no sign-in.
   app.use('/core/v1', pluginPublicRouter(limit.pluginPublic));

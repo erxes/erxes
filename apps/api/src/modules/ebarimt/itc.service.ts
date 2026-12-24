@@ -60,9 +60,11 @@ const openLink = async (client: Db, settingsId: string) => {
     : null;
 };
 
+const endpointOf = (url: string) => new URL(url.trim()).href.replace(/\/+$/, '');
+
 /**
  * Links the eBarimt user a config reaches ITC as, after the tax office lets it sign in; a
- * password or key left out is the one kept. Calls out: outside any scope. 400 INVALID_URL,
+ * password or key left out is the one kept if both endpoints stay the same. Calls out: outside any scope. 400 INVALID_URL,
  * EBARIMT_SIGN_IN_FAILED; 404; 503 TAX_OFFICE_UNAVAILABLE.
  */
 export const saveItcLink = async ({
@@ -80,7 +82,15 @@ export const saveItcLink = async ({
     return openLink(tx, ebarimtId);
   });
 
-  const sealed = { password: password ?? kept?.password, apiKey: apiKey ?? kept?.apiKey };
+  const sameEndpoints =
+    kept &&
+    endpointOf(input.authUrl) === endpointOf(kept.authUrl) &&
+    endpointOf(input.apiUrl) === endpointOf(kept.apiUrl);
+
+  const sealed = {
+    password: password ?? (sameEndpoints ? kept.password : undefined),
+    apiKey: apiKey ?? (sameEndpoints ? kept.apiKey : undefined),
+  };
 
   if (!sealed.password || !sealed.apiKey) {
     throw fail('EBARIMT_SIGN_IN_FAILED', 'Enter the eBarimt user’s password and the API key');

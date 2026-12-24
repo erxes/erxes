@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { once } from 'node:events';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { postOutbound } from '~/lib/outbound';
+import { fetchOutbound, postOutbound } from '~/lib/outbound';
 import { settle } from './settle';
 
 import { adminDb, useTestDatabase } from './db';
@@ -56,6 +56,36 @@ describe('calls out over the network', () => {
     ).rejects.toThrow('inside a database transaction');
     expect(waiting).toHaveLength(0);
   });
+
+  it('reads a complete response body', async () => {
+    const fetching = fetchOutbound()(receiverUrl);
+
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.shift()?.end('complete');
+    expect(await (await fetching).text()).toBe('complete');
+  });
+
+  it('reads a response with no body', async () => {
+    const fetching = fetchOutbound()(receiverUrl);
+
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.shift()?.writeHead(204).end();
+    expect((await fetching).body).toBeNull();
+  });
+
+  it('rejects a body read when the server disconnects mid-response', async () => {
+    const fetching = fetchOutbound()(receiverUrl);
+
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    const remote = waiting.shift();
+
+    remote?.writeHead(200, { 'Content-Length': '20' }).write('partial');
+    const response = await fetching;
+    const reading = response.text();
+
+    remote?.destroy();
+    await expect(reading).rejects.toMatchObject({ code: 'ECONNRESET' });
+  }, 5000);
 
   it('tests an audit stream with no transaction open while the endpoint answers', async () => {
     const { stream } = await t

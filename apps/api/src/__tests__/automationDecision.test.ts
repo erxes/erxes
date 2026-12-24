@@ -275,7 +275,12 @@ describe('automation decision model node', { timeout: 180_000 }, () => {
     const roleKey = (
       await t.owner().roles.create({
         name: 'Auto AI',
-        permissions: ['automations.view', 'automations.manage', 'assistant.manage'],
+        permissions: [
+          'automations.view',
+          'automations.manage',
+          'assistant.manage',
+          'contacts.edit',
+        ],
       })
     ).key;
 
@@ -299,7 +304,7 @@ describe('automation decision model node', { timeout: 180_000 }, () => {
     await limited.automations.activate({ id: created.id });
     await adminDb()
       .update(roles)
-      .set({ permissions: ['automations.view', 'automations.manage'] })
+      .set({ permissions: ['automations.view', 'automations.manage', 'contacts.edit'] })
       .where(eq(roles.key, roleKey));
     await t.owner().customers.create({ firstName: 'Revoked', lastName: 'Blocked' });
     await settle();

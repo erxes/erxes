@@ -3,6 +3,7 @@ import { eq, getTableColumns, inArray, type SQL } from 'drizzle-orm';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
+import { fetchOutbound } from '~/lib/outbound';
 import { openSecret, saveSecret, type WithSecret } from '~/modules/secrets/vault';
 import { bankConfigOf } from './banks';
 import type { Keys } from '@erxes/plugin-sdk/integrations';
@@ -12,6 +13,18 @@ import { keyedOf } from './registry';
 import { withinReach } from './scopes';
 
 export type ConnectionRow = WithSecret<typeof integrationConnections.$inferSelect>;
+
+const guardedFetch = fetchOutbound({ timeoutMs: 15_000 });
+
+export const connectionFetch = (key: string): Pick<ClientOptions, 'fetch'> =>
+  ['hipay', 'tdb', 'golomt-cgw', 'tdb-cgw', 'golomtcgw', 'tdbcgw'].includes(key)
+    ? {
+        fetch: (input, init) =>
+          input instanceof Request
+            ? guardedFetch(input.url, init ?? input)
+            : guardedFetch(input, init),
+      }
+    : {};
 
 /** The connections matching `where` that the caller reaches, with their secrets. */
 export const connectionsWithSecret = (client: Db, where?: SQL) =>
@@ -52,6 +65,7 @@ export const clientOptions = async (
 
   const options: ClientOptions = {
     cacheKey: id,
+    ...connectionFetch(integration.key),
     ...(config.quickQr && { quickQr: config.quickQr }),
     ...(baseUrl && { baseUrl }),
   };

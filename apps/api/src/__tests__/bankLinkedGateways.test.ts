@@ -3,6 +3,11 @@ import { useTestDatabase } from './db';
 import { fakeGateway, urlOf } from './fakeGateway';
 import { useTwoOrgs } from './support';
 
+vi.mock(import('~/lib/outbound'), async (load) => ({
+  ...(await load()),
+  fetchOutbound: () => (input, init) => globalThis.fetch(input, init),
+}));
+
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ulaanbaatar' });
 
 /** TDB's corporate gateway: one account, and a statement with a ₮1,500 transfer for "Order 7". */

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OutboundError } from '~/lib/outbound';
 import {
   Amount,
   fromTugrug,
@@ -57,7 +58,7 @@ const why = (answer: Result) => answer.message ?? answer.description ?? 'refused
 /** HiPay's API for one merchant: the client secret is the bearer token. */
 const hipayClient = (config: HiPayConfig, options: ClientOptions) => {
   const base = config.apiUrl.replace(/\/+$/, '');
-  const send = gatewayHttp('HiPay', base, options);
+  const send = gatewayHttp('HiPay', base, { ...options, hideErrorBody: true });
   const headers = { Authorization: `Bearer ${config.clientSecret}` };
 
   const post = (path: string, body: Record<string, unknown>) =>
@@ -87,26 +88,27 @@ const hipayClient = (config: HiPayConfig, options: ClientOptions) => {
       headers: { ...headers, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(15_000),
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      if (error instanceof OutboundError) throw error;
+
       throw new GatewayError(`HiPay can't be reached at ${base}: check the API address`);
     });
 
-    const text = await response.text();
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel();
+      throw new GatewayError(`HiPay /checkout/get/0 answered ${response.status}`, response.status);
+    }
 
-    if (response.status === 401 || response.status === 403)
-      throw new GatewayError(
-        `HiPay /checkout/get/0 answered ${response.status}: ${text.slice(0, 300)}`,
-        response.status,
-      );
-
-    if (response.status >= 500)
+    if (response.status >= 500) {
+      await response.body?.cancel();
       throw new GatewayError(
         `HiPay answered ${response.status}: try again in a minute`,
         response.status,
       );
+    }
 
     try {
-      JSON.parse(text);
+      JSON.parse(await response.text());
     } catch {
       throw new GatewayError(
         `${base} answered ${response.status} but not as HiPay's API: check the API address`,

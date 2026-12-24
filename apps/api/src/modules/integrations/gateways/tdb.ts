@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OutboundError } from '~/lib/outbound';
 import {
   Amount,
   basic,
@@ -44,7 +45,11 @@ const State = z.object({ tdbPassword: z.string() });
 const PAID = new Set(['FULLYPAID', 'PAID']);
 
 const tdbClient = (config: TdbConfig, options: ClientOptions) => {
-  const send = gatewayHttp('TDB', config.apiUrl.replace(/\/+$/, ''), options);
+  const send = gatewayHttp('TDB', config.apiUrl.replace(/\/+$/, ''), {
+    ...options,
+    hideErrorBody: true,
+  });
+
   const headers = { Authorization: basic(config.username, config.password) };
 
   const detail = async (id: string, password: string) =>
@@ -80,7 +85,10 @@ export const tdb = defineIntegration({
   async verify({ detail }) {
     // No sign-in endpoint: wrong credentials answer 401 even for an unknown order.
     await detail('0', '0').catch((error: unknown) => {
-      if (error instanceof GatewayError && (error.status === 401 || error.status === 403))
+      if (
+        error instanceof OutboundError ||
+        (error instanceof GatewayError && (error.status === 401 || error.status === 403))
+      )
         throw error;
     });
   },

@@ -1,8 +1,9 @@
+import { newId, users } from '@erxes/core-db';
 import { createServer, type Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { type DefinitionInput, useAutomations } from './automations.fixture';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 
 /** The automation an audit entry was made by. */
@@ -47,6 +48,46 @@ describe('automations', { timeout: 300_000 }, () => {
   });
 
   afterAll(() => new Promise<void>((resolve) => receiver.close(() => resolve())));
+
+  it('does not let an automation-only role save or activate contact actions', async () => {
+    const { key } = await t.owner().roles.create({
+      name: 'Manage automations only',
+      permissions: ['automations.view', 'automations.manage'],
+    });
+
+    const user = newId();
+    await adminDb().insert(users).values({
+      id: user,
+      orgId: t.ids.org,
+      email: 'automations-only@acme.mn',
+      role: key,
+      status: 'active',
+    });
+    const automations = t.client({ user, org: t.ids.org }).automations;
+
+    const actions = [
+      {
+        action: 'core.customer.update',
+        input: { firstName: 'Renamed' },
+        permission: 'contacts.edit',
+      },
+      { action: 'core.webhook.post', input: { url: hookUrl }, permission: 'contacts.view' },
+    ];
+
+    for (const { action, input, permission } of actions) {
+      const definition: DefinitionInput = {
+        trigger: { kind: 'event', event: 'core.customer.created' },
+        steps: [{ type: 'action', id: 'action', action, input }],
+      };
+
+      const draft = { name: action, definition };
+      const error = { code: 'NOT_ALLOWED', data: { permission } };
+
+      await expect(automations.create(draft)).rejects.toMatchObject(error);
+      const { id } = await t.owner().automations.create(draft);
+      await expect(automations.activate({ id })).rejects.toMatchObject(error);
+    }
+  });
 
   it('runs steps for matching events: tags, branches, updates, notes with templates, notifications', async () => {
     const created = await t.owner().automations.create({

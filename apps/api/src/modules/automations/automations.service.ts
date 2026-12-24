@@ -14,7 +14,7 @@ import { orgTimezone } from '~/lib/orgTime';
 import { notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { listenFor } from '~/modules/integrations/subscriptions';
-import { checkDefinition } from './definitions';
+import { checkActionPermissions, checkDefinition } from './definitions';
 import { forgetAutomationData } from './eventData';
 import { saveHookSample, withHookUrls } from './hooks';
 import { triggerKey } from './triggerKey';
@@ -107,6 +107,7 @@ export const createAutomation = async (
     createdBy: caller('user').userId,
   };
 
+  checkActionPermissions(input.definition);
   await client.insert(automations).values(values);
   await recordAudit(client, {
     action: 'automation.created',
@@ -128,6 +129,7 @@ export const updateAutomation = async (
   const published = input.definition && before.status === 'active' ? input.definition : null;
 
   if (published) await checkDefinition(client, published);
+  else if (input.definition) checkActionPermissions(input.definition);
 
   const activeVersion = published ? await publish(client, before, published) : before.activeVersion;
 

@@ -117,6 +117,7 @@ export const paymentInvoices = pgTable(
     gatewayPaymentId: text(),
     /** Refunded so far, money and points alike; all of it → status `refunded`. */
     refundedAmount: bigint({ mode: 'number' }).default(0).notNull(),
+    refundInProgress: boolean().default(false).notNull(),
     expiresAt: timestamptz().notNull(),
     paidAt: timestamptz(),
     /** Retry-safe: one invoice per source and key. */

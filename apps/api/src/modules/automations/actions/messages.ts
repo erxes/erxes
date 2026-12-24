@@ -49,6 +49,7 @@ const extraHeaders = (value: unknown) =>
 export const MESSAGE_ACTIONS: CoreAction[] = [
   {
     type: 'core.notification.send',
+    permission: 'contacts.view',
     label: 'Notify team members',
     description: 'Send a notification to members (and the record’s owner)',
     subject: null,
@@ -93,6 +94,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.email.send',
+    permission: 'contacts.view',
     label: 'Send an email',
     description: 'To the customer (their email) or to addresses you give',
     subject: null,
@@ -242,6 +244,7 @@ export const MESSAGE_ACTIONS: CoreAction[] = [
   },
   {
     type: 'core.webhook.post',
+    permission: 'contacts.view',
     label: 'Send to a web address',
     description: 'POST JSON to an https address (retried if it fails)',
     subject: null,
