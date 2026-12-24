@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 import { pickingState } from '~/modules/assistant/pickerSession';
 
-/** The tabs of a conversation's details. */
-export const DETAILS_TABS = ['about', 'members', 'pinned', 'apps'] as const;
+/** The tabs of a conversation's details; `search` takes their place. */
+export const DETAILS_TABS = ['about', 'members', 'shared', 'pinned', 'apps', 'search'] as const;
 
 export type DetailsTab = (typeof DETAILS_TABS)[number];
 

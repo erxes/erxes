@@ -8,6 +8,7 @@ import { MessageActions } from './MessageActions';
 import { MessageBody } from './MessageBody';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
+import { Quote } from './Quote';
 import { Reactions } from './Reactions';
 import { SystemLine } from './SystemLine';
 import { useMessageActions } from './useChat';
@@ -209,6 +210,7 @@ export const MessageItem = ({
             {t('pinned', 'Pinned')}
           </span>
         )}
+        {message.replyTo && <Quote quote={message.replyTo} />}
         {editing ? (
           <EditBox message={message} onDone={() => setEditing(false)} />
         ) : (

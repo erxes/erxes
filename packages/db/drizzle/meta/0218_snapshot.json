@@ -1,5 +1,5 @@
 {
-  "id": "68c0f584-18ba-4215-ae2c-d2b9d99f247c",
+  "id": "fdf1989a-58cb-4bdf-85dc-46e2ca6665a1",
   "prevId": "261173e4-43a1-4568-8ee4-43081df044c7",
   "version": "7",
   "dialect": "postgresql",
@@ -11656,12 +11656,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -22684,6 +22678,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "photo_file_id": {
+          "name": "photo_file_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -22839,7 +22839,7 @@
         },
         "core_chat_channels_shape_check": {
           "name": "core_chat_channels_shape_check",
-          "value": "(\"core_chat_channels\".\"kind\" = 'channel' AND \"core_chat_channels\".\"name\" IS NOT NULL AND \"core_chat_channels\".\"direct_key\" IS NULL)\n        OR (\"core_chat_channels\".\"kind\" <> 'channel' AND \"core_chat_channels\".\"direct_key\" IS NOT NULL AND \"core_chat_channels\".\"visibility\" = 'private' AND NOT \"core_chat_channels\".\"is_default\")"
+          "value": "(\"core_chat_channels\".\"kind\" = 'channel' AND \"core_chat_channels\".\"name\" IS NOT NULL AND \"core_chat_channels\".\"direct_key\" IS NULL)\n        OR (\"core_chat_channels\".\"kind\" <> 'channel' AND \"core_chat_channels\".\"visibility\" = 'private' AND NOT \"core_chat_channels\".\"is_default\"\n          AND (\"core_chat_channels\".\"kind\" = 'group' OR \"core_chat_channels\".\"direct_key\" IS NOT NULL))"
         }
       },
       "isRLSEnabled": false
@@ -22900,6 +22900,25 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "marked_unread": {
+          "name": "marked_unread",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "muted_until": {
+          "name": "muted_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cleared_at": {
+          "name": "cleared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "category_id": {
           "name": "category_id",
@@ -23044,6 +23063,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reply_to_id": {
+          "name": "reply_to_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
@@ -23115,6 +23140,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "voice": {
+          "name": "voice",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "reply_count": {
           "name": "reply_count",
@@ -23229,6 +23260,28 @@
           "method": "btree",
           "with": {}
         },
+        "core_chat_messages_reply_to_idx": {
+          "name": "core_chat_messages_reply_to_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reply_to_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"core_chat_messages\".\"reply_to_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "core_chat_messages_body_trgm_idx": {
           "name": "core_chat_messages_body_trgm_idx",
           "columns": [
@@ -23305,6 +23358,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "core_chat_messages_reply_to_id_fkey": {
+          "name": "core_chat_messages_reply_to_id_fkey",
+          "tableFrom": "core_chat_messages",
+          "tableTo": "core_chat_messages",
+          "columnsFrom": [
+            "reply_to_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "core_chat_messages_user_id_fkey": {
