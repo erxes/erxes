@@ -4,11 +4,13 @@ import type { ReactNode } from 'react';
 import { useSomeoneTyping } from './typing';
 import { TypingDots } from './TypingDots';
 
-type Unread = Pick<ChatChannel, 'unreadCount' | 'mentionCount'>;
+type Unread = Pick<ChatChannel, 'unreadCount' | 'mentionCount' | 'membership'>;
 
 type Row = Unread & Pick<ChatChannel, 'id' | 'lastMessageAt'>;
 
-const isUnread = ({ unreadCount, mentionCount }: Unread) => unreadCount > 0 || mentionCount > 0;
+/** New messages in it, or the member marked it unread. */
+export const isUnread = ({ unreadCount, mentionCount, membership }: Unread) =>
+  unreadCount > 0 || mentionCount > 0 || Boolean(membership?.markedUnread);
 
 /** A conversation's name on its row, bold while unread, with room for the badge over its end. */
 export const RowName = ({

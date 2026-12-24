@@ -54,7 +54,7 @@ describe("a plugin's app chatting as a member", () => {
     await grant(['chat:members']);
 
     const member = t.client(await tokenFor(t.ids.member));
-    const general = (await member.chat.channels()).data.find((channel) => channel.isDefault);
+    const general = (await member.chat.channels({})).data.find((channel) => channel.isDefault);
 
     if (!general) throw new Error('no default channel');
 
@@ -113,7 +113,7 @@ describe("a plugin's app chatting as a member", () => {
     await grant(['chat:members']);
 
     const member = t.client(await tokenFor(t.ids.member));
-    const general = (await member.chat.channels()).data.find((channel) => channel.isDefault);
+    const general = (await member.chat.channels({})).data.find((channel) => channel.isDefault);
 
     if (!general) throw new Error('no default channel');
 

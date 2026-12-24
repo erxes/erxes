@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { assistantOpenState } from '~/modules/assistant/assistantState';
 import { CoreTabTooltip } from '~/modules/navigation/CoreTabTooltip';
 import { chatOpenState, useChatShown } from './chatState';
+import { isUnread } from './UnreadBadge';
 import { useChannels } from './useChat';
+import { isMuted } from './useConversation';
 
 /** Mentions of the member, and whether anything is unread, across their conversations. */
 const useUnread = () => {
@@ -13,7 +15,8 @@ const useUnread = () => {
 
   return {
     mentions: channels.reduce((sum, channel) => sum + channel.mentionCount, 0),
-    unread: channels.some((channel) => channel.unreadCount > 0),
+    // Muted conversations stay quiet here; a mention in one still counts.
+    unread: channels.some((channel) => isUnread(channel) && !isMuted(channel)),
   };
 };
 

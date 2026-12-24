@@ -13,6 +13,8 @@ export const CHAT_ACCESS = {
   'chat.archive': MEMBER,
   'chat.remove': MEMBER,
   'chat.openDirect': MEMBER,
+  'chat.createGroup': MEMBER,
+  'chat.clear': MEMBER,
   'chat.join': MEMBER,
   'chat.leave': MEMBER,
   'chat.members': MEMBER,
@@ -31,6 +33,8 @@ export const CHAT_ACCESS = {
   'chatMessages.react': MEMBER,
   'chatMessages.pin': MEMBER,
   'chatMessages.pinned': MEMBER,
+  'chatMessages.shared': MEMBER,
+  'chatMessages.sharedCounts': MEMBER,
   'chatMessages.search': MEMBER,
   // Members read the settings (who may create a channel); chat.manage changes them.
   'chat.settings': MEMBER,

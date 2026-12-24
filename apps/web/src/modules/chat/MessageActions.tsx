@@ -1,5 +1,6 @@
 import type { ChatMessage } from '@erxes/core-contract';
 import {
+  IconArrowBackUp,
   IconCopy,
   IconDots,
   IconMessageReply,
@@ -13,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '~/modules/auth/session';
 import { EmojiPicker } from './EmojiPicker';
 import { QUICK_REACTIONS } from './emojis';
+import { useReplying } from './Quote';
 import { useMessageActions } from './useChat';
 
 const MoreMenu = ({
@@ -97,6 +99,7 @@ export const MessageActions = ({
 }) => {
   const { t } = useTranslation('chat');
   const { react } = useMessageActions();
+  const { reply } = useReplying(message.channelId, undefined);
   const onReact = (emoji: string) => react.mutate({ id: message.id, emoji });
 
   return (
@@ -115,16 +118,28 @@ export const MessageActions = ({
       ))}
       <EmojiPicker onPick={onReact} label={t('add-reaction', 'Add reaction')} />
       {!inThread && (
-        <IconTip label={t('reply-in-thread', 'Reply in thread')}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('reply-in-thread', 'Reply in thread')}
-            onClick={onReply}
-          >
-            <IconMessageReply />
-          </Button>
-        </IconTip>
+        <>
+          <IconTip label={t('reply', 'Reply')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('reply', 'Reply')}
+              onClick={() => reply(message)}
+            >
+              <IconArrowBackUp />
+            </Button>
+          </IconTip>
+          <IconTip label={t('reply-in-thread', 'Reply in thread')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('reply-in-thread', 'Reply in thread')}
+              onClick={onReply}
+            >
+              <IconMessageReply />
+            </Button>
+          </IconTip>
+        </>
       )}
       <MoreMenu message={message} canManage={canManage} onEdit={onEdit} />
     </div>

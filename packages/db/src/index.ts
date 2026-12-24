@@ -155,6 +155,7 @@ export type {
   ChatArtifact,
   ChatExternalAuthor,
   ChatSection,
+  ChatVoice,
   EmailMark,
   EmailNode,
   RepeatState,

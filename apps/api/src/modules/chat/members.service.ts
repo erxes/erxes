@@ -36,6 +36,7 @@ const selectMembers = (client: Db) =>
     .select({
       userId: chatMembers.userId,
       role: chatMembers.role,
+      lastReadAt: chatMembers.lastReadAt,
       joinedAt: chatMembers.joinedAt,
       person: sql<{
         id: string;
@@ -101,7 +102,14 @@ export const listMembers = async (client: Db, channelId: string) => {
   };
 };
 
-/** Who may add people: a channel's owners and admins, or anyone in a public channel or a group. */
+/** A group whose people changed is no longer the one these people reach by picking each other. */
+export const ownPeople = (client: Db, channelId: string) =>
+  client
+    .update(chatChannels)
+    .set({ directKey: null })
+    .where(and(eq(chatChannels.id, channelId), eq(chatChannels.kind, 'group')));
+
+/** Who may add people:a channel's owners and admins, or anyone in a public channel or a group. */
 const assertMayAdd = (channel: ChannelRow) => {
   if (channel.archivedAt) throw fail('CHANNEL_ARCHIVED', 'The channel is archived');
 
@@ -121,7 +129,10 @@ export const addMembers = async (client: Db, { id, userIds }: Inputs['addMembers
 
   const added = await addPeople(client, id, userIds, channel.allowedRoles);
 
-  if (added.length) await systemLine(client, id, 'added', { mentions: added });
+  if (added.length) {
+    await ownPeople(client, id);
+    await systemLine(client, id, 'added', { mentions: added });
+  }
 
   return listMembers(client, id);
 };
@@ -129,7 +140,7 @@ export const addMembers = async (client: Db, { id, userIds }: Inputs['addMembers
 export const updateMember = async (client: Db, input: Inputs['updateMember']) => {
   const channel = await managedChannel(client, input.id);
 
-  if (channel.kind !== 'channel') throw fail('NOT_ALLOWED', 'Only channels have roles');
+  if (channel.kind === 'direct') throw fail('NOT_ALLOWED', 'A direct conversation has no roles');
 
   const owner = channel.membership?.role === 'owner' || !channel.membership;
 
@@ -180,6 +191,7 @@ export const removeMember = async (client: Db, { id, userId }: Inputs['removeMem
   await client
     .delete(chatMembers)
     .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, userId)));
+  await ownPeople(client, id);
   await systemLine(client, id, 'removed', { mentions: [userId] });
 
   return { ok: true as const };
@@ -187,7 +199,7 @@ export const removeMember = async (client: Db, { id, userId }: Inputs['removeMem
 
 export const updateMembership = async (
   client: Db,
-  { id, ...changes }: Inputs['updateMembership'],
+  { id, mutedUntil, ...changes }: Inputs['updateMembership'],
 ) => {
   await joinedChannel(client, id);
 
@@ -195,7 +207,10 @@ export const updateMembership = async (
   if (changes.categoryId) await ownCategory(client, changes.categoryId);
   await client
     .update(chatMembers)
-    .set(changes)
+    .set({
+      ...changes,
+      mutedUntil: typeof mutedUntil === 'string' ? new Date(mutedUntil) : mutedUntil,
+    })
     .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, caller('user').userId)));
 
   return channelFor(client, id);
@@ -208,18 +223,37 @@ export const markRead = async (client: Db, { id, at }: Inputs['markRead']) => {
 
   await client
     .update(chatMembers)
-    .set({ lastReadAt })
+    .set({ lastReadAt, markedUnread: false })
     .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, caller('user').userId)));
 
   return { lastReadAt };
 };
 
-/** Every member of these conversations who isn't archived away, for notifications and agents. */
+/** Hides the messages written so far from the caller only, and the conversation too with `hide`. */
+export const clearChannel = async (client: Db, { id, hide }: Inputs['clear']) => {
+  await joinedChannel(client, id);
+
+  const now = sql`now()`;
+
+  await client
+    .update(chatMembers)
+    .set({ clearedAt: now, lastReadAt: now, markedUnread: false, hidden: hide })
+    .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, caller('user').userId)));
+
+  return channelFor(client, id);
+};
+
+/**
+ * Every member of these conversations who isn't archived away, for notifications and agents. One
+ * who silenced it for a while hears nothing until then.
+ */
 export const peopleIn = (client: Db, channelId: string) =>
   client
     .select({
       userId: chatMembers.userId,
-      notify: chatMembers.notify,
+      notify: sql<
+        typeof chatMembers.$inferSelect.notify
+      >`CASE WHEN ${chatMembers.mutedUntil} > now() THEN 'none' ELSE ${chatMembers.notify} END`,
       kind: users.kind,
       name: users.fullName,
     })

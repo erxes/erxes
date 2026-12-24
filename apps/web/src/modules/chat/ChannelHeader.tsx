@@ -1,17 +1,15 @@
 import type { ChatChannel } from '@erxes/core-contract';
-import { orpc } from '@erxes/core-contract/client';
 import {
   IconArrowsMaximize,
   IconArrowsMinimize,
   IconChevronLeft,
   IconInfoCircle,
   IconPin,
+  IconPinFilled,
   IconPlugConnected,
-  IconStar,
-  IconStarFilled,
+  IconSearch,
   IconX,
 } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
 import { Button, IconTip, Skeleton } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import type { ReactNode } from 'react';
@@ -20,7 +18,8 @@ import { ChannelIcon } from './ChannelIcon';
 import { chatFullscreenState, type DetailsTab } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
-import { channelTitle, useChatAction } from './useChat';
+import { channelTitle } from './useChat';
+import { useConversation } from './useConversation';
 
 /** An icon button in the title bar, named by its tooltip. */
 export const HeaderAction = ({
@@ -50,11 +49,10 @@ const PeopleButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () =>
       <button
         type="button"
         onClick={onOpen}
-        aria-label={t('member-count', '{{count}} members', { count: channel.memberCount })}
         className="flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium text-foreground hover:bg-accent"
       >
         {shown.length > 0 && (
-          <span className="flex -space-x-1.5">
+          <span aria-hidden className="flex -space-x-1.5">
             {shown.map((person) => (
               <PersonAvatar
                 key={person.id}
@@ -66,29 +64,29 @@ const PeopleButton = ({ channel, onOpen }: { channel: ChatChannel; onOpen: () =>
             ))}
           </span>
         )}
-        <span className="tabular-nums">{channel.memberCount}</span>
+        <span aria-hidden className="tabular-nums">
+          {channel.memberCount}
+        </span>
+        <span className="sr-only">
+          {t('member-count', '{{count}} members', { count: channel.memberCount })}
+        </span>
       </button>
     </IconTip>
   );
 };
 
-const StarButton = ({ channel }: { channel: ChatChannel }) => {
+/** Keeps the conversation at the top of the member's list. */
+const PinButton = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
-  const { refresh, failed } = useChatAction();
-
-  const star = useMutation(
-    orpc.chat.updateMembership.mutationOptions({ onSuccess: refresh, onError: failed }),
-  );
-
-  const starred = Boolean(channel.membership?.starred);
+  const { pinned, togglePin } = useConversation(channel);
 
   return (
     <HeaderAction
-      label={starred ? t('unstar', 'Remove from Starred') : t('star', 'Star')}
-      pressed={starred}
-      onClick={() => star.mutate({ id: channel.id, starred: !starred })}
+      label={pinned ? t('unpin-chat', 'Unpin chat') : t('pin-chat', 'Pin chat')}
+      pressed={pinned}
+      onClick={togglePin}
     >
-      {starred ? <IconStarFilled className="text-warning" /> : <IconStar />}
+      {pinned ? <IconPinFilled className="text-primary-text" /> : <IconPin />}
     </HeaderAction>
   );
 };
@@ -206,7 +204,7 @@ export const ChannelTools = ({
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      {/* A narrow panel keeps the people, star and details; the rest are tabs in details. */}
+      {/* A narrow panel keeps the people, pin and details; the rest are tabs in details. */}
       <div className="hidden @xl/record-panel:contents">
         {channel.bridges.map((provider) => {
           const { icon: Icon, name } = PROVIDERS[provider];
@@ -225,13 +223,13 @@ export const ChannelTools = ({
       <PeopleButton channel={channel} onOpen={() => onDetails('members')} />
       <div className="hidden @xl/record-panel:contents">
         <HeaderAction
-          label={t('pinned-messages', 'Pinned messages')}
-          onClick={() => onDetails('pinned')}
+          label={t('search-in-chat', 'Search in this chat')}
+          onClick={() => onDetails('search')}
         >
-          <IconPin />
+          <IconSearch />
         </HeaderAction>
       </div>
-      {channel.membership && <StarButton channel={channel} />}
+      {channel.membership && <PinButton channel={channel} />}
       {channel.kind === 'channel' && channel.canManage && (
         <div className="hidden @xl/record-panel:contents">
           <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>

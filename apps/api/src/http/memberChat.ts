@@ -20,7 +20,7 @@ const opensFiles = (method: string, path: string) =>
  */
 const opensChat = (method: string, path: string) =>
   path === '/stream' ||
-  (/^\/chat\/(channels|direct|messages|search|categories)(\/|$)/.test(path) &&
+  (/^\/chat\/(channels|direct|groups|messages|search|categories)(\/|$)/.test(path) &&
     !path.endsWith('/bridges')) ||
   opensFiles(method, path);
 

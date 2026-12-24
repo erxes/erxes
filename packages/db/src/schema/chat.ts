@@ -25,7 +25,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { chatCategories } from './chatCategories';
-import type { ChatArtifact, ChatExternalAuthor, ChatSection } from './chatValues';
+import type { ChatArtifact, ChatExternalAuthor, ChatSection, ChatVoice } from './chatValues';
 import { createdAt, updatedAt } from './common';
 import { organizations } from './organizations';
 import { integrationConnections, integrationSubscriptions } from './integrations';
@@ -41,8 +41,9 @@ const textList = () =>
 
 /**
  * A conversation of the team chat: a named channel, or a direct conversation between members
- * (and AI employees). `directKey` is a direct or group conversation's sorted member ids, so the
- * same people always land in the same conversation.
+ * (and AI employees). `directKey` is a direct conversation's sorted member ids, so the same people
+ * always land in the same conversation; so do a group's, until its people change. A group made
+ * with a name has none.
  */
 export const chatChannels = pgTable(
   'chat_channels',
@@ -60,6 +61,8 @@ export const chatChannels = pgTable(
     /** The organisation's default channel: every member is in it and nobody leaves it. */
     isDefault: boolean().default(false).notNull(),
     directKey: text(),
+    /** A group's or channel's picture, an uploaded file. */
+    photoFileId: text(),
     createdBy: text(),
     archivedAt: timestamptz(),
     lastMessageAt: timestamptz(),
@@ -88,7 +91,8 @@ export const chatChannels = pgTable(
     check(
       'core_chat_channels_shape_check',
       sql`(${table.kind} = 'channel' AND ${table.name} IS NOT NULL AND ${table.directKey} IS NULL)
-        OR (${table.kind} <> 'channel' AND ${table.directKey} IS NOT NULL AND ${table.visibility} = 'private' AND NOT ${table.isDefault})`,
+        OR (${table.kind} <> 'channel' AND ${table.visibility} = 'private' AND NOT ${table.isDefault}
+          AND (${table.kind} = 'group' OR ${table.directKey} IS NOT NULL))`,
     ),
   ],
 );
@@ -104,8 +108,14 @@ export const chatMembers = pgTable(
     notify: text({ enum: CHAT_NOTIFY_LEVELS }).default('all').notNull(),
     lastReadAt: timestamptz(),
     starred: boolean().default(false).notNull(),
-    /** A direct conversation closed in the sidebar; a new message opens it again. */
+    /** Put away from the list; a new message brings it back. */
     hidden: boolean().default(false).notNull(),
+    /** Marked unread by hand; reading it, or writing in it, clears the mark. */
+    markedUnread: boolean().default(false).notNull(),
+    /** Silent until then, whatever `notify` says. */
+    mutedUntil: timestamptz(),
+    /** The member cleared it for themselves: messages up to then no longer show to them. */
+    clearedAt: timestamptz(),
     /** One of the member's own categories it is filed under. */
     categoryId: text(),
     joinedAt: createdAt(),
@@ -139,8 +149,9 @@ export const chatMembers = pgTable(
 );
 
 /**
- * A message. A reply in a thread names its first message in `threadId`. A message from a bridged
- * app has no `userId`: `author` says who wrote it and `externalId` keeps it from arriving twice.
+ * A message. A reply in a thread names its first message in `threadId`; an answer to a message in
+ * the conversation itself quotes it in `replyToId`. A message from a bridged app has no `userId`:
+ * `author` says who wrote it and `externalId` keeps it from arriving twice.
  */
 export const chatMessages = pgTable(
   'chat_messages',
@@ -149,6 +160,7 @@ export const chatMessages = pgTable(
     orgId: orgIdColumn(),
     channelId: text().notNull(),
     threadId: text(),
+    replyToId: text(),
     userId: text(),
     kind: text({ enum: CHAT_MESSAGE_KINDS }).default('message').notNull(),
     source: text({ enum: CHAT_MESSAGE_SOURCES }).default('erxes').notNull(),
@@ -160,6 +172,8 @@ export const chatMessages = pgTable(
     fileIds: textList(),
     artifacts: jsonb().$type<ChatArtifact[]>().default([]).notNull(),
     sections: jsonb().$type<ChatSection[]>().default([]).notNull(),
+    /** Set on a voice message, whose sound is its first file. */
+    voice: jsonb().$type<ChatVoice>(),
     replyCount: integer().default(0).notNull(),
     lastReplyAt: timestamptz(),
     pinnedAt: timestamptz(),
@@ -178,6 +192,9 @@ export const chatMessages = pgTable(
       table.createdAt,
       table.id,
     ),
+    index('core_chat_messages_reply_to_idx')
+      .on(table.orgId, table.replyToId)
+      .where(sql`${table.replyToId} is not null`),
     index('core_chat_messages_body_trgm_idx').using('gin', table.body.op('gin_trgm_ops')),
     uniqueIndex('core_chat_messages_external_key')
       .on(table.orgId, table.channelId, table.source, table.externalId)
@@ -192,6 +209,11 @@ export const chatMessages = pgTable(
       foreignColumns: [table.id],
       name: 'core_chat_messages_thread_id_fkey',
     }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.replyToId],
+      foreignColumns: [table.id],
+      name: 'core_chat_messages_reply_to_id_fkey',
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [users.id],
