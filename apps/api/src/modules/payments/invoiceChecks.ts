@@ -83,7 +83,7 @@ export const paymentCheckJob = defineJob({
       } else if (!reached) {
         log.error(
           { invoice: invoiceId, round },
-          'gave up checking a cancelled invoice its gateway never answered for',
+          'gave up checking a cancelled invoice its gateway kept failing for',
         );
       }
 
@@ -147,8 +147,9 @@ const queueLateCheck = (client: Db, invoice: InvoiceRow, round: number) =>
 const CANCELLED_GRACE_MS = 60 * 60_000;
 
 /**
- * How long past its expiry a cancelled invoice whose gateway keeps failing is still asked about. Some
- * gateways answer an expired invoice with an error (MonPay's `Expired`), so the checks must end.
+ * How long past its expiry a cancelled invoice whose gateway keeps failing is still asked about. A
+ * driver's check fails the same way on a request that never got through and on an answer it
+ * doesn't know (MonPay's `Expired`), so the checks must end.
  */
 const CANCELLED_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
 
