@@ -1,6 +1,7 @@
 import { paymentInvoices, paymentRefunds } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { restartRefundChecks } from '~/modules/payments/refundChecks';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -150,6 +151,23 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     );
 
     expect(rows).toHaveLength(2);
+  });
+
+  it('checks a pending refund again once its checks all gave up', async () => {
+    const id = await paidInvoice('stalled', 'refund_succeeded');
+
+    const { refund } = await t.hr().payments.refund({ id, reason: 'Returned' });
+
+    await adminDb().execute(
+      sql`delete from core_queue.job where data->'payload'->>'refundId' = ${refund.id}`,
+    );
+
+    // One check again, and none more while it waits.
+    expect(await restartRefundChecks()).toBe(1);
+    expect(await restartRefundChecks()).toBe(0);
+    await check();
+
+    expect((await t.hr().payments.refunds({ id })).data).toMatchObject([{ status: 'succeeded' }]);
   });
 
   it('holds the money of a refund without a clear answer until a member settles it', async () => {

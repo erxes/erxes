@@ -1,9 +1,18 @@
-import { type Db, paymentRefunds, runAs, system, withOrg } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import {
+  type Db,
+  paymentRefunds,
+  QUEUE_SCHEMA,
+  runAs,
+  system,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { oneRow } from '~/lib/rows';
+import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { defineJob } from '~/modules/jobs/jobs';
+import { defineJob, defineSchedule } from '~/modules/jobs/jobs';
 import { gatewayAt } from './gateways.service';
 import { invoiceWithGateway } from './invoiceState';
 import { auditFailedRefund, endRefund, type RefundRow } from './refundState';
@@ -88,3 +97,45 @@ export const queueRefundCheck = (client: Db, refund: RefundRow, round: number) =
     runAt: new Date(Date.now() + checkDelay(round)),
     dedupeKey: `${refund.id}:${round}`,
   });
+
+/** A check for the refund (or its dead-letter handler) is waiting, retrying or running. */
+const checkQueued = sql`exists (
+  select 1 from ${sql.identifier(QUEUE_SCHEMA)}.job
+  where name in (${refundCheckJob.queue}, ${`${refundCheckJob.queue}.dead`})
+    and state::text in ('created', 'retry', 'active')
+    and data->'payload'->>'refundId' = ${paymentRefunds.id}
+)`;
+
+/**
+ * Every hour: pending refunds only the gateway may end that no check is queued for (the checks
+ * and their dead-letter handler all gave up) get a check again, each in its own organisation.
+ * Returns how many.
+ */
+export const restartRefundChecks = () =>
+  withSystem('payments: stalled refund checks', async (tx) => {
+    const stalled = await tx
+      .select()
+      .from(paymentRefunds)
+      .where(
+        and(
+          eq(paymentRefunds.status, 'pending'),
+          isNotNull(paymentRefunds.gatewayRefundId),
+          sql`not ${checkQueued}`,
+        ),
+      )
+      .limit(200);
+
+    await inOrder(stalled, (refund) =>
+      withOrg(refund.orgId, (sp) => queueRefundCheck(sp, refund, 0)),
+    );
+
+    if (stalled.length) log.warn({ refunds: stalled.length }, 'restarted stalled refund checks');
+
+    return stalled.length;
+  });
+
+export const refundCheckRestart = defineSchedule({
+  queue: 'payment.refund-check-restart',
+  cron: '0 * * * *',
+  run: restartRefundChecks,
+});
