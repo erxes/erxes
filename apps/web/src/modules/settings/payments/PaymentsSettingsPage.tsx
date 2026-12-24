@@ -89,13 +89,16 @@ const StatusSelect = ({
 const Invoices = () => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const [status, setStatus] = useState<StatusFilter>('all');
-  const [open, setOpen] = useState<Invoice | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const invoices = useQuery(
     orpc.payments.invoices.queryOptions({
       input: { limit: 50, ...(status === 'all' ? {} : { status }) },
     }),
   );
+
+  // The open invoice is read from the list, so it shows the new totals once the list refreshes.
+  const open = invoices.data?.data.find((invoice) => invoice.id === openId);
 
   return (
     <section className="space-y-2">
@@ -115,12 +118,12 @@ const Invoices = () => {
         {({ data }) => (
           <ul className="divide-y rounded-lg border text-sm">
             {data.map((invoice) => (
-              <InvoiceRow key={invoice.id} invoice={invoice} onOpen={() => setOpen(invoice)} />
+              <InvoiceRow key={invoice.id} invoice={invoice} onOpen={() => setOpenId(invoice.id)} />
             ))}
           </ul>
         )}
       </QueryState>
-      {open && <InvoiceDetails invoice={open} onClose={() => setOpen(null)} />}
+      {open && <InvoiceDetails invoice={open} onClose={() => setOpenId(null)} />}
     </section>
   );
 };
