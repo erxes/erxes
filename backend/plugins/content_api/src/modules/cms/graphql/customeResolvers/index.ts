@@ -4,6 +4,7 @@ import { PostCategory } from './category';
 import { PostTag } from './tag';
 import { CustomFieldGroup } from './fieldGroup';
 import { MenuItem } from './menu';
+import { ContentCMS } from './cms';
 
 export default {
   Post,
@@ -12,4 +13,5 @@ export default {
   PostTag,
   CustomFieldGroup,
   MenuItem,
+  ContentCMS,
 };

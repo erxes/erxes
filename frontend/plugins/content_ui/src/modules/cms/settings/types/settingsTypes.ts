@@ -22,6 +22,9 @@ export type SettingsFormState = {
   customHeadScripts: string;
   postUrlField: string;
   postUrlPrefix: string;
+  revalidateUrl: string;
+  // A new secret to save; empty keeps the saved one.
+  revalidateSecret: string;
   postsPerPage: string;
   defaultPostStatus: string;
   allowComments: boolean;
@@ -63,6 +66,8 @@ export type CmsSettingsData = {
   languages?: string[];
   postUrlField?: string;
   postUrlPrefix?: string;
+  revalidateUrl?: string;
+  hasRevalidateSecret?: boolean;
   siteLogo?: CmsAttachment | null;
   favicon?: CmsAttachment | null;
   accessPolicy?: CmsAccessPolicy;

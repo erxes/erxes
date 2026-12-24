@@ -27,6 +27,7 @@
 - CMS access respects assigned members, author scope and allowed languages.
 - Ordinary published CMS posts can be explicitly shared to Postiz after CMS and Postiz authorization.
 - Postiz deliveries run only when a user shares, retries or refreshes (`cmsPostizRefresh`); there is no background timer.
+- When a published post is added, edited, unpublished, featured, archived, removed or published by the scheduler, the CMS POSTs `{ event: 'posts.changed', clientPortalId, posts: [{ _id, slug, previousSlug?, status, categoryIds }] }` to the CMS's `revalidateUrl` (Bearer `revalidateSecret`) so its website refreshes at once (`src/modules/cms/utils/siteRevalidate.ts`). Drafts send nothing; failures are retried once and logged, never failing the save.
 - Web Builder sites store a site-wide `texts` map: the builder reads it from `getWebDetail` and saves it with `editWeb`, and live sites read it from `cpGetWebDetail`.
 
 ## Architecture
@@ -47,6 +48,7 @@
 ### Provides
 
 - CMS and Web Builder GraphQL through `src/apollo`, including `cmsPostiz*` sharing, validation, refresh and delivery operations.
+- `ContentCMS.revalidateUrl` and write-only `ContentCMSInput.revalidateSecret`; queries expose only `ContentCMS.hasRevalidateSecret`.
 - `Web.texts: JSON` and `WebInput.texts: JSON`; `getWebDetail`, `cpGetWebDetail` return it, and `editWeb`/`cpEditWeb` accept it.
 - `cmsPostsSharePostiz` permission, included in CMS Journalist 1, Journalist 2, Editor and Admin default groups; excluded from CMS Viewer.
 

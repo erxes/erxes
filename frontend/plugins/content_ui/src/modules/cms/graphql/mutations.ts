@@ -43,6 +43,8 @@ export const CONTENT_CREATE_CMS = gql`
       name
       postUrlField
       postUrlPrefix
+      revalidateUrl
+      hasRevalidateSecret
       accessPolicy
       assignedMemberIds
       updatedAt
@@ -94,6 +96,8 @@ export const CONTENT_UPDATE_CMS = gql`
       name
       postUrlField
       postUrlPrefix
+      revalidateUrl
+      hasRevalidateSecret
       accessPolicy
       assignedMemberIds
       updatedAt

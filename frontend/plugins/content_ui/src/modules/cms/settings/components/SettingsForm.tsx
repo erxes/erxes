@@ -2,7 +2,9 @@ import {
   IconAlertTriangle,
   IconChartBar,
   IconCheck,
+  IconKey,
   IconLink,
+  IconRefresh,
   IconLock,
   IconPhoto,
   IconTrash,
@@ -51,6 +53,12 @@ const PREVIEW_POST = {
 };
 
 const DELETE_CONFIRMATION_PHRASE = 'delete my project';
+
+const generateSecret = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+
 const DELETE_NAME_CONFIRMATION_INPUT_ID = 'delete-name-confirmation';
 const DELETE_PHRASE_CONFIRMATION_INPUT_ID = 'delete-phrase-confirmation';
 
@@ -75,6 +83,7 @@ export const SettingsForm = ({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteNameConfirmation, setDeleteNameConfirmation] = useState('');
   const [deletePhraseConfirmation, setDeletePhraseConfirmation] = useState('');
+  const [showRevalidateSecret, setShowRevalidateSecret] = useState(false);
 
   const getLanguageLabel = (language: string) =>
     LANGUAGES.find((option) => option.value === language)?.label || language;
@@ -420,6 +429,72 @@ export const SettingsForm = ({
             autoComplete="off"
             className="min-h-20 bg-muted font-mono text-xs"
           />
+        </Field>
+      </SettingsSection>
+
+      <SettingsSection
+        id="site-refresh"
+        title={t('site-refresh')}
+        badge={<Badge variant="success">{t('new')}</Badge>}
+      >
+        <Field
+          id="revalidateUrl"
+          label={t('site-refresh-url')}
+          hint={t('site-refresh-url-hint')}
+        >
+          <div className="relative">
+            <IconRefresh className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="revalidateUrl"
+              type="url"
+              value={settings.revalidateUrl}
+              placeholder="https://example.com/api/revalidate"
+              onChange={(event) =>
+                updateSetting('revalidateUrl', event.target.value)
+              }
+              className="pl-9"
+              variant="secondary"
+            />
+          </div>
+        </Field>
+
+        <Field
+          id="revalidateSecret"
+          label={t('site-refresh-secret')}
+          hint={t('site-refresh-secret-hint')}
+        >
+          <div className="flex gap-2">
+            <div className="relative min-w-0 flex-1">
+              <IconKey className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="revalidateSecret"
+                type={showRevalidateSecret ? 'text' : 'password'}
+                value={settings.revalidateSecret}
+                placeholder={
+                  cms?.hasRevalidateSecret
+                    ? t('site-refresh-secret-saved')
+                    : undefined
+                }
+                onChange={(event) =>
+                  updateSetting('revalidateSecret', event.target.value)
+                }
+                autoComplete="new-password"
+                spellCheck={false}
+                className="pl-9 font-mono"
+                variant="secondary"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                updateSetting('revalidateSecret', generateSecret());
+                setShowRevalidateSecret(true);
+              }}
+            >
+              {t('generate')}
+            </Button>
+          </div>
         </Field>
       </SettingsSection>
 

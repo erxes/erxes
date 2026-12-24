@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS: SettingsFormState = {
   customHeadScripts: '',
   postUrlField: '_id',
   postUrlPrefix: '/posts',
+  revalidateUrl: '',
+  revalidateSecret: '',
   postsPerPage: '10',
   defaultPostStatus: 'draft',
   allowComments: false,
