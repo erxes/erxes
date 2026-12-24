@@ -54,13 +54,20 @@ describe("a plugin's app chatting as a member", () => {
     await grant(['chat:members']);
 
     const member = t.client(await tokenFor(t.ids.member));
-    const general = (await member.chat.channels()).data.find((channel) => channel.isDefault);
+    const general = (await member.chat.channels({})).data.find((channel) => channel.isDefault);
 
     if (!general) throw new Error('no default channel');
 
     const sent = await member.chatMessages.send({ channelId: general.id, body: 'Сайн байна уу' });
 
     expect(sent.userId).toBe(t.ids.member);
+
+    // The driver has never opened chat, and is there to pick.
+    const people = (await member.chat.people({})).data.map((person) => person.id);
+
+    expect(people).toEqual(expect.arrayContaining([appOnly, t.ids.member]));
+    expect(people).not.toContain(t.ids.disabled);
+    expect(people).not.toContain(t.ids.otherOwner);
 
     const driver = t.client(await tokenFor(appOnly));
     const direct = await driver.chat.openDirect({ userIds: [t.ids.member] });
@@ -113,7 +120,7 @@ describe("a plugin's app chatting as a member", () => {
     await grant(['chat:members']);
 
     const member = t.client(await tokenFor(t.ids.member));
-    const general = (await member.chat.channels()).data.find((channel) => channel.isDefault);
+    const general = (await member.chat.channels({})).data.find((channel) => channel.isDefault);
 
     if (!general) throw new Error('no default channel');
 

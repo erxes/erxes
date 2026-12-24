@@ -19,21 +19,21 @@ describe('chat categories', () => {
     await t.owner().chat.updateMembership({ id: channel.id, categoryId: clients.id });
     await t.owner().chat.updateMembership({ id: direct.id, categoryId: leads.id });
 
-    const { data } = await t.owner().chat.channels();
+    const { data } = await t.owner().chat.channels({});
     const categoryOf = (id: string) => data.find((row) => row.id === id)?.membership?.categoryId;
 
     expect(categoryOf(channel.id)).toBe(clients.id);
     expect(categoryOf(direct.id)).toBe(leads.id);
 
     // The other people in it keep their own list.
-    const theirs = await t.member().chat.channels();
+    const theirs = await t.member().chat.channels({});
 
     expect(theirs.data.find((row) => row.id === channel.id)?.membership?.categoryId).toBeNull();
 
     await t.owner().chat.updateMembership({ id: direct.id, categoryId: null });
 
     expect(
-      (await t.owner().chat.channels()).data.find((row) => row.id === direct.id)?.membership
+      (await t.owner().chat.channels({})).data.find((row) => row.id === direct.id)?.membership
         ?.categoryId,
     ).toBeNull();
   });
@@ -63,7 +63,7 @@ describe('chat categories', () => {
 
     await t.owner().chatCategories.remove({ id: clients.id });
 
-    const { data } = await t.owner().chat.channels();
+    const { data } = await t.owner().chat.channels({});
 
     expect(data.find((row) => row.name === 'acme-deal')?.membership?.categoryId).toBeNull();
   });

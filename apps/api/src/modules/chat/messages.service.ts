@@ -5,7 +5,7 @@ import { containsPattern, keysetPage, wholeList } from '~/lib/keyset';
 import { channelFor, joinedChannel } from './channelRows';
 import type { ChatInputs } from './inputs';
 import { afterSend, notifyMentioned } from './messageEffects';
-import { messageById, selectMessages } from './messageRows';
+import { messageById, selectMessages, stillShown } from './messageRows';
 import { relayChange } from './bridges/changes';
 import { dropMessage, insertMessage, mentionable } from './messageWrites';
 
@@ -20,7 +20,11 @@ export const listMessages = async (client: Db, { channelId, ...query }: Inputs['
       table: chatMessages,
       id: chatMessages.id,
       createdAt: chatMessages.createdAt,
-      scope: and(eq(chatMessages.channelId, channelId), isNull(chatMessages.threadId)),
+      scope: and(
+        eq(chatMessages.channelId, channelId),
+        isNull(chatMessages.threadId),
+        stillShown(),
+      ),
     },
     undefined,
     query,
@@ -70,6 +74,13 @@ export const sendMessage = async (client: Db, input: Inputs['send']) => {
       throw fail('NOT_FOUND', 'Thread not found in this conversation');
   }
 
+  if (input.replyToId) {
+    const answered = await messageById(client, input.replyToId);
+
+    if (answered.channelId !== channel.id || answered.kind !== 'message' || answered.deletedAt)
+      throw fail('NOT_FOUND', 'The message to answer is not in this conversation');
+  }
+
   const message = await insertMessage(client, {
     channelId: channel.id,
     threadId: input.threadId,
@@ -77,6 +88,8 @@ export const sendMessage = async (client: Db, input: Inputs['send']) => {
     mentions: await mentionable(client, input.mentions),
     fileIds: input.fileIds,
     sections: input.sections,
+    replyToId: input.replyToId,
+    voice: input.voice,
   });
 
   if (!message) throw fail('NOT_FOUND', 'Conversation not found');
@@ -204,6 +217,7 @@ export const searchMessages = async (
         channelId ? eq(chatMessages.channelId, channelId) : inMine,
         eq(chatMessages.kind, 'message'),
         isNull(chatMessages.deletedAt),
+        stillShown(),
       ),
     },
     ilike(chatMessages.body, containsPattern(words)),

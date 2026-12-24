@@ -15,7 +15,7 @@ import { liveOptions } from '~/lib/live';
 const channelTopics = (id: string) => [`chat:${id}` as const, 'chat' as const];
 
 export const useChannels = () =>
-  useQuery(orpc.chat.channels.queryOptions({ ...liveOptions(['chat']) }));
+  useQuery(orpc.chat.channels.queryOptions({ input: {}, ...liveOptions(['chat']) }));
 
 /** The member's own categories in the chat list, in their order. */
 export const useCategories = () =>
@@ -130,9 +130,9 @@ export const useMessageActions = () => {
 export const useMarkRead = () =>
   useMutation(orpc.chat.markRead.mutationOptions({ onError: () => undefined }));
 
-/** How a conversation reads in lists: `#name`, or the people in it. */
-export const channelTitle = (channel: Pick<ChatChannel, 'kind' | 'name' | 'people'>) => {
-  if (channel.kind === 'channel') return channel.name ?? '';
+/** How a conversation reads in lists: its name, or the people in it. */
+export const channelTitle = (channel: Pick<ChatChannel, 'name' | 'people'>) => {
+  if (channel.name) return channel.name;
 
   return channel.people.map((person) => person.name ?? person.email ?? '').join(', ');
 };

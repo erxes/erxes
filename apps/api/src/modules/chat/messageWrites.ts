@@ -1,4 +1,4 @@
-import type { ChatArtifact, ChatExternalAuthor, ChatSection, Db } from '@erxes/core-db';
+import type { ChatArtifact, ChatExternalAuthor, ChatSection, ChatVoice, Db } from '@erxes/core-db';
 import { caller, chatChannels, chatMembers, chatMessages, newId } from '@erxes/core-db';
 import type { CHAT_MESSAGE_SOURCES } from '@erxes/core-db/enums';
 import { and, eq, sql } from 'drizzle-orm';
@@ -18,6 +18,9 @@ export interface NewMessage {
   artifacts?: ChatArtifact[];
   /** Parts of erxes pages the writer points to. */
   sections?: ChatSection[];
+  /** The message it answers. */
+  replyToId?: string | undefined;
+  voice?: ChatVoice | undefined;
   /** A message from a bridged app: no writer in erxes. */
   bridged?: {
     bridgeId: string;
@@ -47,6 +50,8 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
       fileIds: input.fileIds ?? [],
       artifacts: input.artifacts ?? [],
       sections: input.sections ?? [],
+      replyToId: input.replyToId,
+      voice: input.voice,
       source: input.bridged?.source ?? 'erxes',
       bridgeId: input.bridged?.bridgeId,
       externalId: input.bridged?.externalId,
@@ -78,7 +83,7 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
   if (userId && !message.threadId)
     await client
       .update(chatMembers)
-      .set({ lastReadAt: message.createdAt })
+      .set({ lastReadAt: message.createdAt, markedUnread: false })
       .where(and(eq(chatMembers.channelId, message.channelId), eq(chatMembers.userId, userId)));
 
   return message;
@@ -103,6 +108,7 @@ export const dropMessage = async (
         artifacts: [],
         sections: [],
         mentions: [],
+        voice: null,
         deletedAt: new Date(),
         pinnedAt: null,
       })

@@ -58,16 +58,48 @@ export type ChatPerson = z.infer<typeof ChatPerson>;
 /** The caller's own place in a conversation. */
 export const ChatMembership = createSelectSchema(chatMembers, {
   lastReadAt: isoDate,
+  mutedUntil: isoDate,
+  clearedAt: isoDate,
   joinedAt: isoDate,
 }).pick({
   role: true,
   notify: true,
   lastReadAt: true,
+  /** Pinned to the top of the member's list. */
   starred: true,
+  /** Put away from the list until a new message. */
   hidden: true,
+  /** Marked unread by hand. */
+  markedUnread: true,
+  /** Silent until then, whatever `notify` says. */
+  mutedUntil: true,
+  /** The member cleared it for themselves: older messages don't show to them. */
+  clearedAt: true,
   categoryId: true,
   joinedAt: true,
 });
+
+/** A voice message's length, and how loud it is along the way (0–100). */
+export const ChatVoice = z.object({
+  seconds: z.number().min(0).max(3600),
+  wave: z.array(z.int().min(0).max(100)).max(64),
+});
+
+/** The conversation's newest message, as a list shows it under the name. */
+export const ChatLastMessage = z.object({
+  id: Id,
+  userId: Id.nullable(),
+  /** Who wrote it: a member, an AI employee or a person in a bridged app. */
+  name: z.string().nullable(),
+  /** Its first 200 characters. */
+  body: z.string(),
+  /** Its first file's type (`image/png`), null without files. */
+  contentType: z.string().nullable(),
+  /** A voice message's length. */
+  voiceSeconds: z.number().nullable(),
+});
+
+export type ChatLastMessage = z.infer<typeof ChatLastMessage>;
 
 export const ChatChannel = createSelectSchema(chatChannels, {
   id: Id,
@@ -87,6 +119,8 @@ export const ChatChannel = createSelectSchema(chatChannels, {
     /** Role keys that find and join a public channel; empty: every member. */
     allowedRoles: true,
     isDefault: true,
+    /** Its picture, a file id. */
+    photoFileId: true,
     createdBy: true,
     archivedAt: true,
     lastMessageAt: true,
@@ -102,6 +136,8 @@ export const ChatChannel = createSelectSchema(chatChannels, {
     mentionCount: z.int(),
     /** A direct or group conversation's other people (up to 9). */
     people: z.array(ChatPerson).max(9),
+    /** Null while nobody wrote, or after the caller cleared it. */
+    lastMessage: ChatLastMessage.nullable(),
     /** Active bridges to other apps. */
     bridges: z.array(z.enum(CHAT_BRIDGE_PROVIDERS)),
     /** The caller may change it, add and remove people, and bridge it. */
@@ -119,23 +155,32 @@ const nameRule = (name: z.ZodString) =>
     .max(80)
     .regex(/^[^\s#@][^#@]*$/, 'no # or @, and not starting with a space');
 
+export const ChatGroupName = nameRule(z.string());
+
 export const ChatChannelFields = createUpdateSchema(chatChannels, {
   name: nameRule,
   topic: (topic) => topic.trim().max(250),
   description: (description) => description.trim().max(1000),
   allowedRoles: () => z.array(z.string().trim().min(1).max(64)).max(50),
+  photoFileId: () => Id.nullable(),
 }).pick({
   name: true,
   topic: true,
   description: true,
+  photoFileId: true,
   visibility: true,
   posting: true,
   allowedRoles: true,
 });
 
-export const ChatMember = createSelectSchema(chatMembers, { joinedAt: isoDate }).pick({
+export const ChatMember = createSelectSchema(chatMembers, {
+  lastReadAt: isoDate,
+  joinedAt: isoDate,
+}).pick({
   userId: true,
   role: true,
+  /** How far they have read: messages up to then are seen. */
+  lastReadAt: true,
   joinedAt: true,
 });
 
@@ -144,6 +189,39 @@ export const ChatChannelMember = ChatMember.extend({ person: ChatPerson });
 export type ChatChannelMember = z.infer<typeof ChatChannelMember>;
 
 export const ChatReaction = z.object({ emoji: z.string(), userIds: z.array(Id) });
+
+/** The message another one answers, as its quote shows. */
+export const ChatQuote = z.object({
+  id: Id,
+  userId: Id.nullable(),
+  name: z.string().nullable(),
+  /** Its first 200 characters; empty once deleted. */
+  body: z.string(),
+  contentType: z.string().nullable(),
+  voiceSeconds: z.number().nullable(),
+  deleted: z.boolean(),
+});
+
+export type ChatQuote = z.infer<typeof ChatQuote>;
+
+/** A file or link someone shared in a conversation. */
+export const ChatSharedItem = z.object({
+  id: z.string(),
+  messageId: Id,
+  userId: Id.nullable(),
+  /** The file; null for a link. */
+  fileId: Id.nullable(),
+  /** The file's name, or the link's address. */
+  name: z.string(),
+  contentType: z.string().nullable(),
+  /** Bytes. */
+  size: z.int().nullable(),
+  /** How long a voice message is and its waveform; null for anything else. */
+  voice: ChatVoice.nullable(),
+  createdAt: isoDate(),
+});
+
+export type ChatSharedItem = z.infer<typeof ChatSharedItem>;
 
 export const ChatMessage = createSelectSchema(chatMessages, {
   id: Id,
@@ -155,6 +233,7 @@ export const ChatMessage = createSelectSchema(chatMessages, {
   author: () => z.object({ name: z.string(), avatarUrl: z.string().optional() }).nullable(),
   artifacts: () => z.array(AssistantArtifact).max(CHAT_ARTIFACTS_MAX),
   sections: () => z.array(ChatSection).max(CHAT_SECTIONS_MAX),
+  voice: () => ChatVoice.nullable(),
 })
   .pick({
     id: true,
@@ -174,6 +253,9 @@ export const ChatMessage = createSelectSchema(chatMessages, {
     artifacts: true,
     /** The parts of erxes pages it points to. */
     sections: true,
+    /** Set on a voice message, whose sound is its first file. */
+    voice: true,
+    replyToId: true,
     replyCount: true,
     lastReplyAt: true,
     pinnedAt: true,
@@ -185,6 +267,8 @@ export const ChatMessage = createSelectSchema(chatMessages, {
   .extend({
     /** The member or AI employee who wrote it (null for a bridged or system message). */
     person: ChatPerson.nullable(),
+    /** The message it answers, quoted. */
+    replyTo: ChatQuote.nullable(),
     reactions: z.array(ChatReaction),
     /** The latest people who replied in its thread (up to 5). */
     repliers: z.array(ChatPerson).max(5),

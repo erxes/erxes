@@ -1800,6 +1800,26 @@
         }
       }
     },
+    "createGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/groups"
+        }
+      }
+    },
+    "clear": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/channels/{id}/clear"
+        }
+      }
+    },
     "join": {
       "~orpc": {
         "errorMap": {},
@@ -1817,6 +1837,16 @@
         "route": {
           "method": "POST",
           "path": "/chat/channels/{id}/leave"
+        }
+      }
+    },
+    "people": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/people"
         }
       }
     },
@@ -1999,6 +2029,26 @@
         "route": {
           "method": "GET",
           "path": "/chat/channels/{channelId}/pinned"
+        }
+      }
+    },
+    "shared": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/channels/{channelId}/shared"
+        }
+      }
+    },
+    "sharedCounts": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/channels/{channelId}/shared/counts"
         }
       }
     },

@@ -8,7 +8,7 @@ describe('team chat', () => {
   const t = useTwoOrgs();
 
   it('puts everyone in the default channel on first use', async () => {
-    const { data } = await t.owner().chat.channels();
+    const { data } = await t.owner().chat.channels({});
     const general = data.find((channel) => channel.isDefault);
 
     expect(general).toMatchObject({
@@ -19,7 +19,7 @@ describe('team chat', () => {
       membership: { role: 'member' },
     });
 
-    const again = await t.member().chat.channels();
+    const again = await t.member().chat.channels({});
 
     expect(again.data.find((channel) => channel.isDefault)?.id).toBe(general?.id);
     expect(again.data.find((channel) => channel.isDefault)?.memberCount).toBe(2);
