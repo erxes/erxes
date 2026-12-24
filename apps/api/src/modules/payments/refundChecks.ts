@@ -98,11 +98,14 @@ export const queueRefundCheck = (client: Db, refund: RefundRow, round: number) =
     dedupeKey: `${refund.id}:${round}`,
   });
 
-/** A check for the refund (or its dead-letter handler) is waiting, retrying or running. */
+/**
+ * A check for the refund (or its dead-letter handler) is waiting, retrying or running: pg-boss
+ * orders its job states created, retry, active, then the ended ones from completed on.
+ */
 const checkQueued = sql`exists (
   select 1 from ${sql.identifier(QUEUE_SCHEMA)}.job
   where name in (${refundCheckJob.queue}, ${`${refundCheckJob.queue}.dead`})
-    and state::text in ('created', 'retry', 'active')
+    and state < 'completed'
     and data->'payload'->>'refundId' = ${paymentRefunds.id}
 )`;
 
