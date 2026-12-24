@@ -24,7 +24,12 @@ export const Refund = createSelectSchema(paymentRefunds, {
   reason: true,
   /** `gateway`: sent through it; `manual`: the organisation paid it back itself and recorded it. */
   method: true,
-  /** `pending`: the gateway hasn't finished it; `core.payment.refunded` tells when it succeeded. */
+  /** The gateway's id of it; null when it gave none. */
+  gatewayRefundId: true,
+  /**
+   * `pending`: the gateway hasn't finished it, or gave no clear answer (then `gatewayRefundId` is
+   * null and `settleRefund` ends it); `core.payment.refunded` tells when it succeeded.
+   */
   status: true,
   error: true,
   /** Who asked: a team member (`requestedBy` = user id), a plugin (its name) or `system`. */
@@ -56,3 +61,8 @@ export const RefundRequest = z
   });
 
 export type RefundRequest = z.infer<typeof RefundRequest>;
+
+/** How a refund the gateway gave no clear answer about ended, as its dashboard shows it. */
+export const SettleRefund = z.object({ id: Id, status: Refund.shape.status.exclude(['pending']) });
+
+export type SettleRefund = z.infer<typeof SettleRefund>;

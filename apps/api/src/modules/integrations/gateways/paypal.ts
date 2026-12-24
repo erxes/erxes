@@ -241,6 +241,9 @@ export const paypal = defineIntegration({
         'no refund',
       );
 
+      if (refund.status === 'FAILED' || refund.status === 'CANCELLED')
+        throw new GatewayError(`PayPal answered the refund ${refund.status}`, 400);
+
       if (refund.status !== 'COMPLETED' && refund.status !== 'PENDING')
         throw new GatewayError(`PayPal answered the refund ${refund.status}`);
 

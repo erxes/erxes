@@ -127,6 +127,8 @@ export const auditSentence = (entry: AuditEntry, language: string): string => {
       return `stopped streaming the audit log to ${label}`;
     case 'payment.refunded':
       return `refunded ${refundAmount(metadata, language)} of ${label}${metadata.method === 'manual' ? ' (paid back outside erxes)' : ''}: ${textOf(metadata.reason)}`;
+    case 'payment.refund_failed':
+      return `marked the refund of ${refundAmount(metadata, language)} of ${label} as failed`;
     case 'payment.default_gateway_changed':
       return entry.targetLabel
         ? `made ${entry.targetLabel} the default payment gateway`

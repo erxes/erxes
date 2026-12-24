@@ -1,16 +1,18 @@
-import type { RefundRequest } from '@erxes/core-contract';
+import type { RefundRequest, SettleRefund } from '@erxes/core-contract';
 import { actorOf, caller, type Db, newId, paymentInvoices, paymentRefunds } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { fail, notFound } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
+import { recordAudit } from '~/modules/audit/audit.service';
+import { refused } from '~/modules/integrations/refused';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
 import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
 import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
 import { queueRefundCheck } from './refundChecks';
-import { applyRefund } from './refundState';
+import { applyRefund, endRefund } from './refundState';
 
 const log = logger.child({ component: 'payments' });
 
@@ -122,14 +124,22 @@ const refundPlan = (
   return { money, points, paymentId: invoice.gatewayPaymentId };
 };
 
-/** The gateway's refund; a refusal is the outcome, kept on the refund row. */
+/**
+ * The gateway's refund. A refusal is the outcome, kept on the refund row. Without a clear answer
+ * (a timeout, a server error, an answer nobody can read) the money may have gone back: pending.
+ */
 const gatewayRefund = async (
   invoice: InvoiceRow,
   gateway: GatewayRow,
   input: { paymentId: string; amount: number; note: string; requestId?: string },
 ) => {
+  let asked = false;
+
   try {
     const { payments, client } = await gatewayAt(gateway);
+
+    asked = true;
+
     const result = await payments.refund(client, { ...input, state: invoice.payment });
 
     return {
@@ -138,10 +148,13 @@ const gatewayRefund = async (
       error: null,
     };
   } catch (error) {
-    log.warn({ invoice: invoice.id, err: error }, 'gateway refused a refund');
+    log.warn(
+      { invoice: invoice.id, err: error },
+      'gateway made no refund, or gave no clear answer',
+    );
 
     return {
-      status: 'failed' as const,
+      status: !asked || refused(error) ? ('failed' as const) : ('pending' as const),
       gatewayRefundId: null,
       error: (error instanceof Error ? error.message : String(error)).slice(0, 500),
     };
@@ -163,7 +176,8 @@ const refundsOf = async (client: Db, invoiceId: string) =>
  * payments only — or `manual` to record money paid back outside erxes. A
  * gateway's refusal is kept as a failed refund and changes nothing else: neither
  * part counts. One the gateway hasn't finished is kept pending: what it asks for
- * is held, and booked once the gateway says it succeeded (`refundCheckJob`).
+ * is held, and booked once the gateway says it succeeded (`refundCheckJob`) or,
+ * when the gateway gave no refund to ask about, a member does (`settleRefund`).
  * `pointsAmount` records the money worth of the points it gives back, which the
  * caller reverses once the refund succeeded; points alone are recorded without
  * the gateway.
@@ -211,9 +225,45 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   if (outcome.status === 'succeeded') await applyRefund(client, invoice, refund);
 
-  if (outcome.status === 'pending') await queueRefundCheck(client, refund, 0);
+  if (outcome.status === 'pending' && outcome.gatewayRefundId)
+    await queueRefundCheck(client, refund, 0);
 
   return { refund, invoice: await shownInvoice(client, invoice.id) };
+};
+
+/**
+ * A member says how a refund ended that the gateway never answered for, having looked at the
+ * gateway's own dashboard: it is booked like any other, or its money can be refunded again.
+ */
+export const settleRefund = async (client: Db, input: SettleRefund) => {
+  const [refund] = await client
+    .select()
+    .from(paymentRefunds)
+    .where(eq(paymentRefunds.id, input.id))
+    .limit(1);
+
+  if (!refund) throw notFound('Refund');
+
+  if (refund.status === 'pending' && refund.gatewayRefundId)
+    throw fail('NOT_PENDING', 'The gateway is still working on it: erxes asks it how it ended');
+
+  const { invoice, refund: settled } = await endRefund(client, refund, {
+    status: input.status,
+    error: input.status === 'failed' ? refund.error : null,
+  });
+
+  if (!settled) throw fail('NOT_PENDING', `The refund is ${refund.status}`);
+
+  if (settled.status === 'failed')
+    await recordAudit(client, {
+      action: 'payment.refund_failed',
+      targetType: 'payment_invoice',
+      targetId: refund.invoiceId,
+      targetLabel: invoice.description,
+      metadata: { amount: refund.amount, currency: invoice.currency, reason: refund.reason },
+    });
+
+  return settled;
 };
 
 export const listRefunds = async (client: Db, id: string) => {

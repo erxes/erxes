@@ -11,9 +11,9 @@ import { IntegrationConnection } from './integrations';
 import { InvoiceRequest, RecordedPayment } from './paymentInputs';
 import { MethodShare } from './paymentMethods';
 import { PayerInstructions } from './paymentPayer';
-import { Refund, RefundRequest } from './paymentRefunds';
+import { Refund, RefundRequest, SettleRefund } from './paymentRefunds';
 
-export { Refund, RefundRequest } from './paymentRefunds';
+export { Refund, RefundRequest, SettleRefund } from './paymentRefunds';
 
 // The inputs live in ./paymentInputs; this module keeps giving them to those who import them
 // from `@erxes/core-contract/payments`.
@@ -213,7 +213,7 @@ export const paymentsContract = {
       successStatus: 201,
       summary: 'Refund an invoice',
       description:
-        'Give money back for a paid invoice (all the money that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. `pointsAmount` is the money worth of the points it gives back, up to what points paid and was not given back yet (409 NOT_REFUNDABLE past it); `refundedAmount` counts both, and the receipt is restated. Points alone (`amount` 0) are recorded without the gateway. Refund first, then give the points back with `loyalty.reverse` once the refund succeeded: a refused refund is kept as failed and records neither part, and its `dedupeKey` answers it again, so a retry takes a new one. One the gateway has not finished is `pending`: its amount is held until then, and `core.payment.refunded` follows once it succeeded. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
+        'Give money back for a paid invoice (all the money that is left unless `amount`). Through the gateway, or `manual` to record a refund made outside erxes. `pointsAmount` is the money worth of the points it gives back, up to what points paid and was not given back yet (409 NOT_REFUNDABLE past it); `refundedAmount` counts both, and the receipt is restated. Points alone (`amount` 0) are recorded without the gateway. Refund first, then give the points back with `loyalty.reverse` once the refund succeeded: a refused refund is kept as failed and records neither part, and its `dedupeKey` answers it again, so a retry takes a new one. One the gateway has not finished, or gave no clear answer about, is `pending`: its amount is held until then, and `core.payment.refunded` follows once it succeeded. 409 NOT_REFUNDABLE / PARTIAL_NOT_SUPPORTED',
     })
     .input(RefundRequest)
     .output(z.object({ refund: Refund, invoice: Invoice })),
@@ -226,6 +226,16 @@ export const paymentsContract = {
     })
     .input(z.object({ id: Id }))
     .output(listOf(Refund)),
+  settleRefund: base
+    .route({
+      method: 'POST',
+      path: '/payments/refunds/{id}/settle',
+      summary: 'Settle a refund',
+      description:
+        'Say how a refund ended that the gateway gave no clear answer about (a timeout, a server error), after looking in its own dashboard. `succeeded` books it on the invoice and publishes `core.payment.refunded`; `failed` lets its amount be refunded again. 409 NOT_PENDING once it has ended, or while the gateway is still working on it',
+    })
+    .input(SettleRefund)
+    .output(Refund),
   settings: base
     .route({
       method: 'GET',

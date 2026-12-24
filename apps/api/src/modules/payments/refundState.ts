@@ -60,7 +60,10 @@ export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: Refun
   return updated;
 };
 
-/** Ends a pending refund, once: succeeded and booked on its invoice, or failed with nothing booked. */
+/**
+ * Ends a pending refund, once: succeeded and booked on its invoice, or failed with nothing
+ * booked. No refund comes back when it wasn't pending any more.
+ */
 export const endRefund = async (
   client: Db,
   pending: RefundRow,
@@ -76,4 +79,6 @@ export const endRefund = async (
     .returning();
 
   if (refund?.status === 'succeeded') await applyRefund(client, invoice, refund);
+
+  return { invoice, refund };
 };

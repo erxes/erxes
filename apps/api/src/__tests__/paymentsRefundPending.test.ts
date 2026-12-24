@@ -16,8 +16,8 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
 
   const t = useTwoOrgs();
 
-  /** A paid invoice of 1,000 whose gateway leaves refunds pending; `refundId` says how they end. */
-  const paidInvoice = async (reference: string, refundId: string) => {
+  /** A paid invoice of 1,000; `state` says what the test gateway does with its refunds. */
+  const paidWith = async (reference: string, state: Record<string, unknown>) => {
     const { id } = await t.hr().payments.createInvoice({
       amount: 1000,
       description: reference,
@@ -28,11 +28,15 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     await t.owner().payments.payTestInvoice({ id });
     await adminDb()
       .update(paymentInvoices)
-      .set({ payment: { testPaid: true, testRefundPending: refundId } })
+      .set({ payment: { testPaid: true, ...state } })
       .where(eq(paymentInvoices.id, id));
 
     return id;
   };
+
+  /** Its gateway leaves refunds pending; `refundId` says how they end. */
+  const paidInvoice = (reference: string, refundId: string) =>
+    paidWith(reference, { testRefundPending: refundId });
 
   const announced = async (id: string) =>
     (await t.owner().events.list({ type: 'core.payment.refunded' })).data.filter(
@@ -124,5 +128,57 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     );
 
     expect(rows).toHaveLength(2);
+  });
+
+  it('holds the money of a refund without a clear answer until a member settles it', async () => {
+    const id = await paidWith('timed out', { testRefundTimesOut: true });
+    const { refund } = await t.hr().payments.refund({ id, reason: 'Returned', dedupeKey: 'r1' });
+
+    expect(refund).toMatchObject({
+      status: 'pending',
+      gatewayRefundId: null,
+      error: 'The test gateway did not answer',
+    });
+    await expect(t.hr().payments.refund({ id, reason: 'again' })).rejects.toMatchObject({
+      code: 'NOT_REFUNDABLE',
+    });
+
+    // Only who may refund settles one, in their own organisation.
+    await expect(
+      t.other().payments.settleRefund({ id: refund.id, status: 'succeeded' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    // The money never went back: it can be refunded again.
+    expect(
+      await t.owner().payments.settleRefund({ id: refund.id, status: 'failed' }),
+    ).toMatchObject({
+      status: 'failed',
+      error: 'The test gateway did not answer',
+    });
+    expect(await announced(id)).toEqual([]);
+
+    const second = await t.hr().payments.refund({ id, reason: 'Once more' });
+
+    expect(second.refund.status).toBe('pending');
+    expect(
+      await t.owner().payments.settleRefund({ id: second.refund.id, status: 'succeeded' }),
+    ).toMatchObject({ status: 'succeeded', error: null });
+    expect(await t.hr().payments.getInvoice({ id })).toMatchObject({
+      status: 'refunded',
+      refundedAmount: 1000,
+    });
+    expect(await announced(id)).toHaveLength(1);
+    await expect(
+      t.owner().payments.settleRefund({ id: second.refund.id, status: 'failed' }),
+    ).rejects.toMatchObject({ code: 'NOT_PENDING' });
+  });
+
+  it('leaves a refund the gateway is still working on to the gateway', async () => {
+    const id = await paidInvoice('works on it', 'refund_waits');
+    const { refund } = await t.hr().payments.refund({ id, reason: 'Returned' });
+
+    await expect(
+      t.owner().payments.settleRefund({ id: refund.id, status: 'failed' }),
+    ).rejects.toMatchObject({ code: 'NOT_PENDING' });
   });
 });

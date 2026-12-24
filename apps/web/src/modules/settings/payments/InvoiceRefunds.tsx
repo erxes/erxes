@@ -1,0 +1,95 @@
+import type { Invoice, Refund } from '@erxes/core-contract';
+import { messageOf, orpc } from '@erxes/core-contract/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Badge, Button, RelativeDateDisplay, useMoney, useToast } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { QueryState } from '~/components/QueryState';
+import { useCan } from '~/modules/auth/session';
+import { REFUND_BADGE } from './invoiceStatus';
+
+/** How a refund ended that the gateway never answered for, as its own dashboard shows it. */
+const SettleRefund = ({ refund }: { refund: Refund }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'payments' });
+  const { toast } = useToast();
+  const client = useQueryClient();
+
+  const settle = useMutation(
+    orpc.payments.settleRefund.mutationOptions({
+      onSuccess: () => client.invalidateQueries({ queryKey: orpc.payments.key() }),
+      onError: (error) =>
+        toast({
+          variant: 'destructive',
+          title: t('settle-failed', 'Could not settle the refund'),
+          description: messageOf(error),
+        }),
+    }),
+  );
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="w-full text-xs text-muted-foreground">
+        {t('settle-hint', 'The gateway gave no clear answer. How does its dashboard show it?')}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={settle.isPending}
+        onClick={() => settle.mutate({ id: refund.id, status: 'succeeded' })}
+      >
+        {t('settle-succeeded', 'Paid back')}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={settle.isPending}
+        onClick={() => settle.mutate({ id: refund.id, status: 'failed' })}
+      >
+        {t('settle-not-refunded', 'Not paid back')}
+      </Button>
+    </div>
+  );
+};
+
+/** What was paid back of an invoice, and what the gateway hasn't answered for. */
+export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'payments' });
+  const can = useCan();
+  const money = useMoney();
+  const refunds = useQuery(orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }));
+
+  return (
+    <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
+      {({ data }) => (
+        <ul className="divide-y rounded-lg border text-sm">
+          {data.map((item) => (
+            <li key={item.id} className="space-y-2 p-2">
+              <div className="flex items-center gap-2">
+                <Badge variant={REFUND_BADGE[item.status]}>
+                  {t(`refund-status.${item.status}`, item.status)}
+                </Badge>
+                <span className="font-medium">{money(item.amount, invoice.currency)}</span>
+                {item.pointsAmount !== null && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {t('refund-points', '+ {{amount}} in points', {
+                      amount: money(item.pointsAmount, invoice.currency),
+                    })}
+                  </span>
+                )}
+                <span className="truncate text-muted-foreground">{item.error ?? item.reason}</span>
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {item.method === 'manual' ? t('manual', 'manual') : t('via-gateway', 'gateway')} ·{' '}
+                  <RelativeDateDisplay value={item.createdAt} render={<span />}>
+                    <RelativeDateDisplay.Value value={item.createdAt} />
+                  </RelativeDateDisplay>
+                </span>
+              </div>
+              {item.status === 'pending' && !item.gatewayRefundId && can('payments.refund') && (
+                <SettleRefund refund={item} />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </QueryState>
+  );
+};
