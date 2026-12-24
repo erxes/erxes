@@ -27,8 +27,8 @@ const answer = async (request: Request) => {
   if (pathname === '/core/v1/roles')
     return Response.json({
       data: [
-        { key: 'owner', name: 'Owner', permissions: ['*'], grantablePermissions: ['*'] },
-        { key: 'member', name: 'Member', permissions: ['contacts.view'], grantablePermissions: [] },
+        { key: 'owner', name: 'Owner', permissions: ['*'] },
+        { key: 'member', name: 'Member', permissions: ['contacts.view'] },
       ],
     });
 

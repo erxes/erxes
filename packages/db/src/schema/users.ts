@@ -41,21 +41,12 @@ export const roles = pgTable(
       .array()
       .default(sql`'{}'::text[]`)
       .notNull(),
-    /** Actions this role can give to other team members. */
-    grantablePermissions: text()
-      .array()
-      .default(sql`'{}'::text[]`)
-      .notNull(),
     builtin: boolean().default(false).notNull(),
     createdAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.orgId, table.key], name: 'core_roles_pkey' }),
-    check(
-      'core_roles_grantable_subset',
-      sql`'*' = ANY(${table.permissions}) OR ${table.permissions} @> ${table.grantablePermissions}`,
-    ),
     foreignKey({
       columns: [table.orgId],
       foreignColumns: [organizations.id],
