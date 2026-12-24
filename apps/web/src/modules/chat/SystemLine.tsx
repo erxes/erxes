@@ -7,6 +7,7 @@ import {
   IconLink,
   IconLinkOff,
   IconPencil,
+  IconPhoto,
   IconSpeakerphone,
   IconUserMinus,
   IconUserPlus,
@@ -17,12 +18,13 @@ import { PROVIDERS } from './providers';
 
 /** Each line's mark and its English words (`line-<word>` in the chat locales). */
 const LINES = {
-  created: { icon: IconHash, text: '{{who}} created the channel' },
+  created: { icon: IconHash, text: '{{who}} started this chat' },
   joined: { icon: IconUserPlus, text: '{{who}} joined' },
   left: { icon: IconDoorExit, text: '{{who}} left' },
   added: { icon: IconUserPlus, text: '{{who}} added {{people}}' },
   removed: { icon: IconUserMinus, text: '{{who}} removed {{people}}' },
-  renamed: { icon: IconPencil, text: '{{who}} renamed the channel to #{{detail}}' },
+  renamed: { icon: IconPencil, text: '{{who}} renamed it to {{detail}}' },
+  photo: { icon: IconPhoto, text: '{{who}} changed the picture' },
   topic: { icon: IconSpeakerphone, text: '{{who}} set the topic: {{detail}}' },
   archived: { icon: IconArchive, text: '{{who}} archived the channel' },
   restored: { icon: IconArrowBackUp, text: '{{who}} restored the channel' },

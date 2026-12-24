@@ -24,6 +24,12 @@ export interface ChatSection {
   locator: { steps: number[]; label: string };
 }
 
+/** A voice message's length, and how loud it is along the way (0–100), drawn as its waveform. */
+export interface ChatVoice {
+  seconds: number;
+  wave: number[];
+}
+
 /** A file an AI employee made with its answer: a report, a CSV table or a Markdown document. */
 export interface ChatArtifact {
   format: (typeof ASSISTANT_ARTIFACT_FORMATS)[number];

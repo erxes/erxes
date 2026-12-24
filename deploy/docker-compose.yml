@@ -22,6 +22,7 @@ x-api-env: &api-env
   CORE_ENCRYPTION_KEY_FILE: /run/secrets/core_encryption_key
   CORE_SIGNING_KEY_FILE: /run/secrets/core_signing_key
   CORE_SETUP: ${CORE_SETUP:-true}
+  ORG_SWITCHER: ${ORG_SWITCHER:-false}
   FILES_STORAGE: ${FILES_STORAGE:-local}
   FILES_LOCAL_DIR: /app/data/files
   # Unset: SMTP when EMAIL_SMTP_URL is set, else nothing is delivered (Settings › Integrations › Email sending).

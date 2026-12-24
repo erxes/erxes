@@ -14,6 +14,7 @@ import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { callerCan } from '~/http/access';
 import { fail } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
+import { lastMessageFor } from './messageBrief';
 
 /** Members with this run every channel (announcement and role-limited ones, bridges). */
 export const MANAGE_ALL = 'chat.manage';
@@ -57,7 +58,7 @@ const unread = (onlyMentions: boolean) => {
     WHERE ${chatMessages.channelId} = ${chatChannels.id}
       AND ${chatMessages.kind} = 'message' AND ${chatMessages.deletedAt} IS NULL
       AND ${chatMessages.userId} IS DISTINCT FROM ${userId}
-      AND ${chatMessages.createdAt} > coalesce(${mine.lastReadAt}, ${mine.joinedAt}) ${which}
+      AND ${chatMessages.createdAt} > greatest(coalesce(${mine.lastReadAt}, ${mine.joinedAt}), ${mine.clearedAt}) ${which}
   ) END`;
 };
 
@@ -89,6 +90,9 @@ const selectChannels = (client: Db) => {
         lastReadAt: mine.lastReadAt,
         starred: mine.starred,
         hidden: mine.hidden,
+        markedUnread: mine.markedUnread,
+        mutedUntil: mine.mutedUntil,
+        clearedAt: mine.clearedAt,
         categoryId: mine.categoryId,
         joinedAt: mine.joinedAt,
       },
@@ -96,6 +100,7 @@ const selectChannels = (client: Db) => {
       unreadCount: unread(false),
       mentionCount: unread(true),
       people: people(),
+      lastMessage: lastMessageFor(mine),
       bridges: bridgeProviders(),
       canManage,
       canPost: sql<boolean>`(${chatChannels.archivedAt} IS NULL AND ${mine.userId} IS NOT NULL
@@ -112,15 +117,10 @@ export type ChannelRow = Awaited<ReturnType<typeof selectChannels>>[number];
 
 const recentFirst = sql`coalesce(${chatChannels.lastMessageAt}, ${chatChannels.createdAt}) DESC`;
 
-/** The caller's conversations: channels they are in, and direct ones they haven't hidden. */
-export const listMyChannels = (client: Db) =>
+/** The caller's conversations: the ones in their list, or the ones they hid. */
+export const listMyChannels = (client: Db, hidden: boolean) =>
   wholeList((limit) =>
-    selectChannels(client)
-      .where(
-        sql`${mine.userId} IS NOT NULL AND (${chatChannels.kind} = 'channel' OR NOT ${mine.hidden})`,
-      )
-      .orderBy(recentFirst)
-      .limit(limit),
+    selectChannels(client).where(eq(mine.hidden, hidden)).orderBy(recentFirst).limit(limit),
   );
 
 /** Public channels the caller may find, joined or not. */

@@ -4,12 +4,14 @@ import {
   ChatChannel,
   ChatChannelFields,
   ChatChannelMember,
+  ChatGroupName,
   ChatMemberRole,
   ChatNotifyLevel,
+  ChatPerson,
   ChatSettings,
   ChatSettingsChanges,
 } from './chatShapes';
-import { Id, isoDate, listOf } from './common';
+import { Id, isoDate, listOf, QueryBoolean } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
 const { CHANNEL_ARCHIVED, DEFAULT_CHANNEL } = ERRORS;
@@ -34,8 +36,9 @@ export const chatContract = {
       path: '/chat/channels',
       summary: 'List my conversations',
       description:
-        "The caller's channels and direct conversations, most recent first, with unread counts. The organisation's default channel is made, and the caller put in it, on the first call",
+        "The caller's channels, groups and direct conversations, most recent first, with unread counts; `hidden` lists the ones they put away instead. The organisation's default channel is made, and the caller put in it, on the first call",
     })
+    .input(z.object({ hidden: QueryBoolean.optional() }))
     .output(listOf(ChatChannel)),
   browse: base
     .route({
@@ -47,7 +50,7 @@ export const chatContract = {
     .input(
       z.object({
         search: z.string().trim().max(80).optional(),
-        archived: z.boolean().optional(),
+        archived: QueryBoolean.optional(),
       }),
     )
     .output(listOf(ChatChannel)),
@@ -81,7 +84,7 @@ export const chatContract = {
       path: '/chat/channels/{id}',
       summary: 'Change a channel',
       description:
-        "Its owners and admins rename it and change its topic, who may post and who may find it; `isDefault` makes a public channel the one everyone is in (chat.manage), members joining it the next time they open chat. 409 CHANNEL_ARCHIVED when it's archived",
+        "Its owners and admins rename it and change its topic, picture, who may post and who may find it; in a group anyone changes the name, topic, description and picture; `isDefault` makes a public channel the one everyone is in (chat.manage), members joining it the next time they open chat. 409 CHANNEL_ARCHIVED when it's archived",
     })
     .input(
       ChatChannelFields.extend({ id: Id, isDefault: z.literal(true).optional() }).refine(
@@ -120,6 +123,32 @@ export const chatContract = {
     })
     .input(z.object({ userIds: z.array(Id).min(1).max(8) }))
     .output(ChatChannel),
+  createGroup: base
+    .route({
+      method: 'POST',
+      path: '/chat/groups',
+      successStatus: 201,
+      summary: 'Create a group chat',
+      description:
+        'A named conversation of the caller’s own people, seen by nobody else. The caller owns it; anyone in it renames it and adds people',
+    })
+    .input(
+      ChatChannelFields.pick({ photoFileId: true }).extend({
+        name: ChatGroupName,
+        userIds: z.array(Id).min(1).max(249),
+      }),
+    )
+    .output(ChatChannel),
+  clear: base
+    .route({
+      method: 'POST',
+      path: '/chat/channels/{id}/clear',
+      summary: 'Clear a conversation for me',
+      description:
+        'The caller no longer sees the messages written so far; everyone else keeps them. With `hide`, it also leaves their list until someone writes',
+    })
+    .input(ChannelId.extend({ hide: z.boolean().optional() }))
+    .output(ChatChannel),
   join: base
     .route({
       method: 'POST',
@@ -133,12 +162,22 @@ export const chatContract = {
     .route({
       method: 'POST',
       path: '/chat/channels/{id}/leave',
-      summary: 'Leave a channel',
+      summary: 'Leave a channel or group',
       description:
-        "409 DEFAULT_CHANNEL for the default channel; a channel's last owner hands it on first (400 INVALID_INPUT)",
+        "`silent` leaves without a line in the conversation. 409 DEFAULT_CHANNEL for the default channel; a channel's last owner hands it on first (400 INVALID_INPUT), a group's passes to whoever has been in it longest, and a group nobody is left in is deleted",
     })
-    .input(ChannelId)
+    .input(ChannelId.extend({ silent: z.boolean().optional() }))
     .output(ok),
+  people: base
+    .route({
+      method: 'GET',
+      path: '/chat/people',
+      summary: 'List who I can chat with',
+      description:
+        'The active members and AI employees of the organisation by name, whether or not they have opened chat',
+    })
+    .input(z.object({}))
+    .output(listOf(ChatPerson)),
   members: base
     .route({
       method: 'GET',
@@ -183,13 +222,15 @@ export const chatContract = {
       path: '/chat/channels/{id}/me',
       summary: 'Set how I follow a conversation',
       description:
-        'Star it, hide a direct conversation, choose what to be notified of, or file it under one of my categories (null takes it out)',
+        'Pin it (`starred`), hide it until a new message, mark it unread, choose what to be notified of, silence it until `mutedUntil` (null ends it), or file it under one of my categories (null takes it out)',
     })
     .input(
       ChannelId.extend({
         notify: ChatNotifyLevel.optional(),
         starred: z.boolean().optional(),
         hidden: z.boolean().optional(),
+        markedUnread: z.boolean().optional(),
+        mutedUntil: z.iso.datetime().nullable().optional(),
         categoryId: Id.nullable().optional(),
       }).refine(someChange, 'nothing to update'),
     )
