@@ -280,5 +280,24 @@
   "view": "Saved view",
   "view-pick": "Pick a saved view",
   "views-customers": "Customers",
-  "views-leads": "Leads"
+  "views-leads": "Leads",
+  "table": {
+    "label": "Table",
+    "row-above": "Row above",
+    "row-below": "Row below",
+    "delete-row": "Delete row",
+    "column-left": "Column left",
+    "column-right": "Column right",
+    "delete-column": "Delete column",
+    "delete": "Delete table",
+    "background": "Background color",
+    "no-color": "No color",
+    "scope": {
+      "label": "Paint",
+      "cell": "Cell",
+      "row": "Row",
+      "column": "Column",
+      "table": "Table"
+    }
+  }
 }
