@@ -73,7 +73,18 @@ describe('customers for plugins (find or create)', () => {
 
     const main = await t.owner().customers.create({ firstName: 'Nara', phones: ['95550011'] });
 
-    expect((await byPhone('95550011')).customer.id).toBe(main.id);
+    for (const phone of ['95550011', '+97695550011', '97695550011'])
+      expect((await byPhone(phone)).customer.id).toBe(main.id);
+
+    await t.owner().customers.create({
+      firstName: 'Tsetseg',
+      primaryPhone: '93330001',
+      phones: ['93330001', '+97693332211'],
+    });
+
+    const holder = await t.owner().customers.create({ firstName: 'Bat', phones: ['93332211'] });
+
+    expect((await byPhone('+97693332211')).customer.id).toBe(holder.id);
 
     const wife = await t
       .owner()

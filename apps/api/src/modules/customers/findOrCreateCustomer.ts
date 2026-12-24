@@ -57,6 +57,7 @@ const findByContact = async (
     .orderBy(
       sql`coalesce(${customers.primaryEmail} = ${email ?? ''}, false) DESC`,
       sql`coalesce(${customers.primaryPhone} = ${phone ?? ''}, false) DESC`,
+      sql`coalesce(${inArray(customers.primaryPhone, spellings)}, false) DESC`,
       sql`${phone ?? ''} = any(${customers.phones}) DESC`,
       asc(customers.createdAt),
       asc(customers.id),
@@ -82,7 +83,7 @@ export const findOrCreateCustomer = async (client: Db, input: Contact) => {
 
   await lockKeys(client, [
     ...(email ? [`customer:${orgId}:email:${email}`] : []),
-    ...spellings.slice(0, 1).map((spelling) => `customer:${orgId}:phone:${spelling}`),
+    ...spellings.map((spelling) => `customer:${orgId}:phone:${spelling}`),
   ]);
 
   // A name alone matches nobody: names repeat, so it always makes a new customer.
