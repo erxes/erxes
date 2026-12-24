@@ -93,8 +93,12 @@ describe('card gateway drivers', () => {
 
     const paypal = fakeGateway([
       ['/v1/oauth2/token', { access_token: 'pp', expires_in: 3000 }],
+      // Before '/capture', which its URL (/captures/CAP-1/refund) contains too.
+      [
+        '/refund',
+        { id: 'R-1', status: 'COMPLETED', amount: { value: '2.50', currency_code: 'USD' } },
+      ],
       ['/capture', captured],
-      ['/refund', { id: 'R-1' }],
       ['GET /v2/checkout/orders/O-1', { id: 'O-1', status: 'APPROVED' }],
       [
         'POST /v2/checkout/orders',
