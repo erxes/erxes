@@ -98,25 +98,11 @@ export const updateMobileAmount = async (
     return;
   }
 
-  if (paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))) {
-    const paidAmount = (existing.paidAmounts || []).reduce(
-      (sum, i) => sum + Number(i.amount),
-      (existing.cashAmount || 0) + (existing.mobileAmount || 0),
-    );
+  const alreadyRecorded = paymentParams.every((payData) =>
+    recordedInvoiceIds.has(payData._id),
+  );
 
-    // Recorded but never settled: settle it, or it never reaches sales
-    if (Math.round(existing.totalAmount) === Math.round(paidAmount)) {
-      await prepareSettlePayment(subdomain, models, existing, conf, {
-        _id: existing._id,
-        billType: existing.billType || BILL_TYPES.CITIZEN,
-        registerNumber: existing.registerNumber,
-      });
-    }
-
-    return;
-  }
-
-  for (const payData of paymentParams) {
+  for (const payData of alreadyRecorded ? [] : paymentParams) {
     const { contentTypeId, amount, _id } = payData;
     const { posToken } = payData.data;
 
@@ -172,7 +158,19 @@ export const updateMobileAmount = async (
     billType,
     registerNumber,
   });
-  if (Math.round(totalAmount) === Math.round(sumMobileAmount)) {
+
+  // Recorded by the webshop but never settled: settle it here, or it never
+  // reaches sales
+  const recordedAmount = alreadyRecorded
+    ? (order.paidAmounts || []).reduce(
+        (sum, i) => sum + Number(i.amount),
+        order.cashAmount || 0,
+      )
+    : 0;
+
+  if (
+    Math.round(totalAmount) === Math.round(sumMobileAmount + recordedAmount)
+  ) {
     if (
       (billType === BILL_TYPES.ENTITY && registerNumber) ||
       billType === BILL_TYPES.CITIZEN ||

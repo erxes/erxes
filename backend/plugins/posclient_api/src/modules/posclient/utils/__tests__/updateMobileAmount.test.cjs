@@ -8,7 +8,7 @@ const ts = require('typescript');
 const BILL_TYPES = { CITIZEN: '1', ENTITY: '3', INNER: '9' };
 
 // Runs updateMobileAmount on one in-memory order
-async function run(orderFields) {
+async function run(orderFields, ebarimtConfig = {}) {
   const filename = path.resolve(__dirname, '../../utils.ts');
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: {
@@ -41,6 +41,7 @@ async function run(orderFields) {
       checkOrderStatus: (o) => {
         if (o.paidDate) throw new Error('Order is already paid');
       },
+      prepareEbarimtData: async () => ({}),
       // same rule as the real one: everything paid must equal the total
       validateOrderPayment: (o) => {
         const paid =
@@ -64,12 +65,21 @@ async function run(orderFields) {
   });
 
   const models = {
-    Configs: { findOne: async () => ({ token: 'token' }) },
+    Configs: { findOne: async () => ({ token: 'token', ebarimtConfig }) },
     OrderItems: { find: () => ({ lean: async () => [] }) },
+    // eBarimt accepts everything, so only the code's own checks can refuse
+    PutResponses: {
+      putData: async () => ({ putData: { status: 'SUCCESS' } }),
+    },
     Orders: {
       findOne: () => ({ lean: async () => ({ ...order }) }),
       getOrder: async () => ({ ...order }),
-      updateOne: async (_selector, { $set }) => Object.assign(order, $set),
+      updateOne: async (_selector, { $set, $addToSet }) => {
+        Object.assign(order, $set);
+        if ($addToSet) {
+          order.mobileAmounts = [$addToSet.mobileAmounts];
+        }
+      },
     },
   };
 
@@ -93,7 +103,7 @@ test('settles an order whose payment the webshop recorded but did not settle', a
   const { order, sent } = await run({ paidAmounts: recorded() });
 
   assert.ok(order.paidDate);
-  assert.equal(order.mobileAmount, undefined); // not recorded twice
+  assert.equal(order.mobileAmount, 0); // not recorded twice
   assert.equal(sent.length, 1);
   assert.equal(sent[0].action, 'createOrUpdateOrders');
   assert.ok(sent[0].input.order.paidDate);
@@ -113,4 +123,22 @@ test('does not settle a recorded payment that does not cover the total', async (
 
   assert.equal(order.paidDate, undefined);
   assert.equal(sent.length, 0);
+});
+
+test('does not settle a company receipt without a register number', async () => {
+  const { order, sent } = await run(
+    { paidAmounts: recorded(), billType: BILL_TYPES.ENTITY },
+    { districtCode: '0101', companyRD: '1234567', merchantTin: '12345678901' },
+  );
+
+  assert.equal(order.paidDate, undefined);
+  assert.equal(sent.length, 0);
+});
+
+test('records and settles a payment the webshop did not record', async () => {
+  const { order, sent } = await run({ paidAmounts: [] });
+
+  assert.equal(order.mobileAmount, 178000);
+  assert.ok(order.paidDate);
+  assert.equal(sent.length, 1);
 });

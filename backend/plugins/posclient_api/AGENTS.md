@@ -262,9 +262,11 @@
 - An order whose invoice is already paid is never cancelled, even before the
   payment is recorded on it (`cancelPosOrder` asks payment first).
 - A payment callback (`updateMobileAmount`) does nothing for an order that is
-  already paid or already has that invoice in `paidAmounts` (`_id` or
-  `info.invoiceId`), so a shop's own recording and the callback never count
-  one payment twice.
+  already paid. When the order already has that invoice in `paidAmounts` (`_id`
+  or `info.invoiceId`), the callback does not record it again, so a shop's own
+  recording and the callback never count the same payment twice; it only settles
+  the order if the recorded payments cover the total (the shop recorded the
+  payment but never settled).
 - Any successful receipt, including inactive originals and return rows,
   forbids deletion. Unresolved receipt requests must be reconciled first.
 - eBarimt return failure leaves order payment/status unchanged. Successful
