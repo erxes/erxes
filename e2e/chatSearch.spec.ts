@@ -1,27 +1,24 @@
 import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
-import { signInAsNewMember } from './newMember';
+
+/** More messages than the 50 a conversation opens with. */
+const LATER = 52;
 
 test('search finds a message far back in any chat, and a tick tells when it was read', async ({
   page,
   api,
-  browser,
+  playwright,
   baseURL,
 }) => {
   const tag = unique();
   const name = `Site C ${tag}`;
-  const mia = await signInAsNewMember(browser, api);
-
-  await expect(mia.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
-  const miaApi = coreClient(mia.request, baseURL);
-  const { user } = await miaApi.auth.me();
-  const { id: channelId } = await api.chat.createGroup({ name, userIds: [user.id] });
+  const reader = `Nomin ${tag}`;
+  const account = { email: `member-${tag}@e2e.test`, password: `Ss-${unique()}${unique()}-1` };
+  const { id: userId } = await api.users.invite({ ...account, fullName: reader, role: 'member' });
+  const { id: channelId } = await api.chat.createGroup({ name, userIds: [userId] });
   const send = (body: string) => api.chatMessages.send({ channelId, body });
 
   await send(`The crane key is ${tag}`);
-
-  // More than the page a conversation opens with.
-  for (const batch of [0, 1, 2, 3, 4, 5])
-    await Promise.all(Array.from({ length: 10 }, (_, index) => send(`Load ${batch}${index}`)));
+  await Promise.all(Array.from({ length: LATER }, (_, index) => send(`Load ${index}`)));
 
   const last = await send('Done for today');
 
@@ -46,8 +43,19 @@ test('search finds a message far back in any chat, and a tick tells when it was 
   const sent = dock.locator(`#message-${last.id}`);
 
   await expect(sent.getByText('Sent', { exact: true })).toBeAttached();
-  await miaApi.chat.markRead({ id: channelId });
-  await expect(sent.getByText('Read by Mia Member')).toBeAttached({ timeout: 20_000 });
+
+  const request = await playwright.request.newContext({
+    baseURL,
+    storageState: { cookies: [], origins: [] },
+  });
+
+  const member = coreClient(request, baseURL);
+
+  await member.auth.signIn(account);
+  await member.chat.markRead({ id: channelId });
+  await request.dispose();
+  // The open chat asks again every 15 seconds; opened anew, at once.
+  await page.reload();
+  await expect(sent.getByText(`Read by ${reader}`)).toBeAttached();
   await expectAccessible(page);
-  await mia.context().close();
 });
