@@ -68,6 +68,57 @@ test('a member writes an email broadcast, sends it to a filter and reads its num
   await expectAccessible(page);
 });
 
+test('a member adds a table to an email, grows it and paints a row', async ({ page, api }) => {
+  const { id } = await api.broadcasts.create({ name: `Table ${unique()}`, channel: 'email' });
+
+  await page.goto(`/broadcasts/${id}`);
+  const message = page.getByRole('group', { name: 'Message', exact: true });
+
+  await message.getByRole('textbox', { name: 'Message', exact: true }).click();
+  await page.keyboard.type('/table');
+  await page.getByText('Add a table.').click();
+
+  // Tab goes to the next cell, and past the last one adds a row.
+  for (const text of ['Product', 'Size', 'Price', 'Tea', '100 g', '8,500', 'Jam', '1 l', '9,000']) {
+    await page.keyboard.type(text);
+    await page.keyboard.press('Tab');
+  }
+
+  await page.keyboard.type('Honey');
+  await expect(message.getByRole('row')).toHaveCount(4);
+
+  const toolbar = message.getByRole('toolbar', { name: 'Table' });
+
+  await toolbar.getByRole('button', { name: 'Column right' }).click();
+  await expect(message.getByRole('columnheader')).toHaveCount(4);
+  await page.keyboard.press('Tab');
+  await toolbar.getByRole('button', { name: 'Delete column' }).click();
+  await expect(message.getByRole('columnheader')).toHaveCount(3);
+  await toolbar.getByRole('button', { name: 'Background color' }).click();
+  await page.getByRole('button', { name: 'Row', exact: true }).click();
+  await page.getByRole('button', { name: '#f0fdf4' }).click();
+  await expectAccessible(page);
+
+  // The arrow leaves the table, where text goes on.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.type('See you soon');
+  await expect(toolbar).toBeHidden();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  const preview = page.getByRole('document', { name: 'Preview' });
+
+  await expect(preview.getByText('See you soon')).toBeVisible();
+  await expect(preview.getByRole('cell', { name: 'Honey' })).toHaveCSS(
+    'background-color',
+    'rgb(240, 253, 244)',
+  );
+  await expect(preview.getByRole('columnheader', { name: 'Price' })).toHaveCSS(
+    'color',
+    'rgb(17, 24, 39)',
+  );
+  await expectAccessible(page);
+});
+
 test('a member keeps an email’s message as a template and starts another email from it', async ({
   page,
   api,
