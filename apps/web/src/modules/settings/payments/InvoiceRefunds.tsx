@@ -57,6 +57,7 @@ export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
+
   const refunds = useQuery({
     ...orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }),
     // A pending refund may end in the background: look again until none is left.
