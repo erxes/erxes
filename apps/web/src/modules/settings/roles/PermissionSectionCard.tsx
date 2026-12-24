@@ -6,20 +6,19 @@ import { countGranted, type PermissionGroup, type PermissionSection } from './pe
 
 export type Access = {
   granted: Set<string>;
-  giving: Set<string>;
   editable: boolean;
+  /** Members give only what they have themselves. */
   canGive: (action: string) => boolean;
-  onChange: (actions: string[], on: boolean, give?: boolean) => void;
+  onChange: (actions: string[], on: boolean) => void;
 };
 
 export const columns =
-  'grid grid-cols-[minmax(0,1fr)_20%_26%] items-center gap-1 px-2 sm:grid-cols-[minmax(0,1fr)_18%_24%] sm:px-4';
+  'grid grid-cols-[minmax(0,1fr)_26%] items-center gap-1 px-2 sm:grid-cols-[minmax(0,1fr)_20%] sm:px-4';
 
 const PermissionRow = ({ permission, access }: { permission: PermissionInfo; access: Access }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
   const { action, label, description, ownerOnly } = permission;
-  const { granted, giving, editable, canGive, onChange } = access;
-  const enabled = granted.has(action);
+  const { granted, editable, canGive, onChange } = access;
   const locked = !editable || !canGive(action);
   const hint = editable && !canGive(action) ? t('outside-limit') : undefined;
 
@@ -33,36 +32,22 @@ const PermissionRow = ({ permission, access }: { permission: PermissionInfo; acc
         {description && <p className="text-xs text-muted-foreground">{description}</p>}
       </div>
       {ownerOnly ? (
-        <div className="col-span-2 text-center">
+        <div className="text-center">
           <Badge variant="secondary">{t('owner-only')}</Badge>
         </div>
       ) : (
-        <>
-          <div
-            className="mx-auto flex size-9 items-center justify-center rounded-md hover:bg-muted"
-            title={hint}
-          >
-            <Checkbox
-              className="relative cursor-pointer after:absolute after:-inset-2"
-              checked={enabled}
-              disabled={locked}
-              aria-label={t('can-do') + ' — ' + label}
-              onCheckedChange={(on) => onChange([action], on)}
-            />
-          </div>
-          <div
-            className="mx-auto flex size-9 items-center justify-center rounded-md hover:bg-muted"
-            title={hint ?? (!enabled ? t('requires-do') : undefined)}
-          >
-            <Checkbox
-              className="relative cursor-pointer after:absolute after:-inset-2"
-              checked={giving.has(action)}
-              disabled={locked || !enabled}
-              aria-label={t('can-give') + ' — ' + label}
-              onCheckedChange={(on) => onChange([action], on, true)}
-            />
-          </div>
-        </>
+        <div
+          className="mx-auto flex size-9 items-center justify-center rounded-md hover:bg-muted"
+          title={hint}
+        >
+          <Checkbox
+            className="relative cursor-pointer after:absolute after:-inset-2"
+            checked={granted.has(action)}
+            disabled={locked}
+            aria-label={t('can-do') + ' — ' + label}
+            onCheckedChange={(on) => onChange([action], on)}
+          />
+        </div>
       )}
     </div>
   );

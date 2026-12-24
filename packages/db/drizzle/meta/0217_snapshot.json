@@ -1,5 +1,5 @@
 {
-  "id": "d6d224f9-868e-4f2d-aa53-1f61ece0d1a6",
+  "id": "261173e4-43a1-4568-8ee4-43081df044c7",
   "prevId": "3f7bd777-868e-4d2a-a1ad-e9f6e59b19fc",
   "version": "7",
   "dialect": "postgresql",
@@ -1836,13 +1836,6 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "grantable_permissions": {
-          "name": "grantable_permissions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "builtin": {
           "name": "builtin",
           "type": "boolean",
@@ -1892,12 +1885,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "core_roles_grantable_subset": {
-          "name": "core_roles_grantable_subset",
-          "value": "'*' = ANY(\"core_roles\".\"permissions\") OR \"core_roles\".\"permissions\" @> \"core_roles\".\"grantable_permissions\""
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.core_users": {
@@ -11667,12 +11655,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "status": {
           "name": "status",

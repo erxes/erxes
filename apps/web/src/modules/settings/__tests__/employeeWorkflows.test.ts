@@ -46,7 +46,7 @@ const ANSWERS: Record<string, () => unknown> = {
     role: 'sales',
   }),
   '/core/v1/roles': () => ({
-    data: [{ key: 'sales', name: 'Sales', permissions: [], grantablePermissions: [] }],
+    data: [{ key: 'sales', name: 'Sales', permissions: [] }],
   }),
   '/core/v1/permissions': () => ({ data: [] }),
   '/core/v1/assistant/models': () => ({ data: [] }),

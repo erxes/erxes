@@ -180,6 +180,9 @@ describe('desktop notifications', () => {
         entityId: 'focused',
         data: { answer: 12 },
       },
+      chat('w1', 'core.automation.message', '/automations/w', 'a message'),
+      chat('w2', 'core.automation.failed', '/automations/w', 'a failure'),
+      chat('w3', 'core.automation.finished', '/assistant?thread=t2', 'a finished run'),
       { ...chat('m4', 'core.note.mentioned', '/contacts/c1', 'a note'), entityType: 'note' },
     ];
     await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
@@ -192,10 +195,29 @@ describe('desktop notifications', () => {
         'needs help',
         'limit',
         'ready',
+        'a message',
+        'a failure',
+        'a finished run',
       ]),
     );
 
     visibility.mockReturnValue('hidden');
+  });
+
+  it('pops everything up while erxes is visible but another window has the focus', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    inbox = [];
+    const client = await mountPopups();
+
+    inbox = [chat('u1', 'core.note.mentioned', '/contacts/c1', 'a note')];
+    await act(async () => client.refetchQueries({ queryKey: orpc.notifications.key() }));
+
+    await vi.waitFor(() => expect(popups.map((popup) => popup.body)).toEqual(['a note']));
+
+    visibility.mockReturnValue('hidden');
+    focus.mockReturnValue(true);
   });
 
   it('does not reannounce old unread replies when newer ones are read', async () => {

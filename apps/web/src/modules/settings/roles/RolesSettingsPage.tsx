@@ -22,14 +22,13 @@ const NEW_ROLE: Role = {
   name: '',
   description: null,
   permissions: [],
-  grantablePermissions: [],
   builtin: false,
   editable: true,
   members: 0,
 };
 
 const grid =
-  'grid grid-cols-[minmax(0,1fr)_18%_17%_23%_1rem] items-center gap-1 px-2 text-center sm:px-4';
+  'grid grid-cols-[minmax(0,1fr)_20%_20%_1rem] items-center gap-1 px-2 text-center sm:px-4';
 
 const RoleSearch = ({ query, onQuery }: { query: string; onQuery: (value: string) => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
@@ -82,7 +81,6 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
           <span className="text-left">{t('role')}</span>
           <span>{t('people')}</span>
           <span>{t('can-do')}</span>
-          <span>{t('can-give')}</span>
         </div>
         {visible.map((role) => (
           <button
@@ -112,7 +110,6 @@ const RoleList = ({ roles, onSelect }: { roles: Role[]; onSelect: (key: string) 
             </span>
             <span>{role.members}</span>
             <span>{count(role.permissions)}</span>
-            <span>{count(role.grantablePermissions)}</span>
             <IconChevronRight aria-hidden className="size-4 text-muted-foreground" />
           </button>
         ))}

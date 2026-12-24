@@ -249,7 +249,6 @@ describe('The assistant runs connected apps’ actions', { timeout: 300_000 }, (
     const maker = await t.owner().roles.create({
       name: 'Agent maker',
       permissions: ['assistant.manage', 'integrations.manage', ...member.permissions],
-      grantablePermissions: member.permissions,
     });
 
     const noApps = await t.owner().roles.create({

@@ -15,7 +15,7 @@ import { readCookies, SESSION_COOKIE } from '~/http/cookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
-import { accessClaimsOf, renewSession } from '~/http/session';
+import { accessClaimsOf, renewSession, signInEndsAt } from '~/http/session';
 import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
@@ -33,7 +33,8 @@ declare global {
       /** The member token's session version (the live stream ends when it changes). */
       sessionVersion?: number;
       sessionId?: string;
-      sessionExpiresAt?: Date;
+      /** When the sign-in itself ends: past the cookie's next expiry, which renews with use. */
+      sessionEndsAt?: Date;
     }
   }
 }
@@ -242,9 +243,9 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
 
   if (!claims || !member) throw unauthorized();
 
-  const expiration = cookie ? await renewSession(req, res, claims) : claims.exp;
-  req.sessionExpiresAt = new Date(expiration * 1000);
+  if (cookie) await renewSession(req, res, claims);
 
+  req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
   req.sessionVersion = claims.sv;
   req.sessionId = claims.sid;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });

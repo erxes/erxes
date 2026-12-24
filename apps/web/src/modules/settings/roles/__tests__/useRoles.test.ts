@@ -12,7 +12,6 @@ const role = (key: string, name: string, description: string | null): Role => ({
   name,
   description,
   permissions: [],
-  grantablePermissions: [],
   builtin: !key.startsWith('r_'),
   editable: key !== 'owner' && key !== 'admin',
   members: 1,
