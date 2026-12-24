@@ -6,7 +6,7 @@ import { BridgesTab } from './BridgesTab';
 import { DETAILS_TABS, type DetailsTab } from './chatState';
 import { MembersTab } from './MembersTab';
 import { PinnedTab } from './PinnedTab';
-import { PanelTitle } from './ThreadPanel';
+import { PanelTitle } from './PanelTitle';
 import { channelTitle } from './useChat';
 
 const isTab = (value: unknown): value is DetailsTab => DETAILS_TABS.some((tab) => tab === value);

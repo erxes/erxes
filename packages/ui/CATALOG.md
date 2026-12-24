@@ -263,10 +263,10 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<Spinner size show area containerClassName>` A spinning loader; `area` pads it to stand in for a section or page.
 - `<StringArrayInput id value onValueChange placeholder>` A list of short strings as removable badges.
 - `<Switch size>` An on/off toggle for a setting that applies as soon as it flips.
-- `<TabButton render variant active dragging split>` A tab-looking button for a strip that isn't a `Tabs` list.
+- `<TabButton render variant size active dragging>` A tab-looking button for a strip that isn't a `Tabs` list.
 - `Table.{Header, Body, Footer, Head, Row, …}` A plain styled HTML table, for small static grids of values.
 - `Tabs.{List, Trigger, Content}` Tabs that switch between panels of one view.
-- `<Textarea variant text truncate onInvalid>` A themed multi-line text box; `flat` and `ghost` drop the border.
+- `<Textarea style variant text resize truncate>` A themed multi-line text box that grows with its text.
 - `TextOverflowTooltip.{Input}` Text cut with an ellipsis that shows the full value in a tooltip.
 - `<TimeField {...DateTimeInputProps}>` A time of day.
 - `<Toaster>` Draws the toasts `toast()` raises; core's web app already mounts it.

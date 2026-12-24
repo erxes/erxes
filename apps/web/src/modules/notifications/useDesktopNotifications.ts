@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { readingReply } from '~/modules/assistant/useSeenReply';
 import { useChatInFront } from '~/modules/chat/chatState';
 import { pluginTranslationsReady } from '~/modules/plugins/pluginText';
 import { watchArrivals } from './arrivals';
@@ -13,6 +14,10 @@ import { useNotificationSettings } from './useNotifications';
 
 /** Chat's notifications, and the conversation each is about (`/chat/<id>?thread=`). */
 const CHAT_KINDS = new Set(['core.chat.mentioned', 'core.chat.direct']);
+
+/** Core's alerts from the assistant and automations, told while the member works in erxes too. */
+const isAgentAlert = ({ source, kind }: InboxItem) =>
+  source === 'core' && /^core\.(assistant|automation)\./.test(kind);
 
 const chatOf = (item: InboxItem) =>
   CHAT_KINDS.has(item.kind) ? /^\/chat\/([^/?]+)/.exec(item.link ?? '')?.[1] : undefined;
@@ -43,8 +48,9 @@ const popUp = (
 
 /**
  * Desktop notifications (Settings › Notifications › Browser): new inbox items
- * pop up while erxes isn't the tab in front. A chat mention or message pops up
- * in front too, unless chat is showing that conversation. The list refetches on the live
+ * pop up while erxes is in the background: hidden, or visible without the focus, as
+ * on a second monitor. Assistant and automation alerts and chat messages from other
+ * conversations also pop up in front. The list refetches on the live
  * inbox signal; the tag is the notification's id, so several open tabs show
  * it once. Clicking opens it. Signing out or turning them off closes the open ones.
  */
@@ -65,7 +71,12 @@ export const useDesktopNotifications = () => {
 
   // Whether an arrival is news to the member: one already reading its conversation isn't told.
   const unseen = useEffectEvent((item: InboxItem) => {
-    if (document.visibilityState !== 'visible') return true;
+    if (document.visibilityState !== 'visible' || !document.hasFocus()) return true;
+
+    if (isAgentAlert(item))
+      return (
+        item.kind !== 'core.assistant.reply' || !readingReply(item.entityId, item.data['answer'])
+      );
 
     const chat = chatOf(item);
 

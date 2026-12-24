@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { IconCalculator, IconUsers } from '@tabler/icons-react';
+import { getDefaultStore } from 'jotai';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { pickingState } from '~/modules/assistant/pickerSession';
 import type { NavApp } from '../apps';
 import { useAppTabs } from '../useAppTabs';
 
@@ -87,5 +89,20 @@ describe('switching back to an app tab', () => {
     expect(await visitThenReopenAccounting('/accounting/transaction/print?id=t1', '/hr')).toBe(
       '/accounting/transaction/print?id=t1',
     );
+  });
+
+  it('never returns to a page the member only selected parts of', async () => {
+    const store = getDefaultStore();
+
+    await visitThenReopenAccounting('/accounting/ledger', '/accounting/journal-reports', '/hr');
+    act(() =>
+      store.set(pickingState, { owner: 'draft', limit: 3, from: '/hr', state: null, result: null }),
+    );
+    click('/accounting/ledger');
+    click('/hr');
+    act(() => store.set(pickingState, null));
+    click('tab');
+
+    expect(document.querySelector('output')?.textContent).toBe('/accounting/journal-reports');
   });
 });

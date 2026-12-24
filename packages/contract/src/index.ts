@@ -2,6 +2,8 @@ export * from './coreContract';
 
 export * from './activities';
 
+export * from './agentFiles';
+
 export * from './agents';
 
 export * from './aiCredits';
@@ -141,6 +143,8 @@ export * from './ebarimt';
 export * from './ebarimtPrint';
 
 export * from './ebarimtReceipts';
+
+export * from './ebarimtValues';
 
 export * from './emailSettings';
 

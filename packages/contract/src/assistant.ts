@@ -7,7 +7,8 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { assistantMemoryContract } from './agentMemory';
 import { assistantArtifactsContract } from './assistantArtifacts';
-import { assistantEntriesContract } from './assistantEntries';
+import { agentFilesContract } from './agentFiles';
+import { AssistantWatchQuery, assistantEntriesContract } from './assistantEntries';
 import { AssistantThread, AssistantThreadsQuery } from './assistantThreads';
 import { cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -164,9 +165,9 @@ export const assistantContract = {
     .route({
       method: 'GET',
       path: '/assistant/threads',
-      summary: 'List my conversations',
+      summary: 'List conversations',
       description:
-        "The signed-in member's conversations, most recently active first; `search` keeps those whose title has every word",
+        "The conversations the signed-in member sees, most recently active first: their own with the assistant, and everyone's with the AI employees, which the team shares. `search` keeps those whose title has every word. `actsAs` (an AI employee's team member id) keeps those with that AI employee; else `scope` personal keeps the member's own with the assistant, employee those with any AI employee, and all (the default) both. `participants` are the members who wrote in a shared one, the latest first; empty in the member's own",
     })
     .input(AssistantThreadsQuery)
     .output(cursorPageOf(AssistantThread)),
@@ -175,7 +176,8 @@ export const assistantContract = {
       method: 'GET',
       path: '/assistant/threads/{id}',
       summary: 'Get a conversation',
-      description: "One of the signed-in member's assistant conversations, by id",
+      description:
+        "One of the signed-in member's conversations with the assistant, or anyone's with an AI employee, by id",
     })
     .input(z.object({ id: Id }))
     .output(AssistantThread),
@@ -185,7 +187,7 @@ export const assistantContract = {
       path: '/assistant/send',
       summary: 'Send a message to the assistant',
       description:
-        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
+        "Send the member a message in a conversation, starting one without a threadId. The reply runs on the server; follow it with watch. plugin, agentKey and instance, all three and only without a threadId, start a conversation with that plugin's agent (the manifest's agents) about the plugin's instance: the plugin's setup picks the model, and the agent does only what both its key and the member may. actsAs, alone, starts a conversation with an AI employee by its team member id: it answers on its own model unless provider or model is given, and 404 when it is not active on the team. The team shares a conversation with an AI employee: any member may go on in it by threadId, each message names its sender, and the employee answers it with that sender's permissions. 404 for an agent the plugin doesn't declare or isn't installed with; 403 AGENT_REFUSED (data.plugin) when the plugin's setup refuses this member here; 502 AGENT_RUN_FAILED when the plugin's setup fails or answers badly; 400 LIMIT_EXCEEDED when the thread's AI employee reached its monthly token limit. A first message that fails leaves no thread",
     })
     .input(AssistantSendRequest)
     .output(z.object({ threadId: Id })),
@@ -195,11 +197,12 @@ export const assistantContract = {
       path: '/assistant/threads/{id}/watch',
       summary: 'Follow a conversation live',
       description:
-        "The conversation's view, then the changes of each commit, while this server runs it. A server that does not run it sends the view and ends; watch again a moment later",
+        "The conversation's view, then the changes of each commit, while this server runs it. A server that does not run it sends the view and ends; watch again a moment later. conversationId follows the session of one of the conversation's sub-agents; 404 when it has none with that id",
     })
-    .input(z.object({ id: Id }))
+    .input(AssistantWatchQuery)
     .output(eventIterator(AssistantWatchEvent)),
   ...assistantEntriesContract,
+  ...agentFilesContract,
   updateThread: base
     .route({
       method: 'PATCH',
@@ -221,6 +224,16 @@ export const assistantContract = {
         ),
     )
     .output(AssistantThread),
+  seenReply: base
+    .route({
+      method: 'POST',
+      path: '/assistant/threads/{id}/seen',
+      summary: 'Mark an Assistant reply seen',
+      description:
+        'Record the latest completed reply visible in my conversation and clear its alerts',
+    })
+    .input(z.object({ id: Id, answer: z.int().positive() }))
+    .output(z.object({ ok: z.literal(true) })),
   stopThread: base
     .route({
       method: 'POST',
@@ -235,7 +248,8 @@ export const assistantContract = {
       method: 'DELETE',
       path: '/assistant/threads/{id}',
       summary: 'Delete a conversation',
-      description: 'Delete the conversation and its messages',
+      description:
+        'Delete the conversation and its messages. 403 NOT_ALLOWED for one with an AI employee that another member started, unless your role has assistant.manage',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),

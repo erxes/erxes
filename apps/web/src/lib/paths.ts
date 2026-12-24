@@ -23,10 +23,22 @@ export const paths = {
   notifications: '/notifications',
   assistant: '/assistant',
   assistantThread: (threadId: string) => `/assistant?thread=${id(threadId)}`,
+  /** The live session of a temporary sub-agent a chat started. */
+  assistantSubagent: (threadId: string, conversationId: number) =>
+    `/assistant?thread=${id(threadId)}&sub=${conversationId}`,
   /** A blank chat with a plugin's agent about one of the plugin's instances. */
   assistantAgent: (agent: ChatAgentRef) =>
     `/assistant?agent=${id(`${agent.plugin}.${agent.agentKey}`)}&instance=${id(agent.instance)}`,
   notificationSource: (source: string) => `/notifications/${id(source)}`,
+  /** A channel of the team's chat on its own page, with one of its threads open beside it. */
+  channel: (channelId: string, threadId: string | null = null) =>
+    `/channels/${id(channelId)}${threadId ? `?thread=${id(threadId)}` : ''}`,
+  /** AI employees: each opens from Home's rail, which lists them. */
+  aiTeam: {
+    new: '/ai-team/new',
+    of: (agentId: string) => `/ai-team/${id(agentId)}`,
+    tab: (agentId: string, tab: string) => `/ai-team/${id(agentId)}?tab=${id(tab)}`,
+  },
   contacts: {
     customers: '/contacts/customers',
     customer: (customerId: string) => `/contacts/customers/${id(customerId)}`,
@@ -53,7 +65,6 @@ export const paths = {
   },
   automations: {
     list: '/automations',
-    flowList: '/automations?kind=flow',
     automation: (automationId: string) => `/automations/${id(automationId)}`,
   },
   broadcasts: {
@@ -126,10 +137,6 @@ export const paths = {
     notifications: '/settings/notifications',
     appearance: '/settings/appearance',
     assistantModel: '/settings/assistant-model',
-    agents: '/settings/agents',
-    agentNew: '/settings/agents/new',
-    agentOf: (agentId: string) => `/settings/agents/${id(agentId)}`,
-    agentTab: (agentId: string, tab: string) => `/settings/agents/${id(agentId)}?tab=${id(tab)}`,
     assistantLook: '/settings/assistant-look',
     assistantConnectors: '/settings/assistant-connectors',
     assistantMemory: '/settings/assistant-memory',

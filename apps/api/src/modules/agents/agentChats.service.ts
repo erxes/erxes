@@ -28,6 +28,9 @@ export const openChat = async (
 ) => {
   const { plugin } = caller('plugin');
 
+  // A plugin must never join a member's preview or read its conversation history.
+  if (triedBy(input.key) !== null) throw notFound('Agent conversation');
+
   if (input.customerId !== null) await refuseUnknownCustomer(client, input.customerId);
 
   await client

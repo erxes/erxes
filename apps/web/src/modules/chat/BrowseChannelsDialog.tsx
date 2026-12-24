@@ -5,7 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Dialog, Empty, InputGroup, Spinner } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChannelIcon } from './ChannelIntro';
+import { ChannelIcon } from './ChannelIcon';
 import { useChatNav } from './chatState';
 import { useChatAction } from './useChat';
 

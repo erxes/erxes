@@ -1,6 +1,6 @@
 import type { AgentEscalation } from '@erxes/core-contract';
 import { agentEscalations, type assistantWorks, caller, type Db } from '@erxes/core-db';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import type { z } from 'zod';
 import { can } from '~/http/access';
 
@@ -19,6 +19,19 @@ export const latestEscalation = async (client: Db, workId: string) => {
     .limit(1);
 
   return row;
+};
+
+/** The latest escalation of each work that has one, by work. */
+export const latestEscalations = async (client: Db, workIds: string[]) => {
+  const rows = workIds.length
+    ? await client
+        .selectDistinctOn([agentEscalations.workId])
+        .from(agentEscalations)
+        .where(inArray(agentEscalations.workId, workIds))
+        .orderBy(agentEscalations.workId, desc(agentEscalations.createdAt))
+    : [];
+
+  return new Map(rows.map((row) => [row.workId, row]));
 };
 
 /** The member who gave it may ask, once per refusal, who holds what their role lacks. */

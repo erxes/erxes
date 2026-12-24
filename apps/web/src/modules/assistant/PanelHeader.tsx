@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { RecordSidePanel } from '~/modules/side-panel/RecordSidePanel';
 import { AgentTile, PluginBadge } from './AgentParts';
 import { ASSISTANT_SHORTCUT } from './AssistantButton';
+import { AssistantAlerts } from './AssistantAlerts';
 import { type AssistantTab, wantComposerFocus } from './assistantState';
 import type { ChatAgent } from './chatAgent';
 import { HistoryDialog } from './HistoryDialog';
@@ -163,6 +164,7 @@ export const PanelHeader = ({
           <IconPlus className="size-4" />
         </Button>
       </IconTip>
+      <AssistantAlerts />
       <ThreadActions
         threadId={tabs.active?.threadId ?? null}
         onCloseTab={() => tabs.active && tabs.closeTab(tabs.active.key)}

@@ -87,7 +87,7 @@ and renders `./__id__` (the `__Pascal__` export) under `/__id__/*`.
   it; core adds the agent's name, summary and the plugin's badge. Open it with erxes-ui's
   `assistantAgentPath({ plugin: PLUGIN, agentKey, instance })`, as the item panel's "Ask helper"
   does (`src/modules/helper/Helper.tsx`).
-- A made agent's page in core's Settings › Agents hosts a plugin's part for it, the record type
+- A made agent's page in core's Home › AI team hosts a plugin's part for it, the record type
   `core:agent`: a `recordExtensions` entry with that host draws its `Detail` under Setup, and a
   `relationTabs` entry its tab, both given the agent's id as `contentId`.
 - A plugin that only draws inside other screens (record extensions, relation tabs, the agent

@@ -5,6 +5,7 @@ import {
   type QueryKey,
   keepPreviousData,
   type UseInfiniteQueryOptions,
+  type UseInfiniteQueryResult,
   useInfiniteQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -67,6 +68,24 @@ export const forwardPaging = (
     initialPageParam: { limit, direction: 'forward', cursorMode: 'exclusive' },
     getNextPageParam,
   };
+};
+
+/** Loads the pages a list still has, one after another; a failed page stops it until a refetch. */
+export const useEveryPage = <
+  Q extends Pick<
+    UseInfiniteQueryResult,
+    'hasNextPage' | 'isFetching' | 'isFetchNextPageError' | 'fetchNextPage'
+  >,
+>(
+  query: Q,
+): Q => {
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query;
+
+  useEffect(() => {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+
+  return query;
 };
 
 const isCursorCache = (data: unknown): data is CursorCache<unknown> =>

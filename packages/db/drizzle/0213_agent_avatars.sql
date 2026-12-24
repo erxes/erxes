@@ -1,0 +1,6 @@
+ALTER TABLE "core_agents" ADD COLUMN "avatar_body" text DEFAULT 'squircle' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_agents" ADD COLUMN "avatar_color" text DEFAULT 'blue' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_agents" ADD COLUMN "avatar_expression" text DEFAULT 'attentive' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_agents" ADD CONSTRAINT "core_agents_avatar_body_check" CHECK ("core_agents"."avatar_body" IN ('circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'drop'));--> statement-breakpoint
+ALTER TABLE "core_agents" ADD CONSTRAINT "core_agents_avatar_color_check" CHECK ("core_agents"."avatar_color" IN ('ink', 'brown', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink', 'grey'));--> statement-breakpoint
+ALTER TABLE "core_agents" ADD CONSTRAINT "core_agents_avatar_expression_check" CHECK ("core_agents"."avatar_expression" IN ('neutral', 'attentive', 'surprised', 'excited', 'happy', 'laughing', 'angry', 'sad', 'scared', 'wary', 'confused', 'curious', 'proud', 'shy', 'bored', 'sleepy'));

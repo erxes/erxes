@@ -2,6 +2,8 @@ import type { DocumentRecord, Seq, StorageWrite } from '@earendil-works/pi-durab
 import { schema } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { inOrder } from '~/lib/sequence';
+import { MEMBER_ENTRY } from '~/modules/assistant/names';
+import { readEntry } from './reads';
 import type { DocumentAction, DocumentActions, RecordType } from './checks';
 import type { Tx } from './database';
 import { readDocumentRecord } from './documents';
@@ -22,6 +24,12 @@ const claim = (tx: Tx, id: number, recordType: RecordType) =>
     .insert(ids)
     .values({ id, recordType })
     .onConflictDoNothing({ target: [ids.storageKey, ids.id] });
+
+export const isReply = (write: StorageWrite) =>
+  write.type === 'submission' &&
+  write.value.type === 'input' &&
+  write.value.status === 'done' &&
+  write.value.requestId?.startsWith('assistant-reply:');
 
 /** Stores one record write; document writes go through `writeDocument`. */
 const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
@@ -76,14 +84,23 @@ const writeRecord = async (tx: Tx, write: StorageWrite, seq: Seq) => {
     case 'submission': {
       const { value } = write;
 
+      // Plugins can choose request ids. Only a member's own chat has this entry kind.
+      const reply =
+        isReply(write) &&
+        value.type === 'input' &&
+        value.status === 'done' &&
+        (await readEntry(tx, value.entry))?.entry.kind === MEMBER_ENTRY;
+
       const row = {
         conversationId: value.conversationId,
+        replyDueAt: reply ? new Date(Date.now() + 5000) : null,
         requestId: value.requestId === undefined ? null : encodeIndexed(value.requestId),
         status: value.status,
         record: encodeJson(value),
       };
 
       await claim(tx, value.id, 'submission');
+
       await tx
         .insert(submissions)
         .values({ id: value.id, ...row })

@@ -1,6 +1,6 @@
 import { caller, type Db, roles, runAs, users } from '@erxes/core-db';
 import { OWNER_ONLY_PERMISSIONS } from '@erxes/core-contract';
-import { and, arrayOverlaps, count, eq, exists, ne, or } from 'drizzle-orm';
+import { and, arrayOverlaps, count, eq, exists, inArray, ne, or } from 'drizzle-orm';
 import { can } from '~/http/access';
 import { fail, notFound } from '~/http/errors';
 import { lockOrganization } from '~/lib/locks';
@@ -24,22 +24,31 @@ export const assertTeamManager = () => {
  * Team changes run one at a time per organisation (a lock on its row), and
  * `fn` runs as the caller with their role read again inside: two owners
  * demoting each other at the same moment can't both win and leave nobody in
- * charge.
+ * charge. For an employee acting for a member, both are read again.
  */
 export const lockTeam = async <T>(tx: Db, fn: () => Promise<T>) => {
   await lockOrganization(tx);
 
   const me = caller('user');
+  const ids = [...new Set([me.userId, me.onBehalfOf?.userId ?? me.userId])];
 
-  const [row] = await tx
-    .select({ role: users.role, status: users.status, permissions: roles.permissions })
+  const rows = await tx
+    .select({ id: users.id, role: users.role, permissions: roles.permissions })
     .from(users)
     .innerJoin(roles, and(eq(roles.orgId, users.orgId), eq(roles.key, users.role)))
-    .where(eq(users.id, me.userId))
-    .limit(1);
+    .where(and(inArray(users.id, ids), eq(users.status, 'active')));
 
-  if (!row || row.status !== 'active') {
+  const row = rows.find(({ id }) => id === me.userId);
+
+  if (!row || rows.length !== ids.length) {
     throw fail('UNAUTHORIZED', 'Sign in to continue');
+  }
+
+  // A fresh role must not discard the requester's or an external key's limits.
+  if (me.key || me.onBehalfOf) {
+    const permissions = me.permissions.filter((action) => rows.every((one) => can(one, action)));
+
+    return runAs({ ...me, permissions }, fn);
   }
 
   return runAs({ ...me, role: row.role, permissions: row.permissions }, fn);

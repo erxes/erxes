@@ -1,4 +1,5 @@
-const BLOCK = /<a2ui>[\s\S]*?(?:<\/a2ui>|$)/g;
+/** A block to its closing tag; a tag the prose names in backticks closes nothing. */
+const BLOCK = /<a2ui>[\s\S]*?(?:(?<!`)<\/a2ui>|$)/g;
 
 const PARTIAL_TAG = /<(a(2(u(i)?)?)?)?$/;
 

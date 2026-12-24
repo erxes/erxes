@@ -31,12 +31,12 @@ test('the page names the open chat in the address, shows a report beside it and 
 
   await expect(canvas.locator('iframe').contentFrame().getByText('₮288.6K')).toBeVisible();
   await expect(
-    main.getByRole('button', { name: /September sales report.*Showing/ }),
+    main.getByRole('button', { name: /September sales report.*Won deals/ }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(rail.locator(`a[href$="thread=${report}"]`)).toHaveAttribute('aria-current', 'page');
   await expectAccessible(page);
 
-  await canvas.getByRole('button', { name: 'Close' }).click();
+  await main.getByRole('button', { name: 'Close side panel' }).click();
   await expect(canvas).toBeHidden();
 
   const topic = `Plan the launch ${unique()}`;

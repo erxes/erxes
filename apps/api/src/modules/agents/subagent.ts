@@ -127,20 +127,29 @@ const ensureChildConversation = async (
   }, call.context);
 };
 
-const runChild = async (
-  {
-    title,
-    task,
-    allowWrites,
-    maxTurns,
-  }: { title: string; task: string; allowWrites: boolean; maxTurns: number | undefined },
+interface Delegated {
+  title: string;
+  task: string;
+  allowWrites: boolean;
+  maxTurns: number | undefined;
+}
+
+/** Told of each sub-agent as its conversation starts to work and as it ends, however it ends. */
+export interface SubagentObserver {
+  onStart: (child: { conversationId: ConversationId; title: string }) => Promise<void>;
+  onFinish: (child: { conversationId: ConversationId; status: 'done' | 'failed' }) => Promise<void>;
+}
+
+interface SubagentOptions {
+  excludedTools: () => readonly ToolRegistration[];
+  observer?: SubagentObserver;
+}
+
+const runInChild = async (
+  childId: ConversationId,
+  { title, task, allowWrites }: Delegated,
   call: { api: ToolExecutionApi; context: Context },
-  excludedTools: () => readonly ToolRegistration[],
 ) => {
-  const childId = await ensureChildConversation(call, excludedTools, allowWrites, maxTurns);
-
-  await call.api.details({ conversationId: childId, title, allowWrites }, call.context);
-
   const child = await call.api.conversation(childId, call.context);
 
   if (!child) return refusal('SUBAGENT_UNAVAILABLE', 'Could not open the delegated conversation');
@@ -172,6 +181,7 @@ const runChild = async (
       code: 'SUBAGENT_FAILED',
       reason,
       message,
+      conversationId: childId,
       ...effects,
     };
   }
@@ -189,7 +199,33 @@ const runChild = async (
   };
 };
 
-export const subagentTool = (options: { excludedTools: () => readonly ToolRegistration[] }) =>
+const runChild = async (
+  delegated: Delegated,
+  call: { api: ToolExecutionApi; context: Context },
+  { excludedTools, observer }: SubagentOptions,
+) => {
+  const { title, allowWrites, maxTurns } = delegated;
+
+  const conversationId = await ensureChildConversation(call, excludedTools, allowWrites, maxTurns);
+
+  await observer?.onStart({ conversationId, title });
+
+  let status: 'done' | 'failed' = 'failed';
+
+  try {
+    await call.api.details({ conversationId, title, allowWrites }, call.context);
+
+    const result = await runInChild(conversationId, delegated, call);
+
+    if (result.ok) status = 'done';
+
+    return result;
+  } finally {
+    await observer?.onFinish({ conversationId, status });
+  }
+};
+
+export const subagentTool = (options: SubagentOptions) =>
   agentTool({
     name: 'runSubagent',
     replay: 'safe',
@@ -217,7 +253,7 @@ export const subagentTool = (options: { excludedTools: () => readonly ToolRegist
       }
 
       try {
-        return await runChild({ title, task, allowWrites, maxTurns }, call, options.excludedTools);
+        return await runChild({ title, task, allowWrites, maxTurns }, call, options);
       } finally {
         subagentGate.release();
       }

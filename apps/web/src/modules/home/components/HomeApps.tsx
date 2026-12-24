@@ -1,7 +1,8 @@
 import { paths } from '~/lib/paths';
 import { IconApps } from '@tabler/icons-react';
-import type { ComponentType, MouseEvent } from 'react';
+import type { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
+import { isPlainClick } from '~/lib/isPlainClick';
 import { type NavApp, useNavApps } from '~/modules/navigation/apps';
 import { useAppTabs } from '~/modules/navigation/useAppTabs';
 import { pluginApps } from '~/modules/plugins/pluginConfig';
@@ -10,11 +11,6 @@ import { pluginName, usePluginText } from '~/modules/plugins/pluginText';
 import { usePlugins } from '~/modules/plugins/usePlugins';
 import { usePlan } from '~/modules/saas/usePlan';
 import { DashboardWidgetCard, DashboardWidgetEmptyState } from './DashboardWidgetCard';
-
-// A plain click resumes where the user left the app (as its top bar tab does);
-// modified clicks keep the link's own behaviour (new tab, …).
-const isPlainClick = (event: MouseEvent) =>
-  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 const TILE =
   'flex min-w-0 items-center gap-3 rounded-lg border border-transparent p-3 text-sm font-medium';
@@ -88,6 +84,7 @@ export const HomeApps = ({
                 key={id}
                 className={`${TILE} transition-colors hover:border-border hover:bg-accent/60`}
                 to={to}
+                // A plain click resumes where the user left the app, as its top bar tab does.
                 onClick={(event) => {
                   if (app && isPlainClick(event)) {
                     event.preventDefault();

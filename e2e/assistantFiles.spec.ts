@@ -1,6 +1,7 @@
 import { ASSISTANT_TEXT_MAX } from '@erxes/core-contract';
 import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { openPicker } from './picker';
 import { ask, connectFakeModel, openAssistant } from './assistantPanel';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
@@ -132,12 +133,14 @@ test('a member selects part of the page and the reply knows what and where it is
   const customer = await api.customers.create({ firstName: 'Saraa', lastName });
   const panel = await openAssistant(page, `/contacts/customers/${customer.id}`);
 
-  await panel.getByRole('button', { name: 'Select part of the page' }).click();
-  await expect(
-    panel.getByText('Click a part of the page to select it. Esc cancels.'),
-  ).toBeVisible();
+  const { bar } = await openPicker(page, panel);
 
+  await expect(page.locator('#assistant-panel')).toBeHidden();
   await page.locator('main').getByText(`Saraa ${lastName}`).first().click();
+  await expect(bar.getByText('1 / 3')).toBeVisible();
+  await expectAccessible(page);
+  await bar.getByRole('button', { name: 'Done' }).click();
+  await expect(bar).toBeHidden();
 
   const tray = panel.getByRole('list', { name: 'To send' });
 

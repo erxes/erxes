@@ -68,9 +68,15 @@ export const CORE_NOTIFICATION_GROUPS = [
     default: 'email',
   },
   {
+    key: 'replies',
+    label: 'Assistant replies',
+    kinds: ['core.assistant.reply'],
+    default: 'inbox',
+  },
+  {
     key: 'automations',
     label: 'Automations',
-    kinds: ['core.automation.message', 'core.automation.failed'],
+    kinds: ['core.automation.message', 'core.automation.failed', 'core.automation.finished'],
     default: 'inbox',
   },
   {

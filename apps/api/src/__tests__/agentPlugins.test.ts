@@ -88,6 +88,35 @@ describe('agents that plugins send their conversations to', () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
+  it('keeps customer conversations separate from team permissions and previews', async () => {
+    const employee = await t.owner().agents.create({
+      name: 'Team only',
+      instructions: AGENT_INSTRUCTIONS,
+      inTeam: true,
+      role: 'admin',
+    });
+
+    await expect(
+      t.hr().agents.submit({
+        id: employee.id,
+        key: `try-${t.ids.owner}`,
+        text: 'Read team messages',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    model.script(() => ({ text: 'Hello' }));
+    await t.hr().agents.submit({ id: employee.id, key: 'visitor', text: 'Hello' });
+    await settledEvents('core.agent.finished', 'visitor');
+
+    const tools = model
+      .chats()
+      .at(-1)
+      ?.tools?.map((tool) => tool.function.name);
+
+    expect(tools).toContain('handOff');
+    expect(tools).not.toContain('callApi');
+  });
+
   it('gives an agent with no access no API to search, so it answers from its instructions', async () => {
     const seen: { tools: string[]; system: string }[] = [];
 
@@ -270,5 +299,41 @@ describe('agents that plugins send their conversations to', () => {
     expect(hr.portalCalls.slice(before)).toEqual([
       { procedure: 'products.list', portalToken: true, customerToken: false },
     ]);
+  });
+
+  it('gives a team employee a customer key with its first portal, and none back once revoked', async () => {
+    const portal = await t.owner().portals.create({ name: 'Yurt', origins: ['https://yurt.mn'] });
+
+    await t.hr().portals.attach({ id: portal.id, recordId: 'yurt-1' });
+
+    const { id, keyId } = await t
+      .owner()
+      .agents.create({ name: 'Yurt', instructions: '.', inTeam: true });
+
+    expect(keyId).toBeNull();
+
+    const served = await t.owner().agents.update({ id, portalId: portal.id });
+    const { key } = await t.owner().agents.get({ id });
+
+    expect(key).toMatchObject({ id: served.keyId, name: 'Agent: Yurt', areas: {} });
+
+    model.script(
+      inSteps(
+        { tool: 'searchApi', input: { query: 'products' } },
+        { tool: 'callApi', input: { procedure: 'hr:portal:products.list' } },
+        { text: 'Felt boots.' },
+      ),
+    );
+    await t.hr().agents.submit({ id, key: 'yurt-1', text: 'What do you sell?' });
+    await settledEvents('core.agent.finished', 'yurt-1');
+
+    expect(resultAt(-1)).toContain('Felt boots');
+
+    await t.owner().apiKeys.remove({ id: served.keyId ?? '' });
+
+    expect(await t.owner().agents.update({ id, name: 'Ger', portalId: portal.id })).toMatchObject({
+      name: 'Ger',
+      keyId: null,
+    });
   });
 });

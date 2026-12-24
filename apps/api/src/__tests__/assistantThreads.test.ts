@@ -43,10 +43,12 @@ describe('assistant threads', () => {
       'createdAt',
       'id',
       'instance',
+      'participants',
       'pinned',
       'plugin',
       'title',
       'updatedAt',
+      'userId',
     ]);
     expect((await t.member().assistant.threads({})).data.map((row) => row.id)).toEqual([
       ids.member,

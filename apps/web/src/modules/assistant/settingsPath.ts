@@ -16,5 +16,5 @@ export const useMemoryPath = (actsAs: string | null) => {
 
   const agent = agents.data?.data.find((row) => row.userId === actsAs);
 
-  return agent ? paths.settings.agentTab(agent.id, 'memory') : paths.settings.assistantMemory;
+  return agent ? paths.aiTeam.tab(agent.id, 'memory') : paths.settings.assistantMemory;
 };

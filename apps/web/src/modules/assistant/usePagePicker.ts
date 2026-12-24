@@ -1,253 +1,104 @@
-import {
-  ASSISTANT_SELECTION_TEXT_MAX,
-  ASSISTANT_SELECTIONS_MAX,
-  type AssistantSelection,
-} from '@erxes/core-contract';
+import { ASSISTANT_SELECTIONS_MAX, type AssistantSelection } from '@erxes/core-contract';
 import { useToast } from 'erxes-ui';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useAtomValue, useStore } from 'jotai';
+import { type RefObject, useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type Location, useLocation, useNavigate } from 'react-router-dom';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
-import { pageOfPath } from './recordPages';
-
-/** Where a picked part is: the page's address, and the way down to it from `body`. */
-interface PickedPlace {
-  path: string;
-  locator: { steps: number[]; label: string };
-}
+import { useLastAppPath } from '~/modules/navigation/useAppTabs';
+import type { Capture } from './pageSelection';
+import { isChatPage, pickedState, pickingState } from './pickerSession';
 
 export interface Picked {
   key: string;
   title: string;
-  image: Blob | null;
+  image: Blob;
   selection: AssistantSelection | null;
-  place: PickedPlace;
+  place: Capture['place'];
 }
 
-export interface PickTarget {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-}
+/** Opens the selection tab: on the page beside the chat or, from a chat's own page, the last app. */
+const useStartPicking = () => {
+  const store = useStore();
+  const navigate = useNavigate();
+  const location: Location<unknown> = useLocation();
+  const { pathname, search, state } = location;
+  const lastAppPath = useLastAppPath();
 
-const SNAPSHOT_EDGE = 1600;
+  return (owner: string, limit: number) => {
+    store.set(pickingState, { owner, limit, from: pathname + search, state, result: null });
 
-const TITLE_MAX = 80;
-
-/** The panels the picker writes from: never picked themselves. */
-const PANEL = '#assistant-panel, #chat-dock';
-
-const clean = (text: string) =>
-  text
-    .replaceAll(/[ \t ]+/g, ' ')
-    .replaceAll(/\n\s*\n\s*/g, '\n\n')
-    .trim();
-
-const textOf = (element: Element) =>
-  clean(element instanceof HTMLElement ? element.innerText : (element.textContent ?? ''));
-
-/** Shorter lines are initials and icons' letters, not names. */
-const NAME_MIN = 3;
-
-/** A part's name: its label, its heading, or its first line long enough to be one. */
-export const titleOf = (element: Element, fallback: string) => {
-  const heading = element.querySelector('h1, h2, h3, h4, [role="heading"], caption, legend');
-  const lines = textOf(element).split('\n');
-
-  const candidates = [
-    element.getAttribute('aria-label'),
-    heading ? textOf(heading) : null,
-    lines.find((line) => line.trim().length >= NAME_MIN) ?? lines[0],
-  ];
-
-  return (candidates.find((text) => text?.trim()) ?? fallback).trim().slice(0, TITLE_MAX);
+    if (isChatPage(pathname)) void navigate(lastAppPath());
+  };
 };
 
-const pickable = (target: EventTarget | null) => {
-  if (!(target instanceof Element) || target.closest(PANEL)) return null;
+/** The parts of the page a draft (`owner`) carries, and selecting more. */
+export const usePagePicker = ({
+  owner,
+  textarea,
+  limit = ASSISTANT_SELECTIONS_MAX,
+  initial = [],
+}: {
+  owner: string;
+  textarea: RefObject<HTMLTextAreaElement | null>;
+  limit?: number;
+  initial?: Picked[];
+}) => {
+  const { t } = useTranslation('assistant');
+  const { toast } = useToast();
+  const [items, setItems] = useState(initial);
+  const store = useStore();
+  const picked = useAtomValue(pickedState);
+  const [taken, setTaken] = useState<Capture[] | null>(null);
+  const startPicking = useStartPicking();
 
-  let element: Element = target;
-
-  while (element.parentElement && element.parentElement !== document.body) {
-    const { width, height } = element.getBoundingClientRect();
-
-    if (width >= 48 && height >= 24) break;
-
-    element = element.parentElement;
+  if (picked?.owner === owner && picked.parts !== taken) {
+    setTaken(picked.parts);
+    setItems([
+      ...items,
+      ...picked.parts.map(({ selection: { id: key, title }, image, place }) => ({
+        key,
+        title,
+        image,
+        selection: null,
+        place,
+      })),
+    ]);
   }
 
-  return element;
-};
+  const upload = ({ selection, image }: Capture) =>
+    uploadFile(image)
+      .then(({ id: snapshot }) =>
+        setItems((current) =>
+          current.map((item) =>
+            item.key === selection.id ? { ...item, selection: { ...selection, snapshot } } : item,
+          ),
+        ),
+      )
+      .catch((error: unknown) => {
+        setItems((current) => current.filter((item) => item.key !== selection.id));
+        toast({
+          variant: 'destructive',
+          title: t('select.failed', 'Could not select that part of the page'),
+          description: uploadErrorMessage(error),
+        });
+      });
 
-/** Each element's position among its parent's children, from `body` down to the part. */
-const stepsTo = (element: Element) => {
-  const steps: number[] = [];
+  const welcomeBack = useEffectEvent((parts: Capture[]) => {
+    store.set(pickedState, null);
 
-  for (let at: Element = element; at.parentElement && at !== document.body; at = at.parentElement)
-    steps.unshift([...at.parentElement.children].indexOf(at));
-
-  return steps;
-};
-
-const outlineOf = (element: Element): PickTarget => {
-  const rect = element.getBoundingClientRect();
-
-  const panel = [...document.querySelectorAll(PANEL)]
-    .map((found) => found.getBoundingClientRect())
-    .find((found) => found.width > 0);
-
-  const edge = panel ? panel.left : window.innerWidth;
-  const right = Math.min(rect.right, edge);
-
-  return {
-    top: rect.top,
-    left: rect.left,
-    width: Math.max(0, right - rect.left),
-    height: rect.height,
-  };
-};
-
-const snapshotOf = async (element: Element) => {
-  const { domToBlob } = await import('modern-screenshot');
-  const { width, height } = element.getBoundingClientRect();
-  const scale = Math.min(2, window.devicePixelRatio || 1, SNAPSHOT_EDGE / Math.max(width, height));
-
-  const blob = await domToBlob(element, {
-    scale,
-    type: 'image/png',
-    backgroundColor: getComputedStyle(document.body).backgroundColor,
-  });
-
-  return new File([blob], 'page-selection.png', { type: 'image/png' });
-};
-
-const swallow = (event: Event) => {
-  event.preventDefault();
-  event.stopPropagation();
-};
-
-const block = (event: Event) => {
-  if (pickable(event.target)) swallow(event);
-};
-
-const listenForPick = ({
-  onHover,
-  onPick,
-  onStop,
-}: {
-  onHover: (target: PickTarget | null) => void;
-  onPick: (element: Element) => void;
-  onStop: () => void;
-}) => {
-  const hover = (event: PointerEvent) => {
-    const element = pickable(event.target);
-
-    onHover(element ? outlineOf(element) : null);
-  };
-
-  const choose = (event: MouseEvent) => {
-    const element = pickable(event.target);
-
-    if (!element) return;
-
-    swallow(event);
-    onStop();
-    onPick(element);
-  };
-
-  document.addEventListener('pointermove', hover, true);
-  document.addEventListener('pointerdown', block, true);
-  document.addEventListener('mousedown', block, true);
-  document.addEventListener('click', choose, true);
-  document.documentElement.classList.add('cursor-crosshair');
-
-  return () => {
-    document.removeEventListener('pointermove', hover, true);
-    document.removeEventListener('pointerdown', block, true);
-    document.removeEventListener('mousedown', block, true);
-    document.removeEventListener('click', choose, true);
-    document.documentElement.classList.remove('cursor-crosshair');
-  };
-};
-
-const usePicking = (onPick: (element: Element) => void) => {
-  const [picking, setPicking] = useState(false);
-  const [target, setTarget] = useState<PickTarget | null>(null);
-  const pick = useEffectEvent(onPick);
-
-  const stop = useCallback(() => {
-    setPicking(false);
-    setTarget(null);
-  }, []);
-
-  useHotkeys('escape', stop, {
-    enabled: picking,
-    preventDefault: true,
-    enableOnFormTags: true,
-    enableOnContentEditable: true,
+    for (const part of parts) void upload(part);
+    textarea.current?.focus();
   });
 
   useEffect(() => {
-    if (!picking) return undefined;
-
-    return listenForPick({ onHover: setTarget, onPick: pick, onStop: stop });
-  }, [picking, stop]);
-
-  return { picking, target, start: () => setPicking(true), cancel: () => setPicking(false) };
-};
-
-export const usePagePicker = () => {
-  const { t } = useTranslation('assistant');
-  const { toast } = useToast();
-  const [items, setItems] = useState<Picked[]>([]);
-
-  const capture = async (element: Element) => {
-    const key = crypto.randomUUID();
-    const title = titleOf(element, t('select.untitled', 'Part of the page'));
-    const { width, height } = element.getBoundingClientRect();
-    const text = textOf(element).slice(0, ASSISTANT_SELECTION_TEXT_MAX);
-
-    const place: PickedPlace = {
-      path: `${window.location.pathname}${window.location.search}`,
-      locator: { steps: stepsTo(element), label: title },
-    };
-
-    setItems((current) => [...current, { key, title, image: null, selection: null, place }]);
-
-    try {
-      const snapshot = await snapshotOf(element);
-      const stored = await uploadFile(snapshot);
-
-      const selection: AssistantSelection = {
-        id: key,
-        title,
-        path: pageOfPath(window.location.pathname)?.path ?? '/',
-        text,
-        width: Math.max(1, Math.round(width)),
-        height: Math.max(1, Math.round(height)),
-        snapshot: stored.id,
-      };
-
-      setItems((current) =>
-        current.map((item) => (item.key === key ? { ...item, image: snapshot, selection } : item)),
-      );
-    } catch (error) {
-      setItems((current) => current.filter((item) => item.key !== key));
-      toast({
-        variant: 'destructive',
-        title: t('select.failed', 'Could not select that part of the page'),
-        description: uploadErrorMessage(error),
-      });
-    }
-  };
-
-  const picking = usePicking((element) => void capture(element));
+    if (taken) welcomeBack(taken);
+  }, [taken]);
 
   return {
-    ...picking,
+    start: () => startPicking(owner, limit - items.length),
     items,
-    full: items.length >= ASSISTANT_SELECTIONS_MAX,
+    full: items.length >= limit,
     capturing: items.some((item) => item.selection === null),
     selections: items.flatMap((item) => (item.selection ? [item.selection] : [])),
     remove: (key: string) => setItems((current) => current.filter((item) => item.key !== key)),

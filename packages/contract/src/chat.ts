@@ -209,9 +209,9 @@ export const chatContract = {
       path: '/chat/channels/{id}/typing',
       summary: "Say I'm typing",
       description:
-        "Tells the conversation's other people, for about 5 seconds; nothing is stored. Send it again while typing goes on",
+        "Tells the conversation's other people, for about 6 seconds; nothing is stored. Send it again every 3 seconds while typing goes on, with `threadId` for a reply in that message's thread",
     })
-    .input(ChannelId)
+    .input(ChannelId.extend({ threadId: Id.optional() }))
     .output(ok),
   settings: base
     .route({

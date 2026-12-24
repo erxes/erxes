@@ -1,51 +1,13 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
-import { IconChevronLeft, IconX } from '@tabler/icons-react';
 import { Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { HeaderAction } from './ChannelHeader';
 import { Composer } from './Composer';
 import { MessageItem } from './MessageItem';
+import { PanelTitle } from './PanelTitle';
 import { useMemberMap } from './Reactions';
+import { TypingRow } from './TypingRow';
 import { channelTitle, useThread } from './useChat';
-
-/**
- * A thread's or details' header: a title, what it belongs to, and the way out. Over the
- * conversation, that is back to it; beside it, a close button.
- */
-export const PanelTitle = ({
-  title,
-  subtitle,
-  onClose,
-}: {
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-}) => {
-  const { t } = useTranslation('chat');
-
-  return (
-    <div className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
-      <div className="contents @5xl/record-panel:hidden">
-        <HeaderAction
-          label={t('back-to-conversation', 'Back to the conversation')}
-          onClick={onClose}
-        >
-          <IconChevronLeft />
-        </HeaderAction>
-      </div>
-      <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
-      </div>
-      <div className="hidden @5xl/record-panel:contents">
-        <HeaderAction label={t('close', 'Close')} onClick={onClose}>
-          <IconX />
-        </HeaderAction>
-      </div>
-    </div>
-  );
-};
 
 /** A message's thread beside the conversation: the message, its replies and a reply box. */
 export const ThreadPanel = ({
@@ -107,6 +69,12 @@ export const ThreadPanel = ({
                   onOpenThread={() => undefined}
                 />
               ))}
+              <TypingRow
+                channelId={channel.id}
+                threadId={thread.data.root.id}
+                messages={thread.data.replies}
+                members={members}
+              />
             </div>
           </div>
           {channel.membership && !channel.archivedAt && (

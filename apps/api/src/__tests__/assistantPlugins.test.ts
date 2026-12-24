@@ -323,7 +323,7 @@ describe('assistant plugin contributions', () => {
     expect(hr.calls.length).toBe(before);
   });
 
-  it('tells an agent whether its key or the member’s role lacks a plugin route', async () => {
+  it('tells an agent whether its role or the member’s role lacks a plugin route', async () => {
     const balances = inSteps(
       { tool: 'callApi', input: { procedure: 'hr:leave.balances', input: {} } },
       { text: 'Done.' },
@@ -339,10 +339,13 @@ describe('assistant plugin contributions', () => {
       `"message":"The agent's access doesn't allow hr.leave.view","permission":"hr.leave.view","lacking":"agent"`,
     );
 
-    const reader = await teamAgent(t.owner(), 'Leave reader', {
-      areas: {},
-      pluginAccess: { hr: 'read' },
-    });
+    const reader = await teamAgent(t.owner(), 'Leave reader');
+
+    const leaveRole = await t
+      .owner()
+      .roles.create({ name: 'Leave reader', permissions: ['hr.leave.view'] });
+
+    await t.owner().users.update({ id: reader.userId, role: leaveRole.key });
 
     const automator = await t.owner().roles.create({
       name: 'Automator',
@@ -357,5 +360,8 @@ describe('assistant plugin contributions', () => {
       `"message":"You don't have hr.leave.view, so the agent can't do it for you","permission":"hr.leave.view","lacking":"member"`,
     );
     expect(hr.calls.length).toBe(before);
+    model.script(balances);
+    await askThroughAutomation(t.owner(), reader.userId, 'Allowed', 'Leave balances');
+    expect(hr.calls.at(-1)).toMatchObject({ userId: reader.userId, procedure: 'leave.balances' });
   }, 120_000);
 });

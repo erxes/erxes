@@ -6,7 +6,7 @@ import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, lastToolResult, type Script, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0071';
 
@@ -50,10 +50,12 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
       permissions: [{ action: 'hr.employee.view', label: 'See employees' }],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
-    agent = await teamAgent(t.owner(), 'Onboarder', {
-      areas: { contacts: 'read', automations: 'read' },
-      pluginAccess: { hr: 'read' },
-    });
+    agent = await teamAgent(t.owner(), 'Onboarder');
+    await giveEmployeeRole(t.owner(), agent.userId, [
+      'contacts.view',
+      'automations.view',
+      'hr.employee.view',
+    ]);
   });
 
   afterAll(() => model.close());

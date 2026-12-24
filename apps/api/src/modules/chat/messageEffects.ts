@@ -1,5 +1,5 @@
 import { CHAT_NOTIFIED_EVENT, ChatNotified } from '@erxes/core-contract';
-import { caller, chatBridges, type Db, requestOrgId, users } from '@erxes/core-db';
+import { caller, chatBridges, chatMembers, type Db, requestOrgId, users } from '@erxes/core-db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { enqueueJobs } from '~/modules/jobs/jobs';
@@ -9,6 +9,7 @@ import { peopleIn } from './members.service';
 import type { SavedMessage } from './messageWrites';
 import { CHAT_AGENT_QUEUE, CHAT_BRIDGE_QUEUE, chatLink } from './names';
 import { answeringAgents } from './settings.service';
+import { announceTyping } from './typing';
 
 interface Conversation {
   id: string;
@@ -179,6 +180,10 @@ const agentsToAsk = async (client: Db, channel: Conversation, message: Message) 
   const agents = await client
     .select({ id: users.id })
     .from(users)
+    .innerJoin(
+      chatMembers,
+      and(eq(chatMembers.channelId, channel.id), eq(chatMembers.userId, users.id)),
+    )
     .where(and(inArray(users.id, ids), eq(users.kind, 'agent'), eq(users.status, 'active')))
     .limit(3);
 
@@ -212,6 +217,9 @@ export const afterSend = async (client: Db, channel: Conversation, message: Mess
   const orgId = requestOrgId();
   const agents = await agentsToAsk(client, channel, message);
   const bridges = channel.kind === 'channel' ? await outboundBridges(client, message) : [];
+
+  // They show as typing from the moment they are asked, before a worker takes the job.
+  await announceTyping(client, message, agents);
 
   await enqueueJobs(client, [
     ...agents.map((agentId) => ({

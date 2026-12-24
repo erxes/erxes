@@ -9,7 +9,13 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { AGENT_TEMPLATES, AI_USAGE_SOURCES } from '../assistantEnums';
+import {
+  AGENT_TEMPLATES,
+  AI_USAGE_SOURCES,
+  ASSISTANT_AVATAR_BODIES,
+  ASSISTANT_AVATAR_COLORS,
+  ASSISTANT_AVATAR_EXPRESSIONS,
+} from '../assistantEnums';
 import { inList, orgIdColumn, pgTable } from '../table';
 import { apiKeys } from './apiKeys';
 import { createdAt, updatedAt } from './common';
@@ -18,10 +24,8 @@ import { portals } from './portals';
 import { users } from './users';
 
 /**
- * Agents an admin made (Settings › AI agents), such as a shop's sales bot. One runs by the rules
- * of its own API key (`keyId`, a regular key whose secret nobody holds), on the provider and
- * model chosen here or the organisation's default. With a portal (`portalId`) it acts for the
- * customer a conversation is with, through the routes of the plugin whose portal it is.
+ * Team work uses the member's role. Only customer conversations use the optional API key.
+ * Removing that key must leave the team member and their work intact.
  */
 export const agents = pgTable(
   'agents',
@@ -34,13 +38,16 @@ export const agents = pgTable(
     instructions: text().notNull(),
     provider: text(),
     model: text(),
-    keyId: text().notNull(),
+    keyId: text(),
     portalId: text(),
     web: boolean().notNull().default(false),
     memory: boolean().notNull().default(true),
     userId: text(),
     /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
     monthlyTokenLimit: integer(),
+    avatarBody: text({ enum: ASSISTANT_AVATAR_BODIES }).default('squircle').notNull(),
+    avatarColor: text({ enum: ASSISTANT_AVATAR_COLORS }).default('blue').notNull(),
+    avatarExpression: text({ enum: ASSISTANT_AVATAR_EXPRESSIONS }).default('attentive').notNull(),
     createdBy: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -56,6 +63,12 @@ export const agents = pgTable(
       'core_agents_monthly_token_limit_check',
       sql`${table.monthlyTokenLimit} IS NULL OR ${table.monthlyTokenLimit} > 0`,
     ),
+    check('core_agents_avatar_body_check', inList(table.avatarBody, ASSISTANT_AVATAR_BODIES)),
+    check('core_agents_avatar_color_check', inList(table.avatarColor, ASSISTANT_AVATAR_COLORS)),
+    check(
+      'core_agents_avatar_expression_check',
+      inList(table.avatarExpression, ASSISTANT_AVATAR_EXPRESSIONS),
+    ),
     check(
       'core_agents_provider_check',
       sql`${table.provider} IS NULL OR ${table.provider} ~ '^[a-z0-9][a-z0-9-]{0,31}$'`,
@@ -69,7 +82,7 @@ export const agents = pgTable(
       columns: [table.keyId],
       foreignColumns: [apiKeys.id],
       name: 'core_agents_key_id_fkey',
-    }).onDelete('cascade'),
+    }).onDelete('set null'),
     foreignKey({
       columns: [table.portalId],
       foreignColumns: [portals.id],

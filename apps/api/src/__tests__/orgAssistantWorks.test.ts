@@ -13,7 +13,7 @@ import {
 } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
-import { teamAgent } from './teamAgent';
+import { giveEmployeeRole, teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-tests-0043';
 
@@ -75,9 +75,8 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       scopes: ['activities:write', 'events:write'],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
-    agent = await teamAgent(t.owner(), 'Onboarder', {
-      areas: { contacts: 'read', automations: 'read' },
-    });
+    agent = await teamAgent(t.owner(), 'Onboarder');
+    await giveEmployeeRole(t.owner(), agent.userId, ['contacts.view', 'automations.view']);
   });
 
   afterAll(() => model.close());
@@ -125,6 +124,30 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
       ],
       question: { text: 'Close the task?', options: ['Close', 'Keep'] },
       canAnswer: true,
+    });
+
+    // Who gave the work finds it in their own list, with the record and the AI employee by name.
+    const given = await t.owner().assistantWorks.given({});
+
+    expect(given.totalCount).toBe(1);
+    expect(given.data).toMatchObject([
+      {
+        recordType: 'hr.employee',
+        recordId: 'emp-1',
+        recordName: 'Onboard Bat',
+        agentName: 'Onboarder',
+        status: 'needs_you',
+        question: { text: 'Close the task?' },
+        canAnswer: true,
+      },
+    ]);
+    expect((await t.member().assistantWorks.given({})).data).toEqual([]);
+    expect((await t.owner().assistantWorks.given({ status: 'working,needs_you' })).totalCount).toBe(
+      1,
+    );
+    expect((await t.owner().assistantWorks.given({ status: 'done,blocked' })).data).toEqual([]);
+    await expect(t.owner().assistantWorks.given({ status: 'asleep' })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
     });
 
     const seenByMember = await workOn(t.member(), 'emp-1');
@@ -291,7 +314,6 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     const greeter = await teamAgent(
       t.owner(),
       'Greeter',
-      undefined,
       'Always welcome new hires by their first name.',
     );
 
@@ -319,7 +341,7 @@ describe('assigning a record to an agent in the team', { timeout: 120_000 }, () 
     expect(await workOn(t.owner(), 'emp-11')).toBeNull();
   });
 
-  it('is blocked, saying who lacks what, when its key can’t see the record', async () => {
+  it('is blocked, saying who lacks what, when its role can’t see the record', async () => {
     await t.client(await t.pluginToken()).plugins.registerManifest({
       title: 'HR',
       version: '1',

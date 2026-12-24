@@ -17,6 +17,7 @@ export const Automation = createSelectSchema(automations, {
   id: AutomationId,
   definition: AutomationDefinition,
   activeVersion: () => z.int(),
+  nextRunAt: isoDate,
   createdAt: isoDate,
   updatedAt: isoDate,
 })
@@ -27,6 +28,8 @@ export const Automation = createSelectSchema(automations, {
     status: true,
     kind: true,
     definition: true,
+    /** When a schedule or date trigger runs next; null for the others and while it is off. */
+    nextRunAt: true,
     /** The version runs start with (null until first activated). */
     activeVersion: true,
     activatedBy: true,

@@ -251,6 +251,8 @@ const AUTH_HEADERS = ['authorization', 'x-api-key'];
 interface RunKey {
   apiKey: string;
   headers?: Record<string, string> | undefined;
+  /** Reads the key again for each request: one signed for a member follows who the run answers. */
+  current?: (() => Promise<Pick<RunKey, 'apiKey' | 'headers'>>) | undefined;
 }
 
 export const runAuth = ({
@@ -295,7 +297,12 @@ export const modelsFor = (keys: RunEndpoint[]): MutableModels => {
         id: key.provider,
         name,
         baseUrl: key.baseUrl,
-        auth: { apiKey: { name, resolve: async () => ({ auth: runAuth(key) }) } },
+        auth: {
+          apiKey: {
+            name,
+            resolve: async () => ({ auth: runAuth(await (key.current?.() ?? key)) }),
+          },
+        },
         models: catalogOf(key),
         api,
       }),

@@ -64,7 +64,10 @@ test('a member creates a contact, edits it and adds a note', async ({ page, api 
 
   // A description change reads as its text in the timeline, not as the editor's JSON.
   await page.getByRole('tab', { name: 'Description' }).click();
-  await page.getByRole('tabpanel').getByRole('textbox').fill('Met at the fair twice');
+  await page
+    .getByRole('tabpanel', { name: 'Description', exact: true })
+    .getByRole('textbox')
+    .fill('Met at the fair twice');
   await page.getByRole('tab', { name: 'Activity' }).click();
   await expect(page.getByText('Met at the trade fair', { exact: true })).toBeVisible();
 

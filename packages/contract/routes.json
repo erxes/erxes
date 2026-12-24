@@ -414,6 +414,56 @@
         }
       }
     },
+    "subagents": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/subagents"
+        }
+      }
+    },
+    "files": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/files"
+        }
+      }
+    },
+    "fileContent": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/files/{id}/content"
+        }
+      }
+    },
+    "saveFile": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/files"
+        }
+      }
+    },
+    "deleteFile": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/assistant/files/{id}"
+        }
+      }
+    },
     "updateThread": {
       "~orpc": {
         "errorMap": {},
@@ -421,6 +471,16 @@
         "route": {
           "method": "PATCH",
           "path": "/assistant/threads/{id}"
+        }
+      }
+    },
+    "seenReply": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/assistant/threads/{id}/seen"
         }
       }
     },
@@ -696,6 +756,16 @@
     }
   },
   "assistantWorks": {
+    "given": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/assistant/works/given"
+        }
+      }
+    },
     "get": {
       "~orpc": {
         "errorMap": {},
@@ -1311,6 +1381,26 @@
         "route": {
           "method": "GET",
           "path": "/auth/workspace"
+        }
+      }
+    },
+    "organizations": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/organizations"
+        }
+      }
+    },
+    "switchOrganization": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/switch"
         }
       }
     },
@@ -3726,6 +3816,16 @@
     }
   },
   "notifications": {
+    "assistantDevice": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/notifications/assistant-device"
+        }
+      }
+    },
     "list": {
       "~orpc": {
         "errorMap": {},
@@ -4251,6 +4351,56 @@
         "route": {
           "method": "DELETE",
           "path": "/ebarimt/product-groups/{id}"
+        }
+      }
+    },
+    "itcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "saveItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "removeItcLink": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "DELETE",
+          "path": "/ebarimt/configs/{ebarimtId}/itc-link"
+        }
+      }
+    },
+    "itcPurchases": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/purchases"
+        }
+      }
+    },
+    "itcSales": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/ebarimt/configs/{ebarimtId}/itc/sales"
         }
       }
     },

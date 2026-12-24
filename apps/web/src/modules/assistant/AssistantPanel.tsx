@@ -112,7 +112,9 @@ export const AssistantPanel = ({ open }: { open: boolean }) => {
               void navigate(pageOf(active), { state: { from: `${pathname}${search}` } });
             }}
           />
-          {active && <PanelConversation key={active.key} tab={active} tabs={tabs} open={open} />}
+          {active && (
+            <PanelConversation key={active.key} tab={active} tabs={tabs} open={open && chatShown} />
+          )}
         </div>
       </RecordOpenerProvider>
       {shown.top && (

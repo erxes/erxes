@@ -56,6 +56,12 @@ export const productSearch = (search: string) => {
   );
 };
 
+/**
+ * The list's order without a `sortField`: by code, in code point order as accounting's reports
+ * sort it, products without a code last (`core_products_org_code_idx`).
+ */
+const BY_CODE = { expr: sql`${products.code} collate "C"`, descending: false };
+
 export const listProducts = async (
   client: Db,
   query: CursorQuery & ProductQuery & DataSortInput,
@@ -68,7 +74,7 @@ export const listProducts = async (
       table: products,
       id: products.id,
       createdAt: products.createdAt,
-      sort: await dataSort(client, 'product', query),
+      sort: (await dataSort(client, 'product', query)) ?? BY_CODE,
     },
     and(
       eq(products.status, query.status),

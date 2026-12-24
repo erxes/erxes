@@ -122,10 +122,12 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.chat.mentioned',
   'core.chat.direct',
   'core.assistant.work',
+  'core.assistant.reply',
   'core.assistant.escalation',
   'core.assistant.limit',
   'core.automation.message',
   'core.automation.failed',
+  'core.automation.finished',
   'core.security.mass_deletion',
   'core.security.alert',
   'core.import.done',
@@ -185,6 +187,25 @@ const base = oc.errors({
 });
 
 export const notificationsContract = {
+  assistantDevice: base
+    .route({
+      method: 'POST',
+      path: '/notifications/assistant-device',
+      summary: 'Register or remove an Assistant phone',
+      description:
+        'Link this installation’s Firebase token to my session, or unlink only my token when disabled',
+    })
+    .input(
+      z.object({
+        token: z
+          .string()
+          .min(20)
+          .max(2048)
+          .regex(/^[A-Za-z0-9_:-]+$/),
+        enabled: z.boolean(),
+      }),
+    )
+    .output(z.object({ ok: z.literal(true) })),
   list: base
     .route({
       method: 'GET',

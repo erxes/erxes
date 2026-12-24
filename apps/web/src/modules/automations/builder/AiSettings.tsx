@@ -29,7 +29,7 @@ const AiEmployeeSelect = ({
   if (employees.isSuccess && !list.length)
     return (
       <Link
-        to={paths.settings.agents}
+        to={paths.aiTeam.new}
         className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-primary-text hover:bg-accent/50"
       >
         <IconSparkles className="size-4" />

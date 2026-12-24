@@ -18,11 +18,16 @@ export type UsedBy =
   | { source: 'agent'; agentId: string; userId: string | null }
   | { source: 'plugin_agent'; plugin: string; agentKey: string; userId: string | null };
 
+/** Who the tokens count for: the same for the whole conversation, or asked at each reply. */
+export type UsedByNow = UsedBy | (() => Promise<UsedBy>);
+
+export const usedByNow = (usedBy: UsedByNow) => (typeof usedBy === 'function' ? usedBy() : usedBy);
+
 /** What one conversation's Harness runs with. */
 interface AgentSetup {
   models: Models;
   extensions: [Extension, ...Extension[]];
-  usedBy: UsedBy;
+  usedBy: UsedByNow;
   settings?: HarnessSettings;
   /** The root conversation's agent when the conversation is new. */
   agent?: AgentChange;

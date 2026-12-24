@@ -38,19 +38,23 @@ const pluginGroups = async (client: Db) => {
   return names.map((name) => ({ name, title: titles.get(name) ?? name }));
 };
 
-/**
- * The member's settings by group: core's groups, then each plugin that is
- * installed or has notified them. Plugins muted before groups show as off.
- */
-export const notificationSettings = async (client: Db): Promise<NotificationSettings> => {
-  const [user] = await client
+const storedSettings = async (client: Db, lock: boolean) => {
+  const query = client
     .select({ settings: users.notificationSettings })
     .from(users)
     .where(eq(users.id, caller('user').userId))
     .limit(1);
 
-  const settings: MemberSettings = user?.settings ?? {};
+  const [user] = await (lock ? query.for('update') : query);
 
+  return user?.settings ?? {};
+};
+
+export const notificationSettings = async (client: Db) =>
+  settingsFor(client, await storedSettings(client, false));
+
+/** Core's groups, then each plugin that is installed or has notified the member. */
+const settingsFor = async (client: Db, settings: MemberSettings): Promise<NotificationSettings> => {
   return {
     groups: [
       ...CORE_NOTIFICATION_GROUPS.map((group) => ({
@@ -86,11 +90,14 @@ export const updateNotificationSettings = async (
   client: Db,
   input: InferContractRouterInputs<typeof coreContract>['notifications']['updateSettings'],
 ) => {
-  const current = await notificationSettings(client);
+  // Serialize partial updates and preserve groups introduced by a newer API during a rollout.
+  const stored = await storedSettings(client, true);
+  const current = await settingsFor(client, stored);
+  const groups = { ...stored.groups };
 
-  const groups = Object.fromEntries(
-    current.groups.filter((group) => !group.locked).map((group) => [group.key, group.delivery]),
-  );
+  for (const group of current.groups) {
+    if (!group.locked) groups[group.key] = group.delivery;
+  }
 
   for (const [key, delivery] of Object.entries(input.groups ?? {})) {
     if (key === 'security') throw fail('ALWAYS_ON', 'Security notifications are always on');

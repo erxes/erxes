@@ -224,7 +224,7 @@ const AssistantStatus = ({
         size="sm"
         className="mt-1.5"
         nativeButton={false}
-        render={<Link to={paths.settings.agentOf(agent.id)} />}
+        render={<Link to={paths.aiTeam.of(agent.id)} />}
       >
         <IconShieldCog />
         {t('open-access', 'Open its access')}

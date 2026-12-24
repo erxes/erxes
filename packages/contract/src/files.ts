@@ -19,7 +19,7 @@ export const FileInfo = createSelectSchema(files, {
     size: true,
     /** `pending` until `complete`; files being deleted are never returned. */
     status: true,
-    /** `core` or the plugin that uploaded it. */
+    /** `core`, the plugin that uploaded it, or the part of core that owns the file. */
     source: true,
     /** A picture for emails, open to anyone at `publicUrl`. */
     public: true,
@@ -174,6 +174,11 @@ export const filesContract = {
          * `publicUrl` can open it, as mail clients do. Set only here, never after.
          */
         public: z.boolean().optional(),
+        /**
+         * Uploaded only to be a file of an AI employee or of your assistant (`saveFile`): it is
+         * deleted once their files no longer hold it.
+         */
+        agentFile: z.boolean().optional(),
       }),
     )
     .output(z.object({ file: FileInfo, upload: UploadTarget })),

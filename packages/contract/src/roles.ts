@@ -140,7 +140,7 @@ export const rolesContract = {
       path: '/roles',
       successStatus: 201,
       summary: 'Create a role',
-      description: 'Create a role (roles.manage)',
+      description: 'Create a role from permissions you have yourself (roles.manage)',
     })
     .input(RoleFields.required({ name: true, permissions: true }))
     .output(Role),

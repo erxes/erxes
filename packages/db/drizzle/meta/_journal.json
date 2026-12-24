@@ -1457,6 +1457,76 @@
       "when": 1797839496573,
       "tag": "0207_chat_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1797941954571,
+      "tag": "0208_ebarimt_itc_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1797964576720,
+      "tag": "0209_assistant_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1797966466450,
+      "tag": "0210_products_code_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1797976660810,
+      "tag": "0211_role_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1798009118769,
+      "tag": "0212_employee_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1798009118770,
+      "tag": "0213_agent_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1798009118771,
+      "tag": "0214_agent_files_and_subagents",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1798009118772,
+      "tag": "0215_repair_fixed_role_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1798009118773,
+      "tag": "0216_shared_employee_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1798095309335,
+      "tag": "0217_drop_role_grants",
+      "breakpoints": true
     }
   ]
 }

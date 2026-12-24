@@ -20,6 +20,10 @@ import {
   ApiKeyAreas,
   ApiKeyIntegrations,
   ApiKeyPlugins,
+  AssistantAvatarBody,
+  AssistantAvatarColor,
+  AssistantAvatarExpression,
+  InviteRole,
   PluginName,
 } from './values';
 import { AssistantProvider } from './assistantProvider';
@@ -129,7 +133,7 @@ export const AgentCall = z.object({
   message: z.string().nullable(),
   /** The action a call was refused for lacking, so the plugin can tell its user who to ask. */
   permission: z.string().nullable(),
-  /** Who lacks it when the agent acted for a member: that `member`, or the `agent`'s key. */
+  /** Who lacks it when the agent acted for a member: that `member`, or the `agent`. */
   lacking: z.enum(PERMISSION_LACKING).nullable(),
 });
 
@@ -180,11 +184,14 @@ export const AgentSettings = z.object({
   inTeam: z.boolean(),
   /** The most tokens it may use in a UTC month as an AI employee; null: no limit. */
   monthlyTokenLimit: z.int().min(1).max(2_000_000_000).nullable(),
+  avatarBody: AssistantAvatarBody,
+  avatarColor: AssistantAvatarColor,
+  avatarExpression: AssistantAvatarExpression,
 });
 
 export type AgentSettings = z.infer<typeof AgentSettings>;
 
-/** What it may do: the rules of its API key, as a regular key's (`apiKeys.update` changes them later). */
+/** Only for customer conversations. Internal team work uses the assigned role. */
 const AgentAccess = z.object({
   areas: ApiKeyAreas,
   pluginAccess: ApiKeyPlugins.default({}),
@@ -202,8 +209,13 @@ export const NewAgent = AgentSettings.extend({
   memory: AgentSettings.shape.memory.default(true),
   inTeam: AgentSettings.shape.inTeam.default(false),
   monthlyTokenLimit: AgentSettings.shape.monthlyTokenLimit.default(null),
+  /** Left out: core picks a look its teammates don't have yet. */
+  avatarBody: AgentSettings.shape.avatarBody.optional(),
+  avatarColor: AgentSettings.shape.avatarColor.optional(),
+  avatarExpression: AgentSettings.shape.avatarExpression.optional(),
   template: AgentTemplate.nullable().default(null),
-  access: AgentAccess,
+  role: InviteRole.default('member'),
+  access: AgentAccess.optional(),
 });
 
 export type NewAgent = z.infer<typeof NewAgent>;
@@ -252,44 +264,51 @@ export const agentsContract = {
       path: '/agents/{id}',
       summary: 'Get an agent',
       description:
-        'One agent, with the key whose rules it acts by, the model it runs on now (null with no AI provider connected) and the plugins that send it messages',
+        'One agent, with its optional customer API key, the model it runs on now (null with no AI provider connected) and the plugins that send it messages',
     })
     .input(z.object({ id: Id }))
     .output(
       Agent.extend({
-        key: ApiKey,
+        key: ApiKey.nullable(),
         runsOn: AgentModel.nullable(),
         plugins: z.array(PluginName),
       }),
     ),
   create: base
-    .errors({ BEYOND_OWN_PERMISSIONS })
+    .errors({
+      BEYOND_OWN_PERMISSIONS,
+      LIMIT_EXCEEDED,
+      ROLE_NOT_FOUND: ERRORS.ROLE_NOT_FOUND,
+    })
     .route({
       method: 'POST',
       path: '/agents',
       successStatus: 201,
       summary: 'Make an agent',
       description:
-        "Make an agent with its own API key, which nobody sees: it acts by that key's rules, never beyond yours. 403 BEYOND_OWN_PERMISSIONS: access your role lacks",
+        'Choose a team role for an AI employee. Only customer agents need API access settings. 403 BEYOND_OWN_PERMISSIONS if you cannot give that access. 400 LIMIT_EXCEEDED if a customer agent needs a key and you hold 20',
     })
     .input(NewAgent)
     .output(Agent),
   update: base
+    .errors({ BEYOND_OWN_PERMISSIONS, LIMIT_EXCEEDED })
     .route({
       method: 'PATCH',
       path: '/agents/{id}',
       summary: 'Change an agent',
       description:
-        'Change its name, instructions, model, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there',
+        'Change its name, instructions, model, avatar, the portal whose customers it serves, or whether it is on the team: assigned work and @mentions reach it there. Its first portal gives it a customer key that opens only the portal; 400 LIMIT_EXCEEDED if you hold 20 keys',
     })
     .input(AgentSettings.partial().extend({ id: Id }))
     .output(Agent),
   remove: base
+    .errors({ BEYOND_OWN_PERMISSIONS })
     .route({
       method: 'DELETE',
       path: '/agents/{id}',
       summary: 'Delete an agent',
-      description: 'Delete an agent and its key; plugins that send to it get 404',
+      description:
+        'Delete an agent and its customer key if present. Plugins that send to it get 404',
     })
     .input(z.object({ id: Id }))
     .output(z.object({ ok: z.literal(true) })),
@@ -299,7 +318,7 @@ export const agentsContract = {
       path: '/agents/{id}/try',
       summary: 'Try an agent',
       description:
-        "Send the agent a message as a test and wait for its answer, with the model that gave it. Your conversation with it goes on until you start again. It talks as a visitor who hasn't signed in, so with a portal it has the portal's guest routes, such as checkout. 502 AGENT_RUN_FAILED: the run ended without an answer, such as when the AI provider refused it, and the message says why",
+        'Send the agent a message as a test and wait for its answer, with the model that gave it. Your conversation with it goes on until you start again. A team preview uses your permissions and the employee’s role. A customer preview uses guest access. 502 AGENT_RUN_FAILED: the run ended without an answer, such as when the AI provider refused it, and the message says why',
     })
     .input(
       z.object({
@@ -334,7 +353,7 @@ export const agentsContract = {
       path: '/agents/{id}/conversations/{key}/messages',
       summary: 'Send a message to an agent',
       description:
-        'A plugin sends a message into one conversation of an agent, starting it on first use. customerId binds the conversation to that customer on its first message and must not change. The run happens on the server; core.agent.finished or core.agent.failed comes back to this plugin, and core.agent.handed_off after finished when the agent gives the conversation to a person. requestId makes a retry land once',
+        'A plugin sends a message into one conversation of an agent, starting it on first use. Keys beginning with try- are reserved for member previews. customerId binds the conversation to that customer on its first message and must not change. The run happens on the server; core.agent.finished or core.agent.failed comes back to this plugin, and core.agent.handed_off after finished when the agent gives the conversation to a person. requestId makes a retry land once',
     })
     .input(
       ConversationRef.extend({

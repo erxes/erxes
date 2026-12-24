@@ -149,7 +149,7 @@ const MEETING_NOTES = [
 
 const deliver = (
   { calls }: Turn,
-  artifact: { format: string; title: string; content: string },
+  artifact: { format: string; title: string; description: string; content: string },
 ): Reply =>
   calls.length === 0
     ? { tool: 'createArtifact', input: artifact }
@@ -262,22 +262,33 @@ export const script = (request: ChatRequest): Reply => {
 
   if (turn.asked.startsWith('Set up an automation')) return automationPlan(turn);
 
-  if (turn.asked.startsWith('Make a sales report'))
+  if (turn.asked.includes('Make a sales report'))
     return deliver(turn, {
       format: 'report',
       title: 'September sales report',
+      description: 'Won deals and revenue by city',
       content: SALES_REPORT,
     });
 
   if (turn.asked.startsWith('Export orders by city'))
-    return deliver(turn, { format: 'csv', title: 'Orders by city', content: CITY_TABLE });
+    return deliver(turn, {
+      format: 'csv',
+      title: 'Orders by city',
+      description: 'Every city with an order this month',
+      content: CITY_TABLE,
+    });
 
   if (turn.asked.startsWith('Write the meeting notes'))
     return deliver(turn, {
       format: 'markdown',
       title: 'Weekly sales meeting',
+      description: 'Decisions and next steps of 12 November',
       content: MEETING_NOTES,
     });
+
+  // Two seconds a word: long enough to see the AI employee typing in team chat.
+  if (turn.asked.includes('Plan the launch week'))
+    return { text: 'Launch week is planned.', delayMs: 2000 };
 
   if (turn.asked.startsWith('What is in the file')) return readAttached(turn);
 

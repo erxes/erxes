@@ -25,7 +25,7 @@ describe('an agent saying how its work went', { timeout: 120_000 }, () => {
       scopes: ['activities:write', 'events:write'],
       timelines: [{ type: 'hr.employee', label: 'Employee' }],
     });
-    agent = await teamAgent(t.owner(), 'Onboarder', { areas: { contacts: 'read' } });
+    agent = await teamAgent(t.owner(), 'Onboarder');
   });
 
   afterAll(() => model.close());
@@ -70,18 +70,18 @@ describe('an agent saying how its work went', { timeout: 120_000 }, () => {
   it('finds the procedures its access does not reach, marked, so it can say so', async () => {
     model.script(
       inSteps(
-        { tool: 'searchApi', input: { query: 'list products' } },
-        { tool: 'finishWork', input: { outcome: 'not_done', summary: 'No access to products.' } },
+        { tool: 'searchApi', input: { query: 'archive products' } },
+        { tool: 'finishWork', input: { outcome: 'not_done', summary: 'Cannot archive products.' } },
       ),
     );
 
     await assign('emp-13');
     await settle();
 
-    expect(model.lastToolResult()).toContain('{"procedure":"products.list","allowed":false');
+    expect(model.lastToolResult()).toContain('{"procedure":"products.archive","allowed":false');
     expect(await workOn('emp-13')).toMatchObject({
       status: 'blocked',
-      result: 'No access to products.',
+      result: 'Cannot archive products.',
     });
   });
 });

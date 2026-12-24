@@ -15,7 +15,7 @@ import { readCookies, SESSION_COOKIE } from '~/http/cookies';
 import { publicPaths, recordKeyDenial } from '~/http/access';
 import { fail } from '~/http/errors';
 import type { KeyDecision } from '@erxes/core-contract';
-import { accessClaimsOf, renewSession } from '~/http/session';
+import { accessClaimsOf, renewSession, signInEndsAt } from '~/http/session';
 import { verifyJwt } from '~/lib/signing';
 import { apiKeyOfToken, isApiKey, markKeyUsed, orgAppOf } from '~/modules/apiKeys/apiKeys.service';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
@@ -32,6 +32,9 @@ declare global {
     interface Request {
       /** The member token's session version (the live stream ends when it changes). */
       sessionVersion?: number;
+      sessionId?: string;
+      /** When the sign-in itself ends: past the cookie's next expiry, which renews with use. */
+      sessionEndsAt?: Date;
     }
   }
 }
@@ -242,7 +245,9 @@ const resolveMember = async (req: Request, res: Response, bearer: string): Promi
 
   if (cookie) await renewSession(req, res, claims);
 
+  req.sessionEndsAt = new Date((cookie ? signInEndsAt(claims) : claims.exp) * 1000);
   req.sessionVersion = claims.sv;
+  req.sessionId = claims.sid;
   req.log.setBindings({ orgId: claims.org, actorId: member.userId });
 
   return { caller: member, orgId: claims.org };
@@ -334,6 +339,12 @@ const resolvePlugin = async (req: Request, token: string): Promise<Resolved> => 
   };
 };
 
+const bearerOf = (req: Request) => {
+  const header = req.headers.authorization ?? '';
+
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+};
+
 /**
  * Requires a valid access token (Bearer header, or the session cookie set at
  * sign-in) and runs the rest of the request with its caller and organisation
@@ -344,8 +355,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     return next();
   }
 
-  const header = req.headers.authorization ?? '';
-  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const bearer = bearerOf(req);
   const typ = bearer ? typOf(bearer) : undefined;
 
   // Nobody else's token works on the customer's own routes.
@@ -394,15 +404,24 @@ export const mcpCallerOf = async (
   return { caller: { ...member, via: 'mcp' }, orgId: claims.org };
 };
 
-/** Who a session cookie belongs to, if it is still valid (for sign-out). */
+/** Only sign-out also accepts a member bearer. OAuth and live streams require the cookie. */
 export const sessionClaims = async (
   req: Request,
-): Promise<{ userId: string; orgId: string; sessionVersion: number } | null> => {
-  const token = readCookies(req.headers.cookie)[SESSION_COOKIE];
+  options?: { signOut: true },
+): Promise<{ userId: string; orgId: string; sessionVersion: number; sessionId: string } | null> => {
+  const token =
+    readCookies(req.headers.cookie)[SESSION_COOKIE] || (options?.signOut && bearerOf(req));
 
   if (!token) return null;
 
   const claims = await accessClaimsOf(token);
 
-  return claims && { userId: claims.sub, orgId: claims.org, sessionVersion: claims.sv };
+  return (
+    claims && {
+      userId: claims.sub,
+      orgId: claims.org,
+      sessionVersion: claims.sv,
+      sessionId: claims.sid,
+    }
+  );
 };

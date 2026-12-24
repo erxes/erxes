@@ -18,11 +18,15 @@ export const ChatAgentRef = z.object({
 
 export type ChatAgentRef = z.infer<typeof ChatAgentRef>;
 
-/** A tab: its thread once it has one, and the agent a blank one talks to (none: the assistant). */
+/**
+ * A tab: its thread once it has one, and who a blank one talks to: a plugin's agent, an AI
+ * employee (`actsAs`, its team member id), or with neither the assistant.
+ */
 const AssistantTab = z.object({
   key: z.string(),
   threadId: z.string().nullable(),
   agent: ChatAgentRef.optional(),
+  actsAs: z.string().optional(),
 });
 
 export type AssistantTab = z.infer<typeof AssistantTab>;
@@ -154,18 +158,22 @@ export const takeAskAction = atom(null, (get, set) => {
   return ask;
 });
 
-let composerFocusWanted = false;
+/** Where a chat's box is: in Today's tile, or in the side panel or a page of its own. */
+export type ComposerPlace = 'chat' | 'tile';
 
-export const wantComposerFocus = () => {
-  composerFocusWanted = true;
+let composerFocusWanted: ComposerPlace | null = null;
+
+/** The next box to open there takes the cursor; the other place's box leaves it alone. */
+export const wantComposerFocus = (place: ComposerPlace = 'chat') => {
+  composerFocusWanted = place;
 };
 
-export const takeComposerFocus = () => {
-  const wanted = composerFocusWanted;
+export const takeComposerFocus = (place: ComposerPlace) => {
+  if (composerFocusWanted !== place) return false;
 
-  composerFocusWanted = false;
+  composerFocusWanted = null;
 
-  return wanted;
+  return true;
 };
 
 const wide = () =>
