@@ -59,6 +59,35 @@ export const segmentProductIds = async (
   return ids;
 };
 
+// The bill type an order can be settled with, or undefined when it can't be
+// settled yet (no bill type, or a company receipt without a register number)
+const getSettleBillType = (
+  conf: IConfigDocument,
+  { billType, registerNumber }: IOrderDocument,
+): string | undefined => {
+  const ebarimtConfig: any = conf.ebarimtConfig;
+
+  if (
+    !ebarimtConfig ||
+    !Object.keys(ebarimtConfig) ||
+    !ebarimtConfig.districtCode ||
+    !ebarimtConfig.companyRD ||
+    !ebarimtConfig.merchantTin
+  ) {
+    return BILL_TYPES.INNER;
+  }
+
+  if (
+    (billType === BILL_TYPES.ENTITY && registerNumber) ||
+    billType === BILL_TYPES.CITIZEN ||
+    billType === BILL_TYPES.INNER
+  ) {
+    return billType;
+  }
+
+  return undefined;
+};
+
 export const updateMobileAmount = async (
   subdomain: string,
   models: IModels,
@@ -81,8 +110,12 @@ export const updateMobileAmount = async (
     throw new Error(`Order not found`);
   }
 
+  if (existing.paidDate) {
+    return;
+  }
+
   // The webshop may already have recorded this payment itself (paidAmounts
-  // carrying the invoice id) or settled the order. Don't record it twice.
+  // carrying the invoice id). Don't record it twice.
   const recordedInvoiceIds = new Set<string>();
 
   for (const paid of existing.paidAmounts || []) {
@@ -94,10 +127,29 @@ export const updateMobileAmount = async (
     }
   }
 
-  if (
-    existing.paidDate ||
-    paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))
-  ) {
+  if (paymentParams.every((payData) => recordedInvoiceIds.has(payData._id))) {
+    // Recorded but never settled (e.g. a Toki payment, or the customer closed
+    // the page in between): settle it here, or it never reaches sales.
+    const paidAmount =
+      (existing.cashAmount || 0) +
+      (existing.mobileAmount || 0) +
+      (existing.paidAmounts || []).reduce(
+        (sum, i) => sum + Number(i.amount),
+        0,
+      );
+    const settleBillType = getSettleBillType(conf, existing);
+
+    if (
+      settleBillType &&
+      Math.round(existing.totalAmount) === Math.round(paidAmount)
+    ) {
+      await prepareSettlePayment(subdomain, models, existing, conf, {
+        _id: existing._id,
+        billType: settleBillType,
+        registerNumber: existing.registerNumber,
+      });
+    }
+
     return;
   }
 
@@ -139,38 +191,25 @@ export const updateMobileAmount = async (
   }
 
   const { totalAmount, registerNumber, _id } = order;
-  let billType = order.billType;
+  const billType = getSettleBillType(conf, order);
 
-  const ebarimtConfig: any = conf.ebarimtConfig;
-  if (
-    !ebarimtConfig ||
-    !Object.keys(ebarimtConfig) ||
-    !ebarimtConfig.districtCode ||
-    !ebarimtConfig.companyRD ||
-    !ebarimtConfig.merchantTin
-  ) {
-    billType = BILL_TYPES.INNER;
-  }
   console.log('[SETTLE CHECK]', {
     totalAmount,
     sumMobileAmount,
     billType,
     registerNumber,
   });
-  if (Math.round(totalAmount) === Math.round(sumMobileAmount)) {
-    if (
-      (billType === BILL_TYPES.ENTITY && registerNumber) ||
-      billType === BILL_TYPES.CITIZEN ||
-      billType === BILL_TYPES.INNER
-    ) {
-      await prepareSettlePayment(subdomain, models, order, conf, {
-        _id,
-        billType,
-        registerNumber,
-      });
+  if (
+    billType &&
+    Math.round(totalAmount) === Math.round(sumMobileAmount)
+  ) {
+    await prepareSettlePayment(subdomain, models, order, conf, {
+      _id,
+      billType,
+      registerNumber,
+    });
 
-      return sumMobileAmount;
-    }
+    return sumMobileAmount;
   }
 
   if (order.isPre) {
