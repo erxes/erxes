@@ -3,6 +3,7 @@ import { DEFAULT_EXTENSIONS } from '@maily-to/core/extensions';
 import { addRowAfter } from '@tiptap/pm/tables';
 import { Editor } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
+import { emailText } from '../emailDocument';
 import { cellBackground, EmailTableStyle, setBackground } from '../emailTable';
 
 const GRID = 'border: 1px solid #e5e7eb';
@@ -31,6 +32,8 @@ const stylesIn = ({ state }: Editor) => {
 
   return styles;
 };
+
+const line = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
 const PASTED = '<table><tr><td>a</td><td style="padding: 4px">b</td></tr></table>';
 
@@ -78,5 +81,47 @@ describe('a table in an email', () => {
     expect(stylesIn(table).map((style) => String(style).replace(/;$/, ''))).toEqual(
       before.map((style) => String(style).replace(/;$/, '')),
     );
+  });
+
+  it("keeps a pasted cell's own text color and picture", () => {
+    const table = editorWith(
+      `<table><tr><td style="color: #111827">a</td>
+        <td style="background: #fff url(data:image/png;base64,AA==) no-repeat">b</td></tr></table>`,
+    );
+
+    setBackground(null, 'row')(table.state, table.view.dispatch);
+
+    expect(stylesIn(table)).toEqual([
+      'color: #111827',
+      'background: #fff url(data:image/png;base64,AA==) no-repeat',
+    ]);
+
+    setBackground('#f0fdf4', 'row')(table.state, table.view.dispatch);
+
+    expect(stylesIn(table)[1]).toBe(
+      'background: #fff url(data:image/png;base64,AA==) no-repeat; background-color: #f0fdf4; color: #111827',
+    );
+  });
+
+  it('paints a merged cell that reaches into the row', () => {
+    const table = editorWith(
+      '<table><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>',
+    );
+
+    table.state.doc.descendants((node, at) => {
+      if (node.text === 'c') table.commands.setTextSelection(at);
+    });
+
+    setBackground('#f0fdf4', 'row')(table.state, table.view.dispatch);
+
+    expect(stylesIn(table).map((style) => String(style).includes('#f0fdf4'))).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
+
+  it('reads as text with a space between the lines of a cell', () => {
+    expect(emailText({ type: 'tableCell', content: [line('one'), line('two')] })).toBe('one two');
   });
 });

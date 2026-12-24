@@ -68,17 +68,28 @@ export const BACKGROUND_SCOPES = ['cell', 'row', 'column', 'table'] as const;
 
 export type BackgroundScope = (typeof BACKGROUND_SCOPES)[number];
 
-const BACKGROUND = /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]*)/i;
+/** A background color; a `background` with a picture in it isn't one, so painting keeps the picture. */
+const BACKGROUND = /^background(?:-color)?\s*:(?!.*url\()\s*(.*)$/i;
 
-const styleOf = (value: unknown) => (typeof value === 'string' ? value : '');
+/** A cell's style, one declaration each; a `;` inside `url(…)` doesn't end one. */
+const declarations = (style: unknown) =>
+  typeof style === 'string'
+    ? style
+        .split(/;(?![^()]*\))/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : [];
 
-/** A cell's style with another background, or none; the color stays hex, which Outlook reads. */
-const withBackground = (style: string, color: string | null) =>
+/**
+ * A cell's style with another background, or none; the color stays hex, which Outlook reads. The
+ * ink goes only with the background it came with: a cell's own text color stays.
+ */
+const withBackground = (style: unknown, color: string | null) =>
   [
-    ...style
-      .split(';')
-      .map((part) => part.trim())
-      .filter((part) => part && part !== INK && !BACKGROUND.test(part)),
+    ...declarations(style).filter(
+      (part, at, parts) =>
+        !BACKGROUND.test(part) && !(part === INK && BACKGROUND.test(parts[at - 1] ?? '')),
+    ),
     ...(color ? [`background-color: ${color}`, INK] : []),
   ].join('; ');
 
@@ -89,7 +100,11 @@ export const cellBackground = (state: EditorState) => {
   const { map, table, left, top } = selectedRect(state);
   const cell = table.nodeAt(map.map[top * map.width + left] ?? 0);
 
-  return BACKGROUND.exec(styleOf(cell?.attrs.style))?.[1]?.trim() ?? '';
+  return (
+    declarations(cell?.attrs.style)
+      .map((part) => BACKGROUND.exec(part)?.[1])
+      .find(Boolean) ?? ''
+  );
 };
 
 /** Paints the cell the cursor is in, or its row, column or table; null takes the color off. */
@@ -102,17 +117,23 @@ export const setBackground =
     const allRows = scope === 'column' || scope === 'table';
     const allColumns = scope === 'row' || scope === 'table';
 
-    const cells = map.cellsInRect({
-      left: allColumns ? 0 : left,
-      right: allColumns ? map.width : right,
-      top: allRows ? 0 : top,
-      bottom: allRows ? map.height : bottom,
-    });
+    // Not `cellsInRect`: that leaves out a merged cell reaching in from another row or column.
+    const cells = new Set(
+      map.map.filter((_, index) => {
+        const row = Math.floor(index / map.width);
+        const column = index % map.width;
+
+        return (
+          (allRows || (row >= top && row < bottom)) &&
+          (allColumns || (column >= left && column < right))
+        );
+      }),
+    );
 
     const { tr } = state;
 
     for (const at of cells) {
-      const style = styleOf(table.nodeAt(at)?.attrs.style);
+      const style: unknown = table.nodeAt(at)?.attrs.style;
 
       tr.setNodeAttribute(tableStart + at, 'style', withBackground(style, color));
     }
