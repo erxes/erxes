@@ -102,6 +102,10 @@ export const startSession = async (req: Request, res: Response, session: Session
   res.cookie(SESSION_COOKIE, token, sessionCookieOptions(req));
 };
 
+/** Unix seconds when a sign-in ends for good, however often its cookie is renewed. */
+export const signInEndsAt = (claims: AccessClaims) =>
+  (claims.auth_time ?? claims.iat) + MAX_SESSION_SECONDS;
+
 /**
  * Renews a session cookie a member is still using, so working members are
  * never signed out mid-task. A handler that sets the cookie itself (sign-out,
@@ -109,18 +113,14 @@ export const startSession = async (req: Request, res: Response, session: Session
  */
 export const renewSession = async (req: Request, res: Response, claims: AccessClaims) => {
   const now = nowSeconds();
-  const signedInAt = claims.auth_time ?? claims.iat;
 
-  if (now - claims.iat < RENEW_AFTER_SECONDS || now - signedInAt >= MAX_SESSION_SECONDS)
-    return claims.exp;
+  if (now - claims.iat < RENEW_AFTER_SECONDS || now >= signInEndsAt(claims)) return;
 
   await startSession(req, res, {
     userId: claims.sub,
     orgId: claims.org,
     sessionVersion: claims.sv,
     sessionId: claims.sid,
-    signedInAt,
+    signedInAt: claims.auth_time ?? claims.iat,
   });
-
-  return Math.min(now + config.auth.sessionHours * 3600, signedInAt + MAX_SESSION_SECONDS);
 };

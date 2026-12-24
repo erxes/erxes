@@ -14,7 +14,7 @@ import {
   sectionsOf,
 } from './permissionSections';
 
-const GRANT_FILTERS: GrantFilter[] = ['all', 'granted', 'not-granted', 'giving'];
+const GRANT_FILTERS: GrantFilter[] = ['all', 'granted', 'not-granted'];
 
 /** Plugin titles by name, from the registry; a plugin it does not list shows its key. */
 const usePluginTitles = () => {
@@ -49,7 +49,6 @@ const Toolbar = ({
   const labels: Record<GrantFilter, string> = {
     all: t('filter-all', 'All'),
     granted: t('can-do'),
-    giving: t('can-give'),
     'not-granted': t('filter-not-granted', 'Not granted'),
   };
 
@@ -88,7 +87,7 @@ const Toolbar = ({
   );
 };
 
-const Headings = ({ granted, giving }: { granted: number; giving: number }) => {
+const Headings = ({ granted }: { granted: number }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
 
   return (
@@ -98,9 +97,6 @@ const Headings = ({ granted, giving }: { granted: number; giving: number }) => {
       <span className="text-left">{t('permission')}</span>
       <span>
         {t('can-do')} <span className="text-muted-foreground">({granted})</span>
-      </span>
-      <span>
-        {t('can-give')} <span className="text-muted-foreground">({giving})</span>
       </span>
     </div>
   );
@@ -124,7 +120,7 @@ export const PermissionBrowser = ({
   ...access
 }: Access & { catalog: PermissionInfo[] }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'roles' });
-  const { granted, giving } = access;
+  const { granted } = access;
   const titles = usePluginTitles();
   const sets = useQuery(orpc.roles.permissionSets.queryOptions({ staleTime: 60_000 }));
   const [query, setQuery] = useState('');
@@ -149,7 +145,7 @@ export const PermissionBrowser = ({
   );
 
   const [open, setOpen] = useState(() => initialOpen(sections));
-  const shown = filterSections(sections, query, filter, granted, giving);
+  const shown = filterSections(sections, query, filter, granted);
   const allOpen = shown.every((section) => open.has(section.source));
   const openEvery = () => setOpen(new Set(sections.map((section) => section.source)));
 
@@ -181,7 +177,7 @@ export const PermissionBrowser = ({
             sections.length === 1 ? undefined : () => (allOpen ? setOpen(new Set()) : openEvery())
           }
         />
-        <Headings granted={granted.size} giving={giving.size} />
+        <Headings granted={granted.size} />
       </div>
       <div className="divide-y rounded-b-lg border-x border-b">
         {shown.length === 0 ? (

@@ -25,6 +25,9 @@ const messages = new Map([
   ['core.assistant.escalation', 'There’s news about a request for help.'],
   ['core.assistant.limit', 'An AI employee reached its monthly token limit.'],
   ['core.assistant.reply', 'Your Assistant reply is ready.'],
+  ['core.automation.message', 'An automation sent you a message.'],
+  ['core.automation.failed', 'An automation failed.'],
+  ['core.automation.finished', 'An AI workflow finished.'],
 ]);
 
 export const forgetAssistantSession = (tx: Db, sessionId: string) =>

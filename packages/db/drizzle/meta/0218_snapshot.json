@@ -1,6 +1,6 @@
 {
-  "id": "631b5408-e672-4a3d-b1b7-c08e9eceef75",
-  "prevId": "08060427-ece8-4d4b-ab6b-9944a71cec9a",
+  "id": "19632def-43cc-4d7e-8fe2-bd2d922e436e",
+  "prevId": "261173e4-43a1-4568-8ee4-43081df044c7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1880,13 +1880,6 @@
           "notNull": true,
           "default": "'{}'::text[]"
         },
-        "grantable_permissions": {
-          "name": "grantable_permissions",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::text[]"
-        },
         "builtin": {
           "name": "builtin",
           "type": "boolean",
@@ -1936,12 +1929,7 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "core_roles_grantable_subset": {
-          "name": "core_roles_grantable_subset",
-          "value": "'*' = ANY(\"core_roles\".\"permissions\") OR \"core_roles\".\"permissions\" @> \"core_roles\".\"grantable_permissions\""
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.core_users": {
@@ -6947,13 +6935,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "refund_in_progress": {
-          "name": "refund_in_progress",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "expires_at": {
           "name": "expires_at",

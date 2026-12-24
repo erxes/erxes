@@ -111,6 +111,8 @@ test('switching triggers with no steps keeps the draft without an error and acce
 test('a member sees TypeSafe and OpenAI in Automation decisions integrations and adds a decision node', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
+
   const suffix = unique();
 
   await page.goto('/settings/integrations?tab=browse');

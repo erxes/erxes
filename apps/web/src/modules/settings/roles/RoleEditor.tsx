@@ -178,28 +178,6 @@ const RoleHeading = ({
   );
 };
 
-const GrantHelp = ({
-  draft,
-  editable,
-}: {
-  draft: ReturnType<typeof useRoleDraft>;
-  editable: boolean;
-}) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'roles' });
-
-  const canAssign = ['team.invite', 'team.manage', 'roles.manage'].some((action) =>
-    draft.granted.has(action),
-  );
-
-  const message = draft.giving.size > 0 && !canAssign ? t('grant-requires-team') : t('grant-help');
-
-  return (
-    <output className="block text-sm text-muted-foreground">
-      {editable ? message : t('read-only')}
-    </output>
-  );
-};
-
 type EditorProps = {
   role: Role;
   catalog: PermissionInfo[];
@@ -259,11 +237,10 @@ export const RoleEditor = ({ role, catalog, onClose, onSaved }: EditorProps) => 
         <EverythingNote owner={role.key === 'owner'} />
       ) : (
         <>
-          <GrantHelp draft={draft} editable={editable} />
+          {!editable && <p className="text-sm text-muted-foreground">{t('read-only')}</p>}
           <PermissionBrowser
             catalog={catalog}
             granted={draft.granted}
-            giving={draft.giving}
             editable={editable && !save.isPending}
             canGive={canGive}
             onChange={draft.toggle}
