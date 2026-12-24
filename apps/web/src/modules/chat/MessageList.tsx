@@ -6,7 +6,9 @@ import { Fragment, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChannelIntro } from './ChannelIntro';
 import { MessageItem } from './MessageItem';
+import { useJumpTarget } from './messageJump';
 import { useMemberMap } from './Reactions';
+import { useReadBy } from './ReadMark';
 import { TypingRow } from './TypingRow';
 import { oldestFirst, useMarkRead, useMessages } from './useChat';
 
@@ -61,6 +63,19 @@ const NewDivider = () => {
   );
 };
 
+const Failed = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => {
+  const { t } = useTranslation('chat');
+
+  return (
+    <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
+      <p className="text-sm text-destructive-text">{messageOf(error)}</p>
+      <Button variant="outline" onClick={onRetry}>
+        {t('retry', 'Try again')}
+      </Button>
+    </div>
+  );
+};
+
 /** Marks the conversation read when its newest message changes while it is open. */
 const useReadMark = (channel: ChatChannel, newestId: string | undefined) => {
   const markRead = useMarkRead();
@@ -96,6 +111,14 @@ export const MessageList = ({
       )?.id
     : undefined;
 
+  const readBy = useReadBy(channel);
+
+  const target = useJumpTarget(
+    channel.id,
+    messages.map(({ id }) => id),
+    query,
+  );
+
   useReadMark(channel, messages.at(-1)?.id);
 
   const onScroll = (element: HTMLDivElement) => {
@@ -105,15 +128,7 @@ export const MessageList = ({
       void query.fetchNextPage();
   };
 
-  if (query.isError)
-    return (
-      <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-6">
-        <p className="text-sm text-destructive-text">{messageOf(query.error)}</p>
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          {t('retry', 'Try again')}
-        </Button>
-      </div>
-    );
+  if (query.isError) return <Failed error={query.error} onRetry={() => void query.refetch()} />;
 
   return (
     <div
@@ -150,7 +165,8 @@ export const MessageList = ({
                 grouped={!newDay && message.id !== firstUnread && followsOn(previous, message)}
                 members={members}
                 canManage={channel.canManage}
-                highlighted={message.id === highlightId}
+                highlighted={message.id === highlightId || message.id === target}
+                readBy={readBy(message)}
                 onOpenThread={onOpenThread}
               />
             </Fragment>
