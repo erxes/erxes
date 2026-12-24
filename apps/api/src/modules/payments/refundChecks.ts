@@ -60,6 +60,19 @@ export const refundCheckJob = defineJob({
         );
     });
   },
+  /** Its attempts ran out (the database, not the gateway): checks again, so the hold ends. */
+  async onDead({ payload }, error, tx) {
+    const [refund] = await tx
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.id, payload.refundId))
+      .limit(1);
+
+    if (refund?.status !== 'pending') return;
+
+    log.error({ refund: refund.id, error }, 'a pending refund check ran out of attempts');
+    await queueRefundCheck(tx, refund, payload.round + 1);
+  },
 });
 
 /** Most pending refunds end within minutes, some (bank transfers) after days: from 1 minute up to 6 hours. */

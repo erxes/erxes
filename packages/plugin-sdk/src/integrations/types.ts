@@ -63,12 +63,13 @@ export interface RefundInput {
   requestId?: string;
 }
 
-export interface RefundResult {
-  /** The gateway's id for the refund, when it gives one. */
-  refundId: string | null;
-  /** The gateway took the refund but hasn't finished it: core asks `refundStatus` until it has. */
-  pending?: boolean;
-}
+/**
+ * The gateway's id for the refund, when it gives one. `pending`: the gateway took the refund but
+ * hasn't finished it, so core asks `refundStatus` with its id until it has.
+ */
+export type RefundResult =
+  | { refundId: string | null; pending?: false }
+  | { refundId: string; pending: true };
 
 export type RefundStatus = 'pending' | 'succeeded' | 'failed';
 

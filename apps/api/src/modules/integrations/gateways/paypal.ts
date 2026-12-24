@@ -250,7 +250,9 @@ export const paypal = defineIntegration({
       )
         throw new GatewayError('PayPal refunded another amount than the one asked');
 
-      return { refundId: refund.id, ...(refund.status === 'PENDING' && { pending: true }) };
+      return refund.status === 'PENDING'
+        ? { refundId: refund.id, pending: true }
+        : { refundId: refund.id };
     },
     async refundStatus({ call }, refundId) {
       const { status } = parse(

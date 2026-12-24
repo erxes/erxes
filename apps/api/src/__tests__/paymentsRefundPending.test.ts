@@ -1,6 +1,6 @@
-import { paymentInvoices } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vite-plus/test';
+import { paymentInvoices, paymentRefunds } from '@erxes/core-db';
+import { eq, inArray } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -39,9 +39,11 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
       (event) => event.entityId === id,
     );
 
-  it('holds the money, books the refund once the gateway finished it, and announces it once', async () => {
+  beforeAll(async () => {
     await t.owner().integrations.connect({ key: 'test', name: 'Test', keys: {} });
+  });
 
+  it('holds the money, books the refund once the gateway finished it, and announces it once', async () => {
     const id = await paidInvoice('finishes', 'refund_succeeded');
     const part = { id, amount: 600, reason: 'Returned', dedupeKey: 'r1' };
     const { refund, invoice } = await t.hr().payments.refund(part);
@@ -109,20 +111,24 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
       await paidInvoice('unreachable', 'refund_unreachable'),
     ];
 
+    const statuses = async () =>
+      (await Promise.all(ids.map((id) => t.hr().payments.refunds({ id })))).map(({ data }) =>
+        data.map((row) => row.status),
+      );
+
     await Promise.all(ids.map((id) => t.hr().payments.refund({ id, reason: 'Returned' })));
     await check();
     await check();
 
-    expect(
-      (await Promise.all(ids.map((id) => t.hr().payments.refunds({ id })))).map(({ data }) =>
-        data.map((row) => row.status),
-      ),
-    ).toEqual([['pending'], ['pending']]);
+    expect(await statuses()).toEqual([['pending'], ['pending']]);
 
-    const { rows } = await adminDb().execute(
-      `select 1 from core_queue.job where name = 'payment.refund-check' and state = 'created'`,
-    );
+    // The gateway finishes both: the next check books them.
+    await adminDb()
+      .update(paymentRefunds)
+      .set({ gatewayRefundId: 'refund_succeeded' })
+      .where(inArray(paymentRefunds.invoiceId, ids));
+    await check();
 
-    expect(rows).toHaveLength(2);
+    expect(await statuses()).toEqual([['succeeded'], ['succeeded']]);
   });
 });

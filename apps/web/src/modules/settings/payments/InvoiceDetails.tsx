@@ -1,4 +1,4 @@
-import type { Invoice } from '@erxes/core-contract';
+import type { Invoice, Refund } from '@erxes/core-contract';
 import { IconReceiptRefund } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,10 +34,48 @@ const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   return integration ? textOf(integration).name : gatewayKey;
 };
 
-const Refunds = ({ invoice }: { invoice: Invoice }) => {
+/** How often an open invoice asks again while the gateway hasn't finished one of its refunds. */
+const PENDING_POLL_MS = 10_000;
+
+const anyPending = (refunds?: { data: Refund[] }) =>
+  refunds?.data.some((item) => item.status === 'pending') ?? false;
+
+const useRefunds = (id: string) =>
+  useQuery(
+    orpc.payments.refunds.queryOptions({
+      input: { id },
+      refetchInterval: (query) => (anyPending(query.state.data) ? PENDING_POLL_MS : false),
+    }),
+  );
+
+/**
+ * The invoice as it stands now, not as the list showed it: asked again while a refund is
+ * pending, and once more after the last one ended, so its refundable amount follows.
+ */
+const useCurrentInvoice = (opened: Invoice, refunds: ReturnType<typeof useRefunds>) => {
+  const pending = anyPending(refunds.data);
+
+  const current = useQuery(
+    orpc.payments.getInvoice.queryOptions({
+      input: { id: opened.id },
+      placeholderData: opened,
+      refetchInterval: (query) =>
+        pending || query.state.dataUpdatedAt < refunds.dataUpdatedAt ? PENDING_POLL_MS : false,
+    }),
+  );
+
+  return current.data ?? opened;
+};
+
+const Refunds = ({
+  invoice,
+  refunds,
+}: {
+  invoice: Invoice;
+  refunds: ReturnType<typeof useRefunds>;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const money = useMoney();
-  const refunds = useQuery(orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }));
 
   return (
     <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
@@ -201,10 +239,18 @@ const RefundForm = ({ invoice, onDone }: { invoice: Invoice; onDone: () => void 
 };
 
 /** One invoice: what was paid, its metadata and refunds, and a refund form for those allowed. */
-export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) => {
+export const InvoiceDetails = ({
+  invoice: opened,
+  onClose,
+}: {
+  invoice: Invoice;
+  onClose: () => void;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
+  const refunds = useRefunds(opened.id);
+  const invoice = useCurrentInvoice(opened, refunds);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -248,7 +294,7 @@ export const InvoiceDetails = ({ invoice, onClose }: { invoice: Invoice; onClose
             {JSON.stringify(invoice.metadata, null, 2)}
           </pre>
         )}
-        <Refunds invoice={invoice} />
+        <Refunds invoice={invoice} refunds={refunds} />
         {can('ebarimt.view') && <EbarimtReceipts invoice={invoice} />}
         {can('payments.refund') && invoice.refundable.amount > 0 && (
           <RefundForm invoice={invoice} onDone={onClose} />
