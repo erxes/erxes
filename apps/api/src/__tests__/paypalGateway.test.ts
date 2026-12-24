@@ -202,7 +202,10 @@ describe('PayPal driver', () => {
     }
 
     const { gateway, payments, client } = connect([
-      ['/refund', { id: 'R-1', status: 'PENDING', amount: { value: '2.50', currency_code: 'EUR' } }],
+      [
+        '/refund',
+        { id: 'R-1', status: 'PENDING', amount: { value: '2.50', currency_code: 'EUR' } },
+      ],
     ]);
 
     await payments.refund(client, refund);
