@@ -163,11 +163,8 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
     await makeDue();
     await settle();
 
-    const [stored] = await adminDb()
-      .select({ status: paymentInvoices.status })
-      .from(paymentInvoices)
-      .where(eq(paymentInvoices.id, id));
+    const listed = await t.owner().payments.invoices({ referenceId: 'o9' });
 
-    expect(stored?.status).toBe('paid');
+    expect(listed.data.map((invoice) => invoice.status)).toEqual(['paid']);
   });
 });
