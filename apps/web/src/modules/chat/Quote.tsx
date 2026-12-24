@@ -4,6 +4,7 @@ import { Button } from 'erxes-ui';
 import { atom, useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { clock } from './clock';
+import { useJumpToMessage } from './messageJump';
 
 /** The message the member is answering, in the conversation it is in. */
 const replyingState = atom<ChatMessage | null>(null);
@@ -20,7 +21,7 @@ export const useReplying = (channelId: string, threadId: string | undefined) => 
 };
 
 /** What a message says in one line: its words, or what it carries without any. */
-const useBrief = () => {
+export const useBrief = () => {
   const { t } = useTranslation('chat');
 
   return ({
@@ -43,20 +44,16 @@ const QuoteText = ({ name, text }: { name: string; text: string }) => (
   </span>
 );
 
-/** The message this one answers; pressing it shows it, when it is on the page. */
-export const Quote = ({ quote }: { quote: ChatQuote }) => {
+/** The message this one answers; pressing it goes to it, however far back it is. */
+export const Quote = ({ quote, channelId }: { quote: ChatQuote; channelId: string }) => {
   const { t } = useTranslation('chat');
   const brief = useBrief();
-
-  const show = () =>
-    document
-      .querySelector(`#message-${CSS.escape(quote.id)}`)
-      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const jump = useJumpToMessage();
 
   return (
     <button
       type="button"
-      onClick={show}
+      onClick={() => jump({ channelId, id: quote.id })}
       className="flex w-fit max-w-full rounded-md bg-muted/60 py-1 pr-3 pl-1.5 hover:bg-muted"
     >
       <QuoteText name={quote.name ?? t('someone', 'Someone')} text={brief(quote)} />
