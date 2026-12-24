@@ -6,5 +6,6 @@ export const useTaskView = () => {
   const { teamId } = useParams();
   const view = useAtomValue(tasksViewAtom);
 
-  return view === 'list' || !teamId ? 'list' : view;
+  if (view === 'grid') return teamId ? 'grid' : 'list';
+  return view === 'timeline' ? 'timeline' : 'list';
 };
