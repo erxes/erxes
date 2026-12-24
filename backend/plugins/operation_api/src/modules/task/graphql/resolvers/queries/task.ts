@@ -42,7 +42,7 @@ export const taskQueries = {
       filterQuery.statusType = filter.statusType;
     }
 
-    if (filter.priority) {
+    if (filter.priority != null) {
       filterQuery.priority = filter.priority;
     }
 
@@ -120,7 +120,7 @@ export const taskQueries = {
 
     if (filter.projectId) {
       if (filter.projectId === 'no-project') {
-        filterQuery.projectId = { $exists: false };
+        filterQuery.projectId = null;
       } else {
         filterQuery.projectId = filter.projectId;
       }
@@ -128,7 +128,7 @@ export const taskQueries = {
 
     if (
       filter.projectStatus ||
-      filter.projectPriority ||
+      filter.projectPriority != null ||
       filter.projectLeadId ||
       filter.projectMilestoneName
     ) {
@@ -151,7 +151,7 @@ export const taskQueries = {
 
       if (
         filter.projectStatus ||
-        filter.projectPriority ||
+        filter.projectPriority != null ||
         filter.projectLeadId
       ) {
         const projectFilter: FilterQuery<IProjectDocument> = {};
@@ -160,7 +160,7 @@ export const taskQueries = {
           projectFilter.status = filter.projectStatus;
         }
 
-        if (filter.projectPriority) {
+        if (filter.projectPriority != null) {
           projectFilter.priority = filter.projectPriority;
         }
 
@@ -183,8 +183,9 @@ export const taskQueries = {
       }
 
       if (projectIds.length > 0) {
-        if (filterQuery.projectId) {
-          if (!projectIds.includes(filterQuery.projectId as string)) {
+        if (filter.projectId) {
+          const selectedId = filter.projectId.toLowerCase();
+          if (!projectIds.some((id) => String(id) === selectedId)) {
             return { list: [], totalCount: 0, pageInfo: null };
           }
         } else {
