@@ -8,7 +8,10 @@ const ts = require('typescript');
 const BILL_TYPES = { CITIZEN: '1', ENTITY: '3', INNER: '9' };
 
 // Runs updateMobileAmount on one in-memory order
-async function run(orderFields, ebarimtConfig = {}) {
+async function run(
+  orderFields,
+  { ebarimtConfig = {}, isLegacyInvoice = true } = {},
+) {
   const filename = path.resolve(__dirname, '../../utils.ts');
   const { outputText } = ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: {
@@ -89,6 +92,7 @@ async function run(orderFields, ebarimtConfig = {}) {
       contentTypeId: 'order1',
       amount: 178000,
       data: { posToken: 'token' },
+      isLegacyInvoice,
     },
   ]);
 
@@ -107,6 +111,16 @@ test('settles an order whose payment the webshop recorded but did not settle', a
   assert.equal(sent.length, 1);
   assert.equal(sent[0].action, 'createOrUpdateOrders');
   assert.ok(sent[0].input.order.paidDate);
+});
+
+test('leaves a recorded payment of any other shop alone', async () => {
+  const { order, sent } = await run(
+    { paidAmounts: recorded() },
+    { isLegacyInvoice: false },
+  );
+
+  assert.equal(order.paidDate, undefined);
+  assert.equal(sent.length, 0);
 });
 
 test('leaves an order the webshop already settled alone', async () => {
@@ -128,7 +142,13 @@ test('does not settle a recorded payment that does not cover the total', async (
 test('does not settle a company receipt without a register number', async () => {
   const { order, sent } = await run(
     { paidAmounts: recorded(), billType: BILL_TYPES.ENTITY },
-    { districtCode: '0101', companyRD: '1234567', merchantTin: '12345678901' },
+    {
+      ebarimtConfig: {
+        districtCode: '0101',
+        companyRD: '1234567',
+        merchantTin: '12345678901',
+      },
+    },
   );
 
   assert.equal(order.paidDate, undefined);

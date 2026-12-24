@@ -102,6 +102,12 @@ export const updateMobileAmount = async (
     recordedInvoiceIds.has(payData._id),
   );
 
+  // Only old "pos:orders" shops (e.g. MSM) can leave a recorded payment
+  // unsettled; everyone else settles their own orders
+  if (alreadyRecorded && !firstData.isLegacyInvoice) {
+    return;
+  }
+
   for (const payData of alreadyRecorded ? [] : paymentParams) {
     const { contentTypeId, amount, _id } = payData;
     const { posToken } = payData.data;
