@@ -213,11 +213,14 @@ jobs:
             await io.mkdirP(REPORTS_DIR);
             await exec.exec('npm', ['install', '--prefix', RUNNER_TEMP, '--no-audit', '--no-fund', '@actions/cache@6.3.0']);
             const { restoreCache } = await import(`${RUNNER_TEMP}/node_modules/@actions/cache/lib/cache.js`);
+            let restored = 0;
             for (const { shard } of JSON.parse(PLAN)) {
               const key = `shard-results-${GITHUB_RUN_ID}-${shard}-`;
               const found = await restoreCache([`${REPORTS_DIR}/mutation-${shard}`], key + GITHUB_RUN_ATTEMPT, [key]);
-              if (!found) core.warning(`Shard ${shard} sent no results.`);
+              if (found) restored += 1;
+              else core.warning(`Shard ${shard} sent no results.`);
             }
+            if (!restored) throw new Error('No shard sent results.');
       - name: Summary, and the comment or issues
         id: summary
         run: node .erxes-mutation/tools/mutation/report.ts
