@@ -25,14 +25,12 @@ describe('giving permissions to team members', () => {
         name: 'Lead',
         permissions: [
           view,
-          edit,
           'assistant.manage',
           'team.invite',
           'team.manage',
           'team.view',
           'roles.manage',
         ],
-        grantablePermissions: [view],
       })
     ).key;
     await owner.users.update({ id: t.ids.member, role: lead });
@@ -50,9 +48,8 @@ describe('giving permissions to team members', () => {
     }
   });
 
-  it('only lets a manager invite, add or create roles within their explicit grants', async () => {
+  it('lets a manager give every permission they have, and none they lack', async () => {
     const api = t.member();
-    expect((await api.auth.me({})).permissions).toContain(edit);
     await expect(
       api.users.invite({ email: 'one@example.test', role: editor }),
     ).rejects.toMatchObject(beyond);
@@ -61,6 +58,9 @@ describe('giving permissions to team members', () => {
       api.users.inviteMany({ entries: [allowed, { email: 'three@example.test', role: editor }] }),
     ).rejects.toMatchObject(beyond);
     await expect(api.users.invite(allowed)).resolves.toMatchObject({ role: reader });
+    await expect(
+      api.users.invite({ email: 'four@example.test', role: lead }),
+    ).resolves.toMatchObject({ role: lead });
     await expect(api.users.add({ fullName: 'Test', role: editor })).rejects.toMatchObject(beyond);
     await expect(api.roles.create({ name: 'Wrong', permissions: [edit] })).rejects.toMatchObject(
       beyond,
@@ -68,13 +68,10 @@ describe('giving permissions to team members', () => {
     await expect(
       api.roles.update({ key: reader, permissions: [view, edit] }),
     ).rejects.toMatchObject(beyond);
-    await expect(
-      api.roles.update({ key: lead, grantablePermissions: [edit] }),
-    ).rejects.toMatchObject(beyond);
     await expect(api.roles.update({ key: editor, permissions: [] })).rejects.toMatchObject(beyond);
     await expect(api.roles.remove({ key: editor })).rejects.toMatchObject(beyond);
     await expect(api.roles.create({ name: 'Allowed', permissions: [view] })).resolves.toMatchObject(
-      { grantablePermissions: [] },
+      { permissions: [view] },
     );
   });
 
@@ -98,9 +95,7 @@ describe('giving permissions to team members', () => {
     if (!employee.userId) throw new Error('Missing employee');
     expect(employee.keyId).toBeNull();
 
-    const peer = await t
-      .member()
-      .roles.create({ name: 'Peer', permissions: [view], grantablePermissions: [view] });
+    const peer = await t.member().roles.create({ name: 'Peer', permissions: [view] });
 
     for (const id of [person.id, employee.userId]) {
       await expect(t.member().users.update({ id, role: editor })).rejects.toMatchObject(beyond);
@@ -122,7 +117,7 @@ describe('giving permissions to team members', () => {
   it('checks both the requesting member and employee when giving access', async () => {
     const employee = await teamAgent(t.owner(), 'Assistant');
 
-    const assign = async (userId: string) => {
+    const assign = async (userId: string, role: string) => {
       const actor = await agentCaller(t.ids.org, employee.userId, userId);
 
       if (!actor) throw new Error('Missing employee');
@@ -131,40 +126,23 @@ describe('giving permissions to team members', () => {
       expect(actor.key).toBeUndefined();
       expect(actor.apiKeyId).toBeUndefined();
 
-      return runAs(actor, () => withOrg(t.ids.org, (tx) => assertAssignable(tx, reader)));
+      return runAs(actor, () => withOrg(t.ids.org, (tx) => assertAssignable(tx, role)));
     };
 
-    await expect(assign(t.ids.owner)).rejects.toMatchObject(beyond);
-    await t.owner().users.update({ id: employee.userId, role: lead });
-    await expect(assign(t.ids.member)).resolves.toBeUndefined();
     await t.owner().users.update({ id: employee.userId, role: 'admin' });
+    await expect(assign(t.ids.owner, editor)).resolves.toBeUndefined();
+    await expect(assign(t.ids.member, reader)).resolves.toBeUndefined();
+    await expect(assign(t.ids.member, editor)).rejects.toMatchObject(beyond);
     const actor = await agentCaller(t.ids.org, employee.userId, t.ids.member);
     expect(actor?.permissions).toContain(view);
     expect(actor?.permissions).not.toContain('integrations.manage');
-    await t.owner().users.update({ id: t.ids.member, role: reader });
-    await expect(assign(t.ids.member)).rejects.toMatchObject(beyond);
-    await t.owner().users.update({ id: t.ids.member, role: lead });
     await t.owner().users.update({ id: employee.userId, role: reader });
-    expect((await agentCaller(t.ids.org, employee.userId, t.ids.owner))?.permissions).not.toContain(
-      edit,
-    );
+    await expect(assign(t.ids.owner, reader)).resolves.toBeUndefined();
+    await expect(assign(t.ids.owner, editor)).rejects.toMatchObject(beyond);
   });
 
-  it('rejects mismatched grants, prunes removed actions and never infers grants from a wildcard', async () => {
+  it('lets a role with every permission give Admin but not owner-only actions', async () => {
     const owner = t.owner();
-    await expect(
-      owner.roles.create({ name: 'Wrong', permissions: [view], grantablePermissions: [edit] }),
-    ).rejects.toMatchObject(beyond);
-
-    const grant = await owner.roles.create({
-      name: 'Grant',
-      permissions: [view, edit],
-      grantablePermissions: [view, edit],
-    });
-
-    await expect(
-      owner.roles.update({ key: grant.key, permissions: [edit] }),
-    ).resolves.toMatchObject({ grantablePermissions: [edit] });
     const all = await owner.roles.create({ name: 'All', permissions: ['*'] });
 
     const person = await owner.users.invite({
@@ -176,9 +154,9 @@ describe('giving permissions to team members', () => {
     const api = t.client({ user: person.id, org: t.ids.org });
     await expect(
       api.users.invite({ email: 'other@example.test', role: 'admin' }),
-    ).rejects.toMatchObject(beyond);
+    ).resolves.toMatchObject({ role: 'admin' });
     await expect(
-      api.roles.update({ key: all.key, grantablePermissions: ['*'] }),
-    ).rejects.toMatchObject(beyond);
+      api.roles.create({ name: 'Plugins', permissions: ['plugins.manage'] }),
+    ).rejects.toMatchObject({ code: 'OWNER_ONLY_PERMISSION' });
   });
 });

@@ -32,14 +32,7 @@ export const PermissionAction = z
   .regex(/^(\*|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$/, 'an action like contacts.delete');
 
 export const Role = createSelectSchema(roles)
-  .pick({
-    key: true,
-    name: true,
-    description: true,
-    permissions: true,
-    grantablePermissions: true,
-    builtin: true,
-  })
+  .pick({ key: true, name: true, description: true, permissions: true, builtin: true })
   .extend({
     /** Owner and Admin are fixed; Member and custom roles can be edited. */
     editable: z.boolean(),
@@ -90,8 +83,7 @@ const RoleFields = createUpdateSchema(roles, {
   name: (name) => name.trim().min(1).max(60),
   description: (value) => value.trim().max(300),
   permissions: () => z.array(PermissionAction).max(1000),
-  grantablePermissions: () => z.array(PermissionAction).max(1000),
-}).pick({ name: true, description: true, permissions: true, grantablePermissions: true });
+}).pick({ name: true, description: true, permissions: true });
 
 const {
   BEYOND_OWN_PERMISSIONS,
@@ -148,7 +140,7 @@ export const rolesContract = {
       path: '/roles',
       successStatus: 201,
       summary: 'Create a role',
-      description: 'Create a role. Only grantablePermissions may be passed on. Defaults to none.',
+      description: 'Create a role from permissions you have yourself (roles.manage)',
     })
     .input(RoleFields.required({ name: true, permissions: true }))
     .output(Role),
@@ -157,8 +149,7 @@ export const rolesContract = {
       method: 'PATCH',
       path: '/roles/{key}',
       summary: 'Change a role',
-      description:
-        'Rename a role or change the actions it can perform and give to others (roles.manage)',
+      description: 'Rename a role or change its permissions (roles.manage; not Owner or Admin)',
     })
     .input(RoleFields.extend({ key: RoleKey }))
     .output(Role),

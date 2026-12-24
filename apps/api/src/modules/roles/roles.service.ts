@@ -12,7 +12,7 @@ import { fail } from '~/http/errors';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { assertGrantable, grantLimit, grantsFor } from './grantLimits';
+import { assertWithinOwn } from './roleLimits';
 
 /** The roles every organisation starts with. */
 const BUILTIN_ROLES = [
@@ -57,7 +57,6 @@ export const seedRoles = (tx: Db, orgId: string) =>
       BUILTIN_ROLES.map((role) => ({
         ...role,
         permissions: [...role.permissions],
-        grantablePermissions: role.key === 'member' ? [] : ['*'],
         orgId,
         builtin: true,
       })),
@@ -171,7 +170,7 @@ const checkPermissions = async (client: Db, permissions: string[]) => {
     });
   }
 
-  assertGrantable(await grantLimit(client), permissions);
+  assertWithinOwn(permissions);
 
   return [...new Set(permissions)].toSorted();
 };
@@ -186,21 +185,16 @@ const roleOrThrow = async (client: Db, key: string) => {
   return row;
 };
 
-export { assertAssignable, assertNotAbove } from './grantLimits';
+export { assertAssignable, assertNotAbove } from './roleLimits';
 
 export const createRole = async (input: {
   name: string;
   description?: string | null;
   permissions: string[];
-  grantablePermissions?: string[];
 }) => {
   const tx = db();
 
   const permissions = await checkPermissions(tx, input.permissions);
-  const grantablePermissions = grantsFor(permissions, input.grantablePermissions);
-
-  if (permissions.includes('*') && grantablePermissions.length)
-    await checkPermissions(tx, grantablePermissions);
 
   const row = oneRow(
     await tx
@@ -210,7 +204,6 @@ export const createRole = async (input: {
         name: input.name,
         description: input.description ?? null,
         permissions,
-        grantablePermissions,
       })
       .returning(),
   );
@@ -220,7 +213,7 @@ export const createRole = async (input: {
     targetType: 'role',
     targetId: row.key,
     targetLabel: row.name,
-    metadata: { permissions, grantablePermissions },
+    metadata: { permissions },
   });
 
   return roleWithMembers(tx, row.key);
@@ -228,12 +221,7 @@ export const createRole = async (input: {
 
 export const updateRole = async (
   key: string,
-  input: {
-    name?: string;
-    description?: string | null;
-    permissions?: string[];
-    grantablePermissions?: string[];
-  },
+  input: { name?: string; description?: string | null; permissions?: string[] },
 ) => {
   const tx = db();
 
@@ -244,18 +232,9 @@ export const updateRole = async (
   await lockOrganization(tx);
   const before = await roleOrThrow(tx, key);
 
-  assertGrantable(await grantLimit(tx), before.permissions);
+  assertWithinOwn(before.permissions);
 
   const permissions = input.permissions ? await checkPermissions(tx, input.permissions) : undefined;
-
-  const grantablePermissions = grantsFor(
-    permissions ?? before.permissions,
-    input.grantablePermissions,
-    before,
-  );
-
-  if ((permissions ?? before.permissions).includes('*') && input.grantablePermissions)
-    await checkPermissions(tx, grantablePermissions);
 
   const row = oneRow(
     await tx
@@ -264,7 +243,6 @@ export const updateRole = async (
         name: input.name,
         description: input.description,
         permissions,
-        grantablePermissions,
         updatedAt: sql`now()`,
       })
       .where(eq(roles.key, key))
@@ -279,9 +257,6 @@ export const updateRole = async (
     changes: {
       ...(input.name !== undefined && input.name !== before.name
         ? { name: [before.name, input.name] }
-        : {}),
-      ...(input.grantablePermissions || permissions
-        ? { grantablePermissions: [before.grantablePermissions, grantablePermissions] }
         : {}),
       ...(permissions ? { permissions: [before.permissions, permissions] } : {}),
     },
@@ -298,7 +273,7 @@ export const removeRole = async (key: string) => {
 
   if (row.builtin) throw fail('BUILTIN_ROLE', 'Built-in roles can’t be deleted');
 
-  assertGrantable(await grantLimit(tx), row.permissions);
+  assertWithinOwn(row.permissions);
 
   const [count] = await tx
     .select({ members: sql<number>`count(*)::int` })

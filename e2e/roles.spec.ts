@@ -1,6 +1,9 @@
 import { coreClient, expect, expectAccessible, test, unique } from './fixtures';
 
-test('a permission can only be given while it is held', async ({ page, api }) => {
+test('a new role keeps its permission, and discarding an edit restores it', async ({
+  page,
+  api,
+}) => {
   const name = 'Sales ' + unique();
 
   await page.goto('/settings/roles');
@@ -8,40 +11,26 @@ test('a permission can only be given while it is held', async ({ page, api }) =>
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
   const use = page.getByRole('checkbox', { name: 'Can do — See customers and companies' });
 
-  const give = page.getByRole('checkbox', {
-    name: 'Can give to others — See customers and companies',
-  });
-
-  await expect(give).toBeDisabled();
   await use.click();
-  await expect(give).not.toBeChecked();
-  await give.click();
-  await expect(give).toBeChecked();
-  await expect(page.getByText(/^To give permissions/)).toBeVisible();
-  await use.click();
-  await expect(page.getByText(/^To give permissions/)).toBeHidden();
-  await expect(give).not.toBeChecked();
-  await expect(give).toBeDisabled();
-  await use.click();
-  await give.click();
+  await expect(use).toBeChecked();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: new RegExp(name) }).click();
-  await expect(give).toBeChecked();
-  await give.click();
+  await expect(use).toBeChecked();
+  await use.click();
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
-  await expect(give).toBeChecked();
+  await expect(use).toBeChecked();
 
   const role = (await api.roles.list({})).data.find((item) => item.name === name);
 
-  expect(role?.grantablePermissions).toEqual(['contacts.view']);
+  expect(role?.permissions).toEqual(['contacts.view']);
 
   if (role) await api.roles.remove({ key: role.key });
 });
 
-test('an inviter only sees roles they can give, even when they can do more', async ({
+test('an inviter only sees roles that do no more than their own', async ({
   api,
   browser,
   baseURL,
@@ -52,15 +41,7 @@ test('an inviter only sees roles they can give, even when they can do more', asy
 
   const lead = await api.roles.create({
     name: 'Lead ' + unique(),
-    permissions: [
-      'team.view',
-      'team.invite',
-      'assistant.chat',
-      'assistant.manage',
-      grant,
-      'contacts.edit',
-    ],
-    grantablePermissions: [grant],
+    permissions: ['team.view', 'team.invite', 'assistant.chat', 'assistant.manage', grant],
   });
 
   const reader = await api.roles.create({ name: 'Reader ' + unique(), permissions: [grant] });
