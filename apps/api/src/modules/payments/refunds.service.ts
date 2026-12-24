@@ -198,7 +198,11 @@ const saveOutcome = async (
   outcome: Awaited<ReturnType<typeof gatewayRefund>>,
 ) => {
   if (outcome.status !== 'pending') {
-    await endRefund(client, refund, { ...outcome, status: outcome.status });
+    const ended = await endRefund(client, refund, { ...outcome, status: outcome.status });
+
+    // Only the call that ended it audits it: a member may have settled it first.
+    if (ended.refund?.status === 'failed')
+      await auditFailedRefund(client, ended.invoice, ended.refund);
 
     return;
   }

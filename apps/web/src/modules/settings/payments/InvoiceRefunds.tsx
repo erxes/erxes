@@ -2,6 +2,7 @@ import type { Invoice, Refund } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button, RelativeDateDisplay, useMoney, useToast } from 'erxes-ui';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { useCan } from '~/modules/auth/session';
@@ -67,6 +68,7 @@ export const InvoiceRefunds = ({
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
+  const client = useQueryClient();
 
   const refunds = useQuery({
     ...orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }),
@@ -74,6 +76,19 @@ export const InvoiceRefunds = ({
     refetchInterval: (query) =>
       query.state.data?.data.some((item) => item.status === 'pending') ? PENDING_POLL_MS : false,
   });
+
+  // A pending refund ended in the background: what is left to refund changed, as on settling.
+  const pending = refunds.data?.data.filter((item) => item.status === 'pending').length ?? 0;
+  const pendingBefore = useRef(pending);
+
+  useEffect(() => {
+    if (pending < pendingBefore.current) {
+      void client.invalidateQueries({ queryKey: orpc.payments.key() });
+      onSettled();
+    }
+
+    pendingBefore.current = pending;
+  }, [pending, client, onSettled]);
 
   return (
     <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
