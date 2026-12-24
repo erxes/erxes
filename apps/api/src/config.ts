@@ -121,6 +121,11 @@ export const config = {
      * names one (self-hosted single organisation, local development).
      */
     defaultSubdomain: env.DEFAULT_SUBDOMAIN,
+    /**
+     * Members move between the organisations that have their email without signing in again
+     * (a self-hosted group of companies). Never on SaaS, where organisations are strangers.
+     */
+    organizationSwitcher: (env.ORG_SWITCHER ?? false) && !env.SAAS,
     /** Failed sign-ins to one account within 15 minutes before owners hear about it. */
     failedSignInAlert: env.FAILED_SIGN_IN_ALERT,
     /**

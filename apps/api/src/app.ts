@@ -34,6 +34,7 @@ import { mcpOAuthRouter } from '~/modules/mcpClient/oauth.http';
 import { githubAppRouter } from '~/modules/integrations/githubApp.http';
 import { pluginPublicRouter } from '~/modules/plugins/pluginPublic.http';
 import { coreApi, openApiDocument } from '~/rpc';
+import { openSwitch } from '~/modules/auth/organizationSwitch.http';
 import { saasLogin, saasRouter } from '~/modules/saas/saas.http';
 import { standingGuard } from '~/modules/saas/saas.service';
 import { legacyFilesRouter } from './modules/files/legacyFiles.http';
@@ -129,6 +130,11 @@ const registerAgents = () => {
   registerPluginAgents(pluginAgent);
 };
 
+const mountLegacyFiles = (app: Express, limit: ReturnType<typeof createRateLimits>) => {
+  app.use(['/core/v1/read-file', '/gateway/read-file'], limit.legacyFile);
+  app.use(['/core/v1', '/gateway'], legacyFilesRouter);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -168,9 +174,11 @@ export const createApp = (log: Logger = logger): Express => {
   app.use('/core/v1/saas', limit.token, saasRouter);
   app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
 
+  // A member opening another of their organisations: a signed link, no sign-in.
+  app.get('/core/v1/auth/switch', limit.organizationSwitch, openSwitch);
+
   // erxes 3.x file links, at the old path and core's.
-  app.use(['/core/v1/read-file', '/gateway/read-file'], limit.legacyFile);
-  app.use(['/core/v1', '/gateway'], legacyFilesRouter);
+  mountLegacyFiles(app, limit);
 
   // Callers outside erxes reaching a plugin for one organisation: their raw bodies, no sign-in.
   app.use('/core/v1', pluginPublicRouter(limit.pluginPublic));
