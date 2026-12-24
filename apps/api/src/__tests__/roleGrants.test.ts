@@ -1,8 +1,14 @@
 import { runAs, users, withOrg } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
 import { agentCaller } from '~/modules/assistant/teamAgent';
-import { assertAssignable } from '~/modules/roles/roles.service';
+import {
+  assertAssignable,
+  createRole,
+  removeRole,
+  updateRole,
+} from '~/modules/roles/roles.service';
 import { adminDb, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
@@ -149,17 +155,42 @@ describe('giving permissions to team members', () => {
       password: 'Test-pass-12345',
     });
 
-    // Who they were when the request came in.
-    const before = { type: 'user' as const, userId: id, role: editor, permissions: [view, edit] };
+    const employee = await teamAgent(t.owner(), 'Helper');
+    await t.owner().users.update({ id: employee.userId, role: 'admin' });
+    const acting = await agentCaller(t.ids.org, employee.userId, id);
 
-    const assign = () =>
-      runAs(before, () => withOrg(t.ids.org, (tx) => assertAssignable(tx, editor)));
+    if (!acting) throw new Error('Missing employee');
 
-    await expect(assign()).resolves.toBeUndefined();
+    // Who they were when the request came in, on their own and through an employee.
+    const own = { type: 'user' as const, userId: id, role: editor, permissions: [view, edit] };
+    const spare = await t.owner().roles.create({ name: 'Spare', permissions: [view, edit] });
+
+    const attempts = [own, acting].flatMap((before) =>
+      [
+        () => withOrg(t.ids.org, (tx) => assertAssignable(tx, editor)),
+        () => withOrg(t.ids.org, () => createRole({ name: 'Late', permissions: [edit] })),
+        () => withOrg(t.ids.org, () => updateRole(spare.key, { permissions: [view, edit] })),
+        () => withOrg(t.ids.org, () => removeRole(spare.key)),
+      ].map((attempt) => () => runAs<Promise<unknown>>(before, attempt)),
+    );
+
+    const refusals = () =>
+      Promise.all(
+        attempts.map((attempt) =>
+          attempt().then(
+            () => 'allowed',
+            (error: unknown) => z.object({ code: z.string() }).parse(error).code,
+          ),
+        ),
+      );
+
     await adminDb().update(users).set({ role: reader }).where(eq(users.id, id));
-    await expect(assign()).rejects.toMatchObject(beyond);
+    expect(new Set(await refusals())).toEqual(new Set([beyond.code]));
     await adminDb().update(users).set({ role: editor, status: 'disabled' }).where(eq(users.id, id));
-    await expect(assign()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(new Set(await refusals())).toEqual(new Set(['UNAUTHORIZED']));
+    await adminDb().update(users).set({ status: 'active' }).where(eq(users.id, id));
+    await expect(attempts[0]?.()).resolves.toBeUndefined();
+    await expect(attempts[4]?.()).resolves.toBeUndefined();
   });
 
   it('lets a role with every permission give Admin but not owner-only actions', async () => {

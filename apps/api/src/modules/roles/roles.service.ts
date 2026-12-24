@@ -9,9 +9,9 @@ import { and, eq, getTableColumns, ne, notInArray, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { can } from '~/http/access';
 import { fail } from '~/http/errors';
-import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { lockTeam } from '~/modules/users/userRows';
 import { assertWithinOwn } from './roleLimits';
 
 /** The roles every organisation starts with. */
@@ -194,7 +194,7 @@ export const createRole = async (input: {
 }) => {
   const tx = db();
 
-  const permissions = await checkPermissions(tx, input.permissions);
+  const permissions = await lockTeam(tx, () => checkPermissions(tx, input.permissions));
 
   const row = oneRow(
     await tx
@@ -229,12 +229,16 @@ export const updateRole = async (
     throw fail('FIXED_ROLE', 'Owner and Admin roles can’t be changed');
   }
 
-  await lockOrganization(tx);
-  const before = await roleOrThrow(tx, key);
+  const { before, permissions } = await lockTeam(tx, async () => {
+    const current = await roleOrThrow(tx, key);
 
-  assertWithinOwn(before.permissions);
+    assertWithinOwn(current.permissions);
 
-  const permissions = input.permissions ? await checkPermissions(tx, input.permissions) : undefined;
+    return {
+      before: current,
+      permissions: input.permissions ? await checkPermissions(tx, input.permissions) : undefined,
+    };
+  });
 
   const row = oneRow(
     await tx
@@ -268,12 +272,15 @@ export const updateRole = async (
 export const removeRole = async (key: string) => {
   const tx = db();
 
-  await lockOrganization(tx);
-  const row = await roleOrThrow(tx, key);
+  const row = await lockTeam(tx, async () => {
+    const current = await roleOrThrow(tx, key);
 
-  if (row.builtin) throw fail('BUILTIN_ROLE', 'Built-in roles can’t be deleted');
+    if (current.builtin) throw fail('BUILTIN_ROLE', 'Built-in roles can’t be deleted');
 
-  assertWithinOwn(row.permissions);
+    assertWithinOwn(current.permissions);
+
+    return current;
+  });
 
   const [count] = await tx
     .select({ members: sql<number>`count(*)::int` })
