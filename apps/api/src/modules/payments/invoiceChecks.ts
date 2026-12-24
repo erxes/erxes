@@ -46,7 +46,8 @@ const UNREACHABLE_GRACE_MS = 60 * 60_000;
  * checks going, until an hour after it expires. A `late` check asks about a
  * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
  * until the gateway confirms it or `LATE_CHECKS` run out. A `cancelled` check asks about one
- * cancelled here (`queueCancelledCheck`) until the gateway answers past its expiry.
+ * cancelled here (`queueCancelledCheck`) until the gateway answers past its expiry, or
+ * `CANCELLED_GIVE_UP_MS` past it.
  */
 export const paymentCheckJob = defineJob({
   queue: 'payment.check',
@@ -73,10 +74,18 @@ export const paymentCheckJob = defineJob({
     );
 
     if (cancelled) {
-      const payable = Date.now() < invoice.expiresAt.getTime() + CANCELLED_GRACE_MS;
+      if (!unconfirmedLate(invoice)) return;
 
-      if (unconfirmedLate(invoice) && (payable || !reached))
+      const sinceExpiry = Date.now() - invoice.expiresAt.getTime();
+
+      if (sinceExpiry < CANCELLED_GRACE_MS || (!reached && sinceExpiry < CANCELLED_GIVE_UP_MS)) {
         await withOrg(job.orgId, (tx) => queueCancelledCheck(tx, invoice, round + 1));
+      } else if (!reached) {
+        log.error(
+          { invoice: invoiceId, round },
+          'gave up checking a cancelled invoice its gateway never answered for',
+        );
+      }
 
       return;
     }
@@ -138,9 +147,15 @@ const queueLateCheck = (client: Db, invoice: InvoiceRow, round: number) =>
 const CANCELLED_GRACE_MS = 60 * 60_000;
 
 /**
+ * How long past its expiry a cancelled invoice whose gateway keeps failing is still asked about. Some
+ * gateways answer an expired invoice with an error (MonPay's `Expired`), so the checks must end.
+ */
+const CANCELLED_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
+
+/**
  * Asks the gateway about an invoice cancelled here, whose cancel at the gateway is best effort: the
  * payer may still pay, and the callback may be lost. Waits as `LATE_CHECKS`, then every hour; past
- * its expiry only a gateway that can't be reached is still asked, up to a day apart.
+ * its expiry only a gateway that can't be reached is still asked, up to a day apart, for a week.
  */
 export const queueCancelledCheck = (client: Db, invoice: InvoiceRow, round: number) => {
   const sinceExpiry = Date.now() - invoice.expiresAt.getTime();

@@ -23,6 +23,20 @@ const check = async () => {
   await settle();
 };
 
+/** Sets the test gateway's answers for an invoice (`testPaid`, `testCheckFails`). */
+const setPayment = (id: string, patch: Record<string, boolean>) =>
+  adminDb()
+    .update(paymentInvoices)
+    .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
+    .where(eq(paymentInvoices.id, id));
+
+/** Moves an invoice's expiry `ms` into the past. */
+const expiredFor = (id: string, ms: number) =>
+  adminDb()
+    .update(paymentInvoices)
+    .set({ expiresAt: new Date(Date.now() - ms) })
+    .where(eq(paymentInvoices.id, id));
+
 const byText = (a: string, b: string) => a.localeCompare(b);
 
 describe('payments under concurrent calls', { timeout: 120_000 }, () => {
@@ -154,43 +168,57 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
       .hr()
       .payments.createInvoice({ ...order('o10'), expiresInMinutes: 60 * 24 * 7 });
 
-    const setPayment = (patch: Record<string, boolean>) =>
-      adminDb()
-        .update(paymentInvoices)
-        .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
-        .where(eq(paymentInvoices.id, id));
-
     await t.hr().payments.cancelInvoice({ id });
 
     // The gateway is down for a while, then answers that nothing was paid: core asks on.
-    await setPayment({ testCheckFails: true });
+    await setPayment(id, { testCheckFails: true });
     await inOrder(Array.from({ length: 6 }), check);
-    await setPayment({ testCheckFails: false });
+    await setPayment(id, { testCheckFails: false });
     await check();
 
     expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
 
-    await setPayment({ testPaid: true });
+    await setPayment(id, { testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+  });
+
+  it('asks on past its expiry about a cancelled invoice while the gateway fails', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o11'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await expiredFor(id, 2 * 60 * 60_000);
+    await setPayment(id, { testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false, testPaid: true });
     await check();
 
     expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
   });
 
   it('stops asking about a cancelled invoice once the gateway answers past its expiry', async () => {
-    const { id } = await t.hr().payments.createInvoice(order('o11'));
+    const { id } = await t.hr().payments.createInvoice(order('o12'));
 
     await t.hr().payments.cancelInvoice({ id });
-    await adminDb()
-      .update(paymentInvoices)
-      .set({ expiresAt: new Date(Date.now() - 2 * 60 * 60_000) })
-      .where(eq(paymentInvoices.id, id));
-    await makeDue();
-    await settle();
+    await expiredFor(id, 2 * 60 * 60_000);
+    await check();
+    await setPayment(id, { testPaid: true });
+    await check();
 
-    const { rows } = await adminDb().execute(
-      sql`select id from core_queue.job where data -> 'payload' ->> 'invoiceId' = ${id} and start_after > now()`,
-    );
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
+  });
 
-    expect(rows).toHaveLength(0);
+  it('stops asking about a cancelled invoice a week past its expiry when the gateway fails', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o13'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await expiredFor(id, 8 * 24 * 60 * 60_000);
+    await setPayment(id, { testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false, testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
   });
 });
