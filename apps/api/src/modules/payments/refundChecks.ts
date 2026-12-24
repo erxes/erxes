@@ -62,6 +62,20 @@ export const refundCheckJob = defineJob({
         });
     });
   },
+  // A check that kept failing (the database, not the gateway) starts over rather than leave a
+  // refund only the gateway may end without anyone asking it.
+  async onDead(job, error, tx) {
+    const [refund] = await tx
+      .select()
+      .from(paymentRefunds)
+      .where(eq(paymentRefunds.id, job.payload.refundId))
+      .limit(1);
+
+    if (refund?.status !== 'pending') return;
+
+    log.warn({ refund: refund.id, error }, 'a refund check kept failing: it starts over');
+    await queueRefundCheck(tx, refund, job.payload.round + 1);
+  },
 });
 
 /** Most pending refunds end within minutes, some (bank transfers) after days: from 1 minute up to 6 hours. */

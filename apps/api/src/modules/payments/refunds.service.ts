@@ -326,7 +326,13 @@ export const settleRefund = async (client: Db, input: SettleRefund) => {
     error: input.status === 'failed' ? refund.error : null,
   });
 
-  if (!settled) throw fail('NOT_PENDING', `The refund is ${refund.status}`);
+  if (!settled)
+    throw fail(
+      'NOT_PENDING',
+      refund.status === 'pending'
+        ? 'The gateway answered meanwhile: reload the refund'
+        : `The refund is ${refund.status}`,
+    );
 
   if (settled.status === 'failed') await auditFailedRefund(client, invoice, settled);
 

@@ -1,5 +1,5 @@
 import { type Db, paymentInvoices, paymentRefunds } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
@@ -62,7 +62,8 @@ export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: Refun
 
 /**
  * Ends a pending refund, once: succeeded and booked on its invoice, or failed with nothing
- * booked. No refund comes back when it wasn't pending any more.
+ * booked. No refund comes back when it wasn't pending any more, or when its gateway refund id
+ * changed since `pending` was read (a member can't settle one the gateway is still asked about).
  */
 export const endRefund = async (
   client: Db,
@@ -79,7 +80,15 @@ export const endRefund = async (
   const [refund] = await client
     .update(paymentRefunds)
     .set(outcome)
-    .where(and(eq(paymentRefunds.id, pending.id), eq(paymentRefunds.status, 'pending')))
+    .where(
+      and(
+        eq(paymentRefunds.id, pending.id),
+        eq(paymentRefunds.status, 'pending'),
+        pending.gatewayRefundId === null
+          ? isNull(paymentRefunds.gatewayRefundId)
+          : eq(paymentRefunds.gatewayRefundId, pending.gatewayRefundId),
+      ),
+    )
     .returning();
 
   if (refund?.status === 'succeeded') await applyRefund(client, invoice, refund);
