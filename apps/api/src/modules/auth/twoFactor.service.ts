@@ -13,7 +13,12 @@ import { matchStep, newTotpSecret, otpauthUri } from './totp';
 
 const CHALLENGE_TYP = 'erxes-2fa-challenge+jwt';
 
-const ChallengeClaims = z.object({ org: z.string(), sub: z.string() });
+const ChallengeClaims = z.object({
+  org: z.string(),
+  sub: z.string(),
+  /** The organisation they switched from, for the audit log; none after a password. */
+  from: z.string().optional(),
+});
 
 const hashCode = (code: string) => sha256(code.replace(/[\s-]/g, '').toLowerCase());
 
@@ -146,10 +151,10 @@ export const regenerateRecoveryCodes = async (client: Db, password: string) => {
   return { recoveryCodes };
 };
 
-/** After a correct password: a 5-minute challenge for the second step instead of a session. */
-export const twoFactorChallenge = (orgId: string, userId: string) =>
+/** After a correct password (or a switch `from`): a 5-minute challenge instead of a session. */
+export const twoFactorChallenge = (orgId: string, userId: string, from?: string) =>
   signJwt(
-    { org: orgId },
+    { org: orgId, from },
     { typ: CHALLENGE_TYP, audience: 'erxes-core', subject: userId, expiresInSeconds: 300 },
   );
 
@@ -236,7 +241,7 @@ export const completeTwoFactor = async (
     throw fail('WRONG_CODE', `That ${outcome.wrong} doesn't match`);
   }
 
-  return { orgId, userId };
+  return { orgId, userId, from: challenge.from };
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */

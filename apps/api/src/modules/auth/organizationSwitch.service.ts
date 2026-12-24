@@ -26,6 +26,8 @@ const SwitchClaims = z.object({
   sub: z.string(),
   /** The member's session version when the link was made: signing out everywhere ends it too. */
   sv: z.number(),
+  /** Their role when it was made: one changed since may be higher than the link was allowed. */
+  role: z.string(),
   /** The name of the organisation they came from, for the audit log. */
   from: z.string(),
   jti: z.string(),
@@ -103,7 +105,7 @@ export const switchOrganization = async (organizationId: string) => {
     return { url: await withOrg(target.id, (tx) => appLink(tx, '/')) };
 
   const token = await signJwt(
-    { org: target.id, sv: target.sessionVersion, from: from.name },
+    { org: target.id, sv: target.sessionVersion, role: target.role, from: from.name },
     {
       typ: SWITCH_TYP,
       audience: 'erxes-core',
@@ -142,7 +144,14 @@ export const redeemSwitch = async (token: string) => {
         twoFactor: sql<boolean>`${users.totpEnabledAt} is not null`,
       })
       .from(users)
-      .where(and(eq(users.id, claims.sub), eq(users.sessionVersion, claims.sv), signsIn)),
+      .where(
+        and(
+          eq(users.id, claims.sub),
+          eq(users.sessionVersion, claims.sv),
+          eq(users.role, claims.role),
+          signsIn,
+        ),
+      ),
   );
 
   if (!user) throw fail('NOT_A_MEMBER', 'This account can no longer sign in');

@@ -170,7 +170,7 @@ export const createApp = (log: Logger = logger): Express => {
   app.get('/gateway/pl\\:core/core-login', limit.token, saasLogin);
 
   // A member opening another of their organisations: a signed link, no sign-in.
-  app.get('/core/v1/auth/switch', limit.token, openSwitch);
+  app.get('/core/v1/auth/switch', limit.organizationSwitch, openSwitch);
 
   // erxes 3.x file links (`<api>/read-file?key=`), at its path and core's: no sign-in, as in 3.x.
   app.use(['/core/v1', '/gateway'], legacyFilesRouter);

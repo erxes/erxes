@@ -1,8 +1,9 @@
-import { auditLogs, newId, usedTokens, users } from '@erxes/core-db';
+import { auditLogs, newId, rateLimits, usedTokens, users } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { config } from '~/config';
 import { hashPassword } from '~/lib/crypto';
+import { inOrder } from '~/lib/sequence';
 import { signJwt } from '~/lib/signing';
 import { codeAt, currentStep } from '~/modules/auth/totp';
 import { createOrganization } from '~/modules/organizations/organizations.service';
@@ -148,6 +149,45 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
     expect(await open(url)).toMatchObject({ location: '/', session: undefined });
   });
 
+  it('leads to the other organisation’s own address', async () => {
+    const { url } = config.app;
+
+    config.app.url = 'https://{subdomain}.group.mn';
+
+    try {
+      const boss = await signIn('boss@group.mn');
+      const answer = await boss.api.auth.switchOrganization({ organizationId: orgs.globex });
+
+      expect(new URL(answer.url).origin).toBe('https://globex.group.mn');
+    } finally {
+      config.app.url = url;
+    }
+  });
+
+  it('gives no link to an app or a key acting as the member', async () => {
+    const user = await addUser(orgs.acme, 'robot@group.mn');
+
+    await addUser(orgs.globex, 'robot@group.mn');
+
+    const app = server.client({ user, org: orgs.acme });
+
+    await expect(
+      app.auth.switchOrganization({ organizationId: orgs.globex }),
+    ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
+  });
+
+  it('counts the links an address opens', async () => {
+    const link = server.url('/core/v1/auth/switch?token=guess');
+    const statuses = new Set<number>();
+
+    await inOrder(Array.from({ length: 61 }), async () => {
+      statuses.add((await fetch(link, { redirect: 'manual' })).status);
+    });
+
+    expect([...statuses]).toEqual([302, 429]);
+    await adminDb().delete(rateLimits);
+  });
+
   it('refuses a link that is late, forged, or older than a sign-out everywhere', async () => {
     const id = await addUser(orgs.acme, 'late@group.mn');
     const target = await addUser(orgs.globex, 'late@group.mn');
@@ -161,7 +201,7 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
     expect(await open(first.url)).toMatchObject(refused);
     vi.useRealTimers();
 
-    const claims = { org: orgs.globex, sv: 1, from: 'Acme' };
+    const claims = { org: orgs.globex, sv: 1, role: 'member', from: 'Acme' };
     const options = { audience: 'erxes-core', subject: target, expiresInSeconds: 60, jti: newId() };
     const forged = await signJwt(claims, { ...options, typ: 'erxes-support+jwt' });
 
@@ -174,8 +214,14 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
 
     const third = await link();
 
-    await adminDb().update(users).set({ status: 'disabled' }).where(eq(users.id, target));
+    await adminDb().update(users).set({ role: 'owner' }).where(eq(users.id, target));
     expect(await open(third.url)).toMatchObject(refused);
+    await adminDb().update(users).set({ role: 'member' }).where(eq(users.id, target));
+
+    const fourth = await link();
+
+    await adminDb().update(users).set({ status: 'disabled' }).where(eq(users.id, target));
+    expect(await open(fourth.url)).toMatchObject(refused);
     expect((await late.api.auth.me({})).user.id).toBe(id);
   });
 
@@ -224,6 +270,17 @@ describe('organisation switcher', { timeout: 240_000 }, () => {
       .api.auth.signInTwoFactor({ challenge, recoveryCode: recoveryCodes[0] ?? '' });
 
     expect(session.organization.id).toBe(orgs.globex);
+
+    const entries = await adminDb()
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.targetId, session.user.id), eq(auditLogs.action, 'auth.signed_in')));
+
+    expect(entries.map(({ metadata }) => metadata)).toContainEqual({
+      twoFactor: 'recovery code',
+      method: 'switch',
+      from: 'Acme',
+    });
     expect(await open(await link(), there.cookie())).toMatchObject({
       location: '/',
       session: undefined,

@@ -37,8 +37,9 @@ const HomeLink = () => {
 /** The organisation's mark: home, or for a member of several here, the menu to open another. */
 export const CoreTabOrganizations = () => {
   // Without the list (off, or it failed) the mark is the way home it always was.
+  // It goes with the top bar, so whoever signs in next on this page gets their own.
   const { data, isError } = useQuery(
-    orpc.auth.organizations.queryOptions({ input: {}, staleTime: Infinity }),
+    orpc.auth.organizations.queryOptions({ input: {}, staleTime: Infinity, gcTime: 0 }),
   );
 
   if (isError || !data || data.data.length < 2) return <HomeLink />;

@@ -40,7 +40,7 @@ export const openSwitch = async (req: Request, res: Response) => {
     // Whoever else was signed in on this browser: the page asks for the code only when signed out.
     res.clearCookie(SESSION_COOKIE, { ...sessionCookieOptions(req), maxAge: undefined });
 
-    const challenge = await twoFactorChallenge(user.orgId, user.id);
+    const challenge = await twoFactorChallenge(user.orgId, user.id, from);
 
     return res.redirect(302, `/#two-factor=${challenge}`);
   }

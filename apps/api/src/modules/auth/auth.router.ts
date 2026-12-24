@@ -11,6 +11,7 @@ import { findWorkspace } from '~/modules/auth/workspace.service';
 import { requestPasswordReset, resetPassword } from '~/modules/auth/passwordReset.service';
 import { forgetAssistantSession } from '~/modules/notifications/assistantPush';
 import { memberOf, sessionClaims } from '~/http/auth';
+import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { SESSION_COOKIE, sessionCookieOptions } from '~/http/cookies';
 import { startSession as startBrowserSession } from '~/http/session';
@@ -75,17 +76,24 @@ export const authRouter = {
     findWorkspace(input.subdomain, httpOf(context).req.get('host')),
   ),
   organizations: unscoped.auth.organizations.handler(() => listMyOrganizations()),
-  switchOrganization: unscoped.auth.switchOrganization.handler(({ input }) =>
-    switchOrganization(input.organizationId),
-  ),
+  switchOrganization: unscoped.auth.switchOrganization.handler(async ({ input, context }) => {
+    // The link signs a browser in: an app or a key acting as the member never gets one.
+    if (!(await sessionClaims(httpOf(context).req)))
+      throw fail('NOT_ALLOWED', 'Switch organisations in erxes, signed in');
+
+    return switchOrganization(input.organizationId);
+  }),
   signInWithProvider: unscoped.auth.signInWithProvider.handler(async ({ input, context }) =>
     finishSignIn(context, await signInWithProvider(input, httpOf(context).req.get('host'))),
   ),
   signInTwoFactor: unscoped.auth.signInTwoFactor.handler(async ({ input, context }) => {
-    const { orgId, userId } = await completeTwoFactor(input);
+    const { orgId, userId, from } = await completeTwoFactor(input);
     const session = await getSession(orgId, userId);
 
-    await recordSignedIn(session.user, { twoFactor: input.code ? 'app' : 'recovery code' });
+    await recordSignedIn(session.user, {
+      twoFactor: input.code ? 'app' : 'recovery code',
+      ...(from ? { method: 'switch', from } : {}),
+    });
     await startSession(context, userId, orgId);
 
     return session;
