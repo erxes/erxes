@@ -9,7 +9,7 @@ import { REFUND_BADGE } from './invoiceStatus';
 
 /**
  * How a refund ended that the gateway never answered for, as its own dashboard shows it. Closes
- * the invoice once settled, as a refund does, so it reopens with its new total and status.
+ * the invoice once settled and the list is read again, so it reopens with its new total.
  */
 const SettleRefund = ({ refund, onSettled }: { refund: Refund; onSettled: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
@@ -18,8 +18,8 @@ const SettleRefund = ({ refund, onSettled }: { refund: Refund; onSettled: () => 
 
   const settle = useMutation(
     orpc.payments.settleRefund.mutationOptions({
-      onSuccess: () => {
-        void client.invalidateQueries({ queryKey: orpc.payments.key() });
+      onSuccess: async () => {
+        await client.invalidateQueries({ queryKey: orpc.payments.key() });
         onSettled();
       },
       onError: (error) =>
