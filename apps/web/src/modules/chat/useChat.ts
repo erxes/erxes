@@ -57,6 +57,19 @@ export const useThread = (id: string | null, channelId: string) =>
 export const useMembers = (id: string) =>
   useQuery(orpc.chat.members.queryOptions({ input: { id }, ...liveOptions(channelTopics(id)) }));
 
+/** How often a direct chat or a group asks who has read it: reading sends no live change. */
+const READERS_EVERY_MS = 15_000;
+
+/** The people of a direct chat or a group with how far each has read; not asked in channels. */
+export const useReaders = ({ id, kind }: ChatChannel) =>
+  useQuery(
+    orpc.chat.members.queryOptions({
+      input: kind === 'channel' ? skipToken : { id },
+      ...liveOptions(channelTopics(id)),
+      refetchInterval: READERS_EVERY_MS,
+    }),
+  );
+
 export const usePinned = (channelId: string) =>
   useQuery(
     orpc.chatMessages.pinned.queryOptions({
