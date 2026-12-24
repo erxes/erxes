@@ -10,14 +10,18 @@ import { REFUND_BADGE } from './invoiceStatus';
 const PENDING_POLL_MS = 30_000;
 
 /** How a refund ended that the gateway never answered for, as its own dashboard shows it. */
-const SettleRefund = ({ refund }: { refund: Refund }) => {
+const SettleRefund = ({ refund, onSettled }: { refund: Refund; onSettled: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const { toast } = useToast();
   const client = useQueryClient();
 
   const settle = useMutation(
     orpc.payments.settleRefund.mutationOptions({
-      onSuccess: () => client.invalidateQueries({ queryKey: orpc.payments.key() }),
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: orpc.payments.key() });
+        // What is left to refund changed: the open invoice no longer shows it.
+        onSettled();
+      },
       onError: (error) =>
         toast({
           variant: 'destructive',
@@ -53,7 +57,13 @@ const SettleRefund = ({ refund }: { refund: Refund }) => {
 };
 
 /** What was paid back of an invoice, and what the gateway hasn't answered for. */
-export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
+export const InvoiceRefunds = ({
+  invoice,
+  onSettled,
+}: {
+  invoice: Invoice;
+  onSettled: () => void;
+}) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
@@ -92,7 +102,7 @@ export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
                 </span>
               </div>
               {item.status === 'pending' && !item.gatewayRefundId && can('payments.refund') && (
-                <SettleRefund refund={item} />
+                <SettleRefund refund={item} onSettled={onSettled} />
               )}
             </li>
           ))}
