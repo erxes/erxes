@@ -265,7 +265,11 @@ export const paypal = defineIntegration({
 
       if (status === 'COMPLETED') return 'succeeded';
 
-      return status === 'FAILED' || status === 'CANCELLED' ? 'failed' : 'pending';
+      if (status === 'FAILED' || status === 'CANCELLED') return 'failed';
+
+      if (status === 'PENDING') return 'pending';
+
+      throw new GatewayError(`PayPal answered the refund ${status}`);
     },
   },
 });

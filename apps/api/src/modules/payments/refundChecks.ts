@@ -6,7 +6,7 @@ import { logger } from '~/logger';
 import { defineJob } from '~/modules/jobs/jobs';
 import { gatewayAt } from './gateways.service';
 import { invoiceWithGateway } from './invoiceState';
-import { endRefund, type RefundRow } from './refundState';
+import { auditFailedRefund, endRefund, type RefundRow } from './refundState';
 
 const log = logger.child({ component: 'payments' });
 
@@ -52,12 +52,14 @@ export const refundCheckJob = defineJob({
     await withOrg(job.orgId, async (tx) => {
       if (status === 'pending') await queueRefundCheck(tx, found.refund, round + 1);
       else
-        await runAs(system('refund check'), () =>
-          endRefund(tx, found.refund, {
+        await runAs(system('refund check'), async () => {
+          const { invoice, refund } = await endRefund(tx, found.refund, {
             status,
             error: status === 'failed' ? 'The gateway did not complete the refund' : null,
-          }),
-        );
+          });
+
+          if (refund?.status === 'failed') await auditFailedRefund(tx, invoice, refund);
+        });
     });
   },
 });

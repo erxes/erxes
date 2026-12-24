@@ -86,3 +86,13 @@ export const endRefund = async (
 
   return { invoice, refund };
 };
+
+/** The audit entry of a pending refund that ended failed: what it held is free again. */
+export const auditFailedRefund = (client: Db, invoice: InvoiceRow, refund: RefundRow) =>
+  recordAudit(client, {
+    action: 'payment.refund_failed',
+    targetType: 'payment_invoice',
+    targetId: refund.invoiceId,
+    targetLabel: invoice.description,
+    metadata: { amount: refund.amount, currency: invoice.currency, reason: refund.reason },
+  });

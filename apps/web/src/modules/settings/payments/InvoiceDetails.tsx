@@ -65,6 +65,8 @@ const useRefund = (invoice: Invoice, onDone: () => void) => {
               'Look for the refund in its dashboard, then settle it here.',
             ),
           });
+          // What is left to refund changed: the form would offer the held amount again.
+          onDone();
 
           return;
         }

@@ -14,17 +14,23 @@ import { wholeList } from '~/lib/keyset';
 import { fail, notFound } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
-import { recordAudit } from '~/modules/audit/audit.service';
 import { refused } from '~/modules/integrations/refused';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
 import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
 import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
 import { queueRefundCheck } from './refundChecks';
-import { applyRefund, endRefund, type RefundRow } from './refundState';
+import { applyRefund, auditFailedRefund, endRefund, type RefundRow } from './refundState';
 
 /** Longer than a gateway takes to answer or time out (15 s, and as long for its access token). */
 const IN_FLIGHT_MS = 60_000;
+
+/**
+ * A gateway asked later than this after its refund was recorded could still be working on it
+ * when a member may settle it (`IN_FLIGHT_MS`, less 30 s for its answer and token and 10 s to
+ * spare): it isn't asked at all.
+ */
+const ASK_BY_MS = IN_FLIGHT_MS - 40_000;
 
 const log = logger.child({ component: 'payments' });
 
@@ -143,6 +149,7 @@ const refundPlan = (
 const gatewayRefund = async (
   invoice: InvoiceRow,
   gateway: GatewayRow,
+  refund: RefundRow,
   input: { paymentId: string; amount: number; note: string; requestId: string },
 ) => {
   let asked = false;
@@ -150,9 +157,20 @@ const gatewayRefund = async (
   try {
     const { payments, client } = await gatewayAt(gateway);
 
+    if (Date.now() - refund.createdAt.getTime() > ASK_BY_MS)
+      throw new Error('erxes could not reach the gateway in time: nothing was sent');
+
     asked = true;
 
     const result = await payments.refund(client, { ...input, state: invoice.payment });
+
+    // A gateway that can't say later how it ended leaves it to a member: no id to ask about.
+    if (result.pending && !payments.refundStatus)
+      return {
+        status: 'pending' as const,
+        gatewayRefundId: null,
+        error: `The gateway is still working on refund ${result.refundId ?? ''}`.trim(),
+      };
 
     return {
       status: result.pending ? ('pending' as const) : ('succeeded' as const),
@@ -262,7 +280,7 @@ export const refundInvoice = async (input: RefundRequest) => {
   const { refundId, ask } = await withOrg(orgId, (tx) => recordRefund(tx, input));
 
   if (ask) {
-    const outcome = await gatewayRefund(ask.invoice, ask.gateway, {
+    const outcome = await gatewayRefund(ask.invoice, ask.gateway, ask.refund, {
       paymentId: ask.paymentId,
       amount: ask.refund.amount,
       note: input.reason,
@@ -306,14 +324,7 @@ export const settleRefund = async (client: Db, input: SettleRefund) => {
 
   if (!settled) throw fail('NOT_PENDING', `The refund is ${refund.status}`);
 
-  if (settled.status === 'failed')
-    await recordAudit(client, {
-      action: 'payment.refund_failed',
-      targetType: 'payment_invoice',
-      targetId: refund.invoiceId,
-      targetLabel: invoice.description,
-      metadata: { amount: refund.amount, currency: invoice.currency, reason: refund.reason },
-    });
+  if (settled.status === 'failed') await auditFailedRefund(client, invoice, settled);
 
   return settled;
 };

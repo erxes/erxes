@@ -111,6 +111,12 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
       refundable: { amount: 1000 },
     });
     expect(await announced(id)).toEqual([]);
+
+    // Checking again finds nothing pending: one audit entry.
+    await check();
+    expect(
+      (await t.owner().audit.list({ targetId: id, action: 'payment.refund_failed' })).data,
+    ).toHaveLength(1);
   });
 
   it('keeps asking while the gateway has not finished it or cannot be reached', async () => {

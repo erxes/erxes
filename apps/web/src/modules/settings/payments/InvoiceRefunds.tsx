@@ -7,6 +7,8 @@ import { QueryState } from '~/components/QueryState';
 import { useCan } from '~/modules/auth/session';
 import { REFUND_BADGE } from './invoiceStatus';
 
+const PENDING_POLL_MS = 30_000;
+
 /** How a refund ended that the gateway never answered for, as its own dashboard shows it. */
 const SettleRefund = ({ refund }: { refund: Refund }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
@@ -55,7 +57,12 @@ export const InvoiceRefunds = ({ invoice }: { invoice: Invoice }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'payments' });
   const can = useCan();
   const money = useMoney();
-  const refunds = useQuery(orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }));
+  const refunds = useQuery({
+    ...orpc.payments.refunds.queryOptions({ input: { id: invoice.id } }),
+    // A pending refund may end in the background: look again until none is left.
+    refetchInterval: (query) =>
+      query.state.data?.data.some((item) => item.status === 'pending') ? PENDING_POLL_MS : false,
+  });
 
   return (
     <QueryState query={refunds} isEmpty={({ data }) => !data.length}>
