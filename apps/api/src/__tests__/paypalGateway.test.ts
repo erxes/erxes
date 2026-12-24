@@ -222,6 +222,33 @@ describe('PayPal driver', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
+  it('leaves a refund PayPal has not finished pending, and reads how it ended', async () => {
+    const amount = { value: '2.50', currency_code: 'EUR' };
+
+    const { gateway, payments, client } = connect([
+      ['POST /v2/payments/captures/CAP-1/refund', { id: 'R-1', status: 'PENDING', amount }],
+      ['GET /v2/payments/refunds/R-1', { id: 'R-1', status: 'COMPLETED', amount }],
+      ['GET /v2/payments/refunds/R-2', { id: 'R-2', status: 'PENDING', amount }],
+      ['GET /v2/payments/refunds/R-3', { id: 'R-3', status: 'FAILED', amount }],
+      ['GET /v2/payments/refunds/R-4', { id: 'R-4', status: 'CANCELLED', amount }],
+    ]);
+
+    expect(
+      await payments.refund(client, {
+        paymentId: 'CAP-1',
+        amount: 250,
+        note: '',
+        state: { paypalCurrency: 'EUR' },
+      }),
+    ).toEqual({ refundId: 'R-1', pending: true });
+    expect(
+      await Promise.all(
+        ['R-1', 'R-2', 'R-3', 'R-4'].map(async (id) => payments.refundStatus?.(client, id)),
+      ),
+    ).toEqual(['succeeded', 'pending', 'failed', 'failed']);
+    expect(gateway.calls.filter((call) => call.url.includes('/refunds/'))).toHaveLength(4);
+  });
+
   it('answers a refusal as a GatewayError naming PayPal and the status', async () => {
     const { payments, client } = connect([['POST /v2/checkout/orders', { name: 'INVALID' }, 422]]);
     const { status, message } = await refusal(payments.createInvoice(client, yen));

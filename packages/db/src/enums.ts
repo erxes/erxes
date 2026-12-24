@@ -503,7 +503,8 @@ export const INVOICE_STATUSES = [
  */
 export const SETTLEABLE_STATUSES = ['pending', 'cancelled', 'expired'] as const;
 
-export const REFUND_STATUSES = ['succeeded', 'failed'] as const;
+/** `pending`: the gateway took the refund and hasn't said yet how it ended. */
+export const REFUND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
 export const REFUND_METHODS = ['gateway', 'manual'] as const;
 
 /**

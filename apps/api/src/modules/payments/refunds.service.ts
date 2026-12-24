@@ -1,20 +1,18 @@
 import type { RefundRequest } from '@erxes/core-contract';
 import { actorOf, caller, type Db, newId, paymentInvoices, paymentRefunds } from '@erxes/core-db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
 import { fail, notFound } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { logger } from '~/logger';
-import { recordAudit } from '~/modules/audit/audit.service';
-import { publishCoreEvents } from '~/modules/events/events.service';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
-import { eventPayload, type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
-import { pointsRefunded } from './pointsRefunded';
+import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
+import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
+import { queueRefundCheck } from './refundChecks';
+import { applyRefund } from './refundState';
 
 const log = logger.child({ component: 'payments' });
-
-type RefundRow = typeof paymentRefunds.$inferSelect;
 
 /** Plugins only ever see their own invoices. */
 const hiddenFromCaller = (invoice: { source: string }) => {
@@ -43,15 +41,20 @@ const refundByDedupeKey = async (client: Db, invoiceId: string, key: string) => 
 
 /**
  * What is left to give back of a paid invoice: money (what the gateway or the recorded methods
- * took, less money refunds) and points (what points paid, less what refunds recorded of them).
+ * took, less money refunds) and points (what points paid, less what refunds recorded of them),
+ * both less what pending refunds asked for.
  */
-const leftOf = (invoice: InvoiceRow, pointsBack: number) => {
+const leftOf = (invoice: InvoiceRow, earlier: Awaited<ReturnType<typeof refundsOf>>) => {
   const points = invoice.pointsAmount ?? 0;
   const paid = (invoice.paidAmount ?? invoice.amount) - points;
 
   if (invoice.status !== 'paid') return { paid, money: 0, points: 0 };
 
-  return { paid, money: paid - (invoice.refundedAmount - pointsBack), points: points - pointsBack };
+  return {
+    paid,
+    money: paid - (invoice.refundedAmount - earlier.pointsBack) - earlier.moneyPending,
+    points: points - earlier.pointsBack - earlier.pointsPending,
+  };
 };
 
 /**
@@ -62,9 +65,12 @@ const refundPlan = (
   invoice: InvoiceRow,
   gateway: GatewayRow | null,
   input: RefundRequest,
-  pointsBack: number,
+  earlier: Awaited<ReturnType<typeof refundsOf>>,
 ) => {
-  const left = leftOf(invoice, pointsBack);
+  const left = leftOf(invoice, earlier);
+
+  if (left.money + left.points <= 0 && earlier.moneyPending + earlier.pointsPending > 0)
+    throw fail('NOT_REFUNDABLE', 'What is left is held by a refund the gateway has not finished');
 
   if (left.money + left.points <= 0)
     throw fail(
@@ -85,9 +91,7 @@ const refundPlan = (
     throw fail('NOT_REFUNDABLE', 'Only what points paid is left: send pointsAmount');
   }
 
-  const full = money + points === left.money + left.points;
-
-  if (input.manual || money === 0) return { money, points, full, paymentId: null };
+  if (input.manual || money === 0) return { money, points, paymentId: null };
 
   if (!gateway) {
     throw fail(
@@ -115,7 +119,7 @@ const refundPlan = (
   if (!invoice.gatewayPaymentId)
     throw fail('NOT_REFUNDABLE', 'The gateway gave no payment id to refund');
 
-  return { money, points, full, paymentId: invoice.gatewayPaymentId };
+  return { money, points, paymentId: invoice.gatewayPaymentId };
 };
 
 /** The gateway's refund; a refusal is the outcome, kept on the refund row. */
@@ -128,7 +132,11 @@ const gatewayRefund = async (
     const { payments, client } = await gatewayAt(gateway);
     const result = await payments.refund(client, { ...input, state: invoice.payment });
 
-    return { status: 'succeeded' as const, gatewayRefundId: result.refundId, error: null };
+    return {
+      status: result.pending ? ('pending' as const) : ('succeeded' as const),
+      gatewayRefundId: result.refundId,
+      error: null,
+    };
   } catch (error) {
     log.warn({ invoice: invoice.id, err: error }, 'gateway refused a refund');
 
@@ -140,80 +148,25 @@ const gatewayRefund = async (
   }
 };
 
-/**
- * Books a succeeded refund on the invoice, its money and its points alike, then its event and
- * audit entry.
- */
-const applyRefund = async (
-  client: Db,
-  invoice: InvoiceRow,
-  refund: RefundRow,
-  input: { full: boolean; reason: string },
-) => {
-  const back = refund.amount + (refund.pointsAmount ?? 0);
-
-  const updated = oneRow(
-    await client
-      .update(paymentInvoices)
-      .set({
-        refundedAmount: sql`${paymentInvoices.refundedAmount} + ${back}`,
-        status: input.full ? 'refunded' : 'paid',
-        updatedAt: sql`now()`,
-      })
-      .where(eq(paymentInvoices.id, invoice.id))
-      .returning(),
-  );
-
-  await publishCoreEvents(client, {
-    type: 'core.payment.refunded',
-    entityType: 'payment_invoice',
-    entityId: invoice.id,
-    payload: {
-      ...eventPayload(updated),
-      refundId: refund.id,
-      refundAmount: refund.amount,
-      refundPointsAmount: refund.pointsAmount,
-      refundedAmount: updated.refundedAmount,
-      full: input.full,
-      method: refund.method,
-    },
-  });
-  await recordAudit(client, {
-    action: 'payment.refunded',
-    targetType: 'payment_invoice',
-    targetId: invoice.id,
-    targetLabel: invoice.description,
-    metadata: {
-      amount: refund.amount,
-      currency: invoice.currency,
-      method: refund.method,
-      reason: input.reason,
-      source: invoice.source,
-      reference: `${invoice.referenceType}:${invoice.referenceId}`,
-      ...(refund.pointsAmount !== null && { pointsAmount: refund.pointsAmount }),
-    },
-  });
-
-  return updated;
-};
-
-/** The money worth of points the invoice's refunds gave back so far. */
-const pointsBackOf = async (client: Db, invoiceId: string) =>
+/** What the invoice's refunds gave back in points, and what pending ones hold. */
+const refundsOf = async (client: Db, invoiceId: string) =>
   oneRow(
     await client
-      .select({ points: pointsRefunded })
+      .select({ pointsBack: pointsRefunded, moneyPending, pointsPending })
       .from(paymentInvoices)
       .where(eq(paymentInvoices.id, invoiceId)),
-  ).points;
+  );
 
 /**
  * Gives money back for a paid invoice (row locked: two refunds can't both
  * take what is left). Through the gateway when it can — QPay refunds whole
  * payments only — or `manual` to record money paid back outside erxes. A
  * gateway's refusal is kept as a failed refund and changes nothing else: neither
- * part counts. `pointsAmount` records the money worth of the points it gives
- * back, which the caller reverses once the refund succeeded; points alone are
- * recorded without the gateway.
+ * part counts. One the gateway hasn't finished is kept pending: what it asks for
+ * is held, and booked once the gateway says it succeeded (`refundCheckJob`).
+ * `pointsAmount` records the money worth of the points it gives back, which the
+ * caller reverses once the refund succeeded; points alone are recorded without
+ * the gateway.
  */
 export const refundInvoice = async (client: Db, input: RefundRequest) => {
   const { invoice, gateway } = await ownInvoice(client, input.id);
@@ -224,7 +177,7 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   if (existing) return { refund: existing, invoice: await shownInvoice(client, invoice.id) };
 
-  const plan = refundPlan(invoice, gateway, input, await pointsBackOf(client, invoice.id));
+  const plan = refundPlan(invoice, gateway, input, await refundsOf(client, invoice.id));
 
   const outcome =
     plan.paymentId && gateway
@@ -256,8 +209,9 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
       .returning(),
   );
 
-  if (outcome.status !== 'failed')
-    await applyRefund(client, invoice, refund, { full: plan.full, reason: input.reason });
+  if (outcome.status === 'succeeded') await applyRefund(client, invoice, refund);
+
+  if (outcome.status === 'pending') await queueRefundCheck(client, refund, 0);
 
   return { refund, invoice: await shownInvoice(client, invoice.id) };
 };

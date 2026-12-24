@@ -1077,6 +1077,7 @@
     "change-currency": "Өөрчлөх",
     "refund-refused": "Төлбөрийн систем буцаалтыг татгалзлаа",
     "refunded": "{{amount}} буцаалаа",
+    "refund-pending": "Төлбөрийн систем {{amount}} буцаалтыг боловсруулж байна",
     "refund-failed": "Буцааж чадсангүй",
     "amount": "Дүн",
     "paid": "Төлсөн",
@@ -1119,6 +1120,7 @@
       "failed": "Амжилтгүй"
     },
     "refund-status": {
+      "pending": "Хүлээгдэж буй",
       "succeeded": "Амжилттай",
       "failed": "Амжилтгүй"
     },

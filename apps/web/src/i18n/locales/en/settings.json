@@ -1009,6 +1009,7 @@
     "change-currency": "Change",
     "refund-refused": "The gateway refused the refund",
     "refunded": "Refunded {{amount}}",
+    "refund-pending": "The gateway is still processing the refund of {{amount}}",
     "refund-failed": "Could not refund",
     "amount": "Amount",
     "paid": "Paid",
@@ -1051,6 +1052,7 @@
       "failed": "Failed"
     },
     "refund-status": {
+      "pending": "Pending",
       "succeeded": "Succeeded",
       "failed": "Failed"
     },

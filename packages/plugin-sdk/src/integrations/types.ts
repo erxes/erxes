@@ -63,6 +63,15 @@ export interface RefundInput {
   requestId?: string;
 }
 
+export interface RefundResult {
+  /** The gateway's id for the refund, when it gives one. */
+  refundId: string | null;
+  /** The gateway took the refund but hasn't finished it: core asks `refundStatus` until it has. */
+  pending?: boolean;
+}
+
+export type RefundStatus = 'pending' | 'succeeded' | 'failed';
+
 export class GatewayError extends Error {
   constructor(
     message: string,

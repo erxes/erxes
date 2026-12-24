@@ -24,6 +24,7 @@ export const Refund = createSelectSchema(paymentRefunds, {
   reason: true,
   /** `gateway`: sent through it; `manual`: the organisation paid it back itself and recorded it. */
   method: true,
+  /** `pending`: the gateway hasn't finished it; `core.payment.refunded` tells when it succeeded. */
   status: true,
   error: true,
   /** Who asked: a team member (`requestedBy` = user id), a plugin (its name) or `system`. */

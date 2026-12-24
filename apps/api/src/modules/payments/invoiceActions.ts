@@ -176,6 +176,7 @@ export const INVOICE_ACTIONS: KeyedAction<unknown>[] = [
     outputs: [
       { key: 'refundId', label: 'Refund', type: 'text' },
       { key: 'amount', label: 'Refunded', type: 'number' },
+      { key: 'refundStatus', label: 'Refund status', type: 'text' },
       { key: 'status', label: 'Invoice status', type: 'text' },
     ],
     async call(ctx) {
@@ -197,7 +198,12 @@ export const INVOICE_ACTIONS: KeyedAction<unknown>[] = [
         throw fail('GATEWAY_REFUSED', refund.error ?? `${ctx.integration.name} refused the refund`);
       }
 
-      return { refundId: refund.id, amount: refund.amount, status: invoice.status };
+      return {
+        refundId: refund.id,
+        amount: refund.amount,
+        refundStatus: refund.status,
+        status: invoice.status,
+      };
     },
   },
 ];

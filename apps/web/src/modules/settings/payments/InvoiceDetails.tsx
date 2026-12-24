@@ -24,7 +24,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useCan } from '~/modules/auth/session';
 import { EbarimtReceipts } from './EbarimtReceipts';
 import { useIntegrationText } from '../integrations/IntegrationStatusBadge';
-import { STATUS_BADGE } from './invoiceStatus';
+import { REFUND_BADGE, STATUS_BADGE } from './invoiceStatus';
 
 const GatewayName = ({ gatewayKey }: { gatewayKey: string }) => {
   const listed = useQuery(orpc.integrations.list.queryOptions());
@@ -45,7 +45,7 @@ const Refunds = ({ invoice }: { invoice: Invoice }) => {
         <ul className="divide-y rounded-lg border text-sm">
           {data.map((item) => (
             <li key={item.id} className="flex items-center gap-2 p-2">
-              <Badge variant={item.status === 'succeeded' ? 'success' : 'destructive'}>
+              <Badge variant={REFUND_BADGE[item.status]}>
                 {t(`refund-status.${item.status}`, item.status)}
               </Badge>
               <span className="font-medium">{money(item.amount, invoice.currency)}</span>
@@ -92,10 +92,15 @@ const useRefund = (invoice: Invoice, onDone: () => void) => {
           return;
         }
 
+        const amount = money(refund.amount, invoice.currency);
+
         toast({
-          title: t('refunded', 'Refunded {{amount}}', {
-            amount: money(refund.amount, invoice.currency),
-          }),
+          title:
+            refund.status === 'pending'
+              ? t('refund-pending', 'The gateway is still processing the refund of {{amount}}', {
+                  amount,
+                })
+              : t('refunded', 'Refunded {{amount}}', { amount }),
         });
         onDone();
       },
