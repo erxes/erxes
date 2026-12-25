@@ -94,7 +94,7 @@ export const customerAuthContract = {
       path: '/portal/auth/sign-up/confirm',
       summary: 'Confirm a sign-up',
       description:
-        'Confirm a sign-up with its code: makes the account, saves the form on the customer and signs in. 400 INVALID_CODE, 400 INVALID_FIELD, 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 403 ORIGIN_NOT_ALLOWED, 409 CODE_PENDING (not texted yet)',
+        'Confirm a sign-up with its code: makes the account, saves the form on the customer (a lead becomes a customer) and signs in. 400 INVALID_CODE, 400 INVALID_FIELD, 400 UNKNOWN_PORTAL, 401 UNAUTHORIZED, 403 ORIGIN_NOT_ALLOWED, 409 CODE_PENDING (not texted yet)',
     })
     .input(addressWith({ code: Code }))
     .output(SignedIn),

@@ -13,6 +13,8 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { requestInfo } from '~/http/requestContext';
+import { findCustomer } from '~/modules/customers/customerRows';
+import { updateCustomer } from '~/modules/customers/customers.service';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { issueCode, proveCode } from './customerCodeReplies';
 import { type Address, addressOf, invalidCode, type PhoneMethod } from './customerCodes';
@@ -26,7 +28,10 @@ export interface SignInRequest {
   portal: LivePortal;
 }
 
-/** The customer's account on the portal, made the first time. */
+/**
+ * The customer's account on the portal, made the first time. Making one turns a lead into a
+ * customer; signing in later changes nothing, so staff may reopen them as a lead.
+ */
 export const accountOf = async (tx: Db, portalId: string, customerId: string) => {
   const [found] = await tx
     .select({ id: customerAccounts.id })
@@ -44,6 +49,10 @@ export const accountOf = async (tx: Db, portalId: string, customerId: string) =>
     .returning({ id: customerAccounts.id });
 
   if (!made) throw new Error('the account was not saved');
+
+  if ((await findCustomer(tx, customerId)).state === 'lead') {
+    await updateCustomer(tx, customerId, { state: 'customer' });
+  }
 
   return { ...made, signedUp: true };
 };
