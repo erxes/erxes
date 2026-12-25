@@ -226,6 +226,10 @@ const Env = z
     CLOUDFLARE_USE_CDN: flag,
     CLOUDFLARE_API_TOKEN: text,
     CLOUDFLARE_ACCOUNT_HASH: text,
+    // Team chat's voice and video calls: a Cloudflare RealtimeKit app.
+    CLOUDFLARE_REALTIME_ACCOUNT_ID: text,
+    CLOUDFLARE_REALTIME_APP_ID: text,
+    CLOUDFLARE_REALTIME_TOKEN: text,
 
     AUDIT_RETENTION_DAYS: positive(365),
     NOTIFICATIONS_RETENTION_DAYS: positive(90),
@@ -283,6 +287,20 @@ const Env = z
 
     if (!env.META_RELAY_URL !== !env.META_RELAY_KEY) {
       ctx.addIssue({ code: 'custom', message: 'Set META_RELAY_URL and META_RELAY_KEY together' });
+    }
+
+    const calls = [
+      env.CLOUDFLARE_REALTIME_ACCOUNT_ID,
+      env.CLOUDFLARE_REALTIME_APP_ID,
+      env.CLOUDFLARE_REALTIME_TOKEN,
+    ].filter(Boolean).length;
+
+    if (calls > 0 && calls < 3) {
+      ctx.addIssue({
+        code: 'custom',
+        message:
+          'Set CLOUDFLARE_REALTIME_ACCOUNT_ID, CLOUDFLARE_REALTIME_APP_ID and CLOUDFLARE_REALTIME_TOKEN together',
+      });
     }
 
     if (env.META_RELAY_URL && !env.META_APP_ID) {

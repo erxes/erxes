@@ -121,6 +121,7 @@ export const CORE_NOTIFICATION_KINDS = [
   'core.note.mentioned',
   'core.chat.mentioned',
   'core.chat.direct',
+  'core.chat.missed_call',
   'core.assistant.work',
   'core.assistant.reply',
   'core.assistant.escalation',
