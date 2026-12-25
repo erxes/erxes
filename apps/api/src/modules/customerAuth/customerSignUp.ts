@@ -102,12 +102,16 @@ export const confirmSignUp = async (input: Address & { code: string }, request: 
         });
       }
 
-      const { customer, created } = await findOrCreateCustomer(tx, {
-        ...(address.kind === 'email'
-          ? { primaryEmail: address.value }
-          : { primaryPhone: address.value }),
-        source: 'sign_in',
-      });
+      const { customer, created } = await findOrCreateCustomer(
+        tx,
+        {
+          ...(address.kind === 'email'
+            ? { primaryEmail: address.value }
+            : { primaryPhone: address.value }),
+          source: 'sign_in',
+        },
+        { sharedPhone: 'nobody' },
+      );
 
       await fillEmpty(tx, customer.id, form);
 

@@ -3,7 +3,7 @@ import type { AnySchema, InferSchemaOutput } from '@orpc/contract';
 
 type Contract = typeof coreContract;
 
-type Group = 'chat' | 'chatMessages' | 'chatBridges' | 'chatCategories';
+type Group = 'chat' | 'chatMessages' | 'chatBridges' | 'chatCategories' | 'chatCalls';
 
 type InputSchemaOf<P> = P extends { '~orpc': { inputSchema?: infer S } } ? S : never;
 

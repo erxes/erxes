@@ -8,6 +8,34 @@ describe('customer sign-up', { timeout: 300_000 }, () => {
 
   const t = useCustomers();
 
+  it("opens nobody's records to a phone that is only a second number of two customers", async () => {
+    await t.owner().organizations.update({ country: 'MN' });
+
+    const wife = await t
+      .owner()
+      .customers.create({ firstName: 'Oyun', primaryPhone: '94440001', phones: ['94443322'] });
+
+    const husband = await t.owner().customers.create({
+      firstName: 'Ganbat',
+      primaryPhone: '94440002',
+      phones: ['+97694443322'],
+    });
+
+    const signedIn = await t.app().join('+97694443322', 'phone', { firstName: 'Ganbat' });
+
+    expect(signedIn.created).toBe(true);
+    expect([wife.id, husband.id]).not.toContain(signedIn.customer.id);
+
+    await aMinuteLater();
+    expect((await t.app().signIn('+97694443322', 'phone')).customer.id).toBe(signedIn.customer.id);
+
+    const son = await t
+      .owner()
+      .customers.create({ firstName: 'Temuulen', primaryPhone: '94440003', phones: ['94445566'] });
+
+    expect((await t.app().join('+97694445566', 'phone')).customer.id).toBe(son.id);
+  });
+
   // Before the next test adds a required field.
   it("keeps staff's data when a customer erxes knew signs up", async () => {
     const known = await t.owner().customers.create({

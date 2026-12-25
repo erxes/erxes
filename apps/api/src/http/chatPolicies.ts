@@ -55,4 +55,11 @@ export const CHAT_ACCESS = {
   'chatCategories.update': MEMBER,
   'chatCategories.reorder': MEMBER,
   'chatCategories.remove': MEMBER,
+  // The service keeps a call to its conversation's members.
+  'chatCalls.live': MEMBER,
+  'chatCalls.start': MEMBER,
+  'chatCalls.join': MEMBER,
+  'chatCalls.decline': MEMBER,
+  'chatCalls.leave': MEMBER,
+  'chatCalls.seen': MEMBER,
 } as const;
