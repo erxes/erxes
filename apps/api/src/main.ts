@@ -33,7 +33,7 @@ const start = async () => {
   configureDb({
     ...config.data,
     applicationName: 'erxes-core',
-    onIdleError: (error) => log.warn({ err: error }, 'idle database connection failed'),
+    onIdleError: (error) => log.warn({ err: error }, 'database connection failed'),
   });
 
   // Tenant isolation relies on row level security: a role that bypasses it
