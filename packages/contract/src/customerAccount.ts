@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { EMAIL_IMAGE_TYPES } from '@erxes/core-db/emailEnums';
 import { Id, listOf } from './common';
 import { DataExtensionValuesInput } from './dataExtensionValues';
 import { ERRORS } from './errors';
@@ -51,9 +50,9 @@ export const customerAccountContract = {
       path: '/portal/me/picture',
       summary: 'Upload my picture',
       description:
-        "Upload the customer's picture as `multipart/form-data` with a `file` field: PNG, JPEG, GIF or WebP, up to 10 MB. It replaces the one before; `PATCH /portal/me` with `avatarUrl: null` clears it. The profile's `avatarUrl` opens with no sign-in. 400 FILE_TOO_LARGE / FILE_TYPE_NOT_ALLOWED",
+        "Upload the customer's picture as `multipart/form-data` with a `file` field: PNG, JPEG, GIF or WebP, up to 10 MB (less if the organisation's upload settings say so), sent with a `Content-Length`. It replaces the one before; `PATCH /portal/me` with `avatarUrl: null` clears it. The profile's `avatarUrl` opens with no sign-in. 400 FILE_TOO_LARGE / FILE_TYPE_NOT_ALLOWED",
     })
-    .input(z.object({ file: z.file().mime([...EMAIL_IMAGE_TYPES]) }))
+    .input(z.object({ file: z.file() }))
     .output(CustomerProfile),
   points: base
     .route({

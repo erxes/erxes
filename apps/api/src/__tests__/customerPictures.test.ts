@@ -1,11 +1,17 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { config } from '~/config';
 import { useCustomers } from './customerAuth.fixture';
-import { useTestDatabase } from './db';
+import { adminDb, useTestDatabase } from './db';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk', 'base64');
 
 const pngFile = (bytes: Buffer = PNG, name = 'me.png', type = 'image/png') =>
   new File([new Uint8Array(bytes)], name, { type });
+
+/** Where the web serves erxes: the address a browser on the portal asks. */
+const expectAppAddress = (address: string | null) =>
+  expect(new URL(address ?? '').origin).toBe(new URL(config.app.url).origin);
 
 /** A customer's picture on a portal: shown with a plain `<img src>`, and set by the customer. */
 describe('customer pictures', () => {
@@ -38,7 +44,7 @@ describe('customer pictures', () => {
 
     const { avatarUrl } = await me.customerAccount.me({});
 
-    expect(avatarUrl).toMatch(/^https?:\/\//);
+    expectAppAddress(avatarUrl);
 
     const shown = await open(avatarUrl);
 
@@ -84,7 +90,58 @@ describe('customer pictures', () => {
     await t.owner().customers.update({ id: customer.id, avatarUrl: file.url });
     await me.customerAccount.setPicture({ file: pngFile() });
 
+    const { avatarUrl } = await t.owner().customers.get({ id: customer.id });
+
+    expect(avatarUrl).toMatch(/\/download$/);
+    expect(avatarUrl).not.toBe(file.url);
     expect((await t.owner().files.get({ id: file.id })).status).toBe('ready');
+  });
+
+  it('deletes the customer’s upload when staff clear it, unless another contact shows it', async () => {
+    const { me, customer } = await t.signedIn('staff-clears@example.com');
+    const shared = await me.customerAccount.setPicture({ file: pngFile() });
+    const { avatarUrl } = await t.owner().customers.get({ id: customer.id });
+    const other = await t.owner().customers.create({ firstName: 'Twin', avatarUrl });
+
+    await t.owner().customers.update({ id: customer.id, avatarUrl: null });
+    expect((await open(shared.avatarUrl)).status).toBe(200);
+
+    await t.owner().customers.update({ id: other.id, avatarUrl: null });
+    expect((await open(shared.avatarUrl)).status).toBe(404);
+  });
+
+  it('gives no open address to a file that is not a picture', async () => {
+    const { me, customer } = await t.signedIn('not-a-picture@example.com');
+    const file = await staffFile('contract.pdf', 'application/pdf');
+
+    await t.owner().customers.update({ id: customer.id, avatarUrl: file.url });
+
+    expect((await me.customerAccount.me({})).avatarUrl).toBeNull();
+  });
+
+  it('keeps no file when the profile can’t take the picture', async () => {
+    const { me, customer } = await t.signedIn('failed-picture@example.com');
+
+    // The database refuses this customer's change, after the bytes are stored.
+    await adminDb().execute(
+      sql.raw(
+        `ALTER TABLE core_customers ADD CONSTRAINT no_picture CHECK (id <> '${customer.id}' OR avatar_url IS NULL)`,
+      ),
+    );
+
+    try {
+      await expect(me.customerAccount.setPicture({ file: pngFile() })).rejects.toMatchObject({
+        status: 500,
+      });
+    } finally {
+      await adminDb().execute(sql`ALTER TABLE core_customers DROP CONSTRAINT no_picture`);
+    }
+
+    const left = await adminDb().execute(
+      sql`SELECT 1 FROM core_files WHERE actor_id = ${customer.id} AND status = 'ready'`,
+    );
+
+    expect(left.rows).toHaveLength(0);
   });
 
   it('takes pictures only, and never someone else’s file', async () => {
@@ -92,9 +149,14 @@ describe('customer pictures', () => {
 
     await expect(
       me.customerAccount.setPicture({ file: pngFile(PNG, 'a.svg', 'image/svg+xml') }),
-    ).rejects.toMatchObject({ status: 400 });
+    ).rejects.toMatchObject({ status: 400, code: 'FILE_TYPE_NOT_ALLOWED' });
     await expect(
       me.customerAccount.setPicture({ file: pngFile(Buffer.alloc(11 * 1024 * 1024)) }),
+    ).rejects.toMatchObject({ status: 400, code: 'FILE_TOO_LARGE' });
+
+    // Just over the limit, within what the form around it may add.
+    await expect(
+      me.customerAccount.setPicture({ file: pngFile(Buffer.alloc(10 * 1024 * 1024 + 1)) }),
     ).rejects.toMatchObject({ status: 400, code: 'FILE_TOO_LARGE' });
 
     // Naming a stored file would hand its bytes to the customer.
@@ -102,6 +164,7 @@ describe('customer pictures', () => {
 
     await expect(me.customerAccount.update({ avatarUrl: secret.url })).rejects.toMatchObject({
       status: 400,
+      code: 'INVALID_INPUT',
     });
 
     const { avatarUrl } = await me.customerAccount.setPicture({ file: pngFile() });

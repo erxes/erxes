@@ -22,6 +22,7 @@ import { moveToTrash } from '~/modules/trash/trash.service';
 import { planLeadOnCreate, planLeadOnUpdate, recordLeadSteps } from '~/modules/leads/lifecycle';
 import { contactColumns, scalarFields } from './customerColumns';
 import { assertCompany } from './customerLinks';
+import { discardPicture } from './customerPicture';
 import { findCustomer, inOrg } from './customerRows';
 
 export const getCustomer = (client: Db, id: string) => findCustomer(client, id, true);
@@ -105,6 +106,8 @@ export const updateCustomer = async (client: Db, id: string, input: CustomerInpu
 
     await contactUpdated(tx, 'customer', current, await findCustomer(tx, id));
   });
+
+  if (input.avatarUrl !== undefined) await discardPicture(client, current.avatarUrl);
 
   return findCustomer(client, id);
 };
