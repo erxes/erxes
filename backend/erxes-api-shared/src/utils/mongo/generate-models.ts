@@ -6,6 +6,7 @@ import {
 } from '../saas/saas-mongo-connection';
 import { getEnv, getSubdomain } from '../utils';
 import { connect } from './mongo-connection';
+import { getTenantConnection } from './tenant-connection';
 import type { ScopedEventHandlers } from '../../core-modules/common/eventHandlers/types';
 
 const returnGeneratedModels = async <IModels>(
@@ -80,11 +81,7 @@ export const createGenerateModels = <IModels>(
         organization._id,
       );
 
-      const tenantCon = mongoose.connection.useDb(GE_MONGO_URL, {
-        // so that conn.model method can use cached connection
-        useCache: true,
-        noListener: true,
-      });
+      const tenantCon = getTenantConnection(GE_MONGO_URL);
 
       return await returnGeneratedModels(
         tenantCon,
