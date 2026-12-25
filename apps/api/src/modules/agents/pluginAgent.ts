@@ -73,7 +73,7 @@ const askSetup = async (plugin: string, url: string, request: PluginAgentSetupRe
 };
 
 /** The setup's key is one made for this plugin's agents, and its portal and customer are here. */
-const checkSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
+export const checkSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
   const [key] = setup.keyId
     ? await tx.select({ plugin: apiKeys.plugin }).from(apiKeys).where(eq(apiKeys.id, setup.keyId))
     : [{ plugin }];

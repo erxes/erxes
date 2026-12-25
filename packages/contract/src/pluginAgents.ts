@@ -2,7 +2,7 @@ import { AGENT_AUDIENCES, AGENT_WHEN_BUSY } from '@erxes/core-db/assistantEnums'
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentRunUsage, AgentSettings } from './agents';
-import { Id } from './common';
+import { Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 import {
   AGENT_APPROVALS_MAX,
@@ -274,7 +274,7 @@ export const pluginAgentsContract = {
         "The routes that change something an agent of the plugin's could call for this portal's visitors and customers, to set its rules (actions in its setup). hasAmount: the call carries its amount and currency, so a rule can have a limit",
     })
     .input(z.object({ key: PluginAgentKey, portalId: Id }))
-    .output(z.object({ data: z.array(PluginAgentActionInfo) })),
+    .output(listOf(PluginAgentActionInfo)),
   pluginApprovals: base
     .route({
       method: 'GET',
@@ -285,12 +285,13 @@ export const pluginAgentsContract = {
     .input(PluginAgentConversation)
     .output(z.object({ data: z.array(PluginAgentApproval).max(AGENT_APPROVALS_MAX) })),
   pluginDecide: base
+    .errors({ AGENT_RUN_FAILED })
     .route({
       method: 'POST',
       path: '/plugin-agents/approvals/{id}/decide',
       summary: 'Approve or decline a call an agent asked about',
       description:
-        "Say yes or no for a member, whom the plugin already checked may decide. approve makes exactly the stored call, once: a second approve answers how the first stands. Core asks the setup again first, and cancels when it now refuses the call, tests, or names another customer or portal. resume tells the agent the outcome, so it goes on with the customer; resumed says whether it took it. 404 for a request that isn't this plugin's, or a member who isn't active; 403 NOT_ALLOWED for erxes support",
+        "Say yes or no for a member, whom the plugin already checked may decide. approve makes exactly the stored call, once: a second approve answers how the first stands. Core asks the setup again first, and cancels when it now refuses the call, tests, or names another customer or portal. resume tells the agent the outcome, so it goes on with the customer; resumed says whether it took it. 404 for a request that isn't this plugin's, or a member who isn't active; 403 NOT_ALLOWED for erxes support; 502 AGENT_RUN_FAILED when the plugin's setup fails, and the request keeps waiting",
     })
     .input(PluginAgentDecision)
     .output(PluginAgentDecided),

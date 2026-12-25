@@ -210,8 +210,8 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
   const calls: Call[] = [];
   const agentSetup: { answer: PluginAgentSetupAnswer } = { answer: { instructions: 'You help.' } };
   const portalCalls: PortalCall[] = [];
-  /** What the portal routes answer with. */
-  const portal = { status: 200 };
+  /** The statuses the portal routes and the agent's setup answer with. */
+  const portal = { status: 200, setup: 200 };
   const received: DeliveredEvent['data'][] = [];
   const server = createServer().listen(0);
 
@@ -307,7 +307,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
         () => null,
       );
 
-      return asked ? send(res, 200, agentSetup.answer) : res.writeHead(401).end();
+      return asked ? send(res, portal.setup, agentSetup.answer) : res.writeHead(401).end();
     }
 
     if (req.url === '/api/events') {

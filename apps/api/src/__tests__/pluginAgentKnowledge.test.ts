@@ -23,6 +23,8 @@ const REFUNDS = {
   url: 'https://help.example.mn/refunds',
 };
 
+const NOT_FOUND = { status: 404, code: 'NOT_FOUND' };
+
 useTestDatabase();
 
 const t = useTwoOrgs();
@@ -102,13 +104,7 @@ describe("a plugin agent's knowledge", () => {
 
     expect(await ask('found')).toMatchObject({ answer: '14 days.', handedOff: null });
     expect(hr.agentSearches).toEqual([
-      {
-        orgId: t.ids.org,
-        key: 'helper',
-        instance: 'shop',
-        conversation: 'found',
-        query: 'refund',
-      },
+      { ...agent, orgId: t.ids.org, conversation: 'found', query: 'refund' },
     ]);
     expect(JSON.parse(model.lastToolResult())).toEqual({ passages: [REFUNDS] });
     expect(told()).toContain(INSTRUCTIONS);
@@ -180,14 +176,8 @@ describe("a plugin agent's knowledge", () => {
 
     const elsewhere = t.hr(t.ids.otherOrg).agents;
 
-    await expect(elsewhere.skills({ id })).rejects.toMatchObject({
-      status: 404,
-      code: 'NOT_FOUND',
-    });
-    await expect(elsewhere.memories({ id })).rejects.toMatchObject({
-      status: 404,
-      code: 'NOT_FOUND',
-    });
+    await expect(elsewhere.skills({ id })).rejects.toMatchObject(NOT_FOUND);
+    await expect(elsewhere.memories({ id })).rejects.toMatchObject(NOT_FOUND);
   });
 });
 
@@ -249,12 +239,16 @@ describe('what a plugin agent may do for a customer', () => {
     }
   });
 
-  it("counts a customer's calls of the day together, two at once too", async () => {
-    answers(await customer(), upTo(50_000));
+  it("counts a customer's calls of the day together, two at once and from before the limit too", async () => {
+    const nomin = await customer();
+
+    answers(nomin, { rules: [{ procedure: REFUND, action: 'allow' }] });
+    await calls('before', refund(20_000));
+    answers(nomin, upTo(50_000));
     model.script(inSteps(refund(30_000), { text: 'Thank you.' }));
     await Promise.all(['one', 'two'].map((conversation) => ask(conversation)));
 
-    expect(hr.portalCalls).toHaveLength(1);
+    expect(hr.portalCalls).toHaveLength(2);
     expect([...(await approvals('one')), ...(await approvals('two'))]).toMatchObject([
       { procedure: REFUND, summary: 'Refund an order', amount: 30_000, currency: 'MNT' },
     ]);
@@ -316,6 +310,12 @@ describe('what a plugin agent may do for a customer', () => {
     hr.agentSetup.answer.actions = { otherwise: 'never' };
     expect(await decide(takenOver)).toMatchObject({ status: 'cancelled', decided: false });
 
+    const refused = await asked('refused-now');
+
+    hr.portal.setup = 403;
+    expect(await decide(refused)).toMatchObject({ status: 'cancelled', decided: false });
+    hr.portal.setup = 200;
+
     const moved = await asked('moved');
 
     answers(await customer(), upTo(50_000));
@@ -326,7 +326,7 @@ describe('what a plugin agent may do for a customer', () => {
     await t.hr().agents.pluginRestart({ ...agent, conversation: 'afresh' });
     expect(await decide(afresh)).toMatchObject({ status: 'cancelled', decided: false });
 
-    for (const id of [declined, late, takenOver, moved, afresh]) await decide(id);
+    for (const id of [declined, late, takenOver, refused, moved, afresh]) await decide(id);
 
     expect(hr.portalCalls).toEqual([]);
   });
@@ -358,15 +358,19 @@ describe('what a plugin agent may do for a customer', () => {
     await adminDb()
       .insert(supportVisits)
       .values({ ...visit, ...staff, endsAt });
-    await expect(decide(id)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(decide(id)).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
     await adminDb().update(users).set({ isSupport: false }).where(support);
-    await expect(decide(id, 'approve', t.ids.otherOwner)).rejects.toMatchObject({ status: 404 });
+    await expect(decide(id, 'approve', t.ids.otherOwner)).rejects.toMatchObject(NOT_FOUND);
 
-    const elsewhere = { id, decision: 'approve', userId: t.ids.otherOwner, resume: true } as const;
+    const elsewhere = t.hr(t.ids.otherOrg).agents;
+    const theirs = { id, decision: 'approve', userId: t.ids.otherOwner, resume: true } as const;
 
-    await expect(t.hr(t.ids.otherOrg).agents.pluginDecide(elsewhere)).rejects.toMatchObject({
-      status: 404,
-    });
+    await expect(elsewhere.pluginDecide(theirs)).rejects.toMatchObject(NOT_FOUND);
+
+    const chat = { ...agent, conversation: 'refused' };
+
+    expect((await elsewhere.pluginApprovals(chat)).data).toEqual([]);
+    expect((await elsewhere.pluginActions({ key: 'helper', portalId })).data).toEqual([]);
     expect(await approvals('refused')).toMatchObject([{ status: 'waiting' }]);
     expect(hr.portalCalls).toEqual([]);
   });

@@ -48,11 +48,13 @@ const inConversation = ({
     eq(agentApprovals.conversation, conversation),
   );
 
-/** Calls of one agent's procedure count one after another, so two at once can't both fit a limit. */
-export const lockAction = (tx: Db, { plugin, key, instance, procedure, orgId }: NewCall) =>
+const lock = (tx: Db, { orgId, plugin, key, instance }: NewCall, what: string) =>
   tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${[orgId, plugin, key, instance, procedure].join(':')}, 0))`,
+    sql`select pg_advisory_xact_lock(hashtextextended(${[orgId, plugin, key, instance, what].join(':')}, 0))`,
   );
+
+/** Calls of one agent's procedure count one after another, so two at once can't both fit a limit. */
+export const lockAction = (tx: Db, call: NewCall) => lock(tx, call, call.procedure);
 
 /**
  * What the agent did itself with the procedure in the last 24 hours, for the customer or in the
@@ -101,11 +103,11 @@ export const recordCall = async (
 const waiting = and(eq(agentApprovals.status, 'waiting'), gt(agentApprovals.expiresAt, sql`now()`));
 
 /**
- * Keeps the call for a person and tells the plugin. The same call asked again while one waits is
- * that one. False when too many wait already.
+ * Keeps the call for a person and tells the plugin. The same call asked again for the same
+ * customer while one waits is that one. False when too many wait already.
  */
 export const askFirst = async (tx: Db, call: NewCall) => {
-  await lockAction(tx, call);
+  await lock(tx, call, call.conversation);
 
   const open = and(inConversation(call), eq(agentApprovals.asked, true), waiting);
 
@@ -117,6 +119,8 @@ export const askFirst = async (tx: Db, call: NewCall) => {
         open,
         eq(agentApprovals.procedure, call.procedure),
         sql`${agentApprovals.input} = ${JSON.stringify(call.input)}::jsonb`,
+        sql`${agentApprovals.customerId} is not distinct from ${call.customerId}`,
+        sql`${agentApprovals.portalId} is not distinct from ${call.portalId}`,
       ),
     )
     .limit(1);

@@ -1,5 +1,10 @@
-import type { PluginAgentConversation, PluginAgentDecision } from '@erxes/core-contract';
+import type {
+  PluginAgentConversation,
+  PluginAgentDecision,
+  PluginAgentSetup,
+} from '@erxes/core-contract';
 import { caller, requestOrgId, withOrg } from '@erxes/core-db';
+import { ORPCError } from '@orpc/server';
 import type { z } from 'zod';
 import { memberOf } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
@@ -8,10 +13,10 @@ import { callProcedure } from '~/modules/apiTools/calls';
 import { bounded, type CallAnswer } from '~/modules/apiTools/results';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { isOther, ruleOf } from './actionGuard';
-import { pluginAgentName } from './agent';
+import { type AgentScope, pluginAgentName } from './agent';
 import { agentApi, callerOfKey } from './agentApi';
 import { approvalOf, claim, settleOverdue, settling } from './approvals';
-import { accessOf, setupNow } from './pluginAgent';
+import { accessOf, checkSetup, setupNow } from './pluginAgent';
 import { pluginAgentScopeKey } from './pluginAgentScope';
 import { submitToAgent } from './pluginAgentSubmit';
 
@@ -53,25 +58,42 @@ const decider = async (userId: string) => {
   return member.userId;
 };
 
-/** What the plugin says of the conversation now, and why the call may no longer be made. */
+const OFF_NOW = 'The agent may no longer do this here';
+
+/** What the plugin says of the conversation now, or why the call may no longer be made. */
 const recheck = async (approval: Approval) => {
   const { orgId, plugin, agentKey } = approval;
   const scope = { orgId, key: pluginAgentScopeKey(orgId, approval) };
-  const { setup } = await setupNow(plugin, agentKey, scope);
+
+  // The plugin refuses the conversation for good; any other failure may pass, so the request waits.
+  const now = await setupNow(plugin, agentKey, scope).catch((error: unknown) => {
+    if (error instanceof ORPCError && error.code === 'AGENT_REFUSED') return null;
+
+    throw error;
+  });
+
+  if (!now) return { reason: OFF_NOW };
+
+  const { setup } = now;
   const { actions } = setup;
+
+  await withOrg(orgId, (tx) => checkSetup(tx, plugin, setup));
 
   const reason =
     !actions || actions.test || ruleOf(actions, approval.procedure).action === 'never'
-      ? 'The agent may no longer do this here'
+      ? OFF_NOW
       : isOther(approval, setup) || approval.customerId !== setup.customerId
         ? 'The conversation is with another customer or portal now'
         : null;
 
-  return { setup, scope, reason };
+  return reason === null ? { reason, setup, scope } : { reason };
 };
 
 /** Makes exactly the stored call, past the rules a person just answered for. */
-const make = async (approval: Approval, { setup, scope }: Awaited<ReturnType<typeof recheck>>) => {
+const make = async (
+  approval: Approval,
+  { setup, scope }: { setup: PluginAgentSetup; scope: AgentScope },
+) => {
   const { orgId, plugin, agentKey, procedure, input } = approval;
   const access = accessOf(plugin, agentKey, setup);
   const { tools } = await withOrg(orgId, (tx) => agentApi(tx, scope, access));
@@ -166,7 +188,7 @@ export const decideStoredCall = async ({
 
   const now = await recheck(approval);
 
-  if (now.reason) {
+  if (now.reason !== null) {
     const { reason } = now;
 
     await withOrg(approval.orgId, (tx) => claim(tx, id, { status: 'cancelled', reason }));

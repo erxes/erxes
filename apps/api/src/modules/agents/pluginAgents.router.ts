@@ -2,7 +2,7 @@ import { caller, db, requestOrgId, withOrg } from '@erxes/core-db';
 import { can } from '~/http/access';
 import { memberOf } from '~/http/auth';
 import { fail, notFound } from '~/http/errors';
-import { portalActions } from '~/modules/apiTools/portalActions';
+import { portalActions, portalPluginsOf } from '~/modules/apiTools/portalActions';
 import { openThread } from '~/modules/assistant/threads.service';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { scoped, unscoped } from '~/orpc';
@@ -84,10 +84,16 @@ export const pluginAgentsRouter = {
 
     return { ok: true as const };
   }),
-  pluginActions: scoped.agents.pluginActions.handler(async ({ input }) => {
-    await declaredAgent(db(), caller('plugin').plugin, input.key);
+  pluginActions: unscoped.agents.pluginActions.handler(async ({ input }) => {
+    const { plugin } = caller('plugin');
 
-    return { data: await portalActions(db(), input.portalId) };
+    const plugins = await withOrg(requestOrgId(), async (tx) => {
+      await declaredAgent(tx, plugin, input.key);
+
+      return portalPluginsOf(tx, input.portalId);
+    });
+
+    return { data: await portalActions(plugins) };
   }),
   pluginApprovals: scoped.agents.pluginApprovals.handler(async ({ input }) => {
     const { plugin } = caller('plugin');

@@ -80,13 +80,22 @@ const inTest = (asks: boolean) =>
 
 type Rule = ReturnType<typeof ruleOf>;
 
-/** Keeps the call as the agent's own while it and today's others stay within the limit; else null. */
-const withinLimit = async (tx: Db, call: NewCall, { limitAmount, limitCurrency }: Rule) => {
-  if (limitAmount === null || call.amount === null || call.currency !== limitCurrency) return null;
+/** Whether the call and today's others stay within the rule's limit; without one, any does. */
+const fits = async (tx: Db, call: NewCall, { limitAmount, limitCurrency }: Rule) => {
+  if (limitAmount === null) return true;
+
+  if (call.amount === null || call.currency !== limitCurrency) return false;
+
+  return (await spentToday(tx, call)) + call.amount <= limitAmount;
+};
+
+/** Keeps the call as the agent's own when its rule lets it make it; else null. */
+const asItsOwn = async (tx: Db, call: NewCall, rule: Rule) => {
+  if (rule.action !== 'allow') return null;
 
   await lockAction(tx, call);
 
-  return (await spentToday(tx, call)) + call.amount <= limitAmount
+  return (await fits(tx, call, rule))
     ? recordCall(tx, { ...call, asked: false, status: 'running' })
     : null;
 };
@@ -117,19 +126,11 @@ export const actionGuard =
     if (rule.action === 'never') return OFF;
 
     const money = moneyOf(procedure, input);
-    const { limitAmount, limitCurrency } = rule;
-    const limited = limitAmount !== null;
-
-    if (now.actions.test) {
-      const within = !limited || (money?.currency === limitCurrency && money.amount <= limitAmount);
-
-      return inTest(rule.action === 'ask' || !within);
-    }
-
-    if (rule.action === 'allow' && !limited) return make();
+    const { orgId } = conversation;
 
     const call: NewCall = {
       ...conversation,
+      customerId: now.customerId,
       procedure: procedure.name,
       summary: procedure.summary || procedure.name,
       input,
@@ -137,12 +138,18 @@ export const actionGuard =
       currency: money?.currency ?? null,
     };
 
-    const own =
-      rule.action === 'allow'
-        ? await withOrg(conversation.orgId, (tx) => withinLimit(tx, call, rule))
-        : null;
+    if (now.actions.test) {
+      const makes = rule.action === 'allow' && (await withOrg(orgId, (tx) => fits(tx, call, rule)));
 
-    if (own) return settling(conversation.orgId, own, make);
+      return inTest(!makes);
+    }
 
-    return (await withOrg(conversation.orgId, (tx) => askFirst(tx, call))) ? WAITING : TOO_MANY;
+    // A call with money is kept without a limit too, so one set later counts it.
+    if (rule.action === 'allow' && rule.limitAmount === null && !money) return make();
+
+    const own = await withOrg(orgId, (tx) => asItsOwn(tx, call, rule));
+
+    if (own) return settling(orgId, own, make);
+
+    return (await withOrg(orgId, (tx) => askFirst(tx, call))) ? WAITING : TOO_MANY;
   };
