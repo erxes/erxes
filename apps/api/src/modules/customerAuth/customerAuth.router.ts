@@ -9,6 +9,7 @@ import {
   removeMyLogin,
   revokeMySession,
   sendAddLoginCode,
+  setMyPicture,
   signOutEverywhere,
   updateMyProfile,
 } from './customerAccount.service';
@@ -73,6 +74,7 @@ export const customerAuthRouter = {
 export const customerAccountRouter = {
   me: unscoped.customerAccount.me.handler(() => myProfile()),
   update: unscoped.customerAccount.update.handler(({ input }) => updateMyProfile(input)),
+  setPicture: unscoped.customerAccount.setPicture.handler(({ input }) => setMyPicture(input.file)),
   logins: unscoped.customerAccount.logins.handler(() => myLogins()),
   addLogin: unscoped.customerAccount.addLogin.handler(({ input }) => sendAddLoginCode(input)),
   confirmLogin: unscoped.customerAccount.confirmLogin.handler(({ input }) =>

@@ -1,4 +1,5 @@
 import { type AssistantArtifactFormat, REPORT_POLICY, REPORT_STYLE } from '@erxes/core-contract';
+import { escapeHtml } from '~/lib/escapeHtml';
 
 export type ColorScheme = 'light' | 'dark' | 'light dark';
 
@@ -8,13 +9,6 @@ export const isPage = (format: AssistantArtifactFormat) => format === 'report' |
 export const HEIGHT_MESSAGE = 'erxesReportHeight';
 
 const SIZER = `new ResizeObserver(() => parent.postMessage({ ${HEIGHT_MESSAGE}: document.documentElement.scrollHeight }, '*')).observe(document.documentElement);`;
-
-export const escapeHtml = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 
 export const reportDocument = (
   title: string,

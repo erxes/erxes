@@ -1,5 +1,5 @@
 {
-  "id": "f30abd1d-0a86-4f6e-9c74-25124108fc10",
+  "id": "d9e9aa05-37b6-4d41-83b8-9424c50b44f1",
   "prevId": "465746c6-655d-48a4-a54d-00358629e822",
   "version": "7",
   "dialect": "postgresql",
@@ -9534,6 +9534,147 @@
       },
       "isRLSEnabled": false
     },
+    "public.core_product_label_settings": {
+      "name": "core_product_label_settings",
+      "schema": "",
+      "columns": {
+        "org_id": {
+          "name": "org_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "nullif(current_setting('app.org_id', true), '')"
+        },
+        "style": {
+          "name": "style",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paper": {
+          "name": "paper",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "width_mm": {
+          "name": "width_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "height_mm": {
+          "name": "height_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_columns": {
+          "name": "sheet_columns",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_rows": {
+          "name": "sheet_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_margin_top_mm": {
+          "name": "sheet_margin_top_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_margin_side_mm": {
+          "name": "sheet_margin_side_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_column_gap_mm": {
+          "name": "sheet_column_gap_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sheet_row_gap_mm": {
+          "name": "sheet_row_gap_mm",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "show_name": {
+          "name": "show_name",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "show_price": {
+          "name": "show_price",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "show_code": {
+          "name": "show_code",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "core_product_label_settings_org_id_fkey": {
+          "name": "core_product_label_settings_org_id_fkey",
+          "tableFrom": "core_product_label_settings",
+          "tableTo": "core_organizations",
+          "columnsFrom": [
+            "org_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "core_product_label_settings_style_check": {
+          "name": "core_product_label_settings_style_check",
+          "value": "\"core_product_label_settings\".\"style\" IN ('barcode', 'image')"
+        },
+        "core_product_label_settings_paper_check": {
+          "name": "core_product_label_settings_paper_check",
+          "value": "\"core_product_label_settings\".\"paper\" IN ('roll', 'sheet')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.core_stock_balances": {
       "name": "core_stock_balances",
       "schema": "",
@@ -11661,12 +11802,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "status": {
           "name": "status",

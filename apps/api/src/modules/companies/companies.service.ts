@@ -23,6 +23,7 @@ import { changeTags, setRecordTags, tagIdsColumn } from '~/modules/tags/tagLinks
 import { checkTagIds } from '~/modules/tags/tags.service';
 import { lockRows } from '~/lib/locks';
 import { guardDeletions } from '~/lib/deletionGuard';
+import { discardPicture } from '~/modules/customers/customerPicture';
 import { moveToTrash } from '~/modules/trash/trash.service';
 import { planLeadOnCreate, planLeadOnUpdate, recordLeadSteps } from '~/modules/leads/lifecycle';
 import { type CompanyRow, findCompany, inOrg } from './companyRows';
@@ -183,6 +184,8 @@ export const updateCompany = async (client: Db, id: string, input: CompanyInput)
 
     await contactUpdated(tx, 'company', current, await findCompany(tx, id));
   });
+
+  if (input.avatarUrl !== undefined) await discardPicture(client, current.avatarUrl);
 
   return findCompany(client, id);
 };

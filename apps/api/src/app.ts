@@ -23,6 +23,7 @@ import { isDraining } from '~/lib/lifecycle';
 import { publicJwks } from '~/lib/signing';
 import { mcpRoutes } from '~/modules/mcp/mcp.http';
 import { oauthRoutes } from '~/modules/oauth/oauth.http';
+import { pictureSize, picturesRouter } from '~/modules/customerAuth/customerPictures';
 import { customerCors } from '~/modules/customerAuth/customerPortals';
 import { paymentCallbackRouter } from '~/modules/payments/payments.http';
 import { broadcastLinksRouter } from '~/modules/broadcasts/broadcasts.http';
@@ -76,7 +77,7 @@ const requestId = (req: IncomingMessage, res: ServerResponse) => {
  * itself, so its token stays out of the logs.
  */
 const SIGNED_LINK =
-  /^(\/core\/v1\/(?:files\/signed\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
+  /^(\/core\/v1\/(?:files\/signed\/|files\/pictures\/[^/?]+\/[^/?]+\/|artifacts\/|automations\/hooks\/[^/?]+\/|integrations\/hooks\/[^/?]+\/|integrations\/apps\/[^/?]+\/hook\/[^/?]+\/))[^/?]+/;
 
 /**
  * One line per request when it ends, plus `req.log` for the route: a child
@@ -130,6 +131,16 @@ const registerAgents = () => {
   registerPluginAgents(pluginAgent);
 };
 
+/** Who may call core's portal API from a browser, and how often: before anything else on its paths. */
+const portalLimits = (app: Express, limit: ReturnType<typeof createRateLimits>) => {
+  // Portals call these from their own origins (decision 42).
+  // A publishable portal key is traded from them too.
+  app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
+  app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
+  app.use('/core/v1/portal/contact', limit.portalContact);
+  app.use('/core/v1/portal/me/picture', limit.customerPicture, pictureSize);
+};
+
 export const createApp = (log: Logger = logger): Express => {
   const app = express();
   const limit = createRateLimits();
@@ -144,9 +155,7 @@ export const createApp = (log: Logger = logger): Express => {
   // Signed file links stream bytes: before the JSON parser and sign-in.
   app.use('/core/v1/files/signed', limit.upload, signedFilesRouter);
 
-  // Portals call these from their own origins (decision 42).
-  // A publishable portal key is traded from them too.
-  app.use(['/core/v1/portal', '/core/v1/portal-auth'], customerCors);
+  portalLimits(app, limit);
 
   // Guessing passwords and secrets: limited per address before anything else.
   app.use(
@@ -161,8 +170,6 @@ export const createApp = (log: Logger = logger): Express => {
     limit.signIn,
   );
   app.use(TOKEN_PATHS, limit.token);
-  app.use(CUSTOMER_CODE_PATHS, limit.customerCode);
-  app.use('/core/v1/portal/contact', limit.portalContact);
 
   // The SaaS control plane's own door: signed over the raw body, so before JSON parsing and member authentication.
   // erxes.io's door and sign-in hand-off (its own token; also at the path old erxes used).
@@ -234,6 +241,9 @@ export const createApp = (log: Logger = logger): Express => {
 
   // Pictures in emails: files uploaded as public, which mail clients fetch with no sign-in.
   app.use('/core/v1', publicFilesRouter);
+
+  // Customers' pictures, which portals show with no sign-in: a signed address per file.
+  app.use('/core/v1', picturesRouter);
 
   // Reports members published: static pages anyone with the link opens.
   app.use('/core/v1/artifacts', limit.publicArtifact, publicArtifactsRouter);

@@ -96,3 +96,33 @@ test('a barcode another product has is kept, and the filter lists both', async (
     [`Water ${suffix}`, `Water box ${suffix}`].toSorted(),
   );
 });
+
+test('a member prints the selected products’ barcodes, with the image', async ({ page, api }) => {
+  const suffix = unique();
+
+  await api.products.create({ kind: 'goods', name: `Mug ${suffix}`, barcodes: ['4006381333931'] });
+  await api.products.create({ kind: 'goods', name: `Cup ${suffix}` });
+
+  // Nothing is saved: every spec shares the organisation's defaults.
+  await page.goto('/products/settings/labels');
+  await page.getByRole('combobox', { name: 'Label size' }).click();
+  await page.getByRole('option', { name: '58 × 40 mm' }).click();
+  await expect(page.getByRole('textbox', { name: 'Width' })).toHaveValue('58');
+  await expectAccessible(page);
+
+  await page.goto(`/products?searchValue=${suffix}`);
+  await expect(page.getByText(`Mug ${suffix}`)).toBeVisible();
+  await page.getByRole('checkbox', { name: /select all/i }).click();
+  await page.getByRole('button', { name: 'Print barcodes' }).click();
+
+  const window = page.getByRole('dialog', { name: 'Print barcodes' });
+
+  await expect(window.getByText('No barcode, skipped')).toBeVisible();
+  await window.getByRole('button', { name: 'Image + barcode' }).click();
+  await window.getByRole('textbox', { name: `Copies of Mug ${suffix}` }).fill('2');
+  await expectAccessible(page);
+  await expect(window.getByRole('button', { name: 'Print 2 labels' })).toBeEnabled();
+  await expect(
+    window.getByRole('document', { name: 'Preview' }).getByText(`Mug ${suffix}`),
+  ).toBeVisible();
+});

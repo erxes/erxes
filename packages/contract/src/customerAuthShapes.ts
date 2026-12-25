@@ -3,7 +3,7 @@ import { customerLogins, customerSessions, customers } from '@erxes/core-db/sche
 import { oc } from '@orpc/contract';
 import { createSelectSchema, createUpdateSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { EmailAddress, Id, ImageAddress, isoDate, PhoneNumber } from './common';
+import { EmailAddress, httpUrl, Id, isoDate, PhoneNumber } from './common';
 import { DataExtensionField } from './dataExtensionFields';
 import { DataExtensionValues, DataExtensionValuesInput } from './dataExtensionValues';
 import { COMMON_ERRORS, ERRORS } from './errors';
@@ -37,6 +37,7 @@ export const CustomerProfile = createSelectSchema(customers, { id: Id, createdAt
     id: true,
     firstName: true,
     lastName: true,
+    /** Opens with no sign-in, for `<img src>`. */
     avatarUrl: true,
     /** `YYYY-MM-DD` */
     birthDate: true,
@@ -54,7 +55,8 @@ export type CustomerProfile = z.infer<typeof CustomerProfile>;
 export const CustomerProfileFields = createUpdateSchema(customers, {
   firstName: (name) => name.trim().max(100),
   lastName: (name) => name.trim().max(100),
-  avatarUrl: () => ImageAddress,
+  /** A picture elsewhere, or `null` to clear it; one of theirs goes up with `POST /portal/me/picture`. */
+  avatarUrl: () => httpUrl(1000),
   birthDate: (date) => date.regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD'),
 }).pick({ firstName: true, lastName: true, avatarUrl: true, birthDate: true });
 
