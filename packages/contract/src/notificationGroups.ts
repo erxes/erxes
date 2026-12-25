@@ -61,6 +61,7 @@ export const CORE_NOTIFICATION_GROUPS = [
       'core.note.mentioned',
       'core.chat.mentioned',
       'core.chat.direct',
+      'core.chat.missed_call',
       'core.assistant.work',
       'core.assistant.escalation',
       'core.assistant.limit',

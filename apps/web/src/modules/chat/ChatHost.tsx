@@ -17,14 +17,26 @@ const ChatDock = lazyNamed(async () => {
   return dock;
 }, 'ChatDock');
 
+const CallHost = lazyNamed(async () => {
+  const [host] = await Promise.all([import('./calls/CallHost'), i18n.loadNamespaces('chat')]);
+
+  return host;
+}, 'CallHost');
+
 /**
- * Chat's panel over every page, loaded the first time it opens and kept while it is closed; and
- * the part of a page opened from chat, found once its page draws it.
+ * Chat's panel over every page, loaded the first time it opens and kept while it is closed; calls,
+ * which ring wherever the member is; and the part of a page opened from chat, found once its page
+ * draws it.
  */
 export const ChatHost = () => (
   <>
     <SectionJump />
     <ChatPanel />
+    <CrashBoundary scope="page">
+      <Suspense fallback={null}>
+        <CallHost />
+      </Suspense>
+    </CrashBoundary>
   </>
 );
 

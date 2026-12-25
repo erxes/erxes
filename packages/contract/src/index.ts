@@ -210,6 +210,8 @@ export * from './chat';
 
 export * from './chatBridges';
 
+export * from './chatCalls';
+
 export * from './chatCategories';
 
 export * from './chatMessages';

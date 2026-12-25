@@ -7,6 +7,8 @@ import {
   IconLink,
   IconLinkOff,
   IconPencil,
+  IconPhone,
+  IconPhoneX,
   IconPhoto,
   IconSpeakerphone,
   IconUserMinus,
@@ -14,6 +16,7 @@ import {
 } from '@tabler/icons-react';
 import { memberName, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { clock } from './clock';
 import { PROVIDERS } from './providers';
 
 /** Each line's mark and its English words (`line-<word>` in the chat locales). */
@@ -33,6 +36,21 @@ const LINES = {
 };
 
 const isLine = (word: string): word is keyof typeof LINES => word in LINES;
+
+/** `voice 184` (seconds) or `voice missed`: how a call went. */
+const useCallLine = () => {
+  const { t } = useTranslation('chat');
+
+  return (detail: string) => {
+    const [kind, outcome] = detail.split(' ');
+
+    const name = kind === 'video' ? t('video-call', 'Video call') : t('voice-call', 'Voice call');
+
+    return outcome === 'missed'
+      ? { icon: IconPhoneX, text: t('line-call-missed', '{{name}}, no answer', { name }) }
+      : { icon: IconPhone, text: `${name}, ${clock(Number(outcome))}` };
+  };
+};
 
 /** `added Dana, Bold`: the names of the people a line was about. */
 const namesOf = (ids: string[], members: Map<string, User>) =>
@@ -61,18 +79,22 @@ export const SystemLine = ({
   const format = useFormat();
   const [word = '', ...rest] = message.body.split(' ');
   const detail = rest.join(' ');
+  const callLine = useCallLine();
   const who = message.person?.name ?? message.person?.email ?? t('someone', 'Someone');
 
-  if (!isLine(word)) return null;
-
-  const { icon: Icon, text: english } = LINES[word];
-
-  const text = t(`line-${word}`, {
-    defaultValue: english,
-    who,
-    detail: word === 'bridged' || word === 'unbridged' ? appName(detail) : detail,
-    people: namesOf(message.mentions, members),
+  const lineOf = (known: keyof typeof LINES) => ({
+    icon: LINES[known].icon,
+    text: t(`line-${known}`, {
+      defaultValue: LINES[known].text,
+      who,
+      detail: known === 'bridged' || known === 'unbridged' ? appName(detail) : detail,
+      people: namesOf(message.mentions, members),
+    }),
   });
+
+  if (word !== 'call' && !isLine(word)) return null;
+
+  const { icon: Icon, text } = word === 'call' ? callLine(detail) : lineOf(word);
 
   return (
     <div className="flex items-center gap-2 px-5 py-1.5 text-xs text-muted-foreground">
