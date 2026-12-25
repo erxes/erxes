@@ -4,7 +4,11 @@ import {
   MAX_TENANT_CONNECTIONS,
 } from './tenant-connection';
 
-const cachedNames = () => Object.keys((mongoose.connection as any).relatedDbs);
+const cachedNames = () =>
+  Object.keys(
+    (mongoose.connection as unknown as { relatedDbs: Record<string, unknown> })
+      .relatedDbs,
+  );
 
 const fill = (prefix: string) => {
   for (let i = 0; i < MAX_TENANT_CONNECTIONS; i++) {
