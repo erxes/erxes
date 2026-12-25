@@ -24,7 +24,7 @@ import { getOrganization } from '~/modules/organizations/organizations.service';
 import { gatewayAt, type GatewayRow, resolveGateway } from './gateways.service';
 import { resolveInvoiceLines } from './invoiceLines';
 import { ebarimtIdOf } from './taxConfig';
-import { queueCheck } from './invoiceChecks';
+import { queueCancelledCheck, queueCheck } from './invoiceChecks';
 import {
   callbackSignature,
   eventPayload,
@@ -249,7 +249,8 @@ export const getInvoice = async (id: string) => {
 
 /**
  * Cancels a pending invoice with the gateway (best effort), then here. A payment
- * the payer still makes is recorded when the gateway calls back (`refresh`).
+ * the payer still makes is recorded when the gateway calls back (`refresh`), or when
+ * core asks it again (`queueCancelledCheck`).
  * Call it outside any scope.
  */
 export const cancelInvoice = async (id: string) => {
@@ -280,6 +281,7 @@ export const cancelInvoice = async (id: string) => {
         entityId: id,
         payload: eventPayload(invoice),
       });
+      await queueCancelledCheck(tx, cancelled, 0);
     }
 
     return shownInvoice(tx, id);

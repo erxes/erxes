@@ -5,7 +5,8 @@ import { defineJob } from '~/modules/jobs/jobs';
 import { type InvoiceRow, invoiceWithGateway, refresh } from './invoiceState';
 
 // Asking gateways again about invoices whose callbacks may be lost: pending ones until they
-// settle or expire, and ones a callback found cancelled or expired a few more times.
+// settle or expire, cancelled ones until no payer can still be paying, and ones a callback found
+// cancelled or expired a few more times.
 
 const log = logger.child({ component: 'payments' });
 
@@ -34,7 +35,7 @@ export const refreshForCallback = async (
 };
 
 /**
- * How long past its expiry a pending invoice whose gateway keeps failing is still asked about. A
+ * How long past its expiry an invoice whose gateway keeps failing is still asked about. A
  * driver's check fails the same way on a request that never got through and on an answer it
  * doesn't know (MonPay's `Expired`), so the checks must end.
  */
@@ -46,25 +47,50 @@ const GIVE_UP_MS = 7 * 24 * 60 * 60_000;
  * checks going, further and further apart once it expires (`checkDelay`), for
  * a week (`GIVE_UP_MS`). A `late` check asks about a
  * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
- * until the gateway confirms it or `LATE_CHECKS` run out.
+ * until the gateway confirms it or `LATE_CHECKS` run out. A `cancelled` check asks about one
+ * cancelled here (`queueCancelledCheck`) until the gateway answers past its expiry, or
+ * `GIVE_UP_MS` past it.
  */
 export const paymentCheckJob = defineJob({
   queue: 'payment.check',
   retry: { attempts: 3 },
-  payload: z.object({ invoiceId: z.string(), round: z.number(), late: z.boolean().optional() }),
+  payload: z.object({
+    invoiceId: z.string(),
+    round: z.number(),
+    late: z.boolean().optional(),
+    cancelled: z.boolean().optional(),
+  }),
   async handle(job) {
-    const { invoiceId, round, late } = job.payload;
+    const { invoiceId, round, late, cancelled } = job.payload;
+    const asked = late || cancelled ? {} : undefined;
 
-    const invoice = await refresh(job.orgId, invoiceId, late ? {} : undefined).then(
-      (checked) => checked.invoice,
+    const { invoice, reached } = await refresh(job.orgId, invoiceId, asked).then(
+      (checked) => ({ invoice: checked.invoice, reached: true }),
       async (error: unknown) => {
         log.warn({ invoice: invoiceId, round, err: error }, 'could not check a pending invoice');
 
         const stored = await withOrg(job.orgId, (tx) => invoiceWithGateway(tx, invoiceId));
 
-        return stored.invoice;
+        return { invoice: stored.invoice, reached: false };
       },
     );
+
+    if (cancelled) {
+      if (!unconfirmedLate(invoice)) return;
+
+      const sinceExpiry = Date.now() - invoice.expiresAt.getTime();
+
+      if (sinceExpiry < CANCELLED_GRACE_MS || (!reached && sinceExpiry < GIVE_UP_MS)) {
+        await withOrg(job.orgId, (tx) => queueCancelledCheck(tx, invoice, round + 1));
+      } else if (!reached) {
+        log.error(
+          { invoice: invoiceId, round },
+          'gave up checking a cancelled invoice its gateway kept failing for',
+        );
+      }
+
+      return;
+    }
 
     if (late) {
       if (unconfirmedLate(invoice) && round + 1 < LATE_CHECKS.length)
@@ -127,3 +153,23 @@ const queueLateCheck = (client: Db, invoice: InvoiceRow, round: number) =>
     runAt: new Date(Date.now() + (LATE_CHECKS[round] ?? 0)),
     dedupeKey: `${invoice.id}:late:${round}`,
   });
+
+/** How long past its expiry a cancelled invoice is asked about: the payer may have just paid. */
+const CANCELLED_GRACE_MS = 60 * 60_000;
+
+/**
+ * Asks the gateway about an invoice cancelled here, whose cancel at the gateway is best effort: the
+ * payer may still pay, and the callback may be lost. Waits as `LATE_CHECKS`, then every hour; past
+ * its expiry only a gateway that can't be reached is still asked, up to a day apart, for a week.
+ */
+export const queueCancelledCheck = (client: Db, invoice: InvoiceRow, round: number) => {
+  const sinceExpiry = Date.now() - invoice.expiresAt.getTime();
+  const later = Math.min(Math.max(sinceExpiry, 60 * 60_000), 24 * 60 * 60_000);
+
+  return paymentCheckJob.enqueue(client, {
+    orgId: invoice.orgId,
+    payload: { invoiceId: invoice.id, round, cancelled: true },
+    runAt: new Date(Date.now() + (LATE_CHECKS[round] ?? later)),
+    dedupeKey: `${invoice.id}:cancelled:${round}`,
+  });
+};

@@ -1,6 +1,7 @@
 import { paymentInvoices } from '@erxes/core-db';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { inOrder } from '~/lib/sequence';
 import { callbackSignature } from '~/modules/payments/invoiceState';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
@@ -15,6 +16,26 @@ const order = (id: string) => ({
 
 /** The test gateway offering two candidate payments, as two matching transfers on a statement. */
 const offered = JSON.stringify({ testPaid: true, testPaymentIds: ['tr-1', 'tr-2'] });
+
+/** Runs the background checks that wait for their time. */
+const check = async () => {
+  await makeDue();
+  await settle();
+};
+
+/** Sets the test gateway's answers for an invoice (`testPaid`, `testCheckFails`). */
+const setPayment = (id: string, patch: Record<string, boolean>) =>
+  adminDb()
+    .update(paymentInvoices)
+    .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
+    .where(eq(paymentInvoices.id, id));
+
+/** Moves an invoice's expiry `ms` into the past. */
+const expiredFor = (id: string, ms: number) =>
+  adminDb()
+    .update(paymentInvoices)
+    .set({ expiresAt: new Date(Date.now() - ms) })
+    .where(eq(paymentInvoices.id, id));
 
 const byText = (a: string, b: string) => a.localeCompare(b);
 
@@ -119,18 +140,12 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   it('keeps checking an invoice in the background while its gateway is unreachable', async () => {
     const { id } = await t.hr().payments.createInvoice(order('o3'));
 
-    const setPayment = (patch: Record<string, boolean>) =>
-      adminDb()
-        .update(paymentInvoices)
-        .set({ payment: sql`${paymentInvoices.payment} || ${JSON.stringify(patch)}::jsonb` })
-        .where(eq(paymentInvoices.id, id));
-
-    await setPayment({ testCheckFails: true });
+    await setPayment(id, { testCheckFails: true });
     await makeDue();
     await settle();
 
     // The gateway answers again, and the payer has paid meanwhile.
-    await setPayment({ testCheckFails: false, testPaid: true });
+    await setPayment(id, { testCheckFails: false, testPaid: true });
     await makeDue();
     await settle();
 
@@ -142,6 +157,65 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
     expect(stored?.status).toBe('paid');
   });
 
+  it('records a payment made after a cancel when the gateway never calls back', async () => {
+    const { id } = await t
+      .hr()
+      .payments.createInvoice({ ...order('o10'), expiresInMinutes: 60 * 24 * 7 });
+
+    await t.hr().payments.cancelInvoice({ id });
+
+    // The gateway is down for a while, then answers that nothing was paid: core asks on.
+    await setPayment(id, { testCheckFails: true });
+    await inOrder(Array.from({ length: 6 }), check);
+    await setPayment(id, { testCheckFails: false });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
+
+    await setPayment(id, { testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+  });
+
+  it('asks on past its expiry about a cancelled invoice while the gateway fails', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o11'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await expiredFor(id, 2 * 60 * 60_000);
+    await setPayment(id, { testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false, testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('paid');
+  });
+
+  it('stops asking about a cancelled invoice once the gateway answers past its expiry', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o12'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await expiredFor(id, 2 * 60 * 60_000);
+    await check();
+    await setPayment(id, { testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
+  });
+
+  it('stops asking about a cancelled invoice a week past its expiry when the gateway fails', async () => {
+    const { id } = await t.hr().payments.createInvoice(order('o13'));
+
+    await t.hr().payments.cancelInvoice({ id });
+    await expiredFor(id, 8 * 24 * 60 * 60_000);
+    await setPayment(id, { testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false, testPaid: true });
+    await check();
+
+    expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
+  });
+
   /**
    * The status of an invoice that was paid without a callback, once its gateway answers again
    * after being down since the invoice expired `days` ago.
@@ -149,22 +223,11 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
   const statusAfterOutage = async (reference: string, days: number) => {
     const { id } = await t.hr().payments.createInvoice(order(reference));
 
-    await adminDb()
-      .update(paymentInvoices)
-      .set({
-        payment: sql`${paymentInvoices.payment} || '{"testPaid": true, "testCheckFails": true}'::jsonb`,
-        expiresAt: new Date(Date.now() - days * 24 * 60 * 60_000),
-      })
-      .where(eq(paymentInvoices.id, id));
-    await makeDue();
-    await settle();
-
-    await adminDb()
-      .update(paymentInvoices)
-      .set({ payment: sql`${paymentInvoices.payment} || '{"testCheckFails": false}'::jsonb` })
-      .where(eq(paymentInvoices.id, id));
-    await makeDue();
-    await settle();
+    await expiredFor(id, days * 24 * 60 * 60_000);
+    await setPayment(id, { testPaid: true, testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false });
+    await check();
 
     const listed = await t.owner().payments.invoices({ referenceId: reference });
 

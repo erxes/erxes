@@ -134,6 +134,30 @@ describe('PayPal driver', () => {
     expect(await short.check()).toEqual({ paid: false, paidAmount: 400, paymentId: 'CAP-1' });
   });
 
+  it('never captures the approved order of a cancelled invoice, but finds a payment already taken', async () => {
+    const cancelled = { gatewayInvoiceId: 'O-1', amount: 500, state: {}, cancelled: true };
+
+    const approved = connect([
+      ['/capture', captured('COMPLETED', '500')],
+      ['GET /v2/checkout/orders/O-1', { id: 'O-1', status: 'APPROVED' }],
+    ]);
+
+    expect(await approved.payments.check(approved.client, cancelled)).toEqual({
+      paid: false,
+      paidAmount: 0,
+      paymentId: null,
+    });
+    expect(approved.gateway.calls.some((call) => call.url.endsWith('/capture'))).toBe(false);
+
+    const completed = connect([['GET /v2/checkout/orders/O-1', captured('COMPLETED', '500')]]);
+
+    expect(await completed.payments.check(completed.client, cancelled)).toEqual({
+      paid: true,
+      paidAmount: 500,
+      paymentId: 'CAP-1',
+    });
+  });
+
   it('reads an order without a completed capture as unpaid', async () => {
     const unpaid = { paid: false, paidAmount: 0, paymentId: null };
 
