@@ -1,0 +1,3122 @@
+{
+  "importedAt": "2026-12-07T06:00:50.995Z",
+  "products": [
+    {
+      "id": 955116,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344149,
+        344153,
+        344152
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд) ",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Улаан",
+            "Шар",
+            "Ногоон цэнхэр"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-14T04:59:05.066Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3072898,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/b8494a5c-5924-453a-9ab9-fc0382c109eb_t500.png"
+        },
+        {
+          "id": 3072897,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Улаан"
+            }
+          ],
+          "sku": null,
+          "name": "Улаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/240744ef-cea9-4231-8908-0e6894c7ded9_t500.png"
+        },
+        {
+          "id": 3072896,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Шар"
+            }
+          ],
+          "sku": null,
+          "name": "Шар",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/9853b106-ef18-47cc-9a0b-39ab0e205172_t500.png"
+        },
+        {
+          "id": 3072895,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Ногоон цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Ногоон цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/1c32c6d7-7bdf-43b1-962a-207d5673f85a_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/0dad90cd-44b8-46b2-b27c-b96cf420eaec.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 955115,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344149,
+        344153,
+        344152
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)  ",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Улаан",
+            "Шар",
+            "Ногоон цэнхэр"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-14T04:58:24.789Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3072894,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Ногоон цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Ногоон цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/1c32c6d7-7bdf-43b1-962a-207d5673f85a_t500.png"
+        },
+        {
+          "id": 3072893,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Шар"
+            }
+          ],
+          "sku": null,
+          "name": "Шар",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/9853b106-ef18-47cc-9a0b-39ab0e205172_t500.png"
+        },
+        {
+          "id": 3072892,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Улаан"
+            }
+          ],
+          "sku": null,
+          "name": "Улаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/240744ef-cea9-4231-8908-0e6894c7ded9_t500.png"
+        },
+        {
+          "id": 3072891,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/b8494a5c-5924-453a-9ab9-fc0382c109eb_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/ee395c3a-1595-44ab-a0ec-33ca23f3d7eb.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 955112,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344149,
+        344153,
+        344152
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд) ",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Улаан",
+            "Шар",
+            "Ногоон цэнхэр"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-14T04:57:12.180Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3072890,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/b8494a5c-5924-453a-9ab9-fc0382c109eb_t500.png"
+        },
+        {
+          "id": 3072889,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Улаан"
+            }
+          ],
+          "sku": null,
+          "name": "Улаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/240744ef-cea9-4231-8908-0e6894c7ded9_t500.png"
+        },
+        {
+          "id": 3072888,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Шар"
+            }
+          ],
+          "sku": null,
+          "name": "Шар",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/9853b106-ef18-47cc-9a0b-39ab0e205172_t500.png"
+        },
+        {
+          "id": 3072887,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Ногоон цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Ногоон цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/1c32c6d7-7bdf-43b1-962a-207d5673f85a_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/0181235a-c462-4452-9984-9b941bf20316.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 955100,
+      "category": 344154,
+      "categories": [
+        344154,
+        344158,
+        344140
+      ],
+      "name": "Поло цамц ",
+      "brand": null,
+      "categoryLabel": "Сургуулийн дүрэмт хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Цагаан"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-14T04:44:09.640Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3072831,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цагаан"
+            }
+          ],
+          "sku": null,
+          "name": "Цагаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": null
+        },
+        {
+          "id": 3072830,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": null
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/1cb6cb7c-c1c4-4850-86f0-ffb71bf00563.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 955099,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344149,
+        344153,
+        344152
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Улаан",
+            "Шар",
+            "Ногоон цэнхэр"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-14T04:43:20.479Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3072827,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Ногоон цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Ногоон цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/1c32c6d7-7bdf-43b1-962a-207d5673f85a_t500.png"
+        },
+        {
+          "id": 3072826,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Шар"
+            }
+          ],
+          "sku": null,
+          "name": "Шар",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/9853b106-ef18-47cc-9a0b-39ab0e205172_t500.png"
+        },
+        {
+          "id": 3072825,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Улаан"
+            }
+          ],
+          "sku": null,
+          "name": "Улаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/240744ef-cea9-4231-8908-0e6894c7ded9_t500.png"
+        },
+        {
+          "id": 3072824,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": 0,
+          "image": "https://cdn.zochil.shop/b8494a5c-5924-453a-9ab9-fc0382c109eb_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/d1f1bda4-2ee4-416c-b980-d785802c57a2.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 954068,
+      "category": 344154,
+      "categories": [
+        344154,
+        344159,
+        344140
+      ],
+      "name": "Поло футболк ",
+      "brand": null,
+      "categoryLabel": "Сургуулийн дүрэмт хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цагаан",
+            "Цэнхэр"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-11T11:37:11.287Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3069140,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": "https://cdn.zochil.shop/d75893c9-ccbd-4fe7-88f2-d7096361dcc2_t500.png"
+        },
+        {
+          "id": 3069139,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цагаан"
+            }
+          ],
+          "sku": null,
+          "name": "Цагаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": "https://cdn.zochil.shop/cebd8b86-806d-40cb-868e-cd387c62ed10_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/e817406e-2403-414c-a5d4-d471e62d23b5.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950442,
+      "category": 344154,
+      "categories": [
+        344154,
+        344158,
+        344140
+      ],
+      "name": "Поло цамц",
+      "brand": null,
+      "categoryLabel": "Сургуулийн дүрэмт хувцас",
+      "optionGroups": [
+        {
+          "title": "Өнгө",
+          "values": [
+            "Цэнхэр",
+            "Цагаан"
+          ]
+        }
+      ],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:46:53.610Z",
+      "featured": true,
+      "sku": null,
+      "variants": [
+        {
+          "id": 3069191,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цагаан"
+            }
+          ],
+          "sku": null,
+          "name": "Цагаан",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": "https://cdn.zochil.shop/7af043ac-35df-4721-a735-ac2561759399_t500.png"
+        },
+        {
+          "id": 3069079,
+          "options": [
+            {
+              "title": "Өнгө",
+              "value": "Цэнхэр"
+            }
+          ],
+          "sku": null,
+          "name": "Цэнхэр",
+          "price": null,
+          "sourcePrice": 0,
+          "sale": null,
+          "start": null,
+          "end": null,
+          "stock": null,
+          "image": "https://cdn.zochil.shop/9f3c0685-ec7c-46c7-a322-c4ea1a19d6ed_t500.png"
+        }
+      ],
+      "images": [
+        "https://cdn.zochil.shop/00d3865c-6aad-4f10-89b3-27ad66927834.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950438,
+      "category": 344143,
+      "categories": [
+        344143,
+        344153,
+        344139
+      ],
+      "name": "05",
+      "brand": null,
+      "categoryLabel": "Бэлтгэлийн хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:37:41.104Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/fcfde1c8-b513-4b44-be82-a6469be93337.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950437,
+      "category": 344148,
+      "categories": [
+        344148,
+        344143,
+        344139
+      ],
+      "name": "04",
+      "brand": null,
+      "categoryLabel": "Насанд хүрэгчид",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:36:39.925Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/4c69f1d8-47e4-44b8-96d4-92408fc90241.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950436,
+      "category": 344143,
+      "categories": [
+        344143,
+        344148,
+        344139
+      ],
+      "name": "03",
+      "brand": null,
+      "categoryLabel": "Бэлтгэлийн хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:35:51.152Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/ceb1e678-c364-4537-be81-d774a6833e4b.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950435,
+      "category": 344148,
+      "categories": [
+        344148,
+        344143,
+        344139
+      ],
+      "name": "02",
+      "brand": null,
+      "categoryLabel": "Насанд хүрэгчид",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:35:07.565Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/bb2de064-59a6-4e00-8590-c29ec8945cc3.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 950434,
+      "category": 344148,
+      "categories": [
+        344148,
+        344143,
+        344139
+      ],
+      "name": "01",
+      "brand": null,
+      "categoryLabel": "Насанд хүрэгчид",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 0,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-04T09:34:14.137Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/9f51041f-0f83-44e2-948f-9bd3dd5ac061.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 946789,
+      "category": 344159,
+      "categories": [
+        344159
+      ],
+      "name": "Поло футболк",
+      "brand": null,
+      "categoryLabel": "Поло футволк",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": 7,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-09-02T09:34:47.577Z",
+      "featured": true,
+      "sku": "BBJ_2026 (07)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/b7d7e473-1c21-4978-ac6c-377809eb99db.png",
+        "https://cdn.zochil.shop/41660e21-d67f-4fd4-adcc-a9ac6eb53337.png",
+        "https://cdn.zochil.shop/96f729fc-f0f0-4f25-a76a-707cd8856793.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814372,
+      "category": 344139,
+      "categories": [
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T23:51:44.478Z",
+      "featured": false,
+      "sku": "BBJ_2026 (07)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/c2e9cbcb-ced4-4da7-9e2a-478db33f94b4.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814371,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T23:51:27.969Z",
+      "featured": false,
+      "sku": "BBJ_2026 (08)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/2ea7c807-1801-4242-a20b-bc52b44c2ce0.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814368,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:26:05.157Z",
+      "featured": false,
+      "sku": "BBJ_2026 (21)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/ed88db9d-553e-4e74-9ff3-7d6bf7fcac55.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814367,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:26:01.900Z",
+      "featured": false,
+      "sku": "BBJ_2026 (20)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/cb1366ef-8ff4-4fc7-811f-3725e36f294b.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814366,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:24:04.095Z",
+      "featured": false,
+      "sku": "BBJ_2026 (19)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/2696be33-4a42-431c-acd0-6738d2ede466.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814365,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:22:50.149Z",
+      "featured": false,
+      "sku": "BBJ_2026 (22)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/77e26fcb-389a-4c7c-970a-63963c76402e.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814360,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:21:55.591Z",
+      "featured": false,
+      "sku": "BBJ_2026 (16)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/87fbf408-7a5d-40e5-93e8-5fdac26d4ef6.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814359,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:21:55.462Z",
+      "featured": false,
+      "sku": "BBJ_2026 (15)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/1647c265-a938-4875-a1b8-d0ef0b131f84.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814356,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:21:07.008Z",
+      "featured": false,
+      "sku": "BBJ_2026 (23)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/b6395f27-fe5d-4758-9934-4ee17a5ceefb.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814354,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:17:48.741Z",
+      "featured": false,
+      "sku": "BBJ_2026 (18)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/b78a848d-36cd-4040-bcf3-821420836d68.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814353,
+      "category": 344139,
+      "categories": [
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:16:39.054Z",
+      "featured": false,
+      "sku": "BBJ_2026 (14)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/1c68b36d-48ce-41a1-8db6-bde0ee41286c.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814352,
+      "category": 241295,
+      "categories": [
+        241295,
+        344142,
+        344139,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:16:39.039Z",
+      "featured": false,
+      "sku": "BBJ_2026 (17)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/a6363436-63c4-4f04-948f-e02adcc5e6f1.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814349,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:15:01.458Z",
+      "featured": false,
+      "sku": "BBJ_2026 (13)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/e0d0d989-a0e6-415c-b7ea-9032aa9813b3.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814343,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:10:15.787Z",
+      "featured": false,
+      "sku": "BBJ_2026 (12)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/09513155-f1b7-4a51-83b0-77ca25bb7c44.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814340,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:02:59.054Z",
+      "featured": false,
+      "sku": "BBJ_2026 (11)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/39eac610-66ad-49ce-bd2c-edf54ac9ab8b.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814339,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T17:02:40.581Z",
+      "featured": false,
+      "sku": "BBJ_2026 (09)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/3f4aef09-8d42-4586-bc35-8b7e0922db98.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814336,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T16:59:29.129Z",
+      "featured": false,
+      "sku": "BBJ_2026 (06)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/79cfb693-6bf4-485c-beff-88007a18aed2.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814335,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T16:55:05.722Z",
+      "featured": false,
+      "sku": "BBJ_2026 (10)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/60266a0d-706c-40df-aa0a-09e981d302df.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814332,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344144,
+        344142
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T16:54:32.984Z",
+      "featured": false,
+      "sku": "BBJ_2026 (04)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/b1b8772b-f5d8-4fe5-9cdd-ce1a6fc51136.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 814331,
+      "category": 344139,
+      "categories": [
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2026-03-08T16:54:32.981Z",
+      "featured": false,
+      "sku": "BBJ_2026 (05)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/bbc00e8b-3403-4286-a096-b7fe2273156c.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 704393,
+      "category": 250985,
+      "categories": [
+        250985
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-27T10:36:06.417Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/042d585e-1a18-4ce6-b179-fa0b40e156ae.png",
+        "https://cdn.zochil.shop/335adca7-417d-419d-9abc-9a68df86a083.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 704392,
+      "category": 250985,
+      "categories": [
+        250985
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-27T10:35:21.771Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/8f479ff0-15fc-4c5a-a7ca-031901853eb1.png",
+        "https://cdn.zochil.shop/4f3d4a2c-e481-4310-bd41-00499107040e.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 704111,
+      "category": 252220,
+      "categories": [
+        252220,
+        344140,
+        344154,
+        344159
+      ],
+      "name": "Поло футболк",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-27T07:27:37.078Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/b2848670-923f-4741-b580-e7076aab45dc.png",
+        "https://cdn.zochil.shop/6b296bc4-c2b1-4263-83c6-14bd7a09ee4e.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 704110,
+      "category": 252220,
+      "categories": [
+        252220,
+        344140,
+        344154,
+        344159
+      ],
+      "name": "Поло футболк",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-27T07:26:11.309Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/ac784f62-aa49-42c7-a49a-ea203b5cd3e4.png",
+        "https://cdn.zochil.shop/e83660e8-9fd3-4291-a567-26d685d2a3d0.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697362,
+      "category": 344142,
+      "categories": [
+        344142,
+        344554
+      ],
+      "name": "Esports өмсгөл",
+      "brand": null,
+      "categoryLabel": "Спорт Өмсгөл",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T11:03:46.084Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/17e4d385-e22b-4e46-bab6-6e9bb090b4ff.png",
+        "https://cdn.zochil.shop/67605d42-444c-4eb6-b93d-79a1ea8b53ea.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697361,
+      "category": 250986,
+      "categories": [
+        250986,
+        344142,
+        344554
+      ],
+      "name": "Esports өмсгөл",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T11:01:44.878Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/87852328-07f8-4ff8-8ab6-0214b900d31f.png",
+        "https://cdn.zochil.shop/cc8e669c-e985-476d-a119-75759a9a98d6.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697281,
+      "category": 241295,
+      "categories": [
+        241295,
+        344139,
+        344142,
+        344144
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T08:37:58.964Z",
+      "featured": false,
+      "sku": "BBJ_2026 (01)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/2f29b382-daa4-48b5-99f6-f4bb396233d9.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697270,
+      "category": 241299,
+      "categories": [
+        241299,
+        344142,
+        344139,
+        344146
+      ],
+      "name": "Хөлбөмбөгийн өмсгөл",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T08:19:32.582Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/8d88a779-cc64-4f44-b2a6-04cba3279f1b.png",
+        "https://cdn.zochil.shop/6392cfad-24bd-44b6-9049-897c3eaa49d4.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697244,
+      "category": 241299,
+      "categories": [
+        241299,
+        344139,
+        344142,
+        344146
+      ],
+      "name": "Хөлбөмбөгийн өмсгөл",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T06:51:29.327Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/7dad91ad-9306-4d98-bd8b-afaa7830a807.png",
+        "https://cdn.zochil.shop/81f0d52f-c55c-458a-a86f-1b9e44560e61.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 697243,
+      "category": 241295,
+      "categories": [
+        241295
+      ],
+      "name": "Сагсан бөмбөгийн өмсгөл (Basketball jersey)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-11T06:49:48.605Z",
+      "featured": false,
+      "sku": "BBJ_2026 (03)",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/66e50d10-57fb-4f2b-a275-0b24e3fd6caa.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 693857,
+      "category": 252220,
+      "categories": [
+        252220,
+        344140,
+        344154,
+        344159
+      ],
+      "name": "Поло футболк",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-06T03:26:03.258Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/8b6b5c63-58c1-4e37-a40d-e20b30c9c5f5.png",
+        "https://cdn.zochil.shop/e4e084c5-cff9-4b73-81d9-2d2ae0fdef9f.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 693672,
+      "category": 250985,
+      "categories": [
+        250985,
+        344156,
+        344140
+      ],
+      "name": "Тамирын хослол ",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-08-05T10:38:47.541Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/4f72853a-5fc4-42de-ba9b-806b0cf7000a.png",
+        "https://cdn.zochil.shop/71beb0ab-f39b-4454-827b-912ffb1b66e7.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690182,
+      "category": 250985,
+      "categories": [
+        250985
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:30:02.106Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/9df091ec-0a9c-4bff-82c5-45b1814c6d47.png",
+        "https://cdn.zochil.shop/e5d47b29-dd28-4372-bf7a-981f88a98a47.png",
+        "https://cdn.zochil.shop/2e7f92ff-5000-4a05-a024-3564212eb297.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690181,
+      "category": 0,
+      "categories": [
+        0
+      ],
+      "name": "Подволк",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:29:28.667Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/349351a3-d94e-4001-9305-4b30e2d5a15a.png",
+        "https://cdn.zochil.shop/c3c6a7be-e0f3-4430-ad3b-9441a9b41e04.png",
+        "https://cdn.zochil.shop/b3b729e7-b940-4f5e-9830-7781aaaf223d.png"
+      ],
+      "description": "",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690180,
+      "category": 250985,
+      "categories": [
+        250985,
+        344139,
+        344143,
+        344149,
+        344152,
+        344153
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:28:32.169Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/057cc020-ee3e-4301-9afb-62bcb99e58a9.png",
+        "https://cdn.zochil.shop/c2439890-81b5-4468-808c-a7e0a84c8cd1.png",
+        "https://cdn.zochil.shop/db068380-4b51-45a0-89f3-5748f1a9195d.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690179,
+      "category": 250985,
+      "categories": [
+        250985,
+        344139,
+        344143,
+        344149,
+        344152,
+        344153
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:28:25.924Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/bb61dbd8-e6ae-4360-8e17-d82977f10d05.png",
+        "https://cdn.zochil.shop/f7526caa-9ff6-4b22-9eef-518d1662a47a.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690178,
+      "category": 0,
+      "categories": [
+        0
+      ],
+      "name": "Тамирын хослол",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:28:20.459Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/6b7e1c32-3b5a-4661-9738-c1a519a912c6.png",
+        "https://cdn.zochil.shop/1c342266-b6a3-4f47-83ca-be4594dae8b4.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690177,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344153,
+        344152,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:28:00.325Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/5af703bb-93c3-48d7-8a46-55110c9d31d5.png",
+        "https://cdn.zochil.shop/487f4065-fca9-4751-b532-faa5baf9c621.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690176,
+      "category": 250985,
+      "categories": [
+        250985,
+        344139,
+        344143,
+        344149,
+        344152,
+        344153
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:25:31.958Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/50446c92-603e-4449-8494-44bd529ff670.png",
+        "https://cdn.zochil.shop/9f509d8f-cb4a-4688-9898-16e4d17fe73f.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690175,
+      "category": 0,
+      "categories": [
+        0
+      ],
+      "name": "Bomber",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:25:23.173Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/4768e81a-04e3-450e-9b33-6b5c543f2fac.png",
+        "https://cdn.zochil.shop/47a52c08-04a7-4315-868a-d5c246ce400c.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690174,
+      "category": 250985,
+      "categories": [
+        250985,
+        344153,
+        344152,
+        344149,
+        344143,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:25:14.221Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/dd7d7061-bfa6-4471-a8e4-01a4a52d8b4c.png",
+        "https://cdn.zochil.shop/88b4c08d-4a45-42e2-9213-323ade30d6e9.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690173,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344148
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:25:07.649Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/64948063-c2d8-4078-89c3-a8046106ca5f.png",
+        "https://cdn.zochil.shop/79550860-a34b-44ce-ba86-47c5b985864d.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690172,
+      "category": 344139,
+      "categories": [
+        344139,
+        344143,
+        344148
+      ],
+      "name": "Тамирын цамц",
+      "brand": null,
+      "categoryLabel": "Спортын хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:24:31.852Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/15ebd958-0678-47b7-b2be-9d92bd0c99c2.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690171,
+      "category": 250985,
+      "categories": [
+        250985,
+        344139,
+        344143,
+        344148
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:24:22.174Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/7cab10cf-6ad3-455a-b134-cd97b96e758c.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690170,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:22:37.344Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/46a785e6-29d9-40c4-8bdf-e49be7b613ea.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690169,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:22:30.532Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/07a351fd-d388-4648-aa26-874974c8a5c5.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690168,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:22:22.351Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/83aa43a8-8469-435b-be7b-8610d2056aa6.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690167,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:22:15.323Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/27ded16e-9232-42e7-9aa2-e57193523353.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 690166,
+      "category": 344143,
+      "categories": [
+        344143,
+        344149,
+        344152,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": "Бэлтгэлийн хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-28T20:22:09.020Z",
+      "featured": true,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/fc16f229-136b-402a-9c82-b4648012a049.png",
+        "https://cdn.zochil.shop/66e32410-2de8-4f5d-9322-9d69bf6e0d1e.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 688492,
+      "category": 344143,
+      "categories": [
+        344143,
+        344149,
+        344152,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": "Бэлтгэлийн хувцас",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-24T04:03:14.950Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/d6eab4b6-6ef6-48db-b422-7d5c2ac86e1a.png",
+        "https://cdn.zochil.shop/0c7fcdbe-0612-4c18-a340-532dde4611ba.png",
+        "https://cdn.zochil.shop/69ed8fd2-ca04-48d3-8fcc-38b9af7cb9b8.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 688491,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344153,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-24T04:03:13.576Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/d654419d-d545-4492-98c0-9cad2d3329ba.png",
+        "https://cdn.zochil.shop/d9126df4-07bd-4227-a846-c49726aaf4f5.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 688489,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344153,
+        344149,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-24T04:02:20.955Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/9f6491b7-9145-4a50-a7f5-dc71588cbef5.png",
+        "https://cdn.zochil.shop/8f0d3014-b0c4-4466-aa7d-a34f8a2daedf.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 688195,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344153,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-23T08:37:32.444Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/da5de0d0-d760-4e50-a409-237d8ce439b6.png",
+        "https://cdn.zochil.shop/0687c9ad-8175-46ef-bcbe-6be34c842d43.png",
+        "https://cdn.zochil.shop/36f05483-114d-4347-9a34-724f662c1755.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 688194,
+      "category": 250985,
+      "categories": [
+        250985,
+        344143,
+        344149,
+        344153,
+        344139
+      ],
+      "name": "Тамирын хослол (Өмд, Цамд)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-23T08:37:08.057Z",
+      "featured": false,
+      "sku": null,
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/e7a16e52-f7f7-4819-9481-4f916b2d6cfc.png",
+        "https://cdn.zochil.shop/e9d7f790-740e-4c85-8ab2-e7296ee1dbba.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 687823,
+      "category": 344142,
+      "categories": [
+        344142,
+        344145,
+        344139
+      ],
+      "name": "MIGUN Волейболын Форм (VLF001)",
+      "brand": null,
+      "categoryLabel": "Спорт Өмсгөл",
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-07-22T10:47:19.437Z",
+      "featured": false,
+      "sku": "VLF004",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/a70b5e8c-109f-4aa9-9b9d-3699b0f27d8b.png",
+        "https://cdn.zochil.shop/027c82bb-dc61-43d7-9954-fd0bfd3aef72.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 656771,
+      "category": 241302,
+      "categories": [
+        241302,
+        241301,
+        250981,
+        344142,
+        344145,
+        344139
+      ],
+      "name": "MIGUN Волейболын Форм (VLF001)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-05-13T01:30:03.793Z",
+      "featured": false,
+      "sku": "VLF001",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/99c38385-f508-4b93-8b1d-45e12f02ee5f.png",
+        "https://cdn.zochil.shop/8c6e0177-cc6d-4406-8676-c2b3ace29c0d.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 656770,
+      "category": 241302,
+      "categories": [
+        241302,
+        241301,
+        241297,
+        344142,
+        344145,
+        344139
+      ],
+      "name": "MIGUN Волейболын Форм (VLF002)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": null,
+      "sourcePrice": null,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-05-13T01:30:03.785Z",
+      "featured": false,
+      "sku": "VLF002",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/d8638b40-1c5f-4f15-b820-56efb1135a9b.png",
+        "https://cdn.zochil.shop/f6268766-23f3-4294-91bc-e7341025f5b0.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    },
+    {
+      "id": 656766,
+      "category": 241298,
+      "categories": [
+        241298,
+        241297,
+        344142,
+        344145,
+        344139
+      ],
+      "name": "MIGUN Волейболын Форм (VLF001)",
+      "brand": null,
+      "categoryLabel": null,
+      "optionGroups": [],
+      "size": null,
+      "price": 60000,
+      "sourcePrice": 60000,
+      "sale": null,
+      "start": null,
+      "end": null,
+      "stock": null,
+      "availability": true,
+      "minimum": 1,
+      "created": "2025-05-13T01:30:03.756Z",
+      "featured": false,
+      "sku": "VLF003",
+      "variants": [],
+      "images": [
+        "https://cdn.zochil.shop/154a39a1-f649-4956-b102-e3650e51ab3d.png",
+        "https://cdn.zochil.shop/a4619c78-234c-438c-b375-fe1eb0651d7a.png"
+      ],
+      "description": "🛒 Захиалга хэрхэн өгөх вэ?\nЗагвар сонгох / шинээр загвар гаргах\nБагийн лого, нэр, дугаар мэдээллээ илгээх\nХэмжээг тодорхойлох (хувь хүн тус бүрээр байж болно)\nҮнийн санал, гэрээ байгуулалт\nҮйлдвэрлэл (7–14 хоногийн хугацаанд)\nХүргэлт / Хүлээлгэн өгөх\n📦 Багцын захиалга:\nХамгийн бага захиалга: 6 хүний бүрэлдэхүүнтэй нэг баг\nБөөний хөнгөлөлт: 12 хүнээс дээш захиалгад тусгай хөнгөлөлт үзүүлнэ.\n✅ Бүтээгдэхүүний онцлог\nМатериал: Хөлс шингээдэг, агаар нэвтрүүлдэг, уян зөөлөн полиэстр материал\nЗагвар: Богино ханцуйтай подволк + богино өмд\nХэвлэл: Дугаар, багийн нэр, логог өндөр нарийвчлалтайгаар хэвлэнэ\nӨнгө, дизайн: Баг бүрийн хүсэл, брэнд өнгөнд нийцүүлэн захиалгаар загвар гаргана\nХэмжээ: Стандарт S–XXL, мөн тусгай хэмжээ авч захиалга өгнө.",
+      "specs": [],
+      "video": null
+    }
+  ],
+  "categories": [
+    {
+      "id": 344139,
+      "name": "Спортын хувцас",
+      "parent": null,
+      "image": null
+    },
+    {
+      "id": 344142,
+      "name": "Спорт Өмсгөл",
+      "parent": 344139,
+      "image": null
+    },
+    {
+      "id": 344144,
+      "name": "Сагсан бөмбөг",
+      "parent": 344142,
+      "image": null
+    },
+    {
+      "id": 344145,
+      "name": "Гар бөмбөг",
+      "parent": 344142,
+      "image": null
+    },
+    {
+      "id": 344146,
+      "name": "Хөл бөмбөг ",
+      "parent": 344142,
+      "image": null
+    },
+    {
+      "id": 344147,
+      "name": "Бокс",
+      "parent": 344142,
+      "image": null
+    },
+    {
+      "id": 344554,
+      "name": "E-sport",
+      "parent": 344142,
+      "image": null
+    },
+    {
+      "id": 344143,
+      "name": "Бэлтгэлийн хувцас ",
+      "parent": 344139,
+      "image": null
+    },
+    {
+      "id": 344148,
+      "name": "Насанд хүрэгчид",
+      "parent": 344143,
+      "image": null
+    },
+    {
+      "id": 344149,
+      "name": "Сургууль",
+      "parent": 344143,
+      "image": null
+    },
+    {
+      "id": 344151,
+      "name": "Ахлах анги ",
+      "parent": 344149,
+      "image": null
+    },
+    {
+      "id": 344152,
+      "name": "Дунд анги",
+      "parent": 344149,
+      "image": null
+    },
+    {
+      "id": 344153,
+      "name": "Бага анги",
+      "parent": 344149,
+      "image": null
+    },
+    {
+      "id": 344150,
+      "name": "Цэцэрлэг",
+      "parent": 344143,
+      "image": null
+    },
+    {
+      "id": 344140,
+      "name": "Дүрэмт хувцас",
+      "parent": null,
+      "image": null
+    },
+    {
+      "id": 344154,
+      "name": "Сургуулийн дүрэмт хувцас",
+      "parent": 344140,
+      "image": null
+    },
+    {
+      "id": 344158,
+      "name": "Поло цамц",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344159,
+      "name": "Поло футволк",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344161,
+      "name": "Хүрэм(бомбор)",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344162,
+      "name": "Чино өмд (брюка)",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344163,
+      "name": "Юбка",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344164,
+      "name": "Цамц срочик",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344165,
+      "name": "Сүлжмэл майк",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344166,
+      "name": "Сүлжмэл цамц (кардиган)",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344167,
+      "name": "Юүдэнтэй цамц",
+      "parent": 344154,
+      "image": null
+    },
+    {
+      "id": 344155,
+      "name": "Байгууллагын дүрэмт хувцас",
+      "parent": 344140,
+      "image": null
+    },
+    {
+      "id": 344156,
+      "name": "Клуб, холбооны дүрэмт хувцас",
+      "parent": 344140,
+      "image": null
+    },
+    {
+      "id": 344157,
+      "name": "Баг хамт олны нэгдсэн хувцас",
+      "parent": 344140,
+      "image": null
+    },
+    {
+      "id": 344141,
+      "name": " Ажлын болон хамгаалалтын хувцас",
+      "parent": null,
+      "image": null
+    },
+    {
+      "id": 344168,
+      "name": "Куртика",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344169,
+      "name": "Дотортой өмд",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344170,
+      "name": "Плийс цамц",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344171,
+      "name": "Даавуун хүрэм",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344172,
+      "name": "Даавуун цамц",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344173,
+      "name": "Даавуун өмд",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344174,
+      "name": "Торон хантааз",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344175,
+      "name": "Даавуун хантааз",
+      "parent": 344141,
+      "image": null
+    },
+    {
+      "id": 344176,
+      "name": "Поло",
+      "parent": 344141,
+      "image": null
+    }
+  ],
+  "brands": [],
+  "bestsellerIds": [
+    697362,
+    814335,
+    814336,
+    814359,
+    946789,
+    693857,
+    690175,
+    690181,
+    697361,
+    688489,
+    814368,
+    954068,
+    814372,
+    814371,
+    814365,
+    814356,
+    814354,
+    814353,
+    814349,
+    693672
+  ],
+  "saleCount": 0,
+  "stories": [
+    {
+      "id": 43638,
+      "title": "ДҮРЭМТ ХУВЦАСНЫ МӨН ЧАНАР БОЛ ТЭГШ ОРЧНЫ ИЛЭРХИЙЛЭЛ",
+      "image": "https://cdn.zochil.shop/a6d7b9e5-8026-4498-814a-7b45f799c69d.png",
+      "body": "ДҮРЭМТ ХУВЦАСНЫ МӨН ЧАНАР — ТЭГШ ОРЧНЫ ИЛЭРХИЙЛЭЛ\nХүүхдүүдийн сурах орчин бол зөвхөн мэдлэг олгох төдийгүй хүн болж төлөвших, бусдыг хүндлэх, өөрийгөө олох чухал орон зай юм. Энэ орон зайд хүүхэд бүр ялгагдаж биш, тэгш эрхтэй, өөрийгөө чөлөөтэй илэрхийлж, хамт олныхоо нэг хэсэг болон хөгжих нь нэн чухал.\nТэгш байдлыг бий болгоход зөвхөн сургалтын хөтөлбөр, багшийн арга зүй хангалтгүй. Гадаад орчны визуал тэгш байдал, ялангуяа хувцаслалтын жигд байдал нь сурагчдын хоорондын ялгаатай байдлыг багасгаж, харилцан хүндлэл, хүлээн зөвшөөрөх уур амьсгалыг бий болгодог байна.\n\nДүрэмт хувцас ба боловсролын тэгш байдал\nСудалгааны үр дүнгээс харахад (UNESCO, 2021):\nСургуулийн дүрэмт хувцас өмсдөг орнуудын сурагчид:\nХарилцан хүндэтгэлтэй, илүү эв нэгдэлтэй орчинд суралцдаг\nЯлгаварлан гадуурхалт, нийгмийн гарал, эдийн засгийн түвшингээр ялгах хандлага бага байдаг\nСургалтанд төвлөрөх чадвар илүүтэй байдаг нь тогтоогдсон\nЯлангуяа спортын дүрэмт хувцас нь хүүхдийн биеийн хөгжилд тохирсон, хөдөлгөөнд саад болохгүй, бие махбод, сэтгэл зүйн хувьд таатай орчныг бүрдүүлдэг.\n\nMIGUN  спорт хувцасны үйлдвэрийн хамт олон:\nMIGUN спорт хувцасны үйлдвэр нь Монгол хүүхдүүдийн амьдралын чанарт эерэг нөлөө үзүүлэх зорилгоор ажилладаг үндэсний үйлдвэрлэгч юм.\nБид дараах зарчмуудыг эрхэмлэдэг:\nХүүхэд бүрт тохирсон загвар: Хэмжээ, хөдөлгөөний чөлөө, тав тухыг нарийн тооцсон загвар\nХамт олны нэг хэсэг гэдгийг мэдрүүлэх дүр төрх: Ялгарал бус нэгэн ижил багийн гишүүн гэдэг ухамсар\nТэгш боловсролын орчныг дэмжих үнэ цэнэ: Хувцсаар бус, хичээл зүтгэлээр ялгарах орчинг дэмжих\n“Бидний үйлдвэрлэдэг спортын дүрэмт хувцас бол зүгээр нэг өмсгөл бус,\nхүүхэд бүр тэгш эрхтэй гэдгийг сануулдаг бэлгэ тэмдэг юм.”\n\nНийгмийн хариуцлагаа ухамсарласан үйлдвэрлэл\nMIGUN нь Монгол орны 21 аймаг, 300 гаруй сумдаас тогтмол захиалга авч, өсвөр үеийнхний биеийн онцлогт тохирсон, чанар, загвар, стандартын шаардлага хангасан дүрэмт хувцсыг үйлдвэрлэн хүргэж байна.\nБид зөвхөн бүтээгдэхүүн үйлдвэрлэж буй биш, боловсролын орчин дахь тэгш байдлын үзэл санааг нийгэмд түгээж буй нийгмийн хариуцлагатай үйлдвэрлэгч юм.\n\nӨнөөдрийн хүүхэд бол маргаашийн нийгмийн үндэс. Тэд зөвхөн сурах бус, хамтдаа өсч, хамтдаа хөгжиж, хамтдаа мөрөөддөг орчинд байх эрхтэй.\n Энэхүү орчныг дэмжих хамгийн чухал хэрэгслүүдийн нэг бол дүрэмт хувцас юм.\n\nCreate Yourself — Өөрийгөө урла\n\n📲 Захиалга авах утас: 9903 8331\n\n🌐 www.facebook.com/Migun.Mgl\n\n✉️ migun.mn@gmail.com",
+      "video": null
+    },
+    {
+      "id": 43513,
+      "title": "БҮЖГИЙН СПОРТЫН ДЭЛХИЙН АВАРГУУД – МОНГОЛЫН БАХАРХАЛ",
+      "image": "https://cdn.zochil.shop/82689e81-8ae4-401d-86d8-964472017387.png",
+      "body": "БҮЖГИЙН СПОРТЫН ДЭЛХИЙН АВАРГУУД – МОНГОЛЫН БАХАРХАЛ",
+      "video": null
+    }
+  ],
+  "about": {
+    "body": "MIGUN брэнд нь 2018 онд үүсгэн байгуулагдсан бөгөөд спортийн жигдрэлийн хувцас үйлдвэрлэгчдийн нэг юм. Бид чанартай үйлдвэрлэлд тулгуурлан, дэлхийн стандартад нийцсэн бүтээгдэхүүн бүтээх зорилготойгоор ажлаа эхлүүлсэн.\nЭхний жилүүдэд бие даасан дизайн, дотоодын оёдлын үйлдвэр дээр суурилж ажилласан бол өдгөө:\nОрчин үеийн технологи, тоног төхөөрөмжөөр тоноглогдсон\nДизайн-судалгаа-үйлдвэрлэл хослуулсан бүтээлч нэгж\nБагийн спорт, сургуулийн жигдрэлийн хувцас үйлдвэрлэлийн үндэсний үйлдвэрлэгч болж өргөжсөн.\n\nДүрэмт хувцасны мөн чанар — Тэгш орчны илэрхийлэл\nСпортын дүрэмт хувцас нь зөвхөн тухтай, хөдөлгөөнд саад болохгүй хувцас төдий биш юм. Энэ нь хүүхэд бүрийг ялгаагүй, тэгш хүндлэлтэй орчинд сурч хөгжихөд чиглэсэн соёлын нэг хэсэг билээ. Хувцсаараа ялгарах бус, хамтдаа нэгэн баг болон урагшлах үнэ цэнийг спортын дүрэмт хувцас биечлэн илэрхийлдэг.\nMIGUN спорт хувцасны үйлдвэр нь энэхүү тэгш байдлыг эрхэмлэж, боловсролын орчинд хүүхэд бүрт тохирсон чанартай, эвтэйхэн, загварлаг дүрэмт хувцас үйлдвэрлэж, тэгш боломж бүхий нийгмийг цогцлоох үйлсэд бодит хувь нэмрээ оруулж буй хамт олон юм.",
+    "image": "https://cdn.zochil.shop/92bb740d-64d9-44d1-9b1b-7824fa412d34_t1500.png"
+  },
+  "faq": [],
+  "shop": {
+    "logo": "https://cdn.zochil.shop/c7757cab-38ee-41ef-8260-87f5036d95a1.png",
+    "description": "Спорт хувцасны үндэсний үйлвэрлэгч.",
+    "phone": "77232727",
+    "email": "info@migun.mn",
+    "address": "Баянзүрх дүүрэг, 37-р хороо, Жанжины гудамж, 26-р байр, 580 тоот, Улаанбаатар, Монгол Улс",
+    "instagram": null,
+    "youtube": null,
+    "facebook": "https://www.facebook.com/Migun.Mgl",
+    "deliveryPolicy": null,
+    "paymentPolicy": null,
+    "returnPolicy": "1. Ерөнхий нөхцөл\nЭнэхүү үйлчилгээний нөхцөл нь MIGUN спорт хувцасны цахим дэлгүүрийг ашиглан захиалга өгөх, худалдан авалт хийх хэрэглэгчдэд хамаарна. Та манай вебсайтаар үйлчлүүлснээр эдгээр нөхцөлийг бүрэн зөвшөөрч буйгаа илэрхийлнэ.\n\n2. Захиалга баталгаажуулалт\nЗахиалга амжилттай баталгаажихын тулд хэрэглэгч өөрийн нэр, утас, хаяг зэрэг мэдээллийг үнэн зөв бөглөсөн байх шаардлагатай. Захиалга баталгаажсаны дараа бид таны утсанд/имэйлд баталгаажуулсан мэдэгдэл илгээх болно.\n\n3. Бүтээгдэхүүний үнэ, төлбөрийн нөхцөл\n\nБүх үнэ төгрөгөөр илэрхийлэгдэнэ.\n\nХэрэглэгч төлбөрөө төлсний дараа захиалга бэлтгэж эхэлнэ.\n\nТөлбөрийг картаар, QPay болон бэлэн бусаар хийх боломжтой.\n\n4. Хүргэлтийн нөхцөл\n\nУлаанбаатар хотод 24–72 цагийн дотор хүргэлт хийгдэнэ.\n\nОрон нутагт карго болон шуудангаар хүргүүлж авах боломжтой.\n\nХүргэлтийн төлбөрийг захиалгын дүнгээс хамаарч хэрэглэгч өөрөө хариуцна.\n\n5. Буцаалт, солилцоо\n\nБараа гэмтэлтэй, буруу загвар, размер ирсэн тохиолдолд 48 цагийн дотор бидэнтэй холбогдон буцаах боломжтой.\n\nАшиглагдсан, гэмтээсэн бараа буцаалт хийхгүй.\n\n6. Хэрэглэгчийн мэдээлэл хамгаалалт\nХэрэглэгчийн хувийн мэдээллийг зөвхөн захиалгын хүрээнд ашиглаж, гуравдагч этгээдэд дамжуулахгүй.\n\n7. Холбоо барих\n📞 Утас: 99038331\n📧 Имэйл: migun.mgl@gmail.com",
+    "checkout": "disabled",
+    "methods": [],
+    "delivery": []
+  }
+}
