@@ -201,12 +201,11 @@ export const config = {
         : null,
   },
   chat: {
-    /** Cloudflare RealtimeKit, which carries voice and video calls; without its keys there are none. */
+    /** The LiveKit server, which carries voice and video calls; without its keys there are none. */
     calls: {
-      apiUrl: 'https://api.cloudflare.com/client/v4',
-      accountId: env.CLOUDFLARE_REALTIME_ACCOUNT_ID,
-      appId: env.CLOUDFLARE_REALTIME_APP_ID,
-      token: env.CLOUDFLARE_REALTIME_TOKEN,
+      url: env.LIVEKIT_URL,
+      apiKey: env.LIVEKIT_API_KEY,
+      apiSecret: env.LIVEKIT_API_SECRET,
     },
   },
   /**

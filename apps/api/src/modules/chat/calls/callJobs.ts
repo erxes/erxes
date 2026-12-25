@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { defineJob, enqueueJob } from '~/modules/jobs/jobs';
 import { CHAT_CALL_CLOSE_QUEUE, CHAT_CALL_QUEUE } from '../names';
 import { lockLiveCall, movePeople, RING_MS, settleCall, SILENT_MS } from './callRows';
-import { callsEnabled, closeMeeting } from './realtime';
+import { callsEnabled, closeRoom } from './realtime';
 
 const CHECK_EVERY_MS = 60_000;
 
@@ -48,6 +48,6 @@ export const closeMeetingJob = defineJob({
   queue: CHAT_CALL_CLOSE_QUEUE,
   payload: z.object({ meetingId: z.string() }),
   async handle({ payload }) {
-    if (callsEnabled()) await closeMeeting(payload.meetingId);
+    if (callsEnabled()) await closeRoom(payload.meetingId);
   },
 });

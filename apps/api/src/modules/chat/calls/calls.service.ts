@@ -9,6 +9,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { logger } from '~/logger';
 import { enqueueJob } from '~/modules/jobs/jobs';
 import { joinedChannel } from '../channelRows';
 import type { ChatInputs } from '../inputs';
@@ -24,7 +25,9 @@ import {
   RING_MS,
   settleCall,
 } from './callRows';
-import { callsEnabled, closeMeeting, createMeeting, participantToken } from './realtime';
+import { callsEnabled, closeRoom, openRoom, roomKey } from './realtime';
+
+const log = logger.child({ component: 'chat.calls' });
 
 type Inputs = ChatInputs<'chatCalls'>;
 
@@ -83,11 +86,11 @@ const enter = async (client: Db, id: string) => {
   return callById(client, id);
 };
 
-/** Cloudflare's key first, then the caller's place, so nobody counts as in a call they can't hear. */
+/** The key first, then the caller's place, so nobody counts as in a call they can't hear. */
 const joinWith = async (call: Pick<Call, 'id' | 'meetingId' | 'kind'>) => {
-  const token = await participantToken(call.meetingId, call.kind, me());
+  const key = await roomKey(call.meetingId, call.kind, me());
 
-  return { call: await withOrg(requestOrgId(), (tx) => enter(tx, call.id)), token };
+  return { call: await withOrg(requestOrgId(), (tx) => enter(tx, call.id)), ...key };
 };
 
 /** Saves the call and starts it ringing; null when someone else started one here meanwhile. */
@@ -135,13 +138,13 @@ export const startCall = async (input: Inputs['start']) => {
 
   if (live) return joinWith(live);
 
-  const meetingId = await createMeeting();
-  const token = await participantToken(meetingId, input.kind, me());
+  const meetingId = await openRoom();
+  const key = await roomKey(meetingId, input.kind, me());
   const call = await withOrg(orgId, (tx) => ring(tx, { ...input, meetingId }));
 
-  if (call) return { call, token };
+  if (call) return { call, ...key };
 
-  await closeMeeting(meetingId);
+  await closeRoom(meetingId);
 
   const other = await withOrg(orgId, (tx) => liveCallIn(tx, input.channelId));
 
@@ -182,8 +185,8 @@ export const declineCall = (client: Db, id: string) => stepOut(client, id, 'ring
 
 export const leaveCall = (client: Db, id: string) => stepOut(client, id, 'joined');
 
-/** The caller is still in the call. */
-export const seenInCall = async (client: Db, id: string) => {
+/** The caller is still in the call, and how their sound travels goes to the log. */
+export const seenInCall = async (client: Db, { id, delayMs, lostPercent }: Inputs['seen']) => {
   const seen = await client
     .update(chatCallPeople)
     .set({ seenAt: new Date() })
@@ -191,6 +194,9 @@ export const seenInCall = async (client: Db, id: string) => {
     .returning({ callId: chatCallPeople.callId });
 
   if (!seen.length) throw ended();
+
+  if (delayMs !== undefined)
+    log.info({ callId: id, userId: me(), delayMs, lostPercent }, 'chat: call quality');
 
   return { ok: true as const };
 };

@@ -156,7 +156,7 @@ export const chatCallsRouter = {
   join: unscoped.chatCalls.join.handler(({ input }) => joinCall(input.id)),
   decline: scoped.chatCalls.decline.handler(({ input }) => declineCall(db(), input.id)),
   leave: scoped.chatCalls.leave.handler(({ input }) => leaveCall(db(), input.id)),
-  seen: scoped.chatCalls.seen.handler(({ input }) => seenInCall(db(), input.id)),
+  seen: scoped.chatCalls.seen.handler(({ input }) => seenInCall(db(), input)),
 };
 
 /** A member's own categories in the chat list. */

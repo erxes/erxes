@@ -22,12 +22,12 @@ const seatsOf = (call: ChatCall, view: CallView, myId: string): Seat[] => {
   const people = new Map(call.people.map((person) => [person.id, person]));
 
   const seated = (view.me ? [view.me, ...view.others] : view.others).map((one) => ({
-    key: one.peerId,
+    key: one.userId,
     person: people.get(one.userId),
     me: one === view.me,
     ringing: false,
     muted: !one.audio,
-    speaking: view.speaking === one.peerId,
+    speaking: view.speaking === one.userId,
     video: one.video,
   }));
 
@@ -52,6 +52,8 @@ const useStatus = (call: ChatCall, view: CallView, over: boolean) => {
   const seconds = useCallSeconds(call);
 
   if (over) return t('call-over', 'Call ended');
+
+  if (view.status === 'moved') return t('call-moved', 'You took this call on another device');
 
   if (view.status === 'failed') return t('call-lost', 'The connection was lost');
 
@@ -146,7 +148,9 @@ export const CallWindow = ({
   const view = useSyncExternalStore(session.subscribe, session.getView);
   const [wide, setWide] = useState(entered.kind === 'video');
   const call = live ?? entered;
-  const over = useCallOver(call.id, Boolean(live));
+  const moved = view.status === 'moved';
+  const over = useCallOver(call.id, session, { listed: Boolean(live), moved });
+  const done = over || moved;
   const title = useCallTitle(call);
   const status = useStatus(call, view, over);
   const ringing = view.status === 'on' && !call.answeredAt && !over;
@@ -156,14 +160,14 @@ export const CallWindow = ({
   const closeWindow = useEffectEvent(() => hangUp({ over: true }));
 
   useEffect(() => {
-    if (!over) return;
+    if (!done) return;
 
     session.close();
 
     const timer = setTimeout(() => closeWindow(), GOODBYE_MS);
 
     return () => clearTimeout(timer);
-  }, [over, session]);
+  }, [done, session]);
 
   const speaker = view.inUse.audiooutput;
 
@@ -195,15 +199,15 @@ export const CallWindow = ({
         session={session}
         view={view}
         camera={call.kind === 'video'}
-        onHangUp={() => hangUp({ over })}
+        onHangUp={() => hangUp({ over: done })}
       />
       {view.others.map(
-        (one) => one.audio && <CallSound key={one.peerId} track={one.audio} speaker={speaker} />,
+        (one) => one.audio && <CallSound key={one.userId} track={one.audio} speaker={speaker} />,
       )}
       {view.others.map(
         (one) =>
           one.screenAudio && (
-            <CallSound key={`${one.peerId}:screen`} track={one.screenAudio} speaker={speaker} />
+            <CallSound key={`${one.userId}:screen`} track={one.screenAudio} speaker={speaker} />
           ),
       )}
     </section>

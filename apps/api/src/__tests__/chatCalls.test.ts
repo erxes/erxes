@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { chatCallPeople, chatCalls, newId, users } from '@erxes/core-db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { jwtVerify } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -9,57 +10,29 @@ import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
 
-const Participant = z.object({ preset_name: z.string(), custom_participant_id: z.string() });
-
-const VIDEO = 'group_call_participant';
-
 const TWO_MINUTES_AGO = sql`now() - interval '2 minutes'`;
 
-/** Cloudflare RealtimeKit as core uses it: meetings, their participants, and the app's presets. */
-const useRealtimeKit = () => {
-  const presets = new Map([[VIDEO, { view_type: 'GROUP_CALL' }]]);
+const SECRET = 'a-test-secret-of-thirty-two-characters';
+
+/** LiveKit's room service as core uses it: opening and closing rooms. */
+const useLiveKit = () => {
+  const opened: string[] = [];
   const closed: string[] = [];
-  const state = { down: false, meetings: 0 };
+  const state = { down: false };
   let server: Server;
 
-  const answer = (method: string, path: string, body: unknown): [number, unknown] => {
-    if (state.down) return [500, { error: { message: 'down' } }];
+  const answer = (path: string, body: unknown): [number, unknown] => {
+    if (state.down) return [400, { code: 'invalid_argument', msg: 'down' }];
 
-    if (method === 'POST' && path === '/meetings') {
-      state.meetings += 1;
+    if (path.endsWith('/CreateRoom')) {
+      opened.push(z.object({ name: z.string() }).parse(body).name);
 
-      return [201, { data: { id: `meeting-${state.meetings}` } }];
+      return [200, {}];
     }
 
-    if (method === 'PATCH') {
-      closed.push(path.replace('/meetings/', ''));
+    closed.push(z.object({ room: z.string() }).parse(body).room);
 
-      return [200, { data: {} }];
-    }
-
-    if (method === 'POST' && path === '/presets') {
-      const made = z
-        .object({ name: z.string(), config: z.object({ view_type: z.string() }) })
-        .parse(body);
-
-      presets.set(made.name, made.config);
-
-      return [201, { data: {} }];
-    }
-
-    if (path === '/presets') return [200, { data: [{ id: 'video', name: VIDEO }] }];
-
-    if (path === '/presets/video')
-      return [200, { data: { permissions: {}, ui: {}, config: presets.get(VIDEO) } }];
-
-    const joining = Participant.parse(body);
-
-    return presets.has(joining.preset_name)
-      ? [
-          201,
-          { data: { token: `${path}:${joining.preset_name}:${joining.custom_participant_id}` } },
-        ]
-      : [404, { error: { message: `No preset found with name ${joining.preset_name}` } }];
+    return [200, {}];
   };
 
   beforeAll(async () => {
@@ -70,8 +43,7 @@ const useRealtimeKit = () => {
         body += chunk.toString();
       });
       req.on('end', () => {
-        const path = (req.url ?? '').replace('/accounts/acc/realtime/kit/app', '');
-        const [status, data] = answer(req.method ?? '', path, body ? JSON.parse(body) : null);
+        const [status, data] = answer(req.url ?? '', JSON.parse(body));
 
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(JSON.stringify(data));
@@ -84,19 +56,25 @@ const useRealtimeKit = () => {
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
     Object.assign(config.chat.calls, {
-      apiUrl: `http://127.0.0.1:${address.port}`,
-      accountId: 'acc',
-      appId: 'app',
-      token: 'test-token',
+      url: `http://127.0.0.1:${address.port}`,
+      apiKey: 'test-key',
+      apiSecret: SECRET,
     });
   });
 
   afterAll(() => {
-    Object.assign(config.chat.calls, { accountId: undefined, appId: undefined, token: undefined });
+    Object.assign(config.chat.calls, { url: undefined, apiKey: undefined, apiSecret: undefined });
     server.close();
   });
 
-  return { presets, closed, state };
+  return { opened, closed, state };
+};
+
+/** What a member's key to a call lets them do. */
+const opens = async (token: string) => {
+  const { payload } = await jwtVerify(token, new TextEncoder().encode(SECRET));
+
+  return payload;
 };
 
 /** Two minutes go by for a call; `silent` people sent no sign of life meanwhile. */
@@ -118,7 +96,7 @@ describe('voice and video calls in chat', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
-  const kit = useRealtimeKit();
+  const kit = useLiveKit();
   const third = newId();
   const thirdMember = () => t.client({ user: third, org: t.ids.org });
 
@@ -156,8 +134,12 @@ describe('voice and video calls in chat', () => {
       startedBy: t.ids.owner,
       answeredAt: null,
     });
-    expect(started.token).toContain(`erxes_voice:${t.ids.owner}`);
-    expect(kit.presets.get('erxes_voice')).toMatchObject({ view_type: 'AUDIO_ROOM' });
+    expect(started.url).toBe(config.chat.calls.url);
+    expect(await opens(started.token)).toMatchObject({
+      iss: 'test-key',
+      sub: t.ids.owner,
+      video: { room: kit.opened[0], roomJoin: true, canPublishSources: ['microphone'] },
+    });
 
     const ringing = await t.member().chatCalls.live();
 
@@ -170,10 +152,13 @@ describe('voice and video calls in chat', () => {
 
     const answered = await t.member().chatCalls.join({ id: started.call.id });
 
-    expect(answered.token).toContain(t.ids.member);
+    expect(await opens(answered.token)).toMatchObject({
+      sub: t.ids.member,
+      video: { room: kit.opened[0] },
+    });
     expect(answered.call.answeredAt).not.toBeNull();
 
-    await t.member().chatCalls.seen({ id: started.call.id });
+    await t.member().chatCalls.seen({ id: started.call.id, delayMs: 42, lostPercent: 0.5 });
     await t.member().chatCalls.leave({ id: started.call.id });
     await settle();
 
@@ -183,7 +168,7 @@ describe('voice and video calls in chat', () => {
       userId: t.ids.owner,
       body: 'call voice 1',
     });
-    expect(kit.closed).toContain('meeting-1');
+    expect(kit.closed).toEqual([kit.opened[0]]);
     await expect(t.owner().chatCalls.seen({ id: started.call.id })).rejects.toMatchObject({
       status: 409,
       code: 'CALL_ENDED',
@@ -227,7 +212,9 @@ describe('voice and video calls in chat', () => {
     const second = await t.member().chatCalls.start({ channelId, kind: 'voice' });
 
     expect(second.call).toMatchObject({ id: first.call.id, kind: 'video' });
-    expect(second.token).toContain(VIDEO);
+    expect(await opens(second.token)).toMatchObject({
+      video: { canPublishSources: ['microphone', 'camera', 'screen_share', 'screen_share_audio'] },
+    });
 
     await thirdMember().chatCalls.join({ id: first.call.id });
     await t.owner().chatCalls.leave({ id: first.call.id });
@@ -246,7 +233,7 @@ describe('voice and video calls in chat', () => {
     expect((await thirdMember().chatCalls.live()).data).toEqual([]);
   });
 
-  it('refuses calls in channels, by outsiders, and while Cloudflare is down', async () => {
+  it('refuses calls in channels, by outsiders, and while LiveKit is down', async () => {
     const channelId = await direct();
 
     const channel = await t.owner().chat.create({ name: 'calls-room', visibility: 'public' });
@@ -281,7 +268,7 @@ describe('voice and video calls in chat', () => {
   it('says so where the server has no calls set up', async () => {
     const channelId = await direct();
 
-    config.chat.calls.token = undefined;
+    config.chat.calls.apiKey = undefined;
 
     expect(await t.owner().chatCalls.live()).toEqual({ enabled: false, data: [] });
     await expect(t.owner().chatCalls.start({ channelId, kind: 'voice' })).rejects.toMatchObject({
@@ -289,6 +276,6 @@ describe('voice and video calls in chat', () => {
       code: 'CALLS_OFF',
     });
 
-    config.chat.calls.token = 'test-token';
+    config.chat.calls.apiKey = 'test-key';
   });
 });

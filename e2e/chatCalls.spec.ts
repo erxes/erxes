@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
 /**
- * Answers for the calls API: Cloudflare carries the real ones, and tests have no account there.
- * Its key is made up, so the window opens and never connects.
+ * Answers for the calls API, as tests have no LiveKit server. The key is made up, so the window
+ * opens and never connects.
  */
 const pretendCalls = async (page: Page, first: ChatCall[]) => {
   let live = first;
@@ -21,7 +21,10 @@ const pretendCalls = async (page: Page, first: ChatCall[]) => {
 
     if (step === 'decline' || step === 'leave') live = [];
 
-    if (step === 'join') return route.fulfill({ json: { call: live[0], token: 'made-up' } });
+    if (step === 'join')
+      return route.fulfill({
+        json: { call: live[0], url: 'https://calls.invalid', token: 'made-up' },
+      });
 
     return route.fulfill({ json: { ok: true } });
   });
