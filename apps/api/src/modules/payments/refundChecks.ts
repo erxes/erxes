@@ -133,12 +133,12 @@ export const resumeRefundChecks = () =>
       .where(
         and(
           eq(paymentRefunds.status, 'pending'),
-          notExists(sql`
+          notExists(sql`(
             select 1 from ${jobTable}
             where name in (${refundCheckJob.queue}, ${`${refundCheckJob.queue}.dead`})
               and state::text = any(${textArray(LIVE_JOB_STATES)})
               and data->>'orgId' = ${paymentRefunds.orgId}
-              and data->'payload'->>'refundId' = ${paymentRefunds.id}`),
+              and data->'payload'->>'refundId' = ${paymentRefunds.id})`),
         ),
       )
       .limit(500);
