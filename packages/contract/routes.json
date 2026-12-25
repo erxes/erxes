@@ -2888,6 +2888,16 @@
         }
       }
     },
+    "setPicture": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/me/picture"
+        }
+      }
+    },
     "points": {
       "~orpc": {
         "errorMap": {},
@@ -4657,6 +4667,38 @@
         "route": {
           "method": "POST",
           "path": "/product-inventories/increase"
+        }
+      }
+    }
+  },
+  "productLabels": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/product-labels"
+        }
+      }
+    },
+    "settings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/product-labels/settings"
+        }
+      }
+    },
+    "saveSettings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/product-labels/settings"
         }
       }
     }

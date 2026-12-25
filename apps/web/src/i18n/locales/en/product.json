@@ -7,6 +7,7 @@
     "delete": "Delete",
     "edit": "Edit",
     "open": "Open",
+    "print-barcodes": "Print barcodes",
     "restore": "Restore",
     "save": "Save"
   },
@@ -107,8 +108,10 @@
   "products": "Products",
   "restored-toast": "{{name}} restored",
   "save-failed": "Could not save the product",
+  "selected": "{{count}} selected",
   "settings": {
     "categories": "Categories",
+    "labels": "Barcode labels",
     "title": "Products settings"
   },
   "status": {

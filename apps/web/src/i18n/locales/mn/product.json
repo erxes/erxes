@@ -7,6 +7,7 @@
     "delete": "Устгах",
     "edit": "Засах",
     "open": "Нээх",
+    "print-barcodes": "Баркод хэвлэх",
     "restore": "Сэргээх",
     "save": "Хадгалах"
   },
@@ -107,8 +108,10 @@
   "products": "Бүтээгдэхүүн",
   "restored-toast": "{{name}} сэргээгдлээ",
   "save-failed": "Бүтээгдэхүүнийг хадгалж чадсангүй",
+  "selected": "{{count}} сонгосон",
   "settings": {
     "categories": "Ангилал",
+    "labels": "Баркодын шошго",
     "title": "Бүтээгдэхүүний тохиргоо"
   },
   "status": {

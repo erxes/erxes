@@ -121,6 +121,12 @@ export const createRateLimits = () => ({
     max: 10,
     key: (req) => (req.method === 'POST' ? `portal-contact:${ip(req)}` : null),
   }),
+  /** Pictures customers upload: 10 a minute per address. */
+  customerPicture: rateLimit({
+    windowSeconds: 60,
+    max: 10,
+    key: (req) => (req.method === 'POST' ? `customer-picture:${ip(req)}` : null),
+  }),
   ...appLimits(),
   /** Plugin token requests: 120 a minute per address. */
   token: rateLimit({

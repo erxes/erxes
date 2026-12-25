@@ -176,6 +176,10 @@ export * from './pluginTransfer';
 
 export * from './productInventories';
 
+export * from './productLabels';
+
+export * from './labelSize';
+
 export * from './products';
 
 export * from './productCategories';
