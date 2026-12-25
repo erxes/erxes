@@ -169,6 +169,23 @@ export const AGENT_AUDIENCES = ['team', 'customer'] as const;
 /** A message sent while a run works: joins that run after its tool round, or waits for the next. */
 export const AGENT_WHEN_BUSY = ['steer', 'followUp'] as const;
 
+/** What an agent does with a call that changes something: makes it, asks a person, or neither. */
+export const AGENT_ACTIONS = ['allow', 'ask', 'never'] as const;
+
+/** How a call an agent asked a person about stands (`PluginAgentApproval`). */
+export const AGENT_APPROVAL_STATUSES = [
+  'waiting',
+  'running',
+  'done',
+  'failed',
+  'unknown',
+  'declined',
+  'expired',
+  'cancelled',
+] as const;
+
+export const AGENT_APPROVAL_DECISIONS = ['approve', 'decline'] as const;
+
 export const AI_USAGE_SOURCES = ['assistant', 'agent', 'plugin_agent'] as const;
 
 export const MEMORY_OWNER_KINDS = ['member', 'agent', 'plugin_agent'] as const;

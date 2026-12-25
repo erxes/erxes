@@ -1,4 +1,4 @@
-import { forPeople, type PluginManifest } from '@erxes/core-contract';
+import { carriesAmount, forPeople, type PluginManifest } from '@erxes/core-contract';
 import {
   bearerOf,
   type DeliveredEvent,
@@ -112,6 +112,21 @@ const hrManifest = (apiUrl: string) =>
 
 /** A shop's portal routes: a guest's, and a signed-in customer's own under `/me`. */
 const portalContract = {
+  refunds: {
+    create: oc
+      .route({
+        method: 'POST',
+        path: '/refunds',
+        summary: 'Refund an order',
+        spec: carriesAmount({ amount: 'total', currency: 'currency' }),
+      })
+      .input(z.object({ order: z.string(), total: z.int(), currency: z.string().optional() }))
+      .output(z.object({ refund: z.string() })),
+    cancel: oc
+      .route({ method: 'POST', path: '/refunds/cancel', summary: 'Cancel a refund' })
+      .input(z.object({ order: z.string() }))
+      .output(z.object({ refund: z.string() })),
+  },
   products: {
     list: oc
       .route({ method: 'GET', path: '/products', summary: 'List the shop products' })
@@ -129,12 +144,15 @@ const PORTAL_ROUTES = new Map([
     '/api/v1/products',
     { procedure: 'products.list', answer: { products: [{ name: 'Felt boots' }] } },
   ],
+  ['/api/v1/refunds', { procedure: 'refunds.create', answer: { refund: 'refund-1' } }],
+  ['/api/v1/refunds/cancel', { procedure: 'refunds.cancel', answer: { refund: 'refund-1' } }],
   ['/api/v1/me/orders', { procedure: 'me.orders', answer: { orders: [{ id: 'order-1' }] } }],
 ]);
 
-/** A portal route's call: which tokens came with it. */
+/** A portal route's call: which tokens came with it, and its body when it has one. */
 interface PortalCall {
   procedure: string;
+  input?: unknown;
   portalToken: boolean;
   customerToken: boolean;
 }
@@ -192,6 +210,8 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
   const calls: Call[] = [];
   const agentSetup: { answer: PluginAgentSetupAnswer } = { answer: { instructions: 'You help.' } };
   const portalCalls: PortalCall[] = [];
+  /** What the portal routes answer with. */
+  const portal = { status: 200 };
   const received: DeliveredEvent['data'][] = [];
   const server = createServer().listen(0);
 
@@ -264,13 +284,20 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
     const visit = PORTAL_ROUTES.get(new URL(req.url ?? '/', url).pathname);
 
     if (visit) {
+      const body = await text(req);
+
       portalCalls.push({
         procedure: visit.procedure,
+        ...(body ? { input: JSON.parse(body) } : {}),
         portalToken: req.headers['x-portal-token'] !== undefined,
         customerToken: req.headers.authorization !== undefined,
       });
 
-      return send(res, 200, visit.answer);
+      return send(
+        res,
+        portal.status,
+        portal.status === 200 ? visit.answer : { status: portal.status, message: 'Not possible' },
+      );
     }
 
     const raw = await text(req);
@@ -308,6 +335,7 @@ export const pluginRest = async (coreUrl: string, plugin = 'hr') => {
     url,
     calls,
     portalCalls,
+    portal,
     agentSetup,
     received,
     close: () => {

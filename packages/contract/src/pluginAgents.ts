@@ -4,6 +4,14 @@ import { z } from 'zod';
 import { AGENT_RUNS_MAX, AgentAnswer, AgentRun, AgentRunUsage, AgentSettings } from './agents';
 import { Id } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
+import {
+  AGENT_APPROVALS_MAX,
+  PluginAgentActionInfo,
+  PluginAgentActions,
+  PluginAgentApproval,
+  PluginAgentDecided,
+  PluginAgentDecision,
+} from './pluginAgentActions';
 import { AgentConversationKey, IntegrationKey, PluginName } from './values';
 
 /** An agent's key in its plugin's manifest (`helper`), with an integration key's slug. */
@@ -68,7 +76,9 @@ export type PluginAgentAudience = z.infer<typeof PluginAgentAudience>;
  * organisation's default. `keyId`: an API key made for this plugin (`apiKeys.create` with
  * `plugin`) whose rules the agent acts by; null: no API tools, it answers from its instructions.
  * `portalId` gives it the portal's guest routes, and `customerId` that customer's own; a `team`
- * agent takes neither. `knowledge` gives it `searchKnowledge`, which the plugin answers at
+ * agent takes neither. `actions` are the owner's rules for what it may change, and what lets an
+ * agent without a key change anything on its portal; without `actions` the key alone decides.
+ * `knowledge` gives it `searchKnowledge`, which the plugin answers at
  * `<api.url>/agents/<key>/knowledge` (`PluginAgentKnowledgeRequest`).
  */
 export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
@@ -82,6 +92,7 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
     customerId: Id.nullable().default(null),
     audience: PluginAgentAudience.default('customer'),
     knowledge: z.boolean().default(false),
+    actions: PluginAgentActions.optional(),
   })
   .refine((setup) => setup.customerId === null || setup.portalId !== null, {
     message: 'a customer goes with a portal',
@@ -90,6 +101,10 @@ export const PluginAgentSetup = AgentSettings.pick({ instructions: true })
   .refine((setup) => setup.audience === 'customer' || setup.portalId === null, {
     message: 'a team agent serves no portal',
     path: ['portalId'],
+  })
+  .refine((setup) => setup.audience === 'customer' || setup.actions === undefined, {
+    message: "a team agent acts by its member's permissions",
+    path: ['actions'],
   });
 
 export type PluginAgentSetup = z.infer<typeof PluginAgentSetup>;
@@ -139,6 +154,18 @@ export const PluginAgentFailed = PluginAgentRunEvent.extend({ reason: z.string()
 
 /** `core.plugin_agent.handed_off`: the agent gave the conversation to a person, after `finished`. */
 export const PluginAgentHandedOff = PluginAgentRunEvent.extend({ reason: z.string() });
+
+/**
+ * `core.plugin_agent.approval_requested`: the agent wants to make a call its owner's rules hold
+ * back; `pluginApprovals` has the whole of it and `pluginDecide` answers it before `expiresAt`.
+ */
+export const PluginAgentApprovalRequested = PluginAgentRunEvent.extend({
+  approvalId: Id,
+  summary: z.string(),
+  amount: z.int().nullable(),
+  currency: z.string().nullable(),
+  expiresAt: z.iso.datetime(),
+});
 
 const Text = z.string().trim().min(1).max(20_000);
 
@@ -238,4 +265,33 @@ export const pluginAgentsContract = {
     })
     .input(PluginAgentConversation)
     .output(z.object({ ok: z.literal(true) })),
+  pluginActions: base
+    .route({
+      method: 'GET',
+      path: '/plugin-agents/{key}/portals/{portalId}/actions',
+      summary: 'List what an agent can change on a portal',
+      description:
+        "The routes that change something an agent of the plugin's could call for this portal's visitors and customers, to set its rules (actions in its setup). hasAmount: the call carries its amount and currency, so a rule can have a limit",
+    })
+    .input(z.object({ key: PluginAgentKey, portalId: Id }))
+    .output(z.object({ data: z.array(PluginAgentActionInfo) })),
+  pluginApprovals: base
+    .route({
+      method: 'GET',
+      path: `${PATH}/approvals`,
+      summary: "List the calls the plugin's agent asked about",
+      description: `The latest calls in one conversation that the owner's rules held back for a person, newest first, each with its exact input and how it stands. At most ${AGENT_APPROVALS_MAX}`,
+    })
+    .input(PluginAgentConversation)
+    .output(z.object({ data: z.array(PluginAgentApproval).max(AGENT_APPROVALS_MAX) })),
+  pluginDecide: base
+    .route({
+      method: 'POST',
+      path: '/plugin-agents/approvals/{id}/decide',
+      summary: 'Approve or decline a call an agent asked about',
+      description:
+        "Say yes or no for a member, whom the plugin already checked may decide. approve makes exactly the stored call, once: a second approve answers how the first stands. Core asks the setup again first, and cancels when it now refuses the call, tests, or names another customer or portal. resume tells the agent the outcome, so it goes on with the customer; resumed says whether it took it. 404 for a request that isn't this plugin's, or a member who isn't active; 403 NOT_ALLOWED for erxes support",
+    })
+    .input(PluginAgentDecision)
+    .output(PluginAgentDecided),
 };

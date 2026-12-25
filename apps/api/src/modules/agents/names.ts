@@ -1,3 +1,5 @@
+import type { PluginAgentDecided, PluginAgentDecision } from '@erxes/core-contract';
+import type { z } from 'zod';
 import { type Agent, madeAgentId, pluginAgentOf } from './agent';
 
 const agents = new Map<string, Agent>();
@@ -19,6 +21,23 @@ let pluginAgents: ((plugin: string, key: string) => Agent) | undefined;
 /** How plugins' agents (`plugin.<plugin>.<key>`) run; the app sets it once at start. */
 export const registerPluginAgents = (make: (plugin: string, key: string) => Agent) => {
   pluginAgents = make;
+};
+
+type Decide = (
+  decision: z.output<typeof PluginAgentDecision>,
+) => Promise<z.input<typeof PluginAgentDecided>>;
+
+let decide: Decide | undefined;
+
+/** How a stored call is decided; it calls the API's own routes, so the app sets it at start. */
+export const registerApprovals = (decider: Decide) => {
+  decide = decider;
+};
+
+export const decideApproval: Decide = (decision) => {
+  if (!decide) throw new Error('The app has not said how a call is decided');
+
+  return decide(decision);
 };
 
 /**

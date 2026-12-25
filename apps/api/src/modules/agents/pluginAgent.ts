@@ -11,7 +11,9 @@ import { fail } from '~/http/errors';
 import { logger } from '~/logger';
 import { pluginPermissionsOf } from '~/modules/plugins/installations.service';
 import { activeInstallation, PluginAnswered } from '~/modules/plugins/pluginDelivery';
-import { type Agent, pluginAgentName } from './agent';
+import { actionGuard } from './actionGuard';
+import { type Agent, type AgentScope, pluginAgentName } from './agent';
+import type { AgentAccess } from './agentApi';
 import { agentSetup, servedSetup } from './agentSetup';
 import { notifyRun } from './agents.service';
 import { callPluginAgent, pluginKnowledge } from './pluginAgentCall';
@@ -21,6 +23,7 @@ import {
   runMember,
   threadMember,
 } from './pluginAgentScope';
+import type { AgentToolCall } from './tool';
 
 /** The most a setup answer may hold: instructions run to 12,000 characters. */
 const SETUP_MAX_BYTES = 64_000;
@@ -99,6 +102,50 @@ const checkSetup = async (tx: Db, plugin: string, setup: PluginAgentSetup) => {
     );
 };
 
+/** What the plugin answers now for the conversation, asked outside any transaction. */
+export const setupNow = async (plugin: string, key: string, scope: AgentScope) => {
+  const conversation = pluginAgentConversation(key, scope);
+
+  const { url, userId, manifest } = await withOrg(scope.orgId, async (tx) => ({
+    url: await declaredAgent(tx, plugin, key),
+    userId: await threadMember(tx, plugin, conversation),
+    manifest: (await activeInstallation(tx, plugin))?.manifest,
+  }));
+
+  if (!url) throw setupFailed(plugin, 'its manifest has no API address');
+
+  const member = userId ? await memberOf(scope.orgId, userId) : null;
+
+  const setup = await askSetup(plugin, url, {
+    ...conversation,
+    orgId: scope.orgId,
+    userId,
+    ...(userId ? { permissions: member ? pluginPermissionsOf(manifest, member) : [] } : {}),
+  });
+
+  return { conversation, url, userId, setup };
+};
+
+/** Whom a customer's conversation acts as: the setup's key, portal and customer. */
+export const accessOf = (
+  plugin: string,
+  key: string,
+  { keyId, portalId, customerId }: PluginAgentSetup,
+): AgentAccess => ({
+  actorId: pluginAgentName(plugin, key),
+  keyId,
+  portalId,
+  customerId,
+  keyless: keyId === null,
+});
+
+/** An agent under its owner's rules calls as itself: a member's rights would widen or bend them. */
+const forNoMember = async (call: AgentToolCall) => {
+  if (await runMember(call)) throw new Error('An agent with action rules acts for no member');
+
+  return null;
+};
+
 /**
  * One of a plugin's agents (the manifest's `agents`). Each time a server opens one of its
  * conversations, also from the recovery sweep, core asks the plugin's
@@ -111,24 +158,7 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
   return {
     name,
     setup: async (scope) => {
-      const conversation = pluginAgentConversation(key, scope);
-
-      const { url, userId, manifest } = await withOrg(scope.orgId, async (tx) => ({
-        url: await declaredAgent(tx, plugin, key),
-        userId: await threadMember(tx, plugin, conversation),
-        manifest: (await activeInstallation(tx, plugin))?.manifest,
-      }));
-
-      if (!url) throw setupFailed(plugin, 'its manifest has no API address');
-
-      const member = userId ? await memberOf(scope.orgId, userId) : null;
-
-      const setup = await askSetup(plugin, url, {
-        ...conversation,
-        orgId: scope.orgId,
-        userId,
-        ...(userId ? { permissions: member ? pluginPermissionsOf(manifest, member) : [] } : {}),
-      });
+      const { conversation, url, userId, setup } = await setupNow(plugin, key, scope);
 
       const to = { ...conversation, plugin };
 
@@ -136,17 +166,26 @@ export const pluginAgent = (plugin: string, key: string): Agent => {
         throw setupFailed(plugin, "it named a portal for a member's chat");
       }
 
+      const { portalId, customerId } = setup;
+
+      const guard = setup.actions
+        ? actionGuard({ ...conversation, orgId: scope.orgId, plugin, portalId, customerId }, () =>
+            setupNow(plugin, key, scope).then((now) => now.setup),
+          )
+        : undefined;
+
       const made = await withOrg(scope.orgId, async (tx) => {
         await checkSetup(tx, plugin, setup);
 
         return agentSetup(tx, scope, {
           ...setup,
-          actorId: name,
+          ...accessOf(plugin, key, setup),
           actorUserId: userId,
           usedBy: { source: 'plugin_agent', plugin, agentKey: key, userId },
           owner: { ownerKind: 'plugin_agent', ownerId: `${plugin}.${key}` },
           trusted: setup.audience === 'team',
-          member: userId ? () => Promise.resolve(userId) : runMember,
+          member: guard ? forNoMember : userId ? () => Promise.resolve(userId) : runMember,
+          ...(guard ? { guard } : {}),
           ...(setup.knowledge
             ? { searchKnowledge: pluginKnowledge(plugin, url, scope.orgId, conversation) }
             : {}),

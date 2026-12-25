@@ -130,6 +130,8 @@ export * from './integrations';
 
 export * from './pluginIntegrations';
 
+export * from './pluginAgentActions';
+
 export * from './pluginAgents';
 
 export * from './githubApp';
