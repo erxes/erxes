@@ -8,7 +8,7 @@ import {
   organizations,
   requestOrgId,
 } from '@erxes/core-db';
-import { arrayContains, arrayOverlaps, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { arrayContains, arrayOverlaps, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { normalizeEmail, normalizePhone } from '~/lib/contacts';
 import { lockKeys } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
@@ -31,15 +31,24 @@ const spellingsOf = async (client: Db, phone: string) => {
   return organization?.country === 'MN' ? [`+976${local}`, `976${local}`, local] : [phone];
 };
 
-/** The customer with this email or phone, as a primary one or among the others. */
+type SharedPhone = 'oldest' | 'nobody';
+
+/**
+ * The customer with this email or phone, as a primary one or among the others. A phone several
+ * customers hold alike is the oldest one's, or nobody's.
+ */
 const findByContact = async (
   client: Db,
   email: string | null,
   phone: string | null,
   spellings: string[],
+  sharedPhone: SharedPhone,
 ) => {
-  const [found] = await client
-    .select({ id: customers.id })
+  const exactMain = sql<boolean>`coalesce(${customers.primaryPhone} = ${phone ?? ''}, false)`;
+  const main = sql<boolean>`coalesce(${inArray(customers.primaryPhone, spellings)}, false)`;
+
+  const [found, next] = await client
+    .select({ id: customers.id, exactMain, main })
     .from(customers)
     .where(
       or(
@@ -56,24 +65,31 @@ const findByContact = async (
     )
     .orderBy(
       sql`coalesce(${customers.primaryEmail} = ${email ?? ''}, false) DESC`,
-      sql`coalesce(${customers.primaryPhone} = ${phone ?? ''}, false) DESC`,
-      sql`coalesce(${inArray(customers.primaryPhone, spellings)}, false) DESC`,
+      desc(exactMain),
+      desc(main),
       sql`${phone ?? ''} = any(${customers.phones}) DESC`,
       asc(customers.createdAt),
       asc(customers.id),
     )
-    .limit(1);
+    .limit(2);
 
-  return found;
+  const shared = phone && found && !found.exactMain && next?.main === found.main;
+
+  return shared && sharedPhone === 'nobody' ? undefined : found;
 };
 
 /**
  * The customer with this email or phone (also among their other emails and
  * phones), or a new one. Calls for the same email or phone run one at a time,
  * so two at once never make two customers. In Mongolia a phone matches with or
- * without +976. With only a name it creates one.
+ * without +976. With only a name it creates one. Signing in passes `nobody`: a
+ * phone that could be several customers' opens none of theirs.
  */
-export const findOrCreateCustomer = async (client: Db, input: Contact) => {
+export const findOrCreateCustomer = async (
+  client: Db,
+  input: Contact,
+  { sharedPhone = 'oldest' }: { sharedPhone?: SharedPhone } = {},
+) => {
   const email = input.primaryEmail ? normalizeEmail(input.primaryEmail) : null;
   const phone = input.primaryPhone ? normalizePhone(input.primaryPhone) : null;
   const spellings = phone ? await spellingsOf(client, phone) : [];
@@ -87,7 +103,8 @@ export const findOrCreateCustomer = async (client: Db, input: Contact) => {
   ]);
 
   // A name alone matches nobody: names repeat, so it always makes a new customer.
-  const found = email || phone ? await findByContact(client, email, phone, spellings) : undefined;
+  const found =
+    email || phone ? await findByContact(client, email, phone, spellings, sharedPhone) : undefined;
 
   if (found)
     return {

@@ -1,6 +1,7 @@
 import { activitiesRouter } from '~/modules/activities/activities.router';
 import {
   chatBridgesRouter,
+  chatCallsRouter,
   chatCategoriesRouter,
   chatMessagesRouter,
   chatRouter,
@@ -146,6 +147,7 @@ export const coreRouter = unscoped.router({
   chatMessages: chatMessagesRouter,
   chatBridges: chatBridgesRouter,
   chatCategories: chatCategoriesRouter,
+  chatCalls: chatCallsRouter,
   units: unitsRouter,
   unitTypes: unitTypesRouter,
   recordTypes: recordTypesRouter,

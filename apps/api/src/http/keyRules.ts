@@ -43,6 +43,7 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   chatMessages: null,
   chatBridges: null,
   chatCategories: null,
+  chatCalls: null,
   suppressions: null,
   // What broadcasts are written from: members only, as broadcasts are.
   emailTemplates: null,

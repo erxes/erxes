@@ -523,6 +523,10 @@
           "mentioned_answered": "{{agent}} {{record}} дээр танд хариуллаа",
           "mentioned_assistant": "{{agent}} танд хариуллаа"
         },
+        "chat": {
+          "direct": "{{writer}} танд мессеж бичлээ",
+          "missed_call": "{{caller}} танд залгасан байна"
+        },
         "email": {
           "halted": "Имэйл илгээлт зогслоо",
           "capped": "Нэвтрэх имэйлүүдийг зогсоож байна",
