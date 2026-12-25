@@ -142,15 +142,18 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
     expect(stored?.status).toBe('paid');
   });
 
-  it('records a payment once its gateway answers, however long after the invoice expired', async () => {
-    const { id } = await t.hr().payments.createInvoice(order('o9'));
+  /**
+   * The status of an invoice that was paid without a callback, once its gateway answers again
+   * after being down since the invoice expired `days` ago.
+   */
+  const statusAfterOutage = async (reference: string, days: number) => {
+    const { id } = await t.hr().payments.createInvoice(order(reference));
 
-    // The payer paid, the callback was lost, and the gateway has been down for a month since.
     await adminDb()
       .update(paymentInvoices)
       .set({
         payment: sql`${paymentInvoices.payment} || '{"testPaid": true, "testCheckFails": true}'::jsonb`,
-        expiresAt: new Date(Date.now() - 30 * 24 * 60 * 60_000),
+        expiresAt: new Date(Date.now() - days * 24 * 60 * 60_000),
       })
       .where(eq(paymentInvoices.id, id));
     await makeDue();
@@ -163,8 +166,13 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
     await makeDue();
     await settle();
 
-    const listed = await t.owner().payments.invoices({ referenceId: 'o9' });
+    const listed = await t.owner().payments.invoices({ referenceId: reference });
 
-    expect(listed.data.map((invoice) => invoice.status)).toEqual(['paid']);
+    return listed.data.map((invoice) => invoice.status);
+  };
+
+  it('records a payment once its gateway answers within a week of the expiry, then gives up', async () => {
+    expect(await statusAfterOutage('o9', 6)).toEqual(['paid']);
+    expect(await statusAfterOutage('o14', 8)).toEqual(['pending']);
   });
 });

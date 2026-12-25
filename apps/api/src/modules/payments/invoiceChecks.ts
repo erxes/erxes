@@ -34,9 +34,17 @@ export const refreshForCallback = async (
 };
 
 /**
+ * How long past its expiry a pending invoice whose gateway keeps failing is still asked about. A
+ * driver's check fails the same way on a request that never got through and on an answer it
+ * doesn't know (MonPay's `Expired`), so the checks must end.
+ */
+const GIVE_UP_MS = 7 * 24 * 60 * 60_000;
+
+/**
  * Background check of pending invoices (callbacks can be lost). Calls out: not
  * atomic. A gateway that can't be reached keeps the invoice pending and the
- * checks going, further and further apart once it expires (`checkDelay`). A `late` check asks about a
+ * checks going, further and further apart once it expires (`checkDelay`), for
+ * a week (`GIVE_UP_MS`). A `late` check asks about a
  * cancelled or expired invoice a callback left unconfirmed (`refreshForCallback`),
  * until the gateway confirms it or `LATE_CHECKS` run out.
  */
@@ -66,6 +74,15 @@ export const paymentCheckJob = defineJob({
     }
 
     if (invoice.status !== 'pending') return;
+
+    if (invoice.expiresAt.getTime() + GIVE_UP_MS < Date.now()) {
+      log.error(
+        { invoice: invoiceId, round },
+        'gave up checking an invoice its gateway kept failing for',
+      );
+
+      return;
+    }
 
     await withOrg(job.orgId, (tx) => queueCheck(tx, invoice, round + 1));
   },
