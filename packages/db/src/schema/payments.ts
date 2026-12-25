@@ -104,6 +104,8 @@ export const paymentInvoices = pgTable(
     /** The caller's own data (order lines, room number), returned in events. */
     metadata: jsonb().$type<Record<string, unknown>>().default({}).notNull(),
     lines: jsonb().$type<InvoiceLine[]>().default([]).notNull(),
+    /** What it still sells after the last refund that said so, for its receipt; null: `lines`. */
+    keptLines: jsonb().$type<InvoiceLine[]>(),
     taxBuyer: jsonb().$type<TaxBuyer>(),
     /** Send an eBarimt receipt once it is paid; false: this order needs none. */
     taxReceipt: boolean().default(true).notNull(),

@@ -220,7 +220,7 @@ export const customersContract = {
       path: '/customers/find-or-create',
       summary: 'Find or create a customer',
       description:
-        'The customer with this email or phone, or a new one (members with contacts.create; plugins with customers:write). Safe to call twice at once. With only a name there is nothing to match, so it always creates one',
+        'The customer with this email or phone, or a new one (members with contacts.create; plugins with customers:write). Safe to call twice at once. For an organisation in Mongolia a phone matches with or without +976. With only a name there is nothing to match, so it always creates one',
     })
     .input(
       z

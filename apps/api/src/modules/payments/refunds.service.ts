@@ -8,6 +8,7 @@ import { logger } from '~/logger';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
 import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
+import { resolveInvoiceLines } from './invoiceLines';
 import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
 import { queueRefundCheck } from './refundChecks';
 import { applyRefund } from './refundState';
@@ -91,7 +92,9 @@ const refundPlan = (
     throw fail('NOT_REFUNDABLE', 'Only what points paid is left: send pointsAmount');
   }
 
-  if (input.manual || money === 0) return { money, points, paymentId: null };
+  const kept = left.money + left.points - money - points;
+
+  if (input.manual || money === 0) return { money, points, kept, paymentId: null };
 
   if (!gateway) {
     throw fail(
@@ -119,7 +122,7 @@ const refundPlan = (
   if (!invoice.gatewayPaymentId)
     throw fail('NOT_REFUNDABLE', 'The gateway gave no payment id to refund');
 
-  return { money, points, paymentId: invoice.gatewayPaymentId };
+  return { money, points, kept, paymentId: invoice.gatewayPaymentId };
 };
 
 /** The gateway's refund; a refusal is the outcome, kept on the refund row. */
@@ -179,6 +182,9 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   const plan = refundPlan(invoice, gateway, input, await refundsOf(client, invoice.id));
 
+  // Checked before any money moves.
+  const keptLines = input.lines ? await resolveInvoiceLines(client, plan.kept, input.lines) : null;
+
   const outcome =
     plan.paymentId && gateway
       ? await gatewayRefund(invoice, gateway, {
@@ -209,7 +215,7 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
       .returning(),
   );
 
-  if (outcome.status === 'succeeded') await applyRefund(client, invoice, refund);
+  if (outcome.status === 'succeeded') await applyRefund(client, invoice, refund, keptLines);
 
   if (outcome.status === 'pending') await queueRefundCheck(client, refund, 0);
 

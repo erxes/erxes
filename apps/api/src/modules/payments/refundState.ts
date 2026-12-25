@@ -1,4 +1,4 @@
-import { type Db, paymentInvoices, paymentRefunds } from '@erxes/core-db';
+import { type Db, type InvoiceLine, paymentInvoices, paymentRefunds } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -8,10 +8,15 @@ import { eventPayload, type InvoiceRow, invoiceWithGateway } from './invoiceStat
 export type RefundRow = typeof paymentRefunds.$inferSelect;
 
 /**
- * Books a succeeded refund on the invoice (its row locked), its money and its points alike, then
- * its event and audit entry.
+ * Books a succeeded refund on the invoice (its row locked), its money and its points alike, and
+ * what it still sells when the refund said so, then its event and audit entry.
  */
-export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: RefundRow) => {
+export const applyRefund = async (
+  client: Db,
+  invoice: InvoiceRow,
+  refund: RefundRow,
+  keptLines: InvoiceLine[] | null = null,
+) => {
   const back = refund.amount + (refund.pointsAmount ?? 0);
   const full = invoice.refundedAmount + back === (invoice.paidAmount ?? invoice.amount);
 
@@ -21,6 +26,7 @@ export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: Refun
       .set({
         refundedAmount: sql`${paymentInvoices.refundedAmount} + ${back}`,
         status: full ? 'refunded' : 'paid',
+        ...(keptLines && { keptLines }),
         updatedAt: sql`now()`,
       })
       .where(eq(paymentInvoices.id, invoice.id))
