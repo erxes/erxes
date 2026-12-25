@@ -486,6 +486,10 @@
           "mentioned_answered": "{{agent}} answered you on {{record}}",
           "mentioned_assistant": "{{agent}} answered you"
         },
+        "chat": {
+          "direct": "{{writer}} sent you a message",
+          "missed_call": "Missed call from {{caller}}"
+        },
         "email": {
           "halted": "Email sending is halted",
           "capped": "Sign-in emails are being stopped",

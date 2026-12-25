@@ -10,6 +10,14 @@ import {
   updateBridge,
 } from './bridges/bridges.service';
 import {
+  declineCall,
+  joinCall,
+  leaveCall,
+  listCalls,
+  seenInCall,
+  startCall,
+} from './calls/calls.service';
+import {
   createCategory,
   listCategories,
   removeCategory,
@@ -139,6 +147,16 @@ export const chatBridgesRouter = {
   update: unscoped.chatBridges.update.handler(({ input }) => updateBridge(input)),
   remove: unscoped.chatBridges.remove.handler(({ input }) => removeBridge(input.id)),
   test: unscoped.chatBridges.test.handler(({ input }) => testBridge(input.id)),
+};
+
+/** Starting and joining ask Cloudflare for the meeting, outside any transaction. */
+export const chatCallsRouter = {
+  live: scoped.chatCalls.live.handler(() => listCalls(db())),
+  start: unscoped.chatCalls.start.handler(({ input }) => startCall(input)),
+  join: unscoped.chatCalls.join.handler(({ input }) => joinCall(input.id)),
+  decline: scoped.chatCalls.decline.handler(({ input }) => declineCall(db(), input.id)),
+  leave: scoped.chatCalls.leave.handler(({ input }) => leaveCall(db(), input.id)),
+  seen: scoped.chatCalls.seen.handler(({ input }) => seenInCall(db(), input.id)),
 };
 
 /** A member's own categories in the chat list. */

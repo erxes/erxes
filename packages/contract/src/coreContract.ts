@@ -10,6 +10,7 @@ import { broadcastsContract } from './broadcasts';
 import { broadcastSchedulesContract } from './broadcastSchedules';
 import { chatContract } from './chat';
 import { chatBridgesContract } from './chatBridges';
+import { chatCallsContract } from './chatCalls';
 import { chatCategoriesContract } from './chatCategories';
 import { chatMessagesContract } from './chatMessages';
 import { suppressionsContract } from './suppressions';
@@ -87,6 +88,7 @@ export type CoreContract = {
   chatMessages: typeof chatMessagesContract;
   chatBridges: typeof chatBridgesContract;
   chatCategories: typeof chatCategoriesContract;
+  chatCalls: typeof chatCallsContract;
   companies: typeof companiesContract;
   customers: typeof customersContract;
   dataFields: typeof dataFieldsContract;
@@ -163,6 +165,7 @@ export const coreContract: CoreContract = {
   chatMessages: chatMessagesContract,
   chatBridges: chatBridgesContract,
   chatCategories: chatCategoriesContract,
+  chatCalls: chatCallsContract,
   companies: companiesContract,
   customers: customersContract,
   dataFields: dataFieldsContract,

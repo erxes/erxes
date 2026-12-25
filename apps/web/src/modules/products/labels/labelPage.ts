@@ -24,9 +24,18 @@ const SNAP_MM = 0.25;
 const WIDEST_MM = 0.5;
 
 /** Bars thinner than this don't scan reliably from a common label printer. */
-const THINNEST_MM = 0.2;
+const THINNEST_MM = 0.24;
 
 const PADDING_MM = 1.5;
+
+/** The space between a label's rows. */
+const GAP_MM = 0.4;
+
+/** The lowest bars a scanner still catches; text and an image that would leave less are dropped. */
+const LOWEST_BARS_MM = 4;
+
+/** The share of a label's height an image above the barcode takes. */
+const TOP_IMAGE = 0.38;
 
 /** The narrowest image worth a column beside the barcode; else it goes above. */
 const SIDE_IMAGE_MM = 14;
@@ -59,7 +68,23 @@ const barcodeSvg = ({ bars, quiet, total }: Encoded, width: number) => {
   return `<div class="bars"><svg viewBox="${-quiet} 0 ${total} 1" preserveAspectRatio="none" shape-rendering="crispEdges" style="width:${drawn}mm"><path d="${path}"/></svg></div>`;
 };
 
-const textOf = (label: PrintedLabel, settings: ProductLabelSettings) => {
+const fontOf = (height: number) => Math.min(Math.max(height * 0.09, 1.9), 3.4);
+
+const lineOf = (height: number) => fontOf(height) * 1.2;
+
+const nameLinesOf = (height: number) => (height < 25 ? 1 : 2);
+
+/** What a label this high has left for text and an image once the bars and their number are in. */
+const roomOf = (height: number) =>
+  height - 2 * PADDING_MM - lineOf(height) - GAP_MM - LOWEST_BARS_MM;
+
+/** The name, then the code and price, each where the label is high enough for it. */
+const textOf = (label: PrintedLabel, settings: ProductLabelSettings, height: number) => {
+  const room = roomOf(height);
+  const nameHeight = settings.showName ? nameLinesOf(height) * lineOf(height) + GAP_MM : 0;
+  const nameFits = settings.showName && nameHeight <= room;
+  const smallFits = nameHeight + lineOf(height) + GAP_MM <= room;
+
   const small = [settings.showCode && label.code, settings.showPrice && label.price]
     .filter((text) => typeof text === 'string')
     .map((text, index, all) =>
@@ -70,30 +95,32 @@ const textOf = (label: PrintedLabel, settings: ProductLabelSettings) => {
     .join('');
 
   return [
-    settings.showName ? `<div class="name">${escapeHtml(label.name)}</div>` : '',
-    small ? `<div class="small">${small}</div>` : '',
+    nameFits ? `<div class="name">${escapeHtml(label.name)}</div>` : '',
+    small && smallFits ? `<div class="small">${small}</div>` : '',
   ].join('');
 };
 
 /** What is inside one label: the image beside the text and barcode where there is room, else above. */
-const labelBody = (label: PrintedLabel, settings: ProductLabelSettings, width: number) => {
+const labelBody = (label: PrintedLabel, settings: ProductLabelSettings) => {
   const encoded = encodeBarcode(label.barcode);
 
   if (!encoded) return '';
 
-  const text = textOf(label, settings);
+  const { width, height } = labelSizeOf(settings);
+  const text = textOf(label, settings, height);
   const number = `<div class="number">${escapeHtml(label.barcode)}</div>`;
+  const free = Math.min(width - PADDING_MM - encoded.total * SNAP_MM, width * 0.4);
+  const beside = free >= SIDE_IMAGE_MM;
+  const above = (height - 2 * PADDING_MM) * TOP_IMAGE + GAP_MM <= roomOf(height);
 
   const image =
-    settings.style === 'image' && label.imageUrl
+    settings.style === 'image' && label.imageUrl && (beside || above)
       ? `<img src="${escapeHtml(label.imageUrl)}" alt="">`
       : '';
 
   if (!image) return `${text}${barcodeSvg(encoded, width)}${number}`;
 
-  const free = Math.min(width - PADDING_MM - encoded.total * SNAP_MM, width * 0.4);
-
-  if (free < SIDE_IMAGE_MM) {
+  if (!beside) {
     return `<div class="top">${image}<div class="text">${text}</div></div>${barcodeSvg(encoded, width)}${number}`;
   }
 
@@ -108,26 +135,25 @@ const style = (settings: ProductLabelSettings) => {
   const { width, height } = labelSizeOf(settings);
   const page = settings.paper === 'roll' ? `${width}mm ${height}mm` : 'A4';
   const box = pageSizeOf(settings);
-  const font = Math.min(Math.max(height * 0.09, 1.9), 3.4);
 
   return `
 @page { size: ${page}; margin: 0; }
 * { box-sizing: border-box; margin: 0; }
-.page { background: #fff; color: #000; font: ${font.toFixed(2)}mm/1.2 Arial, "Noto Sans", sans-serif; position: relative; width: ${box.width}mm; height: ${box.height}mm; overflow: hidden; }
+.page { background: #fff; color: #000; font: ${fontOf(height).toFixed(2)}mm/1.2 Arial, "Noto Sans", sans-serif; position: relative; width: ${box.width}mm; height: ${box.height}mm; overflow: hidden; }
 .page + .page { break-before: page; }
-.label { position: absolute; width: ${width.toFixed(2)}mm; height: ${height.toFixed(2)}mm; padding: ${PADDING_MM}mm 0; overflow: hidden; display: flex; flex-direction: column; gap: .4mm; text-align: center; }
-.name { padding: 0 ${PADDING_MM}mm; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${height < 25 ? 1 : 2}; flex: none; }
+.label { position: absolute; width: ${width.toFixed(2)}mm; height: ${height.toFixed(2)}mm; padding: ${PADDING_MM}mm 0; overflow: hidden; display: flex; flex-direction: column; gap: ${GAP_MM}mm; text-align: center; }
+.name { padding: 0 ${PADDING_MM}mm; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${nameLinesOf(height)}; flex: none; }
 .small { padding: 0 ${PADDING_MM}mm; display: flex; justify-content: center; gap: 1.5mm; white-space: nowrap; flex: none; }
 .bars { flex: 1; min-height: 0; display: flex; justify-content: center; }
 .bars svg { display: block; height: 100%; flex: none; }
 .number { font-family: "Courier New", monospace; font-weight: 600; white-space: nowrap; flex: none; }
 img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
-.top { display: flex; flex: none; height: 38%; align-items: center; padding-left: ${PADDING_MM}mm; }
+.top { display: flex; flex: none; height: ${TOP_IMAGE * 100}%; align-items: center; padding-left: ${PADDING_MM}mm; }
 .top img { height: 100%; max-width: 40%; }
 .top .text { flex: 1; min-width: 0; }
 .side { flex: 1; min-height: 0; display: flex; padding-left: ${PADDING_MM}mm; }
 .picture { flex: none; display: flex; align-items: center; justify-content: center; }
-.column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .4mm; }`;
+.column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: ${GAP_MM}mm; }`;
 };
 
 /** Where each label goes: its page, and its place on it in millimetres. */
@@ -166,7 +192,7 @@ const layOut = (
   let index = settings.paper === 'sheet' ? startAt - 1 : 0;
 
   for (const label of labels) {
-    const body = labelBody(label, settings, width);
+    const body = labelBody(label, settings);
 
     for (let copy = 0; copy < label.copies; copy += 1) {
       const { page, left, top } = placeOf(index, settings, width, height);
