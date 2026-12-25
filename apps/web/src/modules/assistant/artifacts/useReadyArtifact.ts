@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { csvRows } from './csvRows';
 import type { ReadyArtifact } from './downloads';
 import { reportBody } from './report/page';
-import { escapeHtml, isPage } from './reportDocument';
+import { escapeHtml } from '~/lib/escapeHtml';
+import { isPage } from './reportDocument';
 import { useReferenceLabels } from './useReferenceLabels';
 
 const csvCell = (cell: string) =>

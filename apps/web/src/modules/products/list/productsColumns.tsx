@@ -18,11 +18,12 @@ import {
   Combobox,
   Command,
   Popover,
+  PrintProductLabels,
   RecordTable,
   RecordTableInlineCell,
   useMoney,
 } from 'erxes-ui';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProductCategories } from '../categories/useProductCategories';
 import { TagsSelect } from '~/modules/tags/TagsSelect';
@@ -37,31 +38,47 @@ const MoreCell = ({ product }: { product: Product }) => {
   const { archive, restore } = useProductStatus();
   const manage = useCanManageProducts();
   const archived = product.status === 'archived';
+  const [open, setOpen] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   return (
-    <Popover>
-      <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
-      <Combobox.Content>
-        <Command shouldFilter={false}>
-          <Command.List>
-            <Command.Item value="open" onSelect={() => openProduct(product.id)}>
-              <IconEdit /> {manage ? t('actions.edit', 'Edit') : t('actions.open', 'Open')}
-            </Command.Item>
-            {manage && (
-              <Command.Item
-                value="status"
-                onSelect={() =>
-                  archived ? restore.mutate({ id: product.id }) : archive.mutate({ id: product.id })
-                }
-              >
-                {archived ? <IconRestore /> : <IconArchive />}
-                {archived ? t('actions.restore', 'Restore') : t('actions.archive', 'Archive')}
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
+        <Combobox.Content>
+          <Command shouldFilter={false}>
+            <Command.List>
+              <Command.Item value="open" onSelect={() => openProduct(product.id)}>
+                <IconEdit /> {manage ? t('actions.edit', 'Edit') : t('actions.open', 'Open')}
               </Command.Item>
-            )}
-          </Command.List>
-        </Command>
-      </Combobox.Content>
-    </Popover>
+              <Command.Item
+                value="print"
+                onSelect={() => {
+                  setOpen(false);
+                  setPrinting(true);
+                }}
+              >
+                <IconBarcode /> {t('actions.print-barcodes', 'Print barcodes')}
+              </Command.Item>
+              {manage && (
+                <Command.Item
+                  value="status"
+                  onSelect={() =>
+                    archived
+                      ? restore.mutate({ id: product.id })
+                      : archive.mutate({ id: product.id })
+                  }
+                >
+                  {archived ? <IconRestore /> : <IconArchive />}
+                  {archived ? t('actions.restore', 'Restore') : t('actions.archive', 'Archive')}
+                </Command.Item>
+              )}
+            </Command.List>
+          </Command>
+        </Combobox.Content>
+      </Popover>
+      <PrintProductLabels productIds={[product.id]} open={printing} onOpenChange={setPrinting} />
+    </>
   );
 };
 
@@ -143,6 +160,7 @@ const createColumns = (t: Translate): RecordTableColumnDef<Product>[] => [
     cell: ({ row }) => <MoreCell product={row.original} />,
     size: 33,
   },
+  RecordTable.checkboxColumnOf<Product>(),
   {
     id: 'image',
     header: () => <RecordTable.InlineHead icon={IconPhoto} label="" />,

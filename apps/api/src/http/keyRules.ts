@@ -88,6 +88,7 @@ const GROUP_RULES: Record<Group, GroupRule> = {
   plugins: 'plugins',
   productCategories: 'products',
   productInventories: 'products',
+  productLabels: 'products',
   stockLots: 'products',
   stockMoves: 'products',
   products: 'products',

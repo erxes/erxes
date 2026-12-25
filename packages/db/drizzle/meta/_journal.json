@@ -1541,6 +1541,13 @@
       "when": 1798167468336,
       "tag": "0219_invoice_kept_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1798169111037,
+      "tag": "0220_product_label_settings",
+      "breakpoints": true
     }
   ]
 }

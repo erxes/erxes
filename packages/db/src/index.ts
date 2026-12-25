@@ -120,6 +120,7 @@ export {
   productBarcodes,
   productCategories,
   productInventories,
+  productLabelSettings,
   products,
   productTags,
   publishedArtifacts,
