@@ -101,6 +101,7 @@ const Invoices = () => {
   const fresh = useQuery(
     orpc.payments.getInvoice.queryOptions({ input: selected ? { id: selected.id } : skipToken }),
   );
+
   const open = fresh.data ?? selected;
 
   return (
