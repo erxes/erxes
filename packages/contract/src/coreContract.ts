@@ -41,6 +41,7 @@ import { paymentsContract } from './payments';
 import { ebarimtContract } from './ebarimt';
 import { pluginsContract } from './plugins';
 import { productInventoriesContract } from './productInventories';
+import { productLabelsContract } from './productLabels';
 import { productCategoriesContract } from './productCategories';
 import { productsContract } from './products';
 import { recordTypesContract } from './recordTypes';
@@ -118,6 +119,7 @@ export type CoreContract = {
   plugins: typeof pluginsContract;
   productCategories: typeof productCategoriesContract;
   productInventories: typeof productInventoriesContract;
+  productLabels: typeof productLabelsContract;
   products: typeof productsContract;
   recordTypes: typeof recordTypesContract;
   roles: typeof rolesContract;
@@ -193,6 +195,7 @@ export const coreContract: CoreContract = {
   plugins: pluginsContract,
   productCategories: productCategoriesContract,
   productInventories: productInventoriesContract,
+  productLabels: productLabelsContract,
   products: productsContract,
   recordTypes: recordTypesContract,
   roles: rolesContract,

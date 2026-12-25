@@ -34,6 +34,7 @@ import {
   productInventoriesRouter,
   productsRouter,
 } from '~/modules/products/products.router';
+import { productLabelsRouter } from '~/modules/products/productLabels.router';
 import { stockLotsRouter, stockMovesRouter } from '~/modules/stock/stock.router';
 import { banksRouter } from '~/modules/banks/banks.router';
 import { integrationsRouter } from '~/modules/integrations/integrations.router';
@@ -105,6 +106,7 @@ export const coreRouter = unscoped.router({
   ebarimt: ebarimtRouter,
   productCategories: productCategoriesRouter,
   productInventories: productInventoriesRouter,
+  productLabels: productLabelsRouter,
   stockLots: stockLotsRouter,
   stockMoves: stockMovesRouter,
   products: productsRouter,

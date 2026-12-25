@@ -1,14 +1,23 @@
-import { IconCategory, IconHierarchy2, IconTag } from '@tabler/icons-react';
+import { IconBarcode, IconCategory, IconHierarchy2, IconTag } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppSettingsLayout } from '~/components/AppSettingsLayout';
 import { paths } from '~/lib/paths';
 import { TagsSettingsPage } from '~/modules/settings/tags/TagsSettingsPage';
+import { lazyNamed } from '~/lib/lazyNamed';
+import { useCanManageProducts } from '../useProducts';
 import { CategoriesPage } from './CategoriesPage';
+
+// With the barcode drawing, only when opened.
+const LabelSettingsPage = lazyNamed(
+  () => import('../labels/LabelSettingsPage'),
+  'LabelSettingsPage',
+);
 
 /** Products › Settings, as Contacts keeps its own: "Exit settings" goes back to the catalog. */
 const ProductsSettingsLayout = () => {
   const { t } = useTranslation('product');
+  const manage = useCanManageProducts();
   const { t: sidebarT } = useTranslation('common', { keyPrefix: 'sidebar' });
 
   return (
@@ -28,13 +37,22 @@ const ProductsSettingsLayout = () => {
           icon: IconHierarchy2,
         },
         { name: sidebarT('tags', 'Tags'), to: paths.products.tags, icon: IconTag },
+        ...(manage
+          ? [
+              {
+                name: t('settings.labels', 'Barcode labels'),
+                to: paths.products.labels,
+                icon: IconBarcode,
+              },
+            ]
+          : []),
       ]}
     />
   );
 };
 
 /**
- * Everything under `/products/settings/*`: categories and tags; product fields are in the Data
+ * Everything under `/products/settings/*`: categories, tags and barcode labels; product fields are in the Data
  * model.
  */
 export const ProductsSettingsRoutes = () => (
@@ -43,6 +61,7 @@ export const ProductsSettingsRoutes = () => (
       <Route index element={<Navigate to={paths.products.categories} replace />} />
       <Route path="categories" element={<CategoriesPage />} />
       <Route path="tags" element={<TagsSettingsPage type="product" />} />
+      <Route path="labels" element={<LabelSettingsPage />} />
       <Route path="*" element={<Navigate to={paths.products.categories} replace />} />
     </Route>
   </Routes>
