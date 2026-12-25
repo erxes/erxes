@@ -15,7 +15,11 @@ import { logger } from '~/logger';
 import { appLink } from '~/modules/email/email';
 import { publishCoreEvents } from '~/modules/events/events.service';
 import { test } from '~/modules/integrations/gateways/test';
-import { type CreateInvoiceInput, GatewayError } from '@erxes/plugin-sdk/integrations';
+import {
+  type CreateInvoiceInput,
+  GatewayError,
+  type GatewayInvoice,
+} from '@erxes/plugin-sdk/integrations';
 import { getOrganization } from '~/modules/organizations/organizations.service';
 import { gatewayAt, type GatewayRow, resolveGateway } from './gateways.service';
 import { resolveInvoiceLines } from './invoiceLines';
@@ -80,6 +84,31 @@ const openAtGateway = async (gateway: GatewayRow, input: CreateInvoiceInput) => 
   }
 };
 
+/** Withdraws the invoice from its gateway, best effort. */
+const withdraw = (gateway: GatewayRow, id: string, invoice: GatewayInvoice) =>
+  gatewayAt(gateway)
+    .then(({ payments, client }) => payments.cancel(client, invoice))
+    .catch((error: unknown) =>
+      log.warn({ invoice: id, err: error }, 'gateway could not cancel the invoice'),
+    );
+
+/** Whether the invoice may be stored; when that can't be read either, it may be, so it is kept. */
+const mayBeStored = (orgId: string, id: string) =>
+  withOrg(orgId, (tx) =>
+    tx
+      .select({ id: paymentInvoices.id })
+      .from(paymentInvoices)
+      .where(eq(paymentInvoices.id, id))
+      .limit(1),
+  ).then(
+    (rows) => rows.length > 0,
+    (error: unknown) => {
+      log.warn({ invoice: id, err: error }, 'could not read whether the invoice was stored');
+
+      return true;
+    },
+  );
+
 /** What creating an invoice needs before asking the gateway, or the invoice its dedupe key already made. */
 const prepareInvoice = (orgId: string, input: InvoiceInput) =>
   withOrg(orgId, async (tx) => {
@@ -101,7 +130,8 @@ const prepareInvoice = (orgId: string, input: InvoiceInput) =>
 /**
  * Opens an invoice with the gateway, then stores it. The gateway is asked
  * between two short scopes; two calls at once with one dedupe key both get
- * the invoice stored first. Call it outside any scope. Of an invoice points
+ * the invoice stored first, and the other's is withdrawn from the gateway, as
+ * is one that could not be stored. Call it outside any scope. Of an invoice points
  * paid part of (`pointsAmount`), the gateway collects the rest.
  */
 export const createInvoice = async (input: InvoiceInput) => {
@@ -113,9 +143,11 @@ export const createInvoice = async (input: InvoiceInput) => {
   const { gateway, id, lines, ebarimtId, currency, callbackUrl } = prepared;
   const pointsAmount = input.pointsAmount ?? null;
 
+  const amount = gatewayAmount({ amount: input.amount, pointsAmount });
+
   const created = await openAtGateway(gateway, {
     invoiceId: id,
-    amount: gatewayAmount({ amount: input.amount, pointsAmount }),
+    amount,
     currency,
     description: input.description,
     callbackUrl,
@@ -124,7 +156,17 @@ export const createInvoice = async (input: InvoiceInput) => {
     payerEmail: input.payerEmail,
   });
 
-  return withOrg(orgId, async (tx) => {
+  // The payer's part and the driver's own state; only the payer's part is shown.
+  const payment = { ...created.state, ...created.payment, returnUrl: input.returnUrl };
+
+  const unstored = () =>
+    withdraw(gateway, id, {
+      gatewayInvoiceId: created.gatewayInvoiceId,
+      amount,
+      state: payment,
+    });
+
+  const invoice = await withOrg(orgId, async (tx) => {
     const [row] = await tx
       .insert(paymentInvoices)
       .values({
@@ -139,8 +181,7 @@ export const createInvoice = async (input: InvoiceInput) => {
         currency,
         description: input.description,
         gatewayInvoiceId: created.gatewayInvoiceId,
-        // The payer's part and the driver's own state; only the payer's part is shown.
-        payment: { ...created.state, ...created.payment, returnUrl: input.returnUrl },
+        payment,
         expiresAt: sql`now() + make_interval(mins => ${input.expiresInMinutes})`,
         dedupeKey: input.dedupeKey ?? null,
         metadata: input.metadata ?? {},
@@ -169,7 +210,16 @@ export const createInvoice = async (input: InvoiceInput) => {
     await queueCheck(tx, row, 0);
 
     return shownInvoice(tx, row.id);
+  }).catch(async (error: unknown) => {
+    // The connection may have dropped after the commit: withdraw it only when surely not stored.
+    if (!(await mayBeStored(orgId, id))) await unstored();
+
+    throw error;
   });
+
+  if (invoice.id !== id) await unstored();
+
+  return invoice;
 };
 
 /**
@@ -211,17 +261,11 @@ export const cancelInvoice = async (id: string) => {
     throw fail('NOT_PENDING', `The invoice is ${invoice.status}`);
   }
 
-  await gatewayAt(gateway)
-    .then(({ payments, client }) =>
-      payments.cancel(client, {
-        gatewayInvoiceId: invoice.gatewayInvoiceId ?? '',
-        amount: gatewayAmount(invoice),
-        state: invoice.payment,
-      }),
-    )
-    .catch((error: unknown) =>
-      log.warn({ invoice: id, err: error }, 'gateway could not cancel the invoice'),
-    );
+  await withdraw(gateway, id, {
+    gatewayInvoiceId: invoice.gatewayInvoiceId ?? '',
+    amount: gatewayAmount(invoice),
+    state: invoice.payment,
+  });
 
   return withOrg(requestOrgId(), async (tx) => {
     const [cancelled] = await tx
