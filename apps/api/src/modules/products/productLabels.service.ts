@@ -1,14 +1,12 @@
-import type { ProductLabelSettings } from '@erxes/core-contract';
+import { LABELS_MAX, type ProductLabelSettings } from '@erxes/core-contract';
 import { caller, type Db, productLabelSettings, products } from '@erxes/core-db';
 import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { fail } from '~/http/errors';
 import { oneRow } from '~/lib/rows';
 import { unique } from '~/lib/contacts';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { barcodesColumn } from './productBarcodes';
-
-/** The most labels one print lists. */
-const LABELS_MAX = 5000;
 
 const DEFAULTS: ProductLabelSettings = {
   style: 'barcode',
@@ -57,7 +55,14 @@ export const listLabels = async (client: Db, ids: string[]) => {
       ),
     )
     .orderBy(asc(products.code), asc(products.createdAt), asc(products.id))
-    .limit(LABELS_MAX);
+    .limit(LABELS_MAX + 1);
+
+  if (rows.length > LABELS_MAX) {
+    throw fail(
+      'LIMIT_EXCEEDED',
+      `These products have more than ${LABELS_MAX} variants. Select fewer and print again.`,
+    );
+  }
 
   const byId = new Map(rows.map((row) => [row.id, row]));
 

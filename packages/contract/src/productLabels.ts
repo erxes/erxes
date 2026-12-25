@@ -3,10 +3,10 @@ import { oc } from '@orpc/contract';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, readsByPost } from './common';
-import { COMMON_ERRORS } from './errors';
-import { LABEL_PRODUCTS_MAX, labelFits } from './labelSize';
+import { COMMON_ERRORS, ERRORS } from './errors';
+import { LABEL_PRODUCTS_MAX, LABELS_MAX, labelFits } from './labelSize';
 
-const base = oc.errors(COMMON_ERRORS);
+const base = oc.errors({ ...COMMON_ERRORS, LIMIT_EXCEEDED: ERRORS.LIMIT_EXCEEDED });
 
 /** A product as its label prints it. */
 export const ProductLabel = createSelectSchema(products, {
@@ -68,10 +68,10 @@ export const productLabelsContract = {
       spec: readsByPost,
       summary: 'List products as labels',
       description:
-        'What to print for these products, in the order asked, each once. An item with variants gives its active variants, by code, and itself only when it has a barcode of its own',
+        'What to print for these products, in the order asked, each once. An item with variants gives its active variants, by code, and itself only when it has a barcode of its own. 400 LIMIT_EXCEEDED past 5000 labels',
     })
     .input(z.object({ ids: z.array(Id).min(1).max(LABEL_PRODUCTS_MAX) }))
-    .output(z.object({ data: z.array(ProductLabel).max(5000) })),
+    .output(z.object({ data: z.array(ProductLabel).max(LABELS_MAX) })),
   settings: base
     .route({
       method: 'GET',

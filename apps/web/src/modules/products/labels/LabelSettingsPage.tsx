@@ -145,7 +145,8 @@ const SettingsForm = ({ saved }: { saved: ProductLabelSettings }) => {
 
   return (
     <div className="grid gap-6 p-6 xl:grid-cols-5">
-      <div className="min-w-0 space-y-6 xl:col-span-3">
+      {/* Nothing changes while it saves: what is saved replaces the form. */}
+      <div inert={save.isPending} className="min-w-0 space-y-6 xl:col-span-3">
         <p className="text-sm text-muted-foreground">{t('settings.intro')}</p>
         <FormSection title={t('style')} description={t('settings.style-hint')}>
           <StyleField settings={draft} onChange={change} />

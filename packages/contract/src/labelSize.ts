@@ -9,6 +9,9 @@ export const MIN_LABEL_MM = { width: 15, height: 10 } as const;
 /** The most products one label print takes. */
 export const LABEL_PRODUCTS_MAX = 1000;
 
+/** The most labels one print has, variants and copies counted. */
+export const LABELS_MAX = 5000;
+
 type LabelPaper = Omit<ProductLabelSettings, 'style' | 'showName' | 'showPrice' | 'showCode'>;
 
 /** One label's size in millimetres: the roll's, or what the margins and gaps leave of an A4 page. */

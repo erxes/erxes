@@ -52,17 +52,21 @@ const ProductsSettingsLayout = () => {
 };
 
 /**
- * Everything under `/products/settings/*`: categories, tags and barcode labels; product fields are in the Data
- * model.
+ * Everything under `/products/settings/*`: categories, tags and, for members who manage products,
+ * barcode labels; product fields are in the Data model.
  */
-export const ProductsSettingsRoutes = () => (
-  <Routes>
-    <Route element={<ProductsSettingsLayout />}>
-      <Route index element={<Navigate to={paths.products.categories} replace />} />
-      <Route path="categories" element={<CategoriesPage />} />
-      <Route path="tags" element={<TagsSettingsPage type="product" />} />
-      <Route path="labels" element={<LabelSettingsPage />} />
-      <Route path="*" element={<Navigate to={paths.products.categories} replace />} />
-    </Route>
-  </Routes>
-);
+export const ProductsSettingsRoutes = () => {
+  const manage = useCanManageProducts();
+
+  return (
+    <Routes>
+      <Route element={<ProductsSettingsLayout />}>
+        <Route index element={<Navigate to={paths.products.categories} replace />} />
+        <Route path="categories" element={<CategoriesPage />} />
+        <Route path="tags" element={<TagsSettingsPage type="product" />} />
+        {manage && <Route path="labels" element={<LabelSettingsPage />} />}
+        <Route path="*" element={<Navigate to={paths.products.categories} replace />} />
+      </Route>
+    </Routes>
+  );
+};

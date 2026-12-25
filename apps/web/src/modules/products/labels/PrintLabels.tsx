@@ -1,158 +1,21 @@
 import type { ProductLabel, ProductLabelSettings } from '@erxes/core-contract';
-import { LABEL_PRODUCTS_MAX, labelSizeOf } from '@erxes/core-contract';
+import { LABEL_PRODUCTS_MAX, LABELS_MAX, labelSizeOf } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconPrinter } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Button,
-  Dialog,
-  Input,
-  Label,
-  type PrintProductLabelsProps,
-  printHtml,
-  ScrollArea,
-  Select,
-  useMoney,
-} from 'erxes-ui';
+import { Button, Dialog, Input, Label, type PrintProductLabelsProps, printHtml } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QueryState } from '~/components/QueryState';
-import { fileDownloadUrl } from '~/lib/files';
 import { paths } from '~/lib/paths';
 import { useCanManageProducts } from '../useProducts';
-import { barcodeFormat } from './barcode';
 import { useLabelsT } from './i18n';
 import { PaperField, SizeField, StyleField } from './LabelFields';
-import { labelPage, type PrintedLabel, stickersOf, tooThin } from './labelPage';
+import { labelPage, stickersOf } from './labelPage';
 import { LabelPreview } from './LabelPreview';
+import { ProductList } from './ProductList';
 import { useLabelSettings } from './useLabelSettings';
-
-const COPIES_MAX = 999;
-
-/** What the member picked for one product; the first barcode, once, until then. */
-interface Pick {
-  barcode?: string;
-  copies?: number;
-}
-
-/** The text's words, lower case, with a space around each: ` white shirt m `. */
-const wordsOf = (text: string) =>
-  ` ${text
-    .toLowerCase()
-    .split(/[\s,;:/()-]+/)
-    .join(' ')} `;
-
-/** The product's name, with the options that set a variant apart when the name leaves them out. */
-const nameOf = ({ name, variantOptions }: ProductLabel) => {
-  const words = wordsOf(name);
-
-  return [
-    name,
-    ...Object.values(variantOptions).filter((value) => !words.includes(wordsOf(value))),
-  ].join(', ');
-};
-
-const printableOf = (product: ProductLabel) =>
-  product.barcodes.filter((barcode) => barcodeFormat(barcode));
-
-/** One product: its name, the barcode that prints and how many copies, or why it is skipped. */
-const ProductRow = ({
-  product,
-  pick,
-  width,
-  onPick,
-}: {
-  product: ProductLabel;
-  pick: Pick;
-  width: number;
-  onPick: (pick: Pick) => void;
-}) => {
-  const t = useLabelsT();
-  const name = nameOf(product);
-  const barcodes = printableOf(product);
-  const barcode = pick.barcode ?? barcodes[0];
-
-  return (
-    <li className="flex items-center gap-3 py-1.5 text-sm">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{name}</p>
-        {!barcode && (
-          <p className="text-xs text-muted-foreground">
-            {product.barcodes.length ? t('unreadable') : t('no-barcode')}
-          </p>
-        )}
-        {barcode && barcodes.length === 1 && (
-          <p className="truncate font-mono text-xs text-muted-foreground">{barcode}</p>
-        )}
-        {barcode && barcodes.length > 1 && (
-          <Select value={barcode} onValueChange={(next) => onPick({ ...pick, barcode: next })}>
-            <Select.Trigger variant="bordered" aria-label={t('barcode-of', { name })}>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Content>
-              {barcodes.map((item) => (
-                <Select.Item key={item} value={item}>
-                  {item}
-                </Select.Item>
-              ))}
-            </Select.Content>
-          </Select>
-        )}
-        {barcode && tooThin(barcode, width) && (
-          <p className="text-xs text-warning-text">{t('too-thin')}</p>
-        )}
-      </div>
-      {barcode && (
-        <Input.Number
-          aria-label={t('copies-of', { name })}
-          value={pick.copies ?? 1}
-          min={0}
-          max={COPIES_MAX}
-          scale={0}
-          className="w-16 flex-none"
-          onChange={(copies) => onPick({ ...pick, copies: copies || 0 })}
-        />
-      )}
-    </li>
-  );
-};
-
-/** The products picked, each with its copies. */
-const ProductList = ({
-  products,
-  picks,
-  width,
-  onPick,
-}: {
-  products: ProductLabel[];
-  picks: Record<string, Pick>;
-  width: number;
-  onPick: (id: string, pick: Pick) => void;
-}) => {
-  const t = useLabelsT();
-
-  return (
-    <div>
-      <div className="flex justify-between border-b pb-1 text-xs text-muted-foreground">
-        <span>{t('product')}</span>
-        <span className="w-16">{t('copies')}</span>
-      </div>
-      <ScrollArea className="h-56">
-        <ul className="divide-y pr-2">
-          {products.map((product) => (
-            <ProductRow
-              key={product.id}
-              product={product}
-              pick={picks[product.id] ?? {}}
-              width={width}
-              onPick={(pick) => onPick(product.id, pick)}
-            />
-          ))}
-        </ul>
-      </ScrollArea>
-    </div>
-  );
-};
+import { type LabelPick, usePrinted } from './usePrinted';
 
 /** The first free sticker of the first A4 sheet. */
 const StartField = ({
@@ -184,27 +47,6 @@ const StartField = ({
   );
 };
 
-/** What prints: each product with a barcode, as its row says. */
-const usePrinted = (products: ProductLabel[], picks: Record<string, Pick>): PrintedLabel[] => {
-  const money = useMoney();
-
-  return products.flatMap((product) => {
-    const pick = picks[product.id];
-    const barcode = pick?.barcode ?? printableOf(product)[0];
-
-    if (!barcode) return [];
-
-    return {
-      name: nameOf(product),
-      code: product.code,
-      price: money(product.price, product.currency),
-      imageUrl: product.imageId && fileDownloadUrl(product.imageId),
-      barcode,
-      copies: pick?.copies ?? 1,
-    };
-  });
-};
-
 const PrintFooter = ({
   count,
   onPrint,
@@ -216,6 +58,7 @@ const PrintFooter = ({
 }) => {
   const t = useLabelsT();
   const manage = useCanManageProducts();
+  const tooMany = count > LABELS_MAX;
 
   return (
     <Dialog.Footer className="items-center">
@@ -228,10 +71,15 @@ const PrintFooter = ({
           {t('defaults')}
         </Link>
       )}
+      {tooMany && (
+        <p role="alert" className="text-xs text-destructive-text">
+          {t('too-many-labels', { max: LABELS_MAX })}
+        </p>
+      )}
       <Button variant="outline" onClick={onDone}>
         {t('cancel')}
       </Button>
-      <Button disabled={!count} onClick={onPrint}>
+      <Button disabled={!count || tooMany} onClick={onPrint}>
         <IconPrinter />
         {t('print', { count })}
       </Button>
@@ -252,7 +100,7 @@ const PrintForm = ({
   const [changes, setChanges] = useState<Partial<ProductLabelSettings>>({});
   const settings = { ...defaults, ...changes };
   const [start, setStart] = useState(1);
-  const [picks, setPicks] = useState<Record<string, Pick>>({});
+  const [picks, setPicks] = useState<Record<string, LabelPick>>({});
   const labels = usePrinted(products, picks);
   const count = labels.reduce((total, label) => total + label.copies, 0);
   const { width } = labelSizeOf(settings);
@@ -262,7 +110,8 @@ const PrintForm = ({
   const change = (next: Partial<ProductLabelSettings>) =>
     setChanges((current) => ({ ...current, ...next }));
 
-  const pickFor = (id: string, pick: Pick) => setPicks((current) => ({ ...current, [id]: pick }));
+  const pickFor = (id: string, pick: LabelPick) =>
+    setPicks((current) => ({ ...current, [id]: pick }));
 
   return (
     <>
