@@ -1,13 +1,11 @@
-import type { ChatCategory, ChatChannel } from '@erxes/core-contract';
+import type { ChatCategory } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import {
   IconArrowDown,
   IconArrowUp,
-  IconCheck,
   IconChevronDown,
   IconDots,
   IconFolderPlus,
-  IconFolderX,
   IconPencil,
   IconTrash,
 } from '@tabler/icons-react';
@@ -108,67 +106,6 @@ export const CategoryNameDialog = ({
         </form>
       </Dialog.Content>
     </Dialog>
-  );
-};
-
-/** A conversation's menu in the list: which of the member's categories it's filed under. */
-export const MoveToCategory = ({
-  channel,
-  categories,
-  onNew,
-}: {
-  channel: ChatChannel;
-  categories: ChatCategory[];
-  onNew: () => void;
-}) => {
-  const { t } = useTranslation('chat');
-  const { refresh, failed } = useChatAction();
-  const current = channel.membership?.categoryId ?? null;
-
-  const file = useMutation(
-    orpc.chat.updateMembership.mutationOptions({ onSuccess: refresh, onError: failed }),
-  );
-
-  if (!channel.membership) return null;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger
-        render={
-          <Sidebar.MenuAction
-            showOnHover
-            aria-label={t('conversation-menu', 'Conversation menu')}
-          />
-        }
-      >
-        <IconDots />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" className="min-w-52">
-        <DropdownMenu.Label>{t('move-to', 'Move to category')}</DropdownMenu.Label>
-        {categories.map((category) => (
-          <DropdownMenu.Item
-            key={category.id}
-            onClick={() => file.mutate({ id: channel.id, categoryId: category.id })}
-          >
-            <IconCheck className={cn('size-4', category.id !== current && 'invisible')} />
-            {category.name}
-          </DropdownMenu.Item>
-        ))}
-        <DropdownMenu.Item onClick={onNew}>
-          <IconFolderPlus className="size-4" />
-          {t('new-category-dots', 'New category…')}
-        </DropdownMenu.Item>
-        {current && (
-          <>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item onClick={() => file.mutate({ id: channel.id, categoryId: null })}>
-              <IconFolderX className="size-4" />
-              {t('remove-from-category', 'Take out of the category')}
-            </DropdownMenu.Item>
-          </>
-        )}
-      </DropdownMenu.Content>
-    </DropdownMenu>
   );
 };
 

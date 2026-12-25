@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id, listOf } from './common';
 import { DataExtensionValuesInput } from './dataExtensionValues';
+import { ERRORS } from './errors';
 import { CustomerPoints } from './loyalty';
 import {
   addressWith,
@@ -13,6 +14,11 @@ import {
   CustomerProfileFields,
   CustomerSession,
 } from './customerAuthShapes';
+
+/** The largest picture a customer uploads. */
+export const CUSTOMER_PICTURE_MAX_MB = 10;
+
+const { FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED } = ERRORS;
 
 /**
  * The signed-in customer (`Authorization: Bearer` with a customer access token), with the token of
@@ -36,6 +42,17 @@ export const customerAccountContract = {
         'Change name, picture, birth date or the fields customers fill in (`null` clears one). 400 INVALID_FIELD',
     })
     .input(CustomerProfileFields.extend({ values: DataExtensionValuesInput.optional() }))
+    .output(CustomerProfile),
+  setPicture: base
+    .errors({ FILE_TOO_LARGE, FILE_TYPE_NOT_ALLOWED })
+    .route({
+      method: 'POST',
+      path: '/portal/me/picture',
+      summary: 'Upload my picture',
+      description:
+        "Upload the customer's picture as `multipart/form-data` with a `file` field: PNG, JPEG, GIF or WebP, up to 10 MB (less if the organisation's upload settings say so), sent with a `Content-Length`. It replaces the one before; `PATCH /portal/me` with `avatarUrl: null` clears it. The profile's `avatarUrl` opens with no sign-in. 400 FILE_TOO_LARGE / FILE_TYPE_NOT_ALLOWED",
+    })
+    .input(z.object({ file: z.file() }))
     .output(CustomerProfile),
   points: base
     .route({

@@ -7,11 +7,10 @@ import {
   plugins,
   runAs,
   system,
-  usedTokens,
   withOrg,
   withSystem,
 } from '@erxes/core-db';
-import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
@@ -352,10 +351,6 @@ export const refreshAllEntitlements = async () => {
       .catch((error: unknown) =>
         log.warn({ org: org.id, err: error }, 'entitlement refresh failed'),
       ),
-  );
-
-  await withSystem('saas: used tokens', (tx) =>
-    tx.delete(usedTokens).where(lt(usedTokens.expiresAt, sql`now()`)),
   );
 
   return refreshed;

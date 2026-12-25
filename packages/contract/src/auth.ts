@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Appearance, appearanceContract } from './authAppearance';
 import { base } from './authBase';
+import { organizationsContract } from './authOrganizations';
 import { twoFactorContract } from './authTwoFactor';
 import { workspaceContract } from './authWorkspace';
 import { isoDate } from './common';
@@ -186,6 +187,7 @@ export const authContract = {
     .output(Session),
   ...twoFactorContract,
   ...workspaceContract,
+  ...organizationsContract,
   ...appearanceContract,
   signOutEverywhere: base
     .route({

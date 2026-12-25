@@ -182,10 +182,18 @@ const SignInForm = ({ onChallenge }: { onChallenge: (challenge: string) => void 
   );
 };
 
+/** `/#two-factor=`: opened from another of the member's organisations, this account owes its code. */
+const switchChallenge = () => new URLSearchParams(window.location.hash.slice(1)).get('two-factor');
+
 /** The step the member is on: email and password (or a sign-in provider's form), then two-step sign-in's code. */
 const SignInSteps = () => {
-  const [challenge, setChallenge] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState(switchChallenge);
   const [provider, setProvider] = useState<Provider | null>(null);
+
+  // Read once: a reload or a shared address must not bring the step back.
+  useEffect(() => {
+    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
 
   if (challenge) return <TwoFactorStep challenge={challenge} onBack={() => setChallenge(null)} />;
 

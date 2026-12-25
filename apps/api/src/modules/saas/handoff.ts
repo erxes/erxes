@@ -1,4 +1,4 @@
-import { organizations, runAs, usedTokens, users, withOrg, withSystem } from '@erxes/core-db';
+import { organizations, runAs, users, withOrg, withSystem } from '@erxes/core-db';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { jwtVerify } from 'jose';
@@ -9,6 +9,7 @@ import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { asMember } from '~/modules/auth/account.service';
 import { subdomainFromHost } from '~/modules/auth/auth.service';
+import { spendToken } from '~/modules/auth/usedTokens';
 
 /** erxes.io's claims; a claim of the wrong type makes it not a sign-in link. */
 const HandoffClaims = z.object({
@@ -37,18 +38,9 @@ const handoffOrganization = async (org: string | undefined, host: string | undef
 
 /** erxes.io's tokens carry no id: the token itself (hashed) is what can't be used twice. */
 const useOnce = async (token: string, exp: number) => {
-  const used = await withSystem('saas: hand-off', (tx) =>
-    tx
-      .insert(usedTokens)
-      .values({
-        jti: `saas:${sha256(token, 'base64url')}`,
-        expiresAt: new Date(exp * 1000),
-      })
-      .onConflictDoNothing()
-      .returning({ jti: usedTokens.jti }),
-  );
+  const first = await spendToken(`saas:${sha256(token, 'base64url')}`, exp);
 
-  if (!used.length) throw fail('TOKEN_USED', 'This sign-in link was already used');
+  if (!first) throw fail('TOKEN_USED', 'This sign-in link was already used');
 };
 
 /**

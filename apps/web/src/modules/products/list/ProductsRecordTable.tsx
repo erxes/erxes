@@ -9,6 +9,7 @@ import {
   useProducts,
   useProductsFilters,
 } from '../useProducts';
+import { ProductsCommandBar } from './ProductsCommandBar';
 import { useProductsColumns } from './productsColumns';
 
 /** No products at all yet: what the catalog is for. */
@@ -50,15 +51,18 @@ const useFiltered = () => {
 
 export const ProductsRecordTable = () => {
   const filtered = useFiltered();
+  const cursor = useProducts();
 
   return (
     <CursorRecordTable
-      cursor={useProducts()}
+      cursor={cursor}
       columns={useProductsColumns()}
-      stickyColumns={['more', 'image', 'name']}
+      stickyColumns={['more', 'checkbox', 'image', 'name']}
       tableId="products_record_table"
       recordType="product"
       empty={filtered ? <EmptyList /> : <NoProducts />}
-    />
+    >
+      <ProductsCommandBar rows={cursor.list} />
+    </CursorRecordTable>
   );
 };

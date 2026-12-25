@@ -1384,6 +1384,26 @@
         }
       }
     },
+    "organizations": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/auth/organizations"
+        }
+      }
+    },
+    "switchOrganization": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/auth/switch"
+        }
+      }
+    },
     "updateAppearance": {
       "~orpc": {
         "errorMap": {},
@@ -1780,6 +1800,26 @@
         }
       }
     },
+    "createGroup": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/groups"
+        }
+      }
+    },
+    "clear": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/channels/{id}/clear"
+        }
+      }
+    },
     "join": {
       "~orpc": {
         "errorMap": {},
@@ -1797,6 +1837,16 @@
         "route": {
           "method": "POST",
           "path": "/chat/channels/{id}/leave"
+        }
+      }
+    },
+    "people": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/people"
         }
       }
     },
@@ -1982,6 +2032,26 @@
         }
       }
     },
+    "shared": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/channels/{channelId}/shared"
+        }
+      }
+    },
+    "sharedCounts": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/channels/{channelId}/shared/counts"
+        }
+      }
+    },
     "search": {
       "~orpc": {
         "errorMap": {},
@@ -2113,6 +2183,68 @@
         "route": {
           "method": "DELETE",
           "path": "/chat/categories/{id}"
+        }
+      }
+    }
+  },
+  "chatCalls": {
+    "live": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/calls"
+        }
+      }
+    },
+    "start": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls"
+        }
+      }
+    },
+    "join": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/join"
+        }
+      }
+    },
+    "decline": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/decline"
+        }
+      }
+    },
+    "leave": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/leave"
+        }
+      }
+    },
+    "seen": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/seen"
         }
       }
     }
@@ -2815,6 +2947,16 @@
         "route": {
           "method": "PATCH",
           "path": "/portal/me"
+        }
+      }
+    },
+    "setPicture": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/me/picture"
         }
       }
     },
@@ -4577,6 +4719,38 @@
         "route": {
           "method": "POST",
           "path": "/product-inventories/increase"
+        }
+      }
+    }
+  },
+  "productLabels": {
+    "list": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/product-labels"
+        }
+      }
+    },
+    "settings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/product-labels/settings"
+        }
+      }
+    },
+    "saveSettings": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/product-labels/settings"
         }
       }
     }

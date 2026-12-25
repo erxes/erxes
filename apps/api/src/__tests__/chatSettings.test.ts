@@ -43,7 +43,7 @@ describe('chat settings', () => {
 
     await t.owner().chat.update({ id: lobby.id, isDefault: true });
 
-    const { data } = await t.member().chat.channels();
+    const { data } = await t.member().chat.channels({});
 
     expect(data.filter((channel) => channel.isDefault).map((channel) => channel.id)).toEqual([
       lobby.id,

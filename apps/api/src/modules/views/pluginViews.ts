@@ -1,5 +1,5 @@
 import type { ViewListType } from '@erxes/core-contract';
-import { companies, customers, type Db, views } from '@erxes/core-db';
+import { companies, customers, type Db, runAs, system, views } from '@erxes/core-db';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
@@ -21,12 +21,7 @@ export const listSharedViews = async (client: Db, recordType: ViewListType) => (
   ),
 });
 
-/**
- * The records among `recordIds` the view's filter and search match now: its list's own query
- * (`customerListWhere`, `companyListWhere`), narrowed to the ids. Only a shared view decides:
- * a member's own one may change at any time, unseen by the team.
- */
-export const viewMatches = async (
+const matchesOf = async (
   client: Db,
   { viewId, recordIds }: { viewId: string; recordIds: string[] },
 ) => {
@@ -78,3 +73,13 @@ export const viewMatches = async (
       );
   }
 };
+
+/**
+ * The records among `recordIds` the view's filter and search match now: its list's own query
+ * (`customerListWhere`, `companyListWhere`), narrowed to the ids. Only a shared view decides:
+ * a member's own one may change at any time, unseen by the team. The filter was checked against
+ * its author's permissions when it was saved, so it is read as core itself: by the plugin's own
+ * rights, a rule on another plugin's records (or its own) would be an unknown field.
+ */
+export const viewMatches = (client: Db, input: { viewId: string; recordIds: string[] }) =>
+  runAs(system('shared view match'), () => matchesOf(client, input));

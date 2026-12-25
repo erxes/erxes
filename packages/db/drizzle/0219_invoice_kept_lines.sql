@@ -1,0 +1,1 @@
+ALTER TABLE "core_payment_invoices" ADD COLUMN "kept_lines" jsonb;

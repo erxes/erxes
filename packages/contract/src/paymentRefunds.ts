@@ -2,6 +2,7 @@ import { paymentRefunds } from '@erxes/core-db/schema';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate } from './common';
+import { InvoiceLineInput } from './invoiceLines';
 import { PointsAmount } from './paymentInputs';
 import { DedupeKey } from './platform';
 
@@ -47,6 +48,12 @@ export const RefundRequest = z
     pointsAmount: PointsAmount.optional(),
     reason: z.string().trim().min(1).max(255),
     manual: z.boolean().default(false),
+    /**
+     * What the invoice still sells after this refund, adding up to what is left of its amount (400
+     * LINES_MISMATCH): its eBarimt receipt then lists only these. Left out, every line it sold
+     * stays on the receipt at its share of what is left.
+     */
+    lines: z.array(InvoiceLineInput).max(100).optional(),
     dedupeKey: DedupeKey.optional(),
   })
   .refine((refund) => refund.amount !== 0 || refund.pointsAmount !== undefined, {

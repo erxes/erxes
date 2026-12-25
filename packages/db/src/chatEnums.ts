@@ -2,7 +2,7 @@
 
 /**
  * `channel`: a named room members find and join; `direct`: two members (or one with an AI
- * employee); `group`: a direct conversation of three to nine members, with no name.
+ * employee); `group`: several members' own conversation, named or not.
  */
 export const CHAT_CHANNEL_KINDS = ['channel', 'direct', 'group'] as const;
 
@@ -39,11 +39,21 @@ export const CHAT_SYSTEM_LINES = [
   'removed',
   'renamed',
   'topic',
+  'photo',
   'archived',
   'restored',
   'bridged',
   'unbridged',
+  'call',
 ] as const;
+
+export const CHAT_CALL_KINDS = ['voice', 'video'] as const;
+
+/**
+ * Where someone stands in a call. `missed`: they never answered; `left`: they were in it, and may
+ * come back while it goes on.
+ */
+export const CHAT_CALL_STATES = ['ringing', 'joined', 'declined', 'left', 'missed'] as const;
 
 /** Where a message was written: in erxes, or in a bridged app. */
 export const CHAT_MESSAGE_SOURCES = ['erxes', 'slack', 'discord', 'telegram', 'webhook'] as const;
@@ -54,6 +64,9 @@ export const CHAT_MESSAGE_SOURCES = ['erxes', 'slack', 'discord', 'telegram', 'w
  * Teams, Google Chat, Zapier, n8n).
  */
 export const CHAT_BRIDGE_PROVIDERS = ['slack', 'discord', 'telegram', 'webhook'] as const;
+
+/** What a conversation's shared items are listed by. */
+export const CHAT_SHARED_KINDS = ['media', 'files', 'voice', 'links'] as const;
 
 /** Which way messages cross a bridge. */
 export const CHAT_BRIDGE_DIRECTIONS = ['both', 'inbound', 'outbound'] as const;

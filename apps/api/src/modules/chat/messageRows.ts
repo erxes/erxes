@@ -1,9 +1,10 @@
 import type { ChatPerson } from '@erxes/core-contract';
-import { chatMessages, chatReactions, type Db, users } from '@erxes/core-db';
+import { caller, chatMembers, chatMessages, chatReactions, type Db, users } from '@erxes/core-db';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { fail } from '~/http/errors';
 import { personJson } from './channelRows';
+import { quoteOf } from './messageBrief';
 
 const writer = alias(users, 'chat_writer');
 const replier = alias(users, 'chat_replier');
@@ -30,12 +31,20 @@ const repliersOf = () =>
         GROUP BY ${replies.userId} ORDER BY max(${replies.createdAt}) DESC LIMIT 5)) p
   ), '[]'::json) END`;
 
+/** Written after the caller last cleared the conversation for themselves. */
+export const stillShown = () =>
+  sql`NOT EXISTS (SELECT 1 FROM ${chatMembers}
+    WHERE ${chatMembers.channelId} = ${chatMessages.channelId}
+      AND ${chatMembers.userId} = ${caller('user').userId}
+      AND ${chatMembers.clearedAt} >= ${chatMessages.createdAt})`;
+
 /** Message rows as the API answers them: the writer, reactions and the thread's people. */
 export const selectMessages = (client: Db) =>
   client
     .select({
       ...getTableColumns(chatMessages),
       person: sql<ChatPerson | null>`CASE WHEN ${writer.id} IS NULL THEN NULL ELSE ${personJson(writer)} END`,
+      replyTo: quoteOf(),
       reactions: reactionsOf(),
       repliers: repliersOf(),
     })

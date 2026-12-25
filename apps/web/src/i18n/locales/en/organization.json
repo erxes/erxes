@@ -18,6 +18,9 @@
   "notch-march-8": "March 8",
   "notch-seasonal": "Seasonal",
   "version": "Version",
+  "home": "Home",
+  "switch-organization": "Switch organization",
+  "switch-failed": "Could not open the organization",
   "logout-failed": "Could not sign out",
   "logout-retry": "You are still signed in: try again."
 }

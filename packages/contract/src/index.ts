@@ -176,6 +176,10 @@ export * from './pluginTransfer';
 
 export * from './productInventories';
 
+export * from './productLabels';
+
+export * from './labelSize';
+
 export * from './products';
 
 export * from './productCategories';
@@ -205,6 +209,8 @@ export * from './tags';
 export * from './chat';
 
 export * from './chatBridges';
+
+export * from './chatCalls';
 
 export * from './chatCategories';
 

@@ -40,7 +40,8 @@ const MemberMenu = ({ channel, member }: { channel: ChatChannel; member: ChatCha
         <IconDots />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        {channel.kind === 'channel' &&
+        {channel.membership?.role !== 'member' &&
+          channel.kind !== 'direct' &&
           ROLES.filter((next) => next !== member.role).map((next) => (
             <DropdownMenu.Item
               key={next}
@@ -54,7 +55,7 @@ const MemberMenu = ({ channel, member }: { channel: ChatChannel; member: ChatCha
             variant="destructive"
             onClick={() => remove.mutate({ id: channel.id, userId: member.userId })}
           >
-            {t('remove-from-channel', 'Remove from channel')}
+            {t('remove-from-chat', 'Remove from the chat')}
           </DropdownMenu.Item>
         )}
       </DropdownMenu.Content>

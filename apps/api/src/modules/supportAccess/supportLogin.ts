@@ -5,7 +5,6 @@ import {
   organizations,
   runAs,
   supportVisits,
-  usedTokens,
   users,
   withOrg,
   withSystem,
@@ -21,6 +20,7 @@ import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { subdomainFromHost } from '~/modules/auth/auth.service';
+import { spendToken } from '~/modules/auth/usedTokens';
 import { visitInProgress } from './onVisit';
 import { supportAccessSettings, supportAvailable } from './visits';
 
@@ -64,15 +64,7 @@ const verifySupportLink = async (token: string, subdomain: string) => {
   if (claims.exp - claims.iat > TOKEN_SECONDS) return null;
 
   // One visit per link: a URL left in a log or a browser's history is already spent.
-  const used = await withSystem('support: link', (tx) =>
-    tx
-      .insert(usedTokens)
-      .values({ jti: `support:${claims.jti}`, expiresAt: new Date(claims.exp * 1000) })
-      .onConflictDoNothing()
-      .returning({ jti: usedTokens.jti }),
-  );
-
-  return used.length ? claims : null;
+  return (await spendToken(`support:${claims.jti}`, claims.exp)) ? claims : null;
 };
 
 /** Tagged so it never meets the admin's own account on the team. */

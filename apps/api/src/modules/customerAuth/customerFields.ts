@@ -5,6 +5,7 @@ import { findCustomer } from '~/modules/customers/customerRows';
 import { type DataFieldRow, fieldsOf } from '~/modules/dataExtensions/definitions';
 import { allValues } from '~/modules/dataExtensions/hostValues.service';
 import { prepareValues } from '~/modules/dataExtensions/values';
+import { portalPicture } from './customerPictures';
 
 const CUSTOMER = 'core.customer';
 
@@ -49,7 +50,11 @@ export const profileOf = async (tx: Db, customerId: string) => {
   const customer = await findCustomer(tx, customerId);
   const fields = await fieldsOf(tx, CUSTOMER);
 
-  return { ...customer, values: theirsOnly(fields, await allValues(tx, CUSTOMER, customerId)) };
+  return {
+    ...customer,
+    avatarUrl: await portalPicture(tx, customer.avatarUrl),
+    values: theirsOnly(fields, await allValues(tx, CUSTOMER, customerId)),
+  };
 };
 
 /** A customer's own value changes: a field not theirs is refused, the rest checked on write. */

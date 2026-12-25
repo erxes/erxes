@@ -121,6 +121,11 @@ export const config = {
      * names one (self-hosted single organisation, local development).
      */
     defaultSubdomain: env.DEFAULT_SUBDOMAIN,
+    /**
+     * Members move between the organisations that have their email without signing in again
+     * (a self-hosted group of companies). Never on SaaS, where organisations are strangers.
+     */
+    organizationSwitcher: (env.ORG_SWITCHER ?? false) && !env.SAAS,
     /** Failed sign-ins to one account within 15 minutes before owners hear about it. */
     failedSignInAlert: env.FAILED_SIGN_IN_ALERT,
     /**
@@ -194,6 +199,15 @@ export const config = {
       env.META_RELAY_URL && env.META_RELAY_KEY
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
+  },
+  chat: {
+    /** Cloudflare RealtimeKit, which carries voice and video calls; without its keys there are none. */
+    calls: {
+      apiUrl: 'https://api.cloudflare.com/client/v4',
+      accountId: env.CLOUDFLARE_REALTIME_ACCOUNT_ID,
+      appId: env.CLOUDFLARE_REALTIME_APP_ID,
+      token: env.CLOUDFLARE_REALTIME_TOKEN,
+    },
   },
   /**
    * SaaS (erxes.io): core reads each organisation's plugins, tiers and
