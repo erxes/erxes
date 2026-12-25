@@ -84,14 +84,25 @@ const appLimits = () => ({
   }),
 });
 
-/** The app's limits, on the database `configureDb()` set up. */
-export const createRateLimits = () => ({
+/** How members get in. */
+const signInLimits = () => ({
   /** Sign-in and first-run setup: 20 a minute per address. */
   signIn: rateLimit({
     windowSeconds: 60,
     max: 20,
     key: (req) => (req.method === 'POST' ? `auth:${ip(req)}` : null),
   }),
+  /** Links that open another of a member's organisations: 60 a minute per address (an office). */
+  organizationSwitch: rateLimit({
+    windowSeconds: 60,
+    max: 60,
+    key: (req) => `organization-switch:${ip(req)}`,
+  }),
+});
+
+/** The app's limits, on the database `configureDb()` set up. */
+export const createRateLimits = () => ({
+  ...signInLimits(),
   /**
    * Customer sign-in codes, asked for and typed: 10 a minute per address (the
    * codes themselves are limited per email and phone in the database).

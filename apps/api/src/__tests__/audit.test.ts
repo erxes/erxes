@@ -1,9 +1,17 @@
-import { withSystem } from '@erxes/core-db';
-import { sql } from 'drizzle-orm';
+import { withOrg, withSystem } from '@erxes/core-db';
+import { type SQL, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { lockOrganization } from '~/lib/locks';
 import { pruneAudit } from '~/modules/audit/audit.service';
 import { adminDb, dbError, useTestDatabase } from './db';
 import { useTwoOrgs } from './support';
+
+/** Runs a statement on a connection of its own, which gives up after a second behind a lock. */
+const soon = (statement: SQL) =>
+  adminDb().transaction(async (tx) => {
+    await tx.execute(sql`set local lock_timeout = '1s'`);
+    await tx.execute(statement);
+  });
 
 /** Who changed what: core and plugin entries, the hash chain, retention and exports. */
 describe('audit log', () => {
@@ -103,6 +111,25 @@ describe('audit log', () => {
       'Bat Dorj',
     );
     expect((await t.owner().audit.list({})).totalCapped).toBe(false);
+  });
+
+  it('takes a plugin entry while core changes who runs the organisation', async () => {
+    const { org } = t.ids;
+
+    await withOrg(org, async (tx) => {
+      await lockOrganization(tx);
+
+      // Waiting here, while core then waits for this entry's place in the log, is a deadlock.
+      await soon(
+        sql`select core_record_audit(${org}, 'hr', 'hr.salary.changed', ${t.ids.owner}, 'employee', 'e3', 'Tuya')`,
+      );
+      // Another change to who runs it still waits.
+      await expect(
+        soon(sql`select 1 from core_organizations where id = ${org} for no key update`),
+      ).rejects.toMatchObject({ cause: { code: '55P03' } });
+    });
+
+    expect((await t.owner().audit.list({ targetId: 'e3' })).data).toHaveLength(1);
   });
 
   it('lists plugin values that are not [before, after] as metadata', async () => {

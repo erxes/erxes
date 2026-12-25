@@ -50,6 +50,10 @@ const BLOCK_PARENTS = new Set([
   'column',
   'bulletList',
   'orderedList',
+  'table',
+  'tableRow',
+  'tableCell',
+  'tableHeader',
 ]);
 
 export const emailText = (node: EmailNode): string => {

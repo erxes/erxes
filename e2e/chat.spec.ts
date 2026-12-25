@@ -25,10 +25,11 @@ test('a member chats in a channel: sends, reacts, and replies in a thread', asyn
 
   await composer.fill('Ship it on **Friday**?');
   await composer.press('Enter');
-  await expect(dock.getByText('Ship it on')).toBeVisible();
-  await expect(composer).toHaveValue('');
 
   const message = dock.locator('[id^="message-"]').filter({ hasText: 'Ship it on' });
+
+  await expect(message).toBeVisible();
+  await expect(composer).toHaveValue('');
 
   await message.hover();
   await message.getByRole('button', { name: 'React with 👍' }).click();
