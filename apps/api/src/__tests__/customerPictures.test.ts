@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
+import { READ_CONTACTS } from './apiKeySupport';
 import { useCustomers } from './customerAuth.fixture';
 import { adminDb, useTestDatabase } from './db';
 
@@ -107,6 +108,30 @@ describe('customer pictures', () => {
     expect((await open(shared.avatarUrl)).status).toBe(200);
 
     await t.owner().customers.update({ id: other.id, avatarUrl: null });
+    expect((await open(shared.avatarUrl)).status).toBe(404);
+  });
+
+  it('counts companies, and contacts a limited API key can’t see', async () => {
+    const { me, customer } = await t.signedIn('limited-key@example.com');
+    const shared = await me.customerAccount.setPicture({ file: pngFile() });
+    const { avatarUrl } = await t.owner().customers.get({ id: customer.id });
+    const company = await t.owner().companies.create({ primaryName: 'Twins LLC', avatarUrl });
+
+    await t.owner().customers.update({ id: customer.id, ownerId: t.ids.owner });
+
+    const { key } = await t.owner().apiKeys.create({
+      ...READ_CONTACTS,
+      name: 'My contacts',
+      areas: { contacts: 'write' },
+      ownRecords: true,
+      lifetimeDays: 30,
+    });
+
+    // The key sees its owner's customer, not the company nobody owns.
+    await t.client(key).customers.update({ id: customer.id, avatarUrl: null });
+    expect((await open(shared.avatarUrl)).status).toBe(200);
+
+    await t.owner().companies.update({ id: company.id, avatarUrl: null });
     expect((await open(shared.avatarUrl)).status).toBe(404);
   });
 

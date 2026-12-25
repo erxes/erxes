@@ -227,6 +227,21 @@ describe('customer sign-in (decision 42)', { timeout: 300_000 }, () => {
     });
   });
 
+  it('signs a customer staff saved with a local number in to their own account by phone', async () => {
+    await t.owner().organizations.update({ country: 'MN' });
+
+    const borrower = await t.owner().customers.create({ firstName: 'Bold', phones: ['88776655'] });
+    const signedIn = await t.app().join('+97688776655', 'phone');
+
+    expect(signedIn).toMatchObject({
+      created: false,
+      customer: { id: borrower.id, firstName: 'Bold' },
+    });
+
+    await aMinuteLater();
+    expect((await t.app().signIn('+97688776655', 'phone')).customer.id).toBe(borrower.id);
+  });
+
   it('limits codes per address and requests per network address', async () => {
     const address = { kind: 'phone', value: '+97699112233' } as const;
     const { api } = t.app();
