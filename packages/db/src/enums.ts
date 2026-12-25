@@ -77,6 +77,12 @@ export const PRODUCT_STATUSES = ['active', 'archived'] as const;
 /** How a product's stock is told apart: not at all, by lot (a batch with its expiry), or by serial (one unit each). */
 export const STOCK_TRACKINGS = ['none', 'lot', 'serial'] as const;
 
+/** What a printed product label shows: its barcode, or its main image beside it. */
+export const PRODUCT_LABEL_STYLES = ['barcode', 'image'] as const;
+
+/** What labels print on: a label printer's roll, one label a page, or A4 sticker sheets. */
+export const PRODUCT_LABEL_PAPERS = ['roll', 'sheet'] as const;
+
 /** What global search finds in core: people (customers and leads), companies, products, team members, branches and departments. */
 export const SEARCH_RECORD_TYPES = ['customer', 'company', 'product', 'member', 'unit'] as const;
 

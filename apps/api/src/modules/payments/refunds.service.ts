@@ -1,4 +1,4 @@
-import type { RefundRequest } from '@erxes/core-contract';
+import type { InvoiceLine, RefundRequest } from '@erxes/core-contract';
 import { actorOf, caller, type Db, newId, paymentInvoices, paymentRefunds } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { wholeList } from '~/lib/keyset';
@@ -10,6 +10,7 @@ import { publishCoreEvents } from '~/modules/events/events.service';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
 import { eventPayload, type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
+import { resolveInvoiceLines } from './invoiceLines';
 import { pointsRefunded } from './pointsRefunded';
 
 const log = logger.child({ component: 'payments' });
@@ -85,9 +86,10 @@ const refundPlan = (
     throw fail('NOT_REFUNDABLE', 'Only what points paid is left: send pointsAmount');
   }
 
-  const full = money + points === left.money + left.points;
+  const kept = left.money + left.points - money - points;
+  const full = kept === 0;
 
-  if (input.manual || money === 0) return { money, points, full, paymentId: null };
+  if (input.manual || money === 0) return { money, points, kept, full, paymentId: null };
 
   if (!gateway) {
     throw fail(
@@ -115,7 +117,7 @@ const refundPlan = (
   if (!invoice.gatewayPaymentId)
     throw fail('NOT_REFUNDABLE', 'The gateway gave no payment id to refund');
 
-  return { money, points, full, paymentId: invoice.gatewayPaymentId };
+  return { money, points, kept, full, paymentId: invoice.gatewayPaymentId };
 };
 
 /** The gateway's refund; a refusal is the outcome, kept on the refund row. */
@@ -148,7 +150,7 @@ const applyRefund = async (
   client: Db,
   invoice: InvoiceRow,
   refund: RefundRow,
-  input: { full: boolean; reason: string },
+  input: { full: boolean; reason: string; keptLines: InvoiceLine[] | null },
 ) => {
   const back = refund.amount + (refund.pointsAmount ?? 0);
 
@@ -158,6 +160,7 @@ const applyRefund = async (
       .set({
         refundedAmount: sql`${paymentInvoices.refundedAmount} + ${back}`,
         status: input.full ? 'refunded' : 'paid',
+        ...(input.keptLines && { keptLines: input.keptLines }),
         updatedAt: sql`now()`,
       })
       .where(eq(paymentInvoices.id, invoice.id))
@@ -226,6 +229,9 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   const plan = refundPlan(invoice, gateway, input, await pointsBackOf(client, invoice.id));
 
+  // Checked before any money moves.
+  const keptLines = input.lines ? await resolveInvoiceLines(client, plan.kept, input.lines) : null;
+
   const outcome =
     plan.paymentId && gateway
       ? await gatewayRefund(invoice, gateway, {
@@ -257,7 +263,11 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
   );
 
   if (outcome.status !== 'failed')
-    await applyRefund(client, invoice, refund, { full: plan.full, reason: input.reason });
+    await applyRefund(client, invoice, refund, {
+      full: plan.full,
+      reason: input.reason,
+      keptLines,
+    });
 
   return { refund, invoice: await shownInvoice(client, invoice.id) };
 };

@@ -18,6 +18,9 @@
   "notch-march-8": "Март 8",
   "notch-seasonal": "Улирлын",
   "version": "Хувилбар",
+  "home": "Нүүр",
+  "switch-organization": "Байгууллага солих",
+  "switch-failed": "Байгууллагыг нээж чадсангүй",
   "logout-failed": "Гарч чадсангүй",
   "logout-retry": "Та нэвтэрсэн хэвээр байна: дахин оролдоно уу."
 }

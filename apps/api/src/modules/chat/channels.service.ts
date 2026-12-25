@@ -5,13 +5,14 @@ import { fail } from '~/http/errors';
 import { containsPattern } from '~/lib/keyset';
 import {
   channelFor,
-  joinedChannel,
+  type ChannelRow,
   listFindable,
   listMyChannels,
   MANAGE_ALL,
   managedChannel,
 } from './channelRows';
-import { activePeople, addPeople, assertAnotherOwner } from './members.service';
+import { assertPhoto } from './groups.service';
+import { activePeople, addPeople } from './members.service';
 import type { ChatInputs } from './inputs';
 import { systemLine } from './systemLines';
 
@@ -41,7 +42,7 @@ const joinDefault = async (client: Db) => {
     await client.insert(chatMembers).values({ channelId: found.id, userId }).onConflictDoNothing();
 };
 
-export const listChannels = async (client: Db) => {
+export const listChannels = async (client: Db, input: Inputs['channels']) => {
   const { userId } = caller('user');
 
   const [inDefault] = await client
@@ -53,7 +54,7 @@ export const listChannels = async (client: Db) => {
 
   if (!inDefault) await joinDefault(client);
 
-  return { data: await listMyChannels(client) };
+  return { data: await listMyChannels(client, input.hidden ?? false) };
 };
 
 export const browseChannels = async (client: Db, input: Inputs['browse']) => ({
@@ -111,14 +112,36 @@ const makeDefault = async (client: Db, id: string) => {
   await client.update(chatChannels).set({ isDefault: true }).where(eq(chatChannels.id, id));
 };
 
-export const updateChannel = async (
-  client: Db,
-  { id, isDefault, ...changes }: Inputs['update'],
-) => {
+/** A group has a name, topic, description and picture; who finds it and posts is a channel's. */
+const assertFits = (kind: ChannelRow['kind'], input: Inputs['update']) => {
+  if (kind === 'direct') throw fail('NOT_ALLOWED', 'Direct conversations have no settings');
+
+  const channelOnly =
+    input.visibility ?? input.posting ?? input.allowedRoles ?? input.isDefault ?? null;
+
+  if (kind === 'group' && channelOnly !== null)
+    throw fail('NOT_ALLOWED', 'Only channels are opened to the team or limited to roles');
+};
+
+/** The conversation's own lines about what changed. */
+const tellChanges = async (client: Db, channel: ChannelRow, changes: Partial<Inputs['update']>) => {
+  if (changes.name && changes.name !== channel.name)
+    await systemLine(client, channel.id, 'renamed', { body: changes.name });
+
+  if (changes.topic !== undefined && changes.topic !== channel.topic)
+    await systemLine(client, channel.id, 'topic', { body: changes.topic || '' });
+
+  if (changes.photoFileId !== undefined && changes.photoFileId !== channel.photoFileId)
+    await systemLine(client, channel.id, 'photo');
+};
+
+export const updateChannel = async (client: Db, input: Inputs['update']) => {
+  const { id, isDefault, ...changes } = input;
   const channel = await managedChannel(client, id);
 
-  if (channel.kind !== 'channel')
-    throw fail('NOT_ALLOWED', 'Direct conversations have no settings');
+  assertFits(channel.kind, input);
+
+  if (changes.photoFileId) await assertPhoto(client, changes.photoFileId);
 
   const becomesDefault = isDefault && !channel.isDefault;
 
@@ -142,12 +165,7 @@ export const updateChannel = async (
     .update(chatChannels)
     .set({ ...changes, updatedAt: new Date() })
     .where(eq(chatChannels.id, id));
-
-  if (changes.name && changes.name !== channel.name)
-    await systemLine(client, id, 'renamed', { body: changes.name });
-
-  if (changes.topic !== undefined && changes.topic !== channel.topic)
-    await systemLine(client, id, 'topic', { body: changes.topic || '' });
+  await tellChanges(client, channel, changes);
 
   return channelFor(client, id);
 };
@@ -238,22 +256,4 @@ export const joinChannel = async (client: Db, id: string) => {
   }
 
   return channelFor(client, id);
-};
-
-export const leaveChannel = async (client: Db, id: string) => {
-  const channel = await joinedChannel(client, id);
-  const { userId } = caller('user');
-
-  if (channel.isDefault) throw fail('DEFAULT_CHANNEL', 'Everyone stays in the default channel');
-
-  if (channel.kind === 'direct') throw fail('NOT_ALLOWED', 'Hide a direct conversation instead');
-
-  if (channel.membership?.role === 'owner') await assertAnotherOwner(client, id, userId);
-
-  await client
-    .delete(chatMembers)
-    .where(and(eq(chatMembers.channelId, id), eq(chatMembers.userId, userId)));
-  await systemLine(client, id, 'left');
-
-  return { ok: true as const };
 };

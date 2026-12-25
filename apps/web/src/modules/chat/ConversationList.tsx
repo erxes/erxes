@@ -1,22 +1,19 @@
 import type { ChatCategory, ChatChannel } from '@erxes/core-contract';
 import { memberQueries, orpc } from '@erxes/core-contract/client';
-import { IconCompass, IconPlus, IconUsersGroup } from '@tabler/icons-react';
+import { IconBellOff, IconCompass, IconPlus, IconUsersGroup } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { cn, IconTip, memberName, Sidebar } from 'erxes-ui';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserAvatar } from '~/components/UserAvatar';
-import {
-  CategoryNameDialog,
-  CategorySection,
-  MoveToCategory,
-  type Naming,
-  NewCategoryButton,
-} from './categories';
+import { fileDownloadUrl } from '~/lib/files';
+import { CategoryNameDialog, CategorySection, type Naming, NewCategoryButton } from './categories';
 import { ChannelIcon } from './ChannelIcon';
+import { ConversationMenu } from './ConversationMenu';
+import { HiddenChats } from './HiddenChats';
 import { useChatNav } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
-import { RowName, UnreadBadge } from './UnreadBadge';
+import { isMuted, RowName, UnreadBadge } from './UnreadBadge';
 import { channelTitle, useCategories, useChatAction } from './useChat';
 
 /** A person as a row's icon. The box gives an AI employee's 20px face an icon's width. */
@@ -27,6 +24,15 @@ const PersonMark = ({ person }: { person: ComponentProps<typeof PersonAvatar>['p
 );
 
 const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
+  if (channel.photoFileId)
+    return (
+      <UserAvatar
+        name={channelTitle(channel)}
+        src={fileDownloadUrl(channel.photoFileId)}
+        className="size-4 shrink-0"
+      />
+    );
+
   if (channel.kind === 'channel') return <ChannelIcon channel={channel} />;
 
   if (channel.kind === 'group') return <IconUsersGroup />;
@@ -43,7 +49,7 @@ const ConversationMark = ({ channel }: { channel: ChatChannel }) => {
 const byName = (a: ChatChannel, b: ChatChannel) => channelTitle(a).localeCompare(channelTitle(b));
 
 /**
- * The list's sections: starred first, then each of the member's categories (channels by name,
+ * The list's sections: pinned (`starred`) first, then each of the member's categories (channels by name,
  * then direct conversations), then the rest as Channels and Direct messages.
  */
 const grouped = (channels: ChatChannel[], categories: ChatCategory[]) => {
@@ -135,6 +141,12 @@ const ConversationRow = ({
         >
           {title}
         </RowName>
+        {isMuted(channel) && (
+          <IconBellOff
+            aria-label={t('muted', 'Muted')}
+            className="size-3.5 shrink-0 text-muted-foreground"
+          />
+        )}
       </Sidebar.MenuButton>
       <UnreadBadge channel={channel} className={BADGE} />
       {menu}
@@ -202,7 +214,7 @@ const AgentsSection = () => {
   );
 };
 
-/** The member's conversations: starred, channels, direct messages and AI employees. */
+/** The member's conversations: pinned, channels, direct messages and AI employees. */
 export const ConversationList = ({
   channels,
   onCreateChannel,
@@ -227,7 +239,7 @@ export const ConversationList = ({
       active={channel.id === channelId}
       onOpen={() => openChannel(channel.id)}
       menu={
-        <MoveToCategory
+        <ConversationMenu
           channel={channel}
           categories={categories}
           onNew={() => setNaming({ fileChannelId: channel.id })}
@@ -238,7 +250,9 @@ export const ConversationList = ({
 
   return (
     <>
-      {starred.length > 0 && <Section label={t('starred', 'Starred')}>{starred.map(row)}</Section>}
+      {starred.length > 0 && (
+        <Section label={t('pinned-chats', 'Pinned')}>{starred.map(row)}</Section>
+      )}
       <Categories
         categories={categories}
         filed={filed}
@@ -273,6 +287,7 @@ export const ConversationList = ({
       </Section>
       <AgentsSection />
       <NewCategoryButton onNew={() => setNaming({ fileChannelId: null })} />
+      <HiddenChats />
       {/* Keyed so each opening starts from its own name. */}
       <CategoryNameDialog
         key={naming && 'category' in naming ? naming.category.id : 'new'}

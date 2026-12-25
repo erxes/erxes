@@ -51,6 +51,8 @@ export interface GatewayInvoice {
   gatewayInvoiceId: string;
   amount: number;
   state: Record<string, unknown>;
+  /** Cancelled in core: `check` finds a payment already taken, and takes none itself. */
+  cancelled?: boolean;
 }
 
 export interface RefundInput {

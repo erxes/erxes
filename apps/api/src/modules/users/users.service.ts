@@ -1,6 +1,7 @@
 import type { CursorQuery, UserFields } from '@erxes/core-contract';
 import { caller, db, type Db, users } from '@erxes/core-db';
 import { and, eq, ilike, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
+import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { diffRows } from '~/lib/changes';
 import { keysetPage } from '~/lib/keyset';
@@ -124,6 +125,15 @@ const checkUserChange = async (
   if (!self) {
     assertTeamManager();
     await assertNotAbove(tx, target.role);
+  }
+
+  // Their email opens their accounts in other organisations here: nobody gives themselves another's.
+  if (
+    config.auth.organizationSwitcher &&
+    change.email !== undefined &&
+    change.email !== target.email
+  ) {
+    assertTeamManager();
   }
 
   // An owner's email is how they sign in: only owners change it.

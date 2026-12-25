@@ -215,4 +215,27 @@ describe('payments under concurrent calls', { timeout: 120_000 }, () => {
 
     expect((await t.hr().payments.getInvoice({ id })).status).toBe('cancelled');
   });
+
+  /**
+   * The status of an invoice that was paid without a callback, once its gateway answers again
+   * after being down since the invoice expired `days` ago.
+   */
+  const statusAfterOutage = async (reference: string, days: number) => {
+    const { id } = await t.hr().payments.createInvoice(order(reference));
+
+    await expiredFor(id, days * 24 * 60 * 60_000);
+    await setPayment(id, { testPaid: true, testCheckFails: true });
+    await check();
+    await setPayment(id, { testCheckFails: false });
+    await check();
+
+    const listed = await t.owner().payments.invoices({ referenceId: reference });
+
+    return listed.data.map((invoice) => invoice.status);
+  };
+
+  it('records a payment once its gateway answers within a week of the expiry, then gives up', async () => {
+    expect(await statusAfterOutage('o9', 6)).toEqual(['paid']);
+    expect(await statusAfterOutage('o14', 8)).toEqual(['pending']);
+  });
 });

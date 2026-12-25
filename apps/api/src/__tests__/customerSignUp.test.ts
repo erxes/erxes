@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { lastCode, useCustomers } from './customerAuth.fixture';
+import { aMinuteLater, lastCode, useCustomers } from './customerAuth.fixture';
 import { useTestDatabase } from './db';
 
 /** Sign-up forms, and the customer fields customers fill in themselves (decision 42). */
@@ -7,6 +7,34 @@ describe('customer sign-up', { timeout: 300_000 }, () => {
   useTestDatabase();
 
   const t = useCustomers();
+
+  it("opens nobody's records to a phone that is only a second number of two customers", async () => {
+    await t.owner().organizations.update({ country: 'MN' });
+
+    const wife = await t
+      .owner()
+      .customers.create({ firstName: 'Oyun', primaryPhone: '94440001', phones: ['94443322'] });
+
+    const husband = await t.owner().customers.create({
+      firstName: 'Ganbat',
+      primaryPhone: '94440002',
+      phones: ['+97694443322'],
+    });
+
+    const signedIn = await t.app().join('+97694443322', 'phone', { firstName: 'Ganbat' });
+
+    expect(signedIn.created).toBe(true);
+    expect([wife.id, husband.id]).not.toContain(signedIn.customer.id);
+
+    await aMinuteLater();
+    expect((await t.app().signIn('+97694443322', 'phone')).customer.id).toBe(signedIn.customer.id);
+
+    const son = await t
+      .owner()
+      .customers.create({ firstName: 'Temuulen', primaryPhone: '94440003', phones: ['94445566'] });
+
+    expect((await t.app().join('+97694445566', 'phone')).customer.id).toBe(son.id);
+  });
 
   // Before the next test adds a required field.
   it("keeps staff's data when a customer erxes knew signs up", async () => {
@@ -34,6 +62,43 @@ describe('customer sign-up', { timeout: 300_000 }, () => {
       created: false,
       customer: { id: known.id, firstName: 'Saraa', lastName: 'Gantulga' },
     });
+  });
+
+  it('turns a lead who signs up into a customer, once', async () => {
+    const owner = t.owner();
+    const address = { kind: 'email', value: 'lead@example.com' } as const;
+
+    const lead = await owner.customers.create({
+      firstName: 'Bold',
+      primaryEmail: address.value,
+      state: 'lead',
+    });
+
+    const { api } = t.app();
+
+    await api.customerAuth.signUp({ ...address, firstName: 'Bold' });
+
+    // Sending the code proves nothing yet.
+    expect((await owner.customers.get({ id: lead.id })).state).toBe('lead');
+
+    const confirmed = await api.customerAuth.confirmSignUp({
+      ...address,
+      code: await lastCode(address.value),
+    });
+
+    expect(confirmed).toMatchObject({ created: false, customer: { id: lead.id } });
+
+    const customer = await owner.customers.get({ id: lead.id });
+
+    expect(customer.state).toBe('customer');
+    expect(customer.convertedAt).not.toBeNull();
+
+    // Signing up again only signs in: a customer staff made a lead again stays one.
+    await owner.customers.update({ id: lead.id, state: 'lead' });
+    await aMinuteLater();
+    await api.customerAuth.signUp({ ...address, firstName: 'Bold' });
+    await api.customerAuth.confirmSignUp({ ...address, code: await lastCode(address.value) });
+    expect((await owner.customers.get({ id: lead.id })).state).toBe('lead');
   });
 
   it('checks the sign-up form against the fields customers may fill in', async () => {

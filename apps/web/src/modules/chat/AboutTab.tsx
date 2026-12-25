@@ -1,19 +1,10 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
-import {
-  IconArchive,
-  IconArrowBackUp,
-  IconDoorExit,
-  IconEyeOff,
-  IconHome,
-  IconTrash,
-} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, Label, Select, Textarea, useConfirm, useFormat } from 'erxes-ui';
+import { Button, Input, Label, Select, Textarea, useFormat } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCan } from '~/modules/auth/session';
-import { useChatNav } from './chatState';
+import { ConversationActions } from './ConversationActions';
 import { channelSlug } from './CreateChannelDialog';
 import { useChatAction } from './useChat';
 
@@ -22,35 +13,39 @@ const NOTIFY = ['all', 'mentions', 'none'] as const;
 const isNotify = (value: unknown): value is (typeof NOTIFY)[number] =>
   NOTIFY.some((level) => level === value);
 
-/** Name, topic and description: editable by those who run the channel. */
-const ChannelFields = ({ channel }: { channel: ChatChannel }) => {
+const wordsOf = ({ name, topic, description }: ChatChannel) => ({
+  name: name ?? '',
+  topic: topic ?? '',
+  description: description ?? '',
+});
+
+/** Name, topic and description: editable by those who run the channel, or anyone in a group. */
+const ConversationFields = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
   const ids = { name: useId(), topic: useId(), description: useId() };
   const { refresh, failed } = useChatAction();
-
-  const [draft, setDraft] = useState({
-    name: channel.name ?? '',
-    topic: channel.topic ?? '',
-    description: channel.description ?? '',
-  });
+  const saved = wordsOf(channel);
+  const [draft, setDraft] = useState(saved);
 
   const update = useMutation(
     orpc.chat.update.mutationOptions({ onSuccess: refresh, onError: failed }),
   );
 
   const editable = channel.canManage && !channel.archivedAt;
+  // A group may go without a name: it reads as its people then.
+  const nameless = channel.kind === 'group' && !channel.name;
 
   const changed =
-    draft.name !== (channel.name ?? '') ||
-    draft.topic !== (channel.topic ?? '') ||
-    draft.description !== (channel.description ?? '');
+    draft.name !== saved.name ||
+    draft.topic !== saved.topic ||
+    draft.description !== saved.description;
 
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        update.mutate({ id: channel.id, ...draft });
+        update.mutate({ id: channel.id, ...draft, name: draft.name || undefined });
       }}
     >
       <div className="flex flex-col gap-1.5">
@@ -59,7 +54,12 @@ const ChannelFields = ({ channel }: { channel: ChatChannel }) => {
           id={ids.name}
           value={draft.name}
           disabled={!editable || channel.isDefault}
-          onChange={(event) => setDraft({ ...draft, name: channelSlug(event.target.value) })}
+          onChange={({ target }) =>
+            setDraft({
+              ...draft,
+              name: channel.kind === 'channel' ? channelSlug(target.value) : target.value,
+            })
+          }
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -87,7 +87,7 @@ const ChannelFields = ({ channel }: { channel: ChatChannel }) => {
           type="submit"
           size="sm"
           className="self-end"
-          disabled={update.isPending || !draft.name}
+          disabled={update.isPending || (!draft.name.trim() && !nameless)}
         >
           {t('save', 'Save')}
         </Button>
@@ -136,127 +136,6 @@ const NotifyChoice = ({ channel }: { channel: ChatChannel }) => {
   );
 };
 
-/** Makes a public channel the one everyone is in: for members who manage chat. */
-const MakeDefault = ({ channel }: { channel: ChatChannel }) => {
-  const { t } = useTranslation('chat');
-  const can = useCan();
-  const { confirm } = useConfirm();
-  const { refresh, failed } = useChatAction();
-
-  const update = useMutation(
-    orpc.chat.update.mutationOptions({ onSuccess: refresh, onError: failed }),
-  );
-
-  const offered =
-    channel.kind === 'channel' &&
-    channel.visibility === 'public' &&
-    !channel.isDefault &&
-    !channel.archivedAt &&
-    can('chat.manage');
-
-  if (!offered) return null;
-
-  return (
-    <Button
-      variant="ghost"
-      className="justify-start"
-      disabled={update.isPending}
-      onClick={() =>
-        void confirm({
-          message: t(
-            'make-default-confirm',
-            'Make #{{name}} the default channel? Everyone joins it the next time they open chat, and nobody can leave it.',
-            { name: channel.name },
-          ),
-        }).then(() => update.mutate({ id: channel.id, isDefault: true }))
-      }
-    >
-      <IconHome />
-      {t('make-default', 'Make it the default channel')}
-    </Button>
-  );
-};
-
-/** Leaving, hiding, archiving and deleting, each where it applies. */
-const ChannelActions = ({ channel }: { channel: ChatChannel }) => {
-  const { t } = useTranslation('chat');
-  const { home } = useChatNav();
-  const { confirm } = useConfirm();
-  const { refresh, failed } = useChatAction();
-
-  const away = () => {
-    void refresh();
-    home();
-  };
-
-  const options = { onError: failed };
-  const leave = useMutation(orpc.chat.leave.mutationOptions({ ...options, onSuccess: away }));
-
-  const hide = useMutation(
-    orpc.chat.updateMembership.mutationOptions({ ...options, onSuccess: away }),
-  );
-
-  const archive = useMutation(
-    orpc.chat.archive.mutationOptions({ ...options, onSuccess: refresh }),
-  );
-
-  const remove = useMutation(orpc.chat.remove.mutationOptions({ ...options, onSuccess: away }));
-  const isChannel = channel.kind === 'channel';
-
-  return (
-    <div className="flex flex-col gap-1">
-      <MakeDefault channel={channel} />
-      {isChannel && channel.membership && !channel.isDefault && (
-        <Button
-          variant="ghost"
-          className="justify-start"
-          onClick={() => leave.mutate({ id: channel.id })}
-        >
-          <IconDoorExit />
-          {t('leave', 'Leave channel')}
-        </Button>
-      )}
-      {!isChannel && (
-        <Button
-          variant="ghost"
-          className="justify-start"
-          onClick={() => hide.mutate({ id: channel.id, hidden: true })}
-        >
-          <IconEyeOff />
-          {t('hide', 'Close conversation')}
-        </Button>
-      )}
-      {isChannel && channel.canManage && !channel.isDefault && (
-        <Button
-          variant="ghost"
-          className="justify-start"
-          onClick={() => archive.mutate({ id: channel.id, archived: !channel.archivedAt })}
-        >
-          {channel.archivedAt ? <IconArrowBackUp /> : <IconArchive />}
-          {channel.archivedAt ? t('restore', 'Restore channel') : t('archive', 'Archive channel')}
-        </Button>
-      )}
-      {isChannel && channel.canManage && !channel.isDefault && (
-        <Button
-          variant="ghost"
-          tone="destructive"
-          className="justify-start"
-          onClick={() =>
-            void confirm({
-              message: t('delete-channel-confirm', 'Delete #{{name}} and every message in it?', {
-                name: channel.name,
-              }),
-            }).then(() => remove.mutate({ id: channel.id }))
-          }
-        >
-          <IconTrash />
-          {t('delete-channel', 'Delete channel')}
-        </Button>
-      )}
-    </div>
-  );
-};
-
 /** What a conversation is, how the member follows it, and what they may do with it. */
 export const AboutTab = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
@@ -264,7 +143,7 @@ export const AboutTab = ({ channel }: { channel: ChatChannel }) => {
 
   return (
     <div className="flex flex-col gap-5 p-4">
-      {channel.kind === 'channel' && <ChannelFields channel={channel} />}
+      {channel.kind !== 'direct' && <ConversationFields channel={channel} />}
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg bg-muted/50 p-3 text-xs">
         <dt className="text-muted-foreground">{t('visibility', 'Visibility')}</dt>
         <dd className="text-foreground">
@@ -290,7 +169,7 @@ export const AboutTab = ({ channel }: { channel: ChatChannel }) => {
         <dd className="text-foreground">{format.date(channel.createdAt)}</dd>
       </dl>
       <NotifyChoice channel={channel} />
-      <ChannelActions channel={channel} />
+      <ConversationActions channel={channel} />
     </div>
   );
 };

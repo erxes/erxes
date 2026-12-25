@@ -40,7 +40,7 @@ export const pluginMemberChatContract = {
       path: '/plugins/member-token',
       summary: 'Get a member chat token',
       description:
-        "A 15-minute token that acts as one active team member in team chat only (`/chat/channels`, `/chat/direct`, `/chat/messages`, `/chat/search`, their own `/chat/categories`, `/stream`, and `/files` to attach and open a message's files), for the plugin's app they signed in to (plugins with chat:members). The plugin vouches for who they are, so members who don't sign in to erxes chat too. 404 NOT_FOUND when no active member has this id",
+        "A 15-minute token that acts as one active team member in team chat only (`/chat/channels`, `/chat/direct`, `/chat/groups`, `/chat/people`, `/chat/messages`, `/chat/search`, `/chat/calls`, their own `/chat/categories`, `/stream`, and `/files` to attach and open a message's files), for the plugin's app they signed in to (plugins with chat:members). The plugin vouches for who they are, so members who don't sign in to erxes chat too. 404 NOT_FOUND when no active member has this id",
     })
     .input(z.object({ userId: Id }))
     .output(MemberChatToken),
