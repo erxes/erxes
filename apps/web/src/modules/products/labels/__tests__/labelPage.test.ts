@@ -72,7 +72,7 @@ describe('barcodes', () => {
   });
 
   it('warns about a code too long for its label', () => {
-    expect(tooThin('SH-10023-M', 30)).toBe(true);
+    expect(tooThin('SH-10023-M', 38)).toBe(true);
     expect(tooThin('SH-10023-M', 40)).toBe(false);
     expect(tooThin('4006381333931', 30)).toBe(false);
   });
@@ -122,6 +122,21 @@ describe('label pages', () => {
     expect(svg?.getAttribute('viewBox')).toBe('-11 0 117 1');
     // 117 bars of 0.25 mm.
     expect(svg?.getAttribute('style')).toContain('width:29.25mm');
+  });
+
+  it('drops the text and image a short label has no height for, never the barcode', () => {
+    const all = { style: 'image', showPrice: true, showCode: true } as const;
+    const short = draw([label()], { ...all, heightMm: 10 });
+
+    expect(short.images).toHaveLength(0);
+    expect(short.text).toContain('4006381333931');
+    expect(short.text).not.toContain('Mug');
+    expect(short.text).not.toContain('₮12,000');
+
+    const higher = draw([label()], { ...all, heightMm: 13 });
+
+    expect(higher.text).toContain('Mug');
+    expect(higher.text).not.toContain('₮12,000');
   });
 
   it('prints a name with markup as text', () => {
