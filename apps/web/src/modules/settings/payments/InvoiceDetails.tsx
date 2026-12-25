@@ -44,7 +44,8 @@ const useRefunds = (id: string) =>
   useQuery(
     orpc.payments.refunds.queryOptions({
       input: { id },
-      refetchInterval: (query) => (anyPending(query.state.data) ? PENDING_POLL_MS : false),
+      refetchInterval: (query) =>
+        anyPending(query.state.data) || query.state.status === 'error' ? PENDING_POLL_MS : false,
     }),
   );
 
