@@ -1,5 +1,5 @@
 {
-  "id": "89c407fd-05c4-4cd1-ab0f-9ea8d331ecb2",
+  "id": "465746c6-655d-48a4-a54d-00358629e822",
   "prevId": "fdf1989a-58cb-4bdf-85dc-46e2ca6665a1",
   "version": "7",
   "dialect": "postgresql",
@@ -6832,6 +6832,12 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "kept_lines": {
+          "name": "kept_lines",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "tax_buyer": {
           "name": "tax_buyer",
           "type": "jsonb",
@@ -11655,12 +11661,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "status": {
           "name": "status",

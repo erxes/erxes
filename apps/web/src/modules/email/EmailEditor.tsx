@@ -36,6 +36,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { uploadErrorMessage, uploadFile } from '~/lib/files';
 import { editorDocument, type EmailField, type EmailNode } from './emailDocument';
+import { EmailTableStyle, tableBlock } from './emailTable';
+import { EmailTableToolbar } from './EmailTableToolbar';
 
 /** Uploads a picture as a public file, which any mail client can show. */
 const uploadPicture = async (file: File, onProgress: (fraction: number) => void) => {
@@ -64,6 +66,7 @@ const BLOCKS = [
   spacer,
   section,
   columns,
+  tableBlock,
   button,
   footer,
   hardBreak,
@@ -99,6 +102,7 @@ const useExtensions = (fields: EmailField[]) => {
   });
 
   const [extensions] = useState(() => [
+    EmailTableStyle,
     SlashCommandExtension.configure({
       commands: [{ title: t('blocks', 'Blocks'), commands: BLOCKS }],
     }),
@@ -165,7 +169,7 @@ export const EmailEditor = ({
 
   return (
     /* In the app's theme; styles.css maps maily's colours to it in dark mode. */
-    <div className="flex min-h-64 flex-col overflow-hidden rounded-md bg-background px-4 py-3 text-sm text-foreground shadow-xs focus-within:shadow-focus *:data-mly-editor-root:grow [&_.ProseMirror]:min-h-48">
+    <div className="flex min-h-64 flex-col overflow-clip rounded-md bg-background px-4 py-3 text-sm text-foreground shadow-xs focus-within:shadow-focus *:data-mly-editor-root:grow [&_.ProseMirror]:min-h-48">
       <Editor.Root
         ref={root}
         content={value ? editorDocument(value) : EMPTY}
@@ -186,6 +190,7 @@ export const EmailEditor = ({
           <Editor.BubbleMenus />
           <Editor.DragContextHandle />
         </Editor.Frame>
+        <EmailTableToolbar />
       </Editor.Root>
       {children}
     </div>

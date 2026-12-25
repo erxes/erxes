@@ -1,7 +1,7 @@
 import type { ChatChannel } from '@erxes/core-contract';
 import { messageOf } from '@erxes/core-contract/client';
 import { IconMessages, IconPencilPlus, IconSearch, IconX } from '@tabler/icons-react';
-import { Button, cn, Command, Empty, Spinner } from 'erxes-ui';
+import { Button, cn, Empty, Spinner } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import {
 } from './chatState';
 import { ConversationList } from './ConversationList';
 import { BrowserNotifyAsk } from './BrowserNotifyAsk';
-import { channelTitle, useChannels } from './useChat';
+import { useChannels } from './useChat';
 
 interface DialogProps {
   open: boolean;
@@ -40,43 +40,12 @@ const BrowseChannelsDialog = lazyNamed<
   DialogProps & { onCreate: () => void }
 >(() => import('./BrowseChannelsDialog'), 'BrowseChannelsDialog');
 
-type Dialogs = 'channel' | 'message' | 'browse' | 'jump' | null;
+const ChatSearch = lazyNamed<
+  'ChatSearch',
+  { onOpenChange: (open: boolean) => void; channels: ChatChannel[] }
+>(() => import('./ChatSearch'), 'ChatSearch');
 
-/** Jump to any of the member's conversations by name. */
-const JumpTo = ({
-  open,
-  onOpenChange,
-  channels,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  channels: ChatChannel[];
-}) => {
-  const { t } = useTranslation('chat');
-  const { openChannel } = useChatNav();
-
-  return (
-    <Command.Dialog open={open} onOpenChange={onOpenChange} title={t('jump', 'Jump to…')}>
-      <Command.Input placeholder={t('jump-placeholder', 'Jump to a conversation…')} />
-      <Command.List>
-        <Command.Empty>{t('jump-none', 'No conversation matches')}</Command.Empty>
-        {channels.map((channel) => (
-          <Command.Item
-            key={channel.id}
-            value={`${channelTitle(channel)} ${channel.id}`}
-            onSelect={() => {
-              onOpenChange(false);
-              openChannel(channel.id);
-            }}
-          >
-            <span className="text-muted-foreground">{channel.kind === 'channel' ? '#' : '@'}</span>
-            {channelTitle(channel)}
-          </Command.Item>
-        ))}
-      </Command.List>
-    </Command.Dialog>
-  );
-};
+type Dialogs = 'channel' | 'message' | 'browse' | 'find' | null;
 
 /** The panel's list side: its title, search, and every conversation of the member's. */
 const ListPane = ({
@@ -110,9 +79,11 @@ const ListPane = ({
       </div>
       <BrowserNotifyAsk />
       <div className="px-2 pt-2">
-        <Button variant="outline" className="w-full justify-start" onClick={() => onDialog('jump')}>
+        <Button variant="outline" className="w-full justify-start" onClick={() => onDialog('find')}>
           <IconSearch />
-          <span className="text-muted-foreground">{t('jump', 'Jump to…')}</span>
+          <span className="truncate text-muted-foreground">
+            {t('find', 'Search chats and messages')}
+          </span>
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
@@ -232,12 +203,10 @@ export const ChatDock = ({ open }: { open: boolean }) => {
             onCreate={() => setDialog('channel')}
           />
         )}
+        {dialog === 'find' && (
+          <ChatSearch onOpenChange={show('find')} channels={channels.data?.data ?? []} />
+        )}
       </Suspense>
-      <JumpTo
-        open={dialog === 'jump'}
-        onOpenChange={show('jump')}
-        channels={channels.data?.data ?? []}
-      />
     </RecordSidePanel>
   );
 };
