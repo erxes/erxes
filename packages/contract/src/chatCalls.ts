@@ -34,8 +34,8 @@ export const ChatCall = createSelectSchema(chatCalls, {
 
 export type ChatCall = z.infer<typeof ChatCall>;
 
-/** A call, and the caller's own key to its sound and picture (RealtimeKit's `authToken`). */
-export const ChatCallEntry = z.object({ call: ChatCall, token: z.string() });
+/** A call, and the caller's own way to its sound and picture: the LiveKit server and their key. */
+export const ChatCallEntry = z.object({ call: ChatCall, url: z.url(), token: z.string() });
 
 export type ChatCallEntry = z.infer<typeof ChatCallEntry>;
 
@@ -43,7 +43,7 @@ const ok = z.object({ ok: z.literal(true) });
 
 const CallId = z.object({ id: Id });
 
-/** Voice and video calls in direct and group conversations, over Cloudflare RealtimeKit. */
+/** Voice and video calls in direct and group conversations, over a LiveKit server. */
 export const chatCallsContract = {
   live: base
     .route({
@@ -61,7 +61,7 @@ export const chatCallsContract = {
       successStatus: 201,
       summary: 'Start a call',
       description:
-        "Rings the conversation's other members for 45 seconds and puts the caller in. While the conversation has a call already, the caller joins that one. 409 CALLS_OFF where the server has no calls set up; 502 CALL_FAILED when Cloudflare refuses",
+        "Rings the conversation's other members for 45 seconds and puts the caller in. While the conversation has a call already, the caller joins that one. 409 CALLS_OFF where the server has no calls set up; 502 CALL_FAILED when the call server doesn't answer",
     })
     .input(z.object({ channelId: Id, kind: z.enum(CHAT_CALL_KINDS) }))
     .output(ChatCallEntry),
@@ -99,8 +99,13 @@ export const chatCallsContract = {
       path: '/chat/calls/{id}/seen',
       summary: "Say I'm still in a call",
       description:
-        'Send it every 20 seconds while in the call; someone silent for 75 seconds has left. 409 CALL_ENDED when it is over',
+        'Send it every 20 seconds while in the call; someone silent for 75 seconds has left. `delayMs` and `lostPercent`, the sound on its way, go to the log. 409 CALL_ENDED when it is over',
     })
-    .input(CallId)
+    .input(
+      CallId.extend({
+        delayMs: z.int().min(0).max(60_000).optional(),
+        lostPercent: z.number().min(0).max(100).optional(),
+      }),
+    )
     .output(ok),
 };
