@@ -1,4 +1,5 @@
 import {
+  caller,
   type ContentType,
   type Db,
   organizations,
@@ -22,6 +23,13 @@ const DATE_MEASURES: [RelationMeasure, string][] = [
   ['max', 'latest'],
 ];
 
+/**
+ * May the caller filter by a relation that needs `permission`? A member by their role. Core
+ * itself (a broadcast's audience, `viewMatches`) runs filters members saved under their own
+ * permissions. A plugin's own filter may not: it could read what other plugins keep.
+ */
+const mayFilterBy = (permission: string) => caller().type === 'system' || callerCan(permission);
+
 /** Installed plugins' relations of customers or companies that the caller may filter by. */
 const installedRelations = async (client: Db, contentType: ContentType) => {
   const rows = await client
@@ -42,7 +50,7 @@ const installedRelations = async (client: Db, contentType: ContentType) => {
   return rows.flatMap(({ name, manifest }) =>
     (manifest?.relations ?? [])
       .filter((relation) => relation.contentType === contentType)
-      .filter((relation) => !relation.permission || callerCan(relation.permission))
+      .filter((relation) => !relation.permission || mayFilterBy(relation.permission))
       .map((relation) => ({ plugin: name, title: manifest?.title ?? name, relation })),
   );
 };
