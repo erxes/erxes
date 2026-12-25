@@ -13,6 +13,7 @@ import { PluginName } from './values';
 import { PluginAssistant } from './pluginAssistant';
 import { PluginFields } from './dataPluginFields';
 import { PluginConnectionUse } from './connectionUse';
+import { PluginDataOutputs } from './pluginDataOutputs';
 import { PluginIntegrations } from './pluginIntegrations';
 import { PluginAgents } from './pluginAgents';
 import { PluginRelations } from './pluginRelations';
@@ -26,18 +27,13 @@ import { PluginApiDocs } from './pluginApiDocs';
 import { PluginSearchSource } from './search';
 import { pluginMemberChatContract } from './pluginMemberChat';
 import { PluginRead, pluginReadsContract } from './pluginReads';
+import { pluginLiveContract } from './pluginLive';
 
 export { PLUGIN_SCOPES };
 
 export const PluginScope = z.enum(PLUGIN_SCOPES);
 
 export type PluginScope = z.infer<typeof PluginScope>;
-
-/** Live update topic: `leave-requests`, `leave:wKbpQmWs3Aj7WXjc2` (record ids are mixed case). */
-export const LiveTopic = z
-  .string()
-  .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/, 'letters, digits and . _ : -');
 
 const HttpsUrl = httpUrl(500);
 
@@ -168,6 +164,8 @@ export const PluginManifest = z.object({
     )
     .max(200)
     .optional(),
+  /** Numbers per team member it works out for other plugins (`PluginDataOutput`). */
+  dataOutputs: PluginDataOutputs.optional(),
   /** Actions automations can run (`PluginAction`). */
   actions: z.array(PluginAction).max(200).optional(),
   /** Its own record types that get a timeline in erxes (notes, mentions, entries), and who may see it. */
@@ -278,6 +276,7 @@ export const Plugin = createSelectSchema(plugins, {
       search: true,
       pluginReads: true,
       connections: true,
+      dataOutputs: true,
       agents: true,
     }),
 })
@@ -415,19 +414,5 @@ export const pluginsContract = {
     ),
   ...pluginMemberChatContract,
   ...pluginReadsContract,
-  signal: base
-    .route({
-      method: 'POST',
-      path: '/plugins/live',
-      summary: 'Tell a plugin’s screens to refresh',
-      description:
-        "Tell the plugin's open UIs something changed (plugins with live:write); no data, UIs refetch",
-    })
-    .input(
-      z.object({
-        topics: z.array(LiveTopic).min(1).max(50),
-        userIds: z.array(Id).max(1000).optional(),
-      }),
-    )
-    .output(z.object({ ok: z.literal(true) })),
+  ...pluginLiveContract,
 };

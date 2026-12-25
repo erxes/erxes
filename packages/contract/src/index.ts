@@ -70,6 +70,8 @@ export * from './dataExtensionConditions';
 
 export * from './dataFieldGroups';
 
+export * from './dataOutputs';
+
 export * from './recordNativeFields';
 
 export * from './dataExtensionValues';
@@ -158,11 +160,15 @@ export * from './emailLimits';
 
 export * from './pluginJobs';
 
+export * from './pluginLive';
+
 export * from './pluginSignIn';
 
 export * from './plugins';
 
 export * from './pluginAssistant';
+
+export * from './pluginDataOutputs';
 
 export * from './pluginRelations';
 

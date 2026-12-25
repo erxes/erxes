@@ -525,6 +525,9 @@ export const TAX_CATEGORIES = ['standard', 'zero', 'exempt', 'outside'] as const
  */
 export const TAX_RECEIPT_ISSUERS = ['core', 'own'] as const;
 
+/** What a plugin's data output counts: money, or anything else (hours, cars, calls). */
+export const DATA_OUTPUT_UNITS = ['money', 'count'] as const;
+
 // ─── Settings ───────────────────────────────────────────────────────────────
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
