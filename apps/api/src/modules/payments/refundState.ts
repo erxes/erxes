@@ -21,6 +21,7 @@ export const applyRefund = async (client: Db, invoice: InvoiceRow, refund: Refun
       .set({
         refundedAmount: sql`${paymentInvoices.refundedAmount} + ${back}`,
         status: full ? 'refunded' : 'paid',
+        ...(refund.keptLines && { keptLines: refund.keptLines }),
         updatedAt: sql`now()`,
       })
       .where(eq(paymentInvoices.id, invoice.id))

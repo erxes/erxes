@@ -17,6 +17,7 @@ import { logger } from '~/logger';
 import { refused } from '~/modules/integrations/refused';
 import { gatewayOf } from '~/modules/integrations/registry';
 import { gatewayAt, type GatewayRow } from './gateways.service';
+import { resolveInvoiceLines } from './invoiceLines';
 import { type InvoiceRow, invoiceWithGateway, shownInvoice } from './invoiceState';
 import { moneyPending, pointsPending, pointsRefunded } from './pointsRefunded';
 import { queueRefundCheck } from './refundChecks';
@@ -111,7 +112,9 @@ const refundPlan = (
     throw fail('NOT_REFUNDABLE', 'Only what points paid is left: send pointsAmount');
   }
 
-  if (input.manual || money === 0) return { money, points, paymentId: null };
+  const kept = left.money + left.points - money - points;
+
+  if (input.manual || money === 0) return { money, points, kept, paymentId: null };
 
   if (!gateway) {
     throw fail(
@@ -139,7 +142,7 @@ const refundPlan = (
   if (!invoice.gatewayPaymentId)
     throw fail('NOT_REFUNDABLE', 'The gateway gave no payment id to refund');
 
-  return { money, points, paymentId: invoice.gatewayPaymentId };
+  return { money, points, kept, paymentId: invoice.gatewayPaymentId };
 };
 
 /**
@@ -239,6 +242,10 @@ const recordRefund = async (client: Db, input: RefundRequest) => {
   if (existing) return { refundId: existing.id, ask: null };
 
   const plan = refundPlan(invoice, gateway, input, await refundsOf(client, invoice.id));
+
+  // Checked before any money moves; the invoice takes them once the refund succeeded.
+  const keptLines = input.lines ? await resolveInvoiceLines(client, plan.kept, input.lines) : null;
+
   const requester = actorOf(caller());
 
   const refund = oneRow(
@@ -252,6 +259,7 @@ const recordRefund = async (client: Db, input: RefundRequest) => {
         reason: input.reason,
         method: plan.paymentId ? 'gateway' : 'manual',
         status: plan.paymentId ? 'pending' : 'succeeded',
+        keptLines,
         requestedByType: requester.actorType,
         requestedBy: requester.actorId,
         dedupeKey: input.dedupeKey ?? null,
