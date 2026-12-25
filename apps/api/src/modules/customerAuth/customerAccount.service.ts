@@ -3,6 +3,7 @@ import {
   caller,
   customerLogins,
   customerSessions,
+  type Db,
   requestOrgId,
   portals,
   withOrg,
@@ -11,35 +12,61 @@ import { and, asc, desc, eq, getTableColumns, gt, isNull, sql } from 'drizzle-or
 import { fail, notFound } from '~/http/errors';
 import { requestInfo } from '~/http/requestContext';
 import { wholeList } from '~/lib/keyset';
-import { lockKeys } from '~/lib/locks';
+import { lockKeys, lockRows } from '~/lib/locks';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { findCustomer } from '~/modules/customers/customerRows';
 import { updateCustomer } from '~/modules/customers/customers.service';
 import { accountDeleted, removeCustomerAccount } from '~/modules/portals/portals.service';
 import { issueCode, proveCode } from './customerCodeReplies';
 import { type Address, addressOf, type PhoneMethod } from './customerCodes';
 import { checkTheirValues, profileOf } from './customerFields';
 import { addLogin, findLogin, lockLogin } from './customerLogins';
+import { discardPicture, isPortalPicture, storePicture } from './customerPictures';
 
 // The signed-in customer (`caller('customer')`): their profile, and their account on the portal.
 
 export const myProfile = () =>
   withOrg(requestOrgId(), (tx) => profileOf(tx, caller('customer').customerId));
 
-/** Their name, picture, birth date and the fields customers fill in; nothing staff keep. */
-export const updateMyProfile = (
-  changes: Partial<Pick<CustomerProfile, 'firstName' | 'lastName' | 'avatarUrl' | 'birthDate'>> & {
-    values?: DataExtensionValues;
-  },
-) =>
-  withOrg(requestOrgId(), async (tx) => {
-    const { customerId } = caller('customer');
+type ProfileChanges = Partial<
+  Pick<CustomerProfile, 'firstName' | 'lastName' | 'avatarUrl' | 'birthDate'>
+> & { values?: DataExtensionValues };
 
+/** Saves the changes; a picture they uploaded goes once their profile no longer shows it. */
+const saveProfile = async (tx: Db, changes: ProfileChanges) => {
+  const { customerId } = caller('customer');
+
+  // Two pictures at once: the second deletes the one the first saved.
+  await lockRows(tx, 'core_customers', [customerId]);
+
+  const before = await findCustomer(tx, customerId);
+
+  // The address the profile gave them, sent back by a form: the picture stays.
+  const sentBack = changes.avatarUrl ? await isPortalPicture(tx, changes.avatarUrl) : false;
+  const avatarUrl = sentBack ? before.avatarUrl : changes.avatarUrl;
+
+  await updateCustomer(tx, customerId, { ...changes, avatarUrl });
+
+  if (avatarUrl !== undefined && avatarUrl !== before.avatarUrl) {
+    await discardPicture(tx, before.avatarUrl);
+  }
+
+  return profileOf(tx, customerId);
+};
+
+/** Their name, picture, birth date and the fields customers fill in; nothing staff keep. */
+export const updateMyProfile = (changes: ProfileChanges) =>
+  withOrg(requestOrgId(), async (tx) => {
     if (changes.values) await checkTheirValues(tx, changes.values);
 
-    await updateCustomer(tx, customerId, changes);
-
-    return profileOf(tx, customerId);
+    return saveProfile(tx, changes);
   });
+
+export const setMyPicture = async (file: File) => {
+  const avatarUrl = await storePicture(file);
+
+  return withOrg(requestOrgId(), (tx) => saveProfile(tx, { avatarUrl }));
+};
 
 /** The signed-in account's logins. */
 const myLoginRows = () => eq(customerLogins.accountId, caller('customer').accountId);

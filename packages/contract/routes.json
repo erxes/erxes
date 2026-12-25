@@ -2888,6 +2888,16 @@
         }
       }
     },
+    "setPicture": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/portal/me/picture"
+        }
+      }
+    },
     "points": {
       "~orpc": {
         "errorMap": {},
