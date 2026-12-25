@@ -1,7 +1,8 @@
 import type { ConditionGroup, PluginManifest } from '@erxes/core-contract';
-import { pluginInstallations } from '@erxes/core-db';
+import { pluginInstallations, withOrg } from '@erxes/core-db';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { estimateAudience } from '~/modules/broadcasts/audience';
 import { pluginRoleSql } from '~/modules/plugins/pluginRole';
 import { rule, useContacts } from './contacts.fixture';
 import { adminDb, useTestDatabase } from './db';
@@ -259,6 +260,43 @@ describe('relation filters: customers by a plugin’s records', { timeout: 300_0
     await adminDb().update(pluginInstallations).set({ status: 'disabled' }).where(installation);
     await expect(found(rule(`${DEALS}.count`, 'gte', 1))).rejects.toMatchObject(refused);
     await adminDb().update(pluginInstallations).set({ status: 'active' }).where(installation);
+  });
+
+  it("matches a shared view's relation rules for plugins and broadcasts, which have no role", async () => {
+    await t
+      .client(await t.pluginToken())
+      .plugins.registerManifest({ ...MANIFEST, scopes: ['views:read', 'customers:read'] });
+    await adminDb()
+      .update(pluginInstallations)
+      .set({ grantedScopes: ['views:read', 'customers:read'] })
+      .where(and(eq(pluginInstallations.orgId, t.ids.org), eq(pluginInstallations.plugin, 'hr')));
+
+    const { bat, dorj, saraa } = t.contacts;
+
+    // Won a deal: Bat is a lead, which a view of the customers list leaves out.
+    const winners = await t.owner().views.create({
+      recordType: 'customer',
+      name: 'Winners',
+      filter: {
+        match: 'all',
+        rules: [dealsWhere([{ path: 'subject.stage', op: 'eq', value: 'Won' }])],
+      },
+      shared: true,
+    });
+
+    expect(
+      await t.hr().views.matches({ viewId: winners.id, recordIds: [bat, dorj, saraa] }),
+    ).toEqual({ recordIds: [dorj] });
+
+    // A broadcast starts in a job, as core itself.
+    expect(
+      await withOrg(t.ids.org, (tx) => estimateAudience(tx, 'email', { viewId: winners.id })),
+    ).toMatchObject({ matched: 1 });
+
+    // A filter of the plugin's own still can't read records it was not let see.
+    await expect(
+      t.hr().customers.list({ filter: JSON.stringify(rule(`${DEALS}.count`, 'gte', 1)) }),
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
   });
 
   it('reads only views the plugin owns and shares, and only plugin-named ones register', async () => {
