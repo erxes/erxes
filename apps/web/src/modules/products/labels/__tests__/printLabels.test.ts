@@ -159,6 +159,14 @@ describe('printing barcode labels', { timeout: 30_000 }, () => {
     expect(control('Print 0 labels')?.hasAttribute('disabled')).toBe(true);
   });
 
+  it('says how many products one print takes', async () => {
+    const many = Array.from({ length: 1001 }, (_, index) => product({ id: `product-${index}` }));
+
+    await openWindow(many, 'One print takes up to 1000 products');
+
+    expect(callsTo('POST', '/product-labels')).toEqual([]);
+  });
+
   it('saves the defaults, and not a sheet whose stickers don’t fit', async () => {
     const { LabelSettingsPage } = await import('../LabelSettingsPage');
 

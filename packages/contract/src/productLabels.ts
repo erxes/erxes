@@ -4,7 +4,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, readsByPost } from './common';
 import { COMMON_ERRORS } from './errors';
-import { labelFits } from './labelSize';
+import { LABEL_PRODUCTS_MAX, labelFits } from './labelSize';
 
 const base = oc.errors(COMMON_ERRORS);
 
@@ -70,7 +70,7 @@ export const productLabelsContract = {
       description:
         'What to print for these products, in the order asked, each once. An item with variants gives its active variants, by code, and itself only when it has a barcode of its own',
     })
-    .input(z.object({ ids: z.array(Id).min(1).max(1000) }))
+    .input(z.object({ ids: z.array(Id).min(1).max(LABEL_PRODUCTS_MAX) }))
     .output(z.object({ data: z.array(ProductLabel).max(5000) })),
   settings: base
     .route({

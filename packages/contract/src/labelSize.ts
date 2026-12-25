@@ -6,6 +6,9 @@ export const A4_MM = { width: 210, height: 297 } as const;
 /** The smallest label a barcode still fits on, in millimetres. */
 export const MIN_LABEL_MM = { width: 15, height: 10 } as const;
 
+/** The most products one label print takes. */
+export const LABEL_PRODUCTS_MAX = 1000;
+
 type LabelPaper = Omit<ProductLabelSettings, 'style' | 'showName' | 'showPrice' | 'showCode'>;
 
 /** One label's size in millimetres: the roll's, or what the margins and gaps leave of an A4 page. */

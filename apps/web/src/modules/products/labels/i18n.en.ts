@@ -22,6 +22,7 @@ export const en = {
   unreadable: 'Letters a scanner can’t read, skipped',
   'too-thin': 'May be too small to scan. Use a wider label.',
   none: 'None of these products has a barcode to print. Add one to the product first.',
+  'too-many': 'One print takes up to {{max}} products. Select fewer and print again.',
   preview: 'Preview',
   print_one: 'Print {{count}} label',
   print_other: 'Print {{count}} labels',

@@ -1,5 +1,5 @@
 import type { ProductLabel, ProductLabelSettings } from '@erxes/core-contract';
-import { labelSizeOf } from '@erxes/core-contract';
+import { LABEL_PRODUCTS_MAX, labelSizeOf } from '@erxes/core-contract';
 import { orpc } from '@erxes/core-contract/client';
 import { IconPrinter } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -301,24 +301,36 @@ const PrintForm = ({
 export const PrintLabels = ({ productIds, open, onOpenChange }: PrintProductLabelsProps) => {
   const t = useLabelsT();
   const settings = useLabelSettings();
+  const tooMany = productIds.length > LABEL_PRODUCTS_MAX;
 
   const products = useQuery(
-    orpc.productLabels.list.queryOptions({ input: { ids: productIds }, enabled: open }),
+    orpc.productLabels.list.queryOptions({
+      input: { ids: productIds },
+      enabled: open && !tooMany,
+    }),
   );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <Dialog.Content className="max-w-4xl">
         <Dialog.HeaderCombined title={t('title')} description={t('description')} />
-        <QueryState query={settings}>
-          {(defaults) => (
-            <QueryState query={products}>
-              {({ data }) => (
-                <PrintForm products={data} defaults={defaults} onDone={() => onOpenChange(false)} />
-              )}
-            </QueryState>
-          )}
-        </QueryState>
+        {tooMany ? (
+          <p className="text-sm">{t('too-many', { max: LABEL_PRODUCTS_MAX })}</p>
+        ) : (
+          <QueryState query={settings}>
+            {(defaults) => (
+              <QueryState query={products}>
+                {({ data }) => (
+                  <PrintForm
+                    products={data}
+                    defaults={defaults}
+                    onDone={() => onOpenChange(false)}
+                  />
+                )}
+              </QueryState>
+            )}
+          </QueryState>
+        )}
       </Dialog.Content>
     </Dialog>
   );
