@@ -1,5 +1,4 @@
 import { EMAIL_DRIVERS, FILE_STORAGES, LOG_FORMATS, LOG_LEVELS } from '@erxes/core-db/enums';
-import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
   baseUrl,
@@ -12,47 +11,7 @@ import {
   positive,
   text,
 } from './envFields';
-
-/** Settings that may also come from a file named by `<NAME>_FILE` (Docker and Kubernetes secrets). */
-const SECRETS = [
-  'DATA_URL',
-  'DATA_MIGRATION_URL',
-  'DATA_LISTEN_URL',
-  'DATA_SSL_CA',
-  'CORE_JWT_SECRET',
-  'CORE_SIGNING_KEY',
-  'CORE_SIGNING_KEYS_RETIRED',
-  'CORE_ENCRYPTION_KEY',
-  'CORE_ENCRYPTION_KEYS_RETIRED',
-  'CORE_PLUGIN_KEYS',
-  'EMAIL_SMTP_URL',
-  'SAAS_PLATFORM_TOKEN',
-  'SAAS_JWT_TOKEN_SECRET',
-  'SAAS_STRIPE_SECRET_KEY',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-  'CLOUDFLARE_ACCESS_KEY_ID',
-  'CLOUDFLARE_SECRET_ACCESS_KEY',
-  'CLOUDFLARE_API_TOKEN',
-  'QUICK_QR_PASSWORD',
-  'INTEGRATION_OAUTH_APPS',
-  'MCP_OAUTH_APPS',
-  'META_APP_SECRET',
-  'META_RELAY_KEY',
-  'CLOUDFLARE_REALTIME_TOKEN',
-  'GITHUB_APP_PRIVATE_KEY',
-  'ERXES_LICENSE',
-  'ERXES_ACTIVATION_KEY',
-  'GITHUB_APP_CLIENT_SECRET',
-  'ASSISTANT_CUSTOM_PROVIDERS',
-  'ASSISTANT_FIREBASE_CREDENTIALS',
-] as const;
-
-const readSecret = (name: string) => {
-  const file = process.env[`${name}_FILE`];
-
-  return file ? readFileSync(file, 'utf8') : process.env[name];
-};
+import { readSecrets } from './envSecrets';
 
 const PLUGIN_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
@@ -357,7 +316,7 @@ const Env = z
 
 const parsed = Env.safeParse({
   ...process.env,
-  ...Object.fromEntries(SECRETS.map((name) => [name, readSecret(name)])),
+  ...readSecrets(process.env),
 });
 
 if (!parsed.success) {
