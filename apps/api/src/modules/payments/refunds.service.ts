@@ -233,6 +233,7 @@ export const refundInvoice = async (client: Db, input: RefundRequest) => {
 
   if (outcome.status === 'pending' && outcome.gatewayRefundId)
     await queueRefundCheck(client, refund, 0);
+
   return { refund, invoice: await shownInvoice(client, invoice.id) };
 };
 
