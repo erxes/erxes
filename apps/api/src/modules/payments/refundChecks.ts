@@ -7,6 +7,7 @@ import {
   withOrg,
   withSystem,
 } from '@erxes/core-db';
+import { textArray } from '@erxes/plugin-sdk/filter';
 import { and, eq, notExists, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { oneRow } from '~/lib/rows';
@@ -28,7 +29,7 @@ const pendingRefund = (orgId: string, id: string) =>
     return { refund, ...(await invoiceWithGateway(tx, refund.invoiceId)) };
   });
 
-/** From this round on the checks are 6 hours apart: a refund still unknown needs someone to look. */
+/** From this round on the checks are hours apart (6 from round 9): someone needs to look. */
 const LONG_PENDING_ROUND = 8;
 
 /**
@@ -116,6 +117,9 @@ export const queueRefundCheck = (client: Db, refund: RefundRow, round: number) =
 
 const jobTable = sql`${sql.identifier(QUEUE_SCHEMA)}.job`;
 
+/** pg-boss's states of a job that still waits or runs. */
+const LIVE_JOB_STATES = ['created', 'retry', 'active'];
+
 /**
  * Starts the checks again for each pending refund no check waits for or runs, whatever ended
  * its chain (its dead letter run failed too). pg-boss's tables have no row level security:
@@ -132,7 +136,7 @@ export const resumeRefundChecks = () =>
           notExists(sql`
             select 1 from ${jobTable}
             where name in (${refundCheckJob.queue}, ${`${refundCheckJob.queue}.dead`})
-              and state::text in ('created', 'retry', 'active')
+              and state::text = any(${textArray(LIVE_JOB_STATES)})
               and data->>'orgId' = ${paymentRefunds.orgId}
               and data->'payload'->>'refundId' = ${paymentRefunds.id}`),
         ),

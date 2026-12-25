@@ -50,24 +50,30 @@ const useRefunds = (id: string) =>
 
 /**
  * The invoice as it stands now, not as the list showed it: asked again while a refund is
- * pending, and once more after the last one ended, so its refundable amount follows.
+ * pending, once more after the last one ended (or when the first refunds load finds none
+ * pending), and again while the last ask failed, so its refundable amount follows.
  */
 const useCurrentInvoice = (opened: Invoice, refunds: ReturnType<typeof useRefunds>) => {
   const client = useQueryClient();
   const pending = anyPending(refunds.data);
-  const wasPending = useRef(pending);
+  const loaded = refunds.isSuccess;
+  // Until the refunds load, a refund may have been pending when the invoice was read.
+  const wasPending = useRef(true);
 
   const current = useQuery(
     orpc.payments.getInvoice.queryOptions({
       input: { id: opened.id },
       placeholderData: opened,
-      refetchInterval: pending ? PENDING_POLL_MS : false,
+      refetchInterval: (query) =>
+        pending || query.state.status === 'error' ? PENDING_POLL_MS : false,
     }),
   );
 
   // A request already on its way may have read the invoice before the refund ended: drop it
   // and ask again, so the amount the refund held comes back.
   useEffect(() => {
+    if (!loaded) return;
+
     if (wasPending.current && !pending) {
       const queryKey = orpc.payments.getInvoice.queryKey({ input: { id: opened.id } });
 
@@ -75,7 +81,7 @@ const useCurrentInvoice = (opened: Invoice, refunds: ReturnType<typeof useRefund
     }
 
     wasPending.current = pending;
-  }, [client, opened.id, pending]);
+  }, [client, loaded, opened.id, pending]);
 
   return current;
 };
