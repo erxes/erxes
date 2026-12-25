@@ -22,7 +22,7 @@ import {
 } from 'drizzle-orm';
 import { pointsRefunded } from '~/modules/payments/pointsRefunded';
 import { firstBarcode } from '~/modules/products/productBarcodes';
-import { type ProductInfo } from './build';
+import { type ProductInfo, soldLines } from './build';
 import { ownReceiptPlugins } from './plugins';
 
 export type ReceiptRow = typeof ebarimtReceipts.$inferSelect;
@@ -214,7 +214,7 @@ export const readForSync = async (tx: Db, invoiceId: string) => {
 
   if ((await ownReceiptPlugins(tx, [invoice.source])).size) return null;
 
-  const ids = [...new Set(invoice.lines.flatMap((line) => line.productId ?? []))];
+  const ids = [...new Set(soldLines(invoice).flatMap((line) => line.productId ?? []))];
 
   return {
     invoice,

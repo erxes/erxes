@@ -100,17 +100,28 @@ const scaledShares = (amounts: number[], whole: number, part: number) => {
   });
 };
 
+/** What the invoice sells now: the lines a refund said it still sells, else all it sold. */
+export const soldLines = (invoice: { lines: InvoiceLine[]; keptLines: InvoiceLine[] | null }) =>
+  invoice.keptLines ?? invoice.lines;
+
 /**
  * The invoice's lines for `amount` of its total (what is left after a
- * partial refund): each line's share, rounded, the last line taking the
- * rounding so they add up to `amount`.
+ * partial refund): each of `soldLines` at its share, rounded, the last line taking
+ * the rounding so they add up to `amount`.
  */
 export const linesFor = (
-  invoice: { amount: number; description: string; lines: InvoiceLine[] },
+  invoice: {
+    amount: number;
+    description: string;
+    lines: InvoiceLine[];
+    keptLines: InvoiceLine[] | null;
+  },
   amount: number,
 ): InvoiceLine[] => {
-  const lines: InvoiceLine[] = invoice.lines.length
-    ? invoice.lines
+  const sold = soldLines(invoice);
+
+  const lines: InvoiceLine[] = sold.length
+    ? sold
     : [
         {
           productId: null,
@@ -122,11 +133,13 @@ export const linesFor = (
         },
       ];
 
-  if (amount === invoice.amount) return lines;
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+
+  if (amount === total) return lines;
 
   const shares = scaledShares(
     lines.map((line) => line.amount),
-    invoice.amount,
+    total,
     amount,
   );
 

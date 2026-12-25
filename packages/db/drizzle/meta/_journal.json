@@ -1534,6 +1534,13 @@
       "when": 1798116016639,
       "tag": "0218_chat_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1798167468336,
+      "tag": "0219_invoice_kept_lines",
+      "breakpoints": true
     }
   ]
 }
