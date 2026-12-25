@@ -17,7 +17,7 @@ import {
   useMoney,
   useToast,
 } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { messageOf, orpc } from '@erxes/core-contract/client';
@@ -53,18 +53,31 @@ const useRefunds = (id: string) =>
  * pending, and once more after the last one ended, so its refundable amount follows.
  */
 const useCurrentInvoice = (opened: Invoice, refunds: ReturnType<typeof useRefunds>) => {
+  const client = useQueryClient();
   const pending = anyPending(refunds.data);
+  const wasPending = useRef(pending);
 
   const current = useQuery(
     orpc.payments.getInvoice.queryOptions({
       input: { id: opened.id },
       placeholderData: opened,
-      refetchInterval: (query) =>
-        pending || query.state.dataUpdatedAt < refunds.dataUpdatedAt ? PENDING_POLL_MS : false,
+      refetchInterval: pending ? PENDING_POLL_MS : false,
     }),
   );
 
-  return current.data ?? opened;
+  // A request already on its way may have read the invoice before the refund ended: drop it
+  // and ask again, so the amount the refund held comes back.
+  useEffect(() => {
+    if (wasPending.current && !pending) {
+      const queryKey = orpc.payments.getInvoice.queryKey({ input: { id: opened.id } });
+
+      void client.cancelQueries({ queryKey }).then(() => client.refetchQueries({ queryKey }));
+    }
+
+    wasPending.current = pending;
+  }, [client, opened.id, pending]);
+
+  return current;
 };
 
 const Refunds = ({
@@ -250,7 +263,8 @@ export const InvoiceDetails = ({
   const can = useCan();
   const money = useMoney();
   const refunds = useRefunds(opened.id);
-  const invoice = useCurrentInvoice(opened, refunds);
+  const current = useCurrentInvoice(opened, refunds);
+  const invoice = current.data ?? opened;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -289,6 +303,13 @@ export const InvoiceDetails = ({
             </Badge>
           </dd>
         </dl>
+        {current.isError && (
+          <p role="alert" className="text-xs text-destructive-text">
+            {t('invoice-stale', 'Could not refresh this invoice: {{error}}', {
+              error: messageOf(current.error),
+            })}
+          </p>
+        )}
         {Object.keys(invoice.metadata).length > 0 && (
           <pre className="max-h-32 overflow-auto rounded bg-muted p-2 text-xs">
             {JSON.stringify(invoice.metadata, null, 2)}

@@ -1,6 +1,7 @@
 import { paymentInvoices, paymentRefunds } from '@erxes/core-db';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { resumeRefundChecks } from '~/modules/payments/refundChecks';
 import { adminDb, useTestDatabase } from './db';
 import { makeDue, settle } from './settle';
 import { useTwoOrgs } from './support';
@@ -130,5 +131,27 @@ describe('refunds the gateway has not finished', { timeout: 240_000 }, () => {
     await check();
 
     expect(await statuses()).toEqual([['succeeded'], ['succeeded']]);
+  });
+
+  it('starts the checks again for a pending refund whose checks were all lost', async () => {
+    const id = await paidInvoice('lost', 'refund_waits');
+    const { refund } = await t.hr().payments.refund({ id, reason: 'Returned' });
+
+    await adminDb().execute(
+      sql`delete from core_queue.job where data->'payload'->>'refundId' = ${refund.id}`,
+    );
+    await adminDb()
+      .update(paymentRefunds)
+      .set({ gatewayRefundId: 'refund_succeeded' })
+      .where(eq(paymentRefunds.id, refund.id));
+    await check();
+
+    expect((await t.hr().payments.refunds({ id })).data).toMatchObject([{ status: 'pending' }]);
+
+    await resumeRefundChecks();
+    await check();
+
+    expect((await t.hr().payments.refunds({ id })).data).toMatchObject([{ status: 'succeeded' }]);
+    expect(await t.hr().payments.getInvoice({ id })).toMatchObject({ refundedAmount: 1000 });
   });
 });

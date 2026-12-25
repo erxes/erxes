@@ -1,9 +1,18 @@
-import { type Db, paymentRefunds, runAs, system, withOrg } from '@erxes/core-db';
-import { eq } from 'drizzle-orm';
+import {
+  type Db,
+  paymentRefunds,
+  QUEUE_SCHEMA,
+  runAs,
+  system,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
+import { and, eq, notExists, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { oneRow } from '~/lib/rows';
+import { inOrder } from '~/lib/sequence';
 import { logger } from '~/logger';
-import { defineJob } from '~/modules/jobs/jobs';
+import { defineJob, defineSchedule } from '~/modules/jobs/jobs';
 import { gatewayAt } from './gateways.service';
 import { invoiceWithGateway } from './invoiceState';
 import { endRefund, type RefundRow } from './refundState';
@@ -19,16 +28,35 @@ const pendingRefund = (orgId: string, id: string) =>
     return { refund, ...(await invoiceWithGateway(tx, refund.invoiceId)) };
   });
 
-/** How the gateway says a pending refund stands; still pending when it can't be asked. */
-const askGateway = async ({ refund, gateway }: Awaited<ReturnType<typeof pendingRefund>>) => {
-  if (!gateway || !refund.gatewayRefundId) return 'pending';
+/** From this round on the checks are 6 hours apart: a refund still unknown needs someone to look. */
+const LONG_PENDING_ROUND = 8;
+
+/**
+ * How the gateway says a pending refund stands; still pending when it can't be asked, so its
+ * amount stays held until the gateway answers. Logged as an error when it can never be asked,
+ * or still can't after many rounds.
+ */
+const askGateway = async (
+  { refund, gateway }: Awaited<ReturnType<typeof pendingRefund>>,
+  round: number,
+) => {
+  if (!gateway || !refund.gatewayRefundId) {
+    log.error(
+      { refund: refund.id, invoice: refund.invoiceId },
+      'a pending refund has no gateway or gateway refund id to check it with',
+    );
+
+    return 'pending';
+  }
 
   try {
     const { payments, client } = await gatewayAt(gateway);
 
     return (await payments.refundStatus?.(client, refund.gatewayRefundId)) ?? 'pending';
   } catch (error) {
-    log.warn({ refund: refund.id, err: error }, 'could not check a pending refund');
+    const level = round >= LONG_PENDING_ROUND ? 'error' : 'warn';
+
+    log[level]({ refund: refund.id, round, err: error }, 'could not check a pending refund');
 
     return 'pending';
   }
@@ -47,7 +75,7 @@ export const refundCheckJob = defineJob({
 
     if (found.refund.status !== 'pending') return;
 
-    const status = await askGateway(found);
+    const status = await askGateway(found, round);
 
     await withOrg(job.orgId, async (tx) => {
       if (status === 'pending') await queueRefundCheck(tx, found.refund, round + 1);
@@ -70,7 +98,7 @@ export const refundCheckJob = defineJob({
 
     if (refund?.status !== 'pending') return;
 
-    log.error({ refund: refund.id, error }, 'a pending refund check ran out of attempts');
+    log.error({ refund: refund.id, err: error }, 'a pending refund check ran out of attempts');
     await queueRefundCheck(tx, refund, payload.round + 1);
   },
 });
@@ -85,3 +113,41 @@ export const queueRefundCheck = (client: Db, refund: RefundRow, round: number) =
     runAt: new Date(Date.now() + checkDelay(round)),
     dedupeKey: `${refund.id}:${round}`,
   });
+
+const jobTable = sql`${sql.identifier(QUEUE_SCHEMA)}.job`;
+
+/**
+ * Starts the checks again for each pending refund no check waits for or runs, whatever ended
+ * its chain (its dead letter run failed too). pg-boss's tables have no row level security:
+ * this matches the job by its organisation and refund.
+ */
+export const resumeRefundChecks = () =>
+  withSystem('refund checks', async (tx) => {
+    const lost = await tx
+      .select()
+      .from(paymentRefunds)
+      .where(
+        and(
+          eq(paymentRefunds.status, 'pending'),
+          notExists(sql`
+            select 1 from ${jobTable}
+            where name in (${refundCheckJob.queue}, ${`${refundCheckJob.queue}.dead`})
+              and state::text in ('created', 'retry', 'active')
+              and data->>'orgId' = ${paymentRefunds.orgId}
+              and data->'payload'->>'refundId' = ${paymentRefunds.id}`),
+        ),
+      )
+      .limit(500);
+
+    await inOrder(lost, (refund) => queueRefundCheck(tx, refund, 0));
+
+    if (lost.length) {
+      log.warn({ refunds: lost.map(({ id }) => id) }, 'resumed checks of pending refunds');
+    }
+  });
+
+export const refundChecksSweep = defineSchedule({
+  queue: 'payment.refund-sweep',
+  cron: '17 * * * *',
+  run: resumeRefundChecks,
+});
