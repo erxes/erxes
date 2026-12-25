@@ -13,33 +13,57 @@ import { requestInfo } from '~/http/requestContext';
 import { wholeList } from '~/lib/keyset';
 import { lockKeys } from '~/lib/locks';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { discardPicture } from '~/modules/customers/customerPicture';
 import { updateCustomer } from '~/modules/customers/customers.service';
 import { accountDeleted, removeCustomerAccount } from '~/modules/portals/portals.service';
 import { issueCode, proveCode } from './customerCodeReplies';
 import { type Address, addressOf, type PhoneMethod } from './customerCodes';
 import { checkTheirValues, profileOf } from './customerFields';
 import { addLogin, findLogin, lockLogin } from './customerLogins';
+import { isPortalPicture, storePicture } from './customerPictures';
 
 // The signed-in customer (`caller('customer')`): their profile, and their account on the portal.
 
 export const myProfile = () =>
   withOrg(requestOrgId(), (tx) => profileOf(tx, caller('customer').customerId));
 
+type ProfileChanges = Partial<
+  Pick<CustomerProfile, 'firstName' | 'lastName' | 'avatarUrl' | 'birthDate'>
+> & { values?: DataExtensionValues };
+
 /** Their name, picture, birth date and the fields customers fill in; nothing staff keep. */
-export const updateMyProfile = (
-  changes: Partial<Pick<CustomerProfile, 'firstName' | 'lastName' | 'avatarUrl' | 'birthDate'>> & {
-    values?: DataExtensionValues;
-  },
-) =>
+export const updateMyProfile = ({ avatarUrl, ...changes }: ProfileChanges) =>
   withOrg(requestOrgId(), async (tx) => {
     const { customerId } = caller('customer');
 
     if (changes.values) await checkTheirValues(tx, changes.values);
 
-    await updateCustomer(tx, customerId, changes);
+    // The address the profile gave them, sent back by a form: the picture stays.
+    const sentBack = avatarUrl ? await isPortalPicture(tx, avatarUrl) : false;
+
+    await updateCustomer(tx, customerId, sentBack ? changes : { ...changes, avatarUrl });
 
     return profileOf(tx, customerId);
   });
+
+export const setMyPicture = async (file: File) => {
+  const orgId = requestOrgId();
+  const avatarUrl = await storePicture(file);
+
+  try {
+    return await withOrg(orgId, async (tx) => {
+      const { customerId } = caller('customer');
+
+      await updateCustomer(tx, customerId, { avatarUrl });
+
+      return profileOf(tx, customerId);
+    });
+  } catch (error) {
+    // The profile didn't take it (the customer was deleted meanwhile): nothing shows the file.
+    await withOrg(orgId, (tx) => discardPicture(tx, avatarUrl));
+    throw error;
+  }
+};
 
 /** The signed-in account's logins. */
 const myLoginRows = () => eq(customerLogins.accountId, caller('customer').accountId);

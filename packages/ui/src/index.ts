@@ -377,6 +377,12 @@ export {
 export { ContactLink } from './modules/records/ContactLink';
 
 export {
+  PrintProductLabels,
+  type PrintProductLabelsProps,
+  setPrintProductLabels,
+} from './modules/records/PrintProductLabels';
+
+export {
   ReceiptPrintSettings,
   type ReceiptPrintSettingsProps,
   setReceiptPrintSettings,

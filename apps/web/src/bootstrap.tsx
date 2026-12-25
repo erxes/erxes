@@ -8,6 +8,7 @@ import {
   setFileStorage,
   setIntegrationLogo,
   setPluginRuntime,
+  setPrintProductLabels,
   setRecordPage,
   setReceiptPrintSettings,
   setRecordCardExtensions,
@@ -66,6 +67,11 @@ setTransferButtons({
 // A plugin's settings set how its eBarimt receipts print with core's editor, loaded on first use.
 setReceiptPrintSettings(
   lazyNamed(() => import('./modules/settings/integrations/EbarimtPrint'), 'PluginReceiptPrint'),
+);
+
+// Products and plugins print barcode labels with one window, loaded the first time it opens.
+setPrintProductLabels(
+  lazyNamed(() => import('./modules/products/labels/PrintLabels'), 'PrintLabels'),
 );
 
 // Plugin UIs show a gateway's or integration's logo as Settings › Integrations does.
