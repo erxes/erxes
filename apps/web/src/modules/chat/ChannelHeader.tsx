@@ -12,14 +12,17 @@ import {
 } from '@tabler/icons-react';
 import { Button, IconTip, Skeleton } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { lazyNamed } from '~/lib/lazyNamed';
 import { ChannelIcon } from './ChannelIcon';
 import { chatFullscreenState, type DetailsTab } from './chatState';
 import { PersonAvatar } from './PersonAvatar';
 import { PROVIDERS } from './providers';
 import { channelTitle } from './useChat';
 import { usePinChat } from './usePinChat';
+
+const CallButtons = lazyNamed(() => import('./calls/CallButtons'), 'CallButtons');
 
 /** An icon button in the title bar, named by its tooltip. */
 export const HeaderAction = ({
@@ -204,7 +207,10 @@ export const ChannelTools = ({
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
-      {/* A narrow panel keeps the people, pin and details; the rest are tabs in details. */}
+      <Suspense fallback={null}>
+        <CallButtons channel={channel} />
+      </Suspense>
+      {/* A narrow panel keeps calls, the people and details; the rest are in details too. */}
       <div className="hidden @xl/record-panel:contents">
         {channel.bridges.map((provider) => {
           const { icon: Icon, name } = PROVIDERS[provider];
@@ -228,8 +234,8 @@ export const ChannelTools = ({
         >
           <IconSearch />
         </HeaderAction>
+        {channel.membership && <PinButton channel={channel} />}
       </div>
-      {channel.membership && <PinButton channel={channel} />}
       {channel.kind === 'channel' && channel.canManage && (
         <div className="hidden @xl/record-panel:contents">
           <HeaderAction label={t('apps', 'Connected apps')} onClick={() => onDetails('apps')}>

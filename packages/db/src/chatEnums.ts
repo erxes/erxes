@@ -44,7 +44,16 @@ export const CHAT_SYSTEM_LINES = [
   'restored',
   'bridged',
   'unbridged',
+  'call',
 ] as const;
+
+export const CHAT_CALL_KINDS = ['voice', 'video'] as const;
+
+/**
+ * Where someone stands in a call. `missed`: they never answered; `left`: they were in it, and may
+ * come back while it goes on.
+ */
+export const CHAT_CALL_STATES = ['ringing', 'joined', 'declined', 'left', 'missed'] as const;
 
 /** Where a message was written: in erxes, or in a bridged app. */
 export const CHAT_MESSAGE_SOURCES = ['erxes', 'slack', 'discord', 'telegram', 'webhook'] as const;

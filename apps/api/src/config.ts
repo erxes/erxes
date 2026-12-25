@@ -200,6 +200,15 @@ export const config = {
         ? { url: env.META_RELAY_URL, key: env.META_RELAY_KEY }
         : null,
   },
+  chat: {
+    /** Cloudflare RealtimeKit, which carries voice and video calls; without its keys there are none. */
+    calls: {
+      apiUrl: 'https://api.cloudflare.com/client/v4',
+      accountId: env.CLOUDFLARE_REALTIME_ACCOUNT_ID,
+      appId: env.CLOUDFLARE_REALTIME_APP_ID,
+      token: env.CLOUDFLARE_REALTIME_TOKEN,
+    },
+  },
   /**
    * SaaS (erxes.io): core reads each organisation's plugins, tiers and
    * bundles from its Stripe customer and enforces them. Off: self-hosted,

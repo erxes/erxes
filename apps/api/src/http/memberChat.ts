@@ -14,13 +14,13 @@ const opensFiles = (method: string, path: string) =>
     : method === 'POST' && /^\/files(\/[^/]+\/complete)?$/.test(path);
 
 /**
- * What a member chat token opens: conversations, their people and messages, the team to
+ * What a member chat token opens: conversations, their people, messages and calls, the team to
  * start one with, the member's own categories, the live stream that says they changed, and the files messages carry. Bridges and
  * chat's settings stay on the web.
  */
 const opensChat = (method: string, path: string) =>
   path === '/stream' ||
-  (/^\/chat\/(channels|direct|groups|people|messages|search|categories)(\/|$)/.test(path) &&
+  (/^\/chat\/(channels|direct|groups|people|messages|search|categories|calls)(\/|$)/.test(path) &&
     !path.endsWith('/bridges')) ||
   opensFiles(method, path);
 

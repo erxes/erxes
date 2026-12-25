@@ -2187,6 +2187,68 @@
       }
     }
   },
+  "chatCalls": {
+    "live": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/chat/calls"
+        }
+      }
+    },
+    "start": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls"
+        }
+      }
+    },
+    "join": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/join"
+        }
+      }
+    },
+    "decline": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/decline"
+        }
+      }
+    },
+    "leave": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/leave"
+        }
+      }
+    },
+    "seen": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/chat/calls/{id}/seen"
+        }
+      }
+    }
+  },
   "companies": {
     "list": {
       "~orpc": {
