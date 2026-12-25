@@ -13,6 +13,10 @@ pool.on('error', (error) => {
   logger.error({ err: error }, 'idle database connection failed');
 });
 
+// The pool listens only while a connection is idle. One that breaks in a transaction fails its next
+// query; this listener keeps its error from ending the process.
+pool.on('connect', (client) => client.on('error', () => undefined));
+
 export const db = drizzle({ client: pool, schema, casing: 'snake_case' });
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];

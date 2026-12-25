@@ -80,6 +80,9 @@ export const getPool = (): Pool => {
     if (options?.onIdleError) options.onIdleError(error);
     else process.emitWarning(`idle postgres connection error: ${error.message}`);
   });
+  // The pool listens only while a connection is idle. One that breaks in a transaction (a failover)
+  // fails its next query; without a listener, its error would end the process.
+  pool.on('connect', (client) => client.on('error', () => undefined));
 
   return pool;
 };
