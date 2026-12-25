@@ -1,6 +1,3 @@
-/** Reactions one click away, under every message. */
-export const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '🙏'] as const;
-
 /** The emoji picker's groups: the emoji and the words it is found by. */
 export const EMOJI_GROUPS: { key: string; label: string; emojis: [string, string][] }[] = [
   {

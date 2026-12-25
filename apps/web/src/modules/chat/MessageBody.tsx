@@ -6,6 +6,7 @@ import { memberName, Skeleton } from 'erxes-ui';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { i18n } from '~/i18n';
+import { fileDownloadUrl } from '~/lib/files';
 import { lazyNamed } from '~/lib/lazyNamed';
 import { filesOf } from './messageArtifacts';
 import { MessageSections } from './MessageSections';
@@ -25,6 +26,8 @@ const ArtifactRow = lazyNamed(async () => {
 
   return card;
 }, 'ArtifactRow');
+
+const VoicePlayer = lazyNamed(() => import('./VoicePlayer'), 'VoicePlayer');
 
 /** The reports, tables and documents an AI employee made with its answer: each opens beside it. */
 const MessageArtifacts = ({ message }: { message: ChatMessage }) =>
@@ -52,14 +55,46 @@ const withMentions = (body: string, mentioned: User[]) =>
 
 const isImage = (contentType: string | null | undefined) => contentType?.startsWith('image/');
 
-/** A message's files: pictures as thumbnails, the rest as chips to download. */
-const MessageFiles = ({ fileIds }: { fileIds: string[] }) => {
-  const files = useQuery(
+const useMessageFiles = (fileIds: string[]) =>
+  useQuery(
     orpc.files.list.queryOptions({
       input: fileIds.length ? { ids: fileIds.toSorted().join(',') } : skipToken,
       select: (page) => page.data,
     }),
   );
+
+/** The message's words, left out when they only name the files shown under them. */
+const MessageWords = ({
+  message,
+  members,
+}: {
+  message: ChatMessage;
+  members: Map<string, User>;
+}) => {
+  const files = useMessageFiles(message.fileIds).data ?? [];
+
+  const names = message.fileIds.map((id) => files.find((file) => file.id === id)?.name).join(', ');
+
+  if (message.body === names) return null;
+
+  const mentioned = message.mentions.flatMap((id) => {
+    const person = members.get(id);
+
+    return person ? [person] : [];
+  });
+
+  return (
+    <Suspense
+      fallback={<p className="text-sm whitespace-pre-wrap text-foreground/90">{message.body}</p>}
+    >
+      <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
+    </Suspense>
+  );
+};
+
+/** A message's files: pictures as thumbnails, the rest as chips to download. */
+const MessageFiles = ({ fileIds }: { fileIds: string[] }) => {
+  const files = useMessageFiles(fileIds);
 
   if (!fileIds.length) return null;
 
@@ -127,19 +162,16 @@ export const MessageBody = ({
       </p>
     );
 
-  const mentioned = message.mentions.flatMap((id) => {
-    const person = members.get(id);
-
-    return person ? [person] : [];
-  });
+  if (message.voice && message.fileIds[0])
+    return (
+      <Suspense fallback={<Skeleton className="h-13 w-64" />}>
+        <VoicePlayer src={fileDownloadUrl(message.fileIds[0])} voice={message.voice} />
+      </Suspense>
+    );
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <Suspense
-        fallback={<p className="text-sm whitespace-pre-wrap text-foreground/90">{message.body}</p>}
-      >
-        <Markdown text={withMentions(message.body, mentioned)} streaming={false} />
-      </Suspense>
+      <MessageWords message={message} members={members} />
       <MessageArtifacts message={message} />
       <MessageSections sections={message.sections} />
       <MessageFiles fileIds={message.fileIds} />

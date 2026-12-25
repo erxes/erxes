@@ -1,6 +1,14 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
-import { CHAT_SECTIONS_MAX, ChatMessage, ChatMessageBody, ChatSection } from './chatShapes';
+import { CHAT_SHARED_KINDS } from '@erxes/core-db/enums';
+import {
+  CHAT_SECTIONS_MAX,
+  ChatMessage,
+  ChatMessageBody,
+  ChatSection,
+  ChatSharedItem,
+  ChatVoice,
+} from './chatShapes';
 import { CursorQuery, cursorPageOf, Id, listOf } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
 
@@ -47,17 +55,24 @@ export const chatMessagesContract = {
       successStatus: 201,
       summary: 'Send a message',
       description:
-        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee answers in the thread) and uploaded `fileIds`, and `sections`: parts of erxes pages it points to. With `threadId`, a reply in that message's thread. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
+        "Markdown, with `mentions` (member and AI employee ids, notified; an AI employee answers in the thread) and uploaded `fileIds`, and `sections`: parts of erxes pages it points to. With `threadId`, a reply in that message's thread; with `replyToId`, an answer that quotes that message. `voice` makes it a voice message, whose sound is its first file. 403 POSTING_RESTRICTED for a top-level message in an announcement channel the caller doesn't run; 409 CHANNEL_ARCHIVED",
     })
     .input(
-      z.object({
-        channelId: Id,
-        body: ChatMessageBody,
-        threadId: Id.optional(),
-        mentions: z.array(Id).max(50).default([]),
-        fileIds: z.array(Id).max(10).default([]),
-        sections: z.array(ChatSection).max(CHAT_SECTIONS_MAX).default([]),
-      }),
+      z
+        .object({
+          channelId: Id,
+          body: ChatMessageBody,
+          threadId: Id.optional(),
+          replyToId: Id.optional(),
+          mentions: z.array(Id).max(50).default([]),
+          fileIds: z.array(Id).max(10).default([]),
+          sections: z.array(ChatSection).max(CHAT_SECTIONS_MAX).default([]),
+          voice: ChatVoice.optional(),
+        })
+        .refine((input) => !input.voice || input.fileIds.length === 1, {
+          path: ['fileIds'],
+          message: 'a voice message carries its sound, one file',
+        }),
     )
     .output(ChatMessage),
   edit: base
@@ -106,6 +121,25 @@ export const chatMessagesContract = {
     })
     .input(z.object({ channelId: Id }))
     .output(listOf(ChatMessage)),
+  shared: base
+    .route({
+      method: 'GET',
+      path: '/chat/channels/{channelId}/shared',
+      summary: 'List what was shared',
+      description:
+        'Files or links from the conversation’s messages, newest first: `media` (photos and videos), `files`, `voice` or `links`',
+    })
+    .input(CursorQuery.extend({ channelId: Id, kind: z.enum(CHAT_SHARED_KINDS) }))
+    .output(cursorPageOf(ChatSharedItem)),
+  sharedCounts: base
+    .route({
+      method: 'GET',
+      path: '/chat/channels/{channelId}/shared/counts',
+      summary: 'Count what was shared',
+      description: 'How many photos and videos, files, voice messages and links it has',
+    })
+    .input(z.object({ channelId: Id }))
+    .output(z.object({ media: z.int(), files: z.int(), voice: z.int(), links: z.int() })),
   search: base
     .route({
       method: 'GET',

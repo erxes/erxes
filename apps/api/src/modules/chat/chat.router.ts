@@ -22,16 +22,19 @@ import {
   browseChannels,
   createChannel,
   joinChannel,
-  leaveChannel,
   listChannels,
   openDirect,
   removeChannel,
   updateChannel,
 } from './channels.service';
 import { channelFor } from './channelRows';
+import { createGroup, leaveChannel } from './groups.service';
+import { countShared, listShared } from './shared.service';
 import {
   addMembers,
+  clearChannel,
   listMembers,
+  listPeople,
   markRead,
   removeMember,
   updateMember,
@@ -55,7 +58,7 @@ const channelAudit = (action: string) => (channel: { id: string; name: string | 
   recordOf('chat_channel', action, channel.id, { name: channel.name ?? undefined });
 
 export const chatRouter = {
-  channels: scoped.chat.channels.handler(() => listChannels(db())),
+  channels: scoped.chat.channels.handler(({ input }) => listChannels(db(), input)),
   browse: scoped.chat.browse.handler(({ input }) => browseChannels(db(), input)),
   channel: scoped.chat.channel.handler(({ input }) => channelFor(db(), input.id)),
   create: scoped.chat.create.handler(({ input }) =>
@@ -81,7 +84,10 @@ export const chatRouter = {
   ),
   openDirect: scoped.chat.openDirect.handler(({ input }) => openDirect(db(), input)),
   join: scoped.chat.join.handler(({ input }) => joinChannel(db(), input.id)),
-  leave: scoped.chat.leave.handler(({ input }) => leaveChannel(db(), input.id)),
+  createGroup: scoped.chat.createGroup.handler(({ input }) => createGroup(db(), input)),
+  clear: scoped.chat.clear.handler(({ input }) => clearChannel(db(), input)),
+  leave: scoped.chat.leave.handler(({ input }) => leaveChannel(db(), input)),
+  people: scoped.chat.people.handler(() => listPeople(db())),
   members: scoped.chat.members.handler(({ input }) => listMembers(db(), input.id)),
   addMembers: scoped.chat.addMembers.handler(({ input }) => addMembers(db(), input)),
   updateMember: scoped.chat.updateMember.handler(({ input }) =>
@@ -117,6 +123,10 @@ export const chatMessagesRouter = {
   react: scoped.chatMessages.react.handler(({ input }) => reactToMessage(db(), input)),
   pin: scoped.chatMessages.pin.handler(({ input }) => pinMessage(db(), input)),
   pinned: scoped.chatMessages.pinned.handler(({ input }) => listPinned(db(), input.channelId)),
+  shared: scoped.chatMessages.shared.handler(({ input }) => listShared(db(), input)),
+  sharedCounts: scoped.chatMessages.sharedCounts.handler(({ input }) =>
+    countShared(db(), input.channelId),
+  ),
   search: scoped.chatMessages.search.handler(({ input }) => searchMessages(db(), input)),
 };
 
