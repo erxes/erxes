@@ -101,6 +101,8 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<PanelFormRow label icon required error hint>` One field of a form in the side panel, laid out like `PanelField`.
 - `<PanelLabel tooltip>` A side panel label cut at two lines, with the full text on hover.
 - `<PanelSection title icon nested>` A plain heading that groups the side panel's rows.
+- `<PrintProductLabels {...PrintProductLabelsProps}>` Core's window that prints barcode labels for products.
+- `type PrintProductLabelsProps { productIds, open, onOpenChange }` What `PrintProductLabels` takes.
 - `type ProductChoice { id, name, code }` A product as a picker shows it.
 - `type ProductQueries { page, byIds, categories }` Where the product pickers read the catalog.
 - `type ProductRecord { price, currency, unit, categoryId }` A product as product pickers list it: core's `Product` has more.
@@ -120,6 +122,7 @@ core's, in the erxes repo on branch `postgre`. The `ui-patterns` skill has the r
 - `<SelectContactContent kind value onValueChange contacts multiple>` A picker's searchable list of customers or companies, the picked first.
 - `setConnectionPicker` Registers core's connection picker.
 - `setIntegrationLogo` Registers core's integration logos.
+- `setPrintProductLabels` Registers core's barcode label window.
 - `setReceiptPrintSettings` Registers core's receipt print settings.
 - `setRecordPage` Web registers how a record draws on its own page.
 - `setRecordTimeline` Registers core's timeline; web calls it at startup and plugins don't.

@@ -1,4 +1,4 @@
-import { escapeHtml } from '../reportDocument';
+import { escapeHtml } from '~/lib/escapeHtml';
 
 /** HTML that is safe to write into a page as it is. */
 export interface Markup {

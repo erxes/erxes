@@ -18,6 +18,7 @@ export const CUSTOMER_ACCESS = {
 
   'customerAccount.me': CUSTOMER,
   'customerAccount.update': CUSTOMER,
+  'customerAccount.setPicture': CUSTOMER,
   'customerAccount.logins': CUSTOMER,
   'customerAccount.addLogin': CUSTOMER,
   'customerAccount.confirmLogin': CUSTOMER,

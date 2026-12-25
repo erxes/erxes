@@ -46,6 +46,7 @@
     "i18next": "^27.1.1",
     "i18next-resources-to-backend": "^1.2.4",
     "jotai": "^3.0.2",
+    "jsbarcode": "3.12.3",
     "micromark": "4.0.3",
     "micromark-extension-gfm": "3.0.0",
     "modern-screenshot": "^4.7.0",

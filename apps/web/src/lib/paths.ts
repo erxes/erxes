@@ -62,6 +62,7 @@ export const paths = {
     settings: productSettings,
     categories: `${productSettings}/categories`,
     tags: `${productSettings}/tags`,
+    labels: `${productSettings}/labels`,
   },
   automations: {
     list: '/automations',
