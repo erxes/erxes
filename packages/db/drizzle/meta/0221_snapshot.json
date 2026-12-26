@@ -7257,7 +7257,7 @@
         },
         "core_payment_refunds_status_check": {
           "name": "core_payment_refunds_status_check",
-          "value": "\"core_payment_refunds\".\"status\" IN ('succeeded', 'failed')"
+          "value": "\"core_payment_refunds\".\"status\" IN ('pending', 'succeeded', 'failed')"
         }
       },
       "isRLSEnabled": false

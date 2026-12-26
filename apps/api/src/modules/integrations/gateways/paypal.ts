@@ -248,6 +248,9 @@ export const paypal = defineIntegration({
         'no refund',
       );
 
+      if (refund.status === 'FAILED' || refund.status === 'CANCELLED')
+        throw new GatewayError(`PayPal answered the refund ${refund.status}`, 400);
+
       if (refund.status !== 'COMPLETED' && refund.status !== 'PENDING')
         throw new GatewayError(`PayPal answered the refund ${refund.status}`);
 
@@ -257,7 +260,19 @@ export const paypal = defineIntegration({
       )
         throw new GatewayError('PayPal refunded another amount than the one asked');
 
-      return { refundId: refund.id };
+      return { refundId: refund.id, ...(refund.status === 'PENDING' && { pending: true }) };
+    },
+    async refundStatus({ call }, refundId) {
+      const { status } = parse(
+        'PayPal',
+        Refund,
+        await call(`/v2/payments/refunds/${encodeURIComponent(refundId)}`),
+        'an unreadable refund',
+      );
+
+      if (status === 'COMPLETED') return 'succeeded';
+
+      return status === 'FAILED' || status === 'CANCELLED' ? 'failed' : 'pending';
     },
   },
 });

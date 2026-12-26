@@ -121,6 +121,7 @@ const POINTS_REFUND = {
   pointsAmount: 20_000,
   reason: 'Returned a shirt',
   method: 'manual',
+  gatewayRefundId: null,
   status: 'succeeded',
   error: null,
   requestedByType: 'plugin',
@@ -181,6 +182,8 @@ const answers: Record<string, (request: Request) => Promise<unknown>> = {
     data: [INVOICE, POINTS_INVOICE],
     pageInfo: PAGE_INFO,
   }),
+  [`/core/v1/payments/invoices/${INVOICE.id}`]: async () => INVOICE,
+  [`/core/v1/payments/invoices/${POINTS_INVOICE.id}`]: async () => POINTS_INVOICE,
   [`/core/v1/payments/invoices/${INVOICE.id}/refunds`]: async () => ({ data: [] }),
   [`/core/v1/payments/invoices/${POINTS_INVOICE.id}/refunds`]: async () => ({
     data: [POINTS_REFUND],
