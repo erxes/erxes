@@ -4134,6 +4134,16 @@
         }
       }
     },
+    "settleRefund": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/payments/refunds/{id}/settle"
+        }
+      }
+    },
     "settings": {
       "~orpc": {
         "errorMap": {},

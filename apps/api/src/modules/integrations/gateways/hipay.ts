@@ -208,7 +208,7 @@ export const hipay = defineIntegration({
         'an unreadable refund',
       );
 
-      if (failed(answer)) throw new GatewayError(`HiPay refused the refund: ${why(answer)}`);
+      if (failed(answer)) throw new GatewayError(`HiPay refused the refund: ${why(answer)}`, 400);
 
       return { refundId: answer.correction_paymentId ?? null };
     },

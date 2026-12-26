@@ -121,6 +121,7 @@ const POINTS_REFUND = {
   pointsAmount: 20_000,
   reason: 'Returned a shirt',
   method: 'manual',
+  gatewayRefundId: null,
   status: 'succeeded',
   error: null,
   requestedByType: 'plugin',

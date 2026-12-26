@@ -1,6 +1,6 @@
 import { type Db, integrationConnections, withOrg } from '@erxes/core-db';
 import { and, eq } from 'drizzle-orm';
-import { type AppAction, GatewayError } from '@erxes/plugin-sdk/integrations';
+import type { AppAction } from '@erxes/plugin-sdk/integrations';
 import { fail } from '~/http/errors';
 import {
   type CallContext,
@@ -22,16 +22,8 @@ import {
   type KeyedIntegration,
   type PagedIntegration,
 } from './define';
+import { refused } from './refused';
 import { INTEGRATIONS } from './registry';
-
-const RETRIED = new Set([408, 409, 425, 429]);
-
-export const refused = (error: unknown): error is GatewayError =>
-  error instanceof GatewayError &&
-  error.status !== null &&
-  error.status >= 400 &&
-  error.status < 500 &&
-  !RETRIED.has(error.status);
 
 const keyedAction = (action: AppAction<unknown>): KeyedAction<unknown> => ({
   key: action.key,
