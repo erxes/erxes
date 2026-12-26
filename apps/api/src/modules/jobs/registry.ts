@@ -30,6 +30,7 @@ import { cloudflareMoveJob } from '~/modules/files/cloudflareMove';
 import { CONSUMER_JOBS } from '~/modules/events/consumers';
 import { msdOrderJob } from '~/modules/msdynamics/sync';
 import { paymentCheckJob } from '~/modules/payments/invoiceChecks';
+import { refundCheckJob, refundChecksSweep } from '~/modules/payments/refundChecks';
 import { pluginEventJob } from '~/modules/plugins/pluginEvents';
 import { pluginJob, pluginJobSchedules } from '~/modules/plugins/pluginJobs';
 import { smsJob } from '~/modules/sms/sms';
@@ -63,6 +64,8 @@ export const JOBS = [
   rampNoticeJob,
   smsJob,
   paymentCheckJob,
+  refundCheckJob,
+  refundChecksSweep,
   ebarimtSyncJob,
   msdOrderJob,
   pluginEventJob,

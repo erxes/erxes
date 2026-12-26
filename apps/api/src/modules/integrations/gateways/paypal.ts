@@ -257,7 +257,21 @@ export const paypal = defineIntegration({
       )
         throw new GatewayError('PayPal refunded another amount than the one asked');
 
-      return { refundId: refund.id };
+      return refund.status === 'PENDING'
+        ? { refundId: refund.id, pending: true }
+        : { refundId: refund.id };
+    },
+    async refundStatus({ call }, refundId) {
+      const { status } = parse(
+        'PayPal',
+        Refund,
+        await call(`/v2/payments/refunds/${encodeURIComponent(refundId)}`),
+        'an unreadable refund',
+      );
+
+      if (status === 'COMPLETED') return 'succeeded';
+
+      return status === 'FAILED' || status === 'CANCELLED' ? 'failed' : 'pending';
     },
   },
 });

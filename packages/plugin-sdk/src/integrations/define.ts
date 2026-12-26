@@ -14,6 +14,8 @@ import type {
   GatewayInvoice,
   PaymentCheck,
   RefundInput,
+  RefundResult,
+  RefundStatus,
 } from './types';
 
 interface Payments<C> {
@@ -33,7 +35,9 @@ interface Payments<C> {
   ): Record<string, unknown> | null;
   check(client: C, invoice: GatewayInvoice): Promise<PaymentCheck>;
   cancel(client: C, invoice: GatewayInvoice): Promise<void>;
-  refund(client: C, refund: RefundInput): Promise<{ refundId: string | null }>;
+  refund(client: C, refund: RefundInput): Promise<RefundResult>;
+  /** How a refund it answered as pending stands now. A gateway that answers pending has it. */
+  refundStatus?(client: C, refundId: string): Promise<RefundStatus>;
 }
 
 export interface Listing {
