@@ -18,6 +18,7 @@ export * as schema from './schema';
 
 export {
   activities,
+  agentApprovals,
   agentChats,
   agentEscalations,
   agentFiles,

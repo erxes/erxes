@@ -12,7 +12,13 @@ import { requestContext } from '~/http/requestContext';
 import { auditExportRouter } from '~/modules/audit/audit.http';
 import { downloadRouter, publicFilesRouter, signedFilesRouter } from '~/modules/files/files.http';
 import { streamRouter } from '~/modules/live/stream.http';
-import { registerAgent, registerMadeAgents, registerPluginAgents } from '~/modules/agents/names';
+import { decideStoredCall } from '~/modules/agents/approvalDecision';
+import {
+  registerAgent,
+  registerApprovals,
+  registerMadeAgents,
+  registerPluginAgents,
+} from '~/modules/agents/names';
 import { pluginAgent } from '~/modules/agents/pluginAgent';
 import { assistantAgent } from '~/modules/assistant/agent';
 import { publicArtifactsRouter } from '~/modules/assistant/artifacts.http';
@@ -129,6 +135,7 @@ const registerAgents = () => {
   registerAgent(assistantAgent);
   registerMadeAgents(madeAgent);
   registerPluginAgents(pluginAgent);
+  registerApprovals(decideStoredCall);
 };
 
 /** Who may call core's portal API from a browser, and how often: before anything else on its paths. */
