@@ -9,9 +9,13 @@ export const pool = new Pool({ connectionString: config.dataUrl, application_nam
 
 // An idle connection that breaks (Postgres restarted, a failover) is dropped and replaced. Without
 // a listener, its error would end the process.
-pool.on('error', (error) => {
-  logger.error({ err: error }, 'idle database connection failed');
+pool.on('connect', (client) => {
+  client.on('error', (error) => {
+    logger.error({ err: error }, 'database connection failed');
+  });
 });
+
+pool.on('error', () => undefined);
 
 export const db = drizzle({ client: pool, schema, casing: 'snake_case' });
 

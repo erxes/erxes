@@ -75,7 +75,7 @@ describe('startup', () => {
     await admin.end();
 
     await vi.waitFor(() =>
-      expect(failed).toHaveBeenCalledWith({ err: anError }, 'idle database connection failed'),
+      expect(failed).toHaveBeenCalledWith({ err: anError }, 'database connection failed'),
     );
     expect((await pool.query<{ one: number }>('select 1 as one')).rows).toEqual([{ one: 1 }]);
   });
