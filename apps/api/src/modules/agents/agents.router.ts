@@ -1,6 +1,7 @@
 import { AgentFailed, type coreContract } from '@erxes/core-contract';
 import { db, requestOrgId, withOrg } from '@erxes/core-db';
 import type { InferContractRouterInputs } from '@orpc/contract';
+import { notFound } from '~/http/errors';
 import { sessionMember } from '~/modules/apiKeys/apiKeys.service';
 import { audited, recordOf, scoped, unscoped } from '~/orpc';
 import {
@@ -12,7 +13,13 @@ import {
   updateAgent,
 } from './agents.service';
 import { madeAgentName } from './agent';
-import { conversationsOf, openChat, restartConversation, tryKey } from './agentChats.service';
+import {
+  chatOf,
+  conversationsOf,
+  openChat,
+  restartConversation,
+  tryKey,
+} from './agentChats.service';
 import {
   agentMemories,
   agentSkillsOf,
@@ -75,7 +82,15 @@ const tryAgent = async (id: string, text: string, restart: boolean) => {
   const agent = agentNamed(madeAgentName(id));
   const scope = { orgId, key: tryKey(userId) };
 
-  await refuseOverLimit(orgId, await withOrg(orgId, (tx) => agentOrThrow(tx, id)));
+  const row = await withOrg(orgId, async (tx) => {
+    const found = await agentOrThrow(tx, id);
+
+    if (await chatOf(tx, id, scope.key)) throw notFound('Agent conversation');
+
+    return found;
+  });
+
+  await refuseOverLimit(orgId, row);
 
   if (restart) await withOrg(orgId, (tx) => removeConversation(tx, agent, scope));
 

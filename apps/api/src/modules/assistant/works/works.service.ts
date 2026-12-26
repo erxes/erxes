@@ -140,7 +140,7 @@ const viewWith = (
     askedBy: work.askedBy,
     answeredBy: work.answeredBy,
     canEscalate: mayEscalate(work, latest),
-    escalation: latest ? escalationView(latest) : null,
+    escalation: latest ? escalationView(latest, work) : null,
     updatedAt: work.updatedAt,
   };
 };

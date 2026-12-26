@@ -41,15 +41,25 @@ export const mayEscalate = (work: WorkRow, latest: EscalationRow | undefined) =>
   work.askedBy === caller('user').userId &&
   !(latest?.permission === work.denied.permission && STANDING.has(latest.status));
 
-export const escalationView = (row: EscalationRow): z.input<typeof AgentEscalation> => {
+export const escalationView = (
+  row: EscalationRow,
+  work: Pick<WorkRow, 'result' | 'visibleWith'>,
+): z.input<typeof AgentEscalation> => {
   const me = caller('user');
   const holds = can(me, row.permission);
-  const reads = holds || row.askerId === me.userId;
+  const asker = row.askerId === me.userId;
+  const reads = holds || asker;
+
+  const questionPermissions =
+    row.questionVisibleWith ??
+    (row.question === (work.result ?? '') ? (work.visibleWith ?? []) : null);
+
+  const readsQuestion = asker || (questionPermissions?.every((action) => can(me, action)) ?? false);
 
   return {
     id: row.id,
     permission: row.permission,
-    question: row.question,
+    question: readsQuestion ? row.question : null,
     status: row.status,
     askerId: row.askerId,
     decidedBy: row.decidedBy,

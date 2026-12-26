@@ -241,6 +241,7 @@ export const agentEscalations = pgTable(
     askerId: text().notNull(),
     permission: text().notNull(),
     question: text().notNull(),
+    questionVisibleWith: text().array(),
     status: text({ enum: AGENT_ESCALATION_STATUSES }).default('open').notNull(),
     decidedBy: text(),
     decidedAt: timestamp({ withTimezone: true, mode: 'date' }),

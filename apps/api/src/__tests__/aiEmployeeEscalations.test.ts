@@ -1,4 +1,4 @@
-import { agentEscalations, newId, users } from '@erxes/core-db';
+import { agentEscalations, assistantWorks, newId, users } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
@@ -199,6 +199,66 @@ describe('an AI employee refused what its giver lacks', { timeout: 120_000 }, ()
     await expect(t.owner().assistantWorks.share({ id, text: 'Late.' })).rejects.toMatchObject({
       status: 403,
       code: 'NOT_ALLOWED',
+    });
+  });
+
+  it('keeps the question out of views and notifications without the work permissions', async () => {
+    const work = await refusedFor('emp-35');
+    const summary = 'A summary that requires contact access.';
+
+    const role = await t.owner().roles.create({
+      name: 'Automation reviewer',
+      permissions: ['hr.employee.view', 'automations.view', 'contacts.view'],
+    });
+
+    const reviewerId = newId();
+    await adminDb().insert(users).values({
+      id: reviewerId,
+      orgId: t.ids.org,
+      email: 'reviewer@acme.mn',
+      role: role.key,
+      status: 'active',
+    });
+    await adminDb()
+      .update(assistantWorks)
+      .set({ result: summary, visibleWith: ['contacts.edit'] })
+      .where(eq(assistantWorks.id, work.id));
+
+    const reviewer = t.client({ user: reviewerId, org: t.ids.org });
+    const asked = await t.member().assistantWorks.escalate({ id: work.id });
+    expect(asked.escalation?.question).toBe(summary);
+    expect(await workOn(t.owner(), 'emp-35')).toMatchObject({
+      result: summary,
+      escalation: { question: summary },
+    });
+    expect(await workOn(reviewer, 'emp-35')).toMatchObject({
+      result: null,
+      hidden: true,
+      escalation: { question: null, canDecide: true },
+    });
+    const kind = 'core.assistant.escalation';
+    expect((await reviewer.notifications.list({ kind })).data).toContainEqual(
+      expect.objectContaining({ entityId: 'emp-35', body: null }),
+    );
+    expect((await t.owner().notifications.list({ kind })).data).toContainEqual(
+      expect.objectContaining({ entityId: 'emp-35', body: summary }),
+    );
+
+    await reviewer.assistantWorks.share({
+      id: asked.escalation?.id ?? '',
+      text: 'There are two automations.',
+    });
+    await settle();
+
+    expect(await workOn(t.owner(), 'emp-35')).toMatchObject({
+      status: 'done',
+      result: 'Went on with what was shared.',
+      escalation: { status: 'shared', question: summary },
+    });
+    expect(await workOn(reviewer, 'emp-35')).toMatchObject({
+      result: 'Went on with what was shared.',
+      hidden: false,
+      escalation: { question: null },
     });
   });
 

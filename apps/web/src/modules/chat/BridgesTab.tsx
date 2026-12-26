@@ -6,6 +6,7 @@ import { Badge, Button, DropdownMenu, Spinner, useConfirm, useFormat, useToast }
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CopyField } from '~/components/CopyField';
+import { useCan } from '~/modules/auth/session';
 import { BridgeSetup } from './BridgeSetup';
 import { PanelEmpty } from './PanelEmpty';
 import { PROVIDERS } from './providers';
@@ -15,6 +16,7 @@ const STATUS_VARIANTS = { active: 'success', paused: 'secondary', failing: 'dest
 
 const BridgeMenu = ({ bridge }: { bridge: ChatBridge }) => {
   const { t } = useTranslation('chat');
+  const canManage = useCan()('integrations.manage');
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const { refresh, failed } = useChatAction();
@@ -39,22 +41,26 @@ const BridgeMenu = ({ bridge }: { bridge: ChatBridge }) => {
         <IconDots />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        {bridge.direction !== 'inbound' && (
+        {canManage && bridge.direction !== 'inbound' && (
           <DropdownMenu.Item onClick={() => test.mutate({ id: bridge.id })}>
             {t('send-test', 'Send a test message')}
           </DropdownMenu.Item>
         )}
-        <DropdownMenu.Item
-          onClick={() =>
-            update.mutate({
-              id: bridge.id,
-              status: bridge.status === 'paused' ? 'active' : 'paused',
-            })
-          }
-        >
-          {bridge.status === 'paused' ? t('resume', 'Resume') : t('pause', 'Pause')}
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
+        {(canManage || bridge.status !== 'paused') && (
+          <>
+            <DropdownMenu.Item
+              onClick={() =>
+                update.mutate({
+                  id: bridge.id,
+                  status: bridge.status === 'paused' ? 'active' : 'paused',
+                })
+              }
+            >
+              {bridge.status === 'paused' ? t('resume', 'Resume') : t('pause', 'Pause')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+          </>
+        )}
         <DropdownMenu.Item
           variant="destructive"
           onClick={() =>
@@ -149,11 +155,12 @@ const BridgeRow = ({ bridge }: { bridge: ChatBridge }) => {
 /** The channel's bridges to other apps, and connecting a new one. */
 export const BridgesTab = ({ channel }: { channel: ChatChannel }) => {
   const { t } = useTranslation('chat');
+  const canManage = useCan()('integrations.manage');
   const bridges = useBridges(channel.id, true);
   const [adding, setAdding] = useState(false);
   const list = bridges.data?.data ?? [];
 
-  if (adding)
+  if (canManage && adding)
     return (
       <div className="flex flex-col gap-4 p-4">
         <BridgeSetup
@@ -187,7 +194,7 @@ export const BridgesTab = ({ channel }: { channel: ChatChannel }) => {
           <BridgeRow key={bridge.id} bridge={bridge} />
         ))}
       </ul>
-      {!channel.archivedAt && (
+      {canManage && !channel.archivedAt && (
         <Button variant="outline" onClick={() => setAdding(true)}>
           <IconPlus />
           {t('connect-an-app', 'Connect an app')}

@@ -1,6 +1,6 @@
 import { AGENT_RUNS_MAX } from '@erxes/core-contract';
 import { agentChats, caller, customers, type Db, requestOrgId } from '@erxes/core-db';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, notLike } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { madeAgentName } from './agent';
@@ -28,8 +28,7 @@ export const openChat = async (
 ) => {
   const { plugin } = caller('plugin');
 
-  // A plugin must never join a member's preview or read its conversation history.
-  if (triedBy(input.key) !== null) throw notFound('Agent conversation');
+  refuseTryKey(input.key);
 
   if (input.customerId !== null) await refuseUnknownCustomer(client, input.customerId);
 
@@ -65,18 +64,27 @@ export const chatOf = async (client: Db, agentId: string, key: string) => {
   return chat ?? null;
 };
 
+const TRY_PREFIX = 'try-';
+
 /** A member's own conversation with an agent from its page. */
-export const tryKey = (userId: string) => `try-${userId}`;
+export const tryKey = (userId: string) => `${TRY_PREFIX}${userId}`;
 
 export const triedBy = (key: string) =>
-  key.startsWith(tryKey('')) ? key.slice(tryKey('').length) : null;
+  key.startsWith(TRY_PREFIX) ? key.slice(TRY_PREFIX.length) : null;
+
+const refuseTryKey = (key: string) => {
+  if (triedBy(key) !== null) throw notFound('Agent conversation');
+};
 
 /** The conversation as the caller may reach it: a plugin only its own, else 404. */
 const reachableChat = async (client: Db, agentId: string, key: string) => {
+  const who = caller();
+
+  if (who.type === 'plugin') refuseTryKey(key);
+
   await agentOrThrow(client, agentId);
 
   const chat = await chatOf(client, agentId, key);
-  const who = caller();
 
   if (who.type === 'plugin' && chat?.plugin !== who.plugin) throw notFound('Agent conversation');
 
@@ -104,7 +112,9 @@ export const conversationsOf = async (client: Db, agentId: string, key: string |
     .where(
       and(
         eq(agentChats.agentId, agentId),
-        who.type === 'plugin' ? eq(agentChats.plugin, who.plugin) : undefined,
+        who.type === 'plugin'
+          ? and(eq(agentChats.plugin, who.plugin), notLike(agentChats.key, `${TRY_PREFIX}%`))
+          : undefined,
       ),
     )
     .orderBy(desc(agentChats.createdAt))
