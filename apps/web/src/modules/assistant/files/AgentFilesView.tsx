@@ -7,7 +7,7 @@ import { QueryState } from '~/components/QueryState';
 import { useFileDrop } from '../Composer';
 import { DropOverlay } from '../ComposerAttachments';
 import { FileTree } from './FileTree';
-import { treeOf } from './fileTree';
+import { treeOf } from './fileTreeModel';
 import { useAgentFiles, useUploadFiles } from './useAgentFiles';
 
 /** Opens the system's file picker. The input stays in the page: a test or a browser fills it. */

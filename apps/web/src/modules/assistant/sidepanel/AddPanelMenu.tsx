@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { CanvasFile } from '../artifacts/ArtifactCanvas';
 import { useChatSubagents } from '../useSubagents';
 import { useSidepanel } from './sidepanelContext';
-import { artifactTab, FILES_TAB, SUBAGENTS_TAB } from './sidepanelTabs';
+import { artifactTab, FILES_TAB, SUBAGENTS_TAB } from './sidepanelTabModel';
 
 /** The "+" beside the tabs: what else the panel can open for this chat. */
 export const AddPanelMenu = ({

@@ -7,7 +7,7 @@ import { FileIcon } from '../files/FileIcon';
 import { useSubagent } from '../useSubagents';
 import { LiveDot } from '../works/AgentSteps';
 import { useSidepanel } from './sidepanelContext';
-import type { SidepanelTab } from './sidepanelTabs';
+import type { SidepanelTab } from './sidepanelTabModel';
 
 /** Scrolls the tab in front into sight when the tabs overflow. */
 const reveal = (node: HTMLElement | null) =>
