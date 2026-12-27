@@ -6,7 +6,7 @@ import {
   previewKindOf,
   type TreeNode,
   treeOf,
-} from '../files/fileTree';
+} from '../files/fileTreeModel';
 import { agentFileAt, LONG_AGO } from './agentFile';
 
 type Drawn = string | [string, Drawn[]];

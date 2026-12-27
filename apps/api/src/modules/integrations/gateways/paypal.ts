@@ -17,6 +17,7 @@ import {
   type ClientOptions,
   type CreateInvoiceInput,
   GatewayError,
+  type GatewayInvoice,
 } from '@erxes/plugin-sdk/integrations';
 
 const keys = z.object({
@@ -142,12 +143,18 @@ const createOrder = async ({ order }: Client, input: CreateInvoiceInput) => {
   };
 };
 
-/** The order, captured once the payer approved it (PayPal-Request-Id makes it once). */
-const checkOrder = async ({ order }: Client, orderId: string, amount: number) => {
+/**
+ * The order, captured once the payer approved it (PayPal-Request-Id makes it once). Capturing
+ * charges the payer, so a cancelled invoice's order is only read.
+ */
+const checkOrder = async (
+  { order }: Client,
+  { gatewayInvoiceId: orderId, amount, cancelled }: GatewayInvoice,
+) => {
   const path = `/v2/checkout/orders/${encodeURIComponent(orderId)}`;
   let current = await order(path);
 
-  if (current.status === 'APPROVED')
+  if (current.status === 'APPROVED' && !cancelled)
     current = await order(`${path}/capture`, {
       method: 'POST',
       headers: { 'PayPal-Request-Id': `capture-${orderId}` },
@@ -216,7 +223,7 @@ export const paypal = defineIntegration({
     refunds: 'partial',
     pays: 'paypal',
     createInvoice: createOrder,
-    check: (client, { gatewayInvoiceId, amount }) => checkOrder(client, gatewayInvoiceId, amount),
+    check: checkOrder,
     async cancel() {
       // An order nobody approved lapses on its own; PayPal has no call to void it.
     },

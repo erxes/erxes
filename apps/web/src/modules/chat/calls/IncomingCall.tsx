@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useNotificationPermission } from '~/modules/notifications/useBrowserPermission';
 import { useNotificationSettings } from '~/modules/notifications/useNotifications';
 import { PersonAvatar } from '../PersonAvatar';
+import { loadCalls } from './callSession';
 import { useCallName } from './callText';
 import { useCallActions } from './currentCall';
 import { startRinging } from './ringTone';
@@ -52,6 +53,8 @@ export const IncomingCall = ({ call }: { call: ChatCall }) => {
 
   useDesktopRing(call.id, name, about);
   useEffect(() => startRinging('incoming'), []);
+  // Ready by the time the member answers.
+  useEffect(() => void loadCalls().catch(() => undefined), []);
 
   return (
     <section

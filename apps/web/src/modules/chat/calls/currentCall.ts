@@ -53,7 +53,7 @@ export const useCallActions = () => {
     if (!over) leave.mutate({ id: current.call.id });
   };
 
-  const enter = ({ call, token }: ChatCallEntry) => {
+  const enter = ({ call, url, token }: ChatCallEntry) => {
     const last = store.get(currentCallState);
 
     if (last?.call.id === call.id) last.session.close();
@@ -61,7 +61,7 @@ export const useCallActions = () => {
 
     const session = new CallSession(call.kind);
 
-    session.open(token);
+    session.open({ url, token });
     store.set(currentCallState, { call, session });
     void refresh();
   };

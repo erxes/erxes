@@ -9,7 +9,7 @@ import { SubagentSessionView } from '../SubagentSessionView';
 import { AddPanelMenu } from './AddPanelMenu';
 import { useSidepanel } from './sidepanelContext';
 import { SidepanelTabs } from './SidepanelTabs';
-import { artifactTab, fileTab, type SidepanelTab } from './sidepanelTabs';
+import { artifactTab, fileTab, type SidepanelTab } from './sidepanelTabModel';
 import { SubagentsPanel } from './SubagentsPanel';
 
 // Each kind of panel loads when it first opens.

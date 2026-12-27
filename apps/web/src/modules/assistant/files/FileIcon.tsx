@@ -11,7 +11,7 @@ import {
   IconTable,
 } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
-import { extensionOf } from './fileTree';
+import { extensionOf } from './fileTreeModel';
 
 const ICONS: Partial<Record<string, typeof IconFile>> = {
   report: IconChartBar,

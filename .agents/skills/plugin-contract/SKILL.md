@@ -114,6 +114,14 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      to `<api.url><path>`, and `verifyPluginCall` gives the plugin read a `PluginMember` with
      `userId` `plugin:<caller>`. The scope prefix, the typ, the claims and the codes
      `READ_NOT_APPROVED`, `PLUGIN_NOT_INSTALLED` and `PLUGIN_UNREACHABLE` are the contract.
+     The manifest's `dataOutputs` (`PluginDataOutput`: `key`, `label`, `unit`, `permission`,
+     `fields`, in `packages/contract/src/pluginDataOutputs.ts`) are numbers per team member the
+     plugin works out for other plugins' UIs, listed by `plugins.list`. A UI calls
+     `POST <api.url>/dataOutputs/<key>` with the member's session token and `DataOutputRequest`,
+     and reads a `DataOutputAnswer` (`src/dataOutputs.ts`): money in the currency's smallest unit,
+     what names no member as `unassigned`, and `limited` when the member may not see all of it.
+     The output's `key`, its `fields`' keys, the path and both shapes are the contract; another
+     plugin saves them with the numbers it took.
      The manifest's `search` (`PluginSearchSource`: `label`, `path`) adds groups to global search:
      web calls `GET <api.url><path>?q=<text>&limit=<n>` with the member's session token and
      expects `PluginSearchResults` (`{ data: [{ id, title, subtitle?, recordType?, path? }] }`,

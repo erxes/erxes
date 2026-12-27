@@ -12,7 +12,7 @@ import {
   tabsBeside,
   withoutTab,
   withTab,
-} from './sidepanelTabs';
+} from './sidepanelTabModel';
 
 /**
  * The side panel of a page's chat. The address names the open sub-agent (`&sub=<conversation>`),
