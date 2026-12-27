@@ -37,6 +37,12 @@ const targetUrl = (orgId: string, plugin: string, name: string) =>
     return manifest?.jobs?.some((job) => job.name === name) ? manifest.api?.url : undefined;
   });
 
+/** What `core_plugin_job` adds to a schedule's dedupe key: one unfinished run per organisation. */
+const SCHEDULED = 'cron';
+
+const scheduledKey = (plugin: string, orgId: string, name: string) =>
+  [plugin, orgId, name, SCHEDULED].join(':');
+
 /**
  * One attempt: POST `{ jobId, orgId, name, attempt, payload }` to
  * `<api.url>/jobs/<name>` with a 5-minute core token and
@@ -44,11 +50,18 @@ const targetUrl = (orgId: string, plugin: string, name: string) =>
  * retries with the manifest's `retry` (core_enqueue_job writes it on the
  * job), else 8 attempts from 30 s up to 6 hours apart. After the last one the
  * job stays failed. Uninstalled, or the job left the manifest: nothing to send.
+ *
+ * A plugin runs at most 6 at a time per process (its name is the job's group), on 12 workers: one
+ * that hangs until the timeout never holds them all. A scheduled run that succeeded leaves no row.
  */
 export const pluginJob = defineJob({
   queue: JOB_QUEUE,
   timeoutSeconds: 60,
-  concurrency: 5,
+  concurrency: 2,
+  workers: 12,
+  perGroup: 6,
+  forget: ({ orgId, dedupeKey, payload }) =>
+    dedupeKey === scheduledKey(payload.plugin, orgId, payload.name),
   payload: z.object({
     plugin: z.string(),
     name: z.string(),
@@ -86,17 +99,24 @@ export const pluginJob = defineJob({
 const CronData = z.object({ plugin: z.string(), name: z.string() });
 
 /**
- * One occurrence of a job's `cron`: a job for each organisation that has the
- * plugin, deduped by the occurrence, so a retried fan-out adds none twice
- * while the first ones wait.
+ * One occurrence of a job's `cron`: a job for each organisation that has the plugin and has
+ * finished the last one, so runs never pile up behind a slow plugin. A failed run waiting for its
+ * retry (up to 6 hours) runs now instead: the schedule keeps its pace, and the run its attempts.
  */
 const fanOut = (raw: JobWithMetadata<unknown>) =>
   withSystem('plugin job schedule', async (tx) => {
     const { plugin, name } = CronData.parse(raw.data);
 
+    await tx.execute(sql`
+      update core_queue.job set start_after = now()
+      where name = ${JOB_QUEUE} and state = 'retry' and start_after > now()
+        and data->'payload'->>'plugin' = ${plugin} and data->'payload'->>'name' = ${name}
+        and singleton_key = concat_ws(':', ${plugin}::text, data->>'orgId', ${name}::text, ${SCHEDULED}::text)
+    `);
+
     await tx
       .select({
-        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${name}, '{}'::jsonb, null, ${`cron:${raw.id}`})`,
+        id: sql`core_plugin_job(${plugin}, ${pluginInstallations.orgId}, ${name}, '{}'::jsonb, null, ${SCHEDULED})`,
       })
       .from(pluginInstallations)
       .innerJoin(plugins, eq(plugins.name, pluginInstallations.plugin))
@@ -148,6 +168,7 @@ export const queueInstallJobs = async (
         data: { orgId, payload: { plugin, name: job.name, payload: {} } },
         // As core_plugin_job keys one: a job per plugin, organisation, name and change.
         singletonKey: `${plugin}:${orgId}:${job.name}:install:${updatedAt.toISOString()}`,
+        group: { id: plugin },
         startAfter: `${Math.floor((ahead + at) / BACKFILLS_A_MINUTE)} minutes`,
         priority: -1,
         ...(job.retry && {

@@ -2,8 +2,10 @@ import type { PluginManifest } from '@erxes/core-contract';
 import { enqueueJob, type JobInput, verifyCoreJob } from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { EventEmitter, once } from 'node:events';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import type { z } from 'zod';
 import { describeError, queue } from '~/modules/jobs/jobs';
 import { createOrganization } from '~/modules/organizations/organizations.service';
@@ -35,6 +37,16 @@ const JOBS: Jobs = [
   { name: 'mail.sync', retry: { attempts: 2, delay: 1, maxDelay: 1 } },
   { name: 'sla.check', cron: '*/5 * * * *' },
 ];
+
+/** What pg-boss's cron pass sends when `sla.check` comes due. */
+const occurrence = async () => {
+  await queue().send(
+    'plugin.cron',
+    { plugin: 'hr', name: 'sla.check' },
+    { singletonKey: 'hr/sla.check' },
+  );
+  await settle();
+};
 
 /** Jobs core queued and how pg-boss works them; the `hr` plugin's API receives them. */
 describe('plugin jobs', { timeout: 240_000 }, () => {
@@ -310,8 +322,59 @@ describe('plugin jobs', { timeout: 240_000 }, () => {
       code: 'INVALID_SCHEDULE',
     });
 
+    // A run that succeeded leaves no row.
+    expect(await jobRow(api.jobs[0]?.jobId)).toBeUndefined();
+
     // Without the cron, the schedule goes.
     await register(JOBS.filter((job) => job.name !== 'sla.check'));
     expect(await queue().getSchedules('plugin.cron')).toEqual([]);
+  });
+
+  it('keeps one unfinished run of a schedule, which the next occurrence retries at once', async () => {
+    await register(JOBS);
+    api.jobs.length = 0;
+
+    api.jobAnswers.push(500);
+    await occurrence();
+    await occurrence();
+
+    const [first, second] = api.jobs;
+
+    // The same job, without waiting out its backoff, and no second one beside it.
+    expect(api.jobs.map((job) => job.attempt)).toEqual([1, 2]);
+    expect(second?.jobId).toBe(first?.jobId);
+
+    await occurrence();
+    expect(api.jobs).toHaveLength(3);
+    expect(api.jobs[2]?.jobId).not.toBe(first?.jobId);
+  });
+
+  it('runs at most six jobs of one plugin at a time, so one that hangs leaves workers free', async () => {
+    api.jobs.length = 0;
+
+    const hang = new EventEmitter();
+
+    api.answers.job = async () => {
+      await once(hang, 'answer');
+    };
+
+    for (let n = 0; n < 15; n += 1)
+      await enqueue({ orgId: t.ids.org, name: 'mail.sync', payload: { account: `h${n}` } });
+
+    const settled = settle();
+
+    try {
+      await vi.waitFor(() => expect(api.jobs).toHaveLength(6), 10_000);
+      // Longer than a worker's poll: the rest wait.
+      await sleep(6000);
+      expect(api.jobs).toHaveLength(6);
+    } finally {
+      api.answers.job = () => Promise.resolve();
+      hang.emit('answer');
+    }
+
+    await settled;
+    expect(new Set(api.jobs.map((job) => job.jobId)).size).toBe(15);
+    expect(api.jobs).toHaveLength(15);
   });
 });
