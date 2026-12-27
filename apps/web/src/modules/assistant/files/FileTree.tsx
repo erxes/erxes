@@ -4,7 +4,7 @@ import { cn } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileIcon } from './FileIcon';
-import { type FileNode, type FolderNode, isFresh, type TreeNode } from './fileTree';
+import { type FileNode, type FolderNode, isFresh, type TreeNode } from './fileTreeModel';
 
 const ROW =
   'flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:shadow-focus';

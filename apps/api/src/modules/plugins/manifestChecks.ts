@@ -79,6 +79,20 @@ const ownTransfers = (plugin: string, manifest: PluginManifest) => {
   }
 };
 
+/** Its data outputs need one of its own permissions. */
+const ownDataOutputs = (manifest: PluginManifest) => {
+  const declared = new Set(manifest.permissions?.map((item) => item.action));
+  const output = manifest.dataOutputs?.find((item) => !declared.has(item.permission));
+
+  if (output) {
+    throw fail(
+      'UNKNOWN_PERMISSION',
+      `Data output "${output.key}" needs ${output.permission}, which the manifest's permissions don't declare`,
+      { permissions: [output.permission] },
+    );
+  }
+};
+
 /** Objects are the plugin's own record types, read and changed with its own permissions. */
 const ownObjects = (plugin: string, manifest: PluginManifest) => {
   const objects = manifest.objects ?? [];
@@ -202,6 +216,7 @@ export const checkManifest = (plugin: string, manifest: PluginManifest) => {
 
   ownRelations(plugin, manifest);
   ownObjects(plugin, manifest);
+  ownDataOutputs(manifest);
   ownIntegrations(manifest);
   othersReads(plugin, manifest);
   usableConnections(manifest);
