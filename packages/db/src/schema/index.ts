@@ -74,6 +74,8 @@ export * from './dataFieldGroups';
 
 export * from './agents';
 
+export * from './agentApprovals';
+
 export * from './agentMemory';
 
 export * from './orgUnits';

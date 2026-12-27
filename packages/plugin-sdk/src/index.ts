@@ -246,6 +246,11 @@
  *   });
  *   await core.forOrg(orgId).agents.pluginSubmit({ key: 'helper', instance: botId, conversation: ticketId, text });
  *   const { answer } = await core.forOrg(orgId).agents.pluginAsk({ key: 'helper', instance: botId, conversation, text, forUserId: member.userId });
+ *   // The owner's rules for what a customers' agent changes, in the setup's `actions`. Core asks
+ *   // setup again before each change, so a conversation a person took over answers `never`:
+ *   //   actions: { otherwise: 'ask', rules: [{ procedure: 'shop:portal:refund', action: 'allow', limitAmount: 5000, limitCurrency: 'USD' }] }
+ *   // A call that must ask comes as `core.plugin_agent.approval_requested`; a member answers it:
+ *   await core.forOrg(orgId).agents.pluginDecide({ id: approvalId, decision: 'approve', userId: member.userId, resume: true });
  *   // In a member's assistant chat: the setup request's userId and permissions are theirs; answer
  *   // 403 for an instance they may not use (they get AGENT_REFUSED, not an outage), and shown is
  *   // what the chat shows, as posted by the plugin.

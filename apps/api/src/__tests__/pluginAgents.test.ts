@@ -200,6 +200,16 @@ describe("plugins' own agents", () => {
       t.hr().agents.pluginAsk({ ...conversation('x'), key: 'payroll', text: 'Hello' }),
     ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
 
+    const { agents } = t.hr();
+    const nobody = { status: 404, code: 'NOT_FOUND' };
+
+    await expect(
+      agents.pluginApprovals({ ...conversation('x'), key: 'payroll' }),
+    ).rejects.toMatchObject(nobody);
+    await expect(
+      agents.pluginActions({ key: 'payroll', portalId: 'portal-1' }),
+    ).rejects.toMatchObject(nobody);
+
     const personal = await keyFor();
 
     hr.answers.agentSetup = () => ({ instructions: INSTRUCTIONS, keyId: personal });

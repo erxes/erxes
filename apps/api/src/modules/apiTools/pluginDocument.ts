@@ -1,4 +1,6 @@
 import {
+  AMOUNT_EXTENSION,
+  AmountFields,
   CUSTOMER_TOKEN_SCHEME,
   PEOPLE_ONLY_EXTENSION,
   PERMISSIONS_EXTENSION,
@@ -40,6 +42,7 @@ const Operation = z.object({
   [READS_EXTENSION]: z.literal(true).optional(),
   [PEOPLE_ONLY_EXTENSION]: z.literal(true).optional(),
   [PERMISSIONS_EXTENSION]: z.array(z.string().min(1)).default([]),
+  [AMOUNT_EXTENSION]: AmountFields.optional(),
   summary: z.string().optional(),
   description: z.string().optional(),
   parameters: z
@@ -195,6 +198,7 @@ const procedureOf = (
     plugin,
     audience,
     permissions: operation[PERMISSIONS_EXTENSION],
+    amountIn: operation[AMOUNT_EXTENSION],
     signedIn:
       audience === 'customer' ||
       (audience === 'portal' &&

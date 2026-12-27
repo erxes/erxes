@@ -38,6 +38,29 @@ export const forPeople = <Operation extends object>(operation: Operation) => ({
   [PEOPLE_ONLY_EXTENSION]: true,
 });
 
+/** The OpenAPI extension that names the input fields holding a route's money (`carriesAmount`). */
+export const AMOUNT_EXTENSION = 'x-erxes-amount';
+
+/** The input fields that hold a call's money: a whole number in the currency's smallest unit, and its ISO 4217 code. */
+export const AmountFields = z.object({ amount: z.string().min(1), currency: z.string().min(1) });
+
+export type AmountFields = z.infer<typeof AmountFields>;
+
+/**
+ * A route's `spec` for one that moves or commits money, naming its own top-level input fields that
+ * hold how much and in which currency. The route must refuse a call whose amount or currency isn't
+ * the real one, as a checkout refuses a total that isn't the cart's: core reads them from the call
+ * to hold an agent to its owner's limit.
+ *
+ *   .route({ method: 'POST', path: '/checkout', spec: carriesAmount({ amount: 'expectedTotal', currency: 'currency' }) })
+ */
+export const carriesAmount =
+  (fields: AmountFields) =>
+  <Operation extends object>(operation: Operation) => ({
+    ...operation,
+    [AMOUNT_EXTENSION]: fields,
+  });
+
 /**
  * The OpenAPI extension that lists the permissions a plugin route checks, any one of which lets a
  * member call it (`checksPermission` in `@erxes/plugin-sdk/openapi`). Agents and MCP clients

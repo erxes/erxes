@@ -129,6 +129,10 @@ export const AgentCall = z.object({
   ok: z.boolean(),
   /** The HTTP status of a call that failed, when it had one. */
   status: z.int().nullable(),
+  /**
+   * Why a call failed, or why one that is `ok` was not made: `WAITING_FOR_APPROVAL`, or in a test
+   * `TEST_ALLOW` (it would have been made) or `TEST_ASK` (a person would have been asked).
+   */
   code: z.string().nullable(),
   message: z.string().nullable(),
   /** The action a call was refused for lacking, so the plugin can tell its user who to ask. */

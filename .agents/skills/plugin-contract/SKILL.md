@@ -73,6 +73,17 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      (`PluginAgentFinished`, `PluginAgentFailed`, `PluginAgentHandedOff`) to that plugin alone;
      `finished` and `failed` carry the run's `usage`. `pluginSubmit`'s `whenBusy: 'steer'` joins
      a working run, which answers once.
+     The setup's `actions` (`PluginAgentActions` in `src/pluginAgentActions.ts`, customers' agents
+     only) are the owner's rules for calls that change something: `allow`, `ask` or `never` per
+     procedure, `otherwise` for the rest, and a limit per customer and 24 hours. Core asks setup
+     again before each such call (`apps/api/src/modules/agents/actionGuard.ts`) and makes none
+     without an answer. A call that must ask is stored and goes to that plugin alone as
+     `core.plugin_agent.approval_requested` (`PluginAgentApprovalRequested`); `pluginApprovals`
+     lists them and `pluginDecide` answers one for a member, never erxes support, making exactly
+     the stored call at most once. An approval ends `done`, `failed`, `unknown`, `declined`,
+     `expired` (24 hours) or `cancelled`. `test` calls and stores nothing. `pluginActions` lists
+     what a portal's agent can change. An agent without a key reads its portal's routes, and
+     changes something there only with `actions`.
      The path, the shapes, the typ `erxes-core-agent+jwt` and the event names are the contract.
      A bot is a team member a plugin owns: `users.add` with `bot: true` (scope `users:write`)
      gives `kind: 'bot'` and `plugin` its name. Only that plugin edits it or names it as an
@@ -135,7 +146,11 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      page's data again. A route whose input or answer names a credential is never offered. A
      route whose permission middleware the SDK's `checksPermission` wraps lists those permissions
      in `x-erxes-permissions`, and is offered only to a member or key holding one of them. A
-     route's `operationId`, method, path, `x-erxes-reads` and `x-erxes-permissions` are the contract;
+     route that moves money names the input fields that hold its amount and currency with
+     `spec: carriesAmount({ amount, currency })` (`x-erxes-amount`) and refuses a call whose
+     amount or currency isn't the real one, so an agent's limit can count it. A route's
+     `operationId`, method, path, `x-erxes-reads`, `x-erxes-permissions` and `x-erxes-amount`
+     are the contract;
    - import and export (`packages/contract/src/pluginTransfer.ts`,
      `apps/api/src/modules/transfer/pluginTransfer.ts`): the manifest's `transfer` names record
      types (`<plugin>:<record>`) with their `columns` and an `exportPermission` and

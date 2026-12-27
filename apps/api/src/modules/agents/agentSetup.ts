@@ -1,34 +1,18 @@
 import { defineExtension, GenerationTask, hook, section } from '@earendil-works/pi-durable';
 import type { AgentBlock, PluginAgentAudience } from '@erxes/core-contract';
-import {
-  type agents,
-  apiKeys,
-  customers,
-  type Db,
-  portalPlugins,
-  portals,
-  withOrg,
-} from '@erxes/core-db';
+import { type agents, customers, type Db } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
-import { memberOf } from '~/http/auth';
-import { actingFor } from '~/modules/apiKeys/actingFor';
-import { keyCaller } from '~/modules/apiKeys/keyCaller';
-import { opensSomething } from '~/modules/apiKeys/keyRulesInput';
 import { apiTools } from '~/modules/apiTools/agentTools';
-import { installedPlugins } from '~/modules/apiTools/plugins';
-import { agentCaller } from '~/modules/assistant/teamAgent';
 import { modelKey, withServedModel } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
 import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
-import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
-import { agentPortalToken } from '~/modules/portals/portalKeys';
 import type { Agent, AgentScope, UsedBy } from './agent';
+import { type AgentAccess, agentApi } from './agentApi';
 import { type AgentOwner, agentMind } from './agentMind';
 import { runEntries, showTool, shownBlocks } from './blocks';
 import { KNOWLEDGE_GUIDE, knowledgeTool } from './knowledgeTool';
 import { failureGuard, handOffOf, handOffTool, replyOf, type RunUsage, usageOf } from './runs';
-import type { AgentToolCall } from './tool';
 
 const OFFER_A_PERSON = `When you can't tell what the customer means, ask one short question. When you don't know the answer, say so plainly, tell them what you do know, and ask if they'd like a person to help. Never call handOff just because you don't know something, aren't sure of it or need it confirmed. Call it only when the customer asks for a person or says yes to one, or when your instructions above say to hand over in that case, with the reason for the team and one short line telling the customer, in their language, that a person will reply. Never ask a question in the turn you call it.`;
 
@@ -47,6 +31,8 @@ const TEAM_INSTRUCTIONS_ONLY = `Answer from your instructions above: they are al
 const TEAM_KNOWLEDGE_ONLY = `Answer from your instructions above and from searchKnowledge: they are all you know. Never make up records, numbers or dates they don't give. When neither answers the question, say so plainly.`;
 
 const TEAM_GUIDE = `You talk with a member of the team, in their language. Keep replies short and plain. You may name records, fields and permissions as erxes calls them.`;
+
+const APPROVAL_GUIDE = `Some calls wait for a person. When callApi answers WAITING_FOR_APPROVAL, nothing was done: tell the customer in one short line, in their language, that you asked a teammate and will write here once they answer. Never say it is done, and don't call handOff for it.`;
 
 const GUIDES = {
   customer: {
@@ -93,76 +79,6 @@ const customerLine = async (client: Db, id: string) => {
   return `The customer is ${known(name)}. Phone: ${known(customer.primaryPhone)}. Email: ${known(customer.primaryEmail)}.`;
 };
 
-/** The portal with its plugins, or null once the portal is gone. */
-const portalOf = async (client: Db, id: string | null) => {
-  const rows = id
-    ? await client
-        .select({ id: portals.id, plugin: portalPlugins.plugin })
-        .from(portals)
-        .leftJoin(portalPlugins, eq(portalPlugins.portalId, portals.id))
-        .where(eq(portals.id, id))
-    : [];
-
-  const [first] = rows;
-
-  return first
-    ? { id: first.id, plugins: rows.flatMap((row) => (row.plugin ? [row.plugin] : [])) }
-    : null;
-};
-
-/** Whether the key opens an area or a plugin: an agent whose key opens none calls no API. */
-const keyOpens = async (client: Db, keyId: string | null) => {
-  const [key] = keyId
-    ? await client
-        .select({
-          areas: apiKeys.areas,
-          pluginAccess: apiKeys.pluginAccess,
-          integrations: apiKeys.integrations,
-          mcpServers: apiKeys.mcpServers,
-        })
-        .from(apiKeys)
-        .where(eq(apiKeys.id, keyId))
-        .limit(1)
-    : [];
-
-  return key ? opensSomething(key) : false;
-};
-
-/** The key's caller now, or null without a key, or once the key, its maker or the maker's role is gone. */
-const keyCallerOf = async (client: Db, keyId: string | null) => {
-  const [key] = keyId
-    ? await client.select().from(apiKeys).where(eq(apiKeys.id, keyId)).limit(1)
-    : [];
-
-  const decided = key ? await keyCaller(client, key, null, { anyAddress: true }) : null;
-
-  return decided && 'caller' in decided ? decided.caller : null;
-};
-
-/**
- * The portal's routes for the agent: a guest's with the portal's token alone, and when the
- * conversation is with a customer, theirs too, with their token.
- */
-const portalAccess = (
-  scope: AgentScope,
-  agentId: string,
-  portal: { id: string; plugins: string[] },
-  customerId: string | null,
-) => {
-  const who = { orgId: scope.orgId, portalId: portal.id };
-
-  return {
-    plugins: portal.plugins,
-    signedIn: customerId !== null,
-    credentials: async () => ({
-      'x-portal-token': await agentPortalToken(scope.orgId, portal.id, agentId),
-      ...(customerId
-        ? { authorization: `Bearer ${await agentCustomerToken({ ...who, customerId }, agentId)}` }
-        : {}),
-    }),
-  };
-};
-
 /**
  * What a run ended with: the reply, what it showed, why it gave the conversation to a person, and
  * the tokens it used.
@@ -181,44 +97,16 @@ interface AgentRunEnd {
  */
 export type AgentDefinition = Pick<
   typeof agents.$inferSelect,
-  'instructions' | 'provider' | 'model' | 'web' | 'portalId' | 'memory'
-> & {
-  owner: AgentOwner;
-  trusted: boolean;
-  /** Names the agent in the portal and customer tokens it acts with. */
-  actorId: string;
-  actorUserId?: string | null;
-  usedBy: UsedBy;
-  keyId: string | null;
-  employeePreview?: { employeeId: string; memberId: string };
-  customerId: string | null;
-  audience: PluginAgentAudience;
-  member?: (call: AgentToolCall) => Promise<string | null>;
-  searchKnowledge?: (query: string) => Promise<unknown>;
-  finished?: (end: AgentRunEnd) => Promise<unknown>;
-};
-
-const runCaller =
-  (orgId: string, definition: AgentDefinition, portal: boolean) => async (call: AgentToolCall) => {
-    const preview = definition.employeePreview;
-
-    if (preview) return agentCaller(orgId, preview.employeeId, preview.memberId);
-
-    const forUserId = (await definition.member?.(call)) ?? null;
-
-    if (forUserId && portal) {
-      throw new Error("This conversation serves a portal's customers, so it acts for no member");
-    }
-
-    const member = forUserId ? await memberOf(orgId, forUserId) : null;
-
-    if (forUserId && !member) return null;
-
-    return withOrg(orgId, async (client) => {
-      const key = await keyCallerOf(client, definition.keyId);
-
-      return key && member ? actingFor(client, key, member) : key;
-    });
+  'instructions' | 'provider' | 'model' | 'web' | 'memory'
+> &
+  AgentAccess & {
+    owner: AgentOwner;
+    trusted: boolean;
+    actorUserId?: string | null;
+    usedBy: UsedBy;
+    audience: PluginAgentAudience;
+    searchKnowledge?: (query: string) => Promise<unknown>;
+    finished?: (end: AgentRunEnd) => Promise<unknown>;
   };
 
 /**
@@ -234,34 +122,19 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     usedBy: definition.usedBy,
   });
 
-  const portal = await portalOf(tx, definition.portalId);
-  const customerId = portal ? definition.customerId : null;
+  const { portal, customerId, tools: access } = await agentApi(tx, scope, definition);
   const customer = customerId ? await customerLine(tx, customerId) : null;
-
-  const callsApi =
-    definition.employeePreview !== undefined ||
-    portal !== null ||
-    (await keyOpens(tx, definition.keyId));
-
-  const tools = callsApi
-    ? apiTools({
-        caller: runCaller(scope.orgId, definition, portal !== null),
-        orgId: scope.orgId,
-        unattended: true,
-        plugins: await installedPlugins(tx),
-        apps: true,
-        ...(portal ? { portal: portalAccess(scope, definition.actorId, portal, customerId) } : {}),
-      })
-    : [];
+  const tools = access ? apiTools(access) : [];
 
   const guides = GUIDES[definition.audience];
   const { finished, searchKnowledge } = definition;
 
   const instructions = [
     definition.instructions,
-    guides[callsApi ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
+    guides[access ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
     ...(searchKnowledge ? [KNOWLEDGE_GUIDE] : []),
     guides.guide,
+    ...(access && definition.guard ? [APPROVAL_GUIDE] : []),
     todayLine(new Date()),
     ...(portal && !customerId ? [GUEST_GUIDE] : []),
     ...(customerId ? [CUSTOMER_GUIDE, customer ?? ''] : []),

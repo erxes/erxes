@@ -1,4 +1,4 @@
-import { coreContract, READS_EXTENSION } from '@erxes/core-contract';
+import { type AmountFields, coreContract, READS_EXTENSION } from '@erxes/core-contract';
 import {
   type AnyContractProcedure,
   type AnySchema,
@@ -17,6 +17,8 @@ export interface ApiProcedure {
   input: Record<string, unknown>;
   changes: boolean;
   denied: boolean;
+  /** The input fields that hold the call's money, when its route names them. */
+  amountIn?: AmountFields | undefined;
 }
 
 /** Sign-in, of members and customers: kept from every agent with the credential guard below. */

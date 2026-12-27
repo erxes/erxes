@@ -1,6 +1,6 @@
 {
   "name": "@erxes/core-contract",
-  "version": "0.1.0-v2.72",
+  "version": "0.1.0-v2.73",
   "private": false,
   "description": "erxes core API contract (/core/v1) and event schemas, shared by core and plugins",
   "license": "AGPL-3.0-only",
@@ -129,6 +129,7 @@
     "./paymentRefunds": "./src/paymentRefunds.ts",
     "./payments": "./src/payments.ts",
     "./platform": "./src/platform.ts",
+    "./pluginAgentActions": "./src/pluginAgentActions.ts",
     "./pluginAgents": "./src/pluginAgents.ts",
     "./pluginApiDocs": "./src/pluginApiDocs.ts",
     "./pluginAssistant": "./src/pluginAssistant.ts",
@@ -296,6 +297,7 @@
       "./paymentRefunds": "./dist/paymentRefunds.js",
       "./payments": "./dist/payments.js",
       "./platform": "./dist/platform.js",
+      "./pluginAgentActions": "./dist/pluginAgentActions.js",
       "./pluginAgents": "./dist/pluginAgents.js",
       "./pluginApiDocs": "./dist/pluginApiDocs.js",
       "./pluginAssistant": "./dist/pluginAssistant.js",

@@ -1,5 +1,5 @@
 import type { ModelRef } from '@earendil-works/pi-durable';
-import { type Caller, enterScope, withOrg } from '@erxes/core-db';
+import { type Caller, enterScope, system, withOrg } from '@erxes/core-db';
 import { call, getRouter, isProcedure } from '@orpc/server';
 import { z } from 'zod';
 import { can, decideKeyCall, memberMayCall } from '~/http/access';
@@ -19,7 +19,14 @@ import {
 import { type PluginProcedure, pluginProcedures } from './pluginDocument';
 import { callPluginProcedure, callPluginRoute } from './pluginOperations';
 import type { InstalledPlugin } from './plugins';
-import { answered, Denial, describeError, type IssuedReference, refusal } from './results';
+import {
+  answered,
+  type CallAnswer,
+  Denial,
+  describeError,
+  type IssuedReference,
+  refusal,
+} from './results';
 
 export type { Denial } from './results';
 
@@ -57,8 +64,20 @@ export interface ToolScope {
     plugins: string[];
     signedIn: boolean;
     credentials: () => Promise<Record<string, string>>;
+    /** The agent has no key: it reaches the portal's routes and no others, and changes something only past `guard`. */
+    keyless?: true;
   };
+  /**
+   * Stands before every call that changes something and makes it with `make`, or doesn't: the
+   * owner's rules for a plugin's agent (`~/modules/agents/actionGuard`).
+   */
+  guard?: ActionGuard;
 }
+
+export type ActionGuard = (
+  call: { procedure: ApiProcedure; input: Record<string, unknown> },
+  make: () => Promise<CallAnswer>,
+) => Promise<CallAnswer>;
 
 export const SEARCH_LIMIT = 8;
 
@@ -204,6 +223,15 @@ const mayCall = (member: Member, entry: Entry) => {
   );
 };
 
+const isPortalEntry = (entry: Entry): entry is PluginProcedure =>
+  isPluginEntry(entry) && entry.audience !== 'member';
+
+/** Whether an agent without a key may reach the route: its portal's own, and changes only when guarded. */
+const keylessMayCall = (scope: ToolScope, entry: Entry) =>
+  scope.portal?.keyless === true &&
+  isPortalEntry(entry) &&
+  (!entry.changes || scope.guard !== undefined);
+
 const forbidden = (member: Member, entry: PluginProcedure) => {
   const [permission = entry.plugin] = entry.permissions;
 
@@ -251,13 +279,13 @@ export const searchApi = async (scope: ToolScope, query: string, limit = SEARCH_
   const tokens = tokensOf(query);
   const member = await scope.caller();
 
-  if (!member) return { procedures: [] };
+  if (!member && !scope.portal?.keyless) return { procedures: [] };
 
   const found = (await entriesOf(scope))
-    .filter((entry) => !withheld(scope, entry))
+    .filter((entry) => !withheld(scope, entry) && (member !== null || isPortalEntry(entry)))
     .map((procedure) => ({
       procedure,
-      allowed: mayCall(member, procedure),
+      allowed: member ? mayCall(member, procedure) : keylessMayCall(scope, procedure),
       score: scoreOf(procedure, tokens),
       named: coversName(procedure, tokens),
     }))
@@ -342,19 +370,20 @@ export const callProcedure = async (
 
   const member = await scope.caller();
 
-  if (!member) return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
+  if (!member && !keylessMayCall(scope, entry))
+    return refusal('UNAUTHORIZED', 'The member or key this acts as is no longer active');
 
   // Core checks its own procedures when they run; a plugin's routes are checked here.
-  if (isPluginEntry(entry) && !mayCall(member, entry))
+  if (member && isPluginEntry(entry) && !mayCall(member, entry))
     return heard(scope, forbidden(member, entry));
 
-  if (isMcpEntry(entry) && !mayCall(member, entry)) {
+  if (member && isMcpEntry(entry) && !mayCall(member, entry)) {
     return refusal('FORBIDDEN', `The agent's access doesn't open ${entry.serverName}`);
   }
 
   const { portal } = scope;
 
-  const run = () => {
+  const run = (): Promise<CallAnswer> => {
     if (isAppEntry(entry)) return runIntegrationAction(scope.orgId, name, input);
 
     if (isMcpEntry(entry)) return runMcpTool(scope.orgId, entry, input);
@@ -368,9 +397,14 @@ export const callProcedure = async (
     return callPluginProcedure(scope.orgId, entry, input);
   };
 
-  const result = await enterScope(member, scope.orgId, run);
+  const make = () => enterScope(member ?? system('portal agent'), scope.orgId, run);
+
+  const result =
+    entry.changes && scope.guard
+      ? await scope.guard({ procedure: entry, input }, make)
+      : await make();
 
   if (!result.ok) return heard(scope, result);
 
-  return { ...result, changed: entry.changes };
+  return { ...result, changed: entry.changes && !('held' in result) };
 };

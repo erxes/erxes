@@ -341,6 +341,36 @@
           "path": "/plugin-agents/{key}/{instance}/{conversation}/restart"
         }
       }
+    },
+    "pluginActions": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/plugin-agents/{key}/portals/{portalId}/actions"
+        }
+      }
+    },
+    "pluginApprovals": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/plugin-agents/{key}/{instance}/{conversation}/approvals"
+        }
+      }
+    },
+    "pluginDecide": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugin-agents/approvals/{id}/decide"
+        }
+      }
     }
   },
   "assistant": {

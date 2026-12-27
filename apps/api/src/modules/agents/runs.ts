@@ -16,7 +16,7 @@ import {
 } from '@erxes/core-contract';
 import { z } from 'zod';
 import { logger } from '~/logger';
-import { Denial, jsonOf } from '~/modules/apiTools/results';
+import { Denial, Held, jsonOf } from '~/modules/apiTools/results';
 import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
 import { answerText, toolCallsOf } from './agent';
@@ -115,7 +115,9 @@ const callsOf = (entries: readonly EntryRecord[]) => {
     const input = CallInput.safeParse(call.arguments).data;
     const result = results.get(call.id);
     const text = result ? textOf(result.content) : '';
-    const refused = Refused.safeParse(jsonOf(text)).data;
+    const answer = jsonOf(text);
+    const refused = Refused.safeParse(answer).data;
+    const kept = Held.safeParse(answer).data;
     const blocked = text.includes(BLOCKED);
     const failed = Boolean(result?.isError) || refused !== undefined;
 
@@ -127,9 +129,11 @@ const callsOf = (entries: readonly EntryRecord[]) => {
         query: tool === 'searchApi' ? (input?.query ?? null) : null,
         ok: !failed,
         status: refused?.status ?? null,
-        code: refused?.code ?? (blocked ? 'BLOCKED' : failed ? 'ERROR' : null),
+        code: refused?.code ?? kept?.code ?? (blocked ? 'BLOCKED' : failed ? 'ERROR' : null),
         message:
-          refused?.message ?? (blocked ? BLOCKED : failed ? text.slice(0, MESSAGE_MAX) : null),
+          refused?.message ??
+          kept?.message ??
+          (blocked ? BLOCKED : failed ? text.slice(0, MESSAGE_MAX) : null),
         permission: refused?.permission ?? null,
         lacking: refused?.lacking ?? null,
       },

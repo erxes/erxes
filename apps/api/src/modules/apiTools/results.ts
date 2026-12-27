@@ -55,6 +55,23 @@ export const answered = (result: unknown, issued: IssuedReference[] = []) => ({
   ...(issued.length ? { references: issued } : {}),
 });
 
+/** A call the agent's rules kept back: nothing was done, and nothing failed. */
+export const held = (
+  code: 'WAITING_FOR_APPROVAL' | 'TEST_ALLOW' | 'TEST_ASK',
+  message: string,
+) => ({
+  ok: true as const,
+  result: null,
+  held: true as const,
+  code,
+  message,
+});
+
+export type CallAnswer = ReturnType<typeof answered | typeof held | typeof refusal>;
+
+/** What `held` answered, read back from a run's stored results. */
+export const Held = z.object({ held: z.literal(true), code: z.string(), message: z.string() });
+
 interface ToolAnswer {
   ok: boolean;
   result?: unknown;
