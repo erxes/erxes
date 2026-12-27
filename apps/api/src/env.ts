@@ -186,10 +186,10 @@ const Env = z
     CLOUDFLARE_USE_CDN: flag,
     CLOUDFLARE_API_TOKEN: text,
     CLOUDFLARE_ACCOUNT_HASH: text,
-    // Team chat's voice and video calls: a Cloudflare RealtimeKit app.
-    CLOUDFLARE_REALTIME_ACCOUNT_ID: text,
-    CLOUDFLARE_REALTIME_APP_ID: text,
-    CLOUDFLARE_REALTIME_TOKEN: text,
+    // Team chat's voice and video calls: a LiveKit server.
+    LIVEKIT_URL: overrideUrl,
+    LIVEKIT_API_KEY: text,
+    LIVEKIT_API_SECRET: optional(z.string().min(32)),
 
     AUDIT_RETENTION_DAYS: positive(365),
     NOTIFICATIONS_RETENTION_DAYS: positive(90),
@@ -249,17 +249,14 @@ const Env = z
       ctx.addIssue({ code: 'custom', message: 'Set META_RELAY_URL and META_RELAY_KEY together' });
     }
 
-    const calls = [
-      env.CLOUDFLARE_REALTIME_ACCOUNT_ID,
-      env.CLOUDFLARE_REALTIME_APP_ID,
-      env.CLOUDFLARE_REALTIME_TOKEN,
-    ].filter(Boolean).length;
+    const calls = [env.LIVEKIT_URL, env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET].filter(
+      Boolean,
+    ).length;
 
     if (calls > 0 && calls < 3) {
       ctx.addIssue({
         code: 'custom',
-        message:
-          'Set CLOUDFLARE_REALTIME_ACCOUNT_ID, CLOUDFLARE_REALTIME_APP_ID and CLOUDFLARE_REALTIME_TOKEN together',
+        message: 'Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET together',
       });
     }
 

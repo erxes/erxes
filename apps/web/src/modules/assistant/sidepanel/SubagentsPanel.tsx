@@ -5,7 +5,7 @@ import { QueryState } from '~/components/QueryState';
 import { SubagentStatus } from '../SubagentStatus';
 import { useChatSubagents } from '../useSubagents';
 import { useSidepanel } from './sidepanelContext';
-import { subagentTab } from './sidepanelTabs';
+import { subagentTab } from './sidepanelTabModel';
 
 const NoSubagents = () => {
   const { t } = useTranslation('assistant');

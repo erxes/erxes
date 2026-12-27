@@ -30,6 +30,8 @@ export default defineConfig({
   workers: CI ? 4 : 2,
   // Passing flows take up to 30 seconds on CI's runners, four at a time.
   timeout: CI ? 60_000 : 30_000,
+  // There a page needs up to 6 seconds to draw after a full load.
+  expect: { timeout: CI ? 15_000 : 5_000 },
   reporter: CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: E2E_BASE_URL ?? 'http://localhost:3500',

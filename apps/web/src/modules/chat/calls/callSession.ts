@@ -1,11 +1,8 @@
-import type { ChatCall } from '@erxes/core-contract';
-import type RealtimeKitClient from '@cloudflare/realtimekit';
-import type { RTKParticipant } from '@cloudflare/realtimekit';
+import type { ChatCall, ChatCallEntry } from '@erxes/core-contract';
+import type { DisconnectReason, Participant, Room, Track } from 'livekit-client';
 
 /** Someone's sound and picture in a call; a track is null while it is off. */
 interface CallPerson {
-  /** One per device, so the same member can be in twice. */
-  peerId: string;
   userId: string;
   audio: MediaStreamTrack | null;
   video: MediaStreamTrack | null;
@@ -15,10 +12,11 @@ interface CallPerson {
 
 /** What the call looks like now; a new object on every change. */
 export interface CallView {
-  status: 'connecting' | 'on' | 'reconnecting' | 'failed';
+  /** `moved`: the member took the call on another device or tab. */
+  status: 'connecting' | 'on' | 'reconnecting' | 'failed' | 'moved';
   me: CallPerson | null;
   others: CallPerson[];
-  /** The member speaking last. */
+  /** Who speaks loudest now. */
   speaking: string | null;
   /** What the browser or the system keeps from the call. */
   blocked: 'audio' | 'video' | null;
@@ -37,56 +35,48 @@ const CONNECTING: CallView = {
   inUse: {},
 };
 
-type Peer = Pick<
-  RTKParticipant,
-  | 'id'
-  | 'customParticipantId'
-  | 'audioEnabled'
-  | 'audioTrack'
-  | 'videoEnabled'
-  | 'videoTrack'
-  | 'screenShareEnabled'
-  | 'screenShareTracks'
->;
+const DEVICE_KINDS = ['audioinput', 'videoinput', 'audiooutput'] as const;
 
-const personOf = (peer: Peer): CallPerson => ({
-  peerId: peer.id,
-  userId: peer.customParticipantId ?? '',
-  audio: peer.audioEnabled ? peer.audioTrack : null,
-  video: peer.videoEnabled ? peer.videoTrack : null,
-  screen: peer.screenShareEnabled ? peer.screenShareTracks.video : null,
-  screenAudio: peer.screenShareEnabled ? peer.screenShareTracks.audio : null,
-});
+/** The call library is larger than the rest of chat, so it loads as a call rings or starts. */
+export const loadCalls = () => import('livekit-client');
 
-/** Nothing was refused while these are the answers. */
-const ALLOWED = new Set(['ACCEPTED', 'NOT_REQUESTED', undefined]);
+type LiveKit = Awaited<ReturnType<typeof loadCalls>>;
 
-const blockedIn = ({ self }: RealtimeKitClient, kind: ChatCall['kind']): CallView['blocked'] => {
-  if (!ALLOWED.has(self.mediaPermissions.audio)) return 'audio';
+const trackOf = (person: Participant, source: Track.Source) => {
+  const publication = person.getTrackPublication(source);
 
-  return kind === 'video' && !ALLOWED.has(self.mediaPermissions.video) ? 'video' : null;
+  return publication && !publication.isMuted ? (publication.track?.mediaStreamTrack ?? null) : null;
 };
 
-const inUse = ({ self }: RealtimeKitClient) => {
-  const { audio, video, speaker } = self.getCurrentDevices();
-  const ids: CallView['inUse'] = {};
+const personOf = (person: Participant, { Track: { Source } }: LiveKit): CallPerson => ({
+  userId: person.identity,
+  audio: trackOf(person, Source.Microphone),
+  video: trackOf(person, Source.Camera),
+  screen: trackOf(person, Source.ScreenShare),
+  screenAudio: trackOf(person, Source.ScreenShareAudio),
+});
 
-  // The SDK leaves out a device it has none of, whatever its types say.
-  [audio, video, speaker].forEach((device: MediaDeviceInfo | undefined) => {
-    if (device) ids[device.kind] = device.deviceId;
-  });
+/** Asks for smaller cameras as more people join: the tiles shrink, and so should the traffic. */
+const sizeCameras = (
+  { Track: { Source }, VideoQuality }: LiveKit,
+  { remoteParticipants }: Room,
+) => {
+  const [large, medium] = [remoteParticipants.size <= 2, remoteParticipants.size <= 6];
+  const smaller = medium ? VideoQuality.MEDIUM : VideoQuality.LOW;
 
-  return ids;
+  remoteParticipants.forEach((person) =>
+    person.getTrackPublication(Source.Camera)?.setVideoQuality(large ? VideoQuality.HIGH : smaller),
+  );
 };
 
 /**
- * This tab's connection to a call's sound and picture at Cloudflare. `subscribe` and `getView`
- * feed `useSyncExternalStore`; `close` hangs up, also while it still connects.
+ * This tab's connection to a call's sound and picture on the LiveKit server. `subscribe` and
+ * `getView` feed `useSyncExternalStore`; `close` hangs up, also while it still connects.
  */
 export class CallSession {
   private readonly listeners = new Set<() => void>();
   private view = CONNECTING;
-  private meeting: RealtimeKitClient | null = null;
+  private room: Room | null = null;
   private closed = false;
 
   constructor(private readonly kind: ChatCall['kind']) {}
@@ -101,32 +91,56 @@ export class CallSession {
 
   readonly getView = () => this.view;
 
-  /** Joins with the member's key to the call (`ChatCallEntry.token`). */
-  open(token: string) {
-    this.connect(token).catch(() => this.change({ status: 'failed' }));
+  /** Joins with the member's key to the call. */
+  open(key: Pick<ChatCallEntry, 'url' | 'token'>) {
+    this.connect(key).catch(() => this.change({ status: 'failed' }));
   }
 
   close() {
     this.closed = true;
-    void this.meeting?.leave();
+    void this.room?.disconnect();
   }
 
   toggleMicrophone() {
-    this.attempt(({ self }) => (self.audioEnabled ? self.disableAudio() : self.enableAudio()));
-  }
-
-  toggleCamera() {
-    this.attempt(({ self }) => (self.videoEnabled ? self.disableVideo() : self.enableVideo()));
-  }
-
-  toggleScreen() {
-    this.attempt(({ self }) =>
-      self.screenShareEnabled ? self.disableScreenShare() : self.enableScreenShare(),
+    this.attempt('audio', ({ localParticipant: me }) =>
+      me.setMicrophoneEnabled(!me.isMicrophoneEnabled),
     );
   }
 
-  pickDevice(device: MediaDeviceInfo) {
-    this.attempt(({ self }) => self.setDevice(device));
+  toggleCamera() {
+    this.attempt('video', ({ localParticipant: me }) => me.setCameraEnabled(!me.isCameraEnabled));
+  }
+
+  toggleScreen() {
+    this.attempt(null, ({ localParticipant: me }) =>
+      me.setScreenShareEnabled(!me.isScreenShareEnabled, { audio: true }),
+    );
+  }
+
+  pickDevice({ kind, deviceId }: MediaDeviceInfo) {
+    this.attempt(null, (room) => room.switchActiveDevice(kind, deviceId));
+  }
+
+  /** How the member's own sound reaches the server; nothing until the first report comes back. */
+  async quality() {
+    const { Track: Tracks, LocalAudioTrack } = await loadCalls();
+
+    const microphone = this.room?.localParticipant.getTrackPublication(
+      Tracks.Source.Microphone,
+    )?.track;
+
+    const stats =
+      microphone instanceof LocalAudioTrack ? await microphone.getSenderStats() : undefined;
+
+    if (stats?.roundTripTime === undefined) return {};
+
+    const lost = stats.packetsLost ?? 0;
+    const sent = stats.packetsSent ?? 0;
+
+    return {
+      delayMs: Math.round(stats.roundTripTime * 1000),
+      ...(sent > 0 && { lostPercent: Math.min(100, Math.max(0, (lost / sent) * 100)) }),
+    };
   }
 
   private change(next: Partial<CallView>) {
@@ -136,79 +150,94 @@ export class CallSession {
     this.listeners.forEach((listener) => listener());
   }
 
-  private readonly refresh = () => {
-    if (!this.meeting) return;
-
+  private refresh(liveKit: LiveKit, room: Room) {
+    sizeCameras(liveKit, room);
     this.change({
-      me: personOf(this.meeting.self),
-      others: this.meeting.participants.joined.toArray().map(personOf),
-      blocked: blockedIn(this.meeting, this.kind),
-      inUse: inUse(this.meeting),
+      me: personOf(room.localParticipant, liveKit),
+      others: [...room.remoteParticipants.values()].map((person) => personOf(person, liveKit)),
+      speaking: room.activeSpeakers[0]?.identity ?? null,
+      inUse: Object.fromEntries(
+        DEVICE_KINDS.map((kind) => [kind, room.getActiveDevice(kind)] as const),
+      ),
     });
-  };
-
-  private async listDevices({ self }: RealtimeKitClient) {
-    this.change({ devices: await self.getAllDevices() });
   }
 
-  /** A device the browser refuses shows as `blocked`; the call goes on without it. */
-  private attempt(work: (client: RealtimeKitClient) => Promise<void>) {
-    if (this.meeting) void work(this.meeting).then(this.refresh, this.refresh);
+  private async listDevices({ Room: Rooms }: LiveKit) {
+    this.change({ devices: await Rooms.getLocalDevices(undefined, false) });
   }
 
-  private async connect(token: string) {
-    // The SDK is larger than the rest of chat, so it loads with the first call.
-    const { default: RealtimeKit } = await import('@cloudflare/realtimekit');
+  /** A microphone or camera the browser refuses shows as `blocked`; the call goes on without it. */
+  private attempt(what: CallView['blocked'], work: (room: Room) => Promise<unknown>) {
+    if (!this.room) return;
+
+    const settled = (blocked: CallView['blocked']) => {
+      if (what && blocked !== this.view.blocked) this.change({ blocked });
+    };
+
+    work(this.room)
+      .then(() => (this.view.blocked === what ? null : this.view.blocked))
+      .catch(() => what)
+      .then(settled)
+      .catch(() => undefined);
+  }
+
+  private async connect({ url, token }: Pick<ChatCallEntry, 'url' | 'token'>) {
+    const liveKit = await loadCalls();
 
     if (this.closed) return;
 
-    const client = await RealtimeKit.init({
-      authToken: token,
-      defaults: { audio: true, video: this.kind === 'video' },
-    });
+    // `dynacast` stops sending a picture size nobody watches.
+    const room = new liveKit.Room({ dynacast: true });
 
-    this.meeting = client;
-    this.listen(client);
+    this.room = room;
+    this.listen(liveKit, room);
+    await room.connect(url, token);
 
-    if (!this.closed) await client.join();
-
-    // Hung up while it connected: leaving also lets go of the microphone and camera.
+    // Hung up while it connected.
     if (this.closed) {
-      await client.leave();
+      await room.disconnect();
 
       return;
     }
 
     this.change({ status: 'on' });
-    this.refresh();
-    await this.listDevices(client);
+    this.refresh(liveKit, room);
+    this.attempt('audio', ({ localParticipant }) => localParticipant.setMicrophoneEnabled(true));
+
+    if (this.kind === 'video')
+      this.attempt('video', ({ localParticipant }) => localParticipant.setCameraEnabled(true));
   }
 
-  private listen(client: RealtimeKitClient) {
-    const { self, participants, meta } = client;
+  private listen(liveKit: LiveKit, room: Room) {
+    const { RoomEvent, DisconnectReason: Reason } = liveKit;
+    const refresh = () => this.refresh(liveKit, room);
+    const listDevices = () => void this.listDevices(liveKit);
 
-    self.on('audioUpdate', this.refresh);
-    self.on('videoUpdate', this.refresh);
-    self.on('screenShareUpdate', this.refresh);
-    self.on('mediaPermissionUpdate', this.refresh);
-    self.on('mediaPermissionError', this.refresh);
-    self.on('deviceUpdate', this.refresh);
-    self.on('deviceListUpdate', () => void this.listDevices(client));
-    self.on('roomLeft', ({ state }) => {
-      if (state !== 'left') this.change({ status: 'failed' });
+    [
+      RoomEvent.ParticipantConnected,
+      RoomEvent.ParticipantDisconnected,
+      RoomEvent.TrackSubscribed,
+      RoomEvent.TrackUnsubscribed,
+      RoomEvent.TrackMuted,
+      RoomEvent.TrackUnmuted,
+      RoomEvent.LocalTrackUnpublished,
+      RoomEvent.ActiveSpeakersChanged,
+      RoomEvent.ActiveDeviceChanged,
+    ].forEach((event) => room.on(event, refresh));
+
+    room.on(RoomEvent.LocalTrackPublished, () => {
+      refresh();
+      // Browsers name the devices only once one of them is allowed.
+      listDevices();
     });
-
-    participants.joined.on('participantJoined', this.refresh);
-    participants.joined.on('participantLeft', this.refresh);
-    participants.joined.on('audioUpdate', this.refresh);
-    participants.joined.on('videoUpdate', this.refresh);
-    participants.joined.on('screenShareUpdate', this.refresh);
-    participants.on('activeSpeaker', ({ peerId }) => this.change({ speaking: peerId }));
-
-    meta.on('socketConnectionUpdate', ({ state }) => {
-      if (state === 'connected') this.change({ status: 'on' });
-      else if (state === 'reconnecting') this.change({ status: 'reconnecting' });
-      else if (state === 'failed') this.change({ status: 'failed' });
+    room.on(RoomEvent.MediaDevicesChanged, listDevices);
+    room.on(RoomEvent.Reconnecting, () => this.change({ status: 'reconnecting' }));
+    room.on(RoomEvent.Reconnected, () => {
+      this.change({ status: 'on' });
+      refresh();
     });
+    room.on(RoomEvent.Disconnected, (reason?: DisconnectReason) =>
+      this.change({ status: reason === Reason.DUPLICATE_IDENTITY ? 'moved' : 'failed' }),
+    );
   }
 }
