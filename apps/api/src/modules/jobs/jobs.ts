@@ -47,6 +47,13 @@ export interface JobQueue {
    * queue that can back up wants at least 2.
    */
   concurrency: number;
+  /** Batches one process works side by side, so a slow one holds up only itself. Default 1. */
+  workers?: number;
+  /**
+   * Jobs of one group (pg-boss's `group`) one process runs at a time. Below `workers`, a group
+   * whose jobs hang leaves workers free for the others.
+   */
+  perGroup?: number;
   /** A cron schedule (UTC) that adds a job each time it comes due. */
   cron?: string;
   /** Throws to fail the attempt. */
@@ -57,6 +64,7 @@ interface Job<P> {
   id: string;
   orgId: string;
   payload: P;
+  dedupeKey: string | null;
   /** 1 on the first try. */
   attempt: number;
   /** No retry follows when this attempt fails. */
@@ -80,6 +88,10 @@ type Definition<P> = Handler<P> & {
   /** Longest an attempt may run (seconds) before it counts as failed. Default 2 minutes. */
   timeoutSeconds?: number;
   concurrency?: number;
+  workers?: number;
+  perGroup?: number;
+  /** A job whose row goes as soon as it succeeds, instead of staying 7 days. A failed one stays. */
+  forget?: (job: Job<P>) => boolean;
   /** After the last attempt failed, in the organisation's transaction (pg-boss's dead letter queue). */
   onDead?: (job: Job<P>, error: string, tx: Transaction) => Promise<void>;
 };
@@ -195,6 +207,7 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       id: raw.id,
       orgId: data.orgId,
       payload: definition.payload.parse(data.payload),
+      dedupeKey: raw.singletonKey,
       attempt: retryCount + 1,
       lastAttempt: retryCount >= raw.retryLimit,
     };
@@ -213,6 +226,9 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       });
     } else {
       await definition.handle(job);
+
+      // `raw` names the attempt: one that timed out leaves the row to the attempt that replaced it.
+      if (definition.forget?.(job)) await queue().deleteJob(name, raw);
     }
   };
 
@@ -238,6 +254,8 @@ export const defineJob = <S extends z.ZodType<Record<string, unknown>, Record<st
       name,
       options: { ...queueOptions(definition), ...(onDead ? { deadLetter: deadName } : {}) },
       concurrency: definition.concurrency ?? 2,
+      workers: definition.workers,
+      perGroup: definition.perGroup,
       run: (raw: JobWithMetadata<unknown>) => traced(`job ${name}`, () => handle(raw)),
     },
   ];
@@ -347,7 +365,7 @@ const settle = async (name: string, run: JobQueue['run'], job: JobWithMetadata<u
 };
 
 /**
- * Starts a worker for every queue: it fetches up to `concurrency` jobs, runs
+ * Starts the workers of every queue: each fetches up to `concurrency` jobs, runs
  * them together and settles each on its own. NOTIFY wakes it when a job is
  * added; jobs that come due later (delays, retries) wait for its 5 s poll.
  * `stopWorkers` waits for the jobs in progress.
@@ -356,12 +374,14 @@ export const startWorkers = async () => {
   const boss = queue();
 
   await Promise.all(
-    [...registered.values()].map(({ name, concurrency, run }) =>
+    [...registered.values()].map(({ name, concurrency, workers, perGroup, run }) =>
       boss.work(
         name,
         {
           includeMetadata: true,
           batchSize: concurrency,
+          localConcurrency: workers ?? 1,
+          ...(perGroup && { localGroupConcurrency: perGroup }),
           perJobResults: true,
           burstWhenBatchFull: true,
           notifyPollingIntervalSeconds: 5,

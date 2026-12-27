@@ -9,7 +9,7 @@ import { fileDownloadUrl } from '~/lib/files';
 import { sizeLabel } from '../attachments';
 import { CopyButton } from '../CopyButton';
 import { FileIcon } from './FileIcon';
-import { formattedJson, type PreviewKind, previewKindOf } from './fileTree';
+import { formattedJson, type PreviewKind, previewKindOf } from './fileTreeModel';
 import { FileHeader, type PreviewProps } from './FileHeader';
 import { useFileContent } from './useAgentFiles';
 

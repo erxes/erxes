@@ -76,10 +76,13 @@ export const getPool = (): Pool => {
     statement_timeout: options?.statementTimeoutMs ?? 15_000,
   });
 
-  pool.on('error', (error) => {
-    if (options?.onIdleError) options.onIdleError(error);
-    else process.emitWarning(`idle postgres connection error: ${error.message}`);
+  pool.on('connect', (client) => {
+    client.on('error', (error) => {
+      if (options?.onIdleError) options.onIdleError(error);
+      else process.emitWarning(`postgres connection error: ${error.message}`);
+    });
   });
+  pool.on('error', () => undefined);
 
   return pool;
 };

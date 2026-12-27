@@ -352,6 +352,7 @@ export const refresh = async (orgId: string, id: string, callback?: { body?: unk
     gatewayInvoiceId: invoice.gatewayInvoiceId,
     amount,
     state: { ...invoice.payment, ...brought },
+    cancelled: invoice.status === 'cancelled',
   });
 
   return withOrg(orgId, async (tx) => {

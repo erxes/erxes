@@ -19,7 +19,7 @@ const timestamptz = () => timestamp({ withTimezone: true, mode: 'date' });
 
 /**
  * A voice or video call in a direct or group conversation, one at a time. `meetingId` is its
- * meeting at Cloudflare RealtimeKit, which carries the sound and picture.
+ * room on the LiveKit server, which carries the sound and picture.
  */
 export const chatCalls = pgTable(
   'chat_calls',
