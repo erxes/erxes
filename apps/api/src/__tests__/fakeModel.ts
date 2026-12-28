@@ -47,7 +47,9 @@ export type Reply =
       tokens?: Tokens;
     }
   /** The provider refuses the request, as with no credit left (402). */
-  | { status: number; error: string; details?: Record<string, string> };
+  | { status: number; error: string; details?: Record<string, string> }
+  /** A proxy or WAF answers with a raw HTML error page instead of JSON. */
+  | { status: number; html: string };
 
 export type Script = (request: ChatRequest) => Reply;
 
@@ -283,9 +285,15 @@ export const fakeModel = async (
         : state.script(request);
 
       if ('status' in reply) {
-        res
-          .writeHead(reply.status, { 'content-type': 'application/json' })
-          .end(JSON.stringify({ error: { message: reply.error, ...reply.details } }));
+        if ('html' in reply) {
+          res
+            .writeHead(reply.status, { 'content-type': 'text/html; charset=utf-8' })
+            .end(reply.html);
+        } else {
+          res
+            .writeHead(reply.status, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ error: { message: reply.error, ...reply.details } }));
+        }
       } else if (request.stream) void streamReply(res, reply, requests.length);
       else jsonReply(res, reply);
     });
