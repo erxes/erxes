@@ -86,7 +86,7 @@ const leaseRefresh = (orgId: string, used: Loaded) =>
       throw new McpAuthError(null);
     }
 
-    const leased = await tx
+    const [leased] = await tx
       .update(mcpServers)
       .set({ refreshLeaseUntil: sql`now() + make_interval(secs => ${LEASE_SECONDS})` })
       .where(
@@ -95,15 +95,29 @@ const leaseRefresh = (orgId: string, used: Loaded) =>
           or(isNull(mcpServers.refreshLeaseUntil), lt(mcpServers.refreshLeaseUntil, sql`now()`)),
         ),
       )
-      .returning({ id: mcpServers.id });
+      .returning({ until: mcpServers.refreshLeaseUntil });
 
-    return leased.length
-      ? { lease: { server: { url: row.url, meta: row.oauthMeta, sealed }, refreshToken } }
+    return leased
+      ? {
+          lease: {
+            server: { url: row.url, meta: row.oauthMeta, sealed },
+            refreshToken,
+            until: leased.until,
+          },
+        }
       : null;
   });
 
-/** Ends the lease, saving `next` unless a new sign-in replaced the tokens it came from. */
-const endLease = (orgId: string, id: string, spent: string, next: Sealed | null) =>
+/**
+ * Ends the lease unless it ran out and another caller holds a newer one, saving `next` unless a new
+ * sign-in replaced the tokens it came from.
+ */
+const endLease = (
+  orgId: string,
+  id: string,
+  { refreshToken: spent, until }: { refreshToken: string; until: Date | null },
+  next: Sealed | null,
+) =>
   withOrg(orgId, async (tx): Promise<Loaded> => {
     const row = await lockedServer(tx, id);
     const current = await readSealed(tx, row.secretId);
@@ -111,10 +125,17 @@ const endLease = (orgId: string, id: string, spent: string, next: Sealed | null)
 
     if (saved) await saveSealed(tx, saved, row.secretId);
 
-    await tx
-      .update(mcpServers)
-      .set({ refreshLeaseUntil: null, ...(saved ? { updatedAt: sql`now()` } : {}) })
-      .where(eq(mcpServers.id, id));
+    const isHolder = row.refreshLeaseUntil?.getTime() === until?.getTime();
+
+    if (isHolder || saved) {
+      await tx
+        .update(mcpServers)
+        .set({
+          ...(isHolder ? { refreshLeaseUntil: null } : {}),
+          ...(saved ? { updatedAt: sql`now()` } : {}),
+        })
+        .where(eq(mcpServers.id, id));
+    }
 
     return { row, sealed: saved ?? current };
   });
@@ -145,7 +166,7 @@ export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Pro
     (failure: unknown) => ({ next: null, error: failure }),
   );
 
-  const current = await endLease(orgId, id, refreshToken, next);
+  const current = await endLease(orgId, id, turn.lease, next);
 
   if (next || current.sealed.refreshToken !== refreshToken) return current;
 

@@ -35,7 +35,7 @@ export const useSignIn = (onFailed?: (reason: string) => void) => {
 };
 
 export const useAppCatalog = () =>
-  useQuery(orpc.assistant.mcpApps.queryOptions({ input: {}, staleTime: Infinity }));
+  useQuery(orpc.assistant.mcpApps.queryOptions({ input: {}, staleTime: 60_000 }));
 
 /** The connectors that carry apps such as Gmail, not an MCP server the member added by address. */
 export const appServers = (servers: McpServer[], appsUrl: string) =>
