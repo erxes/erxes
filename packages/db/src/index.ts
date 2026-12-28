@@ -189,6 +189,7 @@ export type {
   DataFieldRelation,
   DataFieldSettings,
   DataResultType,
+  McpApp,
   McpOAuthMeta,
   McpTool,
 } from './schema';

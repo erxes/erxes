@@ -1,5 +1,6 @@
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { UnsecuredJWT } from 'jose';
 import { z } from 'zod';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { sha256 } from '~/lib/crypto';
@@ -73,18 +74,32 @@ export const fakeMcp = async () => {
   let onTools: (() => Promise<unknown>) | undefined;
   const access = new Map<string, number>();
   const refresh = new Set<string>();
+  const spentRefresh = new Set<string>();
+  let refreshDelayMs = 0;
+  let refreshError: string | null = null;
+  let instructions: string | undefined;
   let issued = 0;
   let lifetime = 3600;
+  let refreshLifetime: number | null = null;
   let base = '';
   let approvedOnly = false;
 
   const issue = (res: ServerResponse) => {
     issued += 1;
     access.set(`at-${issued}`, Date.now() + lifetime * 1000);
-    refresh.add(`rt-${issued}`);
+
+    const refreshToken =
+      refreshLifetime === null
+        ? `rt-${issued}`
+        : new UnsecuredJWT({})
+            .setJti(`rt-${issued}`)
+            .setExpirationTime(Math.floor(Date.now() / 1000) + refreshLifetime)
+            .encode();
+
+    refresh.add(refreshToken);
     json(res, 200, {
       access_token: `at-${issued}`,
-      refresh_token: `rt-${issued}`,
+      refresh_token: refreshToken,
       token_type: 'Bearer',
       expires_in: lifetime,
     });
@@ -98,10 +113,22 @@ export const fakeMcp = async () => {
     seen.clients.push({ id: form.get('client_id'), secret: form.get('client_secret') });
 
     if (form.get('grant_type') === 'refresh_token') {
-      if (!refresh.delete(form.get('refresh_token') ?? '')) {
+      if (refreshError) return json(res, 503, { error: refreshError });
+
+      if (refreshDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, refreshDelayMs));
+
+      const given = form.get('refresh_token') ?? '';
+
+      if (!refresh.delete(given)) {
+        if (spentRefresh.has(given)) {
+          access.clear();
+          refresh.clear();
+        }
+
         return json(res, 400, { error: 'invalid_grant' });
       }
 
+      spentRefresh.add(given);
       seen.refreshed += 1;
 
       return issue(res);
@@ -155,6 +182,7 @@ export const fakeMcp = async () => {
         protocolVersion: message.params?.protocolVersion,
         capabilities: { tools: {} },
         serverInfo: { name: 'fake-weather', title: 'Weather', version: '1.0.0' },
+        ...(instructions ? { instructions } : {}),
       });
     }
 
@@ -260,8 +288,21 @@ export const fakeMcp = async () => {
     setLifetime: (seconds: number) => {
       lifetime = seconds;
     },
+    /** Refresh tokens that say when they end, `seconds` from their issue; null for opaque ones. */
+    setRefreshLifetime: (seconds: number | null) => {
+      refreshLifetime = seconds;
+    },
     approvedAppsOnly: (on: boolean) => {
       approvedOnly = on;
+    },
+    setInstructions: (value: string | undefined) => {
+      instructions = value;
+    },
+    setRefreshDelay: (ms: number) => {
+      refreshDelayMs = ms;
+    },
+    failRefreshWith: (error: string | null) => {
+      refreshError = error;
     },
     whileListingTools: (run: () => Promise<unknown>) => {
       onTools = run;

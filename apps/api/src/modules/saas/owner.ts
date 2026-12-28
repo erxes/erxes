@@ -13,6 +13,7 @@ import { fail } from '~/http/errors';
 import type { Changes } from '~/lib/changes';
 import { lockOrganization } from '~/lib/locks';
 import { oneRow } from '~/lib/rows';
+import { publishMemberEvents } from '~/modules/users/memberEvents';
 import { recordAudit } from '~/modules/audit/audit.service';
 
 const withEmail = (email: string) => eq(sql`lower(${users.email})`, email.toLowerCase());
@@ -54,10 +55,11 @@ const addOwner = async (tx: Transaction, input: SaasOwnerChange) => {
         role: 'owner',
         status: 'active',
       })
-      .returning({ id: users.id, email: users.email }),
+      .returning({ id: users.id, email: users.email, kind: users.kind }),
   );
 
   await audit(tx, 'user.role_changed', owner, { role: [null, 'owner'] });
+  await publishMemberEvents(tx, 'created', [owner]);
 };
 
 const promoteToOwner = async (tx: Transaction, input: SaasOwnerChange) => {
@@ -84,6 +86,13 @@ const promoteToOwner = async (tx: Transaction, input: SaasOwnerChange) => {
 
   if (member.status === 'disabled')
     await audit(tx, 'user.enabled', member, { status: ['disabled', 'active'] });
+
+  await publishMemberEvents(
+    tx,
+    member.status === 'disabled' ? 'enabled' : 'updated',
+    [member],
+    ['role', 'status', 'canSignIn'],
+  );
 };
 
 const demotePrevious = async (tx: Transaction, { email, previousEmail }: SaasOwnerChange) => {
@@ -93,9 +102,12 @@ const demotePrevious = async (tx: Transaction, { email, previousEmail }: SaasOwn
     .update(users)
     .set({ role: 'admin', updatedAt: sql`now()` })
     .where(and(withEmail(previousEmail), eq(users.role, 'owner'), eq(users.isSupport, false)))
-    .returning({ id: users.id, email: users.email });
+    .returning({ id: users.id, email: users.email, kind: users.kind });
 
-  if (previous) await audit(tx, 'user.role_changed', previous, { role: ['owner', 'admin'] });
+  if (!previous) return;
+
+  await audit(tx, 'user.role_changed', previous, { role: ['owner', 'admin'] });
+  await publishMemberEvents(tx, 'updated', [previous], ['role']);
 };
 
 export const setWorkspaceOwner = (orgId: string, input: SaasOwnerChange) =>

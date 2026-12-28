@@ -6,6 +6,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { hashPassword } from '~/lib/crypto';
 import { sendInvitations } from '~/modules/auth/tokens.service';
 import { assertAssignable } from '~/modules/roles/roles.service';
+import { publishMemberEvents } from './memberEvents';
 import { splitFullName } from './userProfile';
 import type { UserRow } from './userRows';
 
@@ -29,7 +30,7 @@ const inviteValues = async (input: InviteInput) => ({
   invitedBy: caller('user').userId,
 });
 
-/** Audits the invitations, and emails those invited without a password (sent once the invite commits). */
+/** Audits and publishes the invitations, and emails those invited without a password (sent once the invite commits). */
 const announceInvites = async (tx: Db, rows: UserRow[]) => {
   await recordAudit(
     tx,
@@ -41,6 +42,7 @@ const announceInvites = async (tx: Db, rows: UserRow[]) => {
       metadata: { role: row.role, status: row.status },
     })),
   );
+  await publishMemberEvents(tx, 'created', rows);
 
   await sendInvitations(
     tx,

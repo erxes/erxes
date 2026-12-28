@@ -1,10 +1,7 @@
 import { DESCRIPTION_MAX } from '@erxes/core-contract';
 import { expect, expectAccessible, test, unique } from './fixtures';
 
-test('a member creates a contact, edits it and adds a note', async ({ page, api }) => {
-  // A long flow with axe at each step: near the default 30s on a busy runner.
-  test.setTimeout(60_000);
-
+test('a member creates a contact and changes its description', async ({ page, api }) => {
   const name = `Ada ${unique()}`;
 
   // A row with two tags: axe checks the tag cell's spoken name still holds the text it shows.
@@ -49,6 +46,22 @@ test('a member creates a contact, edits it and adds a note', async ({ page, api 
   await expect(page.getByRole('heading', { name: `${name} Lovelace` })).toBeVisible();
   await expectAccessible(page);
 
+  // A description change reads as its text in the timeline, not as the editor's JSON.
+  await page.getByRole('tab', { name: 'Description' }).click();
+  await page
+    .getByRole('tabpanel', { name: 'Description', exact: true })
+    .getByRole('textbox')
+    .fill('Met at the fair twice');
+  await page.getByRole('tab', { name: 'Activity' }).click();
+  await expect(page.getByText('Met at the trade fair', { exact: true })).toBeVisible();
+});
+
+test('a member edits a contact, tags it and adds a note', async ({ page, api }) => {
+  const vip = await api.tags.create({ type: 'customer', name: `VIP ${unique()}` });
+  const { id } = await api.customers.create({ firstName: `Ada ${unique()}` });
+
+  await page.goto(`/contacts/customers/${id}`);
+
   // Click a value to edit it; Enter saves, as in the list.
   await page.getByRole('button', { name: 'Position' }).click();
   await expect(page.getByRole('textbox', { name: 'Empty' })).toBeFocused();
@@ -62,14 +75,7 @@ test('a member creates a contact, edits it and adds a note', async ({ page, api 
   await expectAccessible(page);
   await page.keyboard.press('Escape');
 
-  // A description change reads as its text in the timeline, not as the editor's JSON.
-  await page.getByRole('tab', { name: 'Description' }).click();
-  await page
-    .getByRole('tabpanel', { name: 'Description', exact: true })
-    .getByRole('textbox')
-    .fill('Met at the fair twice');
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await expect(page.getByText('Met at the trade fair', { exact: true })).toBeVisible();
 
   const note = page.getByRole('textbox', { name: /^Write a note/ });
 

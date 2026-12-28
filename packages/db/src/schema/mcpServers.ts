@@ -30,6 +30,13 @@ export interface McpTool {
   readOnly: boolean;
 }
 
+/** An app its member signed in to behind a server, such as Gmail behind One. */
+export interface McpApp {
+  slug: string;
+  name: string;
+  iconUrl: string;
+}
+
 export const mcpServers = pgTable(
   'mcp_servers',
   {
@@ -46,8 +53,12 @@ export const mcpServers = pgTable(
     oauthMeta: jsonb().$type<McpOAuthMeta>(),
     iconUrl: text(),
     tools: jsonb().$type<McpTool[]>().default([]).notNull(),
+    instructions: text(),
+    apps: jsonb().$type<McpApp[]>().default([]).notNull(),
     toolsSyncedAt: timestamptz(),
     lastError: text(),
+    /** Until when one server alone may spend the refresh token: a second use ends the sign-in. */
+    refreshLeaseUntil: timestamptz(),
     createdBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

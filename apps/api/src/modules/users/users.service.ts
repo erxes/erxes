@@ -11,6 +11,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { hashPassword } from '~/lib/crypto';
 import { notify } from '~/modules/notifications/notifications.service';
 import { assertAssignable, assertNotAbove } from '~/modules/roles/roles.service';
+import { publishMemberEvents } from './memberEvents';
 import { profileChanges } from './userProfile';
 import {
   allowedTo,
@@ -175,7 +176,7 @@ const checkUserChange = async (
   }
 };
 
-/** Audits a member's change, and tells them when someone else changed their role. */
+/** Audits and publishes a member's change, and tells them when someone else changed their role. */
 const announceUserChange = async (tx: Db, before: UserRow, after: UserRow) => {
   const changes = diffRows(before, after, ['lastSeenAt']);
 
@@ -203,6 +204,7 @@ const announceUserChange = async (tx: Db, before: UserRow, after: UserRow) => {
     targetLabel: after.email ?? after.fullName ?? after.id,
     changes,
   });
+  await publishMemberEvents(tx, 'updated', [after], Object.keys(changes));
 };
 
 /** Saves profile, email and role changes; whoever signs in keeps an email. */
@@ -329,6 +331,8 @@ export const setUserPassword = async (id: string, password: string) => {
         targetId: id,
         targetLabel: row.email ?? row.id,
       });
+
+      if (row.status !== target.status) await publishMemberEvents(tx, 'updated', [row], ['status']);
 
       return row;
     },

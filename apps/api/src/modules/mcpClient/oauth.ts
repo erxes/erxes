@@ -15,12 +15,16 @@ import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
 import { fetchOutbound } from '~/lib/outbound';
 import { providerLink } from '~/modules/integrations/oauth';
 import type { Sealed } from './credentials';
+import { oneAppFor } from './oneConnect';
 
 const CALLBACK_PATH = '/core/v1/mcp-servers/oauth/callback';
 
 const STATE_MINUTES = 15;
 
 const fetchFn = fetchOutbound({ timeoutMs: 15_000, maxBytes: 1_000_000 });
+
+/** The longest a refresh may take, from the request to the answer's last byte. */
+export const REFRESH_TIMEOUT_MS = 30_000;
 
 const State = z.object({
   orgId: z.string(),
@@ -166,6 +170,7 @@ export const authorizationUrl = (
   meta: McpOAuthMeta & { clientId: string },
   redirectUri: string,
   state: State,
+  extra: Record<string, string>,
 ) => {
   const url = new URL(meta.authorizationEndpoint);
 
@@ -178,6 +183,7 @@ export const authorizationUrl = (
     code_challenge_method: 'S256',
     ...(meta.scopes.length ? { scope: meta.scopes.join(' ') } : {}),
     ...(meta.resource ? { resource: meta.resource } : {}),
+    ...extra,
   }).forEach(([name, value]) => url.searchParams.set(name, value));
 
   return url.toString();
@@ -191,14 +197,26 @@ const keysOf = (value: string | null) => {
   return url ? [value, value.replace(/\/+$/, ''), url.origin, url.hostname] : [value];
 };
 
-export const serverMcpClient = (meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>) =>
+/** The OAuth app erxes itself holds for the server at `url`, if any. */
+export const serverMcpClient = (
+  url: string,
+  meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>,
+) =>
+  oneAppFor(url, meta) ??
   [meta.authorizationServer, meta.issuer]
     .flatMap(keysOf)
     .map((key) => config.integrations.mcpOAuthApps[key])
-    .find((client) => client !== undefined) ?? null;
+    .find((client) => client !== undefined) ??
+  null;
 
-const clientOf = (meta: McpOAuthMeta, sealed: Sealed) => {
-  const server = serverMcpClient(meta);
+interface SignedServer {
+  url: string;
+  meta: McpOAuthMeta;
+  sealed: Sealed;
+}
+
+const clientOf = ({ url, meta, sealed }: SignedServer) => {
+  const server = serverMcpClient(url, meta);
 
   if (server) return { client_id: server.clientId, client_secret: server.clientSecret };
 
@@ -216,8 +234,7 @@ const sealedFrom = (tokens: OAuthTokens, before: Sealed): Sealed => ({
 });
 
 export const exchangeCode = async (
-  meta: McpOAuthMeta,
-  sealed: Sealed,
+  server: SignedServer,
   {
     code,
     iss,
@@ -225,9 +242,11 @@ export const exchangeCode = async (
     redirectUri,
   }: { code: string; iss?: string; state: State; redirectUri: string },
 ) => {
+  const { meta, sealed } = server;
+
   const tokens = await exchangeAuthorization(meta.authorizationServer, {
     metadata: metadataOf(meta),
-    clientInformation: clientOf(meta, sealed),
+    clientInformation: clientOf(server),
     authorizationCode: code,
     ...(iss ? { iss } : {}),
     codeVerifier: verifierOf(state),
@@ -239,16 +258,21 @@ export const exchangeCode = async (
   return sealedFrom(tokens, sealed);
 };
 
-export const refreshTokens = async (
-  meta: McpOAuthMeta,
-  sealed: Sealed & { refreshToken: string },
-) => {
+export const refreshTokens = async (server: SignedServer, refreshToken: string) => {
+  const { meta, sealed } = server;
+  // One deadline for the whole refresh, however many requests it takes: the lease counts on it.
+  const deadline = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+
   const tokens = await refreshAuthorization(meta.authorizationServer, {
     metadata: metadataOf(meta),
-    clientInformation: clientOf(meta, sealed),
-    refreshToken: sealed.refreshToken,
+    clientInformation: clientOf(server),
+    refreshToken,
     ...(meta.resource ? { resource: meta.resource } : {}),
-    fetchFn,
+    fetchFn: (url, init) =>
+      fetchFn(url, {
+        ...init,
+        signal: init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline,
+      }),
   });
 
   return sealedFrom(tokens, sealed);

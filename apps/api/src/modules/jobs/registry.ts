@@ -28,6 +28,7 @@ import { rampSchedule } from '~/modules/email/rampEvaluation';
 import { rampNoticeJob } from '~/modules/email/rampNotices';
 import { cloudflareMoveJob } from '~/modules/files/cloudflareMove';
 import { CONSUMER_JOBS } from '~/modules/events/consumers';
+import { mcpSignInJob, mcpSignInsSchedule } from '~/modules/mcpClient/keepSignedIn';
 import { msdOrderJob } from '~/modules/msdynamics/sync';
 import { paymentCheckJob } from '~/modules/payments/invoiceChecks';
 import { refundCheckJob } from '~/modules/payments/refundChecks';
@@ -89,6 +90,8 @@ export const JOBS = [
   loyaltyDaily,
   tierRecheckJob,
   subscriptionSync,
+  mcpSignInJob,
+  mcpSignInsSchedule,
   workspaceDeletionJob,
   pollSchedule,
 ].flatMap((definition) => definition.queues);

@@ -10,29 +10,8 @@ import { AgentRuns } from './AgentRuns';
 import { AgentSetup } from './AgentSetup';
 import { type SavedAgent, useRefreshAgent } from './savedAgent';
 
-/** What its form edits: a new look saves at once, and must not throw away a brief being typed. */
-const formKey = ({
-  name,
-  instructions,
-  provider,
-  model,
-  portalId,
-  web,
-  memory,
-  inTeam,
-  monthlyTokenLimit,
-}: SavedAgent) =>
-  JSON.stringify([
-    name,
-    instructions,
-    provider,
-    model,
-    portalId,
-    web,
-    memory,
-    inTeam,
-    monthlyTokenLimit,
-  ]);
+/** What its form edits: a setting saved beside it must not throw away a brief being typed. */
+const formKey = ({ name, instructions }: SavedAgent) => JSON.stringify([name, instructions]);
 
 const CustomerAccess = ({
   saved,

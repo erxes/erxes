@@ -1573,7 +1573,14 @@
     {
       "idx": 224,
       "version": "7",
-      "when": 1798357453333,
+      "when": 1798486670767,
+      "tag": "0224_mcp_server_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1798486670768,
       "tag": "0218_payment_refunds_pending",
       "breakpoints": true
     }
