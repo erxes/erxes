@@ -270,6 +270,9 @@ export const runAuth = ({
 
 type RunEndpoint = Endpoint & RunKey;
 
+/** Providers whose own list names models the catalogs here lack: a picked one runs by its id. */
+const RUNS_UNLISTED: ReadonlySet<string> = new Set(['erxes', 'trustedrouter']);
+
 const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string) => {
   const custom = customProviderOf(provider);
   const key = keys.find((entry) => entry.provider === provider);
@@ -278,7 +281,7 @@ const servedModel = (keys: readonly RunEndpoint[], provider: string, id: string)
 
   if (custom) return customModel(custom, key.baseUrl, id);
 
-  return provider === 'erxes' ? modelOf(key, id) : undefined;
+  return RUNS_UNLISTED.has(provider) ? modelOf(key, id) : undefined;
 };
 
 /** The connected providers as pi-ai sees them, each with its key and its connection's address. */

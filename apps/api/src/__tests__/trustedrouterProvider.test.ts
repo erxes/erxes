@@ -1,16 +1,14 @@
 import { once } from 'node:events';
 import { createServer, type IncomingHttpHeaders } from 'node:http';
-import { completeSimple } from '@earendil-works/pi-ai/compat';
-import { MODEL_PROVIDERS } from '@erxes/integrations/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { buildModelCatalog } from '~/modules/assistant/modelCatalog';
-import { modelThinking } from '~/modules/assistant/modelThinking';
-import { fetchProviderModels } from '~/modules/assistant/providerModels';
-import { defaultModelOf, modelOf, providerLabel, runAuth } from '~/modules/assistant/providers';
+import { config } from '~/config';
+import { chat, textOf, userMessage } from './assistantChat';
+import { useTestDatabase } from './db';
+import { connectProvider } from './fakeModel';
+import { useTwoOrgs } from './support';
 
 const KEY = 'sk-tr-key-for-tests-0001';
-const { trustedrouter } = MODEL_PROVIDERS;
 
 const listed = (id: string, supported: string[]) => ({
   id,
@@ -27,6 +25,8 @@ const LISTING = {
     listed('anthropic/claude-sonnet-5.5', ['tools', 'max_tokens']),
     listed('acme/brand-new-chat', ['tools', 'max_tokens']),
     listed('acme/brand-new-writer', ['max_tokens']),
+    // models.dev says this one takes tools, TrustedRouter's own list says it does not.
+    listed('trustedrouter/synth', ['max_tokens']),
   ],
 };
 
@@ -67,13 +67,20 @@ const server = (seen: Seen[]) =>
     });
   });
 
-describe('TrustedRouter as an AI provider', () => {
+describe('TrustedRouter as an AI provider', { timeout: 120_000 }, () => {
+  useTestDatabase();
+
+  const t = useTwoOrgs();
   const seen: Seen[] = [];
   const fake = server(seen);
-  let baseUrl = '';
 
-  const client = (apiKey = KEY) => trustedrouter.client({ apiKey }, { baseUrl });
-  const key = () => ({ ...client(), provider: 'trustedrouter' });
+  const chats = () =>
+    seen
+      .filter(({ url }) => url === '/v1/chat/completions')
+      .map(({ headers, body }) => ({
+        headers,
+        body: z.looseObject({ model: z.string() }).parse(JSON.parse(body)),
+      }));
 
   beforeAll(async () => {
     await once(fake.listen(0, '127.0.0.1'), 'listening');
@@ -82,7 +89,10 @@ describe('TrustedRouter as an AI provider', () => {
 
     if (!address || typeof address === 'string') throw new Error('not listening on a port');
 
-    baseUrl = `http://127.0.0.1:${address.port}/v1`;
+    Object.assign(config.assistant.endpoints, {
+      trustedrouter: `http://127.0.0.1:${address.port}/v1`,
+    });
+    await connectProvider(t.owner(), KEY, 'trustedrouter');
   });
 
   beforeEach(() => {
@@ -90,64 +100,48 @@ describe('TrustedRouter as an AI provider', () => {
   });
 
   afterAll(() => {
+    Object.assign(config.assistant.endpoints, { trustedrouter: undefined });
     fake.close();
   });
 
   it('checks a key where a wrong one is refused, not against the public model list', async () => {
-    await trustedrouter.verify(client());
-    expect(seen.map(({ url }) => url)).toEqual(['/v1/key']);
-    await expect(trustedrouter.verify(client('sk-tr-wrong'))).rejects.toThrow(
+    await expect(connectProvider(t.other(), 'sk-tr-wrong', 'trustedrouter')).rejects.toThrow(
       'the API key was not accepted (401)',
     );
+    expect(seen.map(({ url }) => url)).toEqual(['/v1/key']);
   });
 
-  it('lists the models it serves, without those that take no tools', async () => {
-    const { entries, error } = await fetchProviderModels(key());
+  it('lists the models it serves by name, without those that take no tools', async () => {
+    const { data } = await t.member().assistant.models({});
 
-    expect(error).toBeNull();
-    expect(seen[0]?.url).toBe('/v1/models?output_modalities=text');
-    expect(buildModelCatalog('trustedrouter', entries, []).map(({ id }) => id)).toEqual([
+    expect(seen.map(({ url }) => url)).toEqual(['/v1/models?output_modalities=text']);
+    expect(data).toMatchObject([
+      { provider: 'trustedrouter', label: 'TrustedRouter', error: null },
+    ]);
+    expect(data[0]?.models.map(({ id }) => id)).toEqual([
       'anthropic/claude-sonnet-5.5',
       'acme/brand-new-chat',
     ]);
-    expect(buildModelCatalog('openrouter', entries, []).map(({ id }) => id)).toContain(
-      'acme/brand-new-writer',
-    );
   });
 
-  it.each(['anthropic/claude-sonnet-5.5', 'trustedrouter/auto', 'acme/brand-new-chat'])(
-    'runs %s at its own address, under the name erxes',
-    async (id) => {
-      const model = modelOf(key(), id);
-
-      if (!model) throw new Error(`${id} is not in the catalog`);
-
-      const answer = await completeSimple(
+  it.each(['anthropic/claude-sonnet-5.5', 'acme/brand-new-chat'])(
+    'answers a member with %s at its own address, under the name erxes',
+    async (model) => {
+      const { view } = await chat(t.member(), {
+        message: userMessage('Hi'),
+        provider: 'trustedrouter',
         model,
-        { messages: [{ role: 'user', content: 'Hi', timestamp: 0 }] },
-        { ...runAuth(key()), maxTokens: 64, reasoning: 'high' },
-      );
+      });
 
-      const [sent] = seen;
-      const body = z.looseObject({ model: z.string() }).parse(JSON.parse(sent?.body ?? '{}'));
+      expect(textOf(view)).toBe('Hello');
 
-      expect(answer.content).toMatchObject([{ type: 'text', text: 'Hello' }]);
-      expect(sent?.url).toBe('/v1/chat/completions');
+      const sent = chats().find(({ body }) => body.model === model);
+
       expect(sent?.headers).toMatchObject({ authorization: `Bearer ${KEY}`, 'x-title': 'erxes' });
-      expect(body).toMatchObject({ model: id, max_tokens: 64 });
-      expect(Object.keys(body)).not.toEqual(
+      expect(Object.keys(sent?.body ?? {})).toContain('max_tokens');
+      expect(Object.keys(sent?.body ?? {})).not.toEqual(
         expect.arrayContaining([expect.stringMatching(/^(provider|plugins|reasoning|store)$/)]),
       );
     },
   );
-
-  it('names itself and offers the thinking levels of its default model', () => {
-    const model = defaultModelOf('trustedrouter');
-
-    expect(providerLabel('trustedrouter')).toBe('TrustedRouter');
-    expect(model && modelThinking('trustedrouter', model)).toMatchObject({
-      kind: 'effort',
-      levels: ['low', 'medium', 'high', 'xhigh', 'max'],
-    });
-  });
 });

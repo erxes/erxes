@@ -146,7 +146,7 @@ const compareRanked = (a: RankedModel, b: RankedModel) =>
   (b.created ?? 0) - (a.created ?? 0) ||
   a.id.localeCompare(b.id);
 
-const isUsableModel = (provider: AssistantProvider, { id, tools }: ProviderModelEntry) => {
+const isUsableModel = (provider: AssistantProvider, id: string) => {
   const known = findModelsDevModel(provider, id);
 
   if (known) {
@@ -161,11 +161,7 @@ const isUsableModel = (provider: AssistantProvider, { id, tools }: ProviderModel
     );
   }
 
-  const { deny, listsTools } = rulesOf(provider);
-
-  if (listsTools && tools === false) return false;
-
-  return !deny.some((pattern) => pattern.test(id.toLowerCase()));
+  return !rulesOf(provider).deny.some((pattern) => pattern.test(id.toLowerCase()));
 };
 
 const latestSnapshots = (ids: Iterable<string>) => {
@@ -192,11 +188,9 @@ export const buildModelCatalog = (
   for (const entry of entries) {
     const id = entry.id.trim();
 
-    if (
-      id &&
-      !usable.has(id) &&
-      (preferred.includes(id) || isUsableModel(provider, { ...entry, id }))
-    )
+    if (rules.listsTools && entry.tools === false) continue;
+
+    if (id && !usable.has(id) && (preferred.includes(id) || isUsableModel(provider, id)))
       usable.set(id, { ...entry, id });
   }
 
