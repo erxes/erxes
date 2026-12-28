@@ -164,6 +164,19 @@ export const twoFactorChallenge = (
     { typ: CHALLENGE_TYP, audience: 'erxes-core', subject: userId, expiresInSeconds: 300 },
   );
 
+/** Spends a member's authenticator code: false when it is wrong or was used. Lock their row first. */
+export const spendCode = async (tx: Db, member: typeof users.$inferSelect, code: string) => {
+  const step = member.totpSecretId
+    ? matchStep(await readSecret(tx, member.totpSecretId), code)
+    : null;
+
+  if (step === null || (member.totpLastStep !== null && step <= member.totpLastStep)) return false;
+
+  await tx.update(users).set({ totpLastStep: step }).where(eq(users.id, member.id));
+
+  return true;
+};
+
 /**
  * The second step: an authenticator code (each works once) or a recovery
  * code (each works once). Failures count toward the sign-in lockout.
@@ -201,13 +214,9 @@ export const completeTwoFactor = async (
       throw fail('CHALLENGE_EXPIRED', 'Sign in again: your role here has changed');
 
     if (input.code) {
-      const step = matchStep(await readSecret(tx, member.totpSecretId), input.code);
-
-      if (step === null || (member.totpLastStep !== null && step <= member.totpLastStep)) {
+      if (!(await spendCode(tx, member, input.code))) {
         return { wrong: 'two-factor code', member } as const;
       }
-
-      await tx.update(users).set({ totpLastStep: step }).where(eq(users.id, userId));
     } else {
       const hashed = hashCode(input.recoveryCode ?? '');
 
@@ -254,21 +263,23 @@ export const completeTwoFactor = async (
 };
 
 /** Lockout per account, across replicas: 10 failed sign-in steps in 15 minutes. */
-export const assertNotLockedOut = async (orgId: string, userId: string) => {
-  const [recent] = await withOrg(orgId, (tx) =>
-    tx
-      .select({ failures: sql<number>`count(*)::int` })
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.targetId, userId),
-          eq(auditLogs.action, 'auth.sign_in_failed'),
-          sql`${auditLogs.createdAt} > now() - interval '15 minutes'`,
-        ),
+export const lockedOut = async (tx: Db, userId: string) => {
+  const [recent] = await tx
+    .select({ failures: sql<number>`count(*)::int` })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.targetId, userId),
+        eq(auditLogs.action, 'auth.sign_in_failed'),
+        sql`${auditLogs.createdAt} > now() - interval '15 minutes'`,
       ),
-  );
+    );
 
-  if ((recent?.failures ?? 0) >= 10) {
+  return (recent?.failures ?? 0) >= 10;
+};
+
+export const assertNotLockedOut = async (orgId: string, userId: string) => {
+  if (await withOrg(orgId, (tx) => lockedOut(tx, userId))) {
     throw fail(
       'TOO_MANY_ATTEMPTS',
       'Too many failed sign-ins for this account: try again in 15 minutes',

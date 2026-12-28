@@ -14,6 +14,7 @@ import { PluginAssistant } from './pluginAssistant';
 import { PluginFields } from './dataPluginFields';
 import { PluginConnectionUse } from './connectionUse';
 import { PluginDataOutputs } from './pluginDataOutputs';
+import { PluginMemberRecords } from './pluginMemberRecords';
 import { PluginIntegrations } from './pluginIntegrations';
 import { PluginAgents } from './pluginAgents';
 import { PluginRelations } from './pluginRelations';
@@ -26,6 +27,7 @@ import { PluginTranslations } from './pluginTranslations';
 import { PluginApiDocs } from './pluginApiDocs';
 import { PluginSearchSource } from './search';
 import { pluginMemberChatContract } from './pluginMemberChat';
+import { pluginMemberSignInContract } from './pluginMemberSignIn';
 import { PluginRead, pluginReadsContract } from './pluginReads';
 import { pluginLiveContract } from './pluginLive';
 
@@ -166,6 +168,8 @@ export const PluginManifest = z.object({
     .optional(),
   /** Numbers per team member it works out for other plugins (`PluginDataOutput`). */
   dataOutputs: PluginDataOutputs.optional(),
+  /** It keeps a record of its own for team members (`PluginMemberRecords`). */
+  memberRecords: PluginMemberRecords.optional(),
   /** Actions automations can run (`PluginAction`). */
   actions: z.array(PluginAction).max(200).optional(),
   /** Its own record types that get a timeline in erxes (notes, mentions, entries), and who may see it. */
@@ -277,6 +281,7 @@ export const Plugin = createSelectSchema(plugins, {
       pluginReads: true,
       connections: true,
       dataOutputs: true,
+      memberRecords: true,
       agents: true,
     }),
 })
@@ -413,6 +418,7 @@ export const pluginsContract = {
       }),
     ),
   ...pluginMemberChatContract,
+  ...pluginMemberSignInContract,
   ...pluginReadsContract,
   ...pluginLiveContract,
 };

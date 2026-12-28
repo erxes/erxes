@@ -1566,8 +1566,15 @@
     {
       "idx": 223,
       "version": "7",
-      "when": 1798353592554,
-      "tag": "0223_escalation_question_visibility",
+      "when": 1798357453332,
+      "tag": "0223_closed_zombie",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1798449546534,
+      "tag": "0224_escalation_question_visibility",
       "breakpoints": true
     }
   ]

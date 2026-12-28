@@ -1,5 +1,5 @@
 {
-  "id": "83a10804-c4b3-466e-b48e-9868ef0fa438",
+  "id": "133f34c7-6aa6-4399-8d6d-a7fb0624bc8b",
   "prevId": "c53b2b01-0081-4e95-bc16-740f7ab4c64c",
   "version": "7",
   "dialect": "postgresql",
@@ -2039,6 +2039,12 @@
         },
         "password_hash": {
           "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app_password_hash": {
+          "name": "app_password_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -11802,12 +11808,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "status": {
           "name": "status",

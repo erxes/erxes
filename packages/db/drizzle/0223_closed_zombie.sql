@@ -1,0 +1,1 @@
+ALTER TABLE "core_users" ADD COLUMN "app_password_hash" text;

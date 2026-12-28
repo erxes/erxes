@@ -8,7 +8,7 @@ import { Select } from '../../components/select';
 import { toIsoDay } from '../../lib/format';
 import { oneOf, textOf } from '../../lib/text';
 import { isRule, RELATIVE_UNITS, type RelativeAmount, type TConditionRule } from './conditions';
-import { between, valuesBetween } from './filterRule';
+import { between, operatorsFor, valuesBetween, withOperator } from './filterRule';
 import { useSpanText } from './filterText';
 import { TypedInput } from './TypedInput';
 import type { ValueEditorProps } from './ValueEditor';
@@ -97,11 +97,21 @@ const SpanInput = ({
   );
 };
 
-/** "In the last 30 days": the usual spans in one pick, or any amount and unit. */
-export const RelativeEditor = (
-  props: Omit<ValueEditorProps, 'rule' | 'field' | 'lookups'> & { rule: TConditionRule },
-) => {
-  const { rule, onChange, onDone } = props;
+/** An anniversary comes round every year, so no two days hold it. */
+const takesDays = (rule: TConditionRule, field: ValueEditorProps['field']) =>
+  rule.op !== 'anniversary_within' && operatorsFor(field).includes('between');
+
+/**
+ * "In the last 30 days": the usual spans in one pick, any amount and unit, or "Custom dates…",
+ * which makes the rule a "between" and shows its calendar.
+ */
+export const RelativeEditor = ({
+  rule,
+  field,
+  onChange,
+  onDone,
+}: Omit<ValueEditorProps, 'rule' | 'lookups'> & { rule: TConditionRule }) => {
+  const { t } = useTranslation('views', { keyPrefix: 'filter' });
   const spanText = useSpanText();
   const current = Span.safeParse(rule.value).data ?? {};
 
@@ -124,9 +134,17 @@ export const RelativeEditor = (
               />
             </Command.Item>
           ))}
+          {takesDays(rule, field) && (
+            <Command.Item
+              value="custom-dates"
+              onSelect={() => onChange(withOperator(rule, 'between'))}
+            >
+              {t('custom-dates', 'Custom dates…')}
+            </Command.Item>
+          )}
         </Command.List>
       </Command>
-      <SpanInput {...props} />
+      <SpanInput rule={rule} onChange={onChange} onDone={onDone} />
     </div>
   );
 };
