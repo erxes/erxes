@@ -5,8 +5,6 @@ import { Input, Label, useToast } from 'erxes-ui';
 import { type SubmitEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormSheet } from '~/components/FormSheet';
-import { useCan } from '~/modules/auth/session';
-import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
 import {
   type AuthDraft,
   AuthFields,
@@ -14,15 +12,8 @@ import {
   emptyAuth,
   ProbedAuthFields,
 } from './AuthFields';
+import { hostOf } from './hostOf';
 import { useAddConnector, useProbe, useSignIn, useUpdateConnector } from './useConnectors';
-
-const hostOf = (url: string | null) => {
-  try {
-    return url ? new URL(url).host : null;
-  } catch {
-    return null;
-  }
-};
 
 export const Found = ({ probe }: { probe: McpProbe }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
@@ -37,7 +28,7 @@ export const Found = ({ probe }: { probe: McpProbe }) => {
   const signIn = ownApp
     ? (probe.oauth?.refused ?? t('found-own-app', 'Sign-in needs your own app'))
     : t('found-oauth', 'Signs in with {{host}}', {
-        host: hostOf(probe.oauth?.issuer ?? null) ?? hostOf(probe.url),
+        host: hostOf(probe.oauth?.issuer ?? probe.url),
       });
 
   const text =
@@ -102,29 +93,21 @@ export const UrlField = ({
   );
 };
 
-const useAddFlow = (onOpenChange: (open: boolean) => void) => {
+const useAddFlow = (scope: IntegrationScope, onClose: () => void) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { toast } = useToast();
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
-  const [scope, setScope] = useState<IntegrationScope>('personal');
   const [auth, setAuth] = useState<AuthDraft>(() => emptyAuth('none'));
   const probe = useProbe((result) => setAuth(emptyAuth(result.auth)));
   const signIn = useSignIn();
   const found = probe.data?.url === url.trim() ? probe.data : null;
 
-  const close = () => {
-    setUrl('');
-    setName('');
-    probe.stop();
-    onOpenChange(false);
-  };
-
   const add = useAddConnector((server) => {
-    if (server.auth === 'oauth') return signIn.mutate({ id: server.id }, { onError: close });
+    if (server.auth === 'oauth') return signIn.mutate({ id: server.id }, { onError: onClose });
 
     toast({ title: t('connected', 'Connected') });
-    close();
+    onClose();
   });
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -148,10 +131,9 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
   const label = !found ? 'continue' : auth.auth === 'oauth' ? 'sign-in' : 'connect';
 
   return {
-    fields: { url, setUrl, name, setName, scope, setScope, auth, setAuth },
+    fields: { url, setUrl, name, setName, auth, setAuth },
     probe,
     found,
-    close,
     submit,
     submitLabel: t(
       label,
@@ -162,24 +144,31 @@ const useAddFlow = (onOpenChange: (open: boolean) => void) => {
 };
 
 export const AddConnectorSheet = ({
-  open,
-  onOpenChange,
+  scope,
+  onClose,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  scope: IntegrationScope;
+  onClose: () => void;
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const ids = { url: useId(), name: useId() };
-  const manages = useCan()('assistant.manage');
-  const flow = useAddFlow(onOpenChange);
-  const { url, setUrl, name, setName, scope, setScope, auth, setAuth } = flow.fields;
+  const flow = useAddFlow(scope, onClose);
+  const { url, setUrl, name, setName, auth, setAuth } = flow.fields;
   const { found } = flow;
 
   return (
     <FormSheet
-      open={open}
-      onOpenChange={(next) => (next ? onOpenChange(true) : flow.close())}
-      title={t('add', 'Add connector')}
+      open
+      onOpenChange={(next) => !next && onClose()}
+      title={scope === 'org' ? t('share', 'Share a custom MCP') : t('add', 'Add a custom MCP')}
+      description={
+        scope === 'org'
+          ? t(
+              'share-help',
+              'Everyone’s assistant acts through the account you sign in with, so use a company account.',
+            )
+          : t('add-help', 'Only your assistant can use it.')
+      }
       onSubmit={flow.submit}
       submitLabel={flow.submitLabel}
       submitting={flow.pending}
@@ -192,16 +181,11 @@ export const AddConnectorSheet = ({
             <Label htmlFor={ids.name}>{t('name', 'Name')}</Label>
             <Input
               id={ids.name}
-              placeholder={found.serverName ?? hostOf(url) ?? 'Linear'}
+              placeholder={found.serverName ?? hostOf(url)}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
-          <ConnectionScopePicker
-            open={manages ? ['personal', 'org'] : ['personal']}
-            scope={scope}
-            onChange={setScope}
-          />
           <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
         </>
       )}

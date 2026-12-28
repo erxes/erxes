@@ -129,7 +129,11 @@ describe('steps while they run', () => {
   it('keeps the plug when connectors load and this one has no logo', () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
 
-    client.setQueryData(orpc.assistant.mcpServers.queryKey({ input: {} }), { data: [] });
+    client.setQueryData(orpc.assistant.mcpServers.queryKey({ input: {} }), {
+      data: [],
+      appsUrl: 'https://apps.example.com/mcp',
+      popularApps: [],
+    });
 
     const { container, show } = mount(client);
     const mcp = { slug: 'zernio', tool: 'list_posts' };

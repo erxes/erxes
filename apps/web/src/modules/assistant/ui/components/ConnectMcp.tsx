@@ -14,6 +14,7 @@ import {
   emptyAuth,
 } from '~/modules/settings/assistant/connectors/AuthFields';
 import { Found, UrlField } from '~/modules/settings/assistant/connectors/ConnectorSheet';
+import { hostOf } from '~/modules/settings/assistant/connectors/hostOf';
 import {
   useAddConnector,
   useConnectors,
@@ -43,8 +44,6 @@ type FormProps = ConnectProps & {
   list: McpServer[];
   onFound: (found: FoundIcon | null) => void;
 };
-
-const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
 const useProblem = () => {
   const [problem, setProblem] = useState<string | null>(null);
