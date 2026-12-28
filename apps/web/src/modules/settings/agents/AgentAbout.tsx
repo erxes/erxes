@@ -1,90 +1,92 @@
-import { type Icon, IconEye, IconPencil, IconShieldCog } from '@tabler/icons-react';
-import { Spinner } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { Badge, Button, cn, useFormat } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AgentBloub, agentAppearance } from '~/modules/assistant/AgentBloub';
-import { useCan } from '~/modules/auth/session';
-import { TeamMemberRoleSelect } from '../team-members/record/TeamMemberRoleSelect';
-import { useTeamMember } from '../team-members/useTeamMembers';
-import { draftOf, type Preset } from '../developer/keys/keyDraft';
-import { useGiver, useKeyPlugins } from '../developer/keys/useKeyPlugins';
+import { inZone } from '~/lib/timeZones';
+import { EditableAgentBloub } from '~/modules/assistant/AgentBloub';
+import { useEmployeeState } from '~/modules/assistant/works/useEmployeeState';
+import { useCan, useSession } from '~/modules/auth/session';
+import { AgentOptions } from './AgentOptions';
 import type { SavedAgent } from './savedAgent';
 
-/** How much it may do, as a member would say it. */
-const CAN: Record<Preset, { key: string; label: string; icon: Icon }> = {
-  read: { key: 'can-read', label: 'It only looks. It never changes anything.', icon: IconEye },
-  write: { key: 'can-write', label: 'It looks and it changes records.', icon: IconPencil },
-  custom: { key: 'can-custom', label: 'It does only what its access allows.', icon: IconShieldCog },
-};
+const STATE_TONES = { needs: 'warning', working: 'default', scheduled: 'success' } as const;
 
-const Can = ({ apiKey }: { apiKey: NonNullable<SavedAgent['key']> }) => {
+/** Its face, name, what it does now and when it works next. */
+const Identity = ({ saved }: { saved: SavedAgent }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const { loading } = useKeyPlugins();
-  const { key, label, icon: CanIcon } = CAN[draftOf(apiKey, useGiver()).preset];
+  const format = useFormat();
+  const manages = useCan()('assistant.manage');
+  const { timezone } = useSession().organization;
+  const { dot, nextRunAt } = useEmployeeState()(saved.userId ?? '');
 
-  if (loading) return <Spinner />;
+  const states = {
+    needs: t('state-needs', 'Needs you'),
+    working: t('state-working', 'Working'),
+    scheduled: t('state-scheduled', 'Scheduled'),
+  };
 
   return (
-    <p className="flex items-start gap-2 text-sm">
-      <CanIcon aria-hidden className="mt-0.5 size-4 flex-none text-muted-foreground" />
-      {t(key, label)}
-    </p>
-  );
-};
-
-const TeamAccess = ({ userId }: { userId: string }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-  const can = useCan();
-  const member = useTeamMember(can('team.view') ? userId : null);
-
-  return (
-    <div className="flex flex-col items-start gap-1">
-      {member.data && <TeamMemberRoleSelect panel user={member.data} />}
-      <p className="text-sm text-muted-foreground">
-        {t('team-limits', 'Both the requester’s role and the employee’s role must allow the task.')}
-      </p>
-    </div>
-  );
-};
-
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex flex-col gap-1.5 border-t pt-5">
-    <h2 className="text-xs font-medium text-muted-foreground">{label}</h2>
-    {children}
-  </div>
-);
-
-/** Team profiles use the role picker from the member record. */
-export const AgentAbout = ({ saved }: { saved: SavedAgent }) => {
-  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
-
-  return (
-    <section className="flex flex-col gap-5 rounded-xl border bg-background p-6">
-      <div className="flex min-w-0 items-center gap-4">
-        <AgentBloub appearance={agentAppearance(saved)} size="lg" />
-        <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-lg font-semibold">{saved.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {saved.inTeam
-              ? t('summary-role', 'Works for the whole team')
-              : t('mode-customers', 'Customer agent')}
-          </p>
+    <header className="-ms-2 flex items-center gap-2">
+      <EditableAgentBloub agent={saved} canManage={manages} size="xl" />
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{saved.name}</h1>
+          {saved.inTeam && (
+            <Badge variant={dot ? STATE_TONES[dot] : 'muted'}>
+              {dot ? states[dot] : t('state-ready', 'Ready')}
+            </Badge>
+          )}
         </div>
+        <p className="text-sm text-muted-foreground">
+          {saved.inTeam
+            ? t('summary-role', 'Works for the whole team')
+            : t('mode-customers', 'Customer agent')}
+          {nextRunAt && (
+            <>
+              {' · '}
+              {t('workflows.next', 'Next: {{when}}', {
+                when: format.dateTime(inZone(nextRunAt, timezone)),
+              })}
+            </>
+          )}
+        </p>
       </div>
-      <Fact label={t('its-job', 'What it does')}>
-        <p className="text-sm whitespace-pre-wrap">{saved.instructions}</p>
-      </Fact>
-      {saved.inTeam && saved.userId ? (
-        <Fact label={t('team-role', 'Team role')}>
-          <TeamAccess userId={saved.userId} />
-        </Fact>
-      ) : (
-        saved.key && (
-          <Fact label={t('customer-access', 'Customer access')}>
-            <Can apiKey={saved.key} />
-          </Fact>
-        )
+    </header>
+  );
+};
+
+/** A brief longer than this folds, so the settings under it stay in view. */
+const SHOWN = { letters: 480, lines: 6 };
+
+const Brief = ({ text }: { text: string }) => {
+  const { t } = useTranslation('settings', { keyPrefix: 'agents' });
+  const [open, setOpen] = useState(false);
+  const long = text.length > SHOWN.letters || text.split('\n').length > SHOWN.lines;
+
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-medium text-muted-foreground">{t('its-job', 'What it does')}</h2>
+      <p
+        className={cn(
+          'text-base leading-relaxed whitespace-pre-wrap',
+          long && !open && 'line-clamp-6',
+        )}
+      >
+        {text}
+      </p>
+      {long && (
+        <Button variant="ghost" size="sm" tone="muted" onClick={() => setOpen(!open)}>
+          {open ? t('show-less', 'Show less') : t('show-more', 'Show more')}
+        </Button>
       )}
     </section>
   );
 };
+
+/** Who it is, its job, and what it runs on and may do. */
+export const AgentAbout = ({ saved }: { saved: SavedAgent }) => (
+  <div className="flex flex-col gap-7">
+    <Identity saved={saved} />
+    <Brief text={saved.instructions} />
+    <AgentOptions saved={saved} />
+  </div>
+);
