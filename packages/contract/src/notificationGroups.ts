@@ -71,7 +71,7 @@ export const CORE_NOTIFICATION_GROUPS = [
   {
     key: 'replies',
     label: 'Assistant replies',
-    kinds: ['core.assistant.reply'],
+    kinds: ['core.assistant.reply', 'core.chat.agent_reply'],
     default: 'inbox',
   },
   {
