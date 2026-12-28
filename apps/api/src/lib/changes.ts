@@ -53,7 +53,7 @@ export const diffRows = <T extends Record<string, unknown>>(
   after: T,
   ignore: readonly string[] = [],
 ) => {
-  const skip = new Set(['passwordHash', 'createdAt', 'updatedAt', ...ignore]);
+  const skip = new Set(['passwordHash', 'appPasswordHash', 'createdAt', 'updatedAt', ...ignore]);
 
   return diff(
     Object.keys(after)

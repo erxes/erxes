@@ -90,7 +90,7 @@ describe('team members who do not sign in', { timeout: 120_000 }, () => {
 
     // Never an account that signs in, never a role.
     await expect(
-      hr.users.update({ id: t.ids.owner, fullName: 'Taken over' }),
+      hr.users.update({ id: t.ids.owner, email: 'taken-over@acme.mn' }),
     ).rejects.toMatchObject({ status: 403 });
     await expect(hr.users.disable({ id: t.ids.owner })).rejects.toMatchObject({ status: 403 });
     await expect(hr.users.update({ id: worker.id, role: 'admin' })).rejects.toMatchObject({

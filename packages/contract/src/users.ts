@@ -303,7 +303,7 @@ export const usersContract = {
       path: '/users/{id}',
       summary: 'Change a team member',
       description:
-        'Update a team member (self: own profile; owners/admins: anyone’s profile and role; only owners change an owner’s email). Plugins with users:write change the profile of members who don’t sign in',
+        'Update a team member (self: own profile; owners/admins: anyone’s profile and role; only owners change an owner’s email). Plugins with users:write change the profile of members who don’t sign in; with users:app_sign_in too, the name, phone and employee id of those who do',
     })
     .input(UserFields.extend({ id: Id }).refine(changes, 'nothing to update'))
     .output(User),

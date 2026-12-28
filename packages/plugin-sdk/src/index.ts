@@ -78,6 +78,14 @@
  *
  *   const worker = await core.forOrg(orgId).users.add({ fullName, employeeId, phone });
  *
+ * A plugin's own app signs members in with the password core keeps (scope `users:app_sign_in`), and
+ * needs no web sign-in or seat for them. A member with an erxes password uses that one; for the
+ * others the plugin sets an app password, which never opens erxes. Someone who manages the team
+ * (`managesTeam`) needs an erxes password: core takes no other for them. Ask `memberSignIn` before renewing
+ * an app session, and end it when the member is not `active` or `sessionVersion` has moved on.
+ *
+ *   const { outcome, sessionVersion } = await core.forOrg(orgId).plugins.checkMemberPassword({ userId, password });
+ *
  * A bot (scope `users:write`; subscribe to `core.notification.created`): the plugin's own team member
  * people @mention in notes and assign records to, shown with the plugin's name. Only the plugin
  * edits it; people switch it off and on, and uninstalling switches it off until a reinstall. What

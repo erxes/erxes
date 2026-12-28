@@ -4,7 +4,9 @@ import { Button, Dialog, Input, Label, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useInviteRoles } from '../../roles/useRoles';
+import { MemberRecordSwitches } from './MemberRecordSwitches';
 import { MemberRoleField } from './MemberRoleField';
+import { useMemberRecords } from './useMemberRecords';
 import { useTeamMemberAdd } from '../useTeamMembers';
 
 interface Draft {
@@ -42,6 +44,7 @@ const AddForm = ({ onDone }: { onDone: () => void }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'team-member' });
   const { toast } = useToast();
   const add = useTeamMemberAdd();
+  const records = useMemberRecords();
   const { defaultRole } = useInviteRoles();
   const [picked, setPicked] = useState<string | null>(null);
   const role = picked ?? defaultRole;
@@ -58,8 +61,9 @@ const AddForm = ({ onDone }: { onDone: () => void }) => {
         phone: draft.phone.trim() || undefined,
       },
       {
-        onSuccess: () => {
+        onSuccess: (user) => {
           toast({ variant: 'success', title: t('member-added', 'Added to the team') });
+          void records.addAll([user]);
           onDone();
         },
         onError: (error) =>
@@ -96,6 +100,7 @@ const AddForm = ({ onDone }: { onDone: () => void }) => {
         onChange={(phone) => set({ phone })}
       />
       <MemberRoleField role={role} onChange={setPicked} />
+      <MemberRecordSwitches places={records.places} set={records.set} />
       <Button disabled={!role || !draft.fullName.trim() || add.isPending} onClick={save}>
         {t('add', 'Add')}
       </Button>

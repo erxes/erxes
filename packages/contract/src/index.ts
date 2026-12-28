@@ -170,11 +170,15 @@ export * from './pluginAssistant';
 
 export * from './pluginDataOutputs';
 
+export * from './pluginMemberRecords';
+
 export * from './pluginRelations';
 
 export * from './pluginTranslations';
 
 export * from './pluginMemberChat';
+
+export * from './pluginMemberSignIn';
 
 export * from './pluginReads';
 

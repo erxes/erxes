@@ -61,10 +61,13 @@ const DropdownNav = ({ children }: DropdownNavProps) => (
 const SelectDropdown = ({
   value,
   options,
+  'aria-label': label,
   onSelect,
-}: Pick<DropdownProps, 'value' | 'options'> & { onSelect: (value: number) => void }) => (
+}: Pick<DropdownProps, 'value' | 'options' | 'aria-label'> & {
+  onSelect: (value: number) => void;
+}) => (
   <Select value={String(value)} onValueChange={(next) => onSelect(Number(next))}>
-    <Select.Trigger className="w-fit font-medium flex-none">
+    <Select.Trigger className="w-fit font-medium flex-none" aria-label={label}>
       <Select.Value className="gap-1" />
     </Select.Trigger>
     <Select.Content className="max-h-popup">
@@ -87,25 +90,27 @@ const useShownMonth = () => {
   };
 };
 
-const MonthsDropdown = ({ value, options }: DropdownProps) => {
+const MonthsDropdown = ({ value, options, 'aria-label': label }: DropdownProps) => {
   const moveTo = useShownMonth();
 
   return (
     <SelectDropdown
       value={value}
       options={options}
+      aria-label={label}
       onSelect={(month) => moveTo((date) => setMonth(date, month))}
     />
   );
 };
 
-const YearsDropdown = ({ value, options }: DropdownProps) => {
+const YearsDropdown = ({ value, options, 'aria-label': label }: DropdownProps) => {
   const moveTo = useShownMonth();
 
   return (
     <SelectDropdown
       value={value}
       options={options}
+      aria-label={label}
       onSelect={(year) => moveTo((date) => setYear(date, year))}
     />
   );
