@@ -15,6 +15,7 @@ import {
 } from '@erxes/core-db';
 import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
+import { publishMemberEvents } from '~/modules/users/memberEvents';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { appLink, sendEmail } from '~/modules/email/email';
 import { hashPassword, randomToken, safeEqual, sha256 } from '~/lib/crypto';
@@ -214,18 +215,24 @@ export const acceptInvitation = async (
         updatedAt: sql`now()`,
       })
       .where(and(eq(users.id, row.userId), eq(users.status, 'invited')))
-      .returning({ id: users.id, role: users.role, email: users.email });
+      .returning({ id: users.id, role: users.role, email: users.email, kind: users.kind });
 
     if (!user) throw invalidLink();
 
-    await runAs(asMember(user), () =>
-      recordAudit(tx, {
+    await runAs(asMember(user), async () => {
+      await recordAudit(tx, {
         action: 'user.joined',
         targetType: 'user',
         targetId: row.userId,
         targetLabel: user.email,
-      }),
-    );
+      });
+      await publishMemberEvents(
+        tx,
+        'updated',
+        [user],
+        ['status', ...(fullName ? ['firstName', 'lastName', 'fullName'] : [])],
+      );
+    });
   });
 
   return { orgId: row.orgId, userId: row.userId };
