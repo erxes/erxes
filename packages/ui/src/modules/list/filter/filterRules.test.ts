@@ -69,6 +69,21 @@ describe('rules being written', () => {
     expect(withOperator(range, 'lte')).toEqual({ path: 'subject.price', op: 'lte', value: 1000 });
   });
 
+  it('starts "in the last" at 30 days after days picked on a calendar', () => {
+    const lastMonth = {
+      path: 'subject.createdAt',
+      op: 'within_last',
+      value: { amount: 30, unit: 'days' },
+    };
+
+    const range = between('subject.createdAt', '2026-12-01', '2026-12-07');
+
+    expect(withOperator(range, 'within_last')).toEqual(lastMonth);
+    expect(withOperator({ ...lastMonth, op: 'eq', value: '2026-12-01' }, 'within_last')).toEqual(
+      lastMonth,
+    );
+  });
+
   it('drops unfinished rules, empty groups and a "between" missing an end', () => {
     expect(
       completeOf({
