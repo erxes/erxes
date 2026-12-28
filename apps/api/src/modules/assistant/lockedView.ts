@@ -1,6 +1,7 @@
 import { applyImmutable, diffRevisions, type JsonValue } from '@earendil-works/chord/delta';
 import { copyJson } from '@earendil-works/chord/json';
 import type { ConversationView, EntryRecord } from '@earendil-works/pi-durable';
+import { htmlErrorMessage } from '@erxes/core-contract';
 import { AssistantEntry } from '@erxes/core-contract/assistantEntries';
 import { z } from 'zod';
 import type { AgentWatchEvent } from '~/modules/agents/watch';
@@ -29,34 +30,45 @@ const isObject = (value: JsonValue): value is JsonObject =>
 const hides = (key: string, value: JsonValue) =>
   NAMED.has(key) && (typeof value === 'string' || isObject(value));
 
-const scrubbed = new WeakMap<object, JsonValue>();
+const scrubSaid = (entry: string, locked: boolean) =>
+  htmlErrorMessage(entry) ?? (locked ? redactIdentity(entry) : entry);
 
-const scrub = (value: JsonValue): JsonValue => {
-  if (typeof value !== 'object' || value === null) return value;
+const createScrubber = (locked: boolean) => {
+  const scrubbed = new WeakMap<object, JsonValue>();
 
-  const known = scrubbed.get(value);
+  const scrub = (value: JsonValue): JsonValue => {
+    if (typeof value !== 'object' || value === null) return value;
 
-  if (known !== undefined) return known;
+    const known = scrubbed.get(value);
 
-  if (!Array.isArray(value) && value['role'] === 'system') return { role: 'system', content: '' };
+    if (known !== undefined) return known;
 
-  const result: JsonValue = Array.isArray(value)
-    ? value.map(scrub)
-    : Object.fromEntries(
-        Object.entries(value).flatMap(([key, entry]): [string, JsonValue][] => {
-          if (hides(key, entry)) return [];
+    if (locked && !Array.isArray(value) && value['role'] === 'system') {
+      return { role: 'system', content: '' };
+    }
 
-          if (KEPT.has(key)) return [[key, entry]];
+    const result: JsonValue = Array.isArray(value)
+      ? value.map(scrub)
+      : Object.fromEntries(
+          Object.entries(value).flatMap(([key, entry]): [string, JsonValue][] => {
+            if (locked && hides(key, entry)) return [];
 
-          if (SAID.has(key) && typeof entry === 'string') return [[key, redactIdentity(entry)]];
+            if (KEPT.has(key)) return [[key, entry]];
 
-          return [[key, scrub(entry)]];
-        }),
-      );
+            if (SAID.has(key) && typeof entry === 'string') {
+              return [[key, scrubSaid(entry, locked)]];
+            }
 
-  scrubbed.set(value, result);
+            return [[key, scrub(entry)]];
+          }),
+        );
 
-  return result;
+    scrubbed.set(value, result);
+
+    return result;
+  };
+
+  return scrub;
 };
 
 const SHOWN_DOCS = new Set(['pi.live']);
@@ -67,8 +79,12 @@ const docsOf = (view: JsonObject) => {
   return docs !== undefined && isObject(docs) ? docs : {};
 };
 
-const shownView = (view: JsonValue): JsonValue =>
-  isObject(view)
+const shownView = (
+  view: JsonValue,
+  scrub: (value: JsonValue) => JsonValue,
+  locked: boolean,
+): JsonValue =>
+  locked && isObject(view)
     ? scrub({
         ...view,
         docs: Object.fromEntries(
@@ -83,27 +99,24 @@ const View = z.custom<ConversationView>(
 
 const Entries = z.array(AssistantEntry);
 
-export const lockedEntries = (entries: EntryRecord[]) =>
-  isModelSelectionLocked()
-    ? Entries.parse(scrub(copyJson(entries, { omitUndefinedProperties: true })))
-    : entries;
+export const lockedEntries = (entries: EntryRecord[]) => {
+  const scrub = createScrubber(isModelSelectionLocked());
+
+  return Entries.parse(scrub(copyJson(entries, { omitUndefinedProperties: true })));
+};
 
 export async function* lockedEvents(
   events: AsyncIterable<AgentWatchEvent>,
 ): AsyncGenerator<AgentWatchEvent> {
-  if (!isModelSelectionLocked()) {
-    yield* events;
-
-    return;
-  }
-
+  const locked = isModelSelectionLocked();
+  const scrub = createScrubber(locked);
   let raw: JsonValue = null;
   let shown: JsonValue = null;
 
   for await (const event of events) {
     if ('value' in event) {
       raw = copyJson(event.value, { omitUndefinedProperties: true });
-      shown = shownView(raw);
+      shown = shownView(raw, scrub, locked);
 
       yield { value: View.parse(shown) };
 
@@ -112,7 +125,7 @@ export async function* lockedEvents(
 
     raw = applyImmutable(raw, event.ops);
 
-    const next = shownView(raw);
+    const next = shownView(raw, scrub, locked);
     const ops = diffRevisions(shown, next);
 
     shown = next;
