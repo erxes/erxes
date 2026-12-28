@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { once } from 'node:events';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { postOutbound } from '~/lib/outbound';
+import { fetchOutbound, postOutbound } from '~/lib/outbound';
 import { settle } from './settle';
 
 import { adminDb, useTestDatabase } from './db';
@@ -55,6 +55,26 @@ describe('calls out over the network', () => {
       ),
     ).rejects.toThrow('inside a database transaction');
     expect(waiting).toHaveLength(0);
+  });
+
+  it('cancels a request that was redirected when its caller gives up', async () => {
+    const caller = new AbortController();
+
+    const failure = fetchOutbound({ timeoutMs: 5000 })(receiverUrl, {
+      method: 'POST',
+      body: '{}',
+      signal: caller.signal,
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting.shift()?.writeHead(302, { location: receiverUrl }).end();
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    caller.abort();
+    expect(await failure).toMatchObject({ message: 'the request was cancelled' });
+    waiting.shift()?.destroy();
   });
 
   it('tests an audit stream with no transaction open while the endpoint answers', async () => {

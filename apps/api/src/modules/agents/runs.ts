@@ -12,6 +12,7 @@ import {
   AGENT_RUNS_MAX,
   AgentCall,
   type AgentRunUsage,
+  htmlErrorMessage,
   outOfAiCredits,
 } from '@erxes/core-contract';
 import { z } from 'zod';
@@ -246,6 +247,10 @@ export const runFailureText = (reason: string, detail: unknown) => {
   if (reason === 'model_error' && credits) {
     return `Out of AI credits.${credits.buyUrl ? ` Buy credits at ${credits.buyUrl}` : ''}`;
   }
+
+  const html = typeof detail === 'string' ? htmlErrorMessage(detail) : null;
+
+  if (reason === 'model_error' && html) return html;
 
   if (reason === 'model_error') {
     const [, known] = PROVIDER_FAILURES.find(([pattern]) => pattern.test(said)) ?? [];

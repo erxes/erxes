@@ -12,7 +12,7 @@ import { useLocation } from 'react-router-dom';
 import { z } from 'zod';
 
 export interface Connected {
-  kind: 'integration' | 'mcp';
+  kind: 'integration' | 'app' | 'mcp';
   id: string;
   name: string;
   toolsCount?: number;
@@ -128,6 +128,21 @@ export const mcpConnected = (server: McpServer): Connected => ({
   toolsCount: server.tools.length,
 });
 
+/** What the server a sign-in returned to brings this card: its own tools, or the app it asked for. */
+const broughtBy = (
+  server: McpServer | undefined,
+  kind: Connected['kind'],
+  target: string | undefined,
+): Connected | null => {
+  if (!server) return null;
+
+  if (kind === 'mcp') return !target || server.url === target ? mcpConnected(server) : null;
+
+  const app = server.apps.find(({ slug }) => slug === target);
+
+  return app ? { kind, id: app.slug, name: app.name } : null;
+};
+
 export const useSignInReturn = (
   kind: Connected['kind'],
   target: string | undefined,
@@ -138,25 +153,28 @@ export const useSignInReturn = (
   const [starter, setStarter] = useAtom(signInCardState);
   const mine = live && starter === card;
   const id = mine || (live && !starter && target) ? params.connected : null;
+  const carried = kind !== 'integration';
 
   const servers = useQuery(
-    orpc.assistant.mcpServers.queryOptions({ input: {}, enabled: Boolean(id) && kind === 'mcp' }),
+    orpc.assistant.mcpServers.queryOptions({ input: {}, enabled: Boolean(id) && carried }),
   );
 
   const connections = useQuery(
     orpc.integrations.connections.queryOptions({
       input: {},
-      enabled: Boolean(id) && kind === 'integration',
+      enabled: Boolean(id) && !carried,
     }),
   );
 
-  const lookup = kind === 'mcp' ? servers : connections;
-  const server = servers.data?.data.find((row) => row.id === id && (!target || row.url === target));
+  const lookup = carried ? servers : connections;
+  const server = servers.data?.data.find((row) => row.id === id);
   const connection = connections.data?.data.find((row) => row.id === id && row.key === target);
 
-  const claimed: Connected | null =
-    (server && mcpConnected(server)) ??
-    (connection ? { kind, id: connection.id, name: connection.name } : null);
+  const claimed: Connected | null = carried
+    ? broughtBy(server, kind, target)
+    : connection
+      ? { kind, id: connection.id, name: connection.name }
+      : null;
 
   const denied = mine && !params.connected && Boolean(params.error);
   const lost = mine && Boolean(id) && lookup.isSuccess && !claimed;

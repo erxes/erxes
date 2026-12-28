@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiHost } from '../host';
 import { type Connected, type Returned, useSignInReturn } from './connectCard';
+import { ConnectApp } from './ConnectApp';
 import { ConnectIntegration } from './ConnectIntegration';
 import { ConnectMcp } from './ConnectMcp';
+
+const CARDS = { integration: ConnectIntegration, app: ConnectApp, mcp: ConnectMcp };
 
 export const Connect = createComponentImplementation(ConnectApi, ({ props, context }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
@@ -61,5 +64,7 @@ export const Connect = createComponentImplementation(ConnectApi, ({ props, conte
     onAsk: ask,
   };
 
-  return props.kind === 'mcp' ? <ConnectMcp {...shared} /> : <ConnectIntegration {...shared} />;
+  const Card = CARDS[props.kind];
+
+  return <Card {...shared} />;
 });

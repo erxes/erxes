@@ -1,6 +1,7 @@
 import {
   MCP_AUTH_KINDS,
   MCP_SERVER_STATUSES,
+  MCP_SIGN_IN_THEMES,
   MCP_TRANSPORTS,
 } from '@erxes/core-db/integrationEnums';
 import { mcpServers } from '@erxes/core-db/schema';
@@ -9,6 +10,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { Id, isoDate, listOf, readsByPost, ReturnTo } from './common';
 import { COMMON_ERRORS, ERRORS } from './errors';
+import { AppSlug, CATALOG_MAX, CatalogApp, McpApp } from './mcpApps';
 import { IntegrationScope } from './values';
 
 const McpTransport = z.enum(MCP_TRANSPORTS);
@@ -37,6 +39,7 @@ export const McpServer = createSelectSchema(mcpServers, {
   auth: McpAuthKind,
   status: McpServerStatus,
   tools: z.array(McpTool),
+  apps: z.array(McpApp),
   toolsSyncedAt: isoDate,
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -51,6 +54,7 @@ export const McpServer = createSelectSchema(mcpServers, {
     status: true,
     ownerId: true,
     tools: true,
+    apps: true,
     toolsSyncedAt: true,
     lastError: true,
     iconUrl: true,
@@ -157,10 +161,20 @@ export const mcpServersContract = {
       path: '/mcp-servers',
       summary: 'List MCP connectors',
       description:
-        "The organisation's MCP connectors and the member's own, with their cached tools",
+        "The organisation's MCP connectors and the member's own, with their cached tools. Apps such as Gmail connect through the server at `appsUrl`, whose connectors list the connected ones in `apps`; `popularApps` are the first to offer",
     })
     .input(z.object({}).optional())
-    .output(listOf(McpServer)),
+    .output(listOf(McpServer).extend({ appsUrl: ServerUrl, popularApps: z.array(CatalogApp) })),
+  mcpApps: base
+    .route({
+      method: 'GET',
+      path: '/mcp-apps',
+      summary: 'List connectable apps',
+      description:
+        'Every app the assistant can use once a member signs in to it, by category. To connect one, add the MCP server at `appsUrl` and authorize it with `openApp`',
+    })
+    .input(z.object({}).optional())
+    .output(z.object({ data: z.array(CatalogApp).max(CATALOG_MAX) })),
   mcpServer: base
     .route({
       method: 'GET',
@@ -216,8 +230,15 @@ export const mcpServersContract = {
       path: '/mcp-servers/{id}/authorize',
       summary: 'Start an MCP sign-in',
       description:
-        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens, then to `returnTo` or Settings. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
+        'Where to send the member to sign in to an OAuth MCP server; it sends them back to the callback, which saves the tokens, then to `returnTo` or Settings. `openApp` opens the sign-in on one app and `theme` matches it to the page, both at `appsUrl` only. Registers erxes with the server first when it allows that. 409 NOT_SET_UP when the server needs a client id and has none',
     })
-    .input(z.object({ id: Id, returnTo: ReturnTo.optional() }))
+    .input(
+      z.object({
+        id: Id,
+        returnTo: ReturnTo.optional(),
+        openApp: AppSlug.optional(),
+        theme: z.enum(MCP_SIGN_IN_THEMES).optional(),
+      }),
+    )
     .output(z.object({ url: z.string() })),
 };

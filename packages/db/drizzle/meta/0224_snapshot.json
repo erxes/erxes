@@ -1,5 +1,5 @@
 {
-  "id": "f74c1bbe-f10d-4d72-a7dc-5f14af3ec002",
+  "id": "36d454d2-479b-4f6e-bfb7-e534998fc226",
   "prevId": "133f34c7-6aa6-4399-8d6d-a7fb0624bc8b",
   "version": "7",
   "dialect": "postgresql",
@@ -11809,12 +11809,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "question_visible_with": {
-          "name": "question_visible_with",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -19938,6 +19932,19 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apps": {
+          "name": "apps",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "tools_synced_at": {
           "name": "tools_synced_at",
           "type": "timestamp with time zone",
@@ -19947,6 +19954,12 @@
         "last_error": {
           "name": "last_error",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_lease_until": {
+          "name": "refresh_lease_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

@@ -17,6 +17,10 @@ const MAX_PAGES = 10;
 
 const DESCRIPTION_CHARS = 1000;
 
+const INSTRUCTIONS_CHARS = 2000;
+
+const CALL_TIMEOUT_MS = 60_000;
+
 export class McpAuthError extends Error {
   constructor(readonly wwwAuthenticate: string | null) {
     super('The MCP server refused the credentials');
@@ -36,7 +40,7 @@ const watched = () => {
     wwwAuthenticate: null,
   };
 
-  const send = fetchOutbound();
+  const send = fetchOutbound({ timeoutMs: CALL_TIMEOUT_MS });
 
   const fetch: FetchLike = async (input, init) => {
     const response = await send(input, init);
@@ -122,7 +126,7 @@ const toolOf = (tool: Tool): McpTool => ({
   readOnly: tool.annotations?.readOnlyHint === true,
 });
 
-export const listTools = async (client: Client) => {
+const listTools = async (client: Client) => {
   const tools: McpTool[] = [];
   let cursor: string | undefined;
 
@@ -147,10 +151,14 @@ const ServerInfo = z.object({
 
 export type ServerInfo = z.infer<typeof ServerInfo>;
 
-export const serverInfoOf = (client: Client): ServerInfo | null =>
-  ServerInfo.safeParse(client.getServerVersion()).data ?? null;
-
 export const serverNameOf = (info: ServerInfo | null) => info?.title ?? info?.name ?? null;
+
+/** What erxes keeps of a server: its tools, how it says to use them, and who it is. */
+export const readServer = async (client: Client) => ({
+  info: ServerInfo.safeParse(client.getServerVersion()).data ?? null,
+  instructions: client.getInstructions()?.trim().slice(0, INSTRUCTIONS_CHARS) || null,
+  tools: await listTools(client),
+});
 
 const INITIALIZE = JSON.stringify({
   jsonrpc: '2.0',

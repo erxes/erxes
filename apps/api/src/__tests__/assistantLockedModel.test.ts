@@ -312,6 +312,18 @@ describe('a server locked to one model', { timeout: 120_000 }, () => {
       expect(redactIdentity('Erxes AI runs on pool via Claude')).toBe(
         'Erxes AI runs on Erxes AI via Erxes AI',
       );
+      expect(
+        sanitizeProviderMessage(
+          '403 <!DOCTYPE html><html><body>Ray ID: synthetic-ray-0001 • Your IP: 198.51.100.10</body></html>',
+          VENDOR_KEY,
+        ),
+      ).toBe('The AI service returned an unexpected error (403). Try again in a moment.');
+      expect(
+        sanitizeProviderMessage(
+          '<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>',
+          VENDOR_KEY,
+        ),
+      ).toBe('The AI service returned an unexpected error. Try again in a moment.');
     } finally {
       Object.assign(config.assistant, { customProviders: locked(pool.url) });
     }

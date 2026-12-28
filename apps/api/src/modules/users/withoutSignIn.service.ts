@@ -7,6 +7,7 @@ import { oneRow } from '~/lib/rows';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { sendInvitations } from '~/modules/auth/tokens.service';
 import { assertAssignable } from '~/modules/roles/roles.service';
+import { publishMemberEvents } from './memberEvents';
 import { profileChanges } from './userProfile';
 import { findUser, type UserRow } from './userRows';
 
@@ -57,6 +58,7 @@ export const addMember = async (client: Db, { bot, ...input }: NewMember) => {
     targetLabel: labelOf(row),
     metadata: { role, canSignIn: false, ...(plugin ? { bot: plugin } : {}) },
   });
+  await publishMemberEvents(client, 'created', [row]);
 
   return row;
 };
@@ -98,6 +100,7 @@ export const allowSignIn = async (target: UserRow, email: string | undefined) =>
     targetId: row.id,
     targetLabel: labelOf(row),
   });
+  await publishMemberEvents(tx, 'updated', [row], ['canSignIn', 'email', 'status']);
 
   return row;
 };
@@ -137,6 +140,7 @@ export const stopSignIn = async (target: UserRow) => {
     targetId: row.id,
     targetLabel: labelOf(row),
   });
+  await publishMemberEvents(tx, 'updated', [row], ['canSignIn', 'status']);
 
   return row;
 };

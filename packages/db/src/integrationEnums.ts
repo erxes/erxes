@@ -113,3 +113,5 @@ export const MCP_TRANSPORTS = ['streamable_http', 'sse'] as const;
 export const MCP_AUTH_KINDS = ['none', 'bearer', 'headers', 'oauth'] as const;
 
 export const MCP_SERVER_STATUSES = ['active', 'needs_auth', 'disabled'] as const;
+
+export const MCP_SIGN_IN_THEMES = ['light', 'dark'] as const;

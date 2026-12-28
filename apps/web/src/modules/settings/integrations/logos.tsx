@@ -25,6 +25,7 @@ const BRAND_OF: Record<string, string> = {
   'tdb-cgw': 'tdb',
   tdbcgw: 'tdb',
   quickqr: 'qpay',
+  'erxes-ai': 'erxes',
 };
 
 type Mark = ComponentType<{ className?: string }>;

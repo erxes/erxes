@@ -1573,8 +1573,15 @@
     {
       "idx": 224,
       "version": "7",
-      "when": 1798449546534,
-      "tag": "0224_escalation_question_visibility",
+      "when": 1798486670767,
+      "tag": "0224_mcp_server_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1798492733087,
+      "tag": "0225_escalation_question_visibility",
       "breakpoints": true
     }
   ]

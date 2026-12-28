@@ -22,7 +22,11 @@ import { moonshotaiProvider } from '@earendil-works/pi-ai/providers/moonshotai';
 import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { openrouterProvider } from '@earendil-works/pi-ai/providers/openrouter';
 import { xaiProvider } from '@earendil-works/pi-ai/providers/xai';
-import { type AssistantProvider, BuiltinAssistantProvider } from '@erxes/core-contract';
+import {
+  type AssistantProvider,
+  BuiltinAssistantProvider,
+  htmlErrorMessage,
+} from '@erxes/core-contract';
 import { MODEL_PROVIDERS } from '@erxes/integrations/server';
 import { config } from '~/config';
 import type { CustomProvider } from '~/envFields';
@@ -340,6 +344,10 @@ const configuredHeaderValues = () =>
 
 export const sanitizeProviderMessage = (message: unknown, apiKey: string) => {
   if (typeof message !== 'string') return '';
+
+  const html = htmlErrorMessage(message);
+
+  if (html) return html;
 
   const masked = [apiKey, ...configuredHeaderValues()]
     .filter(Boolean)
