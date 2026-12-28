@@ -93,6 +93,19 @@ const ownDataOutputs = (manifest: PluginManifest) => {
   }
 };
 
+/** Adding members to its records needs one of its own permissions. */
+const ownMemberRecords = ({ memberRecords, permissions }: PluginManifest) => {
+  if (!memberRecords || permissions?.some((item) => item.action === memberRecords.permission)) {
+    return;
+  }
+
+  throw fail(
+    'UNKNOWN_PERMISSION',
+    `Member records need ${memberRecords.permission}, which the manifest's permissions don't declare`,
+    { permissions: [memberRecords.permission] },
+  );
+};
+
 /** Objects are the plugin's own record types, read and changed with its own permissions. */
 const ownObjects = (plugin: string, manifest: PluginManifest) => {
   const objects = manifest.objects ?? [];
@@ -217,6 +230,7 @@ export const checkManifest = (plugin: string, manifest: PluginManifest) => {
   ownRelations(plugin, manifest);
   ownObjects(plugin, manifest);
   ownDataOutputs(manifest);
+  ownMemberRecords(manifest);
   ownIntegrations(manifest);
   othersReads(plugin, manifest);
   usableConnections(manifest);

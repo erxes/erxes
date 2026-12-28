@@ -81,6 +81,10 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   route `POST /api/dataOutputs/<key>` marked `spec: readsByPost`, with `DataOutputRequest` in
   and `DataOutputAnswer` out from `@erxes/core-contract`. Answer money in the smallest unit,
   what names no member in `unassigned`, and `limited: true` when the member may not see it all.
+- A record the plugin keeps for team members (HR's people) is `memberRecords` in the manifest
+  (`label`, `permission`) and a member route `POST /api/memberRecords`, with
+  `MemberRecordsRequest` in and `MemberRecordsAnswer` out from `@erxes/core-contract`. Core's
+  invite and add screens then offer "Also add to <label>". Adding someone twice must be safe.
 - A fact the plugin computes about a customer or company (total spent, last
   order) is a field in the manifest's `fields` (`code`, `contentType`, `label`,
   `type`: number, date, text, select or multiselect). Core shows it read-only

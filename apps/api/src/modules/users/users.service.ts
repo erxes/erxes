@@ -237,7 +237,7 @@ export const updateUser = async (id: string, input: UserFields) => {
   if (caller().type === 'plugin') {
     if (input.role) throw fail('NOT_ALLOWED', 'Plugins never change a role');
 
-    return asPlugin(id, (target) => saveChanges(tx, target, input));
+    return asPlugin(id, (target) => saveChanges(tx, target, input), Object.keys(input));
   }
 
   return lockTeam(tx, async () => {
