@@ -35,6 +35,10 @@ export const subdomainFromHost = (host?: string): string | undefined => {
   return name.split('.')[0] || undefined;
 };
 
+/** The organisation signed-out visitors mean: the request's, then the address's, then DEFAULT_SUBDOMAIN. */
+export const namedSubdomain = (subdomain: string | undefined, host: string | undefined) =>
+  subdomain?.trim().toLowerCase() || subdomainFromHost(host) || config.auth.defaultSubdomain;
+
 /**
  * The member with this email, in the named organisation or, with none named,
  * the only one that has it. Before the organisation is known: the one narrow
@@ -150,10 +154,7 @@ export const signIn = async (
 ) => {
   const email = input.email.trim().toLowerCase();
 
-  const subdomain =
-    input.subdomain?.trim().toLowerCase() ||
-    subdomainFromHost(host) ||
-    config.auth.defaultSubdomain;
+  const subdomain = namedSubdomain(input.subdomain, host);
 
   const match = await findAccount(email, subdomain);
 

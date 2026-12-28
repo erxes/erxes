@@ -151,8 +151,8 @@ export const authRouter = {
 
     return result;
   }),
-  requestPasswordReset: unscoped.auth.requestPasswordReset.handler(({ input }) =>
-    requestPasswordReset(input),
+  requestPasswordReset: unscoped.auth.requestPasswordReset.handler(({ input, context }) =>
+    requestPasswordReset(input, httpOf(context).req.get('host')),
   ),
   resetPassword: unscoped.auth.resetPassword.handler(async ({ input, context }) => {
     const { orgId, userId } = await resetPassword(input);

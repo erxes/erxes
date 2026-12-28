@@ -13,6 +13,7 @@ import { recordAudit } from '~/modules/audit/audit.service';
 import { appLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
 import { asMember } from './account.service';
+import { namedSubdomain } from './auth.service';
 import { invalidLink, issue, redeem, RESET_MINUTES } from './tokens.service';
 
 /** Emails one active member a reset link, at most 5 an hour; `app` is the plugin whose app they asked in. */
@@ -63,12 +64,16 @@ export const sendResetLink = async (
 };
 
 /**
- * Emails a reset link to an active member with this email (at the given
- * organisation, else every organisation they belong to). The answer never
+ * Emails a reset link to an active member with this email, at the organisation
+ * sign-in would use; with none named, every organisation they belong to. The answer never
  * says whether one exists; at most 5 links an hour per member.
  */
-export const requestPasswordReset = async (input: { email: string; subdomain?: string }) => {
+export const requestPasswordReset = async (
+  input: { email: string; subdomain?: string },
+  host?: string,
+) => {
   const email = input.email.trim().toLowerCase();
+  const subdomain = namedSubdomain(input.subdomain, host);
 
   const members = await withSystem('password reset lookup', (tx) =>
     tx
@@ -88,7 +93,7 @@ export const requestPasswordReset = async (input: { email: string; subdomain?: s
           eq(users.canSignIn, true),
           // erxes support has no password: it comes in only through erxes.io's link.
           eq(users.isSupport, false),
-          input.subdomain ? atSubdomain(input.subdomain) : notDeleted,
+          subdomain ? atSubdomain(subdomain) : notDeleted,
         ),
       )
       .limit(10),

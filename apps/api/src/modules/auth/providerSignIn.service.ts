@@ -18,7 +18,7 @@ import { fail } from '~/http/errors';
 import { publishMemberEvents } from '~/modules/users/memberEvents';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { profileChanges } from '~/modules/users/userProfile';
-import { getSession, recordSignedIn, subdomainFromHost } from './auth.service';
+import { getSession, namedSubdomain, recordSignedIn } from './auth.service';
 import { askProvider, providersOf } from './signInProviders';
 import { assertNotLockedOut, twoFactorChallenge } from './twoFactor.service';
 
@@ -29,8 +29,7 @@ type Inputs = InferContractRouterInputs<typeof coreContract>['auth'];
  * DEFAULT_SUBDOMAIN; with none of them, a self-hosted server's only organisation.
  */
 export const organizationOf = async (subdomain: string | undefined, host: string | undefined) => {
-  const named =
-    subdomain?.trim().toLowerCase() || subdomainFromHost(host) || config.auth.defaultSubdomain;
+  const named = namedSubdomain(subdomain, host);
 
   if (!named && config.saas.enabled) return undefined;
 
