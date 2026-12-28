@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { act, createElement, Fragment } from 'react';
+import { Link, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
+import { automationOf, button, directReplies, EMPLOYEE, fill, LAST_PAGE, press } from './employee';
 import { mount, setUpSettings, unmount } from './settingsHarness';
 
 const member = { manages: true };
@@ -23,6 +23,11 @@ vi.mock('~/modules/auth/session', () => ({
 }));
 
 const PAGE = `/ai-team/${EMPLOYEE.id}`;
+
+/** Another employee with the same name and brief. */
+const TWIN = { ...EMPLOYEE, id: 'agent-2', userId: 'user-10' };
+
+const TWIN_PAGE = `/ai-team/${TWIN.id}`;
 
 const TWO_PROVIDERS = [
   {
@@ -54,12 +59,15 @@ const server = {
   } as Record<string, unknown>,
   models: TWO_PROVIDERS as unknown[],
   planPending: false,
+  worksFail: false,
+  workflows: [] as unknown[],
   saved: [] as Record<string, unknown>[],
 };
 
 const ANSWERS: Record<string, () => unknown> = {
   ...directReplies,
   [`/core/v1/agents/${EMPLOYEE.id}`]: () => server.agent,
+  [`/core/v1/agents/${TWIN.id}`]: () => TWIN,
   '/core/v1/agents': () => ({ data: [server.agent] }),
   '/core/v1/plugins': () => ({ data: [] }),
   [`/core/v1/users/${EMPLOYEE.userId}`]: () => ({
@@ -78,7 +86,7 @@ const ANSWERS: Record<string, () => unknown> = {
   }),
   '/core/v1/assistant/models': () => ({ data: server.models }),
   '/core/v1/assistant/works/given': () => ({ data: [], pageInfo: LAST_PAGE }),
-  '/core/v1/automations': () => ({ data: [] }),
+  '/core/v1/automations': () => ({ data: server.workflows }),
   '/core/v1/saas/plan': () => ({ saas: false, aiLocked: false }),
   '/core/v1/portals': () => ({ data: [] }),
 };
@@ -88,6 +96,13 @@ const answer = async (request: Request) => {
 
   if (pathname === '/core/v1/saas/plan' && server.planPending) {
     return new Promise<Response>(() => undefined);
+  }
+
+  if (pathname === '/core/v1/assistant/works/given' && server.worksFail) {
+    return Response.json(
+      { defined: true, code: 'LIMIT_EXCEEDED', status: 400, message: 'Works are down', data: {} },
+      { status: 400 },
+    );
   }
 
   if (request.method === 'PATCH' && pathname === `/core/v1/agents/${EMPLOYEE.id}`) {
@@ -129,11 +144,16 @@ beforeEach(() => {
     agent: { ...EMPLOYEE, runsOn: { provider: 'openai', model: 'gpt-5' } },
     models: TWO_PROVIDERS,
     planPending: false,
+    worksFail: false,
+    workflows: [],
     saved: [],
   });
 });
 
-afterEach(unmount);
+afterEach(() => {
+  unmount();
+  vi.useRealTimers();
+});
 
 const open = async (path: string, text: string) => {
   const { i18n } = await import('~/i18n');
@@ -145,9 +165,15 @@ const open = async (path: string, text: string) => {
     path,
     text,
     createElement(
-      Routes,
+      Fragment,
       null,
-      createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
+      createElement(Link, { id: 'first', to: `${PAGE}?tab=setup` }),
+      createElement(Link, { id: 'twin', to: `${TWIN_PAGE}?tab=setup` }),
+      createElement(
+        Routes,
+        null,
+        createElement(Route, { path: '/ai-team/:id', element: createElement(AgentPage) }),
+      ),
     ),
   );
 };
@@ -175,6 +201,65 @@ const openModelPicker = () =>
   act(async () => {
     modelTrigger()?.click();
   });
+
+const follow = async (id: 'first' | 'twin') => {
+  await act(async () => document.getElementById(id)?.click());
+  await vi.waitFor(() => expect(document.querySelector('textarea')).not.toBeNull());
+};
+
+describe("an AI employee's page", () => {
+  it('leaves a brief being typed behind on the way to an employee with the same one', async () => {
+    const page = await open(`${TWIN_PAGE}?tab=setup`, 'Brief it');
+
+    await follow('first');
+    await fill(page.querySelector('textarea'), 'Checks new leads.');
+    expect(button('Save')?.disabled).toBe(false);
+    await follow('twin');
+
+    expect(page.querySelector('textarea')?.value).toBe(TWIN.instructions);
+    expect(button('Save')?.disabled).toBe(true);
+  });
+
+  it('shows the saved token limit again when what was typed changes nothing', async () => {
+    const page = await open(`${PAGE}?tab=about`, 'Monthly tokens');
+    const limit = page.querySelector<HTMLInputElement>('input[aria-label="Monthly tokens"]');
+
+    await fill(limit, '0');
+    await act(async () => {
+      limit?.focus();
+      limit?.blur();
+    });
+
+    expect(limit?.value).toBe('');
+    expect(server.saved).toEqual([]);
+  });
+
+  it('says why it cannot tell what the employee does now, instead of calling it ready', async () => {
+    server.worksFail = true;
+
+    const page = await open(`${PAGE}?tab=about`, 'Works are down');
+
+    expect(page.textContent).not.toContain('Ready');
+  });
+
+  it('reads its workflows again once the next run is due', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    const nextRunAt = new Date(Date.now() + 20_000).toISOString();
+    const stats = { running: 1, succeeded: 4, failed: 1 };
+
+    server.workflows = [automationOf({ nextRunAt })];
+
+    const page = await open(`${PAGE}?tab=about`, 'Scheduled');
+
+    server.workflows = [automationOf({ nextRunAt: null, stats })];
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(page.textContent).toContain('Scheduled');
+
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    await vi.waitFor(() => expect(page.textContent).toContain('Working'));
+  });
+});
 
 describe("choosing an AI employee's model", () => {
   it('saves a pick from any connected provider at once, even while the plan is still loading', async () => {

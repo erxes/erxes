@@ -99,6 +99,7 @@ const TokensRow = ({ manages, save: { shown, pending, change } }: RowProps) => {
   const format = useFormat();
   const { monthlyTokenLimit: limit, usedThisMonth: used } = shown;
   const label = t('monthly-tokens', 'Monthly tokens');
+  const shownLimit = limit === null ? '' : format.number(limit);
 
   return (
     <SettingRow
@@ -125,18 +126,17 @@ const TokensRow = ({ manages, save: { shown, pending, change } }: RowProps) => {
           className="w-36 text-right"
           placeholder={t('no-limit', 'No limit')}
           disabled={pending}
-          defaultValue={limit === null ? '' : format.number(limit)}
+          defaultValue={shownLimit}
           onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-          onBlur={(event) => {
-            const next = limitOf(event.target.value);
+          onBlur={({ currentTarget: input }) => {
+            const next = limitOf(input.value);
 
-            if (next !== limit) change({ monthlyTokenLimit: next });
+            if (next === limit) input.value = shownLimit;
+            else change({ monthlyTokenLimit: next });
           }}
         />
       ) : (
-        <SettingValue>
-          {limit === null ? t('no-limit', 'No limit') : format.number(limit)}
-        </SettingValue>
+        <SettingValue>{shownLimit || t('no-limit', 'No limit')}</SettingValue>
       )}
     </SettingRow>
   );

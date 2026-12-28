@@ -1,3 +1,4 @@
+import { messageOf } from '@erxes/core-contract/client';
 import { Badge, Button, cn, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ const Identity = ({ saved }: { saved: SavedAgent }) => {
   const format = useFormat();
   const manages = useCan()('assistant.manage');
   const { timezone } = useSession().organization;
-  const { dot, nextRunAt } = useEmployeeState()(saved.userId ?? '');
+  const { dot, nextRunAt, loading, error } = useEmployeeState()(saved.userId ?? '');
 
   const states = {
     needs: t('state-needs', 'Needs you'),
@@ -30,7 +31,7 @@ const Identity = ({ saved }: { saved: SavedAgent }) => {
       <div className="min-w-0 space-y-1.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <h1 className="truncate text-2xl font-semibold tracking-tight">{saved.name}</h1>
-          {saved.inTeam && (
+          {saved.inTeam && (dot || (!loading && !error)) && (
             <Badge variant={dot ? STATE_TONES[dot] : 'muted'}>
               {dot ? states[dot] : t('state-ready', 'Ready')}
             </Badge>
@@ -49,6 +50,11 @@ const Identity = ({ saved }: { saved: SavedAgent }) => {
             </>
           )}
         </p>
+        {saved.inTeam && error && (
+          <p role="alert" className="text-xs text-destructive-text">
+            {messageOf(error)}
+          </p>
+        )}
       </div>
     </header>
   );

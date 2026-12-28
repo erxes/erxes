@@ -53,7 +53,10 @@ describe('the AI providers an AI employee can run on', { timeout: 120_000 }, () 
 
     expect((await t.owner().agents.get({ id: desk.id })).runsOn).toBeNull();
     expect((await t.member().agents.get({ id: desk.id })).runsOn).toBeNull();
-    await expect(t.owner().agents.try({ id: desk.id, text: 'Hi' })).rejects.toBeDefined();
+    await expect(t.owner().agents.try({ id: desk.id, text: 'Hi' })).rejects.toMatchObject({
+      status: 400,
+      code: 'ASSISTANT_NO_CONNECTION',
+    });
   });
 
   it('runs on the organisation’s connection, which every member reads', async () => {

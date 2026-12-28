@@ -8,6 +8,9 @@ export interface EmployeeState {
   routineNames: string[];
   nextRunAt: string | null;
   runningCount: number;
+  /** While either list loads or fails, a null `dot` says nothing about the employee. */
+  loading: boolean;
+  error: Error | null;
 }
 
 const earliest = (dates: (string | null)[]) =>
@@ -18,8 +21,12 @@ const earliest = (dates: (string | null)[]) =>
 
 /** Reads any AI employee's state by its user id. */
 export const useEmployeeState = () => {
-  const works = useCurrentWorks().data ?? [];
-  const workflows = useAiWorkflows().data ?? [];
+  const given = useCurrentWorks();
+  const automations = useAiWorkflows();
+  const works = given.data ?? [];
+  const workflows = automations.data ?? [];
+  const loading = given.isLoading || automations.isLoading;
+  const error = given.error ?? automations.error;
 
   return (userId: string): EmployeeState => {
     const mine = works.filter((work) => work.agentId === userId);
@@ -30,19 +37,13 @@ export const useEmployeeState = () => {
     const nextRunAt = earliest(active.map((workflow) => workflow.nextRunAt));
     const runningCount = own.reduce((sum, workflow) => sum + workflow.stats.running, 0);
 
-    if (mine.some((work) => work.status === 'needs_you'))
-      return { dot: 'needs', routines, routineNames, nextRunAt, runningCount };
+    const state = { routines, routineNames, nextRunAt, runningCount, loading, error };
 
-    const working = mine.some((work) => work.status === 'working') || runningCount > 0;
+    if (mine.some((work) => work.status === 'needs_you')) return { dot: 'needs', ...state };
 
-    if (working) return { dot: 'working', routines, routineNames, nextRunAt, runningCount };
+    if (mine.some((work) => work.status === 'working') || runningCount > 0)
+      return { dot: 'working', ...state };
 
-    return {
-      dot: routines > 0 ? 'scheduled' : null,
-      routines,
-      routineNames,
-      nextRunAt,
-      runningCount,
-    };
+    return { dot: routines > 0 ? 'scheduled' : null, ...state };
   };
 };
