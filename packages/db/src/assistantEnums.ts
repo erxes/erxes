@@ -4,6 +4,7 @@ export const ASSISTANT_PROVIDERS = [
   'openai',
   'anthropic',
   'openrouter',
+  'trustedrouter',
   'kimi',
   'kimi-code',
   'grok',

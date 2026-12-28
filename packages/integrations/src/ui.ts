@@ -11,6 +11,7 @@ import { openaiUi } from './openai/ui';
 import { openrouterUi } from './openrouter/ui';
 import { qpayUi } from './qpay/ui';
 import { stripeUi } from './stripe/ui';
+import { trustedrouterUi } from './trustedrouter/ui';
 import { twilioUi } from './twilio/ui';
 import { typesafeUi } from './typesafe/ui';
 import { verifyMnUi } from './verify-mn/ui';
@@ -28,6 +29,7 @@ export const INTEGRATION_UIS = [
   openaiUi,
   anthropicUi,
   openrouterUi,
+  trustedrouterUi,
   kimiUi,
   kimiCodeUi,
   grokUi,

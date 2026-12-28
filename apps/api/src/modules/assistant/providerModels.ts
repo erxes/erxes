@@ -17,6 +17,7 @@ const Listing = z.object({
       created_at: z.string().optional(),
       owned_by: z.string().optional(),
       name: z.string().optional(),
+      supported_parameters: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -106,6 +107,8 @@ export const fetchProviderModels = async ({
     if (ownedBy) listed.ownedBy = ownedBy;
 
     if (name && name !== id) listed.name = name;
+
+    if (entry.supported_parameters) listed.tools = entry.supported_parameters.includes('tools');
 
     return [listed];
   });

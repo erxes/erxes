@@ -13,6 +13,7 @@ import { openai } from './openai/server';
 import { openrouter } from './openrouter/server';
 import { qpay } from './qpay/server';
 import { stripe } from './stripe/server';
+import { trustedrouter } from './trustedrouter/server';
 import { typesafe } from './typesafe/server';
 
 export type { ModelClient } from './modelProvider';
@@ -22,6 +23,7 @@ export const MODEL_PROVIDERS = {
   openai,
   anthropic,
   openrouter,
+  trustedrouter,
   kimi,
   'kimi-code': kimiCode,
   grok,

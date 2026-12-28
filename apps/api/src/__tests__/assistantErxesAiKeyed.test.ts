@@ -34,7 +34,15 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
     );
 
     expect(tiles.map((tile) => tile.key)).toEqual(
-      expect.arrayContaining(['erxes', 'openai', 'anthropic', 'openrouter', 'kimi', 'grok']),
+      expect.arrayContaining([
+        'erxes',
+        'openai',
+        'anthropic',
+        'openrouter',
+        'trustedrouter',
+        'kimi',
+        'grok',
+      ]),
     );
     expect(await erxesTile()).toMatchObject({
       name: 'Erxes AI',

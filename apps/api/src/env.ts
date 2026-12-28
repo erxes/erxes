@@ -125,6 +125,7 @@ const Env = z
     ASSISTANT_OPENAI_URL: overrideUrl,
     ASSISTANT_ANTHROPIC_URL: overrideUrl,
     ASSISTANT_OPENROUTER_URL: overrideUrl,
+    ASSISTANT_TRUSTEDROUTER_URL: overrideUrl,
     ASSISTANT_KIMI_URL: overrideUrl,
     ASSISTANT_KIMI_CODE_URL: overrideUrl,
     ASSISTANT_GROK_URL: overrideUrl,

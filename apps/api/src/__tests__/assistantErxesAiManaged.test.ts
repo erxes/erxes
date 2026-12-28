@@ -78,7 +78,16 @@ describe('Erxes AI in Settings › Integrations on SaaS, where the platform hold
     const { integrations } = Connectable.parse(JSON.parse(gateway().lastToolResult()));
 
     const ai = integrations.filter(({ key }) =>
-      ['erxes', 'openai', 'anthropic', 'openrouter', 'kimi', 'kimi-code', 'grok'].includes(key),
+      [
+        'erxes',
+        'openai',
+        'anthropic',
+        'openrouter',
+        'trustedrouter',
+        'kimi',
+        'kimi-code',
+        'grok',
+      ].includes(key),
     );
 
     expect(ai).toEqual([{ key: 'erxes', connectable: false, connected: true }]);

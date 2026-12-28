@@ -6,12 +6,16 @@ export interface ProviderModelEntry {
   created?: number;
   ownedBy?: string;
   name?: string;
+  /** Whether the provider's list says the model takes tools. */
+  tools?: boolean;
 }
 
 interface CatalogRules {
   deny: RegExp[];
   families: RegExp[];
   notRecommended: RegExp[];
+  /** The provider's list names what each model takes, so one without tools is left out. */
+  listsTools?: boolean;
 }
 
 const RECOMMENDED_MODEL_LIMIT = 4;
@@ -71,6 +75,7 @@ const RULES: Record<BuiltinAssistantProvider, CatalogRules> = {
     notRecommended: [],
   },
   openrouter: OPENROUTER,
+  trustedrouter: { ...OPENROUTER, listsTools: true },
   erxes: OPENROUTER,
   grok: {
     deny: NON_CHAT_MODELS,
@@ -141,7 +146,7 @@ const compareRanked = (a: RankedModel, b: RankedModel) =>
   (b.created ?? 0) - (a.created ?? 0) ||
   a.id.localeCompare(b.id);
 
-const isUsableModel = (provider: AssistantProvider, id: string) => {
+const isUsableModel = (provider: AssistantProvider, { id, tools }: ProviderModelEntry) => {
   const known = findModelsDevModel(provider, id);
 
   if (known) {
@@ -156,7 +161,11 @@ const isUsableModel = (provider: AssistantProvider, id: string) => {
     );
   }
 
-  return !rulesOf(provider).deny.some((pattern) => pattern.test(id.toLowerCase()));
+  const { deny, listsTools } = rulesOf(provider);
+
+  if (listsTools && tools === false) return false;
+
+  return !deny.some((pattern) => pattern.test(id.toLowerCase()));
 };
 
 const latestSnapshots = (ids: Iterable<string>) => {
@@ -183,7 +192,11 @@ export const buildModelCatalog = (
   for (const entry of entries) {
     const id = entry.id.trim();
 
-    if (id && !usable.has(id) && (preferred.includes(id) || isUsableModel(provider, id)))
+    if (
+      id &&
+      !usable.has(id) &&
+      (preferred.includes(id) || isUsableModel(provider, { ...entry, id }))
+    )
       usable.set(id, { ...entry, id });
   }
 
