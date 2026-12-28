@@ -104,6 +104,11 @@ describe('DatePicker', () => {
     const next = container.querySelector('nav button:last-child');
 
     expect(next?.getAttribute('aria-label')).toBe('Дараагийн сар руу очих');
+    // The year first, as Mongolian writes a date.
+    expect([...container.querySelectorAll('[role="combobox"]')].map(nameOf)).toEqual([
+      'Жилээ сонгоно уу',
+      'Сараа сонгоно уу',
+    ]);
     expect(container.textContent).toContain('арван нэгдүгээр сар');
   });
 

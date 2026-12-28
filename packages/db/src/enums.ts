@@ -386,9 +386,20 @@ export const PLUGIN_SCOPES = [
   'users:write',
   /** Sign members in: the plugin vouches for who someone is (`manifest.signIn`). */
   'users:sign_in',
+  /**
+   * Sign the organisation's members in to the plugin's own app (a mobile app) with the password
+   * core keeps for them, and keep their name, phone and employee id in step: `POST /plugins/member-sign-in`.
+   */
+  'users:app_sign_in',
   'views:read',
   'portals:write',
 ] as const;
+
+/**
+ * What core answers a plugin that checks a member's password for its app: right, wrong (or locked
+ * after too many tries), right but for the two-factor code, none set yet, or a disabled member.
+ */
+export const APP_SIGN_IN_OUTCOMES = ['ok', 'wrong', 'needs_code', 'no_password', 'off'] as const;
 
 /** A plugin's billing status on erxes.io: `past_due` while Stripe retries, `canceling` until the period ends. */
 export const ENTITLEMENT_STATUSES = ['active', 'past_due', 'canceling'] as const;

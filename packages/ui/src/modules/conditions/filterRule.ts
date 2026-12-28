@@ -189,11 +189,13 @@ const operatorChanged = (rule: TFilterRule, op: TFilterOperator): TFilterRule =>
       : between(path, undefined, undefined);
   }
 
+  if (kindOf(op) === 'relative' && kindOf(current) !== 'relative') {
+    return { path, op, value: { amount: 30, unit: 'days' } };
+  }
+
   if (!isRule(rule)) return { path, op, value: NO_VALUE.has(op) ? undefined : rule.rules[0].value };
 
   if (kindOf(op) === kindOf(current)) return { ...rule, op };
-
-  if (kindOf(op) === 'relative') return { path, op, value: { amount: 30, unit: 'days' } };
 
   if (kindOf(op) === 'list' && rule.value !== undefined && kindOf(current) === 'one') {
     return { path, op, value: [rule.value] };

@@ -122,6 +122,12 @@ additive or a versioned breaking change. The HR plugin is the first consumer.
      what names no member as `unassigned`, and `limited` when the member may not see all of it.
      The output's `key`, its `fields`' keys, the path and both shapes are the contract; another
      plugin saves them with the numbers it took.
+     The manifest's `memberRecords` (`PluginMemberRecords`: `label`, `permission`, in
+     `packages/contract/src/pluginMemberRecords.ts`) says the plugin keeps a record of its own for
+     team members: web shows "Also add to <label>" where a member with `permission` adds or invites
+     someone, then calls `POST <api.url>/memberRecords` with their session token and
+     `MemberRecordsRequest`, and reads a `MemberRecordsAnswer`. Adding someone twice must be safe.
+     The path and both shapes are the contract.
      The manifest's `search` (`PluginSearchSource`: `label`, `path`) adds groups to global search:
      web calls `GET <api.url><path>?q=<text>&limit=<n>` with the member's session token and
      expects `PluginSearchResults` (`{ data: [{ id, title, subtitle?, recordType?, path? }] }`,

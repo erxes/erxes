@@ -96,9 +96,9 @@ feature, it belongs in that plugin.
 - **erxes | Frontline** – Frontline powers your customer-facing teams in one place. Omnichannel conversations, tickets, tasks, all seamless.
 - **erxes | Operation** – Keep projects on track with tasks, team resources, and cycle management in one workspace.
 - **erxes | Sales** – Deals, pipelines and point of sale.
-- **erxes | eCommerce** – Online shop, tills, warehouses, bundles and brands.
 - **erxes | Content** – Publish anywhere with headless websites, corporate sites, knowledge base and help center tools.
-- **erxes | Agents** – AI agents that work on your erxes data, alongside your team.
+- **erxes | Agents** – AI agents that work on your erxes data, alongside your team. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
+- **erxes | eCommerce** – Online shop, tills, warehouses, bundles and brands. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | Accounting** – Ledgers, postings, inventory and fixed assets, fed by every plugin that sells. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | HR & Payroll** – Employees, time and attendance, and payroll with KPI and tax rules. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)
 - **erxes | Tourism & Hotels** – Tours, bookings and property management in one place. ![EE License Only](https://img.shields.io/badge/license-EE%20Only-orange.svg)

@@ -1746,6 +1746,8 @@
     "choose-role": "Choose a role",
     "no-roles": "You have no roles you can assign. Ask an owner for access.",
     "_": "Team Member",
+    "also-add-to": "Also add to {{label}}",
+    "member-records-failed": "On the team, but not added to {{label}}",
     "invite-team-members": "Invite team members",
     "select-invite": "Select this invitation",
     "select-all-invites": "Select all invitations",
