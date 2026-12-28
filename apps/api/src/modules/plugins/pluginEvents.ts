@@ -58,7 +58,7 @@ const namedBy = async (tx: Db, event: Pick<EventRow, 'type' | 'payload'>) => {
  * it; eBarimt receipts: those of its own invoices (both `payments:read`); loyalty changes: those
  * of the programmes that name it (`named`), with `loyalty:read`; customers and companies:
  * `customers:read`; products: `products:read`; branches and departments:
- * `units:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`) and a bot's notification
+ * `units:read`; team members (`core.user.*`): `users:read`; an agent's (`core.agent.*`, `core.plugin_agent.*`) and a bot's notification
  * (`core.notification.created`): the plugin it belongs to; who chat notified
  * (`core.chat.notified`): `chat:members`, whose apps chat as them; anything else from core or other plugins: `events:read`.
  */
@@ -89,6 +89,8 @@ const pluginMaySee = (
   if (event.type.startsWith('core.product.')) return scopes.includes('products:read');
 
   if (event.type.startsWith('core.unit.')) return scopes.includes('units:read');
+
+  if (event.type.startsWith('core.user.')) return scopes.includes('users:read');
 
   return scopes.includes('events:read');
 };

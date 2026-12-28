@@ -258,7 +258,7 @@ export const AgentCardApi = {
     ),
 };
 
-export const CONNECT_KINDS = ['integration', 'mcp'] as const;
+export const CONNECT_KINDS = ['integration', 'app', 'mcp'] as const;
 
 export const ConnectApi = {
   name: 'Connect',
@@ -266,13 +266,15 @@ export const ConnectApi = {
     .object({
       kind: z
         .enum(CONNECT_KINDS)
-        .describe('integration for a built-in app or AI provider, mcp for an outside MCP server.'),
+        .describe(
+          "integration for one of listConnectable's integrations, app for one of its apps, such as Gmail, mcp for an outside MCP server.",
+        ),
       target: z
         .string()
         .max(500)
         .optional()
         .describe(
-          'An integration key from listConnectable, such as "openai", or an MCP server URL, such as "https://mcp.fal.ai/mcp-relay". Leave it out for mcp to let the member paste the URL.',
+          'An integration or app key from listConnectable, such as "openai" or "gmail", or an MCP server URL, such as "https://mcp.fal.ai/mcp-relay". Leave it out for mcp to let the member paste the URL.',
         ),
       label: z.string().max(60).optional().describe('The card heading, such as "Fal.ai".'),
       scope: z

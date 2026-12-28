@@ -6,6 +6,8 @@ import { fail } from '~/http/errors';
 import { manages, uses } from './connectable';
 import { ensureOffered, keyedOf } from './registry';
 
+export type OrgScope = Extract<IntegrationScope, 'org'>;
+
 const ORG_ONLY: readonly IntegrationScope[] = ['org'];
 
 export const scopesOf = (integration: Listing) => integration.scopes ?? ORG_ONLY;
@@ -36,10 +38,11 @@ export const withinReach = (where?: SQL) => and(reachable(), where);
 
 /**
  * The connections a pick by integration may land on: a member's own and the organisation's;
- * for anyone else, a key and core's own work included, only the organisation's.
+ * for anyone else, a key and core's own work included, only the organisation's. `org` is for what
+ * the whole organisation runs, an AI employee: only the organisation's, whoever asks.
  */
-export const pickable = (): SQL | undefined => {
-  const person = personOf();
+export const pickable = (scope?: OrgScope): SQL | undefined => {
+  const person = scope === 'org' ? null : personOf();
 
   return person ? or(isNull(ownerColumn), own(person)) : isNull(ownerColumn);
 };

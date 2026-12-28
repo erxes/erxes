@@ -1,4 +1,5 @@
 import { unscoped } from '~/orpc';
+import { appCatalog } from './apps';
 import {
   createServer,
   getServer,
@@ -19,7 +20,6 @@ export const mcpServersRouter = {
   updateMcpServer: assistant.updateMcpServer.handler(({ input }) => updateServer(input)),
   removeMcpServer: assistant.removeMcpServer.handler(({ input }) => removeServer(input.id)),
   syncMcpServer: assistant.syncMcpServer.handler(({ input }) => syncServer(input.id)),
-  authorizeMcpServer: assistant.authorizeMcpServer.handler(({ input }) =>
-    authorizeServer(input.id, input.returnTo),
-  ),
+  authorizeMcpServer: assistant.authorizeMcpServer.handler(({ input }) => authorizeServer(input)),
+  mcpApps: assistant.mcpApps.handler(async () => ({ data: await appCatalog() })),
 };

@@ -15,6 +15,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
+import { publishMemberEvents } from '~/modules/users/memberEvents';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { profileChanges } from '~/modules/users/userProfile';
 import { getSession, recordSignedIn, subdomainFromHost } from './auth.service';
@@ -96,15 +97,16 @@ const addMember = async (tx: Db, provider: string, identity: PluginSignInIdentit
     });
   }
 
-  await runAs(system('sign-in'), () =>
-    recordAudit(tx, {
+  await runAs(system('sign-in'), async () => {
+    await recordAudit(tx, {
       action: 'user.added',
       targetType: 'user',
       targetId: user.id,
       targetLabel: email,
       metadata: { role: user.role, provider },
-    }),
-  );
+    });
+    await publishMemberEvents(tx, 'created', [user]);
+  });
 
   return user;
 };

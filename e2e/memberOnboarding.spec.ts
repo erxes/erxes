@@ -92,8 +92,6 @@ test('an invited member picks their role, first goal and updates, one screen at 
       expect.objectContaining({ key: 'first_goal', content: 'Track leads' }),
     ]),
   });
-
-  await page.context().close();
 });
 
 test('an invited member reads all five Mongolian steps on a phone', async ({ browser, api }) => {
@@ -121,7 +119,6 @@ test('an invited member reads all five Mongolian steps on a phone', async ({ bro
 
   expect(names).toHaveLength(5);
   await expectAccessible(page);
-  await page.context().close();
 });
 
 test('an invited member picks one of their plugins and erxes suggests it as the first goal', async ({
@@ -176,8 +173,6 @@ test('an invited member picks one of their plugins and erxes suggests it as the 
       expect.objectContaining({ key: 'first_goal', content: 'Frontline' }),
     ]),
   });
-
-  await page.context().close();
 });
 
 test('a member who may not chat with the assistant gets four screens, without the role question', async ({
@@ -217,6 +212,4 @@ test('a member who may not chat with the assistant gets four screens, without th
     user: { onboardedAt: expect.any(String) },
     appearance: { startPage: null },
   });
-
-  await page.context().close();
 });

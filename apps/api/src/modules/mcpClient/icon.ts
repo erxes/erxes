@@ -3,6 +3,7 @@ import { linkUrl } from '~/lib/outbound';
 import { logger } from '~/logger';
 import { fetchChecked, inlineData, inlineImage, readCapped } from './iconFetch';
 import { apexOf, sameSite } from './iconSite';
+import { oneMcpUrl } from './oneConnect';
 import type { ServerInfo } from './remote';
 
 const log = logger.child({ component: 'mcp-icon' });
@@ -178,6 +179,9 @@ export const discoverMcpIcon = async (
   url: string,
   info?: ServerInfo | null,
 ): Promise<string | null> => {
+  // Its apps show their own logos.
+  if (url === oneMcpUrl()) return null;
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DEADLINE_MS);
 
