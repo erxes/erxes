@@ -1139,14 +1139,15 @@
           "type": "string",
           "enum": [
             "integration",
+            "app",
             "mcp"
           ],
-          "description": "integration for a built-in app or AI provider, mcp for an outside MCP server."
+          "description": "integration for one of listConnectable's integrations, app for one of its apps, such as Gmail, mcp for an outside MCP server."
         },
         "target": {
           "type": "string",
           "maxLength": 500,
-          "description": "An integration key from listConnectable, such as \"openai\", or an MCP server URL, such as \"https://mcp.fal.ai/mcp-relay\". Leave it out for mcp to let the member paste the URL."
+          "description": "An integration or app key from listConnectable, such as \"openai\" or \"gmail\", or an MCP server URL, such as \"https://mcp.fal.ai/mcp-relay\". Leave it out for mcp to let the member paste the URL."
         },
         "label": {
           "type": "string",

@@ -288,6 +288,31 @@ describe('transcriptOf', () => {
     });
   });
 
+  it('replaces a raw HTML error page from an upstream proxy with a short message', () => {
+    const blocked =
+      '403 <!DOCTYPE html><!--[if lt IE 7]> <html class="no-js ie6 oldie"> <![endif]-->' +
+      '<head><title>Access denied | example.test</title></head>' +
+      '<body><h1>Sorry, you have been blocked</h1>' +
+      '<p>Ray ID: synthetic-ray-0001 • Your IP: 198.51.100.10</p></body></html>';
+
+    expect(failureOf('model_error', blocked)).toEqual({
+      kind: 'error',
+      message: 'The AI service returned an unexpected error (403). Try again in a moment.',
+    });
+
+    expect(
+      failureOf('model_error', '<!DOCTYPE html><html><body>502 Bad Gateway</body></html>'),
+    ).toEqual({
+      kind: 'error',
+      message: 'The AI service returned an unexpected error. Try again in a moment.',
+    });
+
+    expect(failureOf('model_error', '400 Bad request: <html> is not allowed')).toEqual({
+      kind: 'error',
+      message: '400 Bad request: <html> is not allowed',
+    });
+  });
+
   it('notices a reply that changed records', () => {
     expect(changedBy({ ok: true, changed: true, result: {} })).toBe(true);
     expect(changedBy({ ok: true, result: {} })).toBe(false);

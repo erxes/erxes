@@ -21,16 +21,21 @@ const DialogBackdrop = ({ className, ...props }: DialogPrimitive.Backdrop.Props)
 );
 
 const dialogContentVariants = cva(
-  'grid w-full max-w-lg gap-4 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 duration-200 ease-out will-change-transform sm:rounded-lg outline-hidden',
+  'grid gap-4 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 duration-200 ease-out will-change-transform sm:rounded-lg outline-hidden',
   {
     variants: {
       variant: {
         default: 'border bg-background p-6 shadow-lg',
         /** No panel: what it holds, such as an image in a lightbox, floats on the backdrop. */
         bare: '',
+        /** A panel without padding, for panes that reach its edges, such as a directory. */
+        flush: 'border bg-background shadow-lg overflow-hidden',
       },
       /** `wide` holds a long read, such as a guide with tables: 1100px or 90% of the screen across, 85% down. */
-      size: { default: '', wide: 'w-dialog-wide max-w-dialog-wide h-dialog-tall' },
+      size: {
+        default: 'w-full max-w-lg',
+        wide: 'w-dialog-wide max-w-dialog-wide h-dialog-tall',
+      },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

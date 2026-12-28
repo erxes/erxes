@@ -47,7 +47,6 @@ test('a teammate shows as typing in the conversation, its thread and the list, u
   await mia.getByRole('textbox', { name: 'Reply…' }).pressSequentially('And Bat');
   await expect(thread.getByText('Mia Member is typing…')).toBeVisible();
   await expect(typing).toBeHidden();
-  await mia.context().close();
 });
 
 test('an AI employee shows as typing until its answer takes the place', async ({ page, api }) => {

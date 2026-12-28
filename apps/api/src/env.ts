@@ -140,6 +140,11 @@ const Env = z
 
     INTEGRATION_OAUTH_APPS: oauthApps,
     MCP_OAUTH_APPS: oauthApps,
+    ONE_CLIENT_ID: text,
+    ONE_CLIENT_SECRET: text,
+    ONE_PERMISSION_SET: text,
+    ONE_API_URL: baseUrl('https://api.withone.ai'),
+    ONE_MCP_URL: baseUrl('https://mcp.withone.ai'),
     INTEGRATION_OAUTH_CALLBACK_URL: optional(z.url()),
     META_APP_ID: optional(z.string().regex(/^\d+$/, 'META_APP_ID is the Meta app id, digits only')),
     META_APP_SECRET: text,
@@ -258,6 +263,10 @@ const Env = z
         code: 'custom',
         message: 'Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET together',
       });
+    }
+
+    if (!env.ONE_CLIENT_ID !== !env.ONE_CLIENT_SECRET) {
+      ctx.addIssue({ code: 'custom', message: 'Set ONE_CLIENT_ID and ONE_CLIENT_SECRET together' });
     }
 
     if (env.META_RELAY_URL && !env.META_APP_ID) {

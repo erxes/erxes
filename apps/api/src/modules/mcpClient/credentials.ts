@@ -1,5 +1,6 @@
 import type { McpAuthKind } from '@erxes/core-contract/mcpServers';
 import type { Db, mcpServers } from '@erxes/core-db';
+import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
 
@@ -15,6 +16,15 @@ export const Sealed = z.object({
 });
 
 export type Sealed = z.infer<typeof Sealed>;
+
+/** What a token that is a JWT says of itself, unverified; null for an opaque one. */
+export const claimsOf = (token: string) => {
+  try {
+    return decodeJwt(token);
+  } catch {
+    return null;
+  }
+};
 
 export const readSealed = async (tx: Db, secretId: string | null): Promise<Sealed> =>
   secretId ? Sealed.parse(JSON.parse(await readSecret(tx, secretId))) : {};

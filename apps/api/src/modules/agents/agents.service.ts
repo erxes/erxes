@@ -114,7 +114,7 @@ const placeInTeam = async (
   await client.update(agents).set({ userId }).where(eq(agents.id, agent.id));
 };
 
-/** A provider it runs on is connected in Integrations, and a portal it serves is the organisation's. */
+/** A provider it runs on is connected for the organisation, and a portal it serves is the organisation's. */
 const checkSettings = async (
   client: Db,
   { provider, portalId }: Partial<Pick<AgentSettings, 'provider' | 'portalId'>>,
@@ -122,7 +122,9 @@ const checkSettings = async (
 ) => {
   if (
     provider &&
-    !(await connectedProviders(client)).some((entry) => entry.provider === provider)
+    !(await connectedProviders(client, { scope: 'org' })).some(
+      (entry) => entry.provider === provider,
+    )
   ) {
     throw notFound('Connection');
   }
@@ -322,6 +324,7 @@ export const agentDetails = async (id: string) => {
       chosen: await chosenModel(client, {
         provider: row.provider ?? undefined,
         model: row.model ?? undefined,
+        scope: 'org',
       }),
       senders: await client
         .selectDistinct({ plugin: agentChats.plugin })

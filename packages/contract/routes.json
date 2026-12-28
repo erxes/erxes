@@ -694,6 +694,16 @@
         }
       }
     },
+    "mcpApps": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/mcp-apps"
+        }
+      }
+    },
     "mcpServer": {
       "~orpc": {
         "errorMap": {},

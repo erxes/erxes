@@ -232,6 +232,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     model: definition.model ?? undefined,
     actorUserId: definition.actorUserId,
     usedBy: definition.usedBy,
+    scope: 'org',
   });
 
   const portal = await portalOf(tx, definition.portalId);

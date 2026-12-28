@@ -235,3 +235,45 @@ test('the employee page and Chat share one private DM per member', async ({
   await expect(main.getByRole('complementary', { name: 'Thread' })).toBeHidden();
   await expect(main.getByText(question)).toBeVisible();
 });
+
+test('a manager picks an employee model on About and Job, while a member sees it read-only', async ({
+  page,
+  browser,
+  api,
+  baseURL,
+}) => {
+  const name = `Nara${unique()}`;
+  const { id } = await hire(api, name);
+  const main = page.getByRole('main');
+
+  await page.goto(`/ai-team/${id}?tab=about`);
+  await expect(main.getByRole('heading', { name })).toBeVisible();
+  await expectAccessible(page);
+
+  await main.getByRole('button', { name: /^Model:/ }).click();
+  await page.getByRole('option', { name: /^Kimi K3$/i }).click();
+  await expect.poll(async () => (await api.agents.get({ id })).model).toBe('kimi-k3');
+
+  await page.reload();
+  await expect(main.getByRole('button', { name: /^Model:/ })).toContainText(/kimi-k3|Kimi K3/i);
+
+  await main.getByRole('tab', { name: 'Job', exact: true }).click();
+  await expect(main.getByRole('heading', { name: 'Brief it' })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Model:/ })).toContainText(/kimi-k3|Kimi K3/i);
+  await expectAccessible(page);
+
+  const memberPage = await signInAsNewMember(browser, api);
+  const member = coreClient(memberPage.request, baseURL);
+  const memberMain = memberPage.getByRole('main');
+
+  await expect(memberPage.getByRole('heading', { name: 'Choose your language' })).toBeVisible();
+  await member.auth.onboarded();
+  await expect(member.agents.update({ id, provider: null, model: null })).rejects.toThrow();
+  await memberPage.goto(`/ai-team/${id}?tab=about`);
+  await expect(memberMain.getByRole('heading', { name })).toBeVisible();
+  await expect(memberMain.getByRole('button', { name: /^Model:/ })).toHaveCount(0);
+  await expect(
+    memberMain.getByText('Only members who can manage AI settings can change these.'),
+  ).toBeVisible();
+  await expectAccessible(memberPage);
+});

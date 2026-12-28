@@ -90,7 +90,16 @@ export const expectAccessibleInBothThemes = async (page: Page) => {
   await showTheme('light');
 };
 
-export const test = base.extend<{ api: ReturnType<typeof coreClient> }>({
+export const test = base.extend<{ api: ReturnType<typeof coreClient>; closesContexts: void }>({
+  // Playwright closes the test's own context only: another member's page would stay open and
+  // keep drawing and polling through every later test of the worker.
+  closesContexts: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((context) => context.close()));
+    },
+    { auto: true },
+  ],
   api: async ({ page, baseURL }, use) => {
     await use(coreClient(page.request, baseURL));
   },

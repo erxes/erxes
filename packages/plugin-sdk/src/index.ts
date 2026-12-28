@@ -98,6 +98,11 @@
  *   const bot = await core.forOrg(orgId).users.add({ fullName: 'Helper', bot: true });
  *   await core.forOrg(orgId).activities.create({ targetType, targetId, type: 'hr.bot.replied', summary, actorUserId: bot.id });
  *
+ * Team members (scope `users:read`; subscribe to `core.user.*`): `core.user.created`, `updated`,
+ * `disabled` and `enabled` name the member in `entityId` and, in `changed`, the fields, never their
+ * values. Read the member with `users.get` and refresh your copy; your own changes come back too, so
+ * write only what differs.
+ *
  * Branches and departments (scopes `units:read`, `units:write`; subscribe to `core.unit.*`): core's,
  * shared by plugins. Keep a read-only copy for your own visibility queries and refresh it whenever
  * a `core.unit.*` event arrives (the event names the unit in `entityId`); bring your old units in
