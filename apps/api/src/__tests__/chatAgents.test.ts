@@ -1,12 +1,17 @@
+import { CHAT_NOTIFIED_EVENT } from '@erxes/core-contract';
+import { events } from '@erxes/core-db';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
-import { useTestDatabase } from './db';
+import { loggedEmails } from '~/modules/email/email';
+import { adminDb, useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps, userTextOf } from './fakeModel';
 import { settle } from './settle';
 import { type CoreClient, useTwoOrgs } from './support';
 import { teamAgent } from './teamAgent';
 
 const KEY = 'fake-kimi-key-for-chat-tests-07';
+const hasEmail = (text: string) => loggedEmails.some((mail) => mail.text.includes(text));
 
 describe('AI employees in team chat', { timeout: 120_000 }, () => {
   useTestDatabase();
@@ -225,6 +230,95 @@ describe('AI employees in team chat', { timeout: 120_000 }, () => {
       [agent.userId, 'Hello! How can I help?'],
       [t.ids.owner, 'hi'],
     ]);
+  });
+
+  it('notifies in erxes without emailing by default for direct and group agent replies', async () => {
+    const direct = await t.owner().chat.openDirect({ userIds: [agent.userId] });
+
+    const appEventsFor = (messageId: string) =>
+      adminDb()
+        .select({ payload: events.payload })
+        .from(events)
+        .where(
+          and(
+            eq(events.orgId, t.ids.org),
+            eq(events.type, CHAT_NOTIFIED_EVENT),
+            eq(events.entityId, messageId),
+          ),
+        );
+
+    await t.owner().notifications.markRead({});
+    model.script(() => ({ text: 'Rooms 201 and 204 are ready.' }));
+    await t.owner().chatMessages.send({ channelId: direct.id, body: 'room status?' });
+    await settle();
+
+    const replyId = (await t.owner().chatMessages.list({ channelId: direct.id })).data[0]?.id ?? '';
+    const directInbox = await t.owner().notifications.list({ kind: 'core.chat.agent_reply' });
+
+    expect(directInbox.data[0]).toMatchObject({
+      title: 'Ops desk sent you a message',
+      body: 'Rooms 201 and 204 are ready.',
+      link: `/chat/${direct.id}`,
+    });
+    expect(hasEmail('Rooms 201 and 204 are ready.')).toBe(false);
+    expect(await appEventsFor(replyId)).toMatchObject([
+      { payload: { kind: 'direct', userIds: [t.ids.owner], channelId: direct.id } },
+    ]);
+
+    const group = await t
+      .owner()
+      .chat.createGroup({ name: 'Front desk', userIds: [t.ids.member, agent.userId] });
+
+    model.script(() => ({ text: 'Group check-in count is 14.' }));
+    await t.owner().chatMessages.send({
+      channelId: group.id,
+      body: '@Ops desk count?',
+      mentions: [agent.userId],
+    });
+    await settle();
+
+    const groupInbox = await t.member().notifications.list({ kind: 'core.chat.agent_reply' });
+    expect(groupInbox.data[0]).toMatchObject({
+      body: 'Group check-in count is 14.',
+      link: `/chat/${group.id}`,
+    });
+    expect(hasEmail('Group check-in count is 14.')).toBe(false);
+
+    // Human DMs keep core.chat.direct and still email by default.
+    const humanDm = await t.member().chat.openDirect({ userIds: [t.ids.owner] });
+    await t.member().chatMessages.send({ channelId: humanDm.id, body: 'Human ping needs email.' });
+    await settle();
+    expect(
+      (await t.owner().notifications.list({ kind: 'core.chat.direct' })).data[0],
+    ).toMatchObject({ body: 'Human ping needs email.' });
+    expect(hasEmail('Human ping needs email.')).toBe(true);
+
+    // Members can still opt into email or mute agent chat replies via the replies group.
+    try {
+      await t.owner().notifications.markRead({});
+      await t.owner().notifications.updateSettings({ groups: { replies: 'email' } });
+      model.script(() => ({ text: 'Opted-in agent email reply.' }));
+      await t.owner().chatMessages.send({ channelId: direct.id, body: 'email me this one' });
+      await settle();
+      expect(hasEmail('Opted-in agent email reply.')).toBe(true);
+
+      await t.owner().notifications.updateSettings({ groups: { replies: 'off' } });
+      model.script(() => ({ text: 'Muted agent reply.' }));
+      await t.owner().chatMessages.send({ channelId: direct.id, body: 'quiet now' });
+      await settle();
+
+      const mutedId =
+        (await t.owner().chatMessages.list({ channelId: direct.id })).data[0]?.id ?? '';
+
+      const afterMute = (await t.owner().notifications.list({ kind: 'core.chat.agent_reply' }))
+        .data;
+
+      expect(afterMute.some((item) => item.body === 'Muted agent reply.')).toBe(false);
+      expect(hasEmail('Muted agent reply.')).toBe(false);
+      expect(await appEventsFor(mutedId)).toEqual([]);
+    } finally {
+      await t.owner().notifications.updateSettings({ groups: { replies: 'inbox' } });
+    }
   });
 
   it('stays quiet once Settings › Chat leaves it out, and answers again once let back in', async () => {
