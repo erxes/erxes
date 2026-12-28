@@ -11,7 +11,6 @@ const test = base.extend<{ owner: Page }>({
 
     await expect(title(page, 'Choose your language')).toBeVisible();
     await use(page);
-    await page.context().close();
   },
 });
 
