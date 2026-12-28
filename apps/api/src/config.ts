@@ -46,6 +46,15 @@ const oauthApps: Record<string, { clientId: string; clientSecret: string }> = {
     : {}),
 };
 
+const oneApp =
+  env.ONE_CLIENT_ID && env.ONE_CLIENT_SECRET
+    ? {
+        clientId: env.ONE_CLIENT_ID,
+        clientSecret: env.ONE_CLIENT_SECRET,
+        permissionSet: env.ONE_PERMISSION_SET,
+      }
+    : null;
+
 const githubApp =
   env.GITHUB_APP_ID &&
   env.GITHUB_APP_SLUG &&
@@ -191,7 +200,9 @@ export const config = {
   },
   integrations: {
     oauthApps,
-    mcpOAuthApps: env.MCP_OAUTH_APPS,
+    mcpOAuthApps: { ...env.MCP_OAUTH_APPS, ...(oneApp ? { [env.ONE_API_URL]: oneApp } : {}) },
+    /** One (withone.ai) and erxes's One Connect app there; `app` null: One's hosted sign-in. */
+    one: { apiUrl: env.ONE_API_URL, mcpUrl: env.ONE_MCP_URL, app: oneApp },
     /** The GitHub App organisations connect GitHub through; null: personal tokens only. */
     githubApp,
     oauthCallbackUrl: env.INTEGRATION_OAUTH_CALLBACK_URL,

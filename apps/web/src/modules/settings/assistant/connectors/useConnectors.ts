@@ -1,9 +1,12 @@
+import type { IntegrationScope } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import type { McpProbe, McpServer } from '@erxes/core-contract/mcpServers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { paths } from '~/lib/paths';
+import { useAppliedTheme } from '~/modules/app/ThemeEffect';
 
 export const useConnectors = () => useQuery(orpc.assistant.mcpServers.queryOptions({ input: {} }));
 
@@ -31,14 +34,65 @@ export const useSignIn = (onFailed?: (reason: string) => void) => {
   );
 };
 
-export const useSyncConnector = () => {
+export const useAppCatalog = () =>
+  useQuery(orpc.assistant.mcpApps.queryOptions({ input: {}, staleTime: Infinity }));
+
+/** The connectors that carry apps such as Gmail, not an MCP server the member added by address. */
+export const appServers = (servers: McpServer[], appsUrl: string) =>
+  servers.filter(({ url, auth }) => url === appsUrl && auth === 'oauth');
+
+/** Sends the member to sign in to one app, for themselves or the organisation. */
+export const useConnectApp = (
+  scope: IntegrationScope,
+  { onFailed, onStart }: { onFailed?: (reason: string) => void; onStart?: () => void } = {},
+) => {
+  const theme = useAppliedTheme();
+  const client = useQueryClient();
+  const { onError, refresh } = useHandlers();
+
+  return useMutation({
+    mutationFn: async ({ app, returnTo }: { app: string; returnTo?: string }) => {
+      const { data, appsUrl } = await client.query(
+        orpc.assistant.mcpServers.queryOptions({ input: {} }),
+      );
+
+      const held = appServers(data, appsUrl).filter((server) => server.scope === scope);
+
+      const server =
+        held.find(({ apps }) => apps.some(({ slug }) => slug === app)) ??
+        held[0] ??
+        (await orpc.assistant.addMcpServer.call({ url: appsUrl, scope, auth: 'oauth' }));
+
+      return orpc.assistant.authorizeMcpServer.call({
+        id: server.id,
+        openApp: app,
+        theme,
+        returnTo: returnTo ?? `${paths.settings.assistantConnectors}?app=${app}`,
+      });
+    },
+    onSuccess: ({ url }) => {
+      onStart?.();
+      window.location.assign(url);
+    },
+    onError: onFailed ? told(onFailed) : onError,
+    onSettled: refresh,
+  });
+};
+
+/** Reads a connector again, and says how many of what its row lists it found. */
+export const useSyncConnector = (lists: 'apps' | 'tools') => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { onError, refresh, toast } = useHandlers();
 
   return useMutation(
     orpc.assistant.syncMcpServer.mutationOptions({
       onSuccess: async (server) => {
-        toast({ title: t('synced', '{{count}} tools', { count: server.tools.length }) });
+        toast({
+          title:
+            lists === 'apps'
+              ? t('synced-apps', '{{count}} apps', { count: server.apps.length })
+              : t('synced', '{{count}} tools', { count: server.tools.length }),
+        });
         await refresh();
       },
       onError: async (error) => {

@@ -2,7 +2,9 @@ import { IconPlugConnected } from '@tabler/icons-react';
 import { cn } from 'erxes-ui';
 import { useState } from 'react';
 
-const SAFE_ICON = /^data:image\/(png|jpeg|webp|gif|x-icon);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** A picture core read itself, or an app's logo on the one host they come from. */
+const SAFE_ICON =
+  /^(data:image\/(png|jpeg|webp|gif|x-icon);base64,[A-Za-z0-9+/]+={0,2}|https:\/\/assets\.withone\.ai\/connectors\/[\w.-]+\.svg)$/;
 
 const FRAME = {
   xs: 'size-4 rounded-sm p-px',
@@ -37,7 +39,7 @@ export const ConnectorIcon = ({
       data-connector-icon={shown ? 'logo' : 'fallback'}
       className={cn(
         'inline-grid shrink-0 place-items-center overflow-hidden border',
-        shown ? 'bg-background' : 'bg-muted',
+        shown ? 'bg-white' : 'bg-muted',
         FRAME[size],
         className,
       )}

@@ -1,16 +1,22 @@
 import type { McpServerChanges } from '@erxes/core-contract/mcpServers';
-import type { Client } from '@modelcontextprotocol/client';
 import { type McpTool, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { recordAudit } from '~/modules/audit/audit.service';
-import { type Loaded, lockedServer, markNeedsAuth, withServer } from './connection';
+import { connectedApps, savedApps } from './apps';
+import {
+  type Loaded,
+  lockedServer,
+  markNeedsAuth,
+  withCredentials,
+  withServer,
+} from './connection';
 import { authHeaders, type Sealed, saveSealed, type ServerRow } from './credentials';
 import { discoverMcpIcon } from './icon';
 import { inspect, oauthMetaFor, sealedOf } from './mcpServers.service';
 import { serverMcpClient } from './oauth';
 import { editableServer, visibleServer } from './queries';
-import { listTools, McpAuthError, McpReachError, type ServerInfo, serverInfoOf } from './remote';
+import { McpAuthError, McpReachError, readServer, type ServerInfo } from './remote';
 
 type Row = Partial<Omit<ServerRow, 'id' | 'orgId'>>;
 
@@ -47,8 +53,9 @@ const saveChanges = (id: string, plan: (before: ServerRow) => Write | null) =>
     return visibleServer(tx, id);
   });
 
-const synced = (tools: McpTool[]) => ({
+const synced = ({ tools, instructions }: { tools: McpTool[]; instructions: string | null }) => ({
   tools,
+  instructions,
   toolsSyncedAt: new Date(),
   lastError: null,
   status: 'active' as const,
@@ -75,6 +82,8 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
         oauthMeta: meta,
         status: 'needs_auth' as const,
         tools: [],
+        instructions: null,
+        apps: [],
       },
       sealed: serverMcpClient(meta) ? {} : { clientSecret },
     };
@@ -105,9 +114,9 @@ const keyChanges = async (loaded: Loaded, input: McpServerChanges, url: string) 
   const found = await inspect({ url, headers: authHeaders(auth, sealed) });
 
   return {
-    row: { url, auth, ...synced(found.tools) },
+    row: { url, auth, apps: [], ...synced(found) },
     sealed: given || auth !== row.auth ? sealed : null,
-    info: found.serverInfo,
+    info: found.info,
   };
 };
 
@@ -134,11 +143,6 @@ export const updateServer = async (input: McpServerChanges) => {
       : { row: { ...name, ...changes.row, ...icon }, sealed: changes.sealed },
   );
 };
-
-const fetched = async (client: Client) => ({
-  tools: await listTools(client),
-  info: serverInfoOf(client),
-});
 
 const iconFor = async (row: ServerRow, info: ServerInfo | null) =>
   row.iconUrl ? {} : { iconUrl: await discoverMcpIcon(row.url, info) };
@@ -171,13 +175,19 @@ export const syncServer = async (id: string) => {
     throw fail('NOT_SET_UP', 'Sign in to this server first');
   }
 
-  const { tools, info } = await withServer(requestOrgId(), loaded, fetched).catch(
-    (error: unknown) => failSync(row, error),
+  const found = await withServer(requestOrgId(), loaded, readServer).catch((error: unknown) =>
+    failSync(row, error),
   );
 
-  const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
+  const [icon, apps] = await Promise.all([
+    iconFor(row, found.info),
+    savedApps(row, () =>
+      withCredentials(requestOrgId(), loaded, ({ sealed }) => connectedApps(sealed)),
+    ),
+  ]);
 
-  const changes = { ...synced(tools), ...kept, ...(await iconFor(row, info)) };
+  const kept = row.status === 'disabled' ? { status: 'disabled' as const } : {};
+  const changes = { ...synced(found), ...kept, ...icon, ...apps };
 
   return saveChanges(id, (before) =>
     before.url !== row.url || before.auth !== row.auth ? null : { row: changes, sealed: null },

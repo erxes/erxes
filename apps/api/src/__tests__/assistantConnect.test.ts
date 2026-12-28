@@ -34,6 +34,9 @@ const Connectable = z.strictObject({
       toolsCount: z.number(),
     }),
   ),
+  apps: z.array(
+    z.strictObject({ key: z.string(), name: z.string(), connected: z.array(z.string()) }),
+  ),
 });
 
 const callThen =
@@ -103,7 +106,13 @@ describe('assistant: what the member can connect', { timeout: 120_000 }, () => {
     );
     expect(sent).not.toContain(BEARER);
     expect(sent).not.toContain(KEY);
-    expect(sent).not.toMatch(/callbackUrl|clientId|clientSecret|secretId|oauthMeta/);
+    expect(listed.apps).toEqual(
+      expect.arrayContaining([
+        { key: 'gmail', name: 'Gmail', connected: [] },
+        { key: 'slack', name: 'Slack', connected: [] },
+      ]),
+    );
+    expect(sent).not.toMatch(/callbackUrl|clientId|clientSecret|secretId|oauthMeta|connectKey/);
   });
 
   it('tests an MCP server for the agent: the ways that work, and why sign-in was refused', async () => {

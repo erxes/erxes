@@ -7,6 +7,14 @@ import { reachableServers } from './access';
 import { loadServer, markNeedsAuth, withServer } from './connection';
 import { McpAuthError, McpReachError } from './remote';
 
+const FEW_TOOLS = 5;
+
+const NOTE_CHARS = 350;
+
+const NOTES_CHARS = 2000;
+
+const MAX_APPS = 40;
+
 export interface McpProcedure extends ApiProcedure {
   serverId: string;
   serverName: string;
@@ -19,11 +27,16 @@ const reachable = (tx: Db) =>
       id: mcpServers.id,
       name: mcpServers.name,
       slug: mcpServers.slug,
+      ownerId: mcpServers.ownerId,
       tools: mcpServers.tools,
+      instructions: mcpServers.instructions,
+      apps: mcpServers.apps,
     })
     .from(mcpServers)
     .where(reachableServers())
     .orderBy(asc(mcpServers.name));
+
+type ReachableServer = Awaited<ReturnType<typeof reachable>>[number];
 
 export const mcpProcedures = async (tx: Db): Promise<McpProcedure[]> =>
   (await reachable(tx)).flatMap((server) =>
@@ -42,14 +55,34 @@ export const mcpProcedures = async (tx: Db): Promise<McpProcedure[]> =>
     })),
   );
 
+/** How to use a server: its own instructions, or its tools when they are few enough to name. */
+const noteOf = ({ slug, instructions, tools }: ReachableServer) => {
+  const named = tools.length <= FEW_TOOLS ? tools : [];
+
+  const note =
+    instructions ??
+    named.map(({ name, description }) => `${name}: ${description ?? 'no description'}`).join('; ');
+
+  return note ? [`- ${slug}: ${note.replace(/\s+/g, ' ').slice(0, NOTE_CHARS)}`] : [];
+};
+
 export const connectedMcpLine = async (tx: Db) => {
   const servers = await reachable(tx);
 
   if (!servers.length) return null;
 
-  const names = servers.map((server) => `${server.name} (${server.tools.length})`).join(', ');
+  const names = servers
+    .map(({ name, slug, ownerId, tools, apps }) => {
+      const whose = ownerId ? "the member's own" : "the organisation's";
+      const reaches = apps.slice(0, MAX_APPS).map((app) => app.name);
 
-  return `Connected MCP tools: ${names}. Find them with searchApi; they are named mcp:<connector>:<tool>.`;
+      return `${reaches.join(', ') || name} (${slug}, ${whose}, ${tools.length} tools)`;
+    })
+    .join(', ');
+
+  const notes = servers.flatMap(noteOf).join('\n').slice(0, NOTES_CHARS);
+
+  return `Connected MCP tools: ${names}. Find them with searchApi; they are named mcp:<connector>:<tool>.${notes ? `\n${notes}` : ''}`;
 };
 
 const failed = async (orgId: string, entry: McpProcedure, auth: string, error: unknown) => {

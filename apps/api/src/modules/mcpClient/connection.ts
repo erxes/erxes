@@ -1,12 +1,34 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { type Db, mcpServers, withOrg } from '@erxes/core-db';
-import type { Client } from '@modelcontextprotocol/client';
-import { eq, sql } from 'drizzle-orm';
+import { type Client, OAuthError, OAuthErrorCode } from '@modelcontextprotocol/client';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { notFound } from '~/http/errors';
-import { authHeaders, readSealed, type Sealed, saveSealed, type ServerRow } from './credentials';
-import { refreshTokens } from './oauth';
+import { logger } from '~/logger';
+import {
+  authHeaders,
+  claimsOf,
+  readSealed,
+  type Sealed,
+  saveSealed,
+  type ServerRow,
+} from './credentials';
+import { REFRESH_TIMEOUT_MS, refreshTokens } from './oauth';
 import { McpAuthError, McpReachError, withClient } from './remote';
 
+const log = logger.child({ component: 'mcp-connection' });
+
+/** The one answer that ends a sign-in; after any other its tokens stay and the next call retries. */
+const REVOKED: string = OAuthErrorCode.InvalidGrant;
+
 const REFRESH_MARGIN_SECONDS = 60;
+
+/** Outlives the slowest refresh, so a lease that ran out means its server stopped. */
+const LEASE_SECONDS = (REFRESH_TIMEOUT_MS / 1000) * 2;
+
+const WAIT_MS = 250;
+
+/** Long enough to take over from a server that stopped while it refreshed. */
+const MAX_WAITS = ((LEASE_SECONDS + 5) * 1000) / WAIT_MS;
 
 export interface Loaded {
   row: ServerRow;
@@ -34,35 +56,102 @@ export const lockedServer = async (tx: Db, id: string) => {
   return locked;
 };
 
-const due = ({ row, sealed }: Loaded) =>
-  row.auth === 'oauth' &&
-  Boolean(sealed.refreshToken) &&
-  sealed.expiresAt !== undefined &&
-  sealed.expiresAt - REFRESH_MARGIN_SECONDS < Date.now() / 1000;
+/** When a refresh token stops working, where it says so. */
+const refreshEnds = (refreshToken: string) => claimsOf(refreshToken)?.exp ?? Infinity;
 
-const renew = async (orgId: string, { row, sealed }: Loaded): Promise<Loaded> => {
-  const { refreshToken } = sealed;
+/** Whether a sign-in ends within `seconds` unless it is renewed, while it still can be. */
+export const endsWithin = ({ refreshToken, expiresAt = Infinity }: Sealed, seconds: number) => {
+  if (!refreshToken) return false;
 
-  if (!row.oauthMeta || !refreshToken) throw new McpAuthError(null);
+  const now = Date.now() / 1000;
+  const ends = refreshEnds(refreshToken);
 
-  const next = await refreshTokens(row.oauthMeta, { ...sealed, refreshToken }).catch(() => {
-    throw new McpAuthError(null);
+  // Nothing left to renew with: the access token works until its own end.
+  if (ends <= now) return expiresAt < now + REFRESH_MARGIN_SECONDS;
+
+  return Math.min(expiresAt, ends) < now + seconds;
+};
+
+/** The credentials another caller renewed meanwhile, the lease to renew them, or neither yet. */
+const leaseRefresh = (orgId: string, used: Loaded) =>
+  withOrg(orgId, async (tx) => {
+    const row = await lockedServer(tx, used.row.id);
+    const sealed = await readSealed(tx, row.secretId);
+
+    if (sealed.accessToken !== used.sealed.accessToken) return { renewed: { row, sealed } };
+
+    const { refreshToken } = sealed;
+
+    if (!row.oauthMeta || !refreshToken || refreshEnds(refreshToken) <= Date.now() / 1000) {
+      throw new McpAuthError(null);
+    }
+
+    const leased = await tx
+      .update(mcpServers)
+      .set({ refreshLeaseUntil: sql`now() + make_interval(secs => ${LEASE_SECONDS})` })
+      .where(
+        and(
+          eq(mcpServers.id, row.id),
+          or(isNull(mcpServers.refreshLeaseUntil), lt(mcpServers.refreshLeaseUntil, sql`now()`)),
+        ),
+      )
+      .returning({ id: mcpServers.id });
+
+    return leased.length ? { lease: { meta: row.oauthMeta, sealed, refreshToken } } : null;
   });
 
-  return withOrg(orgId, async (tx) => {
-    const locked = await lockedServer(tx, row.id);
-    const current = await readSealed(tx, locked.secretId);
+/** Ends the lease, saving `next` unless a new sign-in replaced the tokens it came from. */
+const endLease = (orgId: string, id: string, spent: string, next: Sealed | null) =>
+  withOrg(orgId, async (tx): Promise<Loaded> => {
+    const row = await lockedServer(tx, id);
+    const current = await readSealed(tx, row.secretId);
+    const saved = next && current.refreshToken === spent ? next : null;
 
-    if (current.refreshToken !== refreshToken) return { row: locked, sealed: current };
+    if (saved) await saveSealed(tx, saved, row.secretId);
 
-    await saveSealed(tx, next, locked.secretId);
     await tx
       .update(mcpServers)
-      .set({ updatedAt: sql`now()` })
-      .where(eq(mcpServers.id, row.id));
+      .set({ refreshLeaseUntil: null, ...(saved ? { updatedAt: sql`now()` } : {}) })
+      .where(eq(mcpServers.id, id));
 
-    return { row: locked, sealed: next };
+    return { row, sealed: saved ?? current };
   });
+
+/**
+ * Fresh credentials for a server that refused `used`. A refresh token works once, and a second use
+ * can end the whole sign-in, so a lease on the row lets one caller of any process spend it; the
+ * rest wait for what it saves. No transaction is open while the sign-in service answers.
+ */
+export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Promise<Loaded> => {
+  const { id } = used.row;
+  const turn = await leaseRefresh(orgId, used);
+
+  if (turn?.renewed) return turn.renewed;
+
+  if (!turn) {
+    if (waits <= 0) throw new McpReachError('Its sign-in is still being renewed; try again');
+
+    await sleep(WAIT_MS);
+
+    return renew(orgId, used, waits - 1);
+  }
+
+  const { meta, sealed, refreshToken } = turn.lease;
+
+  const { next, error } = await refreshTokens(meta, { ...sealed, refreshToken }).then(
+    (fresh) => ({ next: fresh, error: null }),
+    (failure: unknown) => ({ next: null, error: failure }),
+  );
+
+  const current = await endLease(orgId, id, refreshToken, next);
+
+  if (next || current.sealed.refreshToken !== refreshToken) return current;
+
+  if (error instanceof OAuthError && error.code === REVOKED) throw new McpAuthError(null);
+
+  log.warn({ err: error, mcpServerId: id }, 'an MCP sign-in could not be renewed');
+
+  throw new McpReachError('Its sign-in service could not renew the sign-in; try again shortly');
 };
 
 export const markNeedsAuth = (orgId: string, id: string, message: string) =>
@@ -73,10 +162,8 @@ export const markNeedsAuth = (orgId: string, id: string, message: string) =>
       .where(eq(mcpServers.id, id)),
   );
 
-const endpointOf = ({ row, sealed }: Loaded) => ({
-  url: row.url,
-  headers: authHeaders(row.auth, sealed),
-});
+export const openServer = <T>({ row, sealed }: Loaded, run: (client: Client) => Promise<T>) =>
+  withClient({ url: row.url, headers: authHeaders(row.auth, sealed) }, run);
 
 const CALLS_PER_ORG = 5;
 
@@ -101,21 +188,22 @@ const held = async <T>(orgId: string, run: () => Promise<T>) => {
   }
 };
 
-const reachServer = async <T>(
+/** Runs a call with a server's credentials, renewed first when due and once when refused. */
+export const withCredentials = async <T>(
   orgId: string,
   loaded: Loaded,
-  run: (client: Client) => Promise<T>,
+  run: (current: Loaded) => Promise<T>,
 ): Promise<T> => {
-  const current = due(loaded) ? await renew(orgId, loaded) : loaded;
+  const current = endsWithin(loaded.sealed, REFRESH_MARGIN_SECONDS)
+    ? await renew(orgId, loaded)
+    : loaded;
 
   try {
-    return await withClient(endpointOf(current), run);
+    return await run(current);
   } catch (error) {
-    const retry = error instanceof McpAuthError && current.row.auth === 'oauth';
+    if (!(error instanceof McpAuthError) || !current.sealed.refreshToken) throw error;
 
-    if (!retry || !current.sealed.refreshToken) throw error;
-
-    return withClient(endpointOf(await renew(orgId, current)), run);
+    return run(await renew(orgId, current));
   }
 };
 
@@ -123,4 +211,5 @@ export const withServer = <T>(
   orgId: string,
   loaded: Loaded,
   run: (client: Client) => Promise<T>,
-): Promise<T> => held(orgId, () => reachServer(orgId, loaded, run));
+): Promise<T> =>
+  held(orgId, () => withCredentials(orgId, loaded, (current) => openServer(current, run)));

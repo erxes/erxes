@@ -22,6 +22,9 @@ const STATE_MINUTES = 15;
 
 const fetchFn = fetchOutbound({ timeoutMs: 15_000, maxBytes: 1_000_000 });
 
+/** The longest a refresh may take, from the request to the answer's last byte. */
+export const REFRESH_TIMEOUT_MS = 30_000;
+
 const State = z.object({
   orgId: z.string(),
   userId: z.string(),
@@ -166,6 +169,7 @@ export const authorizationUrl = (
   meta: McpOAuthMeta & { clientId: string },
   redirectUri: string,
   state: State,
+  extra: Record<string, string>,
 ) => {
   const url = new URL(meta.authorizationEndpoint);
 
@@ -178,6 +182,7 @@ export const authorizationUrl = (
     code_challenge_method: 'S256',
     ...(meta.scopes.length ? { scope: meta.scopes.join(' ') } : {}),
     ...(meta.resource ? { resource: meta.resource } : {}),
+    ...extra,
   }).forEach(([name, value]) => url.searchParams.set(name, value));
 
   return url.toString();
@@ -248,7 +253,8 @@ export const refreshTokens = async (
     clientInformation: clientOf(meta, sealed),
     refreshToken: sealed.refreshToken,
     ...(meta.resource ? { resource: meta.resource } : {}),
-    fetchFn,
+    fetchFn: (url, init) =>
+      fetchFn(url, { ...init, signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) }),
   });
 
   return sealedFrom(tokens, sealed);

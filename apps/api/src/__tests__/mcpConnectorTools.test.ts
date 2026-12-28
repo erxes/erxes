@@ -68,10 +68,35 @@ describe('The assistant calls connected MCP servers’ tools', { timeout: 300_00
         : { text: 'Found.' },
     );
 
-    expect(systemOf(model.chats().at(-1) ?? { model: '', messages: [] })).toContain(
-      'Connected MCP tools: Shared (2), Weather (2)',
+    const prompt = systemOf(model.chats().at(-1) ?? { model: '', messages: [] });
+
+    expect(prompt).toContain(
+      "Connected MCP tools: Shared (shared, the organisation's, 2 tools), Weather (weather, the member's own, 2 tools)",
+    );
+    expect(prompt).toContain(
+      '- weather: get_weather: The weather in a city; add_note: Saves a note',
     );
     expect(model.lastToolResult()).toContain('"procedure":"mcp:weather:get_weather"');
+
+    mcp.setInstructions('Pass the city name in English.');
+
+    try {
+      await t.owner().assistant.syncMcpServer({ id: shared });
+      await ask(t.member(), (request) =>
+        lastToolResult(request) === null
+          ? { tool: 'searchApi', input: { query: 'weather' } }
+          : { text: 'Found.' },
+      );
+
+      const withGuide = systemOf(model.chats().at(-1) ?? { model: '', messages: [] });
+
+      expect(withGuide).toContain(
+        "Connected MCP tools: Shared (shared, the organisation's, 2 tools), Weather (weather, the member's own, 2 tools)",
+      );
+      expect(withGuide).toContain('- shared: Pass the city name in English.');
+    } finally {
+      mcp.setInstructions(undefined);
+    }
   });
 
   it('calls a tool on the member’s own server with its token', async () => {

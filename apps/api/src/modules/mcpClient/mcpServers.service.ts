@@ -16,15 +16,21 @@ import { fixedWindow } from '~/http/rateLimit';
 import { lockKeys } from '~/lib/locks';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { ownerFor } from './access';
+import { POPULAR_APPS } from './apps';
 import { authHeaders, type Sealed, saveSealed } from './credentials';
 import { callbackUrl, discoverOAuth, serverMcpClient } from './oauth';
+import { appsNameAt, oneAppMeta, oneMcpUrl } from './oneConnect';
 import { editableServer, freeSlug, listed, nameFrom, reached, visibleServer } from './queries';
 import { type SignInTest, signInRefused, testSignIn } from './registeredApp';
 import { discoverMcpIcon } from './icon';
-import { type Endpoint, knock, listTools, serverInfoOf, serverNameOf, withClient } from './remote';
+import { type Endpoint, knock, readServer, serverNameOf, withClient } from './remote';
 
 export const listServers = () =>
-  withOrg(requestOrgId(), async (tx) => ({ data: await listed(tx) }));
+  withOrg(requestOrgId(), async (tx) => ({
+    data: await listed(tx),
+    appsUrl: oneMcpUrl(),
+    popularApps: POPULAR_APPS,
+  }));
 
 export const getServer = (id: string) => withOrg(requestOrgId(), (tx) => visibleServer(tx, id));
 
@@ -37,18 +43,10 @@ const knocked = async (url: string) => {
   return answer;
 };
 
-export const inspect = (endpoint: Endpoint) =>
-  reached(() =>
-    withClient(endpoint, async (client) => {
-      const serverInfo = serverInfoOf(client);
+export const inspect = (endpoint: Endpoint) => reached(() => withClient(endpoint, readServer));
 
-      return {
-        serverName: serverNameOf(serverInfo),
-        serverInfo,
-        tools: await listTools(client),
-      };
-    }),
-  );
+const signInMeta = async (url: string, wwwAuthenticate: string | null) =>
+  oneAppMeta(url) ?? discoverOAuth(url, wwwAuthenticate);
 
 const BEARER_SCHEME = /(?:^|,\s*)bearer(?:\s|$)/i;
 
@@ -106,7 +104,7 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
 
   const base = {
     url,
-    serverName: null,
+    serverName: appsNameAt(url),
     tools: [],
     oauth: null,
     callbackUrl: await withOrg(requestOrgId(), callbackUrl),
@@ -117,16 +115,16 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
 
     return {
       ...base,
-      serverName: found.serverName,
+      serverName: serverNameOf(found.info),
       tools: found.tools,
-      iconUrl: await discoverMcpIcon(url, found.serverInfo),
+      iconUrl: await discoverMcpIcon(url, found.info),
       auth: 'none',
       authMethods: ['none'],
     };
   }
 
   const [meta, iconUrl] = await Promise.all([
-    discoverOAuth(url, answer.wwwAuthenticate),
+    signInMeta(url, answer.wwwAuthenticate),
     discoverMcpIcon(url),
   ]);
 
@@ -156,7 +154,7 @@ export const sealedOf = (input: Pick<NewMcpServer, 'auth' | 'bearerToken' | 'hea
 
 export const oauthMetaFor = async (url: string, clientId: string | undefined) => {
   const answer = await knocked(url);
-  const meta = await discoverOAuth(url, answer.kind === 'auth' ? answer.wwwAuthenticate : null);
+  const meta = await signInMeta(url, answer.kind === 'auth' ? answer.wwwAuthenticate : null);
 
   if (!meta) throw fail('MCP_REFUSED', 'This server has no OAuth sign-in');
 
@@ -204,6 +202,7 @@ interface Saved {
   sealed: Sealed;
   oauthMeta: McpOAuthMeta | null;
   tools: McpTool[];
+  instructions: string | null;
   iconUrl: string | null;
 }
 
@@ -245,7 +244,7 @@ export const createServer = async (input: NewMcpServer) => {
     ]);
 
     return insertServer({
-      name: nameFrom(input.name, null, input.url),
+      name: nameFrom(input.name, appsNameAt(input.url), input.url),
       url: input.url,
       auth: 'oauth',
       status: 'needs_auth',
@@ -253,6 +252,7 @@ export const createServer = async (input: NewMcpServer) => {
       sealed: serverMcpClient(oauthMeta) ? {} : { clientSecret: input.clientSecret },
       oauthMeta,
       tools: [],
+      instructions: null,
       iconUrl,
     });
   }
@@ -261,7 +261,7 @@ export const createServer = async (input: NewMcpServer) => {
   const found = await inspect({ url: input.url, headers: authHeaders(input.auth, sealed) });
 
   return insertServer({
-    name: nameFrom(input.name, found.serverName, input.url),
+    name: nameFrom(input.name, serverNameOf(found.info), input.url),
     url: input.url,
     auth: input.auth,
     status: 'active',
@@ -269,7 +269,8 @@ export const createServer = async (input: NewMcpServer) => {
     sealed,
     oauthMeta: null,
     tools: found.tools,
-    iconUrl: await discoverMcpIcon(input.url, found.serverInfo),
+    instructions: found.instructions,
+    iconUrl: await discoverMcpIcon(input.url, found.info),
   });
 };
 
