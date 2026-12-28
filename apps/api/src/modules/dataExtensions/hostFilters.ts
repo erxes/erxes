@@ -57,7 +57,7 @@ export const hostListSource = async (client: Db, recordType: string, recordId: S
   const sides = await relationSides(client, all);
   const id = sql`${IDS}.id`;
   const computed = await computedFor(client, recordType, all, X, id);
-  const readable = await readableFields(client, all, computed.uses);
+  const readable = await readableFields(client, all, computed);
   const titles = await pluginTitles(client, readable);
   const ext = table ? qualified(table) : sql`(select null::text as record_id)`;
   const from = sql`(select ${recordId} as id) ${IDS} left join ${ext} ${X} on ${X}.record_id = ${IDS}.id${computed.join}`;

@@ -185,4 +185,47 @@ describe('chat bridges through Settings › Integrations', () => {
       t.owner().chatBridges.create({ channelId: channel.id, connectionId: theirs.id, name: 'X' }),
     ).rejects.toMatchObject({ status: 404 });
   });
+
+  it('requires integration management even for a channel owner', async () => {
+    const member = t.member();
+    const owner = t.owner();
+    const channel = await member.chat.create({ name: 'member owned' });
+    const input = { channelId: channel.id, connectionId, name: 'Org webhook' };
+
+    const denied = {
+      status: 403,
+      code: 'NOT_ALLOWED',
+      data: { permission: 'integrations.manage' },
+    };
+
+    await expect(member.chatBridges.create(input)).rejects.toMatchObject(denied);
+
+    const { id } = await owner.chatBridges.create({ ...input, direction: 'outbound' });
+
+    await expect(
+      member.chatBridges.update({ id, externalChannelId: 'elsewhere' }),
+    ).rejects.toMatchObject(denied);
+    await expect(member.chatBridges.update({ id, direction: 'both' })).rejects.toMatchObject(
+      denied,
+    );
+    await expect(member.chatBridges.test({ id })).rejects.toMatchObject(denied);
+    await expect(member.chatBridges.update({ id, status: 'paused' })).resolves.toMatchObject({
+      status: 'paused',
+    });
+    await expect(member.chatBridges.update({ id, status: 'active' })).rejects.toMatchObject(denied);
+
+    const role = await owner.roles.create({
+      name: 'Integration manager',
+      permissions: ['integrations.manage'],
+    });
+
+    await owner.users.update({ id: t.ids.member, role: role.key });
+    await expect(
+      member.chatBridges.create({ ...input, name: 'Second bridge' }),
+    ).resolves.toMatchObject({ connectionId });
+    await expect(member.chatBridges.update({ id, status: 'active' })).resolves.toMatchObject({
+      status: 'active',
+    });
+    await expect(member.chatBridges.test({ id })).resolves.toEqual({ ok: true });
+  });
 });

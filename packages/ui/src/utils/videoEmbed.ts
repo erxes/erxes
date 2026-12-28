@@ -52,7 +52,24 @@ export const parseVideoEmbedUrl = (url: string): VideoEmbedInfo | null => {
  * Extract the base so we can build a thumbnail (`/thumbnails/thumbnail.jpg`).
  */
 export const getCloudflareStreamBase = (url: string): string | null => {
-  const match = url.match(/^(https:\/\/customer-[^/]+\.cloudflarestream\.com\/[^/]+)/);
+  let parsed: URL;
 
-  return match?.[1] ?? null;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username ||
+    parsed.password ||
+    !/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(parsed.hostname)
+  ) {
+    return null;
+  }
+
+  const [, segment] = parsed.pathname.split('/');
+
+  return segment ? `${parsed.origin}/${segment}` : null;
 };

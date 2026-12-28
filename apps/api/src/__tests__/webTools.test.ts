@@ -1,8 +1,10 @@
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { config } from '~/config';
 import { publicLinkUrl } from '~/lib/outbound';
+import { getPage } from '~/modules/web/getPage';
 import { chat, resultsOf, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
 import { connectProvider, fakeModel, inSteps } from './fakeModel';
@@ -71,6 +73,15 @@ describe('web search and pages', () => {
       if (url.pathname === '/old-naadam') {
         res.writeHead(301, { location: '/naadam' });
         res.end();
+
+        return;
+      }
+
+      if (url.pathname === '/compressed' || url.pathname === '/over-limit') {
+        res.writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' });
+        res.end(
+          gzipSync(url.pathname === '/compressed' ? ARTICLE : Buffer.alloc(5 * 1024 * 1024 + 1)),
+        );
 
         return;
       }
@@ -154,6 +165,15 @@ describe('web search and pages', () => {
     );
     expect(page).toHaveProperty('content', expect.not.stringContaining('Sign in'));
     busyFirst = false;
+  });
+
+  it('reads compressed pages only within the decoded size limit', async () => {
+    const request = { accept: 'text/html' };
+
+    expect((await getPage(`${base}/compressed`, request)).text()).toBe(ARTICLE);
+    await expect(getPage(`${base}/over-limit`, request)).rejects.toMatchObject({
+      code: 'ERR_BUFFER_TOO_LARGE',
+    });
   });
 
   it('refuses a private address in production and says why a page could not be read', async () => {

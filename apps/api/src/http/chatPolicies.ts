@@ -40,15 +40,15 @@ export const CHAT_ACCESS = {
   // Members read the settings (who may create a channel); chat.manage changes them.
   'chat.settings': MEMBER,
   'chat.updateSettings': needs('chat.manage'),
-  // A channel's owners and admins (or chat.manage) bridge it, through the organisation's
-  // connections; every bridge at once is Settings › Chat's.
+  // Channel owners and admins (or chat.manage) manage its bridges; using the organisation's
+  // connections also requires the integration's permission.
   'chatBridges.connections': MEMBER,
   'chatBridges.overview': needs('chat.manage'),
   'chatBridges.list': MEMBER,
-  'chatBridges.create': MEMBER,
+  'chatBridges.create': needs('integrations.manage'),
   'chatBridges.update': MEMBER,
   'chatBridges.remove': MEMBER,
-  'chatBridges.test': MEMBER,
+  'chatBridges.test': needs('integrations.manage'),
   // A member's own categories: the service keeps each to its owner.
   'chatCategories.list': MEMBER,
   'chatCategories.create': MEMBER,

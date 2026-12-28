@@ -14,6 +14,7 @@ import { and, asc, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'd
 import { fail } from '~/http/errors';
 import { wholeList } from '~/lib/keyset';
 import { recordAudit } from '~/modules/audit/audit.service';
+import { connectable } from '~/modules/integrations/connectable';
 import { keyedOf } from '~/modules/integrations/registry';
 import { connectionKeys } from '~/modules/integrations/subscriptionState';
 import {
@@ -129,7 +130,7 @@ export const bridgesOverview = async (client: Db) => {
 };
 
 /** The connection's keys, opened, for one of the bridgeable integrations. */
-const openConnection = async (tx: Db, connectionId: string) => {
+const openConnection = async (tx: Db, connectionId: string, access: 'manage' | 'delivery') => {
   const [connection] = await tx
     .select({ key: integrationConnections.key })
     .from(integrationConnections)
@@ -139,9 +140,11 @@ const openConnection = async (tx: Db, connectionId: string) => {
   if (!connection || !isProvider(connection.key))
     throw fail('NOT_FOUND', 'Pick one of your Slack, Discord, Telegram or Webhook connections');
 
+  const integration = access === 'manage' ? connectable(connection.key) : keyedOf(connection.key);
+
   return {
     provider: connection.key,
-    keys: await connectionKeys(tx, keyedOf(connection.key), connectionId),
+    keys: await connectionKeys(tx, integration, connectionId),
   };
 };
 
@@ -195,7 +198,7 @@ export const createBridge = async ({ channelId, connectionId, ...fields }: Input
 
     if (channel.kind !== 'channel') throw fail('NOT_ALLOWED', 'Only channels are bridged');
 
-    return openConnection(tx, connectionId);
+    return openConnection(tx, connectionId, 'manage');
   });
 
   const externalChannelId =
@@ -242,9 +245,12 @@ export const updateBridge = async ({ id, ...changes }: Inputs['update']) => {
     const reachTo =
       changes.externalChannelId && changes.externalChannelId !== found.externalChannelId;
 
+    if (!reachTo && (changes.direction !== undefined || changes.status === 'active'))
+      connectable(found.provider);
+
     return {
       bridge: found,
-      keys: reachTo ? (await openConnection(tx, found.connectionId)).keys : null,
+      keys: reachTo ? (await openConnection(tx, found.connectionId, 'manage')).keys : null,
     };
   });
 
@@ -300,7 +306,7 @@ export const testBridge = async (id: string) => {
   const { bridge, keys } = await withOrg(requestOrgId(), async (tx) => {
     const found = await managedBridge(tx, id);
 
-    return { bridge: found, keys: (await openConnection(tx, found.connectionId)).keys };
+    return { bridge: found, keys: (await openConnection(tx, found.connectionId, 'manage')).keys };
   });
 
   if (bridge.direction === 'inbound')
@@ -331,4 +337,4 @@ export const testBridge = async (id: string) => {
 
 /** The connection's keys for a bridge, to send over it. */
 export const bridgeKeys = (tx: Db, bridge: Pick<Bridge, 'connectionId'>) =>
-  openConnection(tx, bridge.connectionId);
+  openConnection(tx, bridge.connectionId, 'delivery');

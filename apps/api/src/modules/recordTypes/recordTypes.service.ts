@@ -122,22 +122,25 @@ export const findRecordType = async (client: Db, type: string) => {
   return found;
 };
 
-/**
- * Throws 403 NOT_ALLOWED unless the caller may read (`read`) or change (`update`) the type's
- * records: a member whose role holds the type's permission, or the plugin that keeps them.
- * Their Data Extensions values follow the same rights.
- */
-export const assertRecordRight = (recordType: ExtendableRecordType, right: 'read' | 'update') => {
+/** Whether a member or the plugin that keeps a type may read or change its records. */
+export const canRecordRight = (recordType: ExtendableRecordType, right: 'read' | 'update') => {
   const action = right === 'read' ? recordType.permission : recordType.updatePermission;
   const who = caller();
 
-  if (who.type === 'plugin') {
-    if (who.plugin === recordType.plugin) return;
+  if (who.type === 'plugin') return who.plugin === recordType.plugin;
 
+  return who.type === 'user' && (action === null || can(who, action));
+};
+
+/** Throws 403 NOT_ALLOWED unless the caller may read or change the type's records. */
+export const assertRecordRight = (recordType: ExtendableRecordType, right: 'read' | 'update') => {
+  if (canRecordRight(recordType, right)) return;
+
+  if (caller().type === 'plugin') {
     throw fail('NOT_ALLOWED', `Only ${recordType.plugin ?? 'core'} reads ${recordType.type} here`);
   }
 
-  if (who.type === 'user' && (action === null || can(who, action))) return;
+  const action = right === 'read' ? recordType.permission : recordType.updatePermission;
 
   throw fail('NOT_ALLOWED', `You need the ${action ?? 'member'} permission`, {
     permission: action ?? 'member',

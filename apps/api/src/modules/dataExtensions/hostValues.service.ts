@@ -89,7 +89,7 @@ const readValues = async (
   const ids = [...new Set(input.recordIds)];
   const id = sql`${IDS}.id`;
   const computed = await computedFor(client, input.recordType, all, T, id);
-  const fields = everything ? all : await readableFields(client, all, computed.uses);
+  const fields = everything ? all : await readableFields(client, all, computed);
 
   if (!from) {
     return ids.map((recordId) => ({

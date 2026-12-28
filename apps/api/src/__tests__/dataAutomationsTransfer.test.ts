@@ -149,4 +149,63 @@ describe('Data Extensions fields in automations, imports and exports', { timeout
       ['Bat', 'gold', '1500'],
     ]);
   });
+
+  it('renders linked formulas and rollups in automation templates', async () => {
+    const owner = t.owner();
+    const recordType = 'core.customer';
+
+    await owner.dataFields.relate({
+      recordType,
+      key: 'employer',
+      label: 'Employer',
+      targetRecordType: 'core.company',
+      kind: 'manyToOne',
+      inverseKey: 'employees',
+      inverseLabel: 'Employees',
+    });
+    await owner.dataFields.create({
+      recordType,
+      key: 'employerName',
+      label: 'Employer name',
+      type: 'formula',
+      settings: { formula: { expression: '{employer.primaryName}' } },
+    });
+    await owner.dataFields.create({
+      recordType,
+      key: 'employerCount',
+      label: 'Employer count',
+      type: 'rollup',
+      settings: { rollup: { relation: 'employer', op: 'count' } },
+    });
+
+    const company = await owner.companies.create({ primaryName: 'Acme' });
+
+    const { id: customerId } = await owner.customers.create({
+      firstName: 'Nora',
+      values: { employer: company.id },
+    });
+
+    const id = await t.active('Linked employer fields', {
+      trigger: { kind: 'manual', audience: { type: 'customer' } },
+      steps: [
+        {
+          id: 'note',
+          type: 'action',
+          action: 'core.note.add',
+          input: { body: '{{subject.data.employerName}} ({{subject.data.employerCount}})' },
+        },
+      ],
+    });
+
+    await owner.automations.start({ id, subjects: [customerId] });
+    await settle();
+
+    const { data } = await owner.activities.list({
+      targetType: 'customer',
+      targetId: customerId,
+      kind: 'notes',
+    });
+
+    expect(data.map((item) => item.note?.body)).toContain('Acme (1)');
+  });
 });

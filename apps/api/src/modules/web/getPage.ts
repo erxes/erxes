@@ -9,7 +9,7 @@ const MAX_BYTES = 5 * 1024 * 1024;
 
 const REDIRECTS = 5;
 
-const INFLATE: Record<string, (body: Buffer) => Buffer> = {
+const INFLATE: Record<string, (body: Buffer, options: { maxOutputLength: number }) => Buffer> = {
   gzip: gunzipSync,
   'x-gzip': gunzipSync,
   br: brotliDecompressSync,
@@ -22,7 +22,7 @@ const header = (value: string | string[] | undefined) =>
 const inflated = (body: Buffer, encoding: string) => {
   const inflate = INFLATE[encoding.trim().toLowerCase()];
 
-  return inflate ? inflate(body) : body;
+  return inflate ? inflate(body, { maxOutputLength: MAX_BYTES }) : body;
 };
 
 const charsetOf = (type: string, head: string) =>
