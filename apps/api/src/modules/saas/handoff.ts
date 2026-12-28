@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { config } from '~/config';
 import { sha256 } from '~/lib/crypto';
 import { fail } from '~/http/errors';
+import { publishMemberEvents } from '~/modules/users/memberEvents';
 import { recordAudit } from '~/modules/audit/audit.service';
 import { asMember } from '~/modules/auth/account.service';
 import { subdomainFromHost } from '~/modules/auth/auth.service';
@@ -69,7 +70,7 @@ export const redeemHandoff = async (token: string, host: string | undefined) => 
 
   const [user] = await withOrg(orgId, (tx) =>
     tx
-      .select({ id: users.id, role: users.role, status: users.status })
+      .select({ id: users.id, role: users.role, status: users.status, kind: users.kind })
       .from(users)
       .where(
         and(
@@ -93,15 +94,17 @@ export const redeemHandoff = async (token: string, host: string | undefined) => 
         .set({ status: 'active', updatedAt: sql`now()` })
         .where(eq(users.id, user.id));
 
-    await runAs(asMember(user), () =>
-      recordAudit(tx, {
+    await runAs(asMember(user), async () => {
+      await recordAudit(tx, {
         action: 'auth.signed_in',
         targetType: 'user',
         targetId: user.id,
         targetLabel: email,
         metadata: { method: 'erxes_io' },
-      }),
-    );
+      });
+
+      if (user.status === 'invited') await publishMemberEvents(tx, 'updated', [user], ['status']);
+    });
   });
 
   return { orgId, userId: user.id };
