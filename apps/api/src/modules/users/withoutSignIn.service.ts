@@ -117,6 +117,8 @@ export const stopSignIn = async (target: UserRow) => {
         canSignIn: false,
         ...(target.status === 'invited' ? { status: 'active' as const } : {}),
         passwordHash: null,
+        // Their password goes on opening the apps they use, and nothing else.
+        appPasswordHash: sql`coalesce(${users.passwordHash}, ${users.appPasswordHash})`,
         totpSecretId: null,
         totpPendingSecretId: null,
         totpEnabledAt: null,
@@ -139,18 +141,31 @@ export const stopSignIn = async (target: UserRow) => {
   return row;
 };
 
+/** What a plugin whose app signs members in (`users:app_sign_in`) keeps in step for all of them. */
+const SHARED_FIELDS = new Set(['fullName', 'firstName', 'lastName', 'phone', 'employeeId']);
+
 /**
  * A plugin (`users:write`) changes members who don't sign in, never their role: it can't reach
- * an account that signs in. The organisation's team lock keeps it in line with members' changes.
+ * an account that signs in, but for the profile (`fields`) an app that signs them in shares. The
+ * organisation's team lock keeps it in line with members' changes.
  */
-export const asPlugin = async <T>(id: string, fn: (target: UserRow) => Promise<T>) => {
+export const asPlugin = async <T>(
+  id: string,
+  fn: (target: UserRow) => Promise<T>,
+  fields?: string[],
+) => {
   const tx = db();
 
   await lockOrganization(tx);
 
   const target = await findUser(tx, id, true);
 
-  if (target.canSignIn || target.kind === 'agent') {
+  const shared =
+    fields?.every((field) => SHARED_FIELDS.has(field)) &&
+    caller('plugin').scopes.includes('users:app_sign_in') &&
+    !target.isSupport;
+
+  if ((target.canSignIn && !shared) || target.kind === 'agent') {
     throw fail('NOT_ALLOWED', 'Plugins change only the members who don’t sign in');
   }
 

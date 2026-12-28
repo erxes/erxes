@@ -4608,6 +4608,46 @@
         }
       }
     },
+    "checkMemberPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugins/member-sign-in"
+        }
+      }
+    },
+    "memberSignIn": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "GET",
+          "path": "/plugins/member-sign-in/{userId}"
+        }
+      }
+    },
+    "setMemberPassword": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "PUT",
+          "path": "/plugins/member-sign-in/{userId}/password"
+        }
+      }
+    },
+    "sendMemberPasswordReset": {
+      "~orpc": {
+        "errorMap": {},
+        "meta": {},
+        "route": {
+          "method": "POST",
+          "path": "/plugins/member-sign-in/{userId}/password-reset"
+        }
+      }
+    },
     "callToken": {
       "~orpc": {
         "errorMap": {},

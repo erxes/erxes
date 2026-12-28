@@ -4,12 +4,15 @@ import { Badge, Button, Input, Spinner, TextOverflowTooltip, toast } from 'erxes
 import { type ChangeEvent, type KeyboardEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import type { User } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
+import { MemberRecordSwitches } from '~/modules/settings/team-members/invite/MemberRecordSwitches';
+import { useMemberRecords } from '~/modules/settings/team-members/invite/useMemberRecords';
 import { ONBOARDING_NS } from '../i18n';
 
 const emailSchema = z.email();
 
-const useInviteEmails = (onSent: (emails: string[]) => void) => {
+const useInviteEmails = (onSent: (emails: string[], users: User[]) => void) => {
   const client = useQueryClient();
   const { t } = useTranslation(ONBOARDING_NS);
 
@@ -18,8 +21,8 @@ const useInviteEmails = (onSent: (emails: string[]) => void) => {
       Promise.all(
         emails.map((email) =>
           orpc.users.invite.call({ email }).then(
-            () => ({ email, error: null }),
-            (error: unknown) => ({ email, error }),
+            (user) => ({ email, user, error: null }),
+            (error: unknown) => ({ email, user: null, error }),
           ),
         ),
       ),
@@ -30,7 +33,10 @@ const useInviteEmails = (onSent: (emails: string[]) => void) => {
 
       if (sent.length) {
         toast({ title: t('invite-sent', { count: sent.length }), variant: 'success' });
-        onSent(sent);
+        onSent(
+          sent,
+          outcomes.flatMap(({ user }) => user ?? []),
+        );
       }
 
       if (firstFailure) {
@@ -154,7 +160,13 @@ const EmailChips = ({
 export const InviteCard = () => {
   const { t } = useTranslation(ONBOARDING_NS);
   const chips = useEmailChips();
-  const invite = useInviteEmails(chips.removeSent);
+  const records = useMemberRecords();
+
+  const invite = useInviteEmails((emails, users) => {
+    chips.removeSent(emails);
+    void records.addAll(users);
+  });
+
   const errorId = useId();
 
   const send = () => {
@@ -188,6 +200,7 @@ export const InviteCard = () => {
           </p>
         )}
         {chips.emails.length > 0 && <EmailChips emails={chips.emails} onRemove={chips.remove} />}
+        <MemberRecordSwitches places={records.places} set={records.set} />
         <Button
           type="button"
           variant="secondary"

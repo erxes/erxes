@@ -1562,6 +1562,13 @@
       "when": 1798349337173,
       "tag": "0222_plugin_job_group",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1798357453332,
+      "tag": "0223_closed_zombie",
+      "breakpoints": true
     }
   ]
 }

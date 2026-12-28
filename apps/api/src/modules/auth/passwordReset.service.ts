@@ -1,4 +1,12 @@
-import { authTokens, organizations, runAs, users, withOrg, withSystem } from '@erxes/core-db';
+import {
+  authTokens,
+  type Db,
+  organizations,
+  runAs,
+  users,
+  withOrg,
+  withSystem,
+} from '@erxes/core-db';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { atSubdomain, notDeleted } from '~/modules/organizations/live';
 import { recordAudit } from '~/modules/audit/audit.service';
@@ -6,6 +14,53 @@ import { appLink, sendEmail } from '~/modules/email/email';
 import { hashPassword } from '~/lib/crypto';
 import { asMember } from './account.service';
 import { invalidLink, issue, redeem, RESET_MINUTES } from './tokens.service';
+
+/** Emails one active member a reset link, at most 5 an hour; `app` is the plugin whose app they asked in. */
+export const sendResetLink = async (
+  tx: Db,
+  member: { id: string; orgId: string; role: string; organization: string; email: string },
+  app?: string,
+) => {
+  const [recent] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(authTokens)
+    .where(
+      and(
+        eq(authTokens.userId, member.id),
+        eq(authTokens.purpose, 'password_reset'),
+        gt(authTokens.createdAt, sql`now() - interval '1 hour'`),
+      ),
+    );
+
+  if ((recent?.count ?? 0) >= 5) return;
+
+  const issued = await issue(tx, [member], 'password_reset');
+  const web = await appLink(tx, '');
+
+  await sendEmail(
+    tx,
+    member.orgId,
+    issued.map(({ token }) => ({
+      to: member.email,
+      template: 'password_reset' as const,
+      data: {
+        organization: member.organization,
+        link: `${web}/reset-password?token=${encodeURIComponent(token)}`,
+        minutes: RESET_MINUTES,
+      },
+    })),
+    { source: 'account', sourceId: member.id },
+  );
+  await runAs(asMember(member), () =>
+    recordAudit(tx, {
+      action: 'auth.password_reset_requested',
+      targetType: 'user',
+      targetId: member.id,
+      targetLabel: member.email,
+      ...(app && { metadata: { app } }),
+    }),
+  );
+};
 
 /**
  * Emails a reset link to an active member with this email (at the given
@@ -41,48 +96,7 @@ export const requestPasswordReset = async (input: { email: string; subdomain?: s
 
   // Each member in their own organisation's scope, side by side.
   await Promise.all(
-    members.map((member) =>
-      withOrg(member.orgId, async (tx) => {
-        const [recent] = await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(authTokens)
-          .where(
-            and(
-              eq(authTokens.userId, member.id),
-              eq(authTokens.purpose, 'password_reset'),
-              gt(authTokens.createdAt, sql`now() - interval '1 hour'`),
-            ),
-          );
-
-        if ((recent?.count ?? 0) >= 5) return;
-
-        const issued = await issue(tx, [member], 'password_reset');
-        const app = await appLink(tx, '');
-
-        await sendEmail(
-          tx,
-          member.orgId,
-          issued.map(({ token }) => ({
-            to: email,
-            template: 'password_reset' as const,
-            data: {
-              organization: member.organization,
-              link: `${app}/reset-password?token=${encodeURIComponent(token)}`,
-              minutes: RESET_MINUTES,
-            },
-          })),
-          { source: 'account', sourceId: member.id },
-        );
-        await runAs(asMember(member), () =>
-          recordAudit(tx, {
-            action: 'auth.password_reset_requested',
-            targetType: 'user',
-            targetId: member.id,
-            targetLabel: email,
-          }),
-        );
-      }),
-    ),
+    members.map((member) => withOrg(member.orgId, (tx) => sendResetLink(tx, { ...member, email }))),
   );
 
   return { ok: true as const };
