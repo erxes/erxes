@@ -52,6 +52,8 @@ const SCOPE_LABELS: Record<string, string> = {
   'users:read': 'Read team members',
   'users:write': "Add team members who don't sign in and its own bots, and change them",
   'users:sign_in': 'Sign team members in with their account in another system',
+  'users:app_sign_in':
+    'Sign team members in to its app with their erxes password, and keep their name, phone and code in step',
   'views:read': "Use the team's shared views as segments",
 };
 

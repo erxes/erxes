@@ -96,6 +96,11 @@ export const users = pgTable(
     /** Set by the sign-in slice; never returned by the API. */
     passwordHash: text(),
     /**
+     * Opens only the apps of plugins with `users:app_sign_in`, never erxes itself: set by such a
+     * plugin for a member without an erxes password. `passwordHash`, once there is one, opens both.
+     */
+    appPasswordHash: text(),
+    /**
      * Sessions carry this number; raising it (password change or reset,
      * disable, enable, "sign out everywhere") ends every session issued before.
      */

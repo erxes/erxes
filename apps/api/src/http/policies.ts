@@ -192,6 +192,10 @@ export const ACCESS = {
   // Approved in the manifest's `pluginReads` per organisation (pluginCalls.ts checks).
   'plugins.callToken': { plugin: 'installed' },
   'plugins.memberToken': { plugin: 'chat:members' },
+  'plugins.checkMemberPassword': { plugin: 'users:app_sign_in' },
+  'plugins.memberSignIn': { plugin: 'users:app_sign_in' },
+  'plugins.setMemberPassword': { plugin: 'users:app_sign_in' },
+  'plugins.sendMemberPasswordReset': { plugin: 'users:app_sign_in' },
   'plugins.signal': { plugin: 'live:write' },
 
   // Plugins read product tags only (tags.service).
