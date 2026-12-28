@@ -52,22 +52,22 @@ interface ModeProps {
   onTab: (tab: string) => void;
 }
 
-/** The selected tab of the agent's page. */
+/** The selected tab of the agent's page. Keyed by agent: a draft never moves to another one. */
 const AgentModeView = ({ saved, mode, tab, tryKey, onTab }: ModeProps) => {
   const employee = employeeOf(saved);
 
-  if (mode === 'try') return <TryAgent key={`${saved.id}-${tryKey}`} agent={saved} />;
+  if (mode === 'try') return <TryAgent key={tryKey} agent={saved} />;
 
   if (mode === 'files' && employee)
     return (
-      <SidepanelProvider key={employee.userId}>
+      <SidepanelProvider>
         <EmployeeFiles employee={employee} />
       </SidepanelProvider>
     );
 
   return (
     <Scrolled>
-      {mode === 'workflows' && employee && <EmployeeWorkflows key={saved.id} agent={employee} />}
+      {mode === 'workflows' && employee && <EmployeeWorkflows agent={employee} />}
       {mode === 'settings' && (
         <AgentSettingsTabs saved={saved} tab={tab ?? 'setup'} onTab={onTab} />
       )}
@@ -136,7 +136,14 @@ export const AgentPage = () => {
             {direct ? (
               <EmployeeDirect key={direct.userId} employee={direct} renderHeader={header} />
             ) : (
-              <AgentModeView saved={saved} mode={mode} tab={tab} tryKey={tryKey} onTab={setTab} />
+              <AgentModeView
+                key={saved.id}
+                saved={saved}
+                mode={mode}
+                tab={tab}
+                tryKey={tryKey}
+                onTab={setTab}
+              />
             )}
           </Suspense>
         )}

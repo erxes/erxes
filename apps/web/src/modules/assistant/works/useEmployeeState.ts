@@ -5,26 +5,45 @@ import { useCurrentWorks } from './useGivenWorks';
 export interface EmployeeState {
   dot: 'needs' | 'working' | 'scheduled' | null;
   routines: number;
+  routineNames: string[];
+  nextRunAt: string | null;
+  runningCount: number;
+  /** While either list loads or fails, a null `dot` says nothing about the employee. */
+  loading: boolean;
+  error: Error | null;
 }
+
+const earliest = (dates: (string | null)[]) =>
+  dates
+    .filter((value): value is string => value !== null)
+    .toSorted()
+    .at(0) ?? null;
 
 /** Reads any AI employee's state by its user id. */
 export const useEmployeeState = () => {
-  const works = useCurrentWorks().data ?? [];
-  const workflows = useAiWorkflows().data ?? [];
+  const given = useCurrentWorks();
+  const automations = useAiWorkflows();
+  const works = given.data ?? [];
+  const workflows = automations.data ?? [];
+  const loading = given.isLoading || automations.isLoading;
+  const error = given.error ?? automations.error;
 
   return (userId: string): EmployeeState => {
     const mine = works.filter((work) => work.agentId === userId);
     const own = workflows.filter((workflow) => aiStepOf(workflow)?.agentId === userId);
-    const routines = own.filter((workflow) => workflow.status === 'active').length;
+    const active = own.filter((workflow) => workflow.status === 'active');
+    const routines = active.length;
+    const routineNames = active.map((workflow) => workflow.name);
+    const nextRunAt = earliest(active.map((workflow) => workflow.nextRunAt));
+    const runningCount = own.reduce((sum, workflow) => sum + workflow.stats.running, 0);
 
-    if (mine.some((work) => work.status === 'needs_you')) return { dot: 'needs', routines };
+    const state = { routines, routineNames, nextRunAt, runningCount, loading, error };
 
-    const working =
-      mine.some((work) => work.status === 'working') ||
-      own.some((workflow) => workflow.stats.running > 0);
+    if (mine.some((work) => work.status === 'needs_you')) return { dot: 'needs', ...state };
 
-    if (working) return { dot: 'working', routines };
+    if (mine.some((work) => work.status === 'working') || runningCount > 0)
+      return { dot: 'working', ...state };
 
-    return { dot: routines > 0 ? 'scheduled' : null, routines };
+    return { dot: routines > 0 ? 'scheduled' : null, ...state };
   };
 };

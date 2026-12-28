@@ -77,7 +77,6 @@ test('an inviter only sees roles that do no more than their own', async ({
     await expect(page.getByRole('option', { name: editor.name })).toHaveCount(0);
     await expect(page.getByRole('option', { name: 'Admin' })).toHaveCount(0);
   } finally {
-    await context.close();
     await api.roles.remove({ key: reader.key });
     await api.roles.remove({ key: editor.key });
   }
