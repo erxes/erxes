@@ -200,8 +200,11 @@ export const config = {
   },
   integrations: {
     oauthApps,
-    mcpOAuthApps: { ...env.MCP_OAUTH_APPS, ...(oneApp ? { [env.ONE_API_URL]: oneApp } : {}) },
-    /** One (withone.ai) and erxes's One Connect app there; `app` null: One's hosted sign-in. */
+    mcpOAuthApps: env.MCP_OAUTH_APPS,
+    /**
+     * One (withone.ai) and erxes's One Connect app there; `app` null: One's hosted sign-in.
+     * Kept out of `mcpOAuthApps`, which any server naming that sign-in service gets.
+     */
     one: { apiUrl: env.ONE_API_URL, mcpUrl: env.ONE_MCP_URL, app: oneApp },
     /** The GitHub App organisations connect GitHub through; null: personal tokens only. */
     githubApp,

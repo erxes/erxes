@@ -1,7 +1,54 @@
+import type { Page } from '@playwright/test';
 import { coreClient, expect, expectAccessible, test } from './fixtures';
 import { signInAsNewMember } from './newMember';
 
 const PAGE = '/settings/assistant-connectors';
+
+/** One's connector as the member holds it: One's own sign-in can't run in a test. */
+const APPS = {
+  id: 'mcp-with-no-apps1',
+  name: 'Apps',
+  slug: 'apps',
+  transport: 'streamable_http',
+  auth: 'oauth',
+  status: 'active',
+  scope: 'personal',
+  ownerId: 'owner-of-no-apps1',
+  tools: [],
+  apps: [],
+  iconUrl: null,
+  lastError: null,
+  clientId: null,
+  dynamicClient: true,
+  serverApp: false,
+  editable: true,
+  toolsSyncedAt: '2026-12-28T00:00:00.000Z',
+  createdAt: '2026-12-28T00:00:00.000Z',
+  updatedAt: '2026-12-28T00:00:00.000Z',
+};
+
+const GMAIL = {
+  slug: 'gmail',
+  name: 'Gmail',
+  iconUrl: 'https://assets.withone.ai/connectors/gmail.svg',
+};
+
+/** Opens the page with these connectors, and gives the member's own section. */
+const openWith = async (
+  page: Page,
+  api: ReturnType<typeof coreClient>,
+  servers: Partial<Record<keyof typeof APPS, unknown>>[],
+) => {
+  const listed = await api.assistant.mcpServers({});
+  const data = servers.map((server) => ({ ...APPS, url: listed.appsUrl, ...server }));
+
+  await page.route('**/core/v1/mcp-servers', (route) =>
+    route.fulfill({ json: { ...listed, data } }),
+  );
+  await page.goto(PAGE);
+
+  return page.getByRole('region', { name: 'Yours' });
+};
 
 test('an admin sees real apps at once and finds any other in the directory', async ({ page }) => {
   await page.goto(PAGE);
@@ -57,40 +104,13 @@ test('a sign-in with no app behind it yet says where to connect one, and syncs',
   page,
   api,
 }) => {
-  const listed = await api.assistant.mcpServers({});
+  const { appsUrl } = await api.assistant.mcpServers({});
 
-  const server = {
-    id: 'mcp-with-no-apps1',
-    name: 'Apps',
-    slug: 'apps',
-    url: listed.appsUrl,
-    transport: 'streamable_http',
-    auth: 'oauth',
-    status: 'active',
-    scope: 'personal',
-    ownerId: 'owner-of-no-apps1',
-    tools: [],
-    apps: [],
-    iconUrl: null,
-    lastError: null,
-    clientId: null,
-    dynamicClient: true,
-    serverApp: false,
-    editable: true,
-    toolsSyncedAt: '2026-12-28T00:00:00.000Z',
-    createdAt: '2026-12-28T00:00:00.000Z',
-    updatedAt: '2026-12-28T00:00:00.000Z',
-  };
-
-  await page.route('**/core/v1/mcp-servers', (route) =>
-    route.fulfill({ json: { ...listed, data: [server] } }),
+  await page.route(`**/core/v1/mcp-servers/${APPS.id}/sync`, (route) =>
+    route.fulfill({ json: { ...APPS, url: appsUrl } }),
   );
-  await page.route(`**/core/v1/mcp-servers/${server.id}/sync`, (route) =>
-    route.fulfill({ json: server }),
-  );
-  await page.goto(PAGE);
 
-  const yours = page.getByRole('region', { name: 'Yours' });
+  const yours = await openWith(page, api, [APPS]);
 
   await expect(yours.getByText('No app connected yet')).toBeVisible();
   await expect(yours.getByRole('link', { name: 'Open One' })).toHaveAttribute(
@@ -101,6 +121,80 @@ test('a sign-in with no app behind it yet says where to connect one, and syncs',
 
   await yours.getByText('Sync apps', { exact: true }).click();
   await expect(page.getByText('0 apps')).toBeVisible();
+});
+
+test('a sign-in left halfway can be finished or removed', async ({ page, api }) => {
+  const yours = await openWith(page, api, [{ ...APPS, status: 'needs_auth' }]);
+
+  await expect(yours.getByText('Sign-in not finished')).toBeVisible();
+  await expect(yours.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(yours.getByRole('button', { name: 'Gmail', exact: true })).toBeVisible();
+  await expectAccessible(page);
+
+  await page.route(`**/core/v1/mcp-servers/${APPS.id}`, (route) =>
+    route.fulfill({ json: { ok: true } }),
+  );
+
+  const removed = page.waitForRequest(
+    (request) => request.method() === 'DELETE' && request.url().endsWith(APPS.id),
+  );
+
+  const actions = yours.getByRole('button', { name: 'Actions for Apps' });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(actions).toBeInViewport({ ratio: 1 });
+  await actions.click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await removed;
+  await expect(page.getByText('Connector removed')).toBeVisible();
+});
+
+test('Manage signs in again to the connector it was pressed on', async ({ page, api }) => {
+  const second = 'mcp-second-gmail1';
+
+  const yours = await openWith(page, api, [
+    { ...APPS, apps: [GMAIL] },
+    { ...APPS, id: second, apps: [GMAIL] },
+  ]);
+
+  await page.route('**/core/v1/mcp-servers/*/authorize', (route) =>
+    route.fulfill({ json: { url: `${new URL(page.url()).origin}${PAGE}` } }),
+  );
+
+  const signIn = page.waitForRequest('**/core/v1/mcp-servers/*/authorize');
+
+  await yours.getByRole('button', { name: 'Manage Gmail' }).nth(1).click();
+  expect((await signIn).url()).toContain(second);
+});
+
+test('on a phone the directory switches between its lists', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PAGE);
+  await page
+    .getByRole('region', { name: 'Yours' })
+    .getByRole('button', { name: 'Browse all apps' })
+    .click();
+
+  const directory = page.getByRole('dialog', { name: 'Apps' });
+  const lists = directory.getByRole('combobox', { name: 'App lists' });
+
+  await expect(lists).toHaveText('Popular');
+  await expect(directory.getByRole('button', { name: 'Popular' })).toBeHidden();
+  await expectAccessible(page);
+
+  await lists.click();
+  await page.getByRole('option', { name: 'All apps' }).click();
+  await expect(lists).toHaveText('All apps');
+
+  await lists.click();
+  await page.getByRole('option', { name: 'Developer Tools' }).click();
+  await expect(directory.getByRole('button', { name: 'GitHub', exact: true })).toBeVisible();
+  await expect(directory.getByRole('button', { name: 'Gmail', exact: true })).toHaveCount(0);
+
+  await directory.getByRole('searchbox', { name: 'Search apps…' }).fill('gmail');
+  await expect(lists).toHaveText('App lists');
+  await expect(directory.getByRole('button', { name: 'Gmail', exact: true })).toBeVisible();
 });
 
 test('an admin adds a custom MCP server for themselves or the organization', async ({ page }) => {

@@ -85,7 +85,7 @@ const oauthChanges = async (loaded: Loaded, input: McpServerChanges, url: string
         instructions: null,
         apps: [],
       },
-      sealed: serverMcpClient(meta) ? {} : { clientSecret },
+      sealed: serverMcpClient(url, meta) ? {} : { clientSecret },
     };
   }
 

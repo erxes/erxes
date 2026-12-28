@@ -41,6 +41,7 @@ const CATALOG = [
   },
   { platform: 'retired', name: 'Retired', category: 'Commerce', active: false },
   { platform: 'Not A Slug', name: 'Broken' },
+  { platform: 'a'.repeat(101), name: 'Oversized' },
 ].map((app) => ({ image: `${LOGOS}/${app.platform}.svg`, ...app }));
 
 const Rpc = z.object({
@@ -110,7 +111,7 @@ export const fakeOneConnect = async () => {
     if (!listing) return json(res, 503, { error: 'unavailable' });
 
     const page = Number(url.searchParams.get('page'));
-    const half = CATALOG.length / 2;
+    const half = Math.ceil(CATALOG.length / 2);
 
     return json(res, 200, { rows: CATALOG.slice((page - 1) * half, page * half), pages: 2 });
   };

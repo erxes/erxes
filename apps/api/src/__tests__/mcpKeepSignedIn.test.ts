@@ -1,7 +1,7 @@
 import { mcpServers } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { mcpSignInsSchedule } from '~/modules/mcpClient/keepSignedIn';
 import { adminDb, useTestDatabase } from './db';
 import { type FakeMcp, fakeMcp, signInMcp } from './fakeMcp';
@@ -128,6 +128,25 @@ describe('keeping OAuth connectors signed in', { timeout: 60_000 }, () => {
     await daily();
 
     expect(await statusOf(id)).toBe('needs_auth');
+  });
+
+  it('leaves a connector off when a member turns it off while its renewal fails', async () => {
+    mcp.setLifetime(DAY);
+
+    const id = await connect();
+    const asked = mcp.seen.clients.length;
+
+    mcp.revokeRefresh();
+    mcp.setRefreshDelay(1000);
+    await runDaily();
+
+    const renewing = settle();
+
+    await vi.waitFor(() => expect(mcp.seen.clients).toHaveLength(asked + 1));
+    await t.owner().assistant.updateMcpServer({ id, enabled: false });
+    await renewing;
+
+    expect(await statusOf(id)).toBe('disabled');
   });
 
   it('spends a refresh token once when the daily job and calls need it together', async () => {

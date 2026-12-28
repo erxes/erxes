@@ -10,7 +10,7 @@ import { AppTile } from './AppTile';
 import { ConnectedApps } from './ConnectedApps';
 import { ConnectorRow } from './ConnectorRow';
 import { AddConnectorSheet, EditConnectorSheet } from './ConnectorSheet';
-import { appServers, useAppCatalog, useConnectApp } from './useConnectors';
+import { appServers, isUnfinished, useAppCatalog, useConnectApp } from './useConnectors';
 
 const TILES = 8;
 
@@ -141,10 +141,10 @@ export const ConnectorSection = ({
   const carriers = appServers(rows, appsUrl);
   const custom = rows.filter((server) => !carriers.includes(server));
 
-  // Signed in at least once: a sign-in left halfway has nothing to show, and a tile resumes it.
-  const used = carriers.filter(({ status, apps }) => status !== 'needs_auth' || apps.length);
+  // A sign-in left halfway takes a connector's place, so whoever can finish or remove it sees it.
+  const shown = carriers.filter((server) => server.editable || !isUnfinished(server));
 
-  if (!addable && !used.length && !custom.length) return null;
+  if (!addable && !shown.length && !custom.length) return null;
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -153,14 +153,14 @@ export const ConnectorSection = ({
         shared={scope === 'org'}
         onAdd={addable ? () => setAdding(true) : undefined}
       />
-      {(used.length > 0 || custom.length > 0) && (
+      {(shown.length > 0 || custom.length > 0) && (
         <ul className="flex flex-col gap-3">
-          {used.map((server) => (
+          {shown.map((server) => (
             <ConnectedApps
               key={server.id}
               server={server}
               connecting={connect.isPending}
-              onManage={(app) => connect.mutate({ app })}
+              onManage={(app) => connect.mutate({ app, serverId: server.id })}
             />
           ))}
           {custom.map((server) => (
@@ -172,7 +172,7 @@ export const ConnectorSection = ({
         <AppPicker
           scope={scope}
           popular={popular}
-          connected={used.flatMap(({ apps }) => apps.map(({ slug }) => slug))}
+          connected={shown.flatMap(({ apps }) => apps.map(({ slug }) => slug))}
           connect={connect}
         />
       )}

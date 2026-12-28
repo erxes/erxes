@@ -11,6 +11,7 @@ import { Badge, Button, DropdownMenu, IconTip, Switch, useConfirm } from 'erxes-
 import { useTranslation } from 'react-i18next';
 import { useAppliedTheme } from '~/modules/app/ThemeEffect';
 import {
+  isUnfinished,
   useRemoveConnector,
   useSignIn,
   useSyncConnector,
@@ -43,15 +44,30 @@ const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
   const remove = useRemoveConnector();
   const signIn = useSignIn();
 
-  const [label, message] = onEdit
-    ? [
-        t('remove', 'Remove'),
-        t('remove-confirm', 'Remove {{name}}? Its tools stop working.', { name: server.name }),
-      ]
-    : [
-        t('disconnect-all', 'Disconnect all apps'),
-        t('disconnect-confirm', 'Disconnect all apps? The assistant stops using them.'),
-      ];
+  const removal = () => {
+    if (onEdit) {
+      return {
+        label: t('remove', 'Remove'),
+        message: t('remove-confirm', 'Remove {{name}}? Its tools stop working.', {
+          name: server.name,
+        }),
+      };
+    }
+
+    if (isUnfinished(server)) {
+      return {
+        label: t('remove', 'Remove'),
+        message: t('unfinished-confirm', 'Remove this sign-in? No app is connected through it.'),
+      };
+    }
+
+    return {
+      label: t('disconnect-all', 'Disconnect all apps'),
+      message: t('disconnect-confirm', 'Disconnect all apps? The assistant stops using them.'),
+    };
+  };
+
+  const { label, message } = removal();
 
   return (
     <DropdownMenu>

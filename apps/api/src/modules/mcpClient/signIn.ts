@@ -26,7 +26,7 @@ const registered = async (loaded: Loaded, redirectUri: string) => {
     throw fail('NOT_SET_UP', 'This connector does not sign in with OAuth');
   }
 
-  const server = serverMcpClient(meta);
+  const server = serverMcpClient(loaded.row.url, meta);
 
   if (server) return { ...meta, clientId: server.clientId };
 
@@ -111,12 +111,10 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
 
   if (!row.oauthMeta) throw new Error(`MCP connector ${row.id} has no OAuth sign-in`);
 
-  const sealed = await exchangeCode(row.oauthMeta, loaded.sealed, {
-    code,
-    ...(iss ? { iss } : {}),
-    state,
-    redirectUri,
-  });
+  const sealed = await exchangeCode(
+    { url: row.url, meta: row.oauthMeta, sealed: loaded.sealed },
+    { code, ...(iss ? { iss } : {}), state, redirectUri },
+  );
 
   const { tools, instructions, info } = await openServer({ row, sealed }, readServer);
 

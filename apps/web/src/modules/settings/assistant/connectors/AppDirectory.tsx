@@ -6,7 +6,7 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useRef, useState } 
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
 import { AppTile } from './AppTile';
-import { ALL, AppViews, POPULAR } from './AppViews';
+import { ALL, AppViews, AppViewSelect, POPULAR } from './AppViews';
 import { useAppCatalog } from './useConnectors';
 
 /** Arrow keys walk the grid, up from its first row returns to the search, and typing searches on. */
@@ -175,18 +175,20 @@ export const AppDirectory = ({
 
   const shown = { ref: grid, query, ...picking };
 
+  const views = {
+    view: query ? null : view,
+    catalog: catalog.data?.data,
+    onView: (next: string) => {
+      setView(next);
+      setTyped('');
+    },
+  };
+
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <Dialog.Content variant="flush" size="wide" initialFocus={search} onKeyDown={onKeyDown}>
         <div className="flex min-h-0">
-          <AppViews
-            view={query ? null : view}
-            catalog={catalog.data?.data}
-            onView={(next) => {
-              setView(next);
-              setTyped('');
-            }}
-          />
+          <AppViews {...views} />
           <div className="flex min-w-0 flex-1 flex-col">
             <SearchBar
               ref={search}
@@ -194,6 +196,7 @@ export const AppDirectory = ({
               onQuery={setTyped}
               onEnter={() => query && grid.current?.querySelector('button')?.click()}
             />
+            <AppViewSelect {...views} />
             <div className="px-5 pt-3">
               <Dialog.Description>
                 {scope === 'org'

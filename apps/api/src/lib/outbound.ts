@@ -325,7 +325,9 @@ const followed = async (
 
   return followed(
     next,
-    asGet ? new Request(next, { method: 'GET', headers: request.headers }) : request,
+    asGet
+      ? new Request(next, { method: 'GET', headers: request.headers, signal: request.signal })
+      : request,
     options,
     left - 1,
   );

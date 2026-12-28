@@ -97,7 +97,9 @@ const leaseRefresh = (orgId: string, used: Loaded) =>
       )
       .returning({ id: mcpServers.id });
 
-    return leased.length ? { lease: { meta: row.oauthMeta, sealed, refreshToken } } : null;
+    return leased.length
+      ? { lease: { server: { url: row.url, meta: row.oauthMeta, sealed }, refreshToken } }
+      : null;
   });
 
 /** Ends the lease, saving `next` unless a new sign-in replaced the tokens it came from. */
@@ -136,9 +138,9 @@ export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Pro
     return renew(orgId, used, waits - 1);
   }
 
-  const { meta, sealed, refreshToken } = turn.lease;
+  const { server, refreshToken } = turn.lease;
 
-  const { next, error } = await refreshTokens(meta, { ...sealed, refreshToken }).then(
+  const { next, error } = await refreshTokens(server, refreshToken).then(
     (fresh) => ({ next: fresh, error: null }),
     (failure: unknown) => ({ next: null, error: failure }),
   );
@@ -154,12 +156,13 @@ export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Pro
   throw new McpReachError('Its sign-in service could not renew the sign-in; try again shortly');
 };
 
+/** Asks for a new sign-in, unless a member turned the connector off meanwhile. */
 export const markNeedsAuth = (orgId: string, id: string, message: string) =>
   withOrg(orgId, (tx) =>
     tx
       .update(mcpServers)
       .set({ status: 'needs_auth', lastError: message, updatedAt: sql`now()` })
-      .where(eq(mcpServers.id, id)),
+      .where(and(eq(mcpServers.id, id), eq(mcpServers.status, 'active'))),
   );
 
 export const openServer = <T>({ row, sealed }: Loaded, run: (client: Client) => Promise<T>) =>

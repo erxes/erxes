@@ -36,18 +36,24 @@ export const oneAppMeta = (url: string): McpOAuthMeta | null => {
   };
 };
 
-const throughOneApp = (row: Pick<ServerRow, 'oauthMeta'>) =>
-  config.integrations.one.app !== null &&
-  row.oauthMeta?.authorizationServer === config.integrations.one.apiUrl;
+/** erxes's app at One, for One's own server only: any server can name One as its sign-in service. */
+export const oneAppFor = (
+  url: string,
+  meta: Pick<McpOAuthMeta, 'authorizationServer'> | null | undefined,
+) => {
+  const { app, apiUrl } = config.integrations.one;
+
+  return url === oneMcpUrl() && meta?.authorizationServer === apiUrl ? app : null;
+};
 
 /** What One's sign-in page takes beyond OAuth: the app's permission set and the member's email. */
 export const oneSignInParams = (row: ServerRow, email: string): Record<string, string> => {
-  const permissionSet = config.integrations.one.app?.permissionSet;
+  const app = oneAppFor(row.url, row.oauthMeta);
 
-  if (!throughOneApp(row)) return {};
+  if (!app) return {};
 
   return {
-    ...(permissionSet ? { permission_set: permissionSet } : {}),
+    ...(app.permissionSet ? { permission_set: app.permissionSet } : {}),
     ...(row.ownerId ? { login_hint: email } : {}),
   };
 };

@@ -41,6 +41,17 @@ export const useAppCatalog = () =>
 export const appServers = (servers: McpServer[], appsUrl: string) =>
   servers.filter(({ url, auth }) => url === appsUrl && auth === 'oauth');
 
+/** An app sign-in the member started and left: it holds no app yet. */
+export const isUnfinished = ({ status, apps }: McpServer) =>
+  status === 'needs_auth' && !apps.length;
+
+interface AppSignIn {
+  app: string;
+  /** The connector to sign in again; left out, the one that has the app, any, or a new one. */
+  serverId?: string;
+  returnTo?: string;
+}
+
 /** Sends the member to sign in to one app, for themselves or the organisation. */
 export const useConnectApp = (
   scope: IntegrationScope,
@@ -50,26 +61,29 @@ export const useConnectApp = (
   const client = useQueryClient();
   const { onError, refresh } = useHandlers();
 
+  const serverFor = async (app: string) => {
+    const { data, appsUrl } = await client.query(
+      orpc.assistant.mcpServers.queryOptions({ input: {} }),
+    );
+
+    const held = appServers(data, appsUrl).filter((server) => server.scope === scope);
+
+    const server =
+      held.find(({ apps }) => apps.some(({ slug }) => slug === app)) ??
+      held[0] ??
+      (await orpc.assistant.addMcpServer.call({ url: appsUrl, scope, auth: 'oauth' }));
+
+    return server.id;
+  };
+
   return useMutation({
-    mutationFn: async ({ app, returnTo }: { app: string; returnTo?: string }) => {
-      const { data, appsUrl } = await client.query(
-        orpc.assistant.mcpServers.queryOptions({ input: {} }),
-      );
-
-      const held = appServers(data, appsUrl).filter((server) => server.scope === scope);
-
-      const server =
-        held.find(({ apps }) => apps.some(({ slug }) => slug === app)) ??
-        held[0] ??
-        (await orpc.assistant.addMcpServer.call({ url: appsUrl, scope, auth: 'oauth' }));
-
-      return orpc.assistant.authorizeMcpServer.call({
-        id: server.id,
+    mutationFn: async ({ app, serverId, returnTo }: AppSignIn) =>
+      orpc.assistant.authorizeMcpServer.call({
+        id: serverId ?? (await serverFor(app)),
         openApp: app,
         theme,
         returnTo: returnTo ?? `${paths.settings.assistantConnectors}?app=${app}`,
-      });
-    },
+      }),
     onSuccess: ({ url }) => {
       onStart?.();
       window.location.assign(url);

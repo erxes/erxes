@@ -108,7 +108,7 @@ export const ConnectorsPage = () => {
           />
         </PageHeader.Start>
       </PageHeader>
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1" fitWidth>
         <div className="mx-auto flex max-w-3xl flex-col gap-8 p-6">
           <QueryState query={connectors}>
             {({ data, appsUrl, popularApps }) => (

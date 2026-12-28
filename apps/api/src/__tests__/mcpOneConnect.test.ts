@@ -3,7 +3,7 @@ import { config } from '~/config';
 import { SESSION_COOKIE } from '~/http/cookies';
 import { chat, userMessage } from './assistantChat';
 import { useTestDatabase } from './db';
-import { signInMcp } from './fakeMcp';
+import { fakeMcp, signInMcp } from './fakeMcp';
 import { connectProvider, fakeModel, lastToolResult, type Script, systemOf } from './fakeModel';
 import {
   type FakeOneConnect,
@@ -59,7 +59,6 @@ describe('One Connect MCP connectors', { timeout: 120_000 }, () => {
     const app = { clientId: ONE_CLIENT_ID, clientSecret: ONE_CLIENT_SECRET };
     const base = one.url('');
 
-    config.integrations.mcpOAuthApps = on ? { [base]: app } : {};
     config.integrations.one = on
       ? {
           apiUrl: base,
@@ -210,7 +209,7 @@ describe('One Connect MCP connectors', { timeout: 120_000 }, () => {
 
     await expect(
       t.member().assistant.addMcpServer({ url: one.url('/mcp'), scope: 'org', auth: 'oauth' }),
-    ).rejects.toMatchObject({ status: 403 });
+    ).rejects.toMatchObject({ status: 403, code: 'NOT_ALLOWED' });
 
     const { id } = await t
       .owner()
@@ -222,11 +221,49 @@ describe('One Connect MCP connectors', { timeout: 120_000 }, () => {
     expect(added.iconUrl).toBeNull();
 
     const other = t.other().assistant;
+    const missing = { status: 404, code: 'NOT_FOUND' };
 
     expect((await other.mcpServers({})).data).toEqual([]);
-    await expect(other.mcpServer({ id })).rejects.toMatchObject({ status: 404 });
-    await expect(other.authorizeMcpServer({ id })).rejects.toMatchObject({ status: 404 });
-    await expect(other.syncMcpServer({ id })).rejects.toMatchObject({ status: 404 });
+    await expect(other.mcpServer({ id })).rejects.toMatchObject(missing);
+    await expect(other.authorizeMcpServer({ id })).rejects.toMatchObject(missing);
+    await expect(other.syncMcpServer({ id })).rejects.toMatchObject(missing);
+  });
+
+  it('never signs a custom server in with the app, even one that names One’s sign-in', async () => {
+    const custom = await fakeMcp();
+    const { app } = config.integrations.one;
+
+    config.integrations.one = { apiUrl: custom.url('/as'), mcpUrl: one.url(''), app };
+
+    try {
+      const url = custom.url('/oauth/mcp');
+      const probe = await t.owner().assistant.probeMcpServer({ url });
+
+      expect(probe.oauth).toMatchObject({ issuer: custom.url('/as'), serverApp: false });
+
+      const { id, serverApp } = await t.owner().assistant.addMcpServer({ url, auth: 'oauth' });
+
+      expect(serverApp).toBe(false);
+
+      const signIn = await t.owner().assistant.authorizeMcpServer({ id });
+      const { searchParams } = new URL(signIn.url);
+
+      expect(searchParams.get('client_id')).toBe('dcr-client');
+      expect(searchParams.has('permission_set')).toBe(false);
+      expect(searchParams.has('login_hint')).toBe(false);
+
+      await signInMcp(t, t.owner(), id);
+      custom.expireTokens();
+      await t.owner().assistant.syncMcpServer({ id });
+
+      expect(custom.seen).toMatchObject({ exchanged: 1, refreshed: 1 });
+      expect(custom.seen.clients).toEqual([
+        { id: 'dcr-client', secret: 'dcr-secret' },
+        { id: 'dcr-client', secret: 'dcr-secret' },
+      ]);
+    } finally {
+      await custom.close();
+    }
   });
 
   it('acts for the member, and renews the sign-in when One asks', async () => {

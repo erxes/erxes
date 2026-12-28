@@ -63,6 +63,7 @@ const countProbe = async () => {
 };
 
 const signInOf = (
+  url: string,
   meta: Awaited<ReturnType<typeof discoverOAuth>>,
   wwwAuthenticate: string | null,
   test: SignInTest | null,
@@ -91,7 +92,7 @@ const signInOf = (
       dynamicRegistration: Boolean(meta.registrationEndpoint),
       ready,
       refused: test && !test.ready ? test.refused : null,
-      serverApp: serverMcpClient(meta) !== null,
+      serverApp: serverMcpClient(url, meta) !== null,
       scopes: meta.scopes,
     },
   };
@@ -128,9 +129,9 @@ export const probeServer = async (url: string): Promise<McpProbe> => {
     discoverMcpIcon(url),
   ]);
 
-  const test = meta && !serverMcpClient(meta) ? await testSignIn(meta) : null;
+  const test = meta && !serverMcpClient(url, meta) ? await testSignIn(meta) : null;
 
-  return { ...base, ...signInOf(meta, answer.wwwAuthenticate, test), iconUrl };
+  return { ...base, ...signInOf(url, meta, answer.wwwAuthenticate, test), iconUrl };
 };
 
 const missing = (field: string, message: string) =>
@@ -158,7 +159,7 @@ export const oauthMetaFor = async (url: string, clientId: string | undefined) =>
 
   if (!meta) throw fail('MCP_REFUSED', 'This server has no OAuth sign-in');
 
-  if (serverMcpClient(meta)) return { ...meta, clientId: null };
+  if (serverMcpClient(url, meta)) return { ...meta, clientId: null };
 
   if (clientId) return { ...meta, clientId };
 
@@ -249,7 +250,7 @@ export const createServer = async (input: NewMcpServer) => {
       auth: 'oauth',
       status: 'needs_auth',
       ownerId,
-      sealed: serverMcpClient(oauthMeta) ? {} : { clientSecret: input.clientSecret },
+      sealed: serverMcpClient(input.url, oauthMeta) ? {} : { clientSecret: input.clientSecret },
       oauthMeta,
       tools: [],
       instructions: null,

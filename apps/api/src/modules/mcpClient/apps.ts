@@ -1,4 +1,4 @@
-import { CATALOG_MAX, type CatalogApp } from '@erxes/core-contract/mcpApps';
+import { AppSlug, CATALOG_MAX, type CatalogApp } from '@erxes/core-contract/mcpApps';
 import type { McpApp } from '@erxes/core-db';
 import { z } from 'zod';
 import { config } from '~/config';
@@ -63,7 +63,7 @@ export const POPULAR_APPS = [
 ];
 
 const App = z.object({
-  platform: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  platform: AppSlug,
   name: z.string().optional(),
   title: z.string().optional(),
   image: z.string().optional(),
