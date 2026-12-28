@@ -188,7 +188,7 @@ export const buildModelCatalog = (
   for (const entry of entries) {
     const id = entry.id.trim();
 
-    if (rules.listsTools && entry.tools === false) continue;
+    if (rules.listsTools && !entry.tools) continue;
 
     if (id && !usable.has(id) && (preferred.includes(id) || isUsableModel(provider, id)))
       usable.set(id, { ...entry, id });

@@ -10,7 +10,7 @@ import { useTwoOrgs } from './support';
 
 const KEY = 'sk-tr-key-for-tests-0001';
 
-const listed = (id: string, supported: string[]) => ({
+const listed = (id: string, supported?: string[]) => ({
   id,
   name: id,
   created: 1,
@@ -25,6 +25,7 @@ const LISTING = {
     listed('anthropic/claude-sonnet-5.5', ['tools', 'max_tokens']),
     listed('acme/brand-new-chat', ['tools', 'max_tokens']),
     listed('acme/brand-new-writer', ['max_tokens']),
+    listed('acme/says-nothing-of-tools'),
     // models.dev says this one takes tools, TrustedRouter's own list says it does not.
     listed('trustedrouter/synth', ['max_tokens']),
   ],
@@ -105,9 +106,10 @@ describe('TrustedRouter as an AI provider', { timeout: 120_000 }, () => {
   });
 
   it('checks a key where a wrong one is refused, not against the public model list', async () => {
-    await expect(connectProvider(t.other(), 'sk-tr-wrong', 'trustedrouter')).rejects.toThrow(
-      'the API key was not accepted (401)',
-    );
+    const refused = connectProvider(t.other(), 'sk-tr-wrong', 'trustedrouter');
+
+    await expect(refused).rejects.toMatchObject({ status: 400, code: 'GATEWAY_REFUSED' });
+    await expect(refused).rejects.toThrow('the API key was not accepted (401)');
     expect(seen.map(({ url }) => url)).toEqual(['/v1/key']);
   });
 
