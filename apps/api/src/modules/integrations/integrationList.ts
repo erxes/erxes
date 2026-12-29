@@ -65,7 +65,7 @@ const statusOf = async (
   );
 };
 
-/** Its keys, unless the platform holds them (Erxes AI on SaaS). */
+/** Its keys, unless the platform holds them (erxes AI on SaaS). */
 const keysHere = (integration: Integration) =>
   managedHere(integration) ? undefined : integration.keys;
 

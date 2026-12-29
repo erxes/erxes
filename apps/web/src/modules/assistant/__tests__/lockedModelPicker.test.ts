@@ -15,7 +15,7 @@ const handleFetch = (request: Request) => {
   const { pathname } = new URL(request.url);
 
   if (pathname === '/core/v1/assistant/providers') {
-    return Response.json({ data: [{ provider: 'erxes-ai', label: 'Erxes AI' }], locked: true });
+    return Response.json({ data: [{ provider: 'erxes-ai', label: 'erxes AI' }], locked: true });
   }
 
   if (pathname === '/core/v1/assistant/settings') {
@@ -27,14 +27,14 @@ const handleFetch = (request: Request) => {
       data: [
         {
           provider: 'erxes-ai',
-          label: 'Erxes AI',
+          label: 'erxes AI',
           error: null,
           models: [
             {
               id: 'erxes-ai',
               family: '',
               recommended: true,
-              name: 'Erxes AI',
+              name: 'erxes AI',
               thinking: { kind: 'effort', levels: ['off', 'low', 'medium', 'high'] },
             },
           ],
@@ -67,7 +67,7 @@ afterEach(() => {
 });
 
 describe('the model picker on a server locked to one model', () => {
-  it('shows Erxes AI without an off thinking level and opens on the thinking slider alone', async () => {
+  it('shows erxes AI without an off thinking level and opens on the thinking slider alone', async () => {
     const container = document.createElement('div');
 
     document.body.append(container);
@@ -90,10 +90,10 @@ describe('the model picker on a server locked to one model', () => {
     const trigger = () => container.querySelector('button');
 
     await vi.waitFor(() => {
-      expect(trigger()?.textContent).toBe('Erxes AI');
+      expect(trigger()?.textContent).toBe('erxes AI');
       expect(trigger()?.disabled).toBe(false);
     });
-    expect(trigger()?.getAttribute('aria-label')).toBe('Model: Erxes AI');
+    expect(trigger()?.getAttribute('aria-label')).toBe('Model: erxes AI');
 
     await act(async () => {
       trigger()?.click();

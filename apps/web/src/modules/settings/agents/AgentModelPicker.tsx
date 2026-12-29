@@ -9,7 +9,7 @@ import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
 import { ProviderMark } from '~/modules/assistant/ProviderMark';
 import {
-  providerName,
+  catalogModelLabel,
   useAssistantProviders,
   useErxesAiOnly,
   useOffered,
@@ -42,16 +42,7 @@ export const useAgentModels = () => {
     locked: providers.data?.locked === true,
     pickedOf: ({ provider, model }: ModelChoice): Picked | null =>
       provider && model && offered(provider) ? { provider, model } : null,
-    nameOf: ({ provider, model }: Picked) => {
-      const group = entries.find(
-        (entry) => entry.provider === provider && entry.models.some(({ id }) => id === model),
-      );
-
-      const from = group?.label ?? providerName(provider, listed);
-      const name = group?.models.find(({ id }) => id === model)?.name ?? model;
-
-      return from === name ? name : `${from} · ${name}`;
-    },
+    nameOf: (choice: Picked) => catalogModelLabel(entries, listed, choice),
   };
 };
 

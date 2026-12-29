@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useDetour } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { useErxesAiOnly, useProviderName } from './providers';
+import { formatModelLabel, useErxesAiOnly, useProviderName } from './providers';
 import { ProviderMark } from './ProviderMark';
 import type { ModelRunState } from './useModelRun';
 
@@ -117,12 +117,12 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
   const level = levels.length ? run?.thinkingLevel : undefined;
   const levelName = level ? t(`thinking.${level}`, LEVEL_LABELS[level]) : null;
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
-  const source = from && from !== model ? `${from} · ` : '';
+  const label = formatModelLabel(from, model);
 
   const activeLevelName = level && level !== 'off' ? levelName : null;
 
   const name = run
-    ? `${source}${model}${activeLevelName ? ` · ${activeLevelName}` : ''}`
+    ? `${label}${activeLevelName ? ` · ${activeLevelName}` : ''}`
     : t('model.no-key', 'No provider');
 
   return (
@@ -134,7 +134,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           {run && <ProviderMark provider={run.provider} name={providerLabel(run.provider)} />}
-          <span className="truncate">{run ? `${source}${model}` : name}</span>
+          <span className="truncate">{run ? label : name}</span>
           {activeLevelName && (
             <span className="shrink-0 text-muted-foreground">· {activeLevelName}</span>
           )}
