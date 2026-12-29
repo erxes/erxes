@@ -4,7 +4,7 @@ import { useTestDatabase } from './db';
 import { useErxesGateway } from './erxesGateway';
 import { useTwoOrgs } from './support';
 
-describe('the Erxes AI models a SaaS workspace can pick', () => {
+describe('the erxes AI models a SaaS workspace can pick', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -19,12 +19,12 @@ describe('the Erxes AI models a SaaS workspace can pick', () => {
       ['erxes-ai', 'gemini-4-neon-high', 'gemini-4-neon-medium', 'pool-fast'],
       200,
       {
-        'erxes-ai': 'Erxes AI',
-        'gemini-4-neon-high': 'Erxes AI',
-        'gemini-4-neon-medium': 'Erxes AI',
+        'erxes-ai': 'erxes AI',
+        'gemini-4-neon-high': 'erxes AI',
+        'gemini-4-neon-medium': 'erxes AI',
         'pool-fast': 'Erxes Pool',
       },
-      { 'erxes-ai': 'Erxes AI' },
+      { 'erxes-ai': 'erxes AI' },
     );
   });
 
@@ -42,12 +42,12 @@ describe('the Erxes AI models a SaaS workspace can pick', () => {
     expect(groups).toEqual([
       {
         provider: 'erxes',
-        label: 'Erxes AI',
+        label: 'erxes AI',
         models: ['erxes-ai', 'gemini-4-neon-high', 'gemini-4-neon-medium'],
       },
       { provider: 'erxes', label: 'Erxes Pool', models: ['pool-fast'] },
     ]);
-    expect(named?.name).toBe('Erxes AI');
+    expect(named?.name).toBe('erxes AI');
 
     gateway.script(() => ({ text: 'Neon here' }));
 

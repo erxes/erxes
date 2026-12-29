@@ -1473,8 +1473,8 @@
     },
     "erxes-ai": {
       "managed-title": "Built into this workspace",
-      "managed-active": "Erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.",
-      "managed-unavailable": "Erxes AI is not available right now.",
+      "managed-active": "erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.",
+      "managed-unavailable": "erxes AI is not available right now.",
       "model-link": "Assistant model",
       "credits-link": "Billing and credits"
     },

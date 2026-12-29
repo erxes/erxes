@@ -16,8 +16,8 @@ import { QueryState } from '~/components/QueryState';
 import { paths } from '~/lib/paths';
 import { ProviderModelGroups } from '~/modules/assistant/ModelPicker';
 import {
+  catalogModelLabel,
   type Listed,
-  providerName,
   useAssistantProviders,
   useManagedAi,
 } from '~/modules/assistant/providers';
@@ -25,8 +25,6 @@ import { InfoTip } from '~/modules/automations/builder/Field';
 import { OrgSettingsPage } from './OrgSettingsPage';
 
 type Chosen = { provider: AssistantProvider; model: string } | null;
-
-const joined = (group: string, model: string) => (group === model ? model : `${group} · ${model}`);
 
 const ErxesAiUnavailable = () => {
   const { t } = useTranslation('assistant');
@@ -38,7 +36,7 @@ const ErxesAiUnavailable = () => {
           <IconPlugConnected />
         </Empty.Media>
         <Empty.Title>
-          {t('erxes-ai-unavailable', 'Erxes AI is not available right now')}
+          {t('erxes-ai-unavailable', 'erxes AI is not available right now')}
         </Empty.Title>
       </Empty.Header>
     </Empty>
@@ -112,18 +110,7 @@ const DefaultModelPicker = ({ chosen, listed }: { chosen: Chosen; listed: Listed
 
   const automatic = t('model-automatic', 'Automatic');
 
-  const chosenGroup = (choice: NonNullable<Chosen>) =>
-    catalog.data?.data.find(
-      (entry) =>
-        entry.provider === choice.provider && entry.models.some(({ id }) => id === choice.model),
-    );
-
-  const modelName = (choice: NonNullable<Chosen>) =>
-    chosenGroup(choice)?.models.find((model) => model.id === choice.model)?.name ?? choice.model;
-
-  const name = chosen
-    ? joined(chosenGroup(chosen)?.label ?? providerName(chosen.provider, listed), modelName(chosen))
-    : automatic;
+  const name = chosen ? catalogModelLabel(catalog.data?.data ?? [], listed, chosen) : automatic;
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border p-4">

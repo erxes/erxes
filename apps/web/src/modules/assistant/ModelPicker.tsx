@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useDetour } from '~/modules/navigation/returnTrip';
 import { paths } from '~/lib/paths';
 import { useCan } from '~/modules/auth/session';
-import { useErxesAiOnly, useProviderName } from './providers';
+import { formatModelLabel, useErxesAiOnly, useProviderName } from './providers';
 import { ProviderMark } from './ProviderMark';
 import type { ModelRunState } from './useModelRun';
 
@@ -100,8 +100,8 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
     (run && locked ? providerLabel(run.provider) : t('model.default', 'default model'));
 
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
-  const source = from && from !== model ? `${from} · ` : '';
-  const name = run ? `${source}${model}` : t('model.no-key', 'No provider');
+  const label = formatModelLabel(from, model);
+  const name = run ? label : t('model.no-key', 'No provider');
 
   return (
     <Popover open={!locked && open} onOpenChange={(next) => !locked && setOpen(next)}>

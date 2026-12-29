@@ -23,7 +23,7 @@ const handleFetch = (request: Request) => {
   const { pathname } = new URL(request.url);
 
   if (pathname === '/core/v1/assistant/providers') {
-    return Response.json({ data: [{ provider: 'erxes', label: 'Erxes AI' }], locked: false });
+    return Response.json({ data: [{ provider: 'erxes', label: 'erxes AI' }], locked: false });
   }
 
   if (pathname === '/core/v1/assistant/settings') {
@@ -35,9 +35,9 @@ const handleFetch = (request: Request) => {
       data: [
         {
           provider: 'erxes',
-          label: 'Erxes AI',
+          label: 'erxes AI',
           error: null,
-          models: [model('erxes-ai', true, 'Erxes AI'), model('gemini-4-neon-high')],
+          models: [model('erxes-ai', true, 'erxes AI'), model('gemini-4-neon-high')],
         },
         { provider: 'erxes', label: 'Erxes Pool', error: null, models: [model('pool-fast')] },
       ],
@@ -70,7 +70,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('the model picker on Erxes AI', () => {
+describe('the model picker on erxes AI', () => {
   it('names each model by the gateway provider that serves it', async () => {
     const container = document.createElement('div');
 
@@ -93,16 +93,16 @@ describe('the model picker on Erxes AI', () => {
 
     const trigger = () => container.querySelector('button');
 
-    await vi.waitFor(() => expect(trigger()?.textContent).toBe('Erxes AI'));
+    await vi.waitFor(() => expect(trigger()?.textContent).toBe('erxes AI'));
 
     await act(async () => {
       trigger()?.click();
     });
 
-    await vi.waitFor(() => expect(headings()).toEqual(['Erxes AI', 'Erxes Pool']));
+    await vi.waitFor(() => expect(headings()).toEqual(['erxes AI', 'Erxes Pool']));
 
     expect([...document.querySelectorAll('[cmdk-item]')].map((item) => item.textContent)).toEqual([
-      'Erxes AI',
+      'erxes AI',
       'gemini-4-neon-high',
       'pool-fast',
       'Manage AI providers',

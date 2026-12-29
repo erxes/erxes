@@ -19,9 +19,9 @@ const Overview = ({ integration }: { integration: Integration }) => {
           {active
             ? t(
                 'managed-active',
-                'Erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.',
+                'erxes AI comes with your erxes.io workspace. The assistant and AI employees run on it, with no API key to add.',
               )
-            : t('managed-unavailable', 'Erxes AI is not available right now.')}
+            : t('managed-unavailable', 'erxes AI is not available right now.')}
         </p>
       </OverviewSection>
       <div className="flex flex-wrap gap-2">
@@ -49,7 +49,7 @@ const Overview = ({ integration }: { integration: Integration }) => {
   );
 };
 
-/** Erxes AI on SaaS: the platform holds its key, so the page explains it instead of a Connect form. */
+/** erxes AI on SaaS: the platform holds its key, so the page explains it instead of a Connect form. */
 export const ErxesAiIntegration = ({ integration }: { integration: Integration }) => {
   const { t } = useTranslation('settings', { keyPrefix: 'integrations' });
   const [tab, setTab] = useIntegrationTab('overview');
