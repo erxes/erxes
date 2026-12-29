@@ -50,26 +50,31 @@ export const useIntegrationText = () => {
         };
 };
 
-/** The integration's mark in a square, as tiles and its page show it. */
+const MARK_SIZES = {
+  sm: { frame: 'size-9 rounded-md', logo: 'size-7', glyph: 'size-4 text-sm' },
+  md: { frame: 'size-10 rounded-lg', logo: 'size-8', glyph: 'size-5 text-base' },
+  lg: { frame: 'size-14 rounded-lg', logo: 'size-11', glyph: 'size-7 text-xl' },
+};
+
+/** The integration's mark in a square, as list rows (`sm`), tiles and its page (`lg`) show it. */
 export const IntegrationMark = ({
   integration,
   size = 'md',
 }: {
   integration: Integration;
-  size?: 'md' | 'lg';
-}) => (
-  <span
-    className={cn(
-      'flex shrink-0 items-center justify-center overflow-hidden rounded-lg border',
-      integration.logo ? 'bg-white' : 'bg-muted text-primary-text',
-      size === 'lg' ? 'size-14' : 'size-10',
-    )}
-  >
-    <integration.icon
+  size?: keyof typeof MARK_SIZES;
+}) => {
+  const { frame, logo, glyph } = MARK_SIZES[size];
+
+  return (
+    <span
       className={cn(
-        integration.logo && (size === 'lg' ? 'size-11' : 'size-8'),
-        !integration.logo && (size === 'lg' ? 'size-7 text-xl' : 'size-5 text-base'),
+        'flex shrink-0 items-center justify-center overflow-hidden border',
+        integration.logo ? 'bg-white' : 'bg-muted text-primary-text',
+        frame,
       )}
-    />
-  </span>
-);
+    >
+      <integration.icon className={integration.logo ? logo : glyph} />
+    </span>
+  );
+};

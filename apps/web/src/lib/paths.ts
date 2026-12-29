@@ -108,9 +108,9 @@ export const paths = {
     integration: (key: string) => `/settings/integrations/${id(key)}`,
     integrationTab: (key: string, tab: string) =>
       `/settings/integrations/${id(key)}?tab=${id(tab)}`,
-    paymentIntegrations: '/settings/integrations?tab=browse&category=payments',
-    aiIntegrations: '/settings/integrations?tab=browse&category=ai',
-    mailIntegrations: '/settings/integrations?tab=browse&category=email',
+    paymentIntegrations: '/settings/integrations?category=payments',
+    aiIntegrations: '/settings/integrations?category=ai',
+    mailIntegrations: '/settings/integrations?category=email',
     integrationConnection: (connectionId: string) =>
       `/settings/integrations/connections/${id(connectionId)}`,
     email: '/settings/email',

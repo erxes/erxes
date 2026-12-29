@@ -85,8 +85,12 @@ const PaymentsSettingsPage = lazyNamed(
   'PaymentsSettingsPage',
 );
 
+/** A page whose words are partly in another area's `namespace`, which loads beside it. */
+const withWords = async <T,>(page: Promise<T>, namespace: string) =>
+  (await Promise.all([page, i18n.loadNamespaces(namespace)]))[0];
+
 const IntegrationsSettingsPage = lazyNamed(
-  () => import('./integrations/IntegrationsSettingsPage'),
+  () => withWords(import('./integrations/IntegrationsSettingsPage'), 'assistant'),
   'IntegrationsSettingsPage',
 );
 
@@ -114,15 +118,10 @@ const NotificationSettingsPage = lazyNamed(
 
 const EmailSettingsPage = lazyNamed(() => import('./email/EmailSettingsPage'), 'EmailSettingsPage');
 
-// Chat's words load beside its page: its connected apps and settings are in the chat namespace.
-const ChatSettingsPage = lazyNamed(async () => {
-  const [page] = await Promise.all([
-    import('~/modules/chat/settings/ChatSettingsPage'),
-    i18n.loadNamespaces('chat'),
-  ]);
-
-  return page;
-}, 'ChatSettingsPage');
+const ChatSettingsPage = lazyNamed(
+  () => withWords(import('~/modules/chat/settings/ChatSettingsPage'), 'chat'),
+  'ChatSettingsPage',
+);
 
 const IntegrationPage = lazyNamed(
   () => import('./integrations/IntegrationPage'),

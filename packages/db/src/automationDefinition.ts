@@ -273,6 +273,18 @@ export const AppSubject = subjectFrom(AppField);
 
 export type HookSubject = z.infer<typeof HookSubject>;
 
+/** When a scheduled automation runs: every N minutes or hours, or daily, weekly or monthly. */
+export const AutomationSchedule = z.object({
+  every: z.enum(SCHEDULE_INTERVALS),
+  interval: z.int().min(1).max(59).optional(),
+  at: TimeOfDay.default('09:00'),
+  /** 1 = Monday … 7 = Sunday (week). */
+  weekdays: z.array(z.int().min(1).max(7)).max(7).optional(),
+  dayOfMonth: z.int().min(1).max(31).optional(),
+});
+
+export type AutomationSchedule = z.infer<typeof AutomationSchedule>;
+
 export const AutomationTrigger = z.discriminatedUnion('kind', [
   /** When an event happens (`core.customer.created`, `hr.leave.approved`). */
   z.object({
@@ -281,14 +293,8 @@ export const AutomationTrigger = z.discriminatedUnion('kind', [
     conditions: ConditionGroup.optional(),
   }),
   /** On a schedule: every N minutes or hours, or every day, week (on weekdays) or month (on a day), at a time in the organisation's time zone. */
-  z.object({
+  AutomationSchedule.extend({
     kind: z.literal('schedule'),
-    every: z.enum(SCHEDULE_INTERVALS),
-    interval: z.int().min(1).max(59).optional(),
-    at: TimeOfDay.default('09:00'),
-    /** 1 = Monday … 7 = Sunday (week). */
-    weekdays: z.array(z.int().min(1).max(7)).max(7).optional(),
-    dayOfMonth: z.int().min(1).max(31).optional(),
     audience: Audience.optional(),
   }),
   /** Around a date on each record: "3 days before contract end", "on the birthday" (every year). */

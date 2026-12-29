@@ -1,5 +1,13 @@
-import type { ChatPerson } from '@erxes/core-contract';
-import { caller, chatMembers, chatMessages, chatReactions, type Db, users } from '@erxes/core-db';
+import type { AutomationSchedule, ChatPerson } from '@erxes/core-contract';
+import {
+  automations,
+  caller,
+  chatMembers,
+  chatMessages,
+  chatReactions,
+  type Db,
+  users,
+} from '@erxes/core-db';
 import { eq, getTableColumns, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { fail } from '~/http/errors';
@@ -38,18 +46,27 @@ export const stillShown = () =>
       AND ${chatMembers.userId} = ${caller('user').userId}
       AND ${chatMembers.clearedAt} >= ${chatMessages.createdAt})`;
 
+const automationScheduleOf = () =>
+  sql<AutomationSchedule | null>`CASE
+    WHEN ${automations.definition}->'trigger'->>'kind' = 'schedule'
+    THEN (${automations.definition}->'trigger') - 'kind' - 'audience'
+    ELSE NULL
+  END`;
+
 /** Message rows as the API answers them: the writer, reactions and the thread's people. */
 export const selectMessages = (client: Db) =>
   client
     .select({
       ...getTableColumns(chatMessages),
       person: sql<ChatPerson | null>`CASE WHEN ${writer.id} IS NULL THEN NULL ELSE ${personJson(writer)} END`,
+      automationSchedule: automationScheduleOf(),
       replyTo: quoteOf(),
       reactions: reactionsOf(),
       repliers: repliersOf(),
     })
     .from(chatMessages)
-    .leftJoin(writer, eq(writer.id, chatMessages.userId));
+    .leftJoin(writer, eq(writer.id, chatMessages.userId))
+    .leftJoin(automations, eq(automations.id, chatMessages.automationId));
 
 export const messageById = async (client: Db, id: string) => {
   const [row] = await selectMessages(client).where(eq(chatMessages.id, id)).limit(1);

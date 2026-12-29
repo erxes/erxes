@@ -20,9 +20,9 @@ import { logger } from '~/logger';
 import { Denial, jsonOf } from '~/modules/apiTools/results';
 import { shownModel } from '~/modules/assistant/locked';
 import { sanitizeProviderMessage } from '~/modules/assistant/providers';
-import { answerText, toolCallsOf } from './agent';
+import { toolCallsOf } from './agent';
 import type { startRun } from './agentRun';
-import { RUN_ENTRIES_MAX, runEntries } from './blocks';
+import { replyWithUiFix, RUN_ENTRIES_MAX, runEntries } from './blocks';
 import { readAgentStorage } from './storage';
 import { agentTool } from './tool';
 
@@ -165,7 +165,7 @@ export const handOffOf = (entries: readonly EntryRecord[]) => {
 
 /** What the customer reads from a run: its answer's text, else the line its handOff gave. */
 export const replyOf = (entries: readonly EntryRecord[], answer: EntryRecord['id']) =>
-  answerText(entries.find((entry) => entry.id === answer)) || (handOffOf(entries)?.message ?? '');
+  replyWithUiFix(entries, answer) || (handOffOf(entries)?.message ?? '');
 
 /** The model that answered last in these entries. */
 export const modelOf = (entries: readonly EntryRecord[]) => {

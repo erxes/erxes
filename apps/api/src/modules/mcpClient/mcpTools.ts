@@ -116,9 +116,11 @@ const failed = async (orgId: string, entry: McpProcedure, used: Loaded, error: u
     if (used.row.auth === 'oauth' || used.row.auth === 'vault') {
       await markNeedsAuth(orgId, used, error.message);
 
+      const settings = used.row.ownerId ? 'Assistant › Connectors' : 'Integrations';
+
       return refusal(
         'NEEDS_SIGN_IN',
-        `${entry.serverName} needs signing in again: reconnect it in Settings › Assistant › Connectors`,
+        `${entry.serverName} needs signing in again: reconnect it in Settings › ${settings}`,
       );
     }
 

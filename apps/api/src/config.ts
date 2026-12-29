@@ -266,7 +266,15 @@ export const config = {
      */
     url: env.COMPUTE_URL,
   },
-  web: { searchUrl: 'https://html.duckduckgo.com/html/' },
+  web: {
+    searchUrl: 'https://html.duckduckgo.com/html/',
+    /** Optional self-hosted SearXNG instance (`SEARXNG_URL`) with JSON format enabled. */
+    searxngUrl: env.SEARXNG_URL,
+    tavilyApiKey: env.TAVILY_API_KEY,
+    tavilyUrl: 'https://api.tavily.com/search',
+    braveApiKey: env.BRAVE_SEARCH_API_KEY,
+    braveUrl: 'https://api.search.brave.com/res/v1/web/search',
+  },
   /** Secret → plugin name. */
   pluginKeys: env.CORE_PLUGIN_KEYS,
   plugins: {

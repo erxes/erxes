@@ -234,6 +234,10 @@ export const setUpSettings = async () => {
 
     if (pathname === '/core/v1/secrets/holdings') return Response.json({ data: [] });
 
+    if (pathname === '/core/v1/mcp-servers') {
+      return Response.json({ data: [], appsEnabled: false, popularApps: [] });
+    }
+
     if (pathname !== '/core/v1/integrations') throw new Error('offline');
 
     await listing.ready;

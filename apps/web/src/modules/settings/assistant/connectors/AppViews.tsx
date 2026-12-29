@@ -1,11 +1,15 @@
 import type { CatalogApp } from '@erxes/core-contract/mcpApps';
-import { Button, Dialog, ScrollArea, Select, useFormat } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { Dialog, ScrollArea, Select, ToggleGroup, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { ViewButton } from '../../components/ViewButton';
 
 export const POPULAR = 'popular';
 
 export const ALL = 'all';
+
+/** The apps of one view: all of them, or a category's. */
+export const appsOf = (catalog: CatalogApp[], view: string) =>
+  view === ALL ? catalog : catalog.filter(({ category }) => category === view);
 
 const categoriesOf = (apps: CatalogApp[]) => {
   const counts = new Map<string, number>();
@@ -15,31 +19,6 @@ const categoriesOf = (apps: CatalogApp[]) => {
   });
 
   return [...counts].toSorted(([a, some], [b, more]) => more - some || a.localeCompare(b));
-};
-
-const ViewButton = ({
-  selected,
-  count,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  count?: number;
-  onClick: () => void;
-  children: ReactNode;
-}) => {
-  const { number } = useFormat();
-
-  return (
-    <Button variant="ghost" selected={selected} className="w-full justify-start" onClick={onClick}>
-      <span className="min-w-0 truncate">{children}</span>
-      {count !== undefined && (
-        <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
-          {number(count)}
-        </span>
-      )}
-    </Button>
-  );
 };
 
 const useViews = (catalog: CatalogApp[] | undefined) => {
@@ -65,6 +44,13 @@ interface AppViewsProps {
   onView: (view: string) => void;
 }
 
+const ViewItems = ({ views }: { views: { id: string; name: string }[] }) =>
+  views.map(({ id, name }) => (
+    <Select.Item key={id} value={id}>
+      {name}
+    </Select.Item>
+  ));
+
 /** The directory's views on a phone, where the sidebar has no room. */
 export const AppViewSelect = ({ view, catalog, onView }: AppViewsProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
@@ -77,21 +63,53 @@ export const AppViewSelect = ({ view, catalog, onView }: AppViewsProps) => {
           <Select.Value placeholder={t('views', 'App lists')} />
         </Select.Trigger>
         <Select.Content>
-          {lists.map(({ id, name }) => (
-            <Select.Item key={id} value={id}>
-              {name}
-            </Select.Item>
-          ))}
+          <ViewItems views={lists} />
           {categories.length > 0 && (
             <Select.Group>
               <Select.Label>{t('categories', 'Categories')}</Select.Label>
-              {categories.map(({ id, name }) => (
-                <Select.Item key={id} value={id}>
-                  {name}
-                </Select.Item>
-              ))}
+              <ViewItems views={categories} />
             </Select.Group>
           )}
+        </Select.Content>
+      </Select>
+    </div>
+  );
+};
+
+/** The views in one line over a page's apps: the lists as chips, the categories in a dropdown. */
+export const AppViewBar = ({ view, catalog, onView }: AppViewsProps) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const { number } = useFormat();
+  const { lists, categories } = useViews(catalog);
+  const isCategory = categories.some(({ id }) => id === view);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ToggleGroup
+        variant="chip"
+        aria-label={t('views', 'App lists')}
+        value={view ? [view] : []}
+        onValueChange={([next]) => next && onView(next)}
+      >
+        {lists.map(({ id, name, count }) => (
+          <ToggleGroup.Item key={id} value={id}>
+            {name}
+            {count !== undefined && (
+              <span className="-ml-0.5 text-xs font-medium tabular-nums">{number(count)}</span>
+            )}
+          </ToggleGroup.Item>
+        ))}
+      </ToggleGroup>
+      <Select value={isCategory && view ? view : ''} onValueChange={onView}>
+        <Select.Trigger
+          variant="bordered"
+          className="w-56"
+          aria-label={t('categories', 'Categories')}
+        >
+          <Select.Value placeholder={t('categories', 'Categories')} />
+        </Select.Trigger>
+        <Select.Content>
+          <ViewItems views={categories} />
         </Select.Content>
       </Select>
     </div>

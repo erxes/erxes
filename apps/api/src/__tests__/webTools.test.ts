@@ -82,6 +82,39 @@ describe('web search and pages', () => {
         return;
       }
 
+      if (url.pathname === '/tavily') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            results: [
+              {
+                title: 'Naadam API Result',
+                url: `${base}/naadam`,
+                content: 'Tavily snippet for Naadam',
+              },
+            ],
+          }),
+        );
+
+        return;
+      }
+
+      if (url.pathname === '/protected') {
+        const ua = req.headers['user-agent'] ?? '';
+
+        if (!ua.includes('Firefox')) {
+          res.writeHead(403, { 'content-type': 'text/html' });
+          res.end('<h1>Forbidden</h1>');
+
+          return;
+        }
+
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(ARTICLE);
+
+        return;
+      }
+
       res.writeHead(404, { 'content-type': 'text/html' });
       res.end('<h1>Not found</h1>');
     }).listen(0);
@@ -203,6 +236,41 @@ describe('web search and pages', () => {
     expect(await owner.agents.get({ id })).toMatchObject({ web: true });
     expect(toolNames[0]).not.toContain('webSearch');
     expect(toolNames[1]).toEqual(expect.arrayContaining(['webSearch', 'readWebPage']));
+  });
+
+  it('uses the configured search API when present, normalizes bracketed URLs, and retries 403 pages with a browser UA', async () => {
+    Object.assign(config.web, { tavilyApiKey: 'test-tavily-key', tavilyUrl: `${base}/tavily` });
+
+    model.script(
+      inSteps(
+        { tool: 'webSearch', input: { query: 'naadam' } },
+        { tool: 'readWebPage', input: { url: `${base}/protected?filter[event]=naadam` } },
+      ),
+    );
+
+    const { view } = await ask('Search and read protected page').finally(() =>
+      Object.assign(config.web, { tavilyApiKey: undefined }),
+    );
+
+    expect(resultsOf(view, 'webSearch')).toEqual([
+      {
+        ok: true,
+        results: [
+          {
+            title: 'Naadam API Result',
+            url: `${base}/naadam`,
+            snippet: 'Tavily snippet for Naadam',
+          },
+        ],
+      },
+    ]);
+    const [page] = resultsOf(view, 'readWebPage');
+
+    expect(page).toMatchObject({
+      ok: true,
+      url: `${base}/protected?filter%5Bevent%5D=naadam`,
+    });
+    expect(page).toHaveProperty('content', expect.stringContaining('Naadam festival'));
   });
 });
 

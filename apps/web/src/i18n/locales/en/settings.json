@@ -1151,8 +1151,7 @@
   },
   "integrations": {
     "title": "Integrations",
-    "mcp-connectors": "MCP connectors",
-    "intro": "Connect the services your organization works with. Each one runs for all your plugins.",
+    "intro": "Connect apps and services for your organization.",
     "connected": "Connected",
     "off": "Off",
     "attention": "Needs attention",
@@ -1160,8 +1159,10 @@
     "not-set-up": "Not set up",
     "app-set": "{{name}} is set up",
     "search": "Search integrations…",
-    "categories": "Categories",
+    "search-placeholder": "Search integrations and apps…",
+    "views": "Integration lists",
     "all": "All",
+    "services": "Services",
     "category": {
       "payments": "Payment gateways",
       "card_terminals": "Card terminals",
@@ -1182,12 +1183,10 @@
     "in-automations": "In automations",
     "no-match": "No integrations match",
     "no-match-description": "Try another word or category.",
-    "try-another-word": "Try another word.",
     "nothing-connected": "Nothing is connected yet.",
     "browse-all": "Browse integrations",
     "view": {
-      "connected": "Connected",
-      "browse": "Browse"
+      "connected": "Connected"
     },
     "load-failed": "Could not load the integrations: {{message}}",
     "retry": "Retry",

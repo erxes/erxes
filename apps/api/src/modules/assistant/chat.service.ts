@@ -24,6 +24,7 @@ import { modelOf, offers, runAuth, sanitizeProviderMessage } from './providers';
 import { conversationIn, stopSubagents } from './subagents.service';
 import { teamAgentOf } from './teamAgent';
 import { isShared, noteMessage, senderOf, senderPart } from './threadMembers.service';
+import { initialThinkingLevel } from './thinkingEffort';
 import { findThread, openThread, removableThread, removeThread } from './threads.service';
 import { modelInput, readTurnContext, withTurnContext } from './turnContext';
 
@@ -208,7 +209,7 @@ export const sendMessage = async (request: AssistantSendRequest) => {
       ? undefined
       : {
           model: { provider: key.provider, modelId },
-          thinkingLevel: request.thinkingLevel ?? 'off',
+          thinkingLevel: initialThinkingLevel(key.provider, modelId, 'chat'),
         },
   ).catch(async (error: unknown) => {
     if (!request.threadId) {

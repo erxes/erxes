@@ -3,6 +3,7 @@ import {
   ASSISTANT_DOCUMENT_TYPES,
   ASSISTANT_IMAGE_TYPES,
   ASSISTANT_PAGE_ACTION_KINDS,
+  ASSISTANT_PLAN_STATUSES,
   ASSISTANT_TEXT_TYPES,
   ASSISTANT_TOUR_ADVANCES,
   ASSISTANT_WRITTEN_FORMATS,
@@ -30,6 +31,10 @@ export const ASSISTANT_SELECTION_TEXT_MAX = 8000;
 export const ASSISTANT_TEXT_MAX = 30_000;
 
 export const ASSISTANT_ARTIFACT_MAX_CHARS = 200_000;
+
+export const AssistantPlanStepStatus = z.enum(ASSISTANT_PLAN_STATUSES);
+
+export type AssistantPlanStepStatus = z.infer<typeof AssistantPlanStepStatus>;
 
 export const AssistantImageType = z.enum(ASSISTANT_IMAGE_TYPES);
 
