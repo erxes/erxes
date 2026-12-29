@@ -2,13 +2,10 @@ import type { CatalogApp } from '@erxes/core-contract/mcpApps';
 import { Button, Dialog, ScrollArea, Select, useFormat } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 
 export const POPULAR = 'popular';
 
 export const ALL = 'all';
-
-const ONE_LOGO = 'https://assets.withone.ai/connectors/one.svg';
 
 const categoriesOf = (apps: CatalogApp[]) => {
   const counts = new Map<string, number>();
@@ -130,10 +127,6 @@ export const AppViews = ({ view, catalog, onView }: AppViewsProps) => {
           {buttons(categories)}
         </div>
       </ScrollArea>
-      <p className="flex items-center gap-1.5 px-5 py-3 text-xs text-muted-foreground">
-        <ConnectorIcon iconUrl={ONE_LOGO} size="xs" />
-        {t('secured', 'Secured by One')}
-      </p>
     </nav>
   );
 };

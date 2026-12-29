@@ -1,17 +1,8 @@
 import type { McpServer } from '@erxes/core-contract/mcpServers';
-import {
-  IconDots,
-  IconLogin2,
-  IconPencil,
-  IconPlugConnectedX,
-  IconRefresh,
-  IconTrash,
-} from '@tabler/icons-react';
+import { IconDots, IconLogin2, IconPencil, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { Badge, Button, DropdownMenu, IconTip, Switch, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useAppliedTheme } from '~/modules/app/ThemeEffect';
 import {
-  isUnfinished,
   useRemoveConnector,
   useSignIn,
   useSyncConnector,
@@ -32,42 +23,31 @@ export const StatusBadge = ({ status }: Pick<McpServer, 'status'>) => {
   return <Badge variant={STATUS_VARIANT[status]}>{text}</Badge>;
 };
 
+export const EnabledSwitch = ({ server }: { server: McpServer }) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const update = useUpdateConnector();
+  const asked = update.isPending ? update.variables.enabled : undefined;
+
+  return (
+    <Switch
+      aria-label={t('enabled', 'On')}
+      checked={asked ?? server.status !== 'disabled'}
+      disabled={update.isPending}
+      onCheckedChange={(enabled) => update.mutate({ id: server.id, enabled })}
+    />
+  );
+};
+
 interface ControlsProps {
   server: McpServer;
-  /** Left out for the member's apps: One holds them, so there is no address or key to edit. */
-  onEdit?: () => void;
+  onEdit: () => void;
 }
 
 const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { confirm } = useConfirm();
-  const remove = useRemoveConnector();
+  const remove = useRemoveConnector(t('removed', 'Connector removed'));
   const signIn = useSignIn();
-
-  const removal = () => {
-    if (onEdit) {
-      return {
-        label: t('remove', 'Remove'),
-        message: t('remove-confirm', 'Remove {{name}}? Its tools stop working.', {
-          name: server.name,
-        }),
-      };
-    }
-
-    if (isUnfinished(server)) {
-      return {
-        label: t('remove', 'Remove'),
-        message: t('unfinished-confirm', 'Remove this sign-in? No app is connected through it.'),
-      };
-    }
-
-    return {
-      label: t('disconnect-all', 'Disconnect all apps'),
-      message: t('disconnect-confirm', 'Disconnect all apps? The assistant stops using them.'),
-    };
-  };
-
-  const { label, message } = removal();
 
   return (
     <DropdownMenu>
@@ -83,31 +63,30 @@ const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
         <IconDots />
       </DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        {onEdit && (
-          <>
-            {server.auth === 'oauth' && server.status === 'active' && (
-              <DropdownMenu.Item onClick={() => signIn.mutate({ id: server.id })}>
-                <IconLogin2 />
-                {t('manage-access', 'Manage access')}
-              </DropdownMenu.Item>
-            )}
-            <DropdownMenu.Item onClick={onEdit}>
-              <IconPencil />
-              {t('edit', 'Edit connector')}
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator />
-          </>
+        {server.auth === 'oauth' && server.status === 'active' && (
+          <DropdownMenu.Item onClick={() => signIn.mutate({ id: server.id })}>
+            <IconLogin2 />
+            {t('manage-access', 'Manage access')}
+          </DropdownMenu.Item>
         )}
+        <DropdownMenu.Item onClick={onEdit}>
+          <IconPencil />
+          {t('edit', 'Edit connector')}
+        </DropdownMenu.Item>
+        <DropdownMenu.Separator />
         <DropdownMenu.Item
           variant="destructive"
           onClick={() =>
-            void confirm({ message, options: { okLabel: label } }).then(() =>
-              remove.mutate({ id: server.id }),
-            )
+            void confirm({
+              message: t('remove-confirm', 'Remove {{name}}? Its tools stop working.', {
+                name: server.name,
+              }),
+              options: { okLabel: t('remove', 'Remove') },
+            }).then(() => remove.mutate({ id: server.id }))
           }
         >
-          {onEdit ? <IconTrash /> : <IconPlugConnectedX />}
-          {label}
+          <IconTrash />
+          {t('remove', 'Remove')}
         </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu>
@@ -117,12 +96,10 @@ const ControlsMenu = ({ server, onEdit }: ControlsProps) => {
 /** Sync or sign in again, pause, and the rest of what its owner can do with a connector. */
 export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
-  const theme = useAppliedTheme();
-  const sync = useSyncConnector(onEdit ? 'tools' : 'apps');
+  const sync = useSyncConnector();
   const signIn = useSignIn();
-  const update = useUpdateConnector();
   const reconnect = server.auth === 'oauth' && server.status === 'needs_auth';
-  const syncLabel = onEdit ? t('sync', 'Sync tools') : t('sync-apps', 'Sync apps');
+  const syncLabel = t('sync', 'Sync tools');
 
   return (
     <>
@@ -131,7 +108,7 @@ export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
           size="sm"
           variant="outline"
           disabled={signIn.isPending}
-          onClick={() => signIn.mutate({ id: server.id, theme })}
+          onClick={() => signIn.mutate({ id: server.id })}
         >
           <IconLogin2 />
           {t('reconnect', 'Sign in')}
@@ -149,12 +126,7 @@ export const ConnectorControls = ({ server, onEdit }: ControlsProps) => {
           </Button>
         </IconTip>
       )}
-      <Switch
-        aria-label={t('enabled', 'On')}
-        checked={update.variables?.enabled ?? server.status !== 'disabled'}
-        disabled={update.isPending}
-        onCheckedChange={(enabled) => update.mutate({ id: server.id, enabled })}
-      />
+      <EnabledSwitch server={server} />
       <ControlsMenu server={server} onEdit={onEdit} />
     </>
   );

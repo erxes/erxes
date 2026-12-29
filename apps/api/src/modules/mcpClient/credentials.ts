@@ -13,9 +13,23 @@ export const Sealed = z.object({
   accessToken: z.string().optional(),
   refreshToken: z.string().optional(),
   expiresAt: z.number().optional(),
+  vaultConnectionId: z.string().optional(),
+  vaultConnectionKey: z.string().optional(),
+  vaultPlatform: z.string().optional(),
 });
 
 export type Sealed = z.infer<typeof Sealed>;
+
+const VaultConnection = z.object({
+  vaultConnectionId: z.string(),
+  vaultConnectionKey: z.string(),
+  vaultPlatform: z.string(),
+});
+
+/** An app's sign-in, which the app service holds for erxes. */
+export type VaultConnection = z.infer<typeof VaultConnection>;
+
+export const vaultOf = (sealed: Sealed) => VaultConnection.parse(sealed);
 
 /** What a token that is a JWT says of itself, unverified; null for an opaque one. */
 export const claimsOf = (token: string) => {

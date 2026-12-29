@@ -2,15 +2,17 @@ import type { IntegrationScope } from '@erxes/core-contract';
 import type { CatalogApp } from '@erxes/core-contract/mcpApps';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconLayoutGrid, IconPlus } from '@tabler/icons-react';
-import { Badge, Button, useFormat } from 'erxes-ui';
+import { Badge, Button, useFormat, useToast } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AppConnect } from './AppConnect';
 import { AppDirectory } from './AppDirectory';
+import { AppRow } from './AppRow';
 import { AppTile } from './AppTile';
-import { ConnectedApps } from './ConnectedApps';
 import { ConnectorRow } from './ConnectorRow';
 import { AddConnectorSheet, EditConnectorSheet } from './ConnectorSheet';
-import { appServers, isUnfinished, useAppCatalog, useConnectApp } from './useConnectors';
+import { useAppConnect } from './useAppConnect';
+import { useAppCatalog } from './useConnectors';
 
 const TILES = 8;
 
@@ -31,34 +33,31 @@ const offered = (popular: CatalogApp[], scope: IntegrationScope, connected: stri
 const AppPicker = ({
   scope,
   popular,
-  connected,
-  connect,
+  browsing,
+  onBrowse,
+  ...picking
 }: {
   scope: IntegrationScope;
   popular: CatalogApp[];
   connected: string[];
-  connect: ReturnType<typeof useConnectApp>;
+  connecting: string | null;
+  onConnect: (slug: string) => void;
+  browsing: boolean;
+  onBrowse: (browsing: boolean) => void;
 }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
   const { number } = useFormat();
   const catalog = useAppCatalog();
-  const [browsing, setBrowsing] = useState(false);
-  const start = (app: string) => connect.mutate({ app });
+  const { connected, ...tile } = picking;
 
   return (
     <>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {offered(popular, scope, connected).map((app) => (
-          <AppTile
-            key={app.slug}
-            app={app}
-            variant="outline"
-            disabled={connect.isPending}
-            onClick={() => start(app.slug)}
-          />
+          <AppTile key={app.slug} app={app} variant="outline" {...tile} />
         ))}
       </div>
-      <Button variant="secondary" size="lg" className="w-full" onClick={() => setBrowsing(true)}>
+      <Button variant="secondary" size="lg" className="w-full" onClick={() => onBrowse(true)}>
         <IconLayoutGrid />
         {t('browse', 'Browse all apps')}
         {catalog.data && <Badge variant="muted">{number(catalog.data.data.length)}</Badge>}
@@ -67,10 +66,8 @@ const AppPicker = ({
         <AppDirectory
           scope={scope}
           popular={popular}
-          connected={connected}
-          connecting={connect.isPending}
-          onConnect={start}
-          onClose={() => setBrowsing(false)}
+          onClose={() => onBrowse(false)}
+          {...picking}
         />
       )}
     </>
@@ -104,7 +101,7 @@ const SectionHeader = ({
           <p className="text-xs text-muted-foreground">
             {t(
               'org-account',
-              'They act through the account you sign in with: use a company account and pick your organization, not Personal.',
+              'They act through the account you sign in with, so use a company account.',
             )}
           </p>
         )}
@@ -123,28 +120,37 @@ const SectionHeader = ({
 export const ConnectorSection = ({
   scope,
   servers,
-  appsUrl,
+  appsEnabled,
   popular,
   addable,
 }: {
   scope: IntegrationScope;
   servers: McpServer[];
-  appsUrl: string;
+  appsEnabled: boolean;
   popular: CatalogApp[];
   addable: boolean;
 }) => {
+  const { t } = useTranslation('assistant', { keyPrefix: 'connectors' });
+  const { toast } = useToast();
   const id = useId();
-  const connect = useConnectApp(scope);
+  const [browsing, setBrowsing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<McpServer | null>(null);
   const rows = servers.filter((server) => server.scope === scope);
-  const carriers = appServers(rows, appsUrl);
-  const custom = rows.filter((server) => !carriers.includes(server));
+  const apps = rows.filter(({ transport }) => transport === 'vault');
+  const custom = rows.filter((server) => !apps.includes(server));
 
-  // A sign-in left halfway takes a connector's place, so whoever can finish or remove it sees it.
-  const shown = carriers.filter((server) => server.editable || !isUnfinished(server));
+  const flow = useAppConnect({
+    onConnected: ({ name }) => {
+      setBrowsing(false);
+      toast({
+        variant: 'success',
+        title: t('app-connected', '{{name}} is connected', { name }),
+      });
+    },
+  });
 
-  if (!addable && !shown.length && !custom.length) return null;
+  if (!addable && !rows.length) return null;
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -153,14 +159,16 @@ export const ConnectorSection = ({
         shared={scope === 'org'}
         onAdd={addable ? () => setAdding(true) : undefined}
       />
-      {(shown.length > 0 || custom.length > 0) && (
+      {rows.length > 0 && (
         <ul className="flex flex-col gap-3">
-          {shown.map((server) => (
-            <ConnectedApps
+          {apps.map((server) => (
+            <AppRow
               key={server.id}
               server={server}
-              connecting={connect.isPending}
-              onManage={(app) => connect.mutate({ app, serverId: server.id })}
+              connecting={flow.connecting !== null}
+              onReconnect={(slug) =>
+                flow.connect({ slug, scope, name: server.name, reconnectId: server.id })
+              }
             />
           ))}
           {custom.map((server) => (
@@ -168,14 +176,18 @@ export const ConnectorSection = ({
           ))}
         </ul>
       )}
-      {addable && (
+      {addable && appsEnabled && (
         <AppPicker
           scope={scope}
           popular={popular}
-          connected={shown.flatMap(({ apps }) => apps.map(({ slug }) => slug))}
-          connect={connect}
+          connected={apps.flatMap((server) => server.apps.map(({ slug }) => slug))}
+          connecting={flow.connecting}
+          onConnect={(slug) => flow.connect({ slug, scope })}
+          browsing={browsing && !flow.current}
+          onBrowse={setBrowsing}
         />
       )}
+      <AppConnect flow={flow} />
       {adding && <AddConnectorSheet scope={scope} onClose={() => setAdding(false)} />}
       {editing && <EditConnectorSheet server={editing} onClose={() => setEditing(null)} />}
     </section>

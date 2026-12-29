@@ -1,4 +1,4 @@
-import type { McpProbe } from '@erxes/core-contract/mcpServers';
+import type { McpProbe, McpServer } from '@erxes/core-contract/mcpServers';
 import { IconApps, IconKey, IconList, IconLogin2, IconPlus, IconX } from '@tabler/icons-react';
 import { Button, Input, Label } from 'erxes-ui';
 import { useId } from 'react';
@@ -7,7 +7,11 @@ import { Segmented } from '~/components/Segmented';
 import { CopyUrlField } from '~/modules/settings/vault/GithubAppForm';
 import { ClientSecretInput } from '~/modules/settings/vault/SignInForm';
 
-export type AuthKind = 'oauth' | 'bearer' | 'headers' | 'none';
+export type AuthKind = McpProbe['auth'];
+
+/** How a server signs in; an app's sign-in is not the member's to fill in. */
+export const authKindOf = ({ auth }: Pick<McpServer, 'auth'>): AuthKind =>
+  auth === 'vault' ? 'none' : auth;
 
 interface Header {
   key: string;
