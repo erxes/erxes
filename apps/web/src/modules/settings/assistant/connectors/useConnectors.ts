@@ -5,7 +5,9 @@ import { useToast } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export const useConnectors = () => useQuery(orpc.assistant.mcpServers.queryOptions({ input: {} }));
+/** The connectors the member reaches; `enabled` is off for one who may not use the assistant. */
+export const useConnectors = (enabled = true) =>
+  useQuery(orpc.assistant.mcpServers.queryOptions({ input: {}, enabled }));
 
 export const useHandlers = () => {
   const { toast } = useToast();
@@ -31,8 +33,8 @@ export const useSignIn = (onFailed?: (reason: string) => void) => {
   );
 };
 
-export const useAppCatalog = () =>
-  useQuery(orpc.assistant.mcpApps.queryOptions({ input: {}, staleTime: 60_000 }));
+export const useAppCatalog = (enabled = true) =>
+  useQuery(orpc.assistant.mcpApps.queryOptions({ input: {}, staleTime: 60_000, enabled }));
 
 /** Reads a connector's tools again, and says how many it found. */
 export const useSyncConnector = () => {

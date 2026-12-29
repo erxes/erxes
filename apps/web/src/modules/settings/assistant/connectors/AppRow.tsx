@@ -2,8 +2,8 @@ import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconPlugConnected, IconPlugConnectedX } from '@tabler/icons-react';
 import { Button, IconTip, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
-import { EnabledSwitch, StatusBadge } from './ConnectorControls';
+import { EnabledSwitch } from './ConnectorControls';
+import { ConnectorLine } from './ConnectorLine';
 import { useRemoveConnector } from './useConnectors';
 
 const Disconnect = ({ server: { id, name } }: { server: McpServer }) => {
@@ -57,30 +57,26 @@ export const AppRow = ({
   }[server.status];
 
   return (
-    <li className="flex items-center gap-3 rounded-lg border bg-background p-4">
-      <ConnectorIcon iconUrl={server.iconUrl} name={server.name} size="lg" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{server.name}</span>
-        {note && <span className="block text-xs text-muted-foreground">{note}</span>}
-      </span>
-      <StatusBadge status={server.status} />
-      {server.editable && (
-        <>
-          {app && server.status === 'needs_auth' && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={connecting}
-              onClick={() => onReconnect(app.slug)}
-            >
-              <IconPlugConnected />
-              {t('reconnect-app', 'Reconnect')}
-            </Button>
-          )}
-          <EnabledSwitch server={server} />
-          <Disconnect server={server} />
-        </>
-      )}
+    <li>
+      <ConnectorLine server={server} note={note}>
+        {server.editable && (
+          <>
+            {app && server.status === 'needs_auth' && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={connecting}
+                onClick={() => onReconnect(app.slug)}
+              >
+                <IconPlugConnected />
+                {t('reconnect-app', 'Reconnect')}
+              </Button>
+            )}
+            <EnabledSwitch server={server} />
+            <Disconnect server={server} />
+          </>
+        )}
+      </ConnectorLine>
     </li>
   );
 };

@@ -10,12 +10,12 @@ test('an owner finds eBarimt in the catalog and sets it up', async ({ page, requ
 
   await page.goto('/settings/integrations?tab=browse');
 
-  const tile = page.getByRole('link', { name: /eBarimt/ });
+  // Under its category, Government; once set up it is in Connected too.
+  const tile = page
+    .getByRole('region', { name: 'Government' })
+    .getByRole('link', { name: /eBarimt/ });
 
-  // Not set up: listed under its category, Government.
-  await expect(
-    page.getByRole('region', { name: 'Government' }).getByRole('link', { name: /eBarimt/ }),
-  ).toBeVisible();
+  await expect(tile).toBeVisible();
   await expectAccessibleInBothThemes(page);
 
   // Search and categories narrow the catalog; each gateway is its own tile, connected on its page.
@@ -124,11 +124,10 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
     hasCityTax: false,
   });
 
-  const tile = page.getByRole('link', { name: /eBarimt/ });
-
   // Core's own invoices get receipts too.
-  const gateway = await api.integrations.connect({ key: 'test', name: 'Test', keys: {} });
   const ref = unique();
+
+  const gateway = await api.integrations.connect({ key: 'test', name: `Test ${ref}`, keys: {} });
 
   const invoice = await api.payments.createInvoice({
     gatewayId: gateway.id,
@@ -148,9 +147,13 @@ test('an owner sees a receipt that failed, on Integrations and on its invoice', 
 
   // Connected lists it, flagged, and Activity lists the failed receipt with a retry.
   await page.goto('/settings/integrations');
-  await expect(page.getByRole('tab', { name: /Connected/, selected: true })).toBeVisible();
-  await expect(tile.getByText('Needs attention')).toBeVisible();
-  await tile.click();
+
+  const connected = page
+    .getByRole('region', { name: 'Connected' })
+    .getByRole('link', { name: /eBarimt/ });
+
+  await expect(connected.getByText('Needs attention')).toBeVisible();
+  await connected.click();
   await page.getByRole('tab', { name: 'Activity' }).click();
 
   // The newest receipt, so the list shows it without a filter.

@@ -8,6 +8,8 @@ export const VAULT_PORT = Number(process.env.E2E_VAULT_PORT ?? 3520);
 
 export const CONNECTORS = '/settings/assistant-connectors';
 
+export const INTEGRATIONS = '/settings/integrations';
+
 const HINT = `Start the stack with ONE_API_URL=http://127.0.0.1:${VAULT_PORT} ONE_API_KEY=${VAULT_KEY} so the API talks to the fake app service`;
 
 const Held = z.object({
@@ -34,15 +36,18 @@ export const openAsNewMember = async (
   return { page, member, yours: page.getByRole('region', { name: 'Yours' }) };
 };
 
-/** Signs a member's app out at the app service, as its provider can at any time. */
-export const signOutApp = async (request: APIRequestContext, userId: string, platform: string) => {
+/** Signs a member's or an organisation's app out at the app service, as its provider can anytime. */
+export const signOutApp = async (
+  request: APIRequestContext,
+  holderId: string,
+  platform: string,
+) => {
   const vault = `http://127.0.0.1:${VAULT_PORT}/v1/vault/connections`;
   const headers = { 'x-one-secret': VAULT_KEY };
   const { rows } = Held.parse(await (await request.get(vault, { headers })).json());
 
-  const held = rows.filter(
-    (row) => row.platform === platform && row.identity.endsWith(`:${userId}`),
-  );
+  // `<organisation>:<member>`, or the organisation alone.
+  const held = rows.filter((row) => row.platform === platform && row.identity.endsWith(holderId));
 
   await Promise.all(held.map(({ id }) => request.delete(`${vault}/${id}`, { headers })));
   expect(held).not.toHaveLength(0);

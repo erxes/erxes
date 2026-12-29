@@ -103,6 +103,13 @@ export const useIntegrations = () => {
   return { integrations: joinHosts(all), loading: loading || listed.isPending, listed };
 };
 
+/** Whether any of an item's words has what is searched; all do while nothing is. */
+export const textMatcher = (search: string) => {
+  const needle = search.trim().toLocaleLowerCase();
+
+  return (...words: string[]) => words.some((word) => word.toLocaleLowerCase().includes(needle));
+};
+
 /** Serves the organisation's country, or any country. */
 export const servesCountry = (integration: Integration, country: string | null) =>
   !integration.countries.length || (!!country && integration.countries.includes(country));
