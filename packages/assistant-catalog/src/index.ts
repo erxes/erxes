@@ -39,6 +39,8 @@ import {
   StatApi,
   SuggestionsApi,
   TableApi,
+  VIDEO_ASPECTS,
+  VideoApi,
 } from './components';
 
 export const BASIC_ICONS = [
@@ -190,6 +192,8 @@ export {
   StatApi,
   SuggestionsApi,
   TableApi,
+  VIDEO_ASPECTS,
+  VideoApi,
   ButtonApi,
   CardApi,
   CheckBoxApi,
@@ -241,13 +245,16 @@ export const ASSISTANT_COMPONENT_APIS: ComponentApi[] = [
   PlanApi,
   FileDropApi,
   AgentCardApi,
+  VideoApi,
 ];
 
 const INSTRUCTIONS = `Lay a surface out with Column and Row; put related content in a Card.
 
+Minimize text everywhere inside A2UI surfaces — let numbers, charts, badges, tables and controls speak. Keep labels 1–3 words, Table headers 1–2 words, Table cells terse (no sentences or parenthetical disclaimers), ChoicePicker hints 2–4 words, Callout body at most one short line, and Suggestions 2–5 words. Never put prose paragraphs, bullet essays, or instructions telling the member how to click buttons or chips inside A2UI.
+
 Text renders Markdown. A record reference such as [[ref:k2Xp9aQ0vB7LmN4rT]] inside a Text or a Table cell shows as a live link with the record's current name, so write the reference in place of the name.
 
-Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, Badge for a status, Icon for compact visual anchors, Slider for bounded numeric ranges, and Modal for optional detail views behind a trigger button. Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.
+Use Stat for headline numbers, Table for records or figures in columns, Chart for a trend or a split, Badge for a status, Icon for compact visual anchors, Slider for bounded numeric ranges, Modal for optional detail views behind a trigger button, and Video to play a video created by renderVideo (pass its viewPath). Use Flow to show an automation, workflow or plan as steps, Callout for something missing or blocking (with a Button that fixes it when you can), RecordPicker or MemberPicker when the answer is a record or a team member, and an AgentCard for each AI employee you hire, schedule or hand work to.
 
 Put a question to the member in an Ask, never a Card: its inputs go in its child and its Buttons in action and skip, so the Buttons are not part of the child. A ChoicePicker with displayStyle "cards" gives each option an icon and a short hint, and other=true lets the member write their own answer. Show the steps of a longer task you take with the member in a Plan.
 

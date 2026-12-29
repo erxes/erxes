@@ -38,7 +38,7 @@ const unattended = (
   return [
     `The AI workflow "${workflow}" ran automatically; nobody is here to answer questions.`,
     `Your reply is posted straight into the member's direct chat under a "${workflow}" divider, so do not repeat the workflow name as a title or prefix. Give the bottom line right away in 1–2 sentences (what you did or found, and what changed since your last update if anything).`,
-    'Whenever the update has metrics, items, comparisons, trends, statuses or highlights, show them cleanly in one <a2ui> block (Stat, Table, Chart, Badge, Callout, Card, Tabs, Suggestions) instead of walls of Markdown bullets or Markdown tables. Skip empty or zero-count rows, never call createArtifact, and skip boilerplate disclaimers ("I only read records", "Coverage: full", "no prior run to compare"). The member can click a Suggestion or reply in chat for more detail.',
+    'Whenever the update has metrics, items, comparisons, trends, statuses or highlights, show them cleanly in one <a2ui> block (Stat, Table, Chart, Badge, Callout, Card, Tabs, Video, Suggestions) instead of walls of Markdown bullets or Markdown tables. Keep text inside every A2UI component minimal: short labels, compact cells, zero prose notes, zero disclaimers ("I only read records", "Coverage: full", "no prior run to compare"), and zero instructions telling the member how to tap controls. Skip empty or zero-count rows and never call createArtifact. The member can click a Suggestion or reply in chat for more detail.',
     ...(trigger ? [`Trigger data: ${trigger}`] : []),
     ...(previous
       ? [

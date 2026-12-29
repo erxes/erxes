@@ -1571,3 +1571,29 @@
     color: var(--a2-ink);
   }
 }
+
+@utility a2-video-frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid var(--a2-border);
+  background: oklch(0.11 0.008 55);
+  box-shadow: var(--a2-shadow-sm);
+}
+
+@utility a2-video-16x9 {
+  aspect-ratio: 16 / 9;
+}
+
+@utility a2-video-9x16 {
+  aspect-ratio: 9 / 16;
+  max-width: 19rem;
+  margin-inline: auto;
+}
+
+@utility a2-video-1x1 {
+  aspect-ratio: 1 / 1;
+  max-width: 26rem;
+  margin-inline: auto;
+}

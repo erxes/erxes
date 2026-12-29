@@ -35,6 +35,7 @@ import { getSettings } from './settings.service';
 import { trackSubagents } from './subagents.service';
 import { isShared, speakerOf } from './threadMembers.service';
 import { createArtifactTool } from './tools/createArtifact';
+import { renderVideoTool } from './tools/renderVideo';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { ClearPlanTask, planCleanupHook, planSection, updatePlanTool } from './tools/planTool';
 import { showOnPage } from './tools/showOnPage';
@@ -188,6 +189,7 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
       : [updatePlanTool]),
     setThinkingTool,
     createArtifactTool(tools),
+    renderVideoTool(tools),
     ...(thread.actsAs
       ? []
       : [

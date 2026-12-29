@@ -25,8 +25,9 @@ export default defineConfig({
   fixedExtension: false,
   sourcemap: true,
   deps: { alwaysBundle: [/^@erxes\//] },
-  // The bundle applies core's migrations at startup: ship them next to it.
+  // The bundle applies core's migrations at startup and bundles the Remotion studio: ship both next to it.
   onSuccess: () => {
     cpSync('../../packages/db/drizzle', 'dist/drizzle', { recursive: true });
+    cpSync('src/modules/assistant/video/studio', 'dist/video-studio', { recursive: true });
   },
 });

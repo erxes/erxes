@@ -557,6 +557,8 @@ export * from './integrationEnums';
 
 export * from './loyaltyEnums';
 
+export * from './videoEnums';
+
 /**
  * A portal's customer key: `secret` for its server, `publishable` for its web and mobile apps
  * (decision 42). A portal token also comes from core's `agent` talking to its customers.

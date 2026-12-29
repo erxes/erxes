@@ -27,6 +27,7 @@ import {
   Text,
 } from './components/layout';
 import { Callout, Flow, Suggestions } from './components/notices';
+import { Video } from './components/media';
 import { Plan } from './components/plan';
 import { RecordPicker } from './components/records';
 
@@ -67,6 +68,7 @@ export const uiCatalog = assistantCatalog<ReactComponentImplementation>(
     Plan,
     FileDrop,
     AgentCard,
+    Video,
   ],
   (path) => page.open(path),
 );
