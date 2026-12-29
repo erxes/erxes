@@ -4,8 +4,8 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
-import { coreKey } from '~/lib/coreKey';
-import { hmacSha256, safeEqual, sign } from '~/lib/crypto';
+import { sign } from '~/lib/crypto';
+import { signedToken } from '~/lib/signedToken';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
 import type { ConnectionRow } from './connections';
 
@@ -154,9 +154,6 @@ export const signInUrl = (app: GithubApp, state: string) => {
 export const installUrl = (app: GithubApp, state: string) =>
   `https://github.com/apps/${encodeURIComponent(app.slug)}/installations/new?state=${encodeURIComponent(state)}`;
 
-const signed = (body: string) =>
-  hmacSha256(coreKey('erxes-github-app-ticket-v1'), body, 'base64url');
-
 const Ticket = z.object({
   orgId: z.string(),
   userId: z.string(),
@@ -167,29 +164,16 @@ const Ticket = z.object({
 
 export type Ticket = z.output<typeof Ticket>;
 
+const tickets = signedToken('erxes-github-app-ticket-v1', Ticket);
+
 /**
  * What the callback hands Settings: the installations the member proved they manage, signed so
- * connecting one needs no second sign-in. The body is readable JSON; only core can sign it.
+ * connecting one needs no second sign-in.
  */
-export const sealTicket = (ticket: Omit<Ticket, 'expiresAt'>) => {
-  const body = base64url(
-    JSON.stringify({ ...ticket, expiresAt: Date.now() + TICKET_MINUTES * 60_000 }),
-  );
+export const sealTicket = (ticket: Omit<Ticket, 'expiresAt'>) =>
+  tickets.seal({ ...ticket, expiresAt: Date.now() + TICKET_MINUTES * 60_000 });
 
-  return `${body}.${signed(body)}`;
-};
-
-export const openTicket = (token: string) => {
-  const [body = '', signature = ''] = token.split('.');
-
-  if (!safeEqual(signature, signed(body))) return null;
-
-  const ticket = Ticket.safeParse(
-    z.json().safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))).data,
-  );
-
-  return ticket.success && ticket.data.expiresAt > Date.now() ? ticket.data : null;
-};
+export const openTicket = tickets.open;
 
 const AccessToken = z.object({ token: z.string().min(1), expires_at: z.iso.datetime() });
 

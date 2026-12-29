@@ -11,7 +11,8 @@ import { type AuthorizeInput, IntegrationScope, ReturnTo } from '@erxes/core-con
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { coreKey } from '~/lib/coreKey';
-import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { hmacSha256, randomToken, sha256 } from '~/lib/crypto';
+import { signedToken } from '~/lib/signedToken';
 import { appLink } from '~/modules/email/email';
 import { readSecret, saveSecret } from '~/modules/secrets/vault';
 import type { ConnectionRow } from './connections';
@@ -108,29 +109,14 @@ export const providerLink = (tx: Db, path: string) => {
     : appLink(tx, path);
 };
 
-const signed = (body: string) =>
-  hmacSha256(coreKey('erxes-integration-oauth-state-v1'), body, 'base64url');
-
 const verifierOf = (state: State) =>
   hmacSha256(coreKey('erxes-integration-oauth-pkce-v1'), state.nonce, 'base64url');
 
-export const sealState = (state: State) => {
-  const body = Buffer.from(JSON.stringify(state)).toString('base64url');
+const states = signedToken('erxes-integration-oauth-state-v1', State);
 
-  return `${body}.${signed(body)}`;
-};
+export const sealState = states.seal;
 
-export const openState = (token: string) => {
-  const [body = '', signature = ''] = withoutRelayPrefix(token).split('.');
-
-  if (!safeEqual(signature, signed(body))) return null;
-
-  const state = State.safeParse(
-    z.json().safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))).data,
-  );
-
-  return state.success && state.data.expiresAt > Date.now() ? state.data : null;
-};
+export const openState = (token: string) => states.open(withoutRelayPrefix(token));
 
 /** `name` is for a new account's connection; without it, the account's name. */
 export const authorizeUrl = async (tx: Db, input: z.output<typeof AuthorizeInput>) => {

@@ -1,9 +1,9 @@
-import { caller, mcpServers, requestOrgId, users, withOrg } from '@erxes/core-db';
+import { caller, mcpServers, requestOrgId, withOrg } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
-import { connectedApps, savedApps } from './apps';
 import { type Loaded, loadServer, lockedServer, openServer } from './connection';
 import { saveSealed } from './credentials';
+import { synced } from './newServer';
 import {
   authorizationUrl,
   callbackUrl,
@@ -12,7 +12,6 @@ import {
   serverMcpClient,
   type State,
 } from './oauth';
-import { oneFragment, oneSignInParams, type OpenApp } from './oneConnect';
 import { signInRefused, testSignIn } from './registeredApp';
 import { editableServer } from './queries';
 import { discoverMcpIcon } from './icon';
@@ -26,7 +25,7 @@ const registered = async (loaded: Loaded, redirectUri: string) => {
     throw fail('NOT_SET_UP', 'This connector does not sign in with OAuth');
   }
 
-  const server = serverMcpClient(loaded.row.url, meta);
+  const server = serverMcpClient(meta);
 
   if (server) return { ...meta, clientId: server.clientId };
 
@@ -72,33 +71,18 @@ const registered = async (loaded: Loaded, redirectUri: string) => {
   });
 };
 
-export const authorizeServer = async ({
-  id,
-  returnTo,
-  ...open
-}: OpenApp & { id: string; returnTo?: string }) => {
+export const authorizeServer = async ({ id, returnTo }: { id: string; returnTo?: string }) => {
   const { userId } = caller('user');
 
-  const { loaded, redirectUri, email } = await withOrg(requestOrgId(), async (tx) => {
-    const [member] = await tx
-      .select({ email: users.email })
-      .from(users)
-      .where(eq(users.id, userId));
-
-    return {
-      loaded: await editableServer(tx, id),
-      redirectUri: await callbackUrl(tx),
-      email: member?.email ?? '',
-    };
-  });
+  const { loaded, redirectUri } = await withOrg(requestOrgId(), async (tx) => ({
+    loaded: await editableServer(tx, id),
+    redirectUri: await callbackUrl(tx),
+  }));
 
   const meta = await registered(loaded, redirectUri);
   const state = newState({ orgId: requestOrgId(), userId, serverId: id, returnTo });
 
-  const url = authorizationUrl(meta, redirectUri, state, oneSignInParams(loaded.row, email));
-  const fragment = oneFragment(loaded.row, open);
-
-  return { url: fragment ? `${url}#${fragment}` : url };
+  return { url: authorizationUrl(meta, redirectUri, state) };
 };
 
 export const finishSignIn = async (state: State, code: string, iss: string | undefined) => {
@@ -112,16 +96,12 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
   if (!row.oauthMeta) throw new Error(`MCP connector ${row.id} has no OAuth sign-in`);
 
   const sealed = await exchangeCode(
-    { url: row.url, meta: row.oauthMeta, sealed: loaded.sealed },
+    { meta: row.oauthMeta, sealed: loaded.sealed },
     { code, ...(iss ? { iss } : {}), state, redirectUri },
   );
 
-  const { tools, instructions, info } = await openServer({ row, sealed }, readServer);
-
-  const [apps, iconUrl] = await Promise.all([
-    savedApps(row, () => connectedApps(sealed)),
-    row.iconUrl ? null : discoverMcpIcon(row.url, info),
-  ]);
+  const { info, ...found } = await openServer({ row, sealed }, readServer);
+  const iconUrl = row.iconUrl ? null : await discoverMcpIcon(row.url, info);
 
   await withOrg(state.orgId, async (tx) => {
     const current = await lockedServer(tx, row.id);
@@ -138,17 +118,7 @@ export const finishSignIn = async (state: State, code: string, iss: string | und
 
     await tx
       .update(mcpServers)
-      .set({
-        secretId,
-        status: 'active',
-        tools,
-        instructions,
-        toolsSyncedAt: new Date(),
-        lastError: null,
-        ...icon,
-        ...apps,
-        updatedAt: sql`now()`,
-      })
+      .set({ secretId, ...synced(found), ...icon, updatedAt: sql`now()` })
       .where(eq(mcpServers.id, row.id));
   });
 

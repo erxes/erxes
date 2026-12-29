@@ -9,6 +9,7 @@ import { ConnectorIcon } from '~/modules/assistant/ConnectorIcon';
 import { useCan } from '~/modules/auth/session';
 import {
   type AuthDraft,
+  authKindOf,
   ProbedAuthFields,
   credentialsOf,
   emptyAuth,
@@ -115,7 +116,7 @@ const useMcpForm = (props: FormProps) => {
   const add = useAddConnector((server) => {
     if (server.auth === 'oauth') return authorize(server.id);
 
-    setAuth(emptyAuth(server.auth));
+    setAuth(emptyAuth(authKindOf(server)));
     setDone(mcpConnected(server));
     onDone(mcpConnected(server));
   }, failed);
