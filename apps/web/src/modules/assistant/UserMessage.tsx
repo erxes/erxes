@@ -145,8 +145,8 @@ export const UserMessage = ({
           </div>
           <p
             className={cn(
-              'flex max-w-5/6 items-center gap-1.5 rounded-2xl rounded-br-sm border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
-              postedBy ? 'border-dashed bg-background' : 'border-border/40 bg-muted/75',
+              'flex max-w-5/6 items-center gap-1.5 rounded-3xl border px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words @xl/chat:text-lg @xl/chat:leading-6',
+              postedBy ? 'border-dashed bg-background' : 'border-transparent bg-muted',
             )}
           >
             <span className="min-w-0">

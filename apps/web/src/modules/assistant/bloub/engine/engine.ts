@@ -4,10 +4,12 @@ import { eyeOffset, type Offset } from './eyefit';
 import { liveliness, type Face } from './face';
 import { blendPose, buildFrame, lerpLook, NO_LOOK, type BotFrame, type Look } from './frame';
 import { SCALE, clamp, easeOutQuint, lerp } from './math';
+import { addMotion, AT_REST, moveAt, unwound, type Motion, type MoveName } from './moves';
 import { STATES, type AvatarState, type Pose } from './poses';
 
 const MORPH = 0.45;
 const LOOK_MORPH = 0.24;
+const HANDOVER = 0.14;
 
 const progress = (now: number, since: number, span: number) =>
   easeOutQuint(clamp((now - since) / span));
@@ -34,6 +36,9 @@ export class BotEngine {
   private previousLook: Look = NO_LOOK;
   private lookAt = -10;
   private lookMorph = LOOK_MORPH;
+  private move: { name: MoveName; side: number } | null = null;
+  private moveAt = -10;
+  private leftover: Motion = AT_REST;
 
   constructor(state: AvatarState, body: AvatarBody, face: AvatarExpression) {
     this.current = state;
@@ -79,6 +84,25 @@ export class BotEngine {
     this.since = now;
 
     if (STATES[state].blinkIn) this.blinkAt = now;
+  }
+
+  /** Makes a move on top of whatever the avatar does, taking over from one it is still in. */
+  react(name: MoveName, side: number, now: number) {
+    this.leftover = unwound(this.reaction(now) ?? AT_REST);
+    this.move = { name, side };
+    this.moveAt = now;
+
+    if (name !== 'nod') this.blinkAt = now;
+  }
+
+  /** What the member set off, or null once it has settled. */
+  reaction(now: number): Motion | null {
+    if (!this.move || STATES[this.current].ownBody) return null;
+
+    const into = now - this.moveAt;
+    const motion = moveAt(this.move.name, into, this.move.side);
+
+    return motion && addMotion(motion, this.leftover, 1 - clamp(into / HANDOVER));
   }
 
   private lookAtTime(now: number) {
@@ -140,7 +164,8 @@ export class BotEngine {
     return start ? blendPose(start, pose, progress(now, this.since, morph)) : pose;
   }
 
-  sample(now: number): BotFrame {
+  /** The frame at `now`; a resting avatar holds its breath and gaze at `calm`. */
+  sample(now: number, calm = now): BotFrame {
     const pose = this.composed(now);
     const morph = STATES[this.current].morph;
     const shift = this.eyeShift(now, this.current);
@@ -152,19 +177,22 @@ export class BotEngine {
 
     const alive = pose.eyeAlpha > 0.01;
     const look = this.lookAtTime(now);
-    const life = liveliness(now, alive ? look.wander : 0, alive);
+    const motion = addMotion(pose.motion, this.reaction(now) ?? AT_REST);
+    const life = liveliness(calm, alive ? look.wander * pose.wander : 0, alive);
     const forced = clamp((now - this.blinkAt) / 0.2);
 
     return buildFrame({
       pose,
       gaze: {
-        yaw: lerp(pose.gaze.yaw, look.yaw, look.mix) + life.dYaw,
-        pitch: lerp(pose.gaze.pitch, look.pitch, look.mix) + life.dPitch,
+        yaw: lerp(pose.gaze.yaw, look.yaw, look.mix) + motion.yaw + life.dYaw,
+        pitch: lerp(pose.gaze.pitch, look.pitch, look.mix) + motion.pitch + life.dPitch,
         roll: pose.gaze.roll + life.dRoll,
       },
       lid: Math.min(life.lid, forced < 1 ? Math.abs(forced * 2 - 1) : 1),
-      offX: pose.offX + life.driftX,
-      offY: pose.offY + life.driftY,
+      motion,
+      offX: motion.x + life.driftX,
+      // Squashed about its feet, not its middle.
+      offY: motion.squash * 0.9 - motion.lift + life.driftY,
       breath: life.breath,
       eyeShift,
       scale: SCALE,

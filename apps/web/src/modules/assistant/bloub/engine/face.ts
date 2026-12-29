@@ -3,8 +3,8 @@ import { clamp, createRng, loopNoise, radians } from './math';
 type Vec3 = [number, number, number];
 
 export const EYE_SPLIT = 15.46;
-export const EYE_W = 0.186;
-export const EYE_H = 0.412;
+export const EYE_W = 0.29;
+export const EYE_H = 0.42;
 
 export interface HeadGaze {
   yaw: number;
@@ -17,6 +17,8 @@ export interface EyeCfg {
   h: number;
   open: number;
   tilt: number;
+  /** How far a wide eye arches: up for a smile, down for sleep. */
+  bend: number;
 }
 
 export interface Face {
@@ -25,7 +27,7 @@ export interface Face {
   eyes: [EyeCfg, EyeCfg];
 }
 
-export const REST_GAZE: HeadGaze = { yaw: 28.49, pitch: 28.62, roll: -13 };
+export const REST_GAZE: HeadGaze = { yaw: 15, pitch: 11, roll: -8 };
 
 export interface EyePose {
   x: number;

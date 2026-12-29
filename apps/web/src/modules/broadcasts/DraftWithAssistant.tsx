@@ -38,13 +38,13 @@ export const DraftWithAssistant = ({
     }
 
     newChat();
-    setAsk(
-      t(
+    setAsk({
+      text: t(
         'assistant-request',
         'Help me draft the {{channel}} broadcast “{{name}}” (id {{id}}). Read it, then ask me what it should say and who it is for.',
         { channel: broadcast.channel, name: broadcast.name, id: broadcast.id },
       ),
-    );
+    });
     setOpen(true);
   };
 

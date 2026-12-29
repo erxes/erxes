@@ -54,7 +54,8 @@ export const Button = createComponentImplementation(ButtonApi, ({ props, buildCh
         disabled={!host.live || props.isValid === false}
         onClick={(event) => send(event.currentTarget.textContent.trim())}
       >
-        {buildChild(props.child)}
+        {/* The words take the button's color, not the reply's. */}
+        <span className="contents **:text-inherit">{buildChild(props.child)}</span>
       </UiButton>
     </Weighted>
   );

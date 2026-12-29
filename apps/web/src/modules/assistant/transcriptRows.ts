@@ -75,6 +75,9 @@ export type TranscriptRow =
   | { kind: 'steps'; key: string; steps: Step[] }
   | CardRow;
 
+/** The key of the member's message on its way to the server, which has given it no id yet. */
+export const OUTGOING = 'outgoing';
+
 /** A message on the member's side: theirs, or one a plugin posted there (`postedBy`). */
 export type TranscriptMessage =
   | { role: 'user'; key: string; parts: AssistantMessagePart[]; postedBy: string | null }

@@ -5,9 +5,17 @@ import {
   type AssistantPage,
   type AssistantSelection,
 } from '@erxes/core-contract';
-import { IconPlayerStopFilled, IconSend2 } from '@tabler/icons-react';
+import { IconArrowUp, IconPlayerStopFilled } from '@tabler/icons-react';
 import { Button, cn, IconTip, Textarea } from 'erxes-ui';
-import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { type ComposerPlace, takeComposerFocus } from './assistantState';
 import { AttachButton, AttachmentTray, PickButton } from './ComposerAttachments';
@@ -54,6 +62,7 @@ const SendButton = ({
       <Button
         type="button"
         size="round"
+        className="shrink-0"
         variant="secondary"
         aria-label={t('composer.stop', 'Stop')}
         onClick={onStop}
@@ -66,11 +75,11 @@ const SendButton = ({
       <Button
         type="submit"
         size="round"
-        variant={canSend ? 'default' : 'secondary'}
+        className="shrink-0"
         aria-label={t('composer.send', 'Send')}
         disabled={!canSend}
       >
-        <IconSend2 className="icon-pop size-4" />
+        <IconArrowUp className="size-4.5" stroke={2.2} />
       </Button>
     </IconTip>
   );
@@ -248,6 +257,8 @@ interface ComposerProps {
   minimal?: boolean;
   /** A page shows beside the chat, so the member can select part of it. */
   canPick?: boolean;
+  /** Beside the paperclip: whom the message is for. */
+  to?: ReactNode;
 }
 
 /** The message box; talking to a plugin's agent (`agentName`), the agent's plugin picks the model. */
@@ -268,6 +279,7 @@ export const Composer = ({
   placeholder: customPlaceholder,
   minimal = false,
   canPick = false,
+  to,
 }: ComposerProps) => {
   const { t } = useTranslation('assistant');
   const picks = !minimal && canPick;
@@ -289,7 +301,7 @@ export const Composer = ({
 
   return (
     <form
-      className="relative mx-auto flex w-full max-w-3xl flex-col gap-1.5 rounded-2xl border border-border/70 bg-card/90 p-2 shadow-sm transition-all duration-200 focus-within:border-foreground/25 focus-within:bg-card focus-within:shadow-md"
+      className="ask-box @container relative mx-auto flex w-full max-w-3xl flex-col gap-1 rounded-3xl p-2.5"
       onSubmit={(event) => {
         event.preventDefault();
         draft.send();
@@ -301,6 +313,7 @@ export const Composer = ({
       <Textarea
         ref={textarea}
         variant="ghost"
+        text="prose"
         aria-label={t('composer.label', 'Message')}
         aria-autocomplete="list"
         aria-controls={listed ? MENTION_MENU_ID : undefined}
@@ -308,9 +321,8 @@ export const Composer = ({
         placeholder={placeholder}
         disabled={locked}
         value={draft.text}
-        rows={roomy ? 4 : 2}
         maxLength={ASSISTANT_TEXT_MAX}
-        className={cn('max-h-48 min-h-14', roomy && 'min-h-24')}
+        className={cn('max-h-48', roomy ? 'min-h-18' : 'min-h-10')}
         onPaste={onPaste}
         onChange={(event) => {
           draft.setText(event.target.value);
@@ -323,9 +335,10 @@ export const Composer = ({
             composerKey(event, busy ? onStop : null, draft.send);
         }}
       />
-      <div className="flex min-w-0 items-center gap-0.5">
+      <div className="flex min-w-0 items-end gap-0.5">
         {!minimal && <AttachButton attachments={draft.attachments} disabled={locked} />}
         {picks && <PickButton picker={draft.picker} disabled={locked} />}
+        {to}
         <span className="flex-1" />
         {model && agentName === null && !locked && <ModelPicker state={model} disabled={busy} />}
         <SendButton busy={busy} canSend={draft.ready} onStop={onStop} />
