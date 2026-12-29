@@ -398,45 +398,12 @@
                   },
                   "icon": {
                     "type": "string",
-                    "enum": [
-                      "users",
-                      "user-plus",
-                      "building",
-                      "store",
-                      "package",
-                      "cart",
-                      "receipt",
-                      "cash",
-                      "card",
-                      "chart",
-                      "mail",
-                      "message",
-                      "phone",
-                      "megaphone",
-                      "send",
-                      "bolt",
-                      "robot",
-                      "sparkles",
-                      "calendar",
-                      "clock",
-                      "import",
-                      "tag",
-                      "star",
-                      "heart",
-                      "briefcase",
-                      "headset",
-                      "ticket",
-                      "truck",
-                      "world",
-                      "plug",
-                      "settings",
-                      "school"
-                    ],
-                    "description": "For displayStyle \"cards\": the icon that fits the option."
+                    "maxLength": 40,
+                    "description": "For displayStyle \"cards\": the icon that fits the option (prefer: users, user-plus, building, store, package, cart, receipt, cash, card, chart, mail, message, phone, megaphone, send, bolt, robot, sparkles, calendar, clock, import, tag, star, heart, briefcase, headset, ticket, truck, world, plug, settings, school)."
                   },
                   "hint": {
                     "type": "string",
-                    "maxLength": 40,
+                    "maxLength": 80,
                     "description": "For displayStyle \"cards\": what the option covers, in two to five words."
                   }
                 },
@@ -630,7 +597,9 @@
           "type": "string",
           "enum": [
             "neutral",
+            "info",
             "good",
+            "warning",
             "bad"
           ],
           "description": "Whether the change is good or bad news; colours the change."
@@ -1116,7 +1085,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "maxLength": 48
+            "maxLength": 100
           },
           "minItems": 1,
           "maxItems": 4,

@@ -144,7 +144,7 @@ describe('agents that plugins send their conversations to', () => {
 
     const [alone, withApi] = seen;
 
-    expect(alone?.tools).toEqual(['loadSkill', 'show', 'handOff']);
+    expect(alone?.tools).toEqual(['loadSkill', 'setThinking', 'show', 'handOff']);
     expect(alone?.system).not.toContain('searchApi');
     expect(withApi?.tools).toEqual(expect.arrayContaining(['searchApi', 'callApi', 'handOff']));
   });

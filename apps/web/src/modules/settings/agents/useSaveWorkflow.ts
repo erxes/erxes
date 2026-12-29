@@ -47,6 +47,10 @@ export const useSaveWorkflow = (automation: Automation | null = null) => {
         ? orpc.automations.activate.call({ id: saved.id })
         : saved;
     },
-    onSettled: () => client.invalidateQueries({ queryKey: orpc.automations.key() }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: orpc.automations.key() }),
+        client.invalidateQueries({ queryKey: orpc.chatMessages.key() }),
+      ]),
   });
 };

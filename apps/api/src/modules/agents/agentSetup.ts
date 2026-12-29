@@ -19,6 +19,11 @@ import { installedPlugins } from '~/modules/apiTools/plugins';
 import { agentCaller } from '~/modules/assistant/teamAgent';
 import { modelKey, withServedModel } from '~/modules/assistant/connections.service';
 import { modelsFor } from '~/modules/assistant/providers';
+import {
+  initialThinkingLevel,
+  setThinkingTool,
+  thinkingSection,
+} from '~/modules/assistant/thinkingEffort';
 import { WEB_RESEARCH_GUIDE } from './skills/webResearch';
 import { webTools } from '~/modules/web/webTools';
 import { agentCustomerToken } from '~/modules/customerAuth/customerSessions';
@@ -285,10 +290,15 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
       ...(searchKnowledge ? [knowledgeTool(searchKnowledge)] : []),
       ...(definition.web ? webTools : []),
       ...mind.tools,
+      setThinkingTool,
       showTool,
       handOffTool,
     ],
-    sections: [section('agent', () => instructions.join('\n\n'), { tag: false }), ...mind.sections],
+    sections: [
+      section('agent', () => instructions.join('\n\n'), { tag: false }),
+      thinkingSection,
+      ...mind.sections,
+    ],
     hooks: [
       failureGuard,
       hook(GenerationTask, {
@@ -323,7 +333,11 @@ export const servedSetup = async (
     models: modelsFor([key]),
     extensions: [extension],
     usedBy: setup.usedBy,
-    agent: { extensions: [extension], model: { provider: key.provider, modelId: key.model } },
+    agent: {
+      extensions: [extension],
+      model: { provider: key.provider, modelId: key.model },
+      thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
+    },
     shouldReopen: setup.shouldReopen,
   };
 };

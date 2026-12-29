@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { Conversation, EntryId, EntryRecord } from '@earendil-works/pi-durable';
 import { AGENT_BLOCKS_MAX, AgentBlock } from '@erxes/core-contract';
 import { z } from 'zod';
-import { toolCallsOf } from './agent';
+import { answerText, toolCallsOf } from './agent';
 import { agentTool } from './tool';
 
 const SHOW = 'show';
@@ -49,4 +49,45 @@ export const shownBlocks = (entries: readonly EntryRecord[]) => {
     0,
     AGENT_BLOCKS_MAX,
   );
+};
+
+const UI_CHECK = '[UI check]';
+const UI_BLOCK = /<a2ui>[\s\S]*?(?:(?<!`)<\/a2ui>|$)/g;
+
+type UserContent = Extract<NonNullable<EntryRecord['model']>[number], { role: 'user' }>['content'];
+
+const startsWithCheck = (content: UserContent) =>
+  typeof content === 'string'
+    ? content.startsWith(UI_CHECK)
+    : content.some((part) => part.type === 'text' && part.text.startsWith(UI_CHECK));
+
+const isUiCheck = (entry: EntryRecord) =>
+  entry.model?.some((message) => message.role === 'user' && startsWithCheck(message.content)) ??
+  false;
+
+/**
+ * When a reply's interface failed and core asked for the corrected block alone (`[UI check]`),
+ * combine the kept prose from the entry before the check with the repaired block.
+ */
+export const replyWithUiFix = (entries: readonly EntryRecord[], answer: EntryId) => {
+  const index = entries.findIndex((entry) => entry.id === answer);
+  const text = answerText(index < 0 ? undefined : entries[index]);
+
+  if (index < 0 || !text.includes('<a2ui>')) return text;
+
+  const before = entries.slice(0, index);
+  const checked = before.findLastIndex(isUiCheck);
+
+  if (checked < 0) return text;
+
+  const prior = before
+    .slice(0, checked)
+    .findLast((entry) => entry.model?.some((message) => message.role === 'assistant'));
+
+  const prose = answerText(prior)
+    .replaceAll(UI_BLOCK, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return prose ? `${prose}\n\n${text}` : text;
 };

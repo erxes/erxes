@@ -95,7 +95,10 @@ export const TaskInput = z.object({
     .describe(
       'create: false saves it turned off; leave it out to turn it on. update: true turns it on',
     ),
-  runNow: z.boolean().optional().describe('create: true also runs it once right away'),
+  runNow: z
+    .boolean()
+    .optional()
+    .describe('create, update, resume: true also runs it once right away'),
 });
 
 export type Task = z.infer<typeof TaskInput>;
@@ -147,7 +150,7 @@ const create = async (tx: Db, task: Task, employee: Employee) => {
     reentry: 'always',
   });
 
-  const off = task.activate === false;
+  const off = task.activate === false && !task.runNow;
 
   if (off) await checkDefinition(tx, definition);
 
@@ -218,7 +221,7 @@ const done = async (tx: Db, task: Task, workflow: Workflow, employee?: Employee)
 
       return { ...workflow, status: null, nextRunAt: null };
     case 'run_now':
-      return workflow;
+      return workflow.status === 'active' ? workflow : activateAutomation(tx, workflow.id);
   }
 };
 
@@ -243,8 +246,13 @@ export const runTask = async (tx: Db, task: Task, { employee, moves = false, onl
       ? await create(tx, task, given)
       : await workflowOrThrow(tx, task, only);
 
-  const { id, name, status, nextRunAt, definition } = await done(tx, task, before, given);
-  const runs = task.action === 'run_now' || (task.action === 'create' && task.runNow);
+  const runs =
+    task.action === 'run_now' ||
+    (task.runNow === true && task.action !== 'pause' && task.action !== 'remove');
+
+  const after = await done(tx, task, before, given);
+  const ready = runs && after.status !== 'active' ? await activateAutomation(tx, after.id) : after;
+  const { id, name, status, nextRunAt, definition } = ready;
   const started = runs ? await startAutomation(tx, id) : undefined;
   const agentId = given?.userId ?? aiStepOf(before)?.agentId;
   const worker = given ?? (agentId ? await findEmployee(tx, agentId) : undefined);

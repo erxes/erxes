@@ -168,6 +168,18 @@ describe('assistant tools', () => {
     expect(model.lastToolResult()).toContain('"procedure":"companies.list"');
   });
 
+  it('finds a procedure even when the query has a typo', async () => {
+    model.script((request) =>
+      lastToolResult(request) === null
+        ? { tool: 'searchApi', input: { query: 'list compnies', limit: 3 } }
+        : { text: 'Found.' },
+    );
+
+    await ask('Which compnies do we have?');
+
+    expect(model.lastToolResult()).toContain('"procedure":"companies.list"');
+  });
+
   it('tells the model which button the member pressed and what they entered', async () => {
     model.script(() => ({ text: 'Created.' }));
 
