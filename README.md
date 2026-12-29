@@ -247,3 +247,5 @@ For general help using erxes, please refer to the erxes documentation. For addit
 ## License
 
 erxes is licensed under AGPLv3. See the <a href="https://github.com/erxes/erxes/blob/main/LICENSE.md">**LICENSE**</a> file for licensing information.
+
+For the commercial Enterprise license, see the [erxes Enterprise guide](ee/README.md).
