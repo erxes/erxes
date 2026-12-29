@@ -7,7 +7,7 @@ import {
   type ProviderModelEntry,
 } from './modelCatalog';
 import type { OrgScope } from '~/modules/integrations/scopes';
-import { modelDisplayName, modelThinking } from './modelThinking';
+import { modelDisplayName, modelThinking, NO_THINKING } from './modelThinking';
 import { fetchProviderModels } from './providerModels';
 import { isModelSelectionLocked, LOCKED_PUBLIC_ID, shownProvider } from './locked';
 import { customProviderOf, defaultModelOf, providerLabel, unreadableKey } from './providers';
@@ -37,7 +37,7 @@ const lockedModels = (provider: string, label: string) => {
         family: '',
         recommended: true,
         name: label,
-        thinking: model ? modelThinking(provider, model) : null,
+        thinking: model ? modelThinking(provider, model) : NO_THINKING,
       },
     ],
   };

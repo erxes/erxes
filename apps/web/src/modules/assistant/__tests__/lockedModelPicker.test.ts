@@ -11,6 +11,11 @@ import { useModelRun } from '../useModelRun';
 
 vi.mock('~/modules/auth/session', () => ({ useCan: () => () => true }));
 
+let thinking: { kind: string; levels: string[] } = {
+  kind: 'effort',
+  levels: ['off', 'low', 'medium', 'high'],
+};
+
 const handleFetch = (request: Request) => {
   const { pathname } = new URL(request.url);
 
@@ -35,7 +40,7 @@ const handleFetch = (request: Request) => {
               family: '',
               recommended: true,
               name: 'erxes AI',
-              thinking: { kind: 'effort', levels: ['off', 'low', 'medium', 'high'] },
+              thinking,
             },
           ],
         },
@@ -104,5 +109,36 @@ describe('the model picker on a server locked to one model', () => {
     expect(document.body.textContent).not.toContain('Find a model');
     expect(document.body.textContent).not.toContain('Manage AI providers');
     expect(document.querySelector('[cmdk-input], [role="combobox"]')).toBeNull();
+  });
+
+  it('disables the trigger and hides the chevron when the locked model has no thinking levels', async () => {
+    thinking = { kind: 'none', levels: [] };
+
+    const container = document.createElement('div');
+
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(
+            I18nextProvider,
+            { i18n },
+            createElement(BrowserRouter, null, createElement(Picker)),
+          ),
+        ),
+      );
+    });
+
+    const trigger = () => container.querySelector('button');
+
+    await vi.waitFor(() => {
+      expect(trigger()?.textContent).toBe('erxes AI');
+      expect(trigger()?.disabled).toBe(true);
+    });
+    expect(trigger()?.querySelector('svg')).toBeNull();
   });
 });

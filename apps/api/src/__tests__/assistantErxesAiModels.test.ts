@@ -48,6 +48,7 @@ describe('the erxes AI models a SaaS workspace can pick', () => {
       { provider: 'erxes', label: 'Erxes Pool', models: ['pool-fast'] },
     ]);
     expect(named?.name).toBe('erxes AI');
+    expect(named?.thinking).toEqual({ kind: 'none', levels: [] });
 
     gateway.script(() => ({ text: 'Neon here' }));
 

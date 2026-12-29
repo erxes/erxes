@@ -50,11 +50,17 @@ export const ProviderModelGroups = ({
     </Command.Group>
   ));
 
-const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void }) => {
+const ModelList = ({
+  state,
+  canManageProviders,
+  onDone,
+}: {
+  state: ModelRunState;
+  canManageProviders: boolean;
+  onDone: () => void;
+}) => {
   const { t } = useTranslation('assistant');
   const detour = useDetour();
-  const canManage = useCan()('assistant.manage');
-  const erxesAiOnly = useErxesAiOnly();
   const { run, entries, setPicked, picked } = state;
 
   return (
@@ -70,7 +76,7 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
             onDone();
           }}
         />
-        {canManage && !erxesAiOnly && (
+        {canManageProviders && (
           <>
             <Command.Separator />
             <Command.Group>
@@ -89,11 +95,30 @@ const ModelList = ({ state, onDone }: { state: ModelRunState; onDone: () => void
   );
 };
 
+const hasChoices = ({
+  entries,
+  locked,
+  canManageProviders,
+}: {
+  entries: AssistantProviderModels[];
+  locked: boolean;
+  canManageProviders: boolean;
+}) => {
+  if (locked) return false;
+
+  const totalModels = entries.reduce((sum, entry) => sum + entry.models.length, 0);
+
+  return totalModels > 1 || entries.some((entry) => entry.error !== null) || canManageProviders;
+};
+
 export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
   const { t } = useTranslation('assistant');
   const [open, setOpen] = useState(false);
+  const canManage = useCan()('assistant.manage');
+  const erxesAiOnly = useErxesAiOnly();
+  const canManageProviders = canManage && !erxesAiOnly;
   const providerLabel = useProviderName();
-  const { run, locked } = state;
+  const { run, entries, locked } = state;
 
   const model =
     run?.label ??
@@ -101,24 +126,29 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
 
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
   const label = formatModelLabel(from, model);
+  const canOpen = Boolean(run) && hasChoices({ entries, locked, canManageProviders });
   const name = run ? label : t('model.no-key', 'No provider');
 
   return (
-    <Popover open={!locked && open} onOpenChange={(next) => !locked && setOpen(next)}>
+    <Popover open={canOpen && open} onOpenChange={(next) => canOpen && setOpen(next)}>
       <IconTip label={name}>
         <Popover.Trigger
-          disabled={disabled || !run || locked}
+          disabled={disabled || !canOpen}
           aria-label={t('model.label', 'Model: {{name}}', { name })}
           render={<Button variant="ghost" size="sm" tone="muted" className="h-8 min-w-0" />}
         >
           {run && <ProviderMark provider={run.provider} name={providerLabel(run.provider)} />}
           <span className="truncate">{name}</span>
-          {!locked && <IconChevronDown aria-hidden className="size-3.5 shrink-0" />}
+          {canOpen && <IconChevronDown aria-hidden className="size-3.5 shrink-0" />}
         </Popover.Trigger>
       </IconTip>
-      {!locked && (
+      {canOpen && (
         <Popover.Content variant="flush" align="end" className="w-80">
-          <ModelList state={state} onDone={() => setOpen(false)} />
+          <ModelList
+            state={state}
+            canManageProviders={canManageProviders}
+            onDone={() => setOpen(false)}
+          />
         </Popover.Content>
       )}
     </Popover>
