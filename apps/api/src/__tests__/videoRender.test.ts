@@ -45,12 +45,13 @@ describe('Remotion video studio and built-in A2UI skills', () => {
     const reply = [
       '<a2ui>',
       'surface("demo-video")',
-      'root = Video("/core/v1/files/F123/download", "Weekly Brief", "6s · 16:9", "16:9")',
+      'root = Video("/core/v1/files/F123/download", "Weekly Brief", "6s · 9:16", _, "9:16")',
       '</a2ui>',
     ].join('\n');
 
     expect(safeUiBody(reply)).toBe(reply);
     expect(uiParts(reply).some((part) => part.type === 'a2ui')).toBe(true);
+    expect(safeUiBody('Intro\n\n<a2ui>\nsurface("broken")\nroot = Text("hi")')).toBe('Intro');
   });
 
   it('renders a real H.264 MP4 via Remotion and streams it with HTTP Range 206', async () => {

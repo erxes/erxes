@@ -67,7 +67,17 @@ export const uiFormat = () => processor().promptSnippet;
  */
 export const uiParts = (text: string) => processor().parseResponse(text);
 
+const hasUnterminatedUiBlock = (text: string) => {
+  const lastOpen = text.lastIndexOf('<a2ui>');
+
+  if (lastOpen < 0) return false;
+
+  return text.indexOf('</a2ui>', lastOpen + '<a2ui>'.length) < 0;
+};
+
 export const uiProblem = (reply: string) => {
+  if (hasUnterminatedUiBlock(reply)) return 'Unclosed <a2ui> block';
+
   try {
     uiParts(reply);
 

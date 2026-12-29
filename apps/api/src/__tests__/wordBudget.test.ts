@@ -54,15 +54,17 @@ describe('chat visible word budget', () => {
     const surface = [
       '<a2ui>',
       'surface("deals-summary")',
-      '$/note = "One quick note"',
-      'root = Column([table, vid, note])',
+      '$/notes = ["One quick note"]',
+      '$/draft = "Prefilled draft text"',
+      'root = Column([table, vid, note, input])',
       'table = Table([{label: "Deal"}, {label: "Amount", align: "end"}], [["Databricks", "$4.0B"], ["Savitar", "$45M"]], "Top Deals")',
-      'vid = Video("/core/v1/files/F99/download", "Q4 Reel", "15s · 16:9", "16:9")',
-      'note = Text($/note)',
+      'vid = Video("/core/v1/files/F99/download", "Q4 Reel", "15s · 16:9", _, "16:9")',
+      'note = Text($/notes/0)',
+      'input = TextField("Summary", $/draft)',
       '</a2ui>',
     ].join('\n');
 
-    expect(visibleWordCount(surface)).toEqual({ total: 16, prose: 0, ui: 16 });
+    expect(visibleWordCount(surface)).toEqual({ total: 20, prose: 0, ui: 20 });
   });
 
   it('asks the model once to rewrite when total visible words exceed 100', async () => {

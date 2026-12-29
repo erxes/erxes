@@ -133,7 +133,7 @@ const SignedCell = ({ text }: { text: string }) => {
       ) : (
         <IconTrendingDown aria-hidden className="size-3" />
       )}
-      {text}
+      <CellText text={text} />
     </span>
   );
 };

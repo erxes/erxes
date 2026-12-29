@@ -26,16 +26,25 @@ const TableRows = z.array(z.array(z.string()));
 const LiteralString = z.object({ literalString: z.string() });
 const PathRef = z.union([z.object({ '@path': z.string() }), z.object({ path: z.string() })]);
 
-const FormatString = z.object({
-  call: z.literal('formatString'),
-  args: z.object({ value: z.string() }),
-});
+const FormatString = z.union([
+  z.object({ '@call': z.literal('formatString'), args: z.object({ value: z.string() }) }),
+  z.object({ call: z.literal('formatString'), args: z.object({ value: z.string() }) }),
+]);
 
 const resolvePath = (dataModel: unknown, pointer: string): string | null => {
   const parts = pointer.split('/').filter(Boolean);
   let current: unknown = dataModel;
 
   for (const part of parts) {
+    if (Array.isArray(current)) {
+      const index = Number(part);
+
+      if (!Number.isInteger(index) || index < 0 || index >= current.length) return null;
+
+      current = current[index];
+      continue;
+    }
+
     const parsed = RecordObj.safeParse(current);
 
     if (!parsed.success) return null;
@@ -159,7 +168,8 @@ const componentVisibleTexts = (
 
   if (kind !== 'Icon') texts.push(...dynamicTexts(component.name, dataModel));
 
-  if (kind === 'Stat') texts.push(...dynamicTexts(component.value, dataModel));
+  if (kind === 'Stat' || kind === 'TextField')
+    texts.push(...dynamicTexts(component.value, dataModel));
 
   texts.push(...nestedTexts(component, dataModel));
 

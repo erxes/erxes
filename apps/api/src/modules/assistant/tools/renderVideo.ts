@@ -36,7 +36,7 @@ export const renderVideoTool = (scope: WorkspaceToolScope) =>
         audio = { bytes: read.body, contentType: read.entry.contentType };
       }
 
-      const rendered = await renderStudioVideo(toStudioProps(input), audio);
+      const rendered = await renderStudioVideo(toStudioProps(input), audio, call.signal);
 
       const saved = await workspace.writeBytes(input.path, rendered.bytes, {
         contentType: 'video/mp4',

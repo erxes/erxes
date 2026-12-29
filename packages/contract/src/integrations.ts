@@ -161,7 +161,7 @@ const ConnectionName = z.string().trim().min(1).max(80);
 
 const ConnectionKeys = z.record(z.string(), z.unknown());
 
-export const AuthorizeInput = z.object({
+export const AuthorizeInput = z.strictObject({
   key: IntegrationKey,
   name: ConnectionName.optional(),
   returnTo: ReturnTo.optional(),
@@ -290,10 +290,12 @@ export const integrationsContract = {
         'Connect with these keys, checked against the service first. 400 GATEWAY_REFUSED; 402 NOT_IN_PLAN for an own-key AI provider on SaaS, which runs on erxes AI; 404 NOT_FOUND for erxes AI on SaaS, whose key the platform holds',
     })
     .input(
-      AuthorizeInput.omit({ returnTo: true }).extend({
-        name: ConnectionName,
-        keys: ConnectionKeys,
-      }),
+      AuthorizeInput.omit({ returnTo: true })
+        .extend({
+          name: ConnectionName,
+          keys: ConnectionKeys,
+        })
+        .strict(),
     )
     .output(IntegrationConnection),
   update: base

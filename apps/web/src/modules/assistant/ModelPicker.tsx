@@ -99,16 +99,27 @@ const hasChoices = ({
   entries,
   locked,
   canManageProviders,
+  run,
 }: {
   entries: AssistantProviderModels[];
   locked: boolean;
   canManageProviders: boolean;
+  run: ModelRunState['run'];
 }) => {
   if (locked) return false;
 
-  const totalModels = entries.reduce((sum, entry) => sum + entry.models.length, 0);
+  const models = entries.flatMap((entry) =>
+    entry.models.map((model) => ({ provider: entry.provider, id: model.id })),
+  );
 
-  return totalModels > 1 || entries.some((entry) => entry.error !== null) || canManageProviders;
+  const onlyCurrent =
+    models.length === 1 && run?.provider === models[0]?.provider && run?.model === models[0]?.id;
+
+  return (
+    (models.length > 0 && !onlyCurrent) ||
+    entries.some((entry) => entry.error !== null) ||
+    canManageProviders
+  );
 };
 
 export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disabled: boolean }) => {
@@ -126,7 +137,7 @@ export const ModelPicker = ({ state, disabled }: { state: ModelRunState; disable
 
   const from = run && !locked ? (run.source ?? providerLabel(run.provider)) : null;
   const label = formatModelLabel(from, model);
-  const canOpen = Boolean(run) && hasChoices({ entries, locked, canManageProviders });
+  const canOpen = Boolean(run) && hasChoices({ entries, locked, canManageProviders, run });
   const name = run ? label : t('model.no-key', 'No provider');
 
   return (

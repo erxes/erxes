@@ -32,10 +32,12 @@ export const MessageUi = ({
   message,
   channelKind,
   live,
+  inThread = false,
 }: {
   message: ChatMessage;
   channelKind?: ChatChannel['kind'];
   live: boolean;
+  inThread?: boolean;
 }) => {
   const send = useSendMessage();
 
@@ -52,7 +54,7 @@ export const MessageUi = ({
 
     send.mutate({
       channelId: message.channelId,
-      threadId: message.threadId ?? undefined,
+      threadId: inThread ? (message.threadId ?? message.id) : (message.threadId ?? undefined),
       body,
       mentions: agentId ? [agentId] : [],
     });

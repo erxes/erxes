@@ -111,7 +111,7 @@ export const providerLink = (tx: Db, path: string) => {
 const verifierOf = (state: State) =>
   hmacSha256(coreKey('erxes-integration-oauth-pkce-v1'), state.nonce, 'base64url');
 
-const states = signedToken('erxes-integration-oauth-state-v1', State);
+const states = signedToken('erxes-integration-oauth-state-v2', State);
 
 export const sealState = states.seal;
 

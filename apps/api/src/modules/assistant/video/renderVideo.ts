@@ -161,6 +161,7 @@ export interface RenderStudioResult {
 const executeRender = async (
   props: StudioProps,
   audio?: { bytes: Buffer; contentType: string },
+  signal?: AbortSignal,
 ): Promise<RenderStudioResult> => {
   const serveUrl = await ensureStudioBundle();
   const chrome = await browserExecutable();
@@ -168,6 +169,11 @@ const executeRender = async (
   const outputLocation = join(workDir, 'output.mp4');
   const audioServer = audio ? await serveAudioBuffer(audio.bytes, audio.contentType) : null;
   const { cancelSignal, cancel } = makeCancelSignal();
+  const onAbort = () => cancel();
+
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener('abort', onAbort, { once: true });
+
   const timer = setTimeout(() => cancel(), RENDER_TIMEOUT_MS);
 
   try {
@@ -180,6 +186,7 @@ const executeRender = async (
       browserExecutable: chrome ?? null,
       chromiumOptions: { enableMultiProcessOnLinux: true },
       timeoutInMilliseconds: 45_000,
+      cancelSignal,
     });
 
     await renderMedia({
@@ -208,6 +215,7 @@ const executeRender = async (
     };
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
     await audioServer?.close();
     await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -217,17 +225,23 @@ const executeRender = async (
 export const renderStudioVideo = async (
   props: StudioProps,
   audio?: { bytes: Buffer; contentType: string },
+  signal?: AbortSignal,
 ): Promise<RenderStudioResult> => {
-  const wait = AbortSignal.timeout(RENDER_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(RENDER_TIMEOUT_MS);
+  const wait = signal ? AbortSignal.any([timeout, signal]) : timeout;
   const slot = await renderGate.acquire(wait);
 
   if (slot === 'full')
     throw new Error('Too many videos are rendering right now; try again shortly');
 
-  if (slot === 'timed-out') throw new Error('Timed out waiting for a video render slot');
+  if (slot === 'timed-out') {
+    throw new Error(
+      signal?.aborted ? 'Video render cancelled' : 'Timed out waiting for a video render slot',
+    );
+  }
 
   try {
-    return await executeRender(props, audio);
+    return await executeRender(props, audio, signal);
   } finally {
     renderGate.release();
   }

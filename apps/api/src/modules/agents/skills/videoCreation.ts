@@ -28,7 +28,7 @@ export const VIDEO_SKILL: Skill = {
 
 ## Delivery in chat
 1. Call \`renderVideo\` with a clean workspace path like \`videos/q4-brief.mp4\`.
-2. Embed the returned \`viewPath\` directly in an \`<a2ui>\` block using \`Video(viewPath, title, caption, aspect)\`, optionally paired with compact \`Suggestions\` for tweaks (theme, aspect, pacing).
+2. Embed the returned \`viewPath\` directly in an \`<a2ui>\` block using \`Video(viewPath, title, caption, _, aspect)\`, optionally paired with compact \`Suggestions\` for tweaks (theme, aspect, pacing).
 3. Write at most one short line outside \`<a2ui>\`; never narrate every scene in text.
 
 Example reply after \`renderVideo\` returns \`viewPath\`:
@@ -36,7 +36,7 @@ Example reply after \`renderVideo\` returns \`viewPath\`:
 <a2ui>
 surface("video-brief")
 root = Column([player, next])
-player = Video("/core/v1/files/F123/download", "Q4 Revenue Brief", "18s · 16:9", "16:9")
+player = Video("/core/v1/files/F123/download", "Q4 Revenue Brief", "18s · 16:9", _, "16:9")
 next = Suggestions(["Switch to paper theme", "Make 9:16 vertical", "Add flow scene"])
 </a2ui>`,
 };

@@ -144,7 +144,9 @@ export const createOrganization = (input: NewOrganization) =>
 export const adoptDefaultTimezone = async (tx: Db, timezone: string | undefined) => {
   if (!timezone || timezone === 'UTC') return;
 
-  const before = await getOrganization(tx);
+  const [before] = await tx.select().from(organizations).limit(1).for('update');
+
+  if (!before) throw notFound('Organization');
 
   if (before.timezone !== 'UTC' || !(await isKnownZone(tx, timezone))) return;
 

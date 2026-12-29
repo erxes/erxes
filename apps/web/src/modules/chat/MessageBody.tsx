@@ -31,7 +31,7 @@ const ArtifactRow = lazyNamed(async () => {
 // The A2UI renderer loads on demand with the assistant vocabulary when a message carries `<a2ui>`.
 const MessageUi = lazyNamed<
   'MessageUi',
-  { message: ChatMessage; channelKind?: ChatChannel['kind']; live: boolean }
+  { message: ChatMessage; channelKind?: ChatChannel['kind']; live: boolean; inThread?: boolean }
 >(async () => {
   const [reply] = await Promise.all([import('./MessageUi'), i18n.loadNamespaces('assistant')]);
 
@@ -80,11 +80,13 @@ const MessageWords = ({
   members,
   channelKind,
   live,
+  inThread,
 }: {
   message: ChatMessage;
   members: Map<string, User>;
   channelKind?: ChatChannel['kind'];
   live: boolean;
+  inThread: boolean;
 }) => {
   const files = useMessageFiles(message.fileIds).data ?? [];
 
@@ -101,7 +103,7 @@ const MessageWords = ({
           </p>
         }
       >
-        <MessageUi message={message} channelKind={channelKind} live={live} />
+        <MessageUi message={message} channelKind={channelKind} live={live} inThread={inThread} />
       </Suspense>
     );
   }
@@ -180,11 +182,13 @@ export const MessageBody = ({
   members,
   channelKind,
   live = false,
+  inThread = false,
 }: {
   message: ChatMessage;
   members: Map<string, User>;
   channelKind?: ChatChannel['kind'];
   live?: boolean;
+  inThread?: boolean;
 }) => {
   const { t } = useTranslation('chat');
 
@@ -204,7 +208,13 @@ export const MessageBody = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <MessageWords message={message} members={members} channelKind={channelKind} live={live} />
+      <MessageWords
+        message={message}
+        members={members}
+        channelKind={channelKind}
+        live={live}
+        inThread={inThread}
+      />
       <MessageArtifacts message={message} />
       <MessageSections sections={message.sections} />
       <MessageFiles fileIds={message.fileIds} />

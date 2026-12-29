@@ -117,6 +117,7 @@ const EditableBody = ({
   members,
   channelKind,
   live,
+  inThread,
   editing,
   onDone,
 }: {
@@ -124,11 +125,18 @@ const EditableBody = ({
   members: Map<string, User>;
   channelKind?: ChatChannel['kind'];
   live: boolean;
+  inThread: boolean;
   editing: boolean;
   onDone: () => void;
 }) => {
   const body = (
-    <MessageBody message={message} members={members} channelKind={channelKind} live={live} />
+    <MessageBody
+      message={message}
+      members={members}
+      channelKind={channelKind}
+      live={live}
+      inThread={inThread}
+    />
   );
 
   return (
@@ -196,6 +204,7 @@ export const MessageItem = ({
           members={members}
           channelKind={channelKind}
           live={live}
+          inThread={inThread}
           editing={editing}
           onDone={() => setEditing(false)}
         />
