@@ -1,4 +1,5 @@
-import { cn, Label } from 'erxes-ui';
+import { IconAlertCircle } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { useUiHost } from '../host';
 import { useInAsk } from './ask';
 import { weighted } from './children';
@@ -11,8 +12,13 @@ export const Problems = ({
   messages: readonly string[] | undefined;
 }) =>
   messages?.length ? (
-    <p id={id} className="text-xs text-destructive-text">
-      {messages[0]}
+    <p
+      id={id}
+      role="alert"
+      className="flex items-center gap-1.5 text-xs font-medium text-(--a2-bad-ink)"
+    >
+      <IconAlertCircle aria-hidden className="size-3.5 shrink-0" />
+      <span>{messages[0]}</span>
     </p>
   ) : null;
 
@@ -33,12 +39,22 @@ export const Field = ({
   return (
     <div
       style={{ '--weight': weight }}
-      className={cn('flex min-w-0 flex-col gap-1.5', question && 'gap-5', weighted(weight))}
+      className={cn('flex min-w-0 flex-col gap-1.5', question && 'gap-4', weighted(weight))}
     >
       {label && (
-        <Label htmlFor={htmlFor} variant={question ? 'question' : plain ? 'plain' : 'default'}>
+        <label
+          htmlFor={htmlFor}
+          className={cn(
+            'select-none',
+            question
+              ? 'text-lg font-semibold tracking-tight text-(--a2-ink)'
+              : plain
+                ? 'text-xs font-medium text-(--a2-ink-muted)'
+                : 'text-xs font-semibold tracking-wide text-(--a2-ink-muted) uppercase',
+          )}
+        >
           {label}
-        </Label>
+        </label>
       )}
       {question ? <div className="@container w-full">{children}</div> : children}
     </div>

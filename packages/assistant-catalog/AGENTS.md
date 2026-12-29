@@ -13,8 +13,9 @@ protocol (`@a2ui/web_core`, `@a2ui/react`, `@a2ui/agent`), here at protocol 1.0.
 - `catalog.json` is generated: `pnpm --filter @erxes/assistant-catalog generate`, checked by
   `pnpm check:generated`. The API reads only this file (`apps/api/src/modules/assistant/ui.ts`),
   so its bundle carries no zod 3.
-- The web app draws each component with erxes-ui in `apps/web/src/modules/assistant/ui/components`
-  and lists them in `apps/web/src/modules/assistant/ui/catalog.ts`. A component added here needs
-  its drawing there, in the same change.
+- The web app draws each component with its bespoke A2UI renderer in
+  `apps/web/src/modules/assistant/ui/components` and lists them in
+  `apps/web/src/modules/assistant/ui/catalog.ts`. A component added here needs its drawing there,
+  in the same change.
 - Bound values reach a component as the model wrote them. Narrow them with the readers in
   `apps/web/src/modules/assistant/ui/components/values.ts` before use.

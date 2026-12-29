@@ -2,6 +2,7 @@ import { CHAT_NOTIFIED_EVENT, ChatNotified } from '@erxes/core-contract';
 import { caller, chatBridges, chatMembers, type Db, requestOrgId, users } from '@erxes/core-db';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { publishCoreEvents } from '~/modules/events/events.service';
+import { stripUiBlocks } from '~/modules/assistant/ui';
 import { enqueueJobs } from '~/modules/jobs/jobs';
 import { deliveryFor } from '~/modules/notifications/delivery';
 import { notify } from '~/modules/notifications/notifications.service';
@@ -23,7 +24,13 @@ type Message = Pick<
   'id' | 'channelId' | 'threadId' | 'userId' | 'body' | 'mentions' | 'author' | 'bridgeId'
 >;
 
-const snippet = (body: string) => (body.length > 140 ? `${body.slice(0, 140)}…` : body);
+const snippet = (body: string) => {
+  const plain = body.includes('<a2ui>')
+    ? stripUiBlocks(body, ' ').replaceAll(/\s+/g, ' ').trim() || 'Shared an interactive view'
+    : body;
+
+  return plain.length > 140 ? `${plain.slice(0, 140)}…` : plain;
+};
 
 const writerOf = async (client: Db, message: Message) => {
   if (message.author) return { name: message.author.name, agent: false };

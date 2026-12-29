@@ -47,13 +47,15 @@ const DropZone = ({
         onDragOver={drop.onDragOver}
         onDragLeave={drop.onDragLeave}
         onDrop={drop.onDrop}
-        className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed bg-muted/30 px-6 py-10 text-center transition-colors hover:border-primary/50 hover:bg-accent disabled:pointer-events-none disabled:opacity-60 data-over:border-primary data-over:bg-primary/5"
+        className="flex w-full flex-col items-center gap-2.5 rounded-2xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-6 py-9 text-center transition-all hover:border-(--a2-accent) hover:bg-(--a2-accent-soft) disabled:pointer-events-none disabled:opacity-55 data-over:border-(--a2-accent) data-over:bg-(--a2-accent-soft)"
       >
-        <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary-text">
-          <IconUpload className="size-5" />
+        <span className="grid size-11 place-items-center rounded-2xl border border-(--a2-border) bg-(--a2-accent-soft) text-(--a2-accent-ink) shadow-xs">
+          <IconUpload className="size-5" stroke={1.85} />
         </span>
-        <span className="text-sm font-medium">{label ?? t('ui.drop', 'Drop files here')}</span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-sm font-semibold text-(--a2-ink)">
+          {label ?? t('ui.drop', 'Drop files here')}
+        </span>
+        <span className="text-xs text-(--a2-ink-muted)">
           {t('ui.drop-hint', 'CSV, Excel or PDF · or click to browse')}
         </span>
       </button>
@@ -71,10 +73,19 @@ export const FileDrop = createComponentImplementation(FileDropApi, ({ props }) =
 
   if (!host.stage) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <IconPaperclip aria-hidden className="size-4 shrink-0" />
-        {label ?? t('ui.attach-below', 'Attach the files below, then press the button.')}
-      </p>
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-3.5 py-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-(--a2-accent-soft) text-(--a2-accent-ink)">
+          <IconPaperclip aria-hidden className="size-4" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <span className="text-sm font-medium text-(--a2-ink)">
+            {label ?? t('ui.drop', 'Drop files here')}
+          </span>
+          <span className="text-xs text-(--a2-ink-muted)">
+            {t('ui.attach-below', 'Attach the files below, then press the button.')}
+          </span>
+        </div>
+      </div>
     );
   }
 

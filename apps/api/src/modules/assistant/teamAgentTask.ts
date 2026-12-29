@@ -9,7 +9,6 @@ import { agentNamed } from '~/modules/agents/names';
 import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
-import { panelExtension } from './panel';
 import { agentCaller, teamAgentOf } from './teamAgent';
 import { initialThinkingLevel } from './thinkingEffort';
 import { noteMessage } from './threadMembers.service';
@@ -38,8 +37,6 @@ export const askTeamAgent = async (
     background?: boolean;
     /** The member sends it in a chat the team shares, which counts it as theirs. */
     fromMember?: boolean;
-    /** False omits `<a2ui>` panel and artifact-report instructions for direct chat updates. */
-    panel?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
   },
@@ -92,7 +89,6 @@ export const askTeamAgent = async (
     {
       model: { provider: key.provider, modelId: key.model },
       thinkingLevel: initialThinkingLevel(key.provider, key.model, 'autonomous'),
-      ...(task.panel === false ? { extensions: { remove: [panelExtension] } } : {}),
     },
   ).finally(() => task.signal?.removeEventListener('abort', stop));
 

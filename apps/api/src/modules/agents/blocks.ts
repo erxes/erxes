@@ -89,5 +89,9 @@ export const replyWithUiFix = (entries: readonly EntryRecord[], answer: EntryId)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return prose ? `${prose}\n\n${text}` : text;
+  if (!prose) return text;
+
+  const repaired = text.match(UI_BLOCK)?.join('\n\n').trim();
+
+  return repaired ? `${prose}\n\n${repaired}` : prose;
 };

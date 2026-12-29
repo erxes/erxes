@@ -796,3 +796,564 @@
     }
   }
 }
+
+/* Bespoke A2UI visual design system (independent of erxes-ui primitives). */
+@utility a2ui-root {
+  --a2-surface: oklch(1 0 0 / 0.96);
+  --a2-surface-raised: oklch(0.992 0.003 272);
+  --a2-surface-sunk: oklch(0.964 0.005 272);
+  --a2-surface-hover: oklch(0.952 0.008 272);
+  --a2-border: oklch(0.2 0.015 272 / 0.11);
+  --a2-border-strong: oklch(0.2 0.015 272 / 0.2);
+  --a2-specular: oklch(1 0 0 / 0.9);
+  --a2-ink: oklch(0.19 0.012 272);
+  --a2-ink-muted: oklch(0.46 0.012 272);
+  --a2-ink-subtle: oklch(0.54 0.01 272);
+  --a2-shadow-sm:
+    0 1px 2px oklch(0.16 0.02 272 / 0.05), 0 4px 12px -4px oklch(0.16 0.02 272 / 0.07);
+  --a2-shadow-md:
+    0 1px 2px oklch(0.16 0.02 272 / 0.06), 0 12px 28px -12px oklch(0.2 0.04 272 / 0.14);
+  --a2-shadow-lg:
+    0 4px 12px oklch(0.16 0.02 272 / 0.08), 0 28px 60px -20px oklch(0.16 0.03 272 / 0.28);
+  --a2-accent: oklch(0.52 0.22 273);
+  --a2-accent-2: oklch(0.58 0.2 292);
+  --a2-accent-ink: oklch(0.47 0.22 273);
+  --a2-accent-on: oklch(0.99 0 0);
+  --a2-accent-soft: oklch(0.52 0.22 273 / 0.1);
+  --a2-accent-ring: oklch(0.52 0.22 273 / 0.24);
+  --a2-good: oklch(0.56 0.17 154);
+  --a2-good-ink: oklch(0.42 0.14 154);
+  --a2-good-soft: oklch(0.56 0.17 154 / 0.12);
+  --a2-good-border: oklch(0.56 0.17 154 / 0.28);
+  --a2-info: oklch(0.56 0.17 248);
+  --a2-info-ink: oklch(0.44 0.16 248);
+  --a2-info-soft: oklch(0.56 0.17 248 / 0.12);
+  --a2-info-border: oklch(0.56 0.17 248 / 0.28);
+  --a2-warning: oklch(0.68 0.16 68);
+  --a2-warning-ink: oklch(0.47 0.14 62);
+  --a2-warning-soft: oklch(0.72 0.16 70 / 0.15);
+  --a2-warning-border: oklch(0.68 0.16 68 / 0.34);
+  --a2-bad: oklch(0.58 0.21 24);
+  --a2-bad-ink: oklch(0.48 0.2 24);
+  --a2-bad-soft: oklch(0.58 0.21 24 / 0.12);
+  --a2-bad-border: oklch(0.58 0.21 24 / 0.3);
+  --a2-series-1: oklch(0.54 0.22 273);
+  --a2-series-2: oklch(0.62 0.15 198);
+  --a2-series-3: oklch(0.6 0.2 316);
+  --a2-series-4: oklch(0.7 0.16 66);
+  --a2-series-5: oklch(0.61 0.19 18);
+  --a2-series-6: oklch(0.58 0.16 154);
+  color: var(--a2-ink);
+  font-feature-settings:
+    'cv02' 1,
+    'cv03' 1,
+    'cv04' 1;
+  @variant dark {
+    --a2-surface: linear-gradient(
+      180deg,
+      oklch(0.242 0.009 274 / 0.96) 0%,
+      oklch(0.205 0.007 274 / 0.98) 100%
+    );
+    --a2-surface-raised: oklch(0.252 0.01 274);
+    --a2-surface-sunk: oklch(0.175 0.006 274);
+    --a2-surface-hover: oklch(0.278 0.012 274);
+    --a2-border: oklch(1 0 0 / 0.1);
+    --a2-border-strong: oklch(1 0 0 / 0.19);
+    --a2-specular: oklch(1 0 0 / 0.075);
+    --a2-ink: oklch(0.96 0.004 272);
+    --a2-ink-muted: oklch(0.73 0.008 272);
+    --a2-ink-subtle: oklch(0.64 0.008 272);
+    --a2-shadow-sm: inset 0 1px 0 0 var(--a2-specular), 0 8px 20px -12px oklch(0 0 0 / 0.65);
+    --a2-shadow-md: inset 0 1px 0 0 var(--a2-specular), 0 18px 40px -20px oklch(0 0 0 / 0.78);
+    --a2-shadow-lg: inset 0 1px 0 0 oklch(1 0 0 / 0.1), 0 32px 72px -18px oklch(0 0 0 / 0.9);
+    --a2-accent: oklch(0.6 0.22 274);
+    --a2-accent-2: oklch(0.64 0.2 296);
+    --a2-accent-ink: oklch(0.78 0.15 274);
+    --a2-accent-on: oklch(0.99 0 0);
+    --a2-accent-soft: oklch(0.62 0.21 274 / 0.17);
+    --a2-accent-ring: oklch(0.65 0.2 274 / 0.34);
+    --a2-good: oklch(0.74 0.17 154);
+    --a2-good-ink: oklch(0.8 0.16 154);
+    --a2-good-soft: oklch(0.72 0.17 154 / 0.14);
+    --a2-good-border: oklch(0.72 0.17 154 / 0.3);
+    --a2-info: oklch(0.72 0.15 245);
+    --a2-info-ink: oklch(0.8 0.14 245);
+    --a2-info-soft: oklch(0.72 0.15 245 / 0.14);
+    --a2-info-border: oklch(0.72 0.15 245 / 0.3);
+    --a2-warning: oklch(0.8 0.15 74);
+    --a2-warning-ink: oklch(0.86 0.13 76);
+    --a2-warning-soft: oklch(0.78 0.15 74 / 0.15);
+    --a2-warning-border: oklch(0.78 0.15 74 / 0.32);
+    --a2-bad: oklch(0.7 0.19 24);
+    --a2-bad-ink: oklch(0.79 0.16 24);
+    --a2-bad-soft: oklch(0.68 0.19 24 / 0.15);
+    --a2-bad-border: oklch(0.68 0.19 24 / 0.32);
+    --a2-series-1: oklch(0.69 0.19 274);
+    --a2-series-2: oklch(0.74 0.14 198);
+    --a2-series-3: oklch(0.74 0.18 318);
+    --a2-series-4: oklch(0.8 0.15 72);
+    --a2-series-5: oklch(0.73 0.17 20);
+    --a2-series-6: oklch(0.74 0.16 154);
+  }
+}
+
+@utility a2-card {
+  position: relative;
+  border: 1px solid var(--a2-border);
+  border-radius: 1rem;
+  background: var(--a2-surface);
+  box-shadow: var(--a2-shadow-sm);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+@utility a2-divider-h {
+  width: 100%;
+  height: 1px;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--a2-border-strong) 12%,
+    var(--a2-border-strong) 88%,
+    transparent 100%
+  );
+}
+
+@utility a2-divider-v {
+  align-self: stretch;
+  width: 1px;
+  min-height: 1.25rem;
+  border: 0;
+  background: var(--a2-border-strong);
+}
+
+@utility a2-scroll-x {
+  scrollbar-width: thin;
+}
+
+@utility a2-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 0.75rem;
+  font-size: 0.8125rem;
+  line-height: 1.15;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease;
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+  &:disabled {
+    opacity: 0.46;
+    cursor: not-allowed;
+  }
+}
+
+@utility a2-btn-sm {
+  min-height: 2rem;
+  padding: 0.4rem 0.85rem;
+}
+
+@utility a2-btn-md {
+  min-height: 2.35rem;
+  padding: 0.5rem 1.05rem;
+}
+
+@utility a2-btn-lg {
+  min-height: 2.75rem;
+  padding: 0.65rem 1.35rem;
+  font-size: 0.875rem;
+}
+
+@utility a2-btn-primary {
+  border: 1px solid oklch(1 0 0 / 0.16);
+  background: linear-gradient(135deg, var(--a2-accent) 0%, var(--a2-accent-2) 100%);
+  color: var(--a2-accent-on);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.25),
+    0 6px 18px -8px var(--a2-accent);
+  &:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow:
+      inset 0 1px 0 oklch(1 0 0 / 0.32),
+      0 10px 24px -8px var(--a2-accent);
+  }
+}
+
+@utility a2-btn-default {
+  border: 1px solid var(--a2-border-strong);
+  background: var(--a2-surface-raised);
+  color: var(--a2-ink);
+  box-shadow: var(--a2-shadow-sm);
+  &:hover:not(:disabled) {
+    background: var(--a2-surface-hover);
+    border-color: color-mix(in oklab, var(--a2-accent) 42%, var(--a2-border-strong));
+  }
+}
+
+@utility a2-btn-borderless {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--a2-ink-muted);
+  &:hover:not(:disabled) {
+    background: var(--a2-surface-hover);
+    color: var(--a2-ink);
+  }
+}
+
+@utility a2-tablist {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 0.875rem;
+  border: 1px solid var(--a2-border);
+  background: var(--a2-surface-sunk);
+}
+
+@utility a2-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.375rem 0.8rem;
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--a2-ink-muted);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+  &:hover:not([aria-selected='true']) {
+    color: var(--a2-ink);
+  }
+  &[aria-selected='true'] {
+    background: var(--a2-surface-raised);
+    color: var(--a2-ink);
+    box-shadow:
+      0 0 0 1px var(--a2-border),
+      0 2px 6px -2px oklch(0 0 0 / 0.14);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2.5px var(--a2-accent-ring);
+  }
+}
+
+@utility a2-input {
+  width: 100%;
+  border: 1px solid var(--a2-border-strong);
+  border-radius: 0.75rem;
+  background: var(--a2-surface-sunk);
+  color: var(--a2-ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  padding: 0.55rem 0.8rem;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+  &::placeholder {
+    color: var(--a2-ink-subtle);
+  }
+  &:hover:not(:disabled):not(:focus) {
+    border-color: color-mix(in oklab, var(--a2-ink) 28%, transparent);
+  }
+  &:focus {
+    outline: none;
+    background: var(--a2-surface-raised);
+    border-color: var(--a2-accent);
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--a2-bad);
+    box-shadow: 0 0 0 3px var(--a2-bad-soft);
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+@utility a2-date-native {
+  @variant dark {
+    color-scheme: dark;
+  }
+}
+
+@utility a2-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    var(--a2-accent) 0%,
+    var(--a2-accent-2) var(--a2-pct, 0%),
+    var(--a2-border-strong) var(--a2-pct, 0%),
+    var(--a2-border-strong) 100%
+  );
+  cursor: pointer;
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--a2-accent-ring);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 9999px;
+    border: 2px solid var(--a2-accent);
+    background: var(--a2-surface-raised);
+    box-shadow: 0 2px 8px oklch(0 0 0 / 0.25);
+    transition:
+      transform 130ms ease,
+      box-shadow 130ms ease;
+  }
+  &::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+    box-shadow:
+      0 0 0 4px var(--a2-accent-ring),
+      0 3px 10px oklch(0 0 0 / 0.28);
+  }
+  &::-moz-range-thumb {
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 9999px;
+    border: 2px solid var(--a2-accent);
+    background: var(--a2-surface-raised);
+    box-shadow: 0 2px 8px oklch(0 0 0 / 0.25);
+    transition: transform 130ms ease;
+  }
+}
+
+@utility a2-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--a2-border);
+  background: var(--a2-surface-raised);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+  &:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--a2-accent) 45%, var(--a2-border-strong));
+    background: var(--a2-surface-hover);
+    transform: translateY(-1px);
+  }
+  &[data-selected='true'] {
+    border-color: var(--a2-accent);
+    background: color-mix(in oklab, var(--a2-accent) 9%, var(--a2-surface-raised));
+    box-shadow:
+      0 0 0 1px var(--a2-accent),
+      0 8px 20px -14px var(--a2-accent);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+}
+
+@utility a2-choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid var(--a2-border-strong);
+  background: var(--a2-surface-raised);
+  color: var(--a2-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+  &:hover:not(:disabled) {
+    border-color: var(--a2-accent);
+    background: var(--a2-surface-hover);
+  }
+  &[data-selected='true'] {
+    border-color: var(--a2-accent);
+    background: var(--a2-accent-soft);
+    color: var(--a2-accent-ink);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+}
+
+@utility a2-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.7rem;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+  &:hover:not(:disabled) {
+    background: var(--a2-surface-hover);
+  }
+  &[data-selected='true'] {
+    background: var(--a2-accent-soft);
+    border-color: color-mix(in oklab, var(--a2-accent) 32%, transparent);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+}
+
+@utility a2-suggestion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid var(--a2-border-strong);
+  background: var(--a2-surface-raised);
+  color: var(--a2-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: var(--a2-shadow-sm);
+  transition:
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms ease,
+    background 150ms ease,
+    color 150ms ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: color-mix(in oklab, var(--a2-accent) 55%, var(--a2-border-strong));
+    background: color-mix(in oklab, var(--a2-accent) 8%, var(--a2-surface-raised));
+    color: var(--a2-accent-ink);
+  }
+  &:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--a2-accent-ring);
+  }
+}
+
+@utility a2-dialog {
+  margin: auto;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  overflow-y: auto;
+  border-radius: 1.15rem;
+  border: 1px solid var(--a2-border-strong);
+  background: var(--a2-surface-raised);
+  color: var(--a2-ink);
+  box-shadow: var(--a2-shadow-lg);
+  padding: 1.25rem;
+  &::backdrop {
+    background: oklch(0.1 0.01 272 / 0.56);
+    backdrop-filter: blur(8px);
+  }
+}
+
+@utility a2-picker-shell {
+  & button {
+    border-radius: 0.75rem;
+    border-color: var(--a2-border-strong);
+    background: var(--a2-surface-sunk);
+  }
+}
+
+@utility a2-stat {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--a2-border);
+  border-radius: 1rem;
+  background: var(--a2-surface);
+  box-shadow: var(--a2-shadow-sm);
+  padding: 0.9rem 1rem;
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    background: var(--a2-stat-rail, transparent);
+  }
+}
+
+@utility a2-table-accent {
+  box-shadow: inset 3px 0 0 var(--a2-accent);
+}
+
+@utility a2-plan-ring {
+  box-shadow: 0 0 0 4px var(--a2-accent-ring);
+}
+
+@utility a2-chart-plot {
+  & > .recharts-wrapper {
+    width: 100%;
+    height: 100%;
+  }
+  & .recharts-layer,
+  & .recharts-sector,
+  & .recharts-surface {
+    outline: none;
+  }
+}
+
+@utility a2-icon {
+  display: inline-grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid var(--a2-border);
+  background: var(--a2-surface-sunk);
+  color: var(--a2-accent-ink);
+  .a2-btn & {
+    width: auto;
+    height: auto;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+}

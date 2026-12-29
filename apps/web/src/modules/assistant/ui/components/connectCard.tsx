@@ -3,7 +3,7 @@ import { messageOf, orpc } from '@erxes/core-contract/client';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconCircleCheck, IconPlugConnected } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, stored } from 'erxes-ui';
+import { stored } from 'erxes-ui';
 import { useAtom, useSetAtom } from 'jotai';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -44,11 +44,11 @@ export const ConnectCard = ({
   mark?: ReactNode;
   children: ReactNode;
 }) => (
-  <div className="flex w-full max-w-100 min-w-0 flex-col gap-3 rounded-lg border bg-background p-3">
-    <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+  <div className="a2-card flex w-full max-w-100 min-w-0 flex-col gap-3 p-4">
+    <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-(--a2-ink)">
       {mark ?? (
-        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted">
-          <IconPlugConnected aria-hidden className="size-4 text-muted-foreground" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk)">
+          <IconPlugConnected aria-hidden className="size-4 text-(--a2-accent-ink)" />
         </span>
       )}
       <span className="truncate">{title}</span>
@@ -61,13 +61,13 @@ export const ConnectedRow = ({ onAgain }: { onAgain?: () => void }) => {
   const { t } = useTranslation('assistant', { keyPrefix: 'ui.connect' });
 
   return (
-    <div className="flex items-center gap-2 rounded-md bg-(--success)/10 px-2.5 py-1.5 text-sm text-(--success-text)">
+    <div className="flex items-center gap-2 rounded-xl border border-(--a2-good-border) bg-(--a2-good-soft) px-3 py-2 text-sm font-medium text-(--a2-good-ink)">
       <IconCircleCheck aria-hidden className="size-4 shrink-0" />
       <span className="flex-1">{t('connected', 'Connected')}</span>
       {onAgain && (
-        <Button size="sm" variant="ghost" onClick={onAgain}>
+        <button type="button" className="a2-btn a2-btn-borderless a2-btn-sm" onClick={onAgain}>
           {t('add-another', 'Add another')}
-        </Button>
+        </button>
       )}
     </div>
   );
@@ -87,12 +87,15 @@ export const Problem = ({
   if (!text) return null;
 
   return (
-    <div role="alert" className="flex items-center gap-2">
-      <p className="flex-1 text-xs text-destructive-text">{text}</p>
+    <div
+      role="alert"
+      className="flex items-center gap-2 rounded-xl border border-(--a2-bad-border) bg-(--a2-bad-soft) px-3 py-2"
+    >
+      <p className="flex-1 text-xs font-medium text-(--a2-bad-ink)">{text}</p>
       {onRetry && (
-        <Button size="sm" variant="outline" onClick={onRetry}>
+        <button type="button" className="a2-btn a2-btn-default a2-btn-sm" onClick={onRetry}>
           {t('retry')}
-        </Button>
+        </button>
       )}
       {children}
     </div>

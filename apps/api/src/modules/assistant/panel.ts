@@ -6,7 +6,6 @@ import {
   section,
 } from '@earendil-works/pi-durable';
 import { MEMBER_ENTRY } from './names';
-import { isWorkflowEntry } from './tools/workflowRun';
 import { UI_EXAMPLES, uiFormat, uiProblem } from './ui';
 
 const INTERFACE = `Show the answer, do not only tell it. The panel draws an interface block wherever you write one in your reply, between <a2ui> and </a2ui>, and the member can press its buttons and fill its inputs. Answer with a block whenever the answer has structure: records, figures, a comparison, a trend, a choice to make, or steps the member can take next. Headline numbers go in Stats, records and figures in a Table, a trend or a split in a Chart, and the likely next steps in Buttons. Answer in prose alone for a greeting, a one-line fact, an explanation, or when nothing structured would help.
@@ -33,9 +32,6 @@ type OnYield = GenerationHooks['onYield'];
 const skipInterfaceFix = async (api: Parameters<OnYield>[1], context: Parameters<OnYield>[2]) => {
   const { items } = await api.entries({}, 20, undefined, context);
   const asked = items.findIndex(({ kind }) => kind === MEMBER_ENTRY);
-
-  if (asked >= 0 && items[asked] && isWorkflowEntry(items[asked])) return true;
-
   const turn = asked < 0 ? items : items.slice(0, asked);
 
   return turn.some(({ model }) =>
@@ -59,7 +55,7 @@ const fixInterface: OnYield = async (answer, api, context) => {
   };
 };
 
-/** Interactive panel UI (`<a2ui>` blocks and artifact reports); removed for chat-only workflow runs. */
+/** Interactive A2UI surfaces (`<a2ui>` blocks) and artifact reports for assistant and agent chat. */
 export const panelExtension = defineExtension({
   name: 'panel',
   sections: [section('panel', () => panelInstructions(), { tag: false })],

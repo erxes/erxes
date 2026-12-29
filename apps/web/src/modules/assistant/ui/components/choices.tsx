@@ -1,9 +1,8 @@
 import { ChoicePickerApi } from '@erxes/assistant-catalog';
 import { createComponentImplementation } from '@erxes/assistant-catalog/react';
-import type { Icon } from '@tabler/icons-react';
-import { Checkbox, Label, RadioGroup } from 'erxes-ui';
+import { type Icon, IconCheck } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { useId } from 'react';
-import { OptionCards } from '~/components/OptionCards';
 import { useUiHost } from '../host';
 import { useAskInput } from './ask';
 import { numbered } from './children';
@@ -22,114 +21,182 @@ interface CardChoice extends Choice {
   icon?: Icon;
 }
 
-const Checks = ({
-  id,
-  options,
-  picked,
-  disabled,
-  onPick,
-}: {
-  id: string;
-  options: readonly Choice[];
-  picked: string[];
-  disabled: boolean;
-  onPick: (values: string[]) => void;
-}) => (
-  <div className="flex flex-col gap-1.5">
-    {numbered(options).map(({ item: option, at }) => (
-      <div key={option.value} className="flex items-center gap-2">
-        <Checkbox
-          id={`${id}-${at}`}
-          checked={picked.includes(option.value)}
-          disabled={disabled}
-          onCheckedChange={(checked) =>
-            onPick(
-              checked
-                ? [...picked, option.value]
-                : picked.filter((value) => value !== option.value),
-            )
-          }
-        />
-        <Label htmlFor={`${id}-${at}`} variant="plain">
-          {option.label}
-        </Label>
-      </div>
-    ))}
-  </div>
-);
+const toggleValue = (picked: string[], value: string, multiple: boolean) =>
+  multiple
+    ? picked.includes(value)
+      ? picked.filter((current) => current !== value)
+      : [...picked, value]
+    : [value];
 
-const Radios = ({
-  id,
-  options,
-  picked,
-  disabled,
-  onPick,
-}: {
-  id: string;
-  options: readonly Choice[];
-  picked: string[];
-  disabled: boolean;
-  onPick: (values: string[]) => void;
-}) => (
-  <RadioGroup
-    value={picked[0] ?? ''}
-    disabled={disabled}
-    onValueChange={(value) => onPick([value])}
-  >
-    {numbered(options).map(({ item: option, at }) => (
-      <div key={option.value} className="flex items-center gap-2">
-        <RadioGroup.Item id={`${id}-${at}`} value={option.value} />
-        <Label htmlFor={`${id}-${at}`} variant="plain">
-          {option.label}
-        </Label>
-      </div>
-    ))}
-  </RadioGroup>
-);
-
-const Cards = ({
-  label,
-  look,
+const Rows = ({
   options,
   picked,
   multiple,
-  oneTap,
+  disabled,
+  onPick,
+}: {
+  options: readonly Choice[];
+  picked: string[];
+  multiple: boolean;
+  disabled: boolean;
+  onPick: (values: string[]) => void;
+}) => (
+  <div role={multiple ? 'group' : 'radiogroup'} className="flex flex-col gap-1">
+    {numbered(options).map(({ item: option }) => {
+      const selected = picked.includes(option.value);
+
+      return (
+        <button
+          key={option.value}
+          type="button"
+          role={multiple ? 'checkbox' : 'radio'}
+          aria-checked={selected}
+          disabled={disabled}
+          data-selected={selected || undefined}
+          className="a2-choice-row"
+          onClick={() => onPick(toggleValue(picked, option.value, multiple))}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-4.5 shrink-0 place-items-center border transition-colors',
+              multiple ? 'rounded-md' : 'rounded-full',
+              selected
+                ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
+                : 'border-(--a2-border-strong) bg-(--a2-surface-sunk)',
+            )}
+          >
+            {selected &&
+              (multiple ? (
+                <IconCheck className="size-3" stroke={3} />
+              ) : (
+                <span className="size-1.5 rounded-full bg-(--a2-accent-on)" />
+              ))}
+          </span>
+          <span className="min-w-0 text-sm font-medium text-(--a2-ink)">{option.label}</span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+const Chips = ({
+  label,
+  options,
+  picked,
+  multiple,
   disabled,
   onPick,
 }: {
   label: string;
-  look: 'card' | 'chip';
   options: readonly CardChoice[];
   picked: string[];
   multiple: boolean;
-  oneTap: boolean;
+  disabled: boolean;
+  onPick: (values: string[]) => void;
+}) => (
+  <div
+    role={multiple ? 'group' : 'radiogroup'}
+    aria-label={label || undefined}
+    className="flex flex-wrap gap-2"
+  >
+    {options.map((option) => {
+      const selected = picked.includes(option.value);
+      const Glyph = option.icon;
+
+      return (
+        <button
+          key={option.value}
+          type="button"
+          role={multiple ? 'checkbox' : 'radio'}
+          aria-checked={selected}
+          disabled={disabled}
+          data-selected={selected || undefined}
+          className="a2-choice-chip"
+          onClick={() => onPick(toggleValue(picked, option.value, multiple))}
+        >
+          {Glyph && <Glyph aria-hidden className="size-3.5 shrink-0 opacity-80" />}
+          <span>{option.label}</span>
+          {selected && <IconCheck aria-hidden className="size-3.5 shrink-0" stroke={2.5} />}
+        </button>
+      );
+    })}
+  </div>
+);
+
+const Cards = ({
+  label,
+  options,
+  picked,
+  multiple,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  options: readonly CardChoice[];
+  picked: string[];
+  multiple: boolean;
   disabled: boolean;
   onPick: (values: string[]) => void;
 }) => (
   <div className="@container">
-    <OptionCards
-      label={label}
-      look={look}
-      arrowsPick={!oneTap}
-      options={options.map((option) => ({
-        key: option.value,
-        label: option.label,
-        hint: option.hint,
-        icon: option.icon,
-      }))}
-      selected={picked}
-      multiple={multiple}
-      disabled={disabled}
-      onPick={(value) =>
-        onPick(
-          multiple
-            ? picked.includes(value)
-              ? picked.filter((current) => current !== value)
-              : [...picked, value]
-            : [value],
-        )
-      }
-    />
+    <div
+      role={multiple ? 'group' : 'radiogroup'}
+      aria-label={label || undefined}
+      className="grid gap-2.5 @sm:grid-cols-2"
+    >
+      {options.map((option) => {
+        const selected = picked.includes(option.value);
+        const Glyph = option.icon;
+
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role={multiple ? 'checkbox' : 'radio'}
+            aria-checked={selected}
+            disabled={disabled}
+            data-selected={selected || undefined}
+            className="a2-choice-card"
+            onClick={() => onPick(toggleValue(picked, option.value, multiple))}
+          >
+            {Glyph && (
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-9 shrink-0 place-items-center rounded-xl border transition-colors',
+                  selected
+                    ? 'border-(--a2-accent) bg-(--a2-accent-soft) text-(--a2-accent-ink)'
+                    : 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
+                )}
+              >
+                <Glyph className="size-4.5" stroke={1.8} />
+              </span>
+            )}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-sm leading-snug font-semibold text-(--a2-ink)">
+                {option.label}
+              </span>
+              {option.hint && (
+                <span className="text-xs leading-relaxed text-(--a2-ink-muted)">{option.hint}</span>
+              )}
+            </span>
+            <span
+              aria-hidden
+              className={cn(
+                'mt-0.5 grid size-4.5 shrink-0 place-items-center border transition-colors',
+                multiple ? 'rounded-md' : 'rounded-full',
+                selected
+                  ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
+                  : 'border-(--a2-border-strong) bg-transparent',
+              )}
+            >
+              {selected && <IconCheck className="size-3" stroke={3} />}
+            </span>
+          </button>
+        );
+      })}
+    </div>
   </div>
 );
 
@@ -163,6 +230,7 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
   const shared = {
     options,
     picked: other ? other.picked : listOf(props.value),
+    multiple,
     disabled: !host.live,
     onPick: (values: string[]) => {
       if (other?.pick(values)) return;
@@ -177,21 +245,18 @@ export const ChoicePicker = createComponentImplementation(ChoicePickerApi, ({ pr
     },
   };
 
-  const control = multiple ? <Checks id={id} {...shared} /> : <Radios id={id} {...shared} />;
-
   const style = host.stage ? 'cards' : (props.displayStyle ?? 'checkbox');
-
-  const cards = { label: label ?? '', multiple, oneTap: ask.oneTap, ...shared };
-
-  const drawn = {
-    cards: <Cards look="card" {...cards} />,
-    chips: <Cards look="chip" {...cards} />,
-    checkbox: control,
-  }[ask.oneTap && style === 'checkbox' ? 'cards' : style];
+  const resolved = ask.oneTap && style === 'checkbox' ? 'cards' : style;
 
   return (
     <Field label={label} weight={props.weight}>
-      {drawn}
+      {resolved === 'cards' ? (
+        <Cards label={label ?? ''} {...shared} />
+      ) : resolved === 'chips' ? (
+        <Chips label={label ?? ''} {...shared} />
+      ) : (
+        <Rows {...shared} />
+      )}
       {other?.field}
       <Problems id={`${id}-problems`} messages={props.validationErrors} />
     </Field>

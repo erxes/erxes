@@ -167,7 +167,7 @@ export const createArtifactTool = (scope: WorkspaceToolScope) =>
     execute: async (input, call) => {
       if (input.format === 'report' && (await startedByWorkflow(call))) {
         throw new Error(
-          'Workflow runs deliver results directly in chat, not as separate HTML reports. Write the full summary directly in your chat reply in Markdown.',
+          'Workflow runs deliver results directly in chat, not as separate HTML reports. Write the update directly in your chat reply with concise prose and an <a2ui> block when structured.',
         );
       }
 

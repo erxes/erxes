@@ -86,3 +86,19 @@ export const uiProblem = (reply: string) => {
     throw error;
   }
 };
+
+/** Removes `<a2ui>...</a2ui>` blocks from text for plain previews, notices and external bridges. */
+export const stripUiBlocks = (text: string, replacement = '') =>
+  text
+    .replaceAll(/<a2ui>[\s\S]*?(?:<\/a2ui>|$)/g, replacement)
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** Keeps valid `<a2ui>` blocks intact and strips malformed ones so chat never renders raw syntax. */
+export const safeUiBody = (text: string) => {
+  const trimmed = text.trim();
+
+  if (!trimmed.includes('<a2ui>')) return trimmed;
+
+  return uiProblem(trimmed) === null ? trimmed : stripUiBlocks(trimmed);
+};

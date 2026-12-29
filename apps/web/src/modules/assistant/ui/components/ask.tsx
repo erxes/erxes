@@ -1,7 +1,7 @@
 import { AskApi } from '@erxes/assistant-catalog';
 import { createComponentImplementation } from '@erxes/assistant-catalog/react';
-import { IconCircleCheck } from '@tabler/icons-react';
-import { Button, cn, Collapsible } from 'erxes-ui';
+import { IconChevronDown, IconCircleCheck } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { createContext, use, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUiHost } from '../host';
@@ -16,7 +16,6 @@ interface AskInput {
 
 interface AskSlot {
   oneTap: boolean;
-  /** A field fails its checks, so the action shows the problems instead of sending. */
   blocked: boolean;
   tried: boolean;
   reveal: () => void;
@@ -56,7 +55,6 @@ export const useAskInput = (single: boolean, invalid = false) => {
   return { oneTap: ask?.oneTap ?? false, submit: ask?.submit, tried: ask?.tried ?? false };
 };
 
-/** For the form's action: whether a field still fails, and how to show the member which. */
 export const useAskGate = () => {
   const ask = use(AskContext);
 
@@ -64,15 +62,15 @@ export const useAskGate = () => {
 };
 
 const Steps = ({ step, steps }: { step: number; steps: number }) => (
-  <div className="flex items-center gap-1" aria-label={`${step} / ${steps}`}>
+  <div className="flex items-center gap-1.5" aria-label={`${step} / ${steps}`}>
     {Array.from({ length: steps }, (_, at) => (
       <span
         key={at}
         data-on={at < step || undefined}
-        className="h-1 w-5 rounded-full bg-border data-on:bg-primary"
+        className="h-1.5 w-6 rounded-full bg-(--a2-border-strong) transition-colors data-on:bg-(--a2-accent)"
       />
     ))}
-    <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
+    <span className="ml-1 text-2xs font-semibold text-(--a2-ink-muted) tabular-nums">
       {step} / {steps}
     </span>
   </div>
@@ -113,28 +111,37 @@ const useAskSlot = (live: boolean): AskSlot => {
   };
 };
 
-const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => (
-  <div className="rounded-xl border bg-background p-1">
-    <Collapsible>
-      <Collapsible.Trigger
-        render={<Button variant="ghost" size="sm" className="w-full justify-start" />}
+const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="a2-card overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-(--a2-ink) transition-colors hover:bg-(--a2-surface-hover)"
+        onClick={() => setOpen((current) => !current)}
       >
-        <IconCircleCheck aria-hidden className="size-4 shrink-0 text-success" />
-        <span className="min-w-0 flex-1 truncate text-left">{title}</span>
-        <Collapsible.TriggerIcon className="size-2.5 shrink-0" />
-      </Collapsible.Trigger>
-      <Collapsible.Panel>
-        <div className="@container px-2 pt-1 pb-2">{body}</div>
-      </Collapsible.Panel>
-    </Collapsible>
-  </div>
-);
+        <IconCircleCheck aria-hidden className="size-4 shrink-0 text-(--a2-good)" />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <IconChevronDown
+          aria-hidden
+          className={cn(
+            'size-4 shrink-0 text-(--a2-ink-muted) transition-transform',
+            open && 'rotate-180',
+          )}
+        />
+      </button>
+      {open && <div className="@container border-t border-(--a2-border) px-4 py-3">{body}</div>}
+    </div>
+  );
+};
 
 const StageStep = ({ step, steps }: { step: number; steps: number }) => {
   const { t } = useTranslation('assistant');
 
   return (
-    <p className="text-sm font-medium text-primary-text tabular-nums">
+    <p className="text-sm font-semibold text-(--a2-accent-ink) tabular-nums">
       {t('ui.step-of', 'Step {{step}} of {{steps}}', { step, steps })}
     </p>
   );
@@ -175,7 +182,9 @@ const OnStage = ({
   <section aria-label={title} className="flex w-full min-w-0 flex-col gap-8">
     <header className="flex flex-col gap-3">
       {place && <StageStep {...place} />}
-      <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h2>
+      <h2 className="text-2xl leading-tight font-semibold tracking-tight text-balance text-(--a2-ink)">
+        {title}
+      </h2>
     </header>
     <div className="@container">{body}</div>
     {footer}
@@ -210,20 +219,19 @@ export const Ask = createComponentImplementation(AskApi, ({ props, buildChild })
   if (!host.live && !host.working) return <Answered title={title} body={body} />;
 
   return (
-    <section
-      aria-label={title}
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-background shadow-xs"
-    >
+    <section aria-label={title} className="a2-card flex min-w-0 flex-col overflow-hidden">
       <header className="flex flex-col gap-2 px-4 pt-4 pb-3">
         {place && <Steps {...place} />}
-        <h3 className="text-base leading-snug font-semibold text-balance">{title}</h3>
+        <h3 className="text-base leading-snug font-semibold tracking-tight text-balance text-(--a2-ink)">
+          {title}
+        </h3>
       </header>
       <div className="@container px-4 pb-4">{body}</div>
       <Footer
         slot={slot}
         skip={skip}
         action={action}
-        className="border-t bg-muted/40 px-4 py-2.5"
+        className="border-t border-(--a2-border) bg-(--a2-surface-sunk) px-4 py-3"
       />
     </section>
   );

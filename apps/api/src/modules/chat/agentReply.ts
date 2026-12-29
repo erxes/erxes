@@ -20,6 +20,7 @@ import { visibleChannel } from './channelRows';
 import { openDirect } from './channels.service';
 import { answeringAgents } from './settings.service';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
+import { safeUiBody } from '~/modules/assistant/ui';
 import { defineJob } from '~/modules/jobs/jobs';
 import { afterSend } from './messageEffects';
 import { insertMessage } from './messageWrites';
@@ -123,7 +124,7 @@ const task = (asked: Asked, lines: string) => {
       ? `the team chat channel #${asked.channel.name}${asked.channel.topic ? ` (topic: ${asked.channel.topic})` : ''}`
       : 'a direct conversation in the team chat';
 
-  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Answer in Markdown, short and conversational as in a chat: no interface blocks, forms or questions to fill in. Look records up first when the message is about them. When they ask for a report, a table or a document, deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content or blocks into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}${pickedParts(asked.sections)}`;
+  return `You are ${asked.agentName ?? 'an AI employee'}, a teammate in ${place}. A teammate wrote to you; your answer is posted as your chat message. Keep replies concise and conversational: write plain Markdown for quick answers, and use an <a2ui> block whenever structured numbers, comparisons, tables, charts, cards, interactive choices or Suggestions make the reply clearer than prose. Look records up first when the message is about them. When they ask for a file to download or share (a report, spreadsheet or document), deliver it with createArtifact: every file you make that way is attached to your message for everyone in the conversation, so say in one sentence what it holds and never paste its content into the answer.\n\nRecent conversation:\n${lines}\n\nThe message to answer:\n${asked.body}${pickedParts(asked.sections)}`;
 };
 
 type Answer = { body: string; artifacts: ChatArtifact[] };
@@ -148,7 +149,7 @@ const answerOf = (orgId: string, payload: Payload, asked: Asked, lines: string):
     },
   }).then(
     (done) => ({
-      body: done.answer,
+      body: safeUiBody(done.answer),
       // The newest files win when the run made more than a message holds.
       artifacts: done.artifacts.slice(-CHAT_ARTIFACTS_MAX),
     }),

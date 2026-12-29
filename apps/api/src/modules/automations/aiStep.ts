@@ -5,6 +5,7 @@ import { employeeLink } from '~/modules/agents/links';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { teamAgentOf } from '~/modules/assistant/teamAgent';
 import { askTeamAgent } from '~/modules/assistant/teamAgentTask';
+import { safeUiBody } from '~/modules/assistant/ui';
 import { lastDirectFromAgent, postDirectFromAgent } from '~/modules/chat/agentReply';
 import { chatLink } from '~/modules/chat/names';
 import { text } from './actions/context';
@@ -36,8 +37,8 @@ const unattended = (
 
   return [
     `The AI workflow "${workflow}" ran automatically; nobody is here to answer questions.`,
-    `Your reply is posted straight into the member's direct chat under a "${workflow}" divider, so do not repeat the workflow name as a title or prefix. Give the bottom line right away in 1–2 sentences (what you did or found, and what changed since your last update if anything). Keep the whole message brief — around 2–4 short lines, or up to 5 tight bullets with inline [[ref:...]] links when specific records matter.`,
-    'Write like a concise teammate in chat, not a formal report: no Markdown tables, no headings, no empty or zero-count rows, no <a2ui> blocks, no createArtifact files, and no boilerplate disclaimers ("I only read records", "Coverage: full", "no prior run to compare"). The member can reply right in this chat if they want the full list or details.',
+    `Your reply is posted straight into the member's direct chat under a "${workflow}" divider, so do not repeat the workflow name as a title or prefix. Give the bottom line right away in 1–2 sentences (what you did or found, and what changed since your last update if anything).`,
+    'Whenever the update has metrics, items, comparisons, trends, statuses or highlights, show them cleanly in one <a2ui> block (Stat, Table, Chart, Badge, Callout, Card, Tabs, Suggestions) instead of walls of Markdown bullets or Markdown tables. Skip empty or zero-count rows, never call createArtifact, and skip boilerplate disclaimers ("I only read records", "Coverage: full", "no prior run to compare"). The member can click a Suggestion or reply in chat for more detail.',
     ...(trigger ? [`Trigger data: ${trigger}`] : []),
     ...(previous
       ? [
@@ -48,12 +49,9 @@ const unattended = (
   ].join('\n\n');
 };
 
-/** Plain Markdown for team chat: strips any `<a2ui>` block the model wrote despite instructions. */
+/** Keeps valid `<a2ui>` blocks for direct chat and strips malformed ones as a safe fallback. */
 const chatBodyOf = (answer: string, workflow: string) =>
-  answer
-    .replaceAll(/<a2ui>[\s\S]*?(?:<\/a2ui>|$)/g, '')
-    .replaceAll(/\n{3,}/g, '\n\n')
-    .trim() || `The "${workflow}" workflow finished.`;
+  safeUiBody(answer) || `The "${workflow}" workflow finished.`;
 
 export const aiProblems = async (client: Db, steps: AutomationStep[]) => {
   const [step] = steps;
@@ -86,7 +84,6 @@ export const askEmployee = async (
   const { answer, link, threadId, employeeId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
-    panel: false,
     content: unattended(workflow.name, task, context, previous, timeZone),
     entry: {
       kind: MEMBER_ENTRY,
