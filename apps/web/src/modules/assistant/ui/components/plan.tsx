@@ -87,9 +87,30 @@ const PlanSteps = ({
 
 export const Plan = createComponentImplementation(PlanApi, ({ props }) => {
   const host = useUiHost();
+  const { t } = useTranslation('assistant');
   const steps = <PlanSteps steps={props.steps} working={host.working} />;
 
   if (host.stage) return host.stage.plan ? createPortal(steps, host.stage.plan) : null;
 
-  return <div className="a2-card p-4">{steps}</div>;
+  const done = props.steps.filter((step) => step.status === 'done').length;
+  const pct = props.steps.length ? Math.round((done / props.steps.length) * 100) : 0;
+
+  return (
+    <div className="a2-card flex min-w-60 flex-1 flex-col gap-3.5 p-4">
+      <div className="flex flex-col gap-2 border-b border-(--a2-border) pb-3">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold tracking-tight text-(--a2-ink)">
+            {t('ui.plan', 'Plan')}
+          </span>
+          <span className="font-mono text-2xs text-(--a2-ink-muted) tabular-nums">
+            {done}/{props.steps.length}
+          </span>
+        </div>
+        <div className="h-1 w-full overflow-hidden rounded-full bg-(--a2-surface-sunk)">
+          <div style={{ '--a2-pct': `${pct}%` }} className="a2-plan-fill h-full rounded-full" />
+        </div>
+      </div>
+      {steps}
+    </div>
+  );
 });

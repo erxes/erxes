@@ -11,60 +11,64 @@ const TONE_STYLES = {
   neutral: {
     pill: 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
     dot: 'bg-(--a2-ink-subtle)',
-    rail: 'transparent',
+    wash: 'transparent',
   },
   info: {
     pill: 'border-(--a2-info-border) bg-(--a2-info-soft) text-(--a2-info-ink)',
     dot: 'bg-(--a2-info)',
-    rail: 'linear-gradient(90deg, var(--a2-info), transparent)',
+    wash: 'var(--a2-info-soft)',
   },
   good: {
     pill: 'border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)',
     dot: 'bg-(--a2-good)',
-    rail: 'linear-gradient(90deg, var(--a2-good), transparent)',
+    wash: 'var(--a2-good-soft)',
   },
   warning: {
     pill: 'border-(--a2-warning-border) bg-(--a2-warning-soft) text-(--a2-warning-ink)',
     dot: 'bg-(--a2-warning)',
-    rail: 'linear-gradient(90deg, var(--a2-warning), transparent)',
+    wash: 'var(--a2-warning-soft)',
   },
   bad: {
     pill: 'border-(--a2-bad-border) bg-(--a2-bad-soft) text-(--a2-bad-ink)',
     dot: 'bg-(--a2-bad)',
-    rail: 'linear-gradient(90deg, var(--a2-bad), transparent)',
+    wash: 'var(--a2-bad-soft)',
   },
 } as const;
 
 export const Stat = createComponentImplementation(StatApi, ({ props }) => {
-  const tone = TONE_STYLES[props.tone ?? 'neutral'];
+  const toneKey = props.tone ?? 'neutral';
+  const tone = TONE_STYLES[toneKey];
   const change = textOf(props.change);
   const sign = change ? changeSign(change) : null;
 
   return (
     <div
-      style={{ '--a2-stat-rail': tone.rail }}
-      className="a2-stat flex min-w-36 flex-1 flex-col items-start gap-1.5"
+      style={{ '--a2-stat-wash': tone.wash }}
+      className="a2-stat flex min-w-36 flex-1 flex-col items-start gap-2"
     >
-      <span className="max-w-full truncate text-2xs font-semibold tracking-wider text-(--a2-ink-muted) uppercase">
-        {textOf(props.label)}
-      </span>
-      <div className="flex w-full items-baseline justify-between gap-2">
-        <span className="text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap text-(--a2-ink) tabular-nums">
-          {textOf(props.value)}
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="truncate text-xs font-medium tracking-tight text-(--a2-ink-muted)">
+          {textOf(props.label)}
         </span>
-        {change && (
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums',
-              tone.pill,
-            )}
-          >
-            {sign === 'gain' && <IconTrendingUp aria-hidden className="size-3" />}
-            {sign === 'loss' && <IconTrendingDown aria-hidden className="size-3" />}
-            {change}
-          </span>
+        {toneKey !== 'neutral' && (
+          <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', tone.dot)} />
         )}
       </div>
+      <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap text-(--a2-ink) tabular-nums">
+        {textOf(props.value)}
+      </span>
+      {change && (
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold whitespace-nowrap tabular-nums',
+            tone.pill,
+          )}
+        >
+          {sign === 'gain' && <IconTrendingUp aria-hidden className="size-3" />}
+          {sign === 'loss' && <IconTrendingDown aria-hidden className="size-3" />}
+          {change}
+        </span>
+      )}
     </div>
   );
 });
@@ -75,7 +79,7 @@ export const Badge = createComponentImplementation(BadgeApi, ({ props }) => {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        'inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-0.5 text-2xs font-medium whitespace-nowrap',
         tone.pill,
       )}
     >
@@ -130,9 +134,9 @@ const SignedCell = ({ text }: { text: string }) => {
 export const Table = createComponentImplementation(TableApi, ({ props }) => (
   <figure className="a2-card flex min-w-0 flex-col overflow-hidden">
     {props.title && (
-      <figcaption className="flex items-center justify-between gap-2 border-b border-(--a2-border) px-4 py-2.5">
+      <figcaption className="flex items-center justify-between gap-2 border-b border-(--a2-border) px-4 py-3">
         <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">{props.title}</span>
-        <span className="rounded-full bg-(--a2-surface-sunk) px-2 py-0.5 text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
+        <span className="rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
           {props.rows.length}
         </span>
       </figcaption>
@@ -146,7 +150,7 @@ export const Table = createComponentImplementation(TableApi, ({ props }) => (
                 key={at}
                 scope="col"
                 className={cn(
-                  'px-3.5 py-2.5 text-2xs font-semibold tracking-wider whitespace-nowrap text-(--a2-ink-muted) uppercase',
+                  'px-4 py-2.5 text-2xs font-medium tracking-wide whitespace-nowrap text-(--a2-ink-muted)',
                   column.align === 'end' && 'text-right',
                 )}
               >
@@ -165,7 +169,7 @@ export const Table = createComponentImplementation(TableApi, ({ props }) => (
                   key={line}
                   className={cn(
                     'transition-colors hover:bg-(--a2-surface-hover)',
-                    highlighted && 'bg-(--a2-accent-soft) font-semibold',
+                    highlighted && 'bg-(--a2-highlight-row) font-medium',
                   )}
                 >
                   {numbered(props.columns).map(({ item: column, at }) => {
@@ -175,7 +179,7 @@ export const Table = createComponentImplementation(TableApi, ({ props }) => (
                       <td
                         key={at}
                         className={cn(
-                          'px-3.5 py-2.5 align-middle text-sm text-(--a2-ink)',
+                          'px-4 py-2.5 align-middle text-sm text-(--a2-ink)',
                           highlighted && at === 0 && 'a2-table-accent',
                           column.align === 'end' && 'text-right whitespace-nowrap tabular-nums',
                         )}

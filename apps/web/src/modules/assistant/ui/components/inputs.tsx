@@ -110,7 +110,7 @@ export const CheckBox = createComponentImplementation(CheckBoxApi, ({ props }) =
       style={{ '--weight': props.weight }}
       data-selected={checked || undefined}
       className={cn(
-        'a2-choice-row select-none',
+        'a2-check-row select-none',
         !host.live && 'pointer-events-none opacity-60',
         weighted(props.weight),
       )}
@@ -210,16 +210,13 @@ export const Slider = createComponentImplementation(SliderApi, ({ props }) => {
     >
       <div className="flex items-center justify-between gap-2">
         {label ? (
-          <label
-            htmlFor={id}
-            className="text-xs font-semibold tracking-wide text-(--a2-ink-muted) uppercase"
-          >
+          <label htmlFor={id} className="text-xs font-medium tracking-tight text-(--a2-ink-muted)">
             {label}
           </label>
         ) : (
           <span />
         )}
-        <span className="rounded-full border border-(--a2-border) bg-(--a2-accent-soft) px-2.5 py-0.5 text-xs font-semibold text-(--a2-accent-ink) tabular-nums">
+        <span className="rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-xs font-semibold text-(--a2-ink) tabular-nums">
           {Number.isInteger(clamped) ? clamped : clamped.toFixed(1)}
         </span>
       </div>
@@ -266,7 +263,7 @@ export const MemberPicker = createComponentImplementation(MemberPickerApi, ({ pr
     );
 
   return (
-    <Field label={optionalText(props.label)}>
+    <Field label={optionalText(props.label)} className="min-w-52 flex-1">
       <div className="a2-picker-shell">
         <LookupPicker
           multiple={props.multiple === true}

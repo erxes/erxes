@@ -3,10 +3,10 @@ import { CalloutApi, FlowApi, SuggestionsApi } from '@erxes/assistant-catalog';
 import {
   IconAlertTriangle,
   IconArrowsSplit,
+  IconArrowUpRight,
   IconBolt,
   IconCircleCheck,
   IconClockHour4,
-  IconCornerDownRight,
   IconInfoCircle,
   IconPlayerPlay,
   IconX,
@@ -21,27 +21,31 @@ import { optionalText, textOf } from './values';
 const CALLOUT_TONES = {
   info: {
     icon: IconInfoCircle,
-    shell: 'border-(--a2-info-border) bg-(--a2-info-soft)',
+    border: 'var(--a2-info-border)',
+    wash: 'var(--a2-info-soft)',
     rail: 'bg-(--a2-info)',
-    badge: 'bg-(--a2-info-soft) text-(--a2-info-ink)',
+    badge: 'border-(--a2-info-border) bg-(--a2-info-soft) text-(--a2-info-ink)',
   },
   good: {
     icon: IconCircleCheck,
-    shell: 'border-(--a2-good-border) bg-(--a2-good-soft)',
+    border: 'var(--a2-good-border)',
+    wash: 'var(--a2-good-soft)',
     rail: 'bg-(--a2-good)',
-    badge: 'bg-(--a2-good-soft) text-(--a2-good-ink)',
+    badge: 'border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)',
   },
   warning: {
     icon: IconAlertTriangle,
-    shell: 'border-(--a2-warning-border) bg-(--a2-warning-soft)',
+    border: 'var(--a2-warning-border)',
+    wash: 'var(--a2-warning-soft)',
     rail: 'bg-(--a2-warning)',
-    badge: 'bg-(--a2-warning-soft) text-(--a2-warning-ink)',
+    badge: 'border-(--a2-warning-border) bg-(--a2-warning-soft) text-(--a2-warning-ink)',
   },
   bad: {
     icon: IconX,
-    shell: 'border-(--a2-bad-border) bg-(--a2-bad-soft)',
+    border: 'var(--a2-bad-border)',
+    wash: 'var(--a2-bad-soft)',
     rail: 'bg-(--a2-bad)',
-    badge: 'bg-(--a2-bad-soft) text-(--a2-bad-ink)',
+    badge: 'border-(--a2-bad-border) bg-(--a2-bad-soft) text-(--a2-bad-ink)',
   },
 } as const;
 
@@ -52,22 +56,22 @@ export const Callout = createComponentImplementation(CalloutApi, ({ props, build
   return (
     <div
       role="note"
-      className={cn(
-        'relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-3',
-        tone.shell,
-      )}
+      style={{ '--a2-callout-border': tone.border, '--a2-callout-wash': tone.wash }}
+      className="a2-callout flex min-w-0 items-center gap-3 px-4 py-3"
     >
-      <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', tone.rail)} />
       <span
-        className={cn(
-          'grid size-7 shrink-0 place-items-center rounded-lg border border-(--a2-border)',
-          tone.badge,
-        )}
+        aria-hidden
+        className={cn('absolute inset-y-2.5 left-0 w-0.75 rounded-r-full', tone.rail)}
+      />
+      <span
+        className={cn('grid size-7.5 shrink-0 place-items-center rounded-lg border', tone.badge)}
       >
         <tone.icon aria-hidden className="size-4" stroke={2} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-(--a2-ink)">{textOf(props.title)}</span>
+        <span className="text-sm leading-snug font-medium text-(--a2-ink)">
+          {textOf(props.title)}
+        </span>
         {text && <span className="text-xs leading-relaxed text-(--a2-ink-muted)">{text}</span>}
       </div>
       {props.action && <div className="shrink-0">{buildChild(props.action)}</div>}
@@ -110,17 +114,17 @@ const Steps = ({ steps }: { steps: readonly FlowStep[] }) => (
       const StepIcon = style.icon;
 
       return (
-        <li
-          key={at}
-          className="relative flex min-w-0 items-start gap-3 pb-3.5 last:pb-0 before:absolute before:top-7 before:bottom-0 before:left-3.5 before:w-px before:bg-(--a2-border-strong) last:before:hidden"
-        >
+        <li key={at} className="a2-flow-step flex min-w-0 items-start gap-3 pb-4 last:pb-0">
           <span
-            className={cn('grid size-7 shrink-0 place-items-center rounded-lg border', style.node)}
+            className={cn(
+              'relative z-1 grid size-7 shrink-0 place-items-center rounded-lg border',
+              style.node,
+            )}
           >
             <StepIcon aria-hidden className="size-3.5" stroke={2} />
           </span>
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 pt-1">
-            <span className="text-2xs font-semibold tracking-wider text-(--a2-ink-subtle) uppercase">
+            <span className="rounded-sm bg-(--a2-surface-sunk) px-1.5 py-0.5 font-mono text-3xs font-semibold tracking-wider text-(--a2-ink-muted) uppercase">
               {style.tag}
             </span>
             <span className="min-w-0 text-sm leading-snug text-(--a2-ink)">
@@ -146,8 +150,8 @@ export const Suggestions = createComponentImplementation(SuggestionsApi, ({ prop
           className="a2-suggestion"
           onClick={() => host.ask(item)}
         >
-          <IconCornerDownRight aria-hidden className="size-3.5 shrink-0 text-(--a2-accent-ink)" />
           <span>{item}</span>
+          <IconArrowUpRight aria-hidden className="size-3.5 shrink-0 text-(--a2-ink-subtle)" />
         </button>
       ))}
     </div>
@@ -155,19 +159,26 @@ export const Suggestions = createComponentImplementation(SuggestionsApi, ({ prop
 });
 
 export const Flow = createComponentImplementation(FlowApi, ({ props }) => (
-  <div className="a2-card @container flex min-w-0 flex-col gap-3.5 p-4">
+  <div className="a2-card @container flex min-w-72 flex-1 flex-col gap-4 p-4">
     {props.title && (
-      <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">{props.title}</span>
+      <div className="flex items-center justify-between gap-2 border-b border-(--a2-border) pb-3">
+        <span className="min-w-0 truncate text-sm font-semibold tracking-tight text-(--a2-ink)">
+          {props.title}
+        </span>
+        <span className="shrink-0 rounded-md border border-(--a2-border) bg-(--a2-surface-sunk) px-2 py-0.5 font-mono text-3xs whitespace-nowrap text-(--a2-ink-muted)">
+          {props.steps.length} steps
+        </span>
+      </div>
     )}
     <Steps steps={props.steps} />
     {props.branches && props.branches.length > 0 && (
-      <div className="grid gap-2.5 border-t border-(--a2-border) pt-3 @md:grid-cols-2">
+      <div className="grid gap-3 border-t border-(--a2-border) pt-3.5 @md:grid-cols-2">
         {numbered(props.branches).map(({ item: branch, at }) => (
           <div
             key={at}
-            className="flex min-w-0 flex-col gap-2.5 rounded-xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) p-3"
+            className="flex min-w-0 flex-col gap-3 rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk) p-3.5"
           >
-            <span className="self-start rounded-full border border-(--a2-border) bg-(--a2-surface-raised) px-2.5 py-0.5 text-2xs font-semibold tracking-wide text-(--a2-ink-muted) uppercase">
+            <span className="self-start rounded-md border border-(--a2-border) bg-(--a2-surface-raised) px-2 py-0.5 text-2xs font-medium text-(--a2-ink)">
               {branch.label}
             </span>
             <Steps steps={branch.steps} />

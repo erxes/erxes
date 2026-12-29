@@ -73,11 +73,11 @@ export const FileDrop = createComponentImplementation(FileDropApi, ({ props }) =
 
   if (!host.stage) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-3.5 py-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-(--a2-accent-soft) text-(--a2-accent-ink)">
-          <IconPaperclip aria-hidden className="size-4" />
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-(--a2-border-strong) bg-(--a2-surface-sunk) px-4 py-3.5 transition-colors hover:border-(--a2-accent)">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-(--a2-border) bg-(--a2-surface-raised) text-(--a2-ink) shadow-xs">
+          <IconPaperclip aria-hidden className="size-4" stroke={1.85} />
         </span>
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm font-medium text-(--a2-ink)">
             {label ?? t('ui.drop', 'Drop files here')}
           </span>

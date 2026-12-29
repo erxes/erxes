@@ -26,11 +26,13 @@ export const Field = ({
   label,
   htmlFor,
   weight,
+  className,
   children,
 }: {
   label: string | undefined;
   htmlFor?: string;
   weight?: number;
+  className?: string;
   children: React.ReactNode;
 }) => {
   const plain = useInAsk();
@@ -39,7 +41,12 @@ export const Field = ({
   return (
     <div
       style={{ '--weight': weight }}
-      className={cn('flex min-w-0 flex-col gap-1.5', question && 'gap-4', weighted(weight))}
+      className={cn(
+        'flex min-w-0 flex-col gap-1.5',
+        question && 'gap-4',
+        weighted(weight),
+        className,
+      )}
     >
       {label && (
         <label
@@ -50,7 +57,7 @@ export const Field = ({
               ? 'text-lg font-semibold tracking-tight text-(--a2-ink)'
               : plain
                 ? 'text-xs font-medium text-(--a2-ink-muted)'
-                : 'text-xs font-semibold tracking-wide text-(--a2-ink-muted) uppercase',
+                : 'text-xs font-medium tracking-tight text-(--a2-ink-muted)',
           )}
         >
           {label}

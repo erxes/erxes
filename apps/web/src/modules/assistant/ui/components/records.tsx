@@ -59,7 +59,7 @@ export const RecordPicker = createComponentImplementation(RecordPickerApi, ({ pr
     );
 
   return (
-    <Field label={optionalText(props.label)}>
+    <Field label={optionalText(props.label)} className="min-w-52 flex-1">
       <div className="a2-picker-shell">
         <LookupPicker
           multiple={props.multiple === true}

@@ -238,11 +238,14 @@ export const Modal = createComponentImplementation(ModalApi, ({ props, buildChil
       >
         {open && (
           <>
-            <div className="mb-3 flex justify-end">
+            <div className="mb-3.5 flex items-center justify-between border-b border-(--a2-border) pb-3">
+              <span className="text-sm font-semibold tracking-tight text-(--a2-ink)">
+                {t('ui.dialog', 'Details')}
+              </span>
               <button
                 type="button"
                 aria-label={t('ui.close', 'Close')}
-                className="a2-btn a2-btn-borderless size-8 p-0!"
+                className="a2-btn a2-btn-borderless size-7 p-0!"
                 onClick={() => setOpen(false)}
               >
                 <IconX aria-hidden className="size-4" />

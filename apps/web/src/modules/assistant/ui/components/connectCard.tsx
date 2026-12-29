@@ -44,11 +44,11 @@ export const ConnectCard = ({
   mark?: ReactNode;
   children: ReactNode;
 }) => (
-  <div className="a2-card flex w-full max-w-100 min-w-0 flex-col gap-3 p-4">
-    <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-(--a2-ink)">
+  <div className="a2-card flex min-w-72 flex-1 flex-col gap-3 p-4">
+    <div className="flex min-w-0 items-center gap-2.5 border-b border-(--a2-border) pb-3 text-sm font-semibold text-(--a2-ink)">
       {mark ?? (
-        <span className="grid size-8 shrink-0 place-items-center rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk)">
-          <IconPlugConnected aria-hidden className="size-4 text-(--a2-accent-ink)" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-(--a2-border) bg-(--a2-surface-raised)">
+          <IconPlugConnected aria-hidden className="size-4 text-(--a2-ink)" />
         </span>
       )}
       <span className="truncate">{title}</span>

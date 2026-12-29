@@ -1,7 +1,7 @@
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { IconLogin2, IconPlugConnected } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, buttonVariants, cn, Spinner, useToast } from 'erxes-ui';
+import { Spinner, useToast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -54,18 +54,18 @@ const SignIn = ({ card, integration, brand }: FormProps) => {
           {t('set-up-app', 'Set up the app first')}
         </Link>
       )}
-      <Button
-        size="sm"
-        className="self-end"
+      <button
+        type="button"
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
         disabled={!integration.oauth?.client || authorize.isPending}
         onClick={() => {
           rememberSignIn(card);
           authorize.mutate({ key: integration.key, returnTo });
         }}
       >
-        <IconLogin2 />
+        <IconLogin2 aria-hidden className="size-3.5" />
         {t('sign-in-with', 'Sign in with {{name}}', { name: brand })}
-      </Button>
+      </button>
     </>
   );
 };
@@ -88,9 +88,9 @@ const KeysForm = ({ integration, brand, onDone }: FormProps) => {
     return (
       <Link
         to={paths.settings.integration(integration.key)}
-        className={cn(buttonVariants({ size: 'sm' }), 'self-end')}
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
       >
-        <IconPlugConnected />
+        <IconPlugConnected aria-hidden className="size-3.5" />
         {t('github-org', 'Connect in Settings')}
       </Link>
     );
@@ -98,17 +98,21 @@ const KeysForm = ({ integration, brand, onDone }: FormProps) => {
 
   return (
     <form
-      className="flex flex-col gap-3"
+      className="a2-connect-form flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
         form.submit();
       }}
     >
       <KeysFields form={form} />
-      <Button type="submit" size="sm" className="self-end" disabled={!form.complete || form.saving}>
-        <IconPlugConnected />
+      <button
+        type="submit"
+        className="a2-btn a2-btn-primary a2-btn-sm self-end"
+        disabled={!form.complete || form.saving}
+      >
+        <IconPlugConnected aria-hidden className="size-3.5" />
         {t('connect-named', 'Connect {{name}}', { name: brand })}
-      </Button>
+      </button>
     </form>
   );
 };

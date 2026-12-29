@@ -70,11 +70,11 @@ export const ChartTip = ({
 
 export const LegendBar = ({ series }: { series: ChartSeries[] }) =>
   series.length > 1 ? (
-    <div className="flex flex-wrap items-center gap-2 pt-1">
+    <div className="flex flex-wrap items-center gap-2">
       {numbered(series).map(({ item, at }) => (
         <span
           key={at}
-          className="inline-flex items-center gap-1.5 rounded-full border border-(--a2-border) bg-(--a2-surface-sunk) px-2.5 py-0.5 text-xs font-medium text-(--a2-ink-muted)"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-(--a2-ink-muted)"
         >
           <span
             aria-hidden
@@ -100,17 +100,17 @@ export const Shares = ({
   const { shares } = sharesOf(values);
 
   return (
-    <ul className="flex min-w-44 flex-1 flex-col gap-2 text-sm">
+    <ul className="flex max-w-lg min-w-56 flex-1 flex-col gap-2.5 text-sm">
       {numbered(labels).map(({ item: label, at }) => {
         const pct = Math.max(0, Math.min(100, Math.round(shares[at] ?? 0)));
 
         return (
-          <li key={at} className="flex min-w-0 flex-col gap-1">
+          <li key={at} className="flex min-w-0 flex-col gap-1.5">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
                 style={{ '--item-color': colorAt(at) }}
-                className="size-2.5 shrink-0 rounded-full bg-(--item-color)"
+                className="size-2 shrink-0 rounded-full bg-(--item-color)"
               />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-(--a2-ink)">
                 {label}
@@ -118,11 +118,11 @@ export const Shares = ({
               <span className="text-xs font-semibold text-(--a2-ink) tabular-nums">
                 {write.long(values[at] ?? 0)}
               </span>
-              <span className="w-10 text-right text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
+              <span className="w-10 text-right font-mono text-2xs text-(--a2-ink-muted) tabular-nums">
                 {shareText(shares[at] ?? 0)}
               </span>
             </div>
-            <div className="h-1 w-full overflow-hidden rounded-full bg-(--a2-surface-sunk)">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-(--a2-surface-sunk)">
               <div
                 style={{ '--bar-pct': `${pct}%`, '--item-color': colorAt(at) }}
                 className="h-full w-(--bar-pct) rounded-full bg-(--item-color)"

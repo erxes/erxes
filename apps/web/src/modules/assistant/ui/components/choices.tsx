@@ -28,6 +28,26 @@ const toggleValue = (picked: string[], value: string, multiple: boolean) =>
       : [...picked, value]
     : [value];
 
+const Indicator = ({ selected, multiple }: { selected: boolean; multiple: boolean }) => (
+  <span
+    aria-hidden
+    className={cn(
+      'grid size-4.5 shrink-0 place-items-center border transition-colors',
+      multiple ? 'rounded-md' : 'rounded-full',
+      selected
+        ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
+        : 'border-(--a2-border-strong) bg-transparent',
+    )}
+  >
+    {selected &&
+      (multiple ? (
+        <IconCheck className="size-3" stroke={3} />
+      ) : (
+        <span className="size-1.5 rounded-full bg-(--a2-accent-on)" />
+      ))}
+  </span>
+);
+
 const Rows = ({
   options,
   picked,
@@ -41,7 +61,10 @@ const Rows = ({
   disabled: boolean;
   onPick: (values: string[]) => void;
 }) => (
-  <div role={multiple ? 'group' : 'radiogroup'} className="flex flex-col gap-1">
+  <div
+    role={multiple ? 'group' : 'radiogroup'}
+    className="a2-choice-group divide-y divide-(--a2-border)"
+  >
     {numbered(options).map(({ item: option }) => {
       const selected = picked.includes(option.value);
 
@@ -56,23 +79,7 @@ const Rows = ({
           className="a2-choice-row"
           onClick={() => onPick(toggleValue(picked, option.value, multiple))}
         >
-          <span
-            aria-hidden
-            className={cn(
-              'grid size-4.5 shrink-0 place-items-center border transition-colors',
-              multiple ? 'rounded-md' : 'rounded-full',
-              selected
-                ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
-                : 'border-(--a2-border-strong) bg-(--a2-surface-sunk)',
-            )}
-          >
-            {selected &&
-              (multiple ? (
-                <IconCheck className="size-3" stroke={3} />
-              ) : (
-                <span className="size-1.5 rounded-full bg-(--a2-accent-on)" />
-              ))}
-          </span>
+          <Indicator selected={selected} multiple={multiple} />
           <span className="min-w-0 text-sm font-medium text-(--a2-ink)">{option.label}</span>
         </button>
       );
@@ -145,9 +152,12 @@ const Cards = ({
       aria-label={label || undefined}
       className="grid gap-2.5 @sm:grid-cols-2"
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = picked.includes(option.value);
         const Glyph = option.icon;
+
+        const spanFull =
+          options.length > 2 && options.length % 2 === 1 && index === options.length - 1;
 
         return (
           <button
@@ -157,42 +167,31 @@ const Cards = ({
             aria-checked={selected}
             disabled={disabled}
             data-selected={selected || undefined}
-            className="a2-choice-card"
+            className={cn('a2-choice-card', spanFull && '@sm:col-span-2')}
             onClick={() => onPick(toggleValue(picked, option.value, multiple))}
           >
             {Glyph && (
               <span
                 aria-hidden
                 className={cn(
-                  'grid size-9 shrink-0 place-items-center rounded-xl border transition-colors',
+                  'grid size-8.5 shrink-0 place-items-center rounded-lg border transition-colors',
                   selected
                     ? 'border-(--a2-accent) bg-(--a2-accent-soft) text-(--a2-accent-ink)'
                     : 'border-(--a2-border) bg-(--a2-surface-sunk) text-(--a2-ink-muted)',
                 )}
               >
-                <Glyph className="size-4.5" stroke={1.8} />
+                <Glyph className="size-4" stroke={1.8} />
               </span>
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm leading-snug font-semibold text-(--a2-ink)">
+              <span className="text-sm leading-snug font-medium text-(--a2-ink)">
                 {option.label}
               </span>
               {option.hint && (
-                <span className="text-xs leading-relaxed text-(--a2-ink-muted)">{option.hint}</span>
+                <span className="text-xs leading-snug text-(--a2-ink-muted)">{option.hint}</span>
               )}
             </span>
-            <span
-              aria-hidden
-              className={cn(
-                'mt-0.5 grid size-4.5 shrink-0 place-items-center border transition-colors',
-                multiple ? 'rounded-md' : 'rounded-full',
-                selected
-                  ? 'border-(--a2-accent) bg-(--a2-accent) text-(--a2-accent-on)'
-                  : 'border-(--a2-border-strong) bg-transparent',
-              )}
-            >
-              {selected && <IconCheck className="size-3" stroke={3} />}
-            </span>
+            <Indicator selected={selected} multiple={multiple} />
           </button>
         );
       })}

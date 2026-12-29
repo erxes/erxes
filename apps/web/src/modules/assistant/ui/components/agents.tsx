@@ -56,8 +56,8 @@ const Times = ({ schedule, nextRun }: { schedule?: string; nextRun?: string }) =
   if (!schedule && !next) return null;
 
   return (
-    <p className="flex min-w-0 items-center gap-1.5 rounded-xl border border-(--a2-border) bg-(--a2-surface-sunk) px-3 py-2 text-xs text-(--a2-ink-muted)">
-      <IconClockHour4 aria-hidden className="size-3.5 shrink-0 text-(--a2-accent-ink)" />
+    <p className="flex min-w-0 items-center gap-1.5 text-xs text-(--a2-ink-muted)">
+      <IconClockHour4 aria-hidden className="size-3.5 shrink-0 text-(--a2-ink-subtle)" />
       {schedule && <span className="truncate">{schedule}</span>}
       {schedule && next && <span aria-hidden>·</span>}
       {next && (
@@ -76,7 +76,7 @@ export const AgentCard = createComponentImplementation(AgentCardApi, ({ props })
   const status = props.status && STATUSES[props.status];
 
   return (
-    <div className="a2-card flex w-full max-w-md min-w-0 flex-col gap-3.5 p-4">
+    <div className="a2-card flex min-w-64 flex-1 flex-col gap-3.5 p-4">
       <div className="flex min-w-0 items-start gap-3">
         <AgentBloub
           size="md"

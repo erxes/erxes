@@ -67,11 +67,11 @@ const Steps = ({ step, steps }: { step: number; steps: number }) => (
       <span
         key={at}
         data-on={at < step || undefined}
-        className="h-1.5 w-6 rounded-full bg-(--a2-border-strong) transition-colors data-on:bg-(--a2-accent)"
+        className="h-1 w-6 rounded-full bg-(--a2-border-strong) transition-colors data-on:bg-(--a2-accent)"
       />
     ))}
-    <span className="ml-1 text-2xs font-semibold text-(--a2-ink-muted) tabular-nums">
-      {step} / {steps}
+    <span className="ml-1 font-mono text-2xs font-medium text-(--a2-ink-muted) tabular-nums">
+      {step}/{steps}
     </span>
   </div>
 );
@@ -122,7 +122,9 @@ const Answered = ({ title, body }: { title: string; body: React.ReactNode }) => 
         className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-(--a2-ink) transition-colors hover:bg-(--a2-surface-hover)"
         onClick={() => setOpen((current) => !current)}
       >
-        <IconCircleCheck aria-hidden className="size-4 shrink-0 text-(--a2-good)" />
+        <span className="grid size-6 shrink-0 place-items-center rounded-md border border-(--a2-good-border) bg-(--a2-good-soft) text-(--a2-good-ink)">
+          <IconCircleCheck aria-hidden className="size-3.5" stroke={2.2} />
+        </span>
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <IconChevronDown
           aria-hidden
@@ -157,16 +159,27 @@ const Footer = ({
   skip: React.ReactNode;
   action: React.ReactNode;
   className: string;
-}) => (
-  <footer className={cn('flex items-center gap-2', slot.oneTap && !skip && 'hidden', className)}>
-    <AskContext value={slot}>
-      {skip && <FooterContext value="skip">{skip}</FooterContext>}
-      <div className={cn('ml-auto', slot.oneTap && 'hidden')}>
-        <FooterContext value="action">{action}</FooterContext>
-      </div>
-    </AskContext>
-  </footer>
-);
+}) => {
+  const { t } = useTranslation('assistant');
+
+  return (
+    <footer className={cn('flex items-center gap-2', slot.oneTap && !skip && 'hidden', className)}>
+      <AskContext value={slot}>
+        {slot.oneTap && skip && (
+          <span className="text-xs text-(--a2-ink-subtle)">
+            {t('ui.pick-to-continue', 'Select an option to continue')}
+          </span>
+        )}
+        <div className={cn('flex items-center gap-2', slot.oneTap ? 'ml-auto' : 'w-full')}>
+          {skip && <FooterContext value="skip">{skip}</FooterContext>}
+          <div className={cn('ml-auto', slot.oneTap && 'hidden')}>
+            <FooterContext value="action">{action}</FooterContext>
+          </div>
+        </div>
+      </AskContext>
+    </footer>
+  );
+};
 
 const OnStage = ({
   title,

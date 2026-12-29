@@ -1,8 +1,9 @@
+import { nice, ticks as d3Ticks } from 'd3-array';
 import { useFormat } from 'erxes-ui';
 import { useId } from 'react';
 import type * as Recharts from 'recharts';
 import { axisOf, type ValueWriter, valueWriter } from '../../artifacts/report/values';
-import { type ChartSeries, ChartTip, colorAt, LegendBar, numberOf, Shares } from './ChartParts';
+import { type ChartSeries, ChartTip, colorAt, numberOf, Shares } from './ChartParts';
 
 type Charts = typeof Recharts;
 
@@ -21,13 +22,13 @@ interface PlotProps extends ChartPlotProps {
 
 const LABELLED_MAX = 8;
 const DOTS_MAX = 24;
-const BAR_WIDTH = 30;
+const BAR_WIDTH = 24;
 const VALUE_CHAR_WIDTH = 7;
 const VALUE_GAP = 14;
 const NBSP = '\u00A0';
-const ROW_HEIGHT = 34;
-const PLOT_HEIGHT = 230;
-const LINE_INSET = { left: 24, right: 24 };
+const ROW_HEIGHT = 36;
+const PLOT_HEIGHT = 228;
+const LINE_INSET = { left: 20, right: 20 };
 
 const keyOf = (index: number) => `series${index}`;
 
@@ -51,17 +52,32 @@ const valueLabel = ({ charts, labels, series, write }: PlotProps, position: 'top
     />
   );
 
+const yAxisTicks = (kind: PlotProps['kind'], values: number[]) => {
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+
+  if (kind === 'line' && low > 0 && high > low && (high - low) / high < 0.35) {
+    const pad = (high - low) * 0.15;
+    const [lo, hi] = nice(Math.max(0, low - pad), high + pad, 4);
+
+    return d3Ticks(lo, hi, 4);
+  }
+
+  return axisOf(values).ticks;
+};
+
 const Axes = ({ charts, kind, series, write }: PlotProps) => {
-  const { ticks } = axisOf(series.flatMap(({ values }) => values));
+  const allValues = series.flatMap(({ values }) => values);
+  const ticks = yAxisTicks(kind, allValues);
   const top = ticks.at(-1) ?? 1;
 
   return (
     <>
-      <charts.CartesianGrid vertical={false} stroke="var(--a2-border)" strokeDasharray="3 4" />
+      <charts.CartesianGrid vertical={false} stroke="var(--a2-border)" strokeDasharray="2 4" />
       <charts.XAxis
         dataKey="label"
         tickLine={false}
-        axisLine={false}
+        axisLine={{ stroke: 'var(--a2-border)' }}
         tickMargin={8}
         tick={{ fill: 'var(--a2-ink-muted)', fontSize: 11 }}
         padding={kind === 'bar' ? undefined : LINE_INSET}
@@ -76,7 +92,7 @@ const Axes = ({ charts, kind, series, write }: PlotProps) => {
         tickFormatter={(value: number) => write.tick(value, value === top)}
       />
       <charts.Tooltip
-        cursor={{ fill: 'var(--a2-surface-hover)', opacity: 0.45 }}
+        cursor={{ fill: 'var(--a2-surface-hover)', opacity: 0.4 }}
         content={<ChartTip valueText={write.full} />}
       />
     </>
@@ -94,14 +110,14 @@ const Slices = ({ charts, labels, series, write }: PlotProps) => {
   }));
 
   return (
-    <div className="a2-chart-plot relative size-44 flex-none">
+    <div className="a2-chart-plot relative size-48 flex-none">
       <charts.PieChart responsive>
         <charts.Tooltip content={<ChartTip hideLabel valueText={write.full} />} />
         <charts.Pie
           data={slices}
           dataKey="value"
           nameKey="label"
-          innerRadius="64%"
+          innerRadius="66%"
           outerRadius="92%"
           paddingAngle={slices.length > 1 ? 2.5 : 0}
           cornerRadius={5}
@@ -109,7 +125,7 @@ const Slices = ({ charts, labels, series, write }: PlotProps) => {
         />
       </charts.PieChart>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-base font-bold tracking-tight text-(--a2-ink) tabular-nums">
+        <span className="text-lg font-semibold tracking-tight text-(--a2-ink) tabular-nums">
           {write.short(total)}
         </span>
         <span className="text-3xs font-medium tracking-wider text-(--a2-ink-subtle) uppercase">
@@ -159,8 +175,9 @@ const Rows = (props: PlotProps) => {
           name={item.name}
           dataKey={keyOf(index)}
           fill={colorAt(index)}
+          background={{ fill: 'var(--a2-surface-sunk)', radius: 6 }}
           radius={[0, 6, 6, 0]}
-          maxBarSize={20}
+          maxBarSize={18}
         >
           {valueLabel(props, 'right')}
         </charts.Bar>
@@ -174,9 +191,9 @@ const Lines = (props: PlotProps) => {
 
   const dotOf = (index: number) =>
     labels.length <= DOTS_MAX && {
-      r: 4.5,
+      r: 3.5,
       fill: colorAt(index),
-      stroke: 'var(--a2-surface-raised)',
+      stroke: 'var(--a2-surface)',
       strokeWidth: 2,
     };
 
@@ -214,9 +231,7 @@ const Lines = (props: PlotProps) => {
             fill={`url(#${gradPrefix}-${index})`}
             dot={dotOf(index)}
             activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--a2-surface-raised)' }}
-          >
-            {valueLabel(props, 'top')}
-          </charts.Area>
+          />
         ) : (
           <charts.Line
             key={item.name}
@@ -227,9 +242,7 @@ const Lines = (props: PlotProps) => {
             strokeWidth={2.5}
             dot={dotOf(index)}
             activeDot={{ r: 6, strokeWidth: 2, stroke: 'var(--a2-surface-raised)' }}
-          >
-            {valueLabel(props, 'top')}
-          </charts.Line>
+          />
         ),
       )}
     </Chart>
@@ -248,7 +261,7 @@ const Columns = (props: PlotProps) => {
           name={item.name}
           dataKey={keyOf(index)}
           fill={colorAt(index)}
-          radius={[6, 6, 2, 2]}
+          radius={[5, 5, 0, 0]}
           maxBarSize={BAR_WIDTH}
         >
           {valueLabel(props, 'top')}
@@ -290,7 +303,7 @@ export const chartPlotWith = (charts: Charts) => {
 
     if (props.kind === 'pie') {
       return (
-        <div className="flex flex-wrap items-center justify-center gap-6">
+        <div className="flex flex-wrap items-center justify-start gap-8 py-1">
           <Slices charts={charts} write={write} gradPrefix={gradPrefix} {...props} />
           <Shares labels={props.labels} series={props.series} write={write} />
         </div>
@@ -298,14 +311,11 @@ export const chartPlotWith = (charts: Charts) => {
     }
 
     return (
-      <div className="flex min-w-0 flex-col gap-2">
-        <div
-          style={{ '--plot-height': `${heightOf(props)}px` }}
-          className="a2-chart-plot h-(--plot-height) w-full min-w-0"
-        >
-          <Plot charts={charts} write={write} gradPrefix={gradPrefix} {...props} />
-        </div>
-        <LegendBar series={props.series} />
+      <div
+        style={{ '--plot-height': `${heightOf(props)}px` }}
+        className="a2-chart-plot h-(--plot-height) w-full min-w-0"
+      >
+        <Plot charts={charts} write={write} gradPrefix={gradPrefix} {...props} />
       </div>
     );
   };
