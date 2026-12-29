@@ -11,7 +11,7 @@ import {
   withOperator,
 } from '../../conditions/filterRule';
 import { valuesOf } from '../../conditions/filterText';
-import { chipsOf, groupOf, withPart } from './filterRules';
+import { chipsOf, groupOf, partsOf, withPart } from './filterRules';
 
 const goods: TConditionRule = { path: 'subject.kind', op: 'in', value: ['goods'] };
 const cheap: TConditionRule = { path: 'subject.price', op: 'lt', value: 1000 };
@@ -28,6 +28,15 @@ describe('filter chips', () => {
     expect(
       ruleCount({ match: 'any', rules: [goods, { match: 'all', rules: [cheap, range] }] }),
     ).toBe(3);
+  });
+
+  it('narrows an advanced filter and unwraps it when the extra chip is removed', () => {
+    const either = { match: 'any' as const, rules: [goods, cheap] };
+    const extra: TConditionRule = { path: 'subject.active', op: 'eq', value: true };
+    const narrowed = withPart(partsOf(either), null, extra);
+
+    expect(groupOf(narrowed)).toEqual({ match: 'all', rules: [either, extra] });
+    expect(groupOf(withPart(narrowed, 1, null))).toEqual(either);
   });
 
   it('adds, replaces and removes parts, never holding the same one twice', () => {
