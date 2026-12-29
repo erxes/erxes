@@ -30,7 +30,7 @@ export interface McpTool {
   readOnly: boolean;
 }
 
-/** An app its member signed in to behind a server, such as Gmail behind One. */
+/** The app a `vault` connector reaches, such as Gmail. */
 export interface McpApp {
   slug: string;
   name: string;

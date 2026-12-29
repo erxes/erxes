@@ -128,21 +128,7 @@ export const mcpConnected = (server: McpServer): Connected => ({
   toolsCount: server.tools.length,
 });
 
-/** What the server a sign-in returned to brings this card: its own tools, or the app it asked for. */
-const broughtBy = (
-  server: McpServer | undefined,
-  kind: Connected['kind'],
-  target: string | undefined,
-): Connected | null => {
-  if (!server) return null;
-
-  if (kind === 'mcp') return !target || server.url === target ? mcpConnected(server) : null;
-
-  const app = server.apps.find(({ slug }) => slug === target);
-
-  return app ? { kind, id: app.slug, name: app.name } : null;
-};
-
+/** What a sign-in that left the page brought this card; an app signs in without leaving it. */
 export const useSignInReturn = (
   kind: Connected['kind'],
   target: string | undefined,
@@ -152,26 +138,29 @@ export const useSignInReturn = (
   const [params, setParams] = useQueryStates({ connected: parseAsString, error: parseAsString });
   const [starter, setStarter] = useAtom(signInCardState);
   const mine = live && starter === card;
-  const id = mine || (live && !starter && target) ? params.connected : null;
-  const carried = kind !== 'integration';
+  const leaves = kind !== 'app';
+  const id = leaves && (mine || (live && !starter && target)) ? params.connected : null;
+  const isMcp = kind === 'mcp';
 
   const servers = useQuery(
-    orpc.assistant.mcpServers.queryOptions({ input: {}, enabled: Boolean(id) && carried }),
+    orpc.assistant.mcpServers.queryOptions({ input: {}, enabled: Boolean(id) && isMcp }),
   );
 
   const connections = useQuery(
     orpc.integrations.connections.queryOptions({
       input: {},
-      enabled: Boolean(id) && !carried,
+      enabled: Boolean(id) && !isMcp,
     }),
   );
 
-  const lookup = carried ? servers : connections;
-  const server = servers.data?.data.find((row) => row.id === id);
+  const lookup = isMcp ? servers : connections;
+
+  const server = servers.data?.data.find((row) => row.id === id && (!target || row.url === target));
+
   const connection = connections.data?.data.find((row) => row.id === id && row.key === target);
 
-  const claimed: Connected | null = carried
-    ? broughtBy(server, kind, target)
+  const claimed: Connected | null = server
+    ? mcpConnected(server)
     : connection
       ? { kind, id: connection.id, name: connection.name }
       : null;

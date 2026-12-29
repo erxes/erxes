@@ -11,11 +11,11 @@ import {
 import { z } from 'zod';
 import { config } from '~/config';
 import { coreKey } from '~/lib/coreKey';
-import { hmacSha256, randomToken, safeEqual, sha256 } from '~/lib/crypto';
+import { hmacSha256, randomToken, sha256 } from '~/lib/crypto';
 import { fetchOutbound } from '~/lib/outbound';
+import { signedToken } from '~/lib/signedToken';
 import { providerLink } from '~/modules/integrations/oauth';
 import type { Sealed } from './credentials';
-import { oneAppFor } from './oneConnect';
 
 const CALLBACK_PATH = '/core/v1/mcp-servers/oauth/callback';
 
@@ -37,7 +37,9 @@ const State = z.object({
 
 export type State = z.infer<typeof State>;
 
-const signed = (body: string) => hmacSha256(coreKey('erxes-mcp-oauth-state-v1'), body, 'base64url');
+const states = signedToken('erxes-mcp-oauth-state-v1', State);
+
+export const openState = states.open;
 
 const verifierOf = (state: State) =>
   hmacSha256(coreKey('erxes-mcp-oauth-pkce-v1'), state.nonce, 'base64url');
@@ -47,24 +49,6 @@ export const newState = (fields: Omit<State, 'nonce' | 'expiresAt'>): State => (
   nonce: randomToken(24),
   expiresAt: Date.now() + STATE_MINUTES * 60_000,
 });
-
-const sealState = (state: State) => {
-  const body = Buffer.from(JSON.stringify(state)).toString('base64url');
-
-  return `${body}.${signed(body)}`;
-};
-
-export const openState = (token: string) => {
-  const [body = '', signature = ''] = token.split('.');
-
-  if (!safeEqual(signature, signed(body))) return null;
-
-  const state = State.safeParse(
-    z.json().safeParse(JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))).data,
-  );
-
-  return state.success && state.data.expiresAt > Date.now() ? state.data : null;
-};
 
 export const callbackUrl = async (tx: Db) => providerLink(tx, CALLBACK_PATH);
 
@@ -170,7 +154,6 @@ export const authorizationUrl = (
   meta: McpOAuthMeta & { clientId: string },
   redirectUri: string,
   state: State,
-  extra: Record<string, string>,
 ) => {
   const url = new URL(meta.authorizationEndpoint);
 
@@ -178,12 +161,11 @@ export const authorizationUrl = (
     response_type: 'code',
     client_id: meta.clientId,
     redirect_uri: redirectUri,
-    state: sealState(state),
+    state: states.seal(state),
     code_challenge: sha256(verifierOf(state), 'base64url'),
     code_challenge_method: 'S256',
     ...(meta.scopes.length ? { scope: meta.scopes.join(' ') } : {}),
     ...(meta.resource ? { resource: meta.resource } : {}),
-    ...extra,
   }).forEach(([name, value]) => url.searchParams.set(name, value));
 
   return url.toString();
@@ -197,26 +179,20 @@ const keysOf = (value: string | null) => {
   return url ? [value, value.replace(/\/+$/, ''), url.origin, url.hostname] : [value];
 };
 
-/** The OAuth app erxes itself holds for the server at `url`, if any. */
-export const serverMcpClient = (
-  url: string,
-  meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>,
-) =>
-  oneAppFor(url, meta) ??
+/** The OAuth app erxes itself holds for a sign-in service, if any. */
+export const serverMcpClient = (meta: Pick<McpOAuthMeta, 'issuer' | 'authorizationServer'>) =>
   [meta.authorizationServer, meta.issuer]
     .flatMap(keysOf)
     .map((key) => config.integrations.mcpOAuthApps[key])
-    .find((client) => client !== undefined) ??
-  null;
+    .find((client) => client !== undefined) ?? null;
 
 interface SignedServer {
-  url: string;
   meta: McpOAuthMeta;
   sealed: Sealed;
 }
 
-const clientOf = ({ url, meta, sealed }: SignedServer) => {
-  const server = serverMcpClient(url, meta);
+const clientOf = ({ meta, sealed }: SignedServer) => {
+  const server = serverMcpClient(meta);
 
   if (server) return { client_id: server.clientId, client_secret: server.clientSecret };
 

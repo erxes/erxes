@@ -4,9 +4,8 @@ import { z } from 'zod';
 import { fail } from '~/http/errors';
 import { agentTool } from '~/modules/agents/tool';
 import { listIntegrations } from '~/modules/integrations/integrationList';
-import { appCatalog, POPULAR_APPS } from '~/modules/mcpClient/apps';
-import { oneMcpUrl } from '~/modules/mcpClient/oneConnect';
 import { listed } from '~/modules/mcpClient/queries';
+import { appCatalog, popularApps } from '~/modules/mcpClient/vaultCatalog';
 import { isModelSelectionLocked } from '~/modules/assistant/locked';
 
 type Member = Extract<Caller, { type: 'user' }>;
@@ -41,6 +40,7 @@ const connectableOf = (member: Member, orgId: string, apps: CatalogApp[]) =>
   enterScope(member, orgId, () =>
     withOrg(orgId, async (tx) => {
       const servers = await listed(tx);
+      const isApp = ({ transport }: (typeof servers)[number]) => transport === 'vault';
 
       return {
         integrations: (await listIntegrations(tx)).data
@@ -52,12 +52,14 @@ const connectableOf = (member: Member, orgId: string, apps: CatalogApp[]) =>
           connected: servers
             .filter(
               (server) =>
-                server.status === 'active' && server.apps.some((app) => app.slug === slug),
+                isApp(server) &&
+                server.status === 'active' &&
+                server.apps.some((app) => app.slug === slug),
             )
             .map(({ scope }) => scope),
         })),
         mcpServers: servers
-          .filter(({ url }) => url !== oneMcpUrl())
+          .filter((server) => !isApp(server))
           .slice(0, MAX_SERVERS)
           .map((server) => ({
             id: server.id,
@@ -92,7 +94,9 @@ export const listConnectable = (orgId: string, caller: () => Promise<Member | nu
       if (!member)
         throw fail('UNAUTHORIZED', 'The member who started this chat is no longer active');
 
-      const apps = app ? matchingApps(await appCatalog(), app).slice(0, MAX_MATCHES) : POPULAR_APPS;
+      const apps = app
+        ? matchingApps(await appCatalog(), app).slice(0, MAX_MATCHES)
+        : popularApps();
 
       return connectableOf(member, orgId, apps);
     },

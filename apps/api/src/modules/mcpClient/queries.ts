@@ -20,9 +20,9 @@ const serverColumns = () => ({
   editable: editableSql(),
 });
 
-const withServerApp = <T extends { url: string; oauthMeta: McpOAuthMeta | null }>(row: T) => ({
+const withServerApp = <T extends { oauthMeta: McpOAuthMeta | null }>(row: T) => ({
   ...row,
-  serverApp: row.oauthMeta !== null && serverMcpClient(row.url, row.oauthMeta) !== null,
+  serverApp: row.oauthMeta !== null && serverMcpClient(row.oauthMeta) !== null,
 });
 
 export const listed = async (tx: Db) =>

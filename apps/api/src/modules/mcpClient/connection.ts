@@ -100,7 +100,7 @@ const leaseRefresh = (orgId: string, used: Loaded) =>
     return leased
       ? {
           lease: {
-            server: { url: row.url, meta: row.oauthMeta, sealed },
+            server: { meta: row.oauthMeta, sealed },
             refreshToken,
             until: leased.until,
           },
@@ -177,14 +177,29 @@ export const renew = async (orgId: string, used: Loaded, waits = MAX_WAITS): Pro
   throw new McpReachError('Its sign-in service could not renew the sign-in; try again shortly');
 };
 
-/** Asks for a new sign-in, unless a member turned the connector off meanwhile. */
-export const markNeedsAuth = (orgId: string, id: string, message: string) =>
-  withOrg(orgId, (tx) =>
-    tx
+/**
+ * Asks for a new sign-in after `used` was refused, unless a member turned the connector off or
+ * connected its app again meanwhile.
+ */
+export const markNeedsAuth = (orgId: string, used: Loaded, message: string) =>
+  withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({ id: mcpServers.id, secretId: mcpServers.secretId })
+      .from(mcpServers)
+      .where(and(eq(mcpServers.id, used.row.id), eq(mcpServers.status, 'active')))
+      .for('update');
+
+    if (!row) return;
+
+    const { vaultConnectionId } = await readSealed(tx, row.secretId);
+
+    if (vaultConnectionId !== used.sealed.vaultConnectionId) return;
+
+    await tx
       .update(mcpServers)
       .set({ status: 'needs_auth', lastError: message, updatedAt: sql`now()` })
-      .where(and(eq(mcpServers.id, id), eq(mcpServers.status, 'active'))),
-  );
+      .where(eq(mcpServers.id, row.id));
+  });
 
 export const openServer = <T>({ row, sealed }: Loaded, run: (client: Client) => Promise<T>) =>
   withClient({ url: row.url, headers: authHeaders(row.auth, sealed) }, run);
@@ -193,7 +208,8 @@ const CALLS_PER_ORG = 5;
 
 const inFlight = new Map<string, number>();
 
-const held = async <T>(orgId: string, run: () => Promise<T>) => {
+/** Runs a call to an outside server while its organisation has few enough of them open. */
+export const held = async <T>(orgId: string, run: () => Promise<T>) => {
   const calls = inFlight.get(orgId) ?? 0;
 
   if (calls >= CALLS_PER_ORG) {
@@ -213,7 +229,7 @@ const held = async <T>(orgId: string, run: () => Promise<T>) => {
 };
 
 /** Runs a call with a server's credentials, renewed first when due and once when refused. */
-export const withCredentials = async <T>(
+const withCredentials = async <T>(
   orgId: string,
   loaded: Loaded,
   run: (current: Loaded) => Promise<T>,

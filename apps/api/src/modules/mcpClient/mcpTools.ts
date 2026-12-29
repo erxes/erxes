@@ -4,16 +4,16 @@ import { OutboundError } from '~/lib/outbound';
 import type { ApiProcedure } from '~/modules/apiTools/catalog';
 import { answered, refusal } from '~/modules/apiTools/results';
 import { reachableServers } from './access';
-import { loadServer, markNeedsAuth, withServer } from './connection';
+import { held, type Loaded, loadServer, markNeedsAuth, withServer } from './connection';
+import { vaultOf } from './credentials';
 import { McpAuthError, McpReachError } from './remote';
+import { runVaultTool, unmarked } from './vaultTools';
 
 const FEW_TOOLS = 5;
 
 const NOTE_CHARS = 350;
 
 const NOTES_CHARS = 2000;
-
-const MAX_APPS = 40;
 
 export interface McpProcedure extends ApiProcedure {
   serverId: string;
@@ -27,6 +27,7 @@ const reachable = (tx: Db) =>
       id: mcpServers.id,
       name: mcpServers.name,
       slug: mcpServers.slug,
+      transport: mcpServers.transport,
       ownerId: mcpServers.ownerId,
       tools: mcpServers.tools,
       instructions: mcpServers.instructions,
@@ -37,6 +38,8 @@ const reachable = (tx: Db) =>
     .orderBy(asc(mcpServers.name));
 
 type ReachableServer = Awaited<ReturnType<typeof reachable>>[number];
+
+const isApp = ({ transport }: ReachableServer) => transport === 'vault';
 
 export const mcpProcedures = async (tx: Db): Promise<McpProcedure[]> =>
   (await reachable(tx)).flatMap((server) =>
@@ -56,11 +59,7 @@ export const mcpProcedures = async (tx: Db): Promise<McpProcedure[]> =>
   );
 
 /** A server's own words on one line, unable to open or close the markers that hold them. */
-const quoted = (text: string) =>
-  text
-    .replace(/<{3,}|>{3,}/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+const quoted = (text: string) => unmarked(text).replace(/\s+/g, ' ').trim();
 
 /** How to use a server: its own instructions, or its tools when they are few enough to name. */
 const noteOf = ({ slug, instructions, tools }: ReachableServer) => {
@@ -88,23 +87,34 @@ export const connectedMcpLine = async (tx: Db) => {
   if (!servers.length) return null;
 
   const names = servers
-    .map(({ name, slug, ownerId, tools, apps }) => {
+    .map((server) => {
+      const { name, slug, ownerId, tools, apps } = server;
       const whose = ownerId ? "the member's own" : "the organisation's";
-      const reaches = apps.slice(0, MAX_APPS).map((app) => app.name);
+      const known = new Set([name, ...(isApp(server) ? apps.map((app) => app.name) : [])]);
 
-      return `${reaches.join(', ') || name} (${slug}, ${whose}, ${tools.length} tools)`;
+      return `${[...known].join(' · ')} (${slug}, ${whose}, ${tools.length} tools)`;
     })
     .join(', ');
 
-  const notes = servers.flatMap(noteOf).join('\n').slice(0, NOTES_CHARS);
+  const appSlugs = servers.filter(isApp).map(({ slug }) => slug);
 
-  return `Connected MCP tools: ${names}. Find them with searchApi; they are named mcp:<connector>:<tool>.${notes ? `\n${framed(notes)}` : ''}`;
+  const apps = appSlugs.length
+    ? ` To use an app (${appSlugs.join(', ')}), call its find_actions first, then its execute_action with an action it gave.`
+    : '';
+
+  const notes = servers
+    .filter((server) => !isApp(server))
+    .flatMap(noteOf)
+    .join('\n')
+    .slice(0, NOTES_CHARS);
+
+  return `Connected MCP tools: ${names}. Find them with searchApi; they are named mcp:<connector>:<tool>.${apps}${notes ? `\n${framed(notes)}` : ''}`;
 };
 
-const failed = async (orgId: string, entry: McpProcedure, auth: string, error: unknown) => {
+const failed = async (orgId: string, entry: McpProcedure, used: Loaded, error: unknown) => {
   if (error instanceof McpAuthError) {
-    if (auth === 'oauth') {
-      await markNeedsAuth(orgId, entry.serverId, error.message);
+    if (used.row.auth === 'oauth' || used.row.auth === 'vault') {
+      await markNeedsAuth(orgId, used, error.message);
 
       return refusal(
         'NEEDS_SIGN_IN',
@@ -122,6 +132,23 @@ const failed = async (orgId: string, entry: McpProcedure, auth: string, error: u
   throw error;
 };
 
+const callServerTool = async (
+  orgId: string,
+  entry: McpProcedure,
+  loaded: Loaded,
+  input: Record<string, unknown>,
+) => {
+  const result = await withServer(orgId, loaded, (client) =>
+    client.callTool({ name: entry.tool, arguments: input }),
+  );
+
+  const text = result.content.flatMap((part) => (part.type === 'text' ? [part.text] : []));
+
+  return result.isError
+    ? refusal('TOOL_ERROR', `${entry.serverName}: ${text.join('\n').slice(0, 2000)}`)
+    : answered(result);
+};
+
 export const runMcpTool = async (
   orgId: string,
   entry: McpProcedure,
@@ -134,16 +161,10 @@ export const runMcpTool = async (
   }
 
   try {
-    const result = await withServer(orgId, loaded, (client) =>
-      client.callTool({ name: entry.tool, arguments: input }),
-    );
-
-    const text = result.content.flatMap((part) => (part.type === 'text' ? [part.text] : []));
-
-    return result.isError
-      ? refusal('TOOL_ERROR', `${entry.serverName}: ${text.join('\n').slice(0, 2000)}`)
-      : answered(result);
+    return loaded.row.transport === 'vault'
+      ? await held(orgId, () => runVaultTool(entry, vaultOf(loaded.sealed), input))
+      : await callServerTool(orgId, entry, loaded, input);
   } catch (error) {
-    return failed(orgId, entry, loaded.row.auth, error);
+    return failed(orgId, entry, loaded, error);
   }
 };
