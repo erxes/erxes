@@ -1,6 +1,8 @@
 import { EYE_H, EYE_SPLIT, EYE_W, REST_GAZE, type EyeCfg, type Face } from './face';
 import { TAU, clamp, easeOutCubic } from './math';
+import { AT_REST, type Motion } from './moves';
 import { circle, type Silhouette } from './outline';
+import { WORK_SECONDS, workingMotion } from './working';
 
 export interface Dot {
   x: number;
@@ -11,13 +13,14 @@ export interface Dot {
 
 export interface Pose extends Face {
   sil: Silhouette;
-  offX: number;
-  offY: number;
+  motion: Motion;
+  /** How freely the eyes wander of themselves, from 0 to 1. */
+  wander: number;
   eyeAlpha: number;
   dots: Dot[];
 }
 
-export type AvatarState = 'idle' | 'thinking' | 'wink';
+export type AvatarState = 'idle' | 'working' | 'thinking' | 'wink';
 
 export interface StateDef {
   morph: number;
@@ -30,14 +33,14 @@ export interface StateDef {
 }
 
 const pair = (w: number, h: number): [EyeCfg, EyeCfg] => [
-  { w, h, open: 1, tilt: 0 },
-  { w, h, open: 1, tilt: 0 },
+  { w, h, open: 1, tilt: 0, bend: 0 },
+  { w, h, open: 1, tilt: 0, bend: 0 },
 ];
 
 const base = (over: Partial<Pose> = {}): Pose => ({
-  sil: circle(1),
-  offX: 0,
-  offY: 0,
+  sil: circle(),
+  motion: AT_REST,
+  wander: 1,
   gaze: { ...REST_GAZE },
   split: EYE_SPLIT,
   eyes: pair(EYE_W, EYE_H),
@@ -65,8 +68,10 @@ const thinking = (t: number) => {
     return { x: x * emerge, y: 0, r: DOT_R * (1 + (DOT_PEAK - 1) * k), opacity: 0.55 + 0.45 * k };
   };
 
+  const middle = DOT_R * (1 + (DOT_PEAK - 1) * dotPulse(t, 1));
+
   return base({
-    sil: circle(DOT_R * (1 + (DOT_PEAK - 1) * dotPulse(t, 1)), { cx: DOT_X[1] }),
+    sil: circle({ cx: DOT_X[1], sx: middle, sy: middle }),
     eyeAlpha: 0,
     dots: [side(DOT_X[0], 0), side(DOT_X[2], 2)],
   });
@@ -81,6 +86,15 @@ export const STATES: Record<AvatarState, StateDef> = {
     ownFace: false,
     frozenAt: 1,
     pose: () => base(),
+  },
+  working: {
+    duration: WORK_SECONDS,
+    morph: 0.35,
+    blinkIn: true,
+    ownBody: false,
+    ownFace: false,
+    frozenAt: 0,
+    pose: (t) => base({ motion: workingMotion(t), wander: 0 }),
   },
   thinking: {
     duration: 2.6,
@@ -100,11 +114,11 @@ export const STATES: Record<AvatarState, StateDef> = {
     frozenAt: 0.8,
     pose: () =>
       base({
-        gaze: { yaw: -5.37, pitch: 4.55, roll: 6.7 },
-        split: 16.25,
+        gaze: { yaw: -5, pitch: 5, roll: 6 },
+        split: 19,
         eyes: [
-          { w: 0.236, h: 0.464, open: 1, tilt: 0 },
-          { w: 0.447, h: 0.089, open: 1, tilt: 0 },
+          { w: 0.34, h: 0.46, open: 1, tilt: 0, bend: 0 },
+          { w: 0.48, h: 0.13, open: 1, tilt: 0, bend: 0.1 },
         ],
       }),
   },

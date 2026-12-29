@@ -1,7 +1,6 @@
 import type { IntegrationScope } from '@erxes/core-contract';
 import type { McpServer } from '@erxes/core-contract/mcpServers';
 import { IconLoader2, IconLogin2, IconPlugConnected, IconSparkles } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
 import { type SubmitEvent, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryState } from '~/components/QueryState';
@@ -23,7 +22,7 @@ import {
   useSignIn,
   useUpdateConnector,
 } from '~/modules/settings/assistant/connectors/useConnectors';
-import { ConnectionScopePicker } from '~/modules/settings/vault/ConnectionScope';
+import { ConnectorScopePicker } from './ConnectorScopePicker';
 import {
   ConnectCard,
   type Connected,
@@ -183,7 +182,7 @@ const McpForm = (props: FormProps) => {
   if (form.done) return <ConnectedRow />;
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={form.submit}>
+    <form className="a2-connect-form flex flex-col gap-3" onSubmit={form.submit}>
       {props.target ? (
         <>
           {probe.checking(url) && (
@@ -200,18 +199,26 @@ const McpForm = (props: FormProps) => {
       {found && (
         <>
           <Found probe={found} />
-          <ConnectionScopePicker open={open} scope={scope} onChange={setScope} />
+          <ConnectorScopePicker open={open} scope={scope} onChange={setScope} />
           <ProbedAuthFields probe={found} draft={auth} onChange={setAuth} />
           <Problem text={form.problem}>
-            <Button type="button" size="sm" variant="ghost" onClick={form.ask}>
-              <IconSparkles />
+            <button type="button" className="a2-btn a2-btn-borderless a2-btn-sm" onClick={form.ask}>
+              <IconSparkles aria-hidden className="size-3.5" />
               {t('ask', 'Ask assistant')}
-            </Button>
+            </button>
           </Problem>
-          <Button type="submit" size="sm" className="self-end" disabled={form.pending}>
-            {auth.auth === 'oauth' ? <IconLogin2 /> : <IconPlugConnected />}
+          <button
+            type="submit"
+            className="a2-btn a2-btn-primary a2-btn-sm self-end"
+            disabled={form.pending}
+          >
+            {auth.auth === 'oauth' ? (
+              <IconLogin2 aria-hidden className="size-3.5" />
+            ) : (
+              <IconPlugConnected aria-hidden className="size-3.5" />
+            )}
             {auth.auth === 'oauth' ? t('sign-in', 'Sign in') : t('connect', 'Connect')}
-          </Button>
+          </button>
         </>
       )}
     </form>

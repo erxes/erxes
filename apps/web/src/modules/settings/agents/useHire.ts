@@ -1,3 +1,4 @@
+import type { AssistantAppearance } from '@erxes/core-contract';
 import { messageOf, orpc } from '@erxes/core-contract/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from 'erxes-ui';
@@ -5,9 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '~/lib/paths';
 import { avatarOf } from '~/modules/assistant/AgentBloub';
-import type { TeamStarter } from './teamStarters';
 
-export type Job = Pick<TeamStarter, 'name' | 'look' | 'instructions'>;
+export interface HireDraft {
+  name: string;
+  look: AssistantAppearance;
+}
 
 export const useHire = (role: string) => {
   const { t } = useTranslation('settings', { keyPrefix: 'agents' });
@@ -31,10 +34,10 @@ export const useHire = (role: string) => {
     }),
   );
 
-  const hire = ({ name, look, instructions }: Job) => {
+  const hire = ({ name, look }: HireDraft) => {
     create.mutate({
-      name,
-      instructions,
+      name: name.trim(),
+      instructions: '',
       ...avatarOf(look),
       provider: null,
       model: null,

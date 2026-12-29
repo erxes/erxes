@@ -10,6 +10,7 @@ import { MIGRATION_STEPS } from '~/lib/migrateDb';
 import { runCli, say } from './cli';
 import { signAccessToken } from '~/http/session';
 import { hashPassword } from '~/lib/crypto';
+import { hostTimeZone } from '~/lib/orgTime';
 import { createOrganization } from '~/modules/organizations/organizations.service';
 
 const { values } = parseArgs({
@@ -19,6 +20,7 @@ const { values } = parseArgs({
     email: { type: 'string' },
     'full-name': { type: 'string' },
     password: { type: 'string' },
+    timezone: { type: 'string' },
   },
 });
 
@@ -35,6 +37,8 @@ const main = async () => {
   const { organization, owner } = await createOrganization({
     subdomain: values.subdomain,
     name: values.name ?? values.subdomain,
+    timezone: values.timezone,
+    defaultTimezone: hostTimeZone(),
     owner: {
       email: values.email,
       fullName: values['full-name'],

@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "jsx": "react-jsx",
     "allowImportingTsExtensions": true,
     "paths": { "~/*": ["./src/*"] }
   },

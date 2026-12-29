@@ -1,5 +1,7 @@
 import {
   AgentConversationKey,
+  type AssistantAttachment,
+  type AssistantMention,
   AssistantProvider,
   IntegrationKey,
   PluginName,
@@ -144,8 +146,17 @@ export const openAgentAction = atom(null, (get, set, agent: ChatAgentRef) => {
 
 export const assistantUnreadState = atom(false);
 
-/** A question asked from elsewhere (the top bar search), for a new chat to send. */
-export const assistantAskState = atom<string | null>(null);
+/** What a member asks from outside a chat: any blank one with the assistant sends it, or the one named. */
+export interface AskedMessage {
+  text: string;
+  mentions?: AssistantMention[];
+  files?: AssistantAttachment[];
+  /** The key of the one tab that may send it. */
+  tab?: string;
+}
+
+/** A question asked from elsewhere (the top bar search, Home), for a new chat to send. */
+export const assistantAskState = atom<AskedMessage | null>(null);
 
 /** The asked question, cleared as it is read, so only one chat sends it. */
 export const takeAskAction = atom(null, (get, set) => {

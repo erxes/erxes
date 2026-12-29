@@ -12,7 +12,7 @@ export const exceptions = [
     // caret in the textarea, a focusable window splitter with a grip inside (<hr> holds no
     // children), and an email chip inside triggers that are buttons already.
     files: [
-      'apps/web/src/modules/activity/NoteComposer.tsx',
+      'apps/web/src/modules/activity/MentionSuggestions.tsx',
       'apps/web/src/modules/automations/builder/TemplateInput.tsx',
       'apps/web/src/modules/side-panel/RecordSidePanelResizeHandle.tsx',
       'packages/ui/src/modules/display/components/EmailDisplay.tsx',

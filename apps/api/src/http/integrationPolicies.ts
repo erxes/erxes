@@ -1,8 +1,8 @@
 import { MEMBER, needs } from './policyRules';
 
 /**
- * Integrations in the access map (`./policies`): every member reaches them, and the services
- * decide per integration (its permission for the organisation's, none for a member's own).
+ * Integrations in the access map (`./policies`): services check each integration's own
+ * permission (`integrations.manage`, `assistant.manage`, `payments.manage`, …).
  */
 export const INTEGRATION_ACCESS = {
   'integrations.list': MEMBER,

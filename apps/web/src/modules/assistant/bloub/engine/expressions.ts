@@ -4,11 +4,11 @@ import { lerp } from './math';
 
 export type AvatarExpression = AssistantAppearance['expression'];
 
-const eye = (w: number, h: number, tilt = 0, open = 1): EyeCfg => ({ w, h, tilt, open });
+const eye = (w: number, h: number, tilt = 0, bend = 0): EyeCfg => ({ w, h, tilt, bend, open: 1 });
 
-const pair = (w: number, h: number, tilt = 0, open = 1): [EyeCfg, EyeCfg] => [
-  eye(w, h, tilt, open),
-  eye(w, h, -tilt, open),
+const pair = (w: number, h: number, tilt = 0, bend = 0): [EyeCfg, EyeCfg] => [
+  eye(w, h, tilt, bend),
+  eye(w, h, -tilt, bend),
 ];
 
 const face = (yaw: number, pitch: number, roll: number, split: number, eyes: [EyeCfg, EyeCfg]) => ({
@@ -19,21 +19,21 @@ const face = (yaw: number, pitch: number, roll: number, split: number, eyes: [Ey
 
 export const EXPRESSIONS: Record<AvatarExpression, Face> = {
   neutral: { gaze: REST_GAZE, split: EYE_SPLIT, eyes: pair(EYE_W, EYE_H) },
-  attentive: face(4, 5, -4, 16, pair(0.21, 0.44)),
-  surprised: face(3, -3, 0, 19, pair(0.45, 0.47)),
-  excited: face(6, -14, 0, 19.5, pair(0.4, 0.56, -10)),
-  happy: face(5, 9, 0, 17, pair(0.27, 0.17, 14)),
-  laughing: face(4, 14, 0, 18, pair(0.34, 0.13, 20)),
-  angry: face(3, 7, 0, 17, pair(0.34, 0.15, 30)),
-  sad: face(3, -13, 0, 16, pair(0.22, 0.4, -28)),
-  scared: face(2, -20, 0, 20.5, pair(0.4, 0.6)),
-  wary: face(12, 6, -6, 16, [eye(0.21, 0.4), eye(0.22, 0.15)]),
-  confused: face(-14, 3, 8, 16.5, [eye(0.2, 0.44, -18), eye(0.28, 0.17, 14)]),
-  curious: face(16, -9, -15, 16.5, [eye(0.24, 0.46, -8), eye(0.2, 0.38, -8)]),
-  proud: face(5, 17, 0, 17, pair(0.3, 0.15, 18)),
-  shy: face(-19, -14, -7, 14, pair(0.17, 0.3)),
-  bored: face(-22, 2, 0, 16, pair(0.3, 0.12)),
-  sleepy: face(6, -9, -3, 16, pair(0.2, 0.42, 0, 0.42)),
+  attentive: face(5, 5, -3, 17, pair(0.34, 0.47)),
+  surprised: face(3, 5, 0, 20, pair(0.42, 0.44)),
+  excited: face(5, 3, 0, 20, pair(0.42, 0.52, -6)),
+  happy: face(5, 5, 0, 20, pair(0.5, 0.13, 0, 0.11)),
+  laughing: face(4, 8, 0, 21, pair(0.56, 0.14, 6, 0.16)),
+  angry: face(3, 4, 0, 18, pair(0.38, 0.19, 24)),
+  sad: face(3, -9, 0, 18, pair(0.28, 0.36, -24)),
+  scared: face(2, -6, 0, 21, pair(0.36, 0.56)),
+  wary: face(10, 4, -4, 18, [eye(0.3, 0.38), eye(0.34, 0.15)]),
+  confused: face(-10, 4, 7, 19, [eye(0.34, 0.44), eye(0.34, 0.14, 10)]),
+  curious: face(13, 7, -10, 18, [eye(0.34, 0.46), eye(0.29, 0.38)]),
+  proud: face(5, 11, 0, 19, pair(0.38, 0.13, -8, 0.07)),
+  shy: face(-14, -11, -5, 17, pair(0.25, 0.3)),
+  bored: face(-15, 2, 0, 18, pair(0.36, 0.14)),
+  sleepy: face(6, -5, -3, 19, pair(0.48, 0.12, 0, -0.09)),
 };
 
 const lerpEye = (a: EyeCfg, b: EyeCfg, t: number): EyeCfg => ({
@@ -41,6 +41,7 @@ const lerpEye = (a: EyeCfg, b: EyeCfg, t: number): EyeCfg => ({
   h: lerp(a.h, b.h, t),
   tilt: lerp(a.tilt, b.tilt, t),
   open: lerp(a.open, b.open, t),
+  bend: lerp(a.bend, b.bend, t),
 });
 
 export const blendFace = (a: Face, b: Face, t: number): Face => ({

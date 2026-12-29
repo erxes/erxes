@@ -1,7 +1,12 @@
+import { timezoneOfCountry } from '@erxes/core-contract';
 import { automations, emailRamps } from '@erxes/core-db';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { parseZonedDateTime } from '~/lib/orgTime';
+import { daysToAnniversary } from '~/modules/automations/conditions';
+import { render } from '~/modules/automations/templates';
 import { tickAutomations } from '~/modules/automations/triggers';
+import { createOrganization } from '~/modules/organizations/organizations.service';
 import { adminDb, useTestDatabase } from './db';
 import { useEmailRamp } from './emailRamp.fixture';
 import { settle } from './settle';
@@ -158,5 +163,59 @@ describe('organisation time zone', { timeout: 240_000 }, () => {
 
     await t.owner().organizations.update({ timezone: west });
     expect(await t.owner().emails.limits()).toMatchObject({ sentToday: sentToday + 1 });
+  });
+
+  it('defaults timezone from explicit origin, header fallback, country, and owner onboarding', async () => {
+    expect(timezoneOfCountry('MN')).toBe('Asia/Ulaanbaatar');
+    expect(timezoneOfCountry('JP')).toBe('Asia/Tokyo');
+    expect(timezoneOfCountry('US')).toBe('America/New_York');
+
+    const byOrigin = await createOrganization({
+      subdomain: 'tz-origin',
+      name: 'Origin Org',
+      defaultTimezone: 'Asia/Tokyo',
+      country: 'US',
+      owner: { email: 'origin@tz.test' },
+    });
+
+    expect(byOrigin.organization.timezone).toBe('Asia/Tokyo');
+
+    const byCountry = await createOrganization({
+      subdomain: 'tz-country',
+      name: 'Country Org',
+      country: 'MN',
+      owner: { email: 'country@tz.test' },
+    });
+
+    expect(byCountry.organization.timezone).toBe('Asia/Ulaanbaatar');
+
+    // A workspace still on UTC adopts the owner's browser timezone on onboarding, never overwriting one already chosen.
+    await t.owner().organizations.update({ timezone: 'UTC' });
+
+    const adopted = await t.owner().auth.onboarded({ timezone: 'Asia/Seoul' });
+
+    expect(adopted.organization.timezone).toBe('Asia/Seoul');
+
+    const kept = await t.owner().auth.onboarded({ timezone: 'America/New_York' });
+
+    expect(kept.organization.timezone).toBe('Asia/Seoul');
+  });
+
+  it('formats template dates, delays, and anniversary checks on the organisation clock', () => {
+    const instant = new Date('2026-12-30T20:00:00.000Z');
+
+    // 20:00 UTC on Dec 30 is 04:00 on Dec 31 in Asia/Ulaanbaatar (UTC+8).
+    expect(
+      render(
+        '{{event.at | date: "YYYY-MM-DD HH:mm"}}',
+        { event: { at: instant.toISOString() } },
+        'Asia/Ulaanbaatar',
+      ),
+    ).toBe('2026-12-31 04:00');
+    expect(daysToAnniversary('1990-12-31', instant, 'UTC')).toBe(1);
+    expect(daysToAnniversary('1990-12-31', instant, 'Asia/Ulaanbaatar')).toBe(0);
+    expect(parseZonedDateTime('2026-12-31T09:00', 'Asia/Ulaanbaatar').toISOString()).toBe(
+      '2026-12-31T01:00:00.000Z',
+    );
   });
 });

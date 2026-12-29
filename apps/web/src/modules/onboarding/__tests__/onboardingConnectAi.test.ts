@@ -5,6 +5,7 @@ import {
   button,
   callsTo,
   click,
+  expectedOnboarded,
   holdPlan,
   remember,
   render,
@@ -58,7 +59,7 @@ describe('a self-hosted owner with no AI provider, on the last screen', () => {
 
     await vi.waitFor(() => expect(button('Set up with AI')).toBeDefined());
     expect(JSON.stringify(callsTo('/integrations/openai/connections'))).toContain(
-      '"scope":"org","keys":{"apiKey":"sk-good"}',
+      '"keys":{"apiKey":"sk-good"}',
     );
     expect(text()).not.toContain('Connect AI');
     expect(callsTo('/auth/onboarded')).toEqual([]);
@@ -126,7 +127,7 @@ describe('a self-hosted owner with no AI provider, on the last screen', () => {
 
     await click('Enter workspace');
 
-    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([undefined]));
+    await vi.waitFor(() => expect(callsTo('/auth/onboarded')).toEqual([expectedOnboarded()]));
     expect(callsTo('/integrations/openai/connections')).toEqual([]);
   });
 });

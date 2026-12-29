@@ -10,7 +10,6 @@ import { refused } from '~/modules/integrations/refused';
 import { manages } from '~/modules/integrations/connectable';
 import { ensureOffered, offeredHere } from '~/modules/integrations/registry';
 import { clientOf } from '~/modules/integrations/connections';
-import { allowsPersonal, pickable } from '~/modules/integrations/scopes';
 import { eachStep } from './cursor';
 import { DEFAULT_DECISION_MODELS, OPENAI_DECISION_MODELS } from './decisionModels';
 
@@ -191,23 +190,18 @@ export const decisionProblems = async (client: Db, steps: AutomationStep[]) => {
     .select({
       id: integrationConnections.id,
       key: integrationConnections.key,
-      ownerId: integrationConnections.ownerId,
     })
     .from(integrationConnections)
     .where(
       and(
         inArray(integrationConnections.key, [...new Set(decisions.map((step) => step.provider))]),
         eq(integrationConnections.status, 'active'),
-        pickable(),
       ),
     );
 
   return decisions.flatMap((step) => {
     const integration = DECISION_INTEGRATIONS[step.provider];
-
-    const mine = active.filter(
-      (row) => row.key === step.provider && (row.ownerId !== null || manages(integration)),
-    );
+    const mine = manages(integration) ? active.filter((row) => row.key === step.provider) : [];
 
     const problems: string[] = [];
 
@@ -220,7 +214,7 @@ export const decisionProblems = async (client: Db, steps: AutomationStep[]) => {
 
     if (!offeredHere(integration))
       problems.push(`Step ${step.id}: ${integration.name} comes with self-hosted erxes`);
-    else if (!manages(integration) && !allowsPersonal(integration))
+    else if (!manages(integration))
       problems.push(`Step ${step.id}: your role can't use ${integration.name}`);
     else if (mine.length === 0)
       problems.push(`Step ${step.id}: connect ${integration.name} in Settings › Integrations`);

@@ -62,7 +62,7 @@ export const HomeContactsOverview = () => {
   const aiCount = agents.data?.total ?? 0;
 
   return (
-    <section className="flex h-full min-w-0 flex-col justify-center overflow-hidden rounded-xl border bg-background p-2 shadow-xs">
+    <section className="home-panel flex h-full min-w-0 flex-col justify-center overflow-hidden rounded-2xl p-2.5">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Stat
           label={t('kpi.customers')}

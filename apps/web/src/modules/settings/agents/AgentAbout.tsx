@@ -92,7 +92,7 @@ const Brief = ({ text }: { text: string }) => {
 export const AgentAbout = ({ saved }: { saved: SavedAgent }) => (
   <div className="flex flex-col gap-7">
     <Identity saved={saved} />
-    <Brief text={saved.instructions} />
+    {saved.instructions.trim() && <Brief text={saved.instructions} />}
     <AgentOptions saved={saved} />
   </div>
 );

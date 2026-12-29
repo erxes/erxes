@@ -6,7 +6,7 @@ import {
   requestOrgId,
   withOrg,
 } from '@erxes/core-db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { fail } from '~/http/errors';
 import { randomToken } from '~/lib/crypto';
 import {
@@ -19,10 +19,9 @@ import {
   sealTicket,
   signInUrl,
 } from './githubApp';
+import { connectable } from './connectable';
 import { insertConnection } from './integrations.service';
 import { sealState } from './oauth';
-import { keyedOf } from './registry';
-import { ownerFor } from './scopes';
 import { freeName } from './signIns';
 
 const STATE_MINUTES = 10;
@@ -31,20 +30,16 @@ const STATE_MINUTES = 10;
  * The GitHub integration and the App it connects through, refused unless the member may connect
  * it for the organisation. Reads the App in its own scope: call it outside any.
  */
-const forOrganisation = async () => {
-  const integration = keyedOf('github');
-
-  ownerFor(integration, 'org');
-
-  return { integration, app: await withOrg(requestOrgId(), appIn) };
-};
+const forOrganisation = async () => ({
+  integration: connectable('github'),
+  app: await withOrg(requestOrgId(), appIn),
+});
 
 const newState = () =>
   sealState({
     orgId: requestOrgId(),
     userId: caller('user').userId,
     key: 'github',
-    scope: 'org',
     nonce: randomToken(24),
     expiresAt: Date.now() + STATE_MINUTES * 60_000,
   });
@@ -74,7 +69,6 @@ const connectionOfInstallation = async (tx: Db, installationId: number) => {
       and(
         eq(integrationConnections.key, 'github'),
         eq(integrationConnections.auth, 'app'),
-        isNull(integrationConnections.ownerId),
         eq(installationColumn, installationId),
       ),
     )
@@ -109,8 +103,7 @@ export const connectInstallation = async (installation: GithubInstallation) => {
 
     return insertConnection(tx, integration, {
       id: newId(),
-      name: await freeName(tx, integration.key, null, installation.account),
-      ownerId: null,
+      name: await freeName(tx, integration.key, installation.account),
       auth: 'app',
       keys,
     });

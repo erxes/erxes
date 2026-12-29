@@ -32,7 +32,7 @@ import { listThreads, readThread, updateThread } from './threads.service';
 
 export const assistantRouter = {
   providers: scoped.assistant.providers.handler(() => listProviders(db())),
-  models: unscoped.assistant.models.handler(({ input }) => listModels(input?.scope)),
+  models: unscoped.assistant.models.handler(() => listModels()),
   threads: scoped.assistant.threads.handler(({ input }) => listThreads(db(), input)),
   thread: scoped.assistant.thread.handler(({ input }) => readThread(db(), input.id)),
   send: unscoped.assistant.send.handler(({ input }) => sendMessage(input)),

@@ -25,6 +25,7 @@ import {
 import { getSession, markOnboarded, signIn, recordSignedIn } from '~/modules/auth/auth.service';
 import { listMyOrganizations, switchOrganization } from '~/modules/auth/organizationSwitch.service';
 import { listSignInProviders, signInWithProvider } from '~/modules/auth/providerSignIn.service';
+import { headerTimeZone } from '~/lib/orgTime';
 import { runSetup, setupRequired } from '~/modules/setup/setup.service';
 import { httpOf, scoped, unscoped, type CoreContext } from '~/orpc';
 
@@ -60,7 +61,13 @@ export const authRouter = {
     required: await withSystem('setup status', (tx) => setupRequired(tx)),
   })),
   setup: unscoped.auth.setup.handler(async ({ input, context }) => {
-    const { organization, owner } = await runSetup(input, httpOf(context).req.get('host'));
+    const { req } = httpOf(context);
+
+    const { organization, owner } = await runSetup(
+      input,
+      req.get('host'),
+      headerTimeZone(req.get('cf-timezone')),
+    );
 
     await startSession(context, owner.id, organization.id);
 
@@ -140,7 +147,9 @@ export const authRouter = {
     return { ok: true as const };
   }),
   me: scoped.auth.me.handler(() => getSession(requestOrgId(), caller('user').userId)),
-  onboarded: scoped.auth.onboarded.handler(() => markOnboarded()),
+  onboarded: scoped.auth.onboarded.handler(({ input, context }) =>
+    markOnboarded(input?.timezone ?? headerTimeZone(httpOf(context).req.get('cf-timezone'))),
+  ),
   updateAppearance: scoped.auth.updateAppearance.handler(({ input }) => updateAppearance(input)),
   changePassword: scoped.auth.changePassword.handler(async ({ input, context }) => {
     const result = await changeOwnPassword(input);

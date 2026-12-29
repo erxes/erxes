@@ -7,7 +7,7 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { type AuthorizeInput, IntegrationScope, ReturnTo } from '@erxes/core-contract';
+import { type AuthorizeInput, ReturnTo } from '@erxes/core-contract';
 import { config } from '~/config';
 import { fail } from '~/http/errors';
 import { coreKey } from '~/lib/coreKey';
@@ -22,9 +22,9 @@ import {
   oauthKeys,
   type OAuthSetup,
 } from '@erxes/plugin-sdk/integrations';
+import { ensureManageable } from './connectable';
 import { installationKeys } from './githubApp';
 import { keyedOf } from './registry';
-import { ownerFor } from './scopes';
 import { ensureNameFree } from './connectionNames';
 import { type KeyedIntegration, sealedValues, splitValues } from './define';
 import { metaRelayFor, withoutRelayPrefix } from './metaRelay';
@@ -44,7 +44,6 @@ const State = z.object({
   userId: z.string(),
   key: z.string(),
   name: z.string().optional(),
-  scope: IntegrationScope,
   returnTo: ReturnTo.optional(),
   nonce: z.string(),
   expiresAt: z.number(),
@@ -112,7 +111,7 @@ export const providerLink = (tx: Db, path: string) => {
 const verifierOf = (state: State) =>
   hmacSha256(coreKey('erxes-integration-oauth-pkce-v1'), state.nonce, 'base64url');
 
-const states = signedToken('erxes-integration-oauth-state-v1', State);
+const states = signedToken('erxes-integration-oauth-state-v2', State);
 
 export const sealState = states.seal;
 
@@ -121,12 +120,14 @@ export const openState = (token: string) => states.open(withoutRelayPrefix(token
 /** `name` is for a new account's connection; without it, the account's name. */
 export const authorizeUrl = async (tx: Db, input: z.output<typeof AuthorizeInput>) => {
   const integration = withSignIn(keyedOf(input.key));
-  const ownerId = ownerFor(integration, input.scope);
+
+  ensureManageable(integration);
+
   const client = await appClientOf(tx, integration.key);
 
   if (!client) throw fail('NOT_SET_UP', `Add your ${integration.name} app's client id and secret`);
 
-  if (input.name) await ensureNameFree(tx, integration, ownerId, input.name);
+  if (input.name) await ensureNameFree(tx, integration, input.name);
 
   const { oauth } = integration;
 
@@ -135,7 +136,6 @@ export const authorizeUrl = async (tx: Db, input: z.output<typeof AuthorizeInput
     userId: caller('user').userId,
     key: integration.key,
     name: input.name,
-    scope: input.scope,
     returnTo: input.returnTo,
     nonce: randomToken(24),
     expiresAt: Date.now() + STATE_MINUTES * 60_000,

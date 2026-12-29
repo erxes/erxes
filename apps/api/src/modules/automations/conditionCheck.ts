@@ -1,6 +1,7 @@
 import type { ConditionGroup, ConditionRule } from '@erxes/core-contract';
 import { type Caller, type Db, runAs } from '@erxes/core-db';
 import { type SQL, sql } from 'drizzle-orm';
+import { orgTimezone } from '~/lib/orgTime';
 import { inOrder } from '~/lib/sequence';
 import { type SubjectCompiler, subjectCompiler } from '~/modules/views/recordFilter';
 import { evaluateGroup, evaluateRule } from './conditions';
@@ -39,6 +40,9 @@ const readsSubject = (group: ConditionGroup | undefined): boolean =>
  */
 export const conditionChecker = (tx: Db, as?: () => Promise<Caller>) => {
   const compilers = new Map<SubjectType, Promise<SubjectCompiler>>();
+  let zone: Promise<string> | undefined;
+
+  const timeZoneOf = () => (zone ??= orgTimezone(tx));
 
   const compilerOf = (type: SubjectType) => {
     const known = compilers.get(type);
@@ -65,7 +69,9 @@ export const conditionChecker = (tx: Db, as?: () => Promise<Caller>) => {
   ): Promise<SQL | undefined> => {
     if (!group?.rules.length) return undefined;
 
-    return (await compilerOf(type)).compile(group, (rule) => evaluateRule(rule, context));
+    const timeZone = await timeZoneOf();
+
+    return (await compilerOf(type)).compile(group, (rule) => evaluateRule(rule, context, timeZone));
   };
 
   /**
@@ -77,11 +83,16 @@ export const conditionChecker = (tx: Db, as?: () => Promise<Caller>) => {
     const type = subject && isSubjectType(subject.type) ? subject.type : null;
     const reading = checks.flatMap(({ group }, index) => (readsSubject(group) ? [index] : []));
 
+    const timeZone = checks.some(({ group }) => Boolean(group?.rules.length))
+      ? await timeZoneOf()
+      : 'UTC';
+
     const plain = (subjectValue?: unknown) =>
       checks.map(({ group, context }) =>
         evaluateGroup(
           group,
           subjectValue === undefined ? context : { ...context, subject: subjectValue },
+          timeZone,
         ),
       );
 
@@ -113,7 +124,7 @@ export const conditionChecker = (tx: Db, as?: () => Promise<Caller>) => {
     return checks.map(({ group, context }, index) => {
       const at = reading.indexOf(index);
 
-      return at < 0 ? evaluateGroup(group, context) : row[`c${at}`] === true;
+      return at < 0 ? evaluateGroup(group, context, timeZone) : row[`c${at}`] === true;
     });
   };
 

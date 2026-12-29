@@ -42,6 +42,7 @@ RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /us
 ARG APT_UPGRADE_DAY
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends chromium fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/*
 # The build this image is (CI passes its commit): what a self-hosted server tells erxes.io it runs.
 ARG VERSION=dev

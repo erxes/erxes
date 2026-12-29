@@ -29,14 +29,13 @@ const MANAGE_URL = 'https://erxes.io/organizations/acme/billing';
 
 const ERXES_AI: Integration = {
   key: 'erxes',
-  name: 'Erxes AI',
-  summary: 'AI models through Erxes AI, for the assistant and AI employees.',
+  name: 'erxes AI',
+  summary: 'AI models through erxes AI, for the assistant and AI employees.',
   category: 'ai',
   plugin: null,
   connection: null,
   countries: [],
   permission: 'assistant.manage',
-  scopes: ['org', 'personal'],
   dashboard: 'https://new.erxes.io',
   keyed: false,
   fields: [],
@@ -54,7 +53,7 @@ const KEYED: Integration = {
   status: { state: 'not-set-up', count: null },
 };
 
-/** Core as SaaS (Erxes AI managed) or self-hosted (Erxes AI connected with a key). */
+/** Core as SaaS (erxes AI managed) or self-hosted (erxes AI connected with a key). */
 const serve = (saas: boolean) =>
   vi.stubGlobal('fetch', async (request: Request) => {
     const { pathname } = new URL(request.url);
@@ -81,16 +80,16 @@ beforeEach(resetSettings);
 
 afterEach(unmount);
 
-describe('Erxes AI’s page in Settings › Integrations', () => {
-  it('on SaaS, says Erxes AI comes with the workspace and links its model and credits, with no key to add', async () => {
+describe('erxes AI’s page in Settings › Integrations', () => {
+  it('on SaaS, says erxes AI comes with the workspace and links its model and credits, with no key to add', async () => {
     serve(true);
 
     const container = await renderSettings(
       '/settings/integrations/erxes',
-      'Erxes AI comes with your erxes.io workspace',
+      'erxes AI comes with your erxes.io workspace',
     );
 
-    expect(container.querySelector('h1')?.textContent).toBe('Erxes AI');
+    expect(container.querySelector('h1')?.textContent).toBe('erxes AI');
     expect(container.textContent).toContain('Connected');
     await vi.waitFor(() =>
       expect(links(container)).toEqual(
@@ -104,7 +103,7 @@ describe('Erxes AI’s page in Settings › Integrations', () => {
     expect(container.textContent).not.toContain('Nothing connected yet.');
   });
 
-  it('on a self-hosted server, connects Erxes AI with an API key like any AI provider', async () => {
+  it('on a self-hosted server, connects erxes AI with an API key like any AI provider', async () => {
     serve(false);
 
     const container = await renderSettings(
@@ -112,9 +111,9 @@ describe('Erxes AI’s page in Settings › Integrations', () => {
       'Nothing connected yet.',
     );
 
-    expect(container.querySelector('h1')?.textContent).toBe('Erxes AI');
+    expect(container.querySelector('h1')?.textContent).toBe('erxes AI');
     expect(buttons(container)).toContain('Connect');
-    expect(container.textContent).not.toContain('Erxes AI comes with your erxes.io workspace');
+    expect(container.textContent).not.toContain('erxes AI comes with your erxes.io workspace');
     expect(container.textContent).not.toContain('Billing and credits');
   });
 });

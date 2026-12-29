@@ -59,16 +59,18 @@ export const RecordPicker = createComponentImplementation(RecordPickerApi, ({ pr
     );
 
   return (
-    <Field label={optionalText(props.label)}>
-      <LookupPicker
-        multiple={props.multiple === true}
-        lookup={lookup}
-        value={ids}
-        disabled={!host.live}
-        placeholder={placeholder}
-        onSearchChange={props.kind === 'tag' ? undefined : setTyped}
-        onValueChange={(next) => props.setValue(next.map(named))}
-      />
+    <Field label={optionalText(props.label)} className="min-w-52 flex-1">
+      <div className="a2-picker-shell">
+        <LookupPicker
+          multiple={props.multiple === true}
+          lookup={lookup}
+          value={ids}
+          disabled={!host.live}
+          placeholder={placeholder}
+          onSearchChange={props.kind === 'tag' ? undefined : setTyped}
+          onValueChange={(next) => props.setValue(next.map(named))}
+        />
+      </div>
       <Problems id={`${id}-problems`} messages={props.validationErrors} />
     </Field>
   );

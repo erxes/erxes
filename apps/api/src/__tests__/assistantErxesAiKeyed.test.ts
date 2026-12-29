@@ -11,7 +11,7 @@ const SERVED = ['erxes-ai', 'gemini-4-neon-high', 'pool-fast'];
 
 const OWNERS = { 'erxes-ai': 'Erxes AI', 'pool-fast': 'Erxes Pool' };
 
-describe('Erxes AI on a self-hosted server, connected with an API key', () => {
+describe('erxes AI on a self-hosted server, connected with an API key', () => {
   useTestDatabase();
 
   const t = useTwoOrgs();
@@ -28,7 +28,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
 
   afterAll(() => model.close());
 
-  it('lists Erxes AI under AI Provider with an API key to fill in, beside the other providers', async () => {
+  it('lists erxes AI under AI Provider with an API key to fill in, beside the other providers', async () => {
     const tiles = (await t.owner().integrations.list()).data.filter(
       (tile) => tile.category === 'ai',
     );
@@ -37,7 +37,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
       expect.arrayContaining(['erxes', 'openai', 'anthropic', 'openrouter', 'kimi', 'grok']),
     );
     expect(await erxesTile()).toMatchObject({
-      name: 'Erxes AI',
+      name: 'erxes AI',
       keyed: true,
       fields: [{ key: 'apiKey', type: 'secret' }],
       status: { state: 'not-set-up', count: null },
@@ -47,7 +47,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
 
   it('checks the key against the models list and keeps a refused one out', async () => {
     await expect(
-      connectProvider(t.owner(), 'sk-not-this-one-0000', 'erxes', 'Erxes AI (refused)'),
+      connectProvider(t.owner(), 'sk-not-this-one-0000', 'erxes', 'erxes AI (refused)'),
     ).rejects.toMatchObject({ status: 400, code: 'GATEWAY_REFUSED' });
     await expect(connectProvider(t.member(), KEY, 'erxes')).rejects.toMatchObject({
       status: 403,
@@ -56,13 +56,13 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
   });
 
   it('runs the assistant on the connected key and lists models under their gateway names', async () => {
-    const connected = await connectProvider(t.owner(), KEY, 'erxes', 'Erxes AI');
+    const connected = await connectProvider(t.owner(), KEY, 'erxes', 'erxes AI');
 
     expect(connected).toMatchObject({ key: 'erxes', status: 'active' });
     expect(JSON.stringify(connected)).not.toContain(KEY);
     expect(await erxesTile()).toMatchObject({ status: { state: 'connected', count: 1 } });
     expect((await t.member().assistant.providers({})).data).toEqual([
-      { provider: 'erxes', label: 'Erxes AI' },
+      { provider: 'erxes', label: 'erxes AI' },
     ]);
 
     const groups = (await t.member().assistant.models({})).data.map((entry) => ({
@@ -71,7 +71,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
     }));
 
     expect(groups).toEqual([
-      { label: 'Erxes AI', models: ['erxes-ai', 'gemini-4-neon-high'] },
+      { label: 'erxes AI', models: ['erxes-ai', 'gemini-4-neon-high'] },
       { label: 'Erxes Pool', models: ['pool-fast'] },
     ]);
 
@@ -89,7 +89,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
     expect((await t.other().assistant.providers({})).data).toEqual([]);
   });
 
-  it('tells the admin to update the key when Erxes AI refuses it', async () => {
+  it('tells the admin to update the key when erxes AI refuses it', async () => {
     model.models(SERVED, 401);
 
     try {
@@ -97,7 +97,7 @@ describe('Erxes AI on a self-hosted server, connected with an API key', () => {
 
       expect(listed).toMatchObject({ provider: 'erxes', models: [] });
       expect(listed?.error).toContain(
-        'Erxes AI rejected the connected API key (401). Update it in Settings › Integrations.',
+        'erxes AI rejected the connected API key (401). Update it in Settings › Integrations.',
       );
     } finally {
       model.models(SERVED, 200, OWNERS);
