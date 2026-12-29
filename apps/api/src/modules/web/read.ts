@@ -4,7 +4,7 @@ import { NodeHtmlMarkdown } from 'node-html-markdown';
 import { publicLinkUrl } from '~/lib/outbound';
 import { DOCUMENT_FORMATS } from '~/modules/assistant/attachments';
 import { documentText, NO_TEXT } from '~/modules/assistant/documentText';
-import { getPage, type Page } from './getPage';
+import { BROWSER, getPage, type Page } from './getPage';
 
 const ACCEPT =
   'text/html,application/xhtml+xml,text/plain;q=0.9,application/pdf;q=0.8,application/json;q=0.7,*/*;q=0.5';
@@ -88,7 +88,12 @@ const contentOf = async (page: Page) => {
 };
 
 export const readPage = async (url: string) => {
-  const page = await getPage(url, { accept: ACCEPT });
+  const first = await getPage(url, { accept: ACCEPT });
+
+  const page =
+    first.status === 401 || first.status === 403
+      ? await getPage(url, { accept: ACCEPT, userAgent: BROWSER })
+      : first;
 
   if (page.status >= 400) throw new UnreadablePage(`The page answered ${page.status}`);
 

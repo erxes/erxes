@@ -9,6 +9,7 @@ import { agentNamed } from '~/modules/agents/names';
 import { refuseOverLimit } from '~/modules/agents/usage';
 import { modelKey, withServedModel } from './connections.service';
 import { ASSISTANT_AGENT } from './names';
+import { panelExtension } from './panel';
 import { agentCaller, teamAgentOf } from './teamAgent';
 import { noteMessage } from './threadMembers.service';
 import { madeArtifacts } from './tools/createArtifact';
@@ -36,6 +37,8 @@ export const askTeamAgent = async (
     background?: boolean;
     /** The member sends it in a chat the team shares, which counts it as theirs. */
     fromMember?: boolean;
+    /** False omits `<a2ui>` panel and artifact-report instructions for direct chat updates. */
+    panel?: boolean;
     /** Aborts when whoever waits for the answer is stopped: the reply stops too. */
     signal?: AbortSignal | undefined;
   },
@@ -85,13 +88,18 @@ export const askTeamAgent = async (
     agentNamed(ASSISTANT_AGENT),
     { orgId, key: threadId },
     { type: 'input', content: task.content, entry: task.entry },
-    { model: { provider: key.provider, modelId: key.model }, thinkingLevel: 'off' },
+    {
+      model: { provider: key.provider, modelId: key.model },
+      thinkingLevel: 'off',
+      ...(task.panel === false ? { extensions: { remove: [panelExtension] } } : {}),
+    },
   ).finally(() => task.signal?.removeEventListener('abort', stop));
 
   return {
     answer: reply.answer,
     artifacts: madeArtifacts(run),
     threadId,
+    employeeId: agent?.id ?? null,
     permissions: assistant.permissions,
     link: agent
       ? employeeLink(agent.id, { thread: threadId })

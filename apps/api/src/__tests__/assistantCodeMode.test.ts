@@ -241,4 +241,17 @@ describe('assistant code mode', () => {
     expect(long).toContain('truncated');
     expect(long.length).toBeLessThan(60_000);
   });
+
+  it('provides standard atob, btoa, TextEncoder and TextDecoder globals inside runCode', async () => {
+    const result = await runCode(`
+      const text = 'Сайн байна уу — erxes 2026!';
+      const bytes = new TextEncoder().encode(text);
+      const roundTrip = new TextDecoder().decode(bytes);
+      const encoded = btoa('hello world');
+      return { roundTrip, decoded: atob(encoded), byteLength: bytes.length };
+    `);
+
+    expect(result).toContain('"roundTrip":"Сайн байна уу — erxes 2026!"');
+    expect(result).toContain('"decoded":"hello world"');
+  });
 });

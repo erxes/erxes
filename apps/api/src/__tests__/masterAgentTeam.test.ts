@@ -197,13 +197,20 @@ describe('the assistant as the master of an AI team', { timeout: 120_000 }, () =
       expect(data.map((thread) => thread.title)).toEqual(['Daily customers']);
       expect(textOf(await follow(t.owner(), data[0]?.id ?? ''))).toBe('3 customers joined.');
 
+      const direct = await t.owner().chat.openDirect({ userIds: [employee.userId] });
+      const delivered = (await t.owner().chatMessages.list({ channelId: direct.id })).data;
+
+      expect(delivered).toMatchObject([
+        { userId: employee.userId, body: '3 customers joined.', artifacts: [] },
+      ]);
+
       const told = await t.owner().notifications.list({ kind: 'core.automation.finished' });
 
       expect(told.data).toMatchObject([
         {
           title: 'Daily customers',
           body: '3 customers joined.',
-          link: `/ai-team/${employee.id}?thread=${data[0]?.id}`,
+          link: `/ai-team/${employee.id}`,
           entityType: 'automation',
           entityId: workflow.id,
           actorType: 'user',

@@ -24,6 +24,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { inList, orgIdColumn, pgTable } from '../table';
+import { automations } from './automations';
 import { chatCategories } from './chatCategories';
 import type { ChatArtifact, ChatExternalAuthor, ChatSection, ChatVoice } from './chatValues';
 import { createdAt, updatedAt } from './common';
@@ -167,6 +168,9 @@ export const chatMessages = pgTable(
     author: jsonb().$type<ChatExternalAuthor>(),
     bridgeId: text(),
     externalId: text(),
+    /** The AI workflow that posted this message, and its name at the time. */
+    automationId: text(),
+    automationName: text(),
     body: text().notNull(),
     mentions: textList(),
     fileIds: textList(),
@@ -223,6 +227,11 @@ export const chatMessages = pgTable(
       columns: [table.bridgeId],
       foreignColumns: [chatBridges.id],
       name: 'core_chat_messages_bridge_id_fkey',
+    }).onDelete('set null'),
+    foreignKey({
+      columns: [table.automationId],
+      foreignColumns: [automations.id],
+      name: 'core_chat_messages_automation_id_fkey',
     }).onDelete('set null'),
     foreignKey({
       columns: [table.orgId],

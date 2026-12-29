@@ -1,10 +1,4 @@
-import {
-  defineExtension,
-  type GenerationHooks,
-  GenerationTask,
-  hook,
-  section,
-} from '@earendil-works/pi-durable';
+import { defineExtension, section } from '@earendil-works/pi-durable';
 import {
   assistantThreads,
   assistantWorks,
@@ -25,7 +19,7 @@ import type { Denial, ToolScope } from '~/modules/apiTools/calls';
 import { installedPlugins, installedPluginsLine } from '~/modules/apiTools/plugins';
 import { connectedMcpLine } from '~/modules/mcpClient/mcpTools';
 import { webTools } from '~/modules/web/webTools';
-import { ASSISTANT_AGENT, MEMBER_ENTRY } from './names';
+import { ASSISTANT_AGENT } from './names';
 import { connectedProviders, erxesAiKeyFor, type ProviderKey } from './connectedProviders';
 import { instructionsFor } from './instructions';
 import { agentCaller, teamAgentOf } from './teamAgent';
@@ -43,9 +37,9 @@ import { createArtifactTool } from './tools/createArtifact';
 import { checkMcpServer } from './tools/checkMcpServer';
 import { showOnPage } from './tools/showOnPage';
 import { listConnectable } from './tools/listConnectable';
+import { panelExtension } from './panel';
 import { talksWithEmployee, teamTools } from './tools/teamTools';
 import { workTools } from './works/workTools';
-import { uiProblem } from './ui';
 
 /**
  * The thread and the member it acts for now (`speaker`): its own, the one who answered its work's
@@ -149,36 +143,6 @@ const keysOfRun = async (tx: Db, scope: AgentScope, usedBy: UsedBy) =>
   (await connectedProviders(tx, { usedBy })).flatMap(({ key }) =>
     key ? [keyOfSpeaker(scope, usedBy, key)] : [],
   );
-
-const UI_CHECK = '[UI check]';
-
-type OnYield = GenerationHooks['onYield'];
-
-const askedForFix = async (api: Parameters<OnYield>[1], context: Parameters<OnYield>[2]) => {
-  const { items } = await api.entries({}, 20, undefined, context);
-  const asked = items.findIndex(({ kind }) => kind === MEMBER_ENTRY);
-  const turn = asked < 0 ? items : items.slice(0, asked);
-
-  return turn.some(({ model }) =>
-    model?.some(
-      (message) => message.role === 'user' && JSON.stringify(message.content).includes(UI_CHECK),
-    ),
-  );
-};
-
-const fixInterface: OnYield = async (answer, api, context) => {
-  const reply = answer.content
-    .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-    .join('');
-
-  const problem = uiProblem(reply);
-
-  if (!problem || (await askedForFix(api, context))) return undefined;
-
-  return {
-    continue: `${UI_CHECK} The panel could not draw an interface block in your last reply: ${problem} Reply with only the corrected interface, whole, in one <a2ui> block and no other text: it takes the place of every block in that reply, and the member already has the rest of it.`,
-  };
-};
 
 interface Kit {
   scope: AgentScope;
@@ -320,14 +284,13 @@ export const assistantAgent: Agent = {
               : []),
             ...mind.sections,
           ],
-          hooks: [hook(GenerationTask, { onYield: fixInterface })],
         });
 
         return {
           models: modelsFor(keys),
-          extensions: [extension],
+          extensions: [extension, panelExtension],
           usedBy: usedBySpeaker(scope, usedBy),
-          agent: { extensions: [extension] },
+          agent: { extensions: [extension, panelExtension] },
           shouldReopen: mind.shouldReopen,
         };
       }),

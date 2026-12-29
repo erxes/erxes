@@ -38,7 +38,6 @@ const PEOPLE_PROCEDURES = new Set([
   'users.setPassword',
   'users.disable',
   'users.enable',
-  'automations.activate',
   'broadcasts.test',
   'broadcasts.send',
   'broadcasts.schedule',

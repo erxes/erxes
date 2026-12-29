@@ -202,6 +202,8 @@ const Env = z
     MASS_DELETE_LIMIT: positive(500),
 
     COMPUTE_URL: overrideUrl,
+    TAVILY_API_KEY: text,
+    BRAVE_SEARCH_API_KEY: text,
 
     AGENT_MAX_TURNS: optional(z.coerce.number().int().positive()),
     AGENT_RUNS_PER_MINUTE: positive(60),

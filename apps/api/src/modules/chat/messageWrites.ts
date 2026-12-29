@@ -21,6 +21,8 @@ export interface NewMessage {
   /** The message it answers. */
   replyToId?: string | undefined;
   voice?: ChatVoice | undefined;
+  /** The AI workflow that posted this message. */
+  automation?: { id: string; name: string } | undefined;
   /** A message from a bridged app: no writer in erxes. */
   bridged?: {
     bridgeId: string;
@@ -56,6 +58,8 @@ export const insertMessage = async (client: Db, input: NewMessage) => {
       bridgeId: input.bridged?.bridgeId,
       externalId: input.bridged?.externalId,
       author: input.bridged?.author,
+      automationId: input.automation?.id,
+      automationName: input.automation?.name,
     })
     .onConflictDoNothing()
     .returning();

@@ -8,12 +8,13 @@ import { watchArrivals } from './arrivals';
 import { useNotificationText } from './notificationText';
 import { useNotificationActions } from './useNotifications';
 
+const AUTOMATION_ALERTS = new Set(['core.automation.finished', 'core.automation.failed']);
+
 /**
- * Important notifications (priority `high`: email sending halted, its limit
- * reached, …) that arrive while erxes is the tab in front also show as a
- * toast, with a button that opens them. Only the front tab toasts, so several
- * open tabs show it once; a tab in the background leaves it to the desktop
- * popup and the inbox. Those there on page load aren't news.
+ * Rings the bell and shows a foreground toast for high-priority notices and finished or failed
+ * automation runs, with a button that opens them. Only the front tab toasts, so several open tabs
+ * show it once; a tab in the background leaves it to the desktop popup and the inbox. Those there
+ * on page load aren't news.
  */
 export const useImportantToasts = () => {
   const client = useQueryClient();
@@ -23,12 +24,20 @@ export const useImportantToasts = () => {
   const { markRead } = useNotificationActions();
 
   const show = useEffectEvent((item: Notification) => {
-    if (item.priority !== 'high' || document.visibilityState !== 'visible') return;
+    const isAutomation = item.source === 'core' && AUTOMATION_ALERTS.has(item.kind);
+
+    if (item.priority !== 'high' && !isAutomation) return;
+
+    void import('./bellSound').then(({ playNotificationBell }) => playNotificationBell(item.id));
+
+    if (document.visibilityState !== 'visible') return;
 
     const { link } = item;
 
+    const isWarning = item.priority === 'high' || item.kind === 'core.automation.failed';
+
     const shown = toast({
-      variant: 'warning',
+      ...(isWarning ? { variant: 'warning' as const } : {}),
       title: text(item).title,
       description: text(item).body ?? undefined,
       action: link ? (

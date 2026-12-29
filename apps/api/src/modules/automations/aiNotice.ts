@@ -36,9 +36,11 @@ export const tellFinished = async (
     threadId: string;
     link: string;
     answer: string;
+    channelId?: string | undefined;
+    messageId?: string | undefined;
   },
 ) => {
-  const { workflow, agentId, threadId, link, answer } = run;
+  const { workflow, agentId, threadId, link, answer, channelId, messageId } = run;
 
   try {
     await runAs(system('AI workflow finished'), () =>
@@ -53,7 +55,11 @@ export const tellFinished = async (
           entityType: 'automation',
           entityId: workflow.id,
           dedupeKey: `automation-finished:${threadId}`,
-          data: { threadId },
+          data: {
+            threadId,
+            ...(channelId ? { channelId } : {}),
+            ...(messageId ? { messageId } : {}),
+          },
         }),
       ),
     );

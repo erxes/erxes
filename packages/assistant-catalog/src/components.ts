@@ -1,7 +1,7 @@
 import { CommonSchemas } from '@a2ui/web_core/v1_0';
 import { z } from 'zod';
 
-const STAT_TONES = ['neutral', 'good', 'bad'] as const;
+const STAT_TONES = ['neutral', 'info', 'good', 'warning', 'bad'] as const;
 
 const BADGE_TONES = ['neutral', 'info', 'good', 'warning', 'bad'] as const;
 
@@ -215,7 +215,7 @@ export const SuggestionsApi = {
   schema: z
     .object({
       items: z
-        .array(z.string().max(48))
+        .array(z.string().max(100))
         .min(1)
         .max(4)
         .describe(

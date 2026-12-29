@@ -62,7 +62,7 @@ type Draw = (
   trail: readonly string[],
 ) => Markup | null | undefined;
 
-const TONES = { good: 'up', bad: 'down', neutral: '' } as const;
+const TONES = { good: 'up', bad: 'down', neutral: '', info: '', warning: '' } as const;
 
 const SIGNS = { gain: ' up', loss: ' down' } as const;
 
