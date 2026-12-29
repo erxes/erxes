@@ -23,6 +23,7 @@ import {
   text,
 } from '@erxes/plugin-sdk/filter';
 import { not, type SQL, sql } from 'drizzle-orm';
+import { orgTimezone } from '~/lib/orgTime';
 import { hasAnyTag } from '~/modules/tags/tagLinks';
 import type { FieldSpec } from './fieldSpec';
 import { filterFields, isCompanyList, type SubjectType, subjectFilterFields } from './filterFields';
@@ -145,7 +146,8 @@ export const compileRecordFilter = async (
 
   const specs = new Map((await filterFields(client, recordType)).map((spec) => [spec.path, spec]));
   const views = await relationViews(client, specs, group);
-  const compiling = { specs, recordType, context: { me: callerUserId() }, views };
+  const timeZone = await orgTimezone(client);
+  const compiling = { specs, recordType, context: { me: callerUserId(), timeZone }, views };
 
   return compileGroup(group, (rule) => compileRule(rule, compiling));
 };
@@ -161,7 +163,7 @@ export const subjectCompiler = async (client: Db, subject: SubjectType) => {
     (await subjectFilterFields(client, subject)).map((spec) => [spec.path, spec]),
   );
 
-  const context = { me: callerUserId() };
+  const context = { me: callerUserId(), timeZone: await orgTimezone(client) };
 
   return {
     fields: specs,

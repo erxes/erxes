@@ -1,5 +1,6 @@
-import { caller, type Db } from '@erxes/core-db';
+import { caller, type Db, withOrg } from '@erxes/core-db';
 import type { AutomationStep } from '@erxes/core-contract';
+import { localDateTime, orgTimezone } from '~/lib/orgTime';
 import { employeeLink } from '~/modules/agents/links';
 import { MEMBER_ENTRY } from '~/modules/assistant/names';
 import { teamAgentOf } from '~/modules/assistant/teamAgent';
@@ -28,6 +29,7 @@ const unattended = (
   goal: string,
   context: RunContext,
   previous: { body: string; createdAt: Date } | null,
+  timeZone: string,
 ) => {
   const task = goal.trim() || 'Follow your instructions for what started this.';
   const trigger = startedBy(context);
@@ -39,7 +41,7 @@ const unattended = (
     ...(trigger ? [`Trigger data: ${trigger}`] : []),
     ...(previous
       ? [
-          `Your previous update in this chat (${previous.createdAt.toISOString()}):\n${previous.body}`,
+          `Your previous update in this chat (${localDateTime(timeZone, previous.createdAt)} ${timeZone}):\n${previous.body}`,
         ]
       : []),
     task,
@@ -79,12 +81,13 @@ export const askEmployee = async (
   const { userId } = caller('user');
 
   const previous = await lastDirectFromAgent(orgId, step.agentId);
+  const timeZone = await withOrg(orgId, orgTimezone);
 
   const { answer, link, threadId, employeeId } = await askTeamAgent(orgId, userId, {
     agentId: step.agentId,
     title: workflow.name,
     panel: false,
-    content: unattended(workflow.name, task, context, previous),
+    content: unattended(workflow.name, task, context, previous, timeZone),
     entry: {
       kind: MEMBER_ENTRY,
       data: [

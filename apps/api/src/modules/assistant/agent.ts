@@ -11,6 +11,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { fail, notFound } from '~/http/errors';
 import { memberOf } from '~/http/auth';
+import { orgTimezone } from '~/lib/orgTime';
 import type { Agent, AgentScope, UsedBy } from '~/modules/agents/agent';
 import { subagentTool } from '~/modules/agents/subagent';
 import { workspaceTools } from '~/modules/agents/workspace/workspaceTools';
@@ -217,6 +218,7 @@ const assistantTools = ({ scope, thread, tools, mindTools, codeMode, lastDenial 
 const buildAssistantExtension = (
   kit: Kit,
   context: {
+    timeZone: string;
     own: { name: string; instructions: string } | undefined;
     mcpLine: string | null;
     pluginsLine: string | null;
@@ -236,6 +238,7 @@ const buildAssistantExtension = (
         () =>
           instructionsFor({
             now: new Date(),
+            timeZone: context.timeZone,
             master: !kit.thread.actsAs,
             codeMode: kit.codeMode,
             hasPlan: !kit.thread.workId,
@@ -261,6 +264,7 @@ export const assistantAgent: Agent = {
     return enterScope(member, scope.orgId, () =>
       withOrg(scope.orgId, async (tx) => {
         const codeMode = (await getSettings(tx)).codeMode;
+        const timeZone = await orgTimezone(tx);
         const plugins = await installedPlugins(tx);
         const pluginsLine = installedPluginsLine(plugins);
         const own = thread.actsAs ? await teamAgentOf(tx, thread.actsAs) : undefined;
@@ -310,6 +314,7 @@ export const assistantAgent: Agent = {
         };
 
         const extension = buildAssistantExtension(kit, {
+          timeZone,
           own: own?.agent,
           mcpLine,
           pluginsLine,

@@ -1346,7 +1346,7 @@
               "description": "Invokes a named function, combining common function properties with the catalog function definition."
             }
           ],
-          "description": "When it runs next, the time alone with no \"Next:\" before it, e.g. \"Mon 09:00 UTC\"."
+          "description": "When it runs next on the organisation’s clock, the time alone with no \"Next:\" before it, e.g. \"Mon 09:00\"."
         },
         "threadId": {
           "type": "string",

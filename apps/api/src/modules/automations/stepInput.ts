@@ -1,5 +1,6 @@
 import { AutomationEmailDocument } from '@erxes/core-contract';
 import type { Db } from '@erxes/core-db';
+import { orgTimezone } from '~/lib/orgTime';
 import { renderDocument } from '~/modules/email/document';
 import { appLink } from '~/modules/email/email';
 import { coreAction } from './actions/catalog';
@@ -26,12 +27,18 @@ export const inputPlaceholders = (action: string, input: Record<string, unknown>
   return [plain, ...(parsed.success ? placeholdersIn(parsed.data) : [])];
 };
 
-const fillPlain = (plain: Record<string, unknown>, context: RunContext) =>
-  Object.fromEntries(Object.entries(plain).map(([key, value]) => [key, render(value, context)]));
+const fillPlain = (plain: Record<string, unknown>, context: RunContext, timeZone: string) =>
+  Object.fromEntries(
+    Object.entries(plain).map(([key, value]) => [key, render(value, context, timeZone)]),
+  );
 
 /** An action step's input with its placeholders filled from the run's context. */
 export const renderInput = async (tx: Db, input: Record<string, unknown>, context: RunContext) =>
-  fillPlain(input, { ...context, refs: await loadReferences(tx, input, context) });
+  fillPlain(
+    input,
+    { ...context, refs: await loadReferences(tx, input, context) },
+    await orgTimezone(tx),
+  );
 
 export const renderActionInput = async (
   tx: Db,
@@ -43,6 +50,7 @@ export const renderActionInput = async (
   if (key === null) return { input: await renderInput(tx, plain, context), html: null };
 
   const parsed = checked(AutomationEmailDocument, document);
+  const timeZone = await orgTimezone(tx);
 
   const filled = {
     ...context,
@@ -52,11 +60,11 @@ export const renderActionInput = async (
   const { html, body } = await renderDocument(
     fillDocument(
       parsed,
-      (expression, fallback) => expressionText(expression, filled).trim() || fallback,
+      (expression, fallback) => expressionText(expression, filled, timeZone).trim() || fallback,
     ),
     await appLink(tx, ''),
     ({ fallback }) => fallback ?? '',
   );
 
-  return { input: { ...fillPlain(plain, filled), [key]: body }, html };
+  return { input: { ...fillPlain(plain, filled, timeZone), [key]: body }, html };
 };

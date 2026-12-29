@@ -11,6 +11,7 @@ import {
 } from '@erxes/core-db';
 import { eq } from 'drizzle-orm';
 import { memberOf } from '~/http/auth';
+import { localDay, localTime, orgTimezone } from '~/lib/orgTime';
 import { actingFor } from '~/modules/apiKeys/actingFor';
 import { keyCaller } from '~/modules/apiKeys/keyCaller';
 import { opensSomething } from '~/modules/apiKeys/keyRulesInput';
@@ -69,8 +70,8 @@ const GUIDES = {
 };
 
 /** Read each turn, so a booking agent turns "next Friday" into a date. */
-const todayLine = (now: Date) =>
-  `Today is ${now.toISOString().slice(0, 10)} (UTC). Work out dates such as "next Friday" from it, and read them back with the year.`;
+const todayLine = (now: Date, timeZone: string) =>
+  `Today is ${localDay(timeZone, now)}, current time ${localTime(timeZone, now)} (${timeZone}). Work out dates such as "next Friday" from this clock, and read them back with the year.`;
 
 const GUEST_GUIDE = `You talk with a visitor of the portal. Its routes (names with ":portal:") work for anyone: products, carts and checkout. A visitor who hasn't signed in has no orders of their own to see.`;
 
@@ -269,7 +270,7 @@ export const agentSetup = async (tx: Db, scope: AgentScope, definition: AgentDef
     guides[callsApi ? 'api' : searchKnowledge ? 'knowledgeOnly' : 'instructionsOnly'],
     ...(searchKnowledge ? [KNOWLEDGE_GUIDE] : []),
     guides.guide,
-    todayLine(new Date()),
+    todayLine(new Date(), await orgTimezone(tx)),
     ...(portal && !customerId ? [GUEST_GUIDE] : []),
     ...(customerId ? [CUSTOMER_GUIDE, customer ?? ''] : []),
     ...(definition.web ? [WEB_RESEARCH_GUIDE] : []),

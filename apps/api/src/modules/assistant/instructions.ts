@@ -1,3 +1,4 @@
+import { localDateTime } from '~/lib/orgTime';
 import { EMPLOYEE_CREATION } from '~/modules/agents/employeeCreation';
 import { CODE_MODE_INSTRUCTIONS } from '~/modules/apiTools/agentTools';
 import { PLAN_INSTRUCTIONS } from './tools/planTool';
@@ -46,6 +47,7 @@ After you schedule, delegate or hire, show each AI employee in an AgentCard with
 
 interface RunContext {
   now: Date;
+  timeZone: string;
   /** The member's own assistant, which runs their AI team; false for an AI employee. */
   master: boolean;
   codeMode: boolean;
@@ -56,6 +58,7 @@ interface RunContext {
 
 export const instructionsFor = ({
   now,
+  timeZone,
   master,
   codeMode,
   hasPlan = false,
@@ -71,5 +74,5 @@ export const instructionsFor = ({
     ...(mcpLine ? [mcpLine] : []),
     ...(pluginsLine ? [pluginsLine] : []),
     ...(codeMode ? [CODE_MODE_INSTRUCTIONS] : []),
-    `Current date (UTC): ${now.toISOString().slice(0, 10)}. Use it for relative dates unless the member gives another timezone or reporting calendar.`,
+    `Current time: ${localDateTime(timeZone, now)} (${timeZone}). Use this organisation clock for relative dates, times and schedules unless the member names another time zone.`,
   ].join('\n\n');

@@ -1,5 +1,5 @@
 import { paths } from '~/lib/paths';
-import { currencyOfCountry, type Organization } from '@erxes/core-contract';
+import { currencyOfCountry, type Organization, timezoneOfCountry } from '@erxes/core-contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSettings } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -112,6 +112,12 @@ const RegionFields = ({ disabled }: { disabled: boolean }) => {
                   setValue('currency', currencyOfCountry(next) ?? getValues('currency'), {
                     shouldDirty: true,
                   });
+
+                  if (getValues('timezone') === 'UTC') {
+                    const suggested = timezoneOfCountry(next);
+
+                    if (suggested) setValue('timezone', suggested, { shouldDirty: true });
+                  }
                 }}
               />
             </Form.Control>
